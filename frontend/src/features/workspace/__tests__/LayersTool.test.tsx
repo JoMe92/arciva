@@ -28,7 +28,15 @@ const onNotice = vi.fn()
 /** What the page has now. */
 const now = {} as { state: QuickFixState; local: LocalEdits }
 
-function Page({ layers, compact }: { layers: Layer[]; compact?: boolean }) {
+function Page({
+  layers,
+  compact,
+  working = false,
+}: {
+  layers: Layer[]
+  compact?: boolean
+  working?: boolean
+}) {
   const [saved, setSaved] = useState(() => ({ ...createDefaultQuickFixState(), layers }))
   const [source] = useState({ url: '/photo', assetId: 'a' })
   const [onLive] = useState(() => () => undefined)
@@ -42,7 +50,7 @@ function Page({ layers, compact }: { layers: Layer[]; compact?: boolean }) {
       selectionCount={1}
       onStartCrop={vi.fn()}
       cropping={false}
-      local={edits}
+      local={working ? { ...edits, working } : edits}
       quickFixState={saved}
       onQuickFixChange={setSaved}
       onQuickFixGroupReset={vi.fn()}
@@ -64,7 +72,7 @@ const list = () => screen.getByRole('list', { name: 'Layers' })
 const names = () => now.state.layers.map(({ name }) => name)
 const tool = (name: string) =>
   within(screen.getByRole('group', { name: 'Mask tools' })).getByRole('button', { name })
-const openPart = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
+const openPart = (name: string | RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
 const press = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key })
 const choose = (name: string) =>
   fireEvent.click(within(list()).getByRole('button', { name: new RegExp(`^${name}`) }))
@@ -156,6 +164,23 @@ it('waits for a tap before there is a layer for an object', () => {
   expect(now.local.tool).toBeNull()
 })
 
+it.each([true, false])(
+  'leaves it to the photo to say that an object is searched (compact: %s)',
+  (compact) => {
+    const { rerender } = render(<Page compact={compact} layers={[]} />)
+    if (compact) openPart('Layers')
+    newLayer(/^Object/)
+    expect(screen.queryByRole('group', { name: 'Mask tools' })).toBeNull()
+    rerender(<Page compact={compact} layers={[]} working />)
+    expect(screen.queryByText('Finding the object…')).toBeNull()
+    // The tools are there already, so that the panel does not jump when the layer comes.
+    expect(tool('Object')).toHaveAttribute('aria-pressed', 'true')
+    const mask = screen.getByRole('region', { name: 'Mask' })
+    for (const button of within(mask).getAllByRole('button')) expect(button).toBeDisabled()
+    for (const slider of within(mask).getAllByRole('slider')) expect(slider).toBeDisabled()
+  }
+)
+
 it('has the photo below the layers, which cannot be moved, hidden or deleted', () => {
   render(<Page layers={[layer('Sky')]} />)
   expect(within(list()).getAllByRole('listitem')).toHaveLength(1)
@@ -239,19 +264,27 @@ it('lets a tap decide for objects, so there is nothing to add or to remove', () 
   expect(screen.getByRole('button', { name: 'Add' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('shows the list or the tools of a layer on a phone, which has no room for both', () => {
+it('has the mask as the first part on a phone too, and one press leads to it and back', () => {
   render(<Page compact layers={[layer('Sky')]} />)
-  fireEvent.click(screen.getByRole('tab', { name: /^Layers/ }))
+  const parts = () =>
+    screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(' changed', '').trim())
+  expect(parts()).not.toContain('Mask')
+  openPart(/^Layers/)
   const tools = screen.getByRole('group', { name: 'Tools' })
   fireEvent.click(within(tools).getByRole('button', { name: /^Layers/ }))
   expect(screen.queryByRole('group', { name: 'Mask tools' })).toBeNull()
   choose('Sky')
+  expect(parts()).toEqual(['Mask', 'Light', 'Color', 'Detail', 'Layers'])
   expect(screen.queryByRole('list', { name: 'Layers' })).toBeNull()
   expect(tool('Brush')).toBeInTheDocument()
-  // The layer is named above its tools already.
-  expect(screen.queryByText(/^Editing/)).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Back to the layers' }))
+  expect(screen.getByText(/^Editing/)).toHaveTextContent('Editing Sky')
+  openPart(/^Layers/)
   expect(now.local.layer?.name).toBe('Sky')
+  expect(screen.queryByRole('group', { name: 'Mask tools' })).toBeNull()
+  // Without a mask, there are only its sliders.
+  newLayer(/^Whole photo/)
+  expect(screen.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
+  openPart(/^Layers/)
   choose('Sky')
   expect(tool('Brush')).toBeInTheDocument()
 

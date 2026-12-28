@@ -9,12 +9,10 @@ import { OverlayDialog } from './Common'
 import { ChevronRightIcon } from './icons'
 import { LayerThumb } from './LayerThumb'
 import { LineIcon, PATHS } from './maskIcons'
-import { LayerMask } from './MaskTools'
 import { NewLayer } from './NewLayer'
 import { isGroupOpen, rememberGroup } from './openGroups'
 import { PhotoFoundation } from './PhotoFoundation'
 import { EyeIcon } from './QuickFixGroup'
-import type { SliderEvents } from './QuickFixSlider'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
@@ -25,19 +23,18 @@ type LayersToolProps = {
   disabled: boolean
   /** The tool bar of a phone has the title already, and nothing else is on the screen. */
   compact?: boolean
-  /** For sliders: shows the change, and saves it once the slider rests. */
-  onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
-  sliderEvents: SliderEvents
   /** A new layer for the whole photo has no mask to begin with. */
   onWholePhoto?: () => void
+  /** A layer was chosen: on a phone, its mask takes the place of the list. */
+  onMask?: () => void
 }
 
 /**
- * The layers above the photo, and the photo itself. On a phone also the tools for the mask of the
- * chosen one. A wide screen has them among the other tools, so that those keep their room.
+ * The layers above the photo, and the photo itself. The tools for the mask of the chosen one are a
+ * part of their own.
  */
 export function LayersTool(props: LayersToolProps) {
-  const { state, local, disabled, compact = false, onWholePhoto } = props
+  const { state, local, disabled, compact = false, onWholePhoto, onMask } = props
   const [open, setOpen] = useState(() => isGroupOpen('Layer stack', true))
   /** The layer that gets the mask of another one. */
   const [copyTo, setCopyTo] = useState<string | null>(null)
@@ -45,33 +42,11 @@ export function LayersTool(props: LayersToolProps) {
   const target = state.layers.find(({ id }) => id === copyTo)
   const shown = open || compact
   const finding = local.tool?.type === 'object'
-  /**
-   * A phone has room for the list or for the tools. Whoever has chosen a layer wants to change it,
-   * and one press leads back to the list.
-   */
-  const [listWanted, setListWanted] = useState(false)
-  const toolsOnly = compact && !listWanted && Boolean(layer || finding)
 
   return (
     // On a phone, the tool around it has the same name already.
     <section aria-label={compact ? undefined : t('Layers')} className="space-y-2 text-text">
       <div className="wide-bar flex flex-wrap items-center gap-2">
-        {toolsOnly ? (
-          <button
-            type="button"
-            onClick={() => {
-              if (!layer) local.selectTool(null)
-              setListWanted(Boolean(layer))
-            }}
-            aria-label={t('Back to the layers')}
-            className="btn btn--plain btn--compact min-w-0 px-2"
-          >
-            <ChevronRightIcon className="h-4 w-4 flex-shrink-0 rotate-180" />
-            <span className="truncate" title={layer?.name}>
-              {layer ? layer.name || t('Layer') : t('Layers')}
-            </span>
-          </button>
-        ) : null}
         {compact ? null : (
           <button
             type="button"
@@ -106,7 +81,6 @@ export function LayersTool(props: LayersToolProps) {
               setOpen(true)
               rememberGroup('Layer stack', true)
             }
-            setListWanted(false)
             local.addLayer(start)
             if (start === 'whole') onWholePhoto?.()
           }}
@@ -114,28 +88,23 @@ export function LayersTool(props: LayersToolProps) {
       </div>
 
       {shown ? (
-        <>
-          <div className="space-y-1" hidden={toolsOnly}>
-            {state.layers.length ? null : (
-              <p className="text-caption text-text-muted">
-                {t('Change only a part of the photo.')}
-              </p>
-            )}
-            {state.layers.length ? (
-              <Stack
-                {...{ state, local, disabled }}
-                chosen={layer ?? null}
-                onChoose={(id) => {
-                  setListWanted(false)
-                  local.selectLayer(id)
-                }}
-                onCopyMask={setCopyTo}
-              />
-            ) : null}
-            <PhotoFoundation chosen={!layer && !finding} onChoose={() => local.selectLayer(null)} />
-          </div>
-          {toolsOnly ? <LayerMask {...props} compact /> : null}
-        </>
+        <div className="space-y-1">
+          {state.layers.length ? null : (
+            <p className="text-caption text-text-muted">{t('Change only a part of the photo.')}</p>
+          )}
+          {state.layers.length ? (
+            <Stack
+              {...{ state, local, disabled }}
+              chosen={layer ?? null}
+              onChoose={(id) => {
+                local.selectLayer(id)
+                onMask?.()
+              }}
+              onCopyMask={setCopyTo}
+            />
+          ) : null}
+          <PhotoFoundation chosen={!layer && !finding} onChoose={() => local.selectLayer(null)} />
+        </div>
       ) : null}
       {target ? (
         <OverlayDialog

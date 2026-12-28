@@ -318,7 +318,7 @@ body {
 }
 
 /* Leaves the navigation at the bottom free. */
-@media (max-width: 1023px), (max-height: 499px) {
+@media (max-width: 63.99rem), (max-height: 499px) {
   .install-hint {
     bottom: calc(5rem + var(--safe-bottom));
   }
@@ -389,7 +389,7 @@ body {
 /* Phones in landscape: the same height as in useCompactLayout. */
 @custom-variant short (@media (max-height: 499px));
 
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .install-hint {
     left: 1rem;
     right: 1rem;
@@ -405,14 +405,62 @@ body {
 
 /* News above the page keeps clear of the notch, so the page does not have to. */
 .page-notices:not(:empty) {
+  /* With large letters, one message would fill a phone. Its text scrolls, its answers stay. */
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding-top: var(--safe-top);
   background-color: var(--surface, #ffffff);
 }
 
 /* Several would leave no room for the page of a phone. The next one follows. */
-@media (max-width: 639px), (max-height: 499px) {
+@media (max-width: 39.99rem), (max-height: 499px) {
   .page-notices > :not(:first-child) {
     display: none;
+  }
+}
+
+/* A long message goes on below its answers. The shadow is as high as the gap above them. */
+.page-notices__answers {
+  box-shadow: 0 -4px 4px var(--surface, #ffffff);
+}
+
+/*
+ * Large letters on a phone. They grow as far as a message with its answers fits: at their full
+ * size, it would be cut in the middle of the sentence that says what to do.
+ */
+@media (max-width: 18rem) {
+  .page-notices__row {
+    gap: 8px;
+    padding: 4px 4px 4px 16px;
+  }
+
+  .page-notices__content {
+    gap: 8px;
+    padding-block: 4px;
+  }
+
+  .page-notices strong {
+    display: block;
+    font-size: min(1em, 6.5vw);
+    line-height: 1.25;
+  }
+
+  .page-notices .text-footnote {
+    font-size: min(var(--text-footnote), 6vw);
+    line-height: 1.35;
+  }
+
+  .page-notices__answers {
+    gap: 8px;
+    margin-block: 0;
+    padding-block: 0;
+  }
+
+  .page-notices .btn {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: min(1em, 5vw);
   }
 }
 
@@ -466,7 +514,7 @@ body:has(.nav-rail) #root .safe-x {
   border-radius: 1.5rem 1.5rem 0 0;
 }
 
-@media (min-width: 1024px) and (min-height: 500px) {
+@media (min-width: 64rem) and (min-height: 500px) {
   .agent-panel {
     top: 0;
     left: auto;
@@ -489,7 +537,7 @@ body:has(.nav-rail) #root .safe-x {
   }
 }
 
-@media (min-width: 1280px) and (min-height: 500px) {
+@media (min-width: 80rem) and (min-height: 500px) {
   body[data-agent='open'] #root {
     padding-right: var(--agent-width, 380px);
   }
@@ -537,14 +585,14 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
   display: none;
 }
 
-@media (max-width: 1023px) and (min-height: 500px) {
+@media (max-width: 63.99rem) and (min-height: 500px) {
   body[data-agent='open'] .app-screen--photo {
     height: 40dvh;
     min-height: 0;
   }
 }
 
-@media (min-width: 1024px) and (min-height: 500px) {
+@media (min-width: 64rem) and (min-height: 500px) {
   body[data-agent='open'] .beside-assistant {
     right: var(--agent-width, 380px);
     bottom: 0;
@@ -559,6 +607,18 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
   body[data-agent='open'] .beside-assistant {
     right: min(420px, 60vw);
     bottom: 0;
+  }
+}
+
+/* The chat stays beside a dialog, on a phone over it. Only a question before something is lost
+   covers it. */
+body:has([data-assistant='beside']):not(:has([data-assistant='covered'])) .agent-panel {
+  z-index: calc(var(--layer-dialog) + 1);
+}
+
+@media (min-width: 64rem) and (min-height: 500px) {
+  body[data-agent='open'] [data-assistant='beside'] {
+    right: var(--agent-width, 380px);
   }
 }
 
@@ -668,7 +728,7 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
   background: var(--surface, #ffffff);
 }
 
-@media (max-width: 1023px), (max-height: 499px) {
+@media (max-width: 63.99rem), (max-height: 499px) {
   .dialog-backdrop {
     align-items: flex-end;
     padding: 0;

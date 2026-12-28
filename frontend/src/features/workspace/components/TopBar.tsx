@@ -92,7 +92,6 @@ export function TopBar({
   analogTools = false,
   onToggleAnalogTools,
   onDevelopFilm,
-  onCompare,
   onSlideshow,
   photoPosition,
   actionsInBar = false,
@@ -142,8 +141,6 @@ export function TopBar({
   onToggleAnalogTools?: () => void
   /** Turns the selected scans into photos. */
   onDevelopFilm?: () => void
-  /** Undefined unless the selected photos can be compared. */
-  onCompare?: () => void
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
   /** Which photo is open, on compact screens. */
@@ -293,15 +290,6 @@ export function TopBar({
             icon: <FilmIcon className="h-5 w-5" />,
             onSelect: onDevelopFilm,
             disabled: !canExport,
-          },
-        ]
-      : []),
-    ...(narrow && onCompare
-      ? [
-          {
-            key: 'compare',
-            label: t('Compare {selectedCount} photos', { selectedCount }),
-            onSelect: onCompare,
           },
         ]
       : []),
@@ -614,17 +602,6 @@ export function TopBar({
           <span className={pillLabel}>{t('Filters')}</span>
           {filterCount ? <span className="badge badge--news">{filterCount}</span> : null}
         </button>
-        {onCompare && !narrow ? (
-          <button
-            type="button"
-            onClick={onCompare}
-            className={pillClasses}
-            title={t('Compare the selected photos (Shift + C)')}
-          >
-            {t('Compare')}
-            <CountBadge count={selectedCount} />
-          </button>
-        ) : null}
         {onQuickFix ? (
           <OverflowMenu
             label={t('Automatic corrections')}
@@ -882,13 +859,18 @@ function MinStarRow({
 }) {
   const stars = [0, 1, 2, 3, 4, 5] as const
   return (
-    <div className="flex gap-1.5" role="group" aria-label={t('Minimum rating')}>
+    <div
+      // On a phone on its side, the column has no room for six choices of 44 px in a row.
+      className="grid grid-cols-6 gap-1.5 max-lg:short:grid-cols-3"
+      role="group"
+      aria-label={t('Minimum rating')}
+    >
       {stars.map((s) => (
         <button
           key={s}
           type="button"
           aria-pressed={value === s}
-          className="chip min-w-0 flex-1 justify-center gap-0.5 px-1 max-lg:min-h-control"
+          className="chip min-w-0 justify-center gap-0.5 px-1 max-lg:min-h-control"
           onClick={() => onChange(s)}
           aria-label={
             s === 0 ? t('Any rating') : count(s, 'At least {n} star', 'At least {n} stars')

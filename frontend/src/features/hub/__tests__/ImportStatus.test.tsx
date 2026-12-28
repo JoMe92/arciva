@@ -6,6 +6,7 @@ import {
   beginUploads,
   completeUpload,
   initUpload,
+  leaveUploads,
   putUpload,
   receivedBytes,
 } from '../../../shared/api/uploads'
@@ -15,13 +16,14 @@ import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportNotice from '../components/ImportNotice'
 import ImportStatus from '../components/ImportStatus'
 import ImportProgress from '../components/ImportProgress'
-import { forgetImport, setImportOwner, startImport } from '../importPhotos'
+import { forgetImport, isExpected, setImportOwner, startImport } from '../importPhotos'
 import { ProgressSlot } from '../progressSlot'
 
 vi.mock('../../../shared/api/uploads', () => ({
   beginUploads: vi.fn(),
   initDirectUpload: vi.fn(),
   initUpload: vi.fn(),
+  leaveUploads: vi.fn(),
   putUpload: vi.fn(),
   receivedBytes: vi.fn(),
   completeUpload: vi.fn(),
@@ -124,6 +126,28 @@ it('imports the other photos when one fails, and goes on with it afterwards', as
   expect(vi.mocked(putUpload).mock.lastCall?.[4]).toBe(3)
 })
 
+it('tells the server which photos no longer come when the page is closed', async () => {
+  vi.mocked(leaveUploads).mockReset().mockResolvedValue(undefined)
+  const sent: (() => void)[] = []
+  vi.mocked(putUpload).mockImplementation(
+    () => new Promise((resolve) => sent.push(() => resolve({ ok: true, bytes: 1 })))
+  )
+  show()
+  await start(['1.jpg', '2.jpg'])
+  await waitFor(() => expect(sent).toHaveLength(2))
+  expect(isExpected('2.jpg')).toBe(true)
+  await act(async () => sent[0]())
+  await waitFor(() => expect(completeUpload).toHaveBeenCalledTimes(1))
+  window.dispatchEvent(new Event('pagehide'))
+  expect(leaveUploads).toHaveBeenCalledExactlyOnceWith(['2.jpg'])
+
+  await act(async () => sent[1]())
+  await ring('2 photos imported')
+  window.dispatchEvent(new Event('pagehide'))
+  expect(leaveUploads).toHaveBeenCalledTimes(1)
+  expect(isExpected('2.jpg')).toBe(false)
+})
+
 const WAIT = { timeout: 5_000 }
 
 it('says when the memory card can be erased', async () => {
@@ -166,7 +190,7 @@ it('does not send a file that the account already has', async () => {
   const photo = file('1.jpg')
   photo.arrayBuffer = async () => new TextEncoder().encode('1.jpg').buffer as ArrayBuffer
   await act(async () => startImport([photo], client, 'project'))
-  expect(await ring('1 photo imported')).toBeInTheDocument()
+  expect(await ring('1 photo was already here')).toBeInTheDocument()
   expect(putUpload).not.toHaveBeenCalled()
   expect(completeUpload).not.toHaveBeenCalled()
   expect(vi.mocked(initUpload).mock.lastCall?.[1].sha256).toMatch(/^[0-9a-f]{64}$/)
@@ -190,8 +214,33 @@ it('says which photos the library already had', async () => {
   vi.mocked(completeUpload).mockResolvedValueOnce({ status: 'DUPLICATE', assetId: 'old' })
   show()
   await start(['1.jpg', '2.jpg'])
-  const details = await openRing('2 photos imported')
-  expect(details.getByText('1 of them was already in your library')).toBeInTheDocument()
+  const details = await openRing('1 photo imported')
+  expect(details.getByText('1 more was already in your library')).toBeInTheDocument()
+})
+
+it.each([true, false])(
+  'counts two copies of a new file as one photo (finished with the file: %s)',
+  async (atOnce) => {
+    // The first one still waits for the worker, so the answer is not "DUPLICATE".
+    const merged = { status: 'QUEUED', assetId: '1.jpg' }
+    if (atOnce) {
+      vi.mocked(putUpload)
+        .mockResolvedValueOnce({ ok: true, bytes: 1, status: 'QUEUED' })
+        .mockResolvedValueOnce({ ok: true, bytes: 1, ...merged })
+    } else vi.mocked(completeUpload).mockImplementation(async () => merged)
+    show()
+    await start(['1.jpg', 'copy of 1.jpg'])
+    const details = await openRing('1 photo imported')
+    expect(details.getByText('1 more was already in your library')).toBeInTheDocument()
+  }
+)
+
+it('does not call photos imported that were already here', async () => {
+  vi.mocked(completeUpload).mockResolvedValue({ status: 'DUPLICATE', assetId: 'old' })
+  show()
+  await start(['1.jpg', '2.jpg'])
+  const details = await openRing('2 photos were already here')
+  expect(details.getByText('They are in your library and in the project.')).toBeInTheDocument()
 })
 
 it('adds photos to an import that is running, at most three at a time', async () => {

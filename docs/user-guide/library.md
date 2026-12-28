@@ -47,7 +47,7 @@ Photos that only the phone has are left out until the server has them. What you 
 
 ### Smart albums
 
-A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album…** and enter a name. Your albums are on all devices of your account, in a row above the photos. On a phone, open the **Filters** to see them; the row stays while something is searched or filtered. A tap opens one, a second tap shows all photos again.
+A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album…** beside them and enter a name. On a phone, the button is in the open **Filters**. Your albums are on all devices of your account, in a row above the photos. On a phone, open the **Filters** to see them; the row stays while something is searched or filtered. A tap opens one, a second tap shows all photos again.
 
 An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters, choose **Save as album…** again, enter the same name and choose **Replace**. **Delete album** removes only the album, never photos.
 
@@ -130,7 +130,9 @@ Exported photos contain the place only [if you want it](exporting.md).
 
 ![Three groups of similar photos](images/similar.webp "Each group has a suggestion.")
 
-**Similar photos** groups shots that look alike, such as a burst. Arciva marks one of each group as **Suggested**. Click a photo to see it large, and step through the group: if you zoom in, the next photo shows the same place. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the top, on a phone at the bottom, then moves all selected photos, and **Undo** brings them back. Check the suggestion first, you know best which one matters.
+**Similar photos** groups shots that look alike, such as a burst. Arciva compares your photos in the background, also while the page is closed, and each photo only once. Until it has finished, the page says how far it is, for example "1,200 of 4,000 photos compared", and already shows the groups found so far. New photos are compared after their import.
+
+Arciva marks one of each group as **Suggested**. Click a photo to see it large, and step through the group: if you zoom in, the next photo shows the same place. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the top, on a phone at the bottom, then moves all selected photos, and **Undo** brings them back. Check the suggestion first, you know best which one matters.
 
 If all photos of a group should stay, press **Keep all**. The group is done and only comes back when another similar photo joins it. **Show more groups** at the end loads the next ones.
 

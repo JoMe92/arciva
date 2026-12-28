@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import AccountSettings from '../AccountSettings'
 import AuthGate from '../AuthGate'
 import NewDeviceNotice from '../NewDeviceNotice'
@@ -28,7 +29,11 @@ const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 const show = (page: ReactNode) =>
-  render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>)
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>{page}</MemoryRouter>
+    </QueryClientProvider>
+  )
 
 type Sent = { method: string; path: string; body: unknown }
 /** Answers requests by "METHOD /path", and tells what was sent. */

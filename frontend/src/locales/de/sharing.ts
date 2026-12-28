@@ -68,6 +68,8 @@ export default {
   '2048 pixels wide or high.': '2048 Pixel breit oder hoch.',
   'Large photos take longer to upload, and need more space on the gallery host. About 60 fit into 1 GB.':
     'Große Fotos laden länger hoch und brauchen mehr Platz auf dem Galerie-Server. Etwa 60 passen in 1 GB.',
+  'As large as your photos, with your edits.':
+    'So groß wie deine Fotos, mit deinen Bearbeitungen.',
   'Visitors see it, but can choose more.': 'Besucher sehen sie, können aber mehr auswählen.',
   'Let visitors give stars': 'Besucher dürfen Sterne vergeben',
   'Let visitors write comments and mark places':
@@ -91,6 +93,7 @@ export default {
   'on the internet': 'im Internet',
   'at the address of this server': 'unter der Adresse dieses Servers',
   'New feedback': 'Neue Rückmeldung',
+  'Visitor without a name': 'Besucher ohne Namen',
   'All shared galleries': 'Alle geteilten Galerien',
   'Loading the gallery…': 'Galerie wird geladen…',
   'Shows the photos with the edits they have now': 'Zeigt die Fotos mit ihrer jetzigen Bearbeitung',

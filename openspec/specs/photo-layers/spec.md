@@ -88,3 +88,18 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 #### Scenario: Stored image is missing
 - **WHEN** the image of a mask cannot be found
 - **THEN** saving and exporting say so instead of leaving the mask out
+
+### Requirement: Templates for layers
+The server SHALL keep templates for layers with a name, their adjustments, opacity, the way a layer starts, a mask and a brush, in an order the user chooses. They belong to one account and MUST NOT be visible to others. A layer can say from which template it is.
+
+#### Scenario: Painted or found masks
+- **WHEN** a template is saved from a layer whose mask has painted parts or found objects
+- **THEN** these parts are left out, and gradients, brightness and color are kept
+
+#### Scenario: Name is taken
+- **WHEN** a template gets a name that another one of the user has
+- **THEN** it is refused, and nothing changes
+
+#### Scenario: Deleted template
+- **WHEN** a template is changed or deleted
+- **THEN** layers that were made from it stay as they are

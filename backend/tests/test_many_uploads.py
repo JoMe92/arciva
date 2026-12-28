@@ -1,5 +1,6 @@
 """Large imports announce many files at once, and finish each with its bytes."""
 
+import asyncio
 import hashlib
 import uuid
 from io import BytesIO
@@ -9,7 +10,7 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.app import models
-from backend.app.services import jobs
+from backend.app.services import dedup, jobs
 from backend.app.storage import PosixStorage
 
 from test_broken_uploads import space_left  # noqa: F401
@@ -234,3 +235,106 @@ async def test_not_with_the_project_or_files_of_another_account(
     assert response.status_code == 404
     [answer] = await begin([_info(data)])
     assert answer["existing_id"] is None and answer["upload"]
+
+
+@pytest.mark.asyncio
+async def test_a_photo_that_is_known_is_never_listed_twice(client, begin, put, queued):
+    project = (await client.post("/v1/projects", json={"title": "A"})).json()["id"]
+    url = f"/v1/projects/{project}/assets"
+    data = _photo()
+    [answer] = await begin([_info(data)], project)
+    first = answer["upload"]["asset_id"]
+
+    async def shown() -> tuple[list[str], list[str], int]:
+        since = {"since": "2020-01-01T00:00:00Z"}
+        changes = (await client.get(f"{url}/changes", params=since)).json()
+        listed = [photo["id"] for photo in (await client.get(url)).json()]
+        return listed, [photo["id"] for photo in changes["items"]], changes["total"]
+
+    # A photo on its way is listed. One that only stands in for it is not.
+    assert await shown() == ([first], [first], 1)
+    await put(answer["upload"], data)
+    again = await client.post(f"/v1/projects/{project}/uploads/init", json=_info(data))
+    upload = again.json()
+    assert upload["known"] and upload["asset_id"] != first
+    assert await shown() == ([first], [first], 1)
+
+    done = await client.post(
+        "/v1/uploads/complete",
+        json={"asset_id": upload["asset_id"]},
+        headers={"X-Upload-Token": upload["upload_token"]},
+    )
+    assert done.json()["asset_id"] == first
+    assert await shown() == ([first], [first], 1)
+
+
+async def _counted(client, project: str) -> set[int]:
+    """How many photos a project has, wherever that is said."""
+    cards = {one["id"]: one for one in (await client.get("/v1/projects")).json()}
+    hub = (await client.get("/v1/image-hub/projects")).json()["projects"]
+    return {
+        cards[project]["asset_count"],
+        (await client.get(f"/v1/projects/{project}")).json()["asset_count"],
+        *(one["asset_count"] for one in hub if one["project_id"] == project),
+    }
+
+
+async def _numbers(client, project: str) -> set[int]:
+    """Also in the list, which has the same number if all photos were uploaded."""
+    photos = (await client.get(f"/v1/projects/{project}/assets")).json()
+    return {len(photos), *await _counted(client, project)}
+
+
+@pytest.mark.asyncio
+async def test_two_copies_of_a_known_file_at_the_same_moment(
+    client, begin, put, queued, monkeypatch
+):
+    data = _photo()
+    [answer] = await begin([_info(data)])
+    first = answer["upload"]["asset_id"]
+    await put(answer["upload"], data)
+
+    # Over plain HTTP, the browser cannot make checksums.
+    copies = [_info(data, name, folder="Trip") for name in ("a.jpg", "b.jpg")]
+    for copy in copies:
+        del copy["sha256"]
+    project = (await client.post("/v1/projects", json={"title": "Two"})).json()["id"]
+    answers = await begin(copies, project)
+    demand, both, waiting = dedup.ai_consent.demand, asyncio.Event(), []
+
+    async def together(*args):
+        waiting.append(args)
+        if len(waiting) == 2:
+            both.set()
+        try:
+            # The second one does not come if it has to wait for the first one.
+            await asyncio.wait_for(both.wait(), 1)
+        except TimeoutError:
+            pass
+        return await demand(*args)
+
+    monkeypatch.setattr(dedup.ai_consent, "demand", together)
+    done = await asyncio.gather(*(put(one["upload"], data) for one in answers))
+    assert [one["asset_id"] for one in done] == [first, first]
+    assert len(waiting) == 2
+    photos = (await client.get(f"/v1/projects/{project}/assets")).json()
+    assert [photo["id"] for photo in photos] == [first]
+    assert await _numbers(client, project) == {1}
+
+
+@pytest.mark.asyncio
+async def test_cards_do_not_count_a_photo_that_only_stands_in(
+    client, begin, put, queued
+):
+    data = _photo()
+    project = (await client.post("/v1/projects", json={"title": "One"})).json()["id"]
+    [answer] = await begin([_info(data)], project)
+    await put(answer["upload"], data)
+    # Its upload never ends.
+    await client.post(f"/v1/projects/{project}/uploads/init", json=_info(data))
+    assert await _numbers(client, project) == {1}
+
+    # A project with nothing else still has its card.
+    empty = (await client.post("/v1/projects", json={"title": "None"})).json()["id"]
+    await client.post(f"/v1/projects/{empty}/uploads/init", json=_info(data))
+    assert await _numbers(client, empty) == {0}

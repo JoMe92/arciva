@@ -23,12 +23,16 @@ A gallery SHALL be open to everybody who has its link, without a login. The link
 - **WHEN** somebody without an account opens the link
 - **THEN** the photos are shown, without a login, and without the name of the owner unless the owner has entered one
 
+#### Scenario: The same page everywhere
+- **WHEN** a visitor opens a gallery on the own server, in the desktop application or on the gallery host
+- **THEN** the page looks the same and offers the same. Visitors do not load the application of the owner
+
 #### Scenario: Other parts of the application
 - **WHEN** a visitor calls any other address of the API
 - **THEN** the answer is the same as without the link
 
 ### Requirement: Copies without private data
-A gallery SHALL contain its own copies of the photos, with the edits they had when it was created or last updated, and a long edge of at most 2048 px. For downloads in full size, a gallery on the [gallery host](../gallery-host/spec.md) SHALL also contain edited copies in full size. The copies SHALL contain no metadata, neither place nor camera, and the gallery SHALL NOT tell the file names of the originals.
+A gallery SHALL contain its own copies of the photos, with the edits they had when it was created or last updated, and a long edge of at most 2048 px. For downloads in full size, a gallery SHALL also contain edited copies in full size. The copies SHALL contain no metadata, neither place nor camera, and the gallery SHALL NOT tell the file names of the originals.
 
 #### Scenario: Photo with a place
 - **WHEN** a photo with GPS data is part of a gallery
@@ -107,13 +111,17 @@ If a gallery has a password, visitors SHALL see nothing of it, not even the titl
 - **THEN** visitors who were in the gallery have to enter the new one
 
 ### Requirement: Selection by visitors
-If the owner asks for it, visitors SHALL be able to choose photos of a gallery, to write a note for each photo, and to send the selection with a message. On the own server, all visitors of a link SHALL share one selection. On the gallery host, visitors SHALL enter a name, and each SHALL have an own selection. After it was sent, it SHALL NOT change until the owner opens it again. Only the owner SHALL see which photos of the library were chosen.
+If the owner asks for it, visitors SHALL be able to choose photos of a gallery, and to send the selection with a message. They SHALL enter a name first, and each SHALL have an own selection, on the own server as on the [gallery host](../gallery-host/spec.md). After it was sent, it SHALL NOT change until the owner opens it again. Only the owner SHALL see which photos of the library were chosen.
 
 #### Scenario: Client chooses
-- **WHEN** a visitor chooses two photos, writes a note for a third one and sends the selection
-- **THEN** the owner sees the two photos and the note, and can mark the two as picks in their project or collect them in a new one
+- **WHEN** a visitor chooses two photos and sends the selection
+- **THEN** the owner sees the two photos, and can mark the two as picks in their project or collect them in a new one
 
-#### Scenario: Two visitors on the gallery host
+#### Scenario: Selection of an earlier version
+- **WHEN** the own server is updated, and a gallery has a selection that all visitors of the link shared
+- **THEN** photos, message and the time it was sent stay, notes are comments, and the first visitor who enters a name goes on with it
+
+#### Scenario: Two visitors
 - **WHEN** two visitors choose different photos
 - **THEN** neither changes the selection of the other, and the owner sees who chose what
 
@@ -134,7 +142,7 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 - **THEN** the library in the navigation and the gallery are marked, until the owner has opened the selection, which is also possible if it has no photos
 
 ### Requirement: Stars and comments of visitors
-If the owner allows it, visitors of a gallery on the gallery host SHALL be able to give stars, to comment on photos and on the gallery, and to mark a place on a photo. The owner SHALL be able to answer, to close and to delete comments. Texts SHALL be shown as text only. Nothing of it SHALL change the marks of the owner.
+If the owner allows it, visitors SHALL be able to give stars, to comment on photos and on the gallery, and to mark a place on a photo. The owner SHALL be able to answer, to close and to delete comments. Texts SHALL be shown as text only. Nothing of it SHALL change the marks of the owner.
 
 #### Scenario: Marked place
 - **WHEN** a visitor marks an area on a photo and writes "Please remove"

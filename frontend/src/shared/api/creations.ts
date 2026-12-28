@@ -62,6 +62,8 @@ type CreationInfo = {
   kind: CreationKind
   title: string
   project_id: string | null
+  /** The name of that project, if it still exists. */
+  project_title: string | null
   revision: number
   created_at: string
   updated_at: string
@@ -104,6 +106,8 @@ export const creationFontUrl = () => requireBase(`${PATH}/font.ttf`)
 
 const withUrls = (creation: Creation): Creation => ({
   ...creation,
+  // An older server does not name the project.
+  project_title: creation.project_title ?? null,
   photos: creation.photos.map((photo) => ({
     ...photo,
     thumb_url: withBase(photo.thumb_url),
@@ -113,10 +117,15 @@ const withUrls = (creation: Creation): Creation => ({
   })),
 })
 
-export async function fetchCreations(): Promise<CreationSummary[]> {
-  const creations = await request<CreationSummary[]>(PATH)
+/** All drafts, or those that were started in a project. */
+export async function fetchCreations(projectId?: string): Promise<CreationSummary[]> {
+  const creations = await request<CreationSummary[]>(
+    projectId ? `${PATH}?project_id=${encodeURIComponent(projectId)}` : PATH
+  )
   return creations.map((creation) => ({
     ...creation,
+    // An older server does not name the project, and lists all drafts everywhere.
+    project_title: creation.project_title ?? null,
     thumbs: Object.fromEntries(
       Object.entries(creation.thumbs).map(([id, url]) => [id, withBase(url)])
     ),

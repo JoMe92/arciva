@@ -181,6 +181,11 @@ const texts: Texts = {
   // components/NoticeBar.tsx
   Undo: 'Rückgängig',
   'Close message': 'Meldung schließen',
+  // components/WorkMessage.tsx
+  '{value} s': '{value} s',
+  'Loading the model': 'Modell wird geladen',
+  'Loading the model, {value}': 'Modell wird geladen, {value}',
+  '{value} more after this': 'Danach noch {value}',
   // components/OfflineNotice.tsx
   'Another account is logged in. Try again.':
     'Ein anderes Konto ist angemeldet. Versuche es noch einmal.',
@@ -300,12 +305,13 @@ const texts: Texts = {
     'Fragt einmal am Tag bei GitHub nach. GitHub sieht dabei die Internetadresse dieses Servers, sonst nichts.',
   'Version {version} is available. <0>What is new</0>':
     'Version {version} ist verfügbar. <0>Was ist neu?</0>',
-  // components/libraryPages.ts
+  // components/navPages.ts
+  'All projects': 'Alle Projekte',
+  'Back to the projects': 'Zurück zu den Projekten',
   'All photos': 'Alle Fotos',
   Map: 'Karte',
   'People and things': 'Personen und Dinge',
   'Similar photos': 'Ähnliche Fotos',
-  Collages: 'Collagen',
   'Shared galleries': 'Geteilte Galerien',
   'Color profiles': 'Farbprofile',
   Trash: 'Papierkorb',
@@ -823,7 +829,7 @@ const texts: Texts = {
   'Undo edits, marks and stacks, with Shift redo':
     'Bearbeitungen, Markierungen und Stapel rückgängig machen, mit Umschalt wiederholen',
   'Remove the selection from the project': 'Auswahl aus dem Projekt entfernen',
-  'Collages, books and films': 'Collagen, Fotobücher und Filme',
+  'Collages, books and films': 'Collagen, Bücher, Filme',
   'Go to the next photo or text': 'Zum nächsten Foto oder Text',
   Arrows: 'Pfeiltasten',
   'Move what is chosen, with Shift ten times as far':
@@ -856,6 +862,8 @@ const texts: Texts = {
   'Sliders and curves': 'Regler und Kurven',
   'Move the slider, or the chosen point of a curve':
     'Regler oder gewählten Punkt einer Kurve bewegen',
+  'On a color wheel: change the hue (← →) or the saturation (↑ ↓)':
+    'Auf einem Farbrad: Farbton (← →) oder Sättigung (↑ ↓) ändern',
   'Move it ten times as far': 'Zehnmal so weit bewegen',
   'Alt + arrow keys': 'Alt + Pfeiltasten',
   'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',

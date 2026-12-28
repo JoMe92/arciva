@@ -212,6 +212,20 @@ describe('TopBar layout', () => {
     expect(onPrint).toHaveBeenCalledOnce()
   })
 
+  it('keeps its controls in place when several photos are selected (LAY-17)', () => {
+    const names = (selectedCount: number) => {
+      const view = render(
+        <ThemeProvider>
+          <TopBar {...baseProps} view="grid" selectedCount={selectedCount} />
+        </ThemeProvider>
+      )
+      const buttons = screen.getAllByRole('button').map((one) => one.textContent)
+      view.unmount()
+      return buttons.map((name) => name?.replace(/\d+$/, ''))
+    }
+    expect(names(2)).toEqual(names(1))
+  })
+
   it('says how many photos it takes, also while only one of them is selected', () => {
     const props = { onSlideshow: vi.fn(), onPrint: vi.fn(), onShareGallery: vi.fn() }
     render(

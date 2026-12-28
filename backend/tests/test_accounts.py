@@ -9,7 +9,7 @@ import pytest
 import pytest_asyncio
 from fastapi import HTTPException, Response
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from starlette.requests import Request
 
@@ -737,6 +737,14 @@ async def test_delete_an_account(
                     storage_uri=storage.storage_key_for(path),
                 )
             )
+            for table in (models.Look, models.LayerPreset):
+                saved = {"name": "Mine", "user_id": owner_id}
+                values = (
+                    {"adjustments": {}}
+                    if table is models.Look
+                    else {"settings": {}, "position": 0}
+                )
+                db.add(table(**saved, **values))
         await db.commit()
     member = browser()
     await _login(member, account)
@@ -760,6 +768,11 @@ async def test_delete_an_account(
             select(models.Asset.user_id).where(models.Asset.user_id == user_id)
         )
         assert left.all() == []
+        for table in (models.Look, models.LayerPreset):
+            owners = await db.scalars(select(table.user_id).where(table.name == "Mine"))
+            assert owners.all() == [me]
+            await db.execute(delete(table).where(table.name == "Mine"))
+        await db.commit()
     assert not music.exists()
     assert kept.exists() and not gone.exists() and not signed_in.exists()
     kept.unlink()

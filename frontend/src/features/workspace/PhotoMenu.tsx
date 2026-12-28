@@ -6,6 +6,7 @@ import { commonCulling, SlidersIcon } from './components/MobileComponents'
 import CullingRows from './components/CullingRows'
 import type { InteractionPatch, Photo } from './types'
 import TurnIcon from '../../components/TurnIcon'
+import CollageIcon from '../../shared/icons/CollageIcon'
 import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
@@ -54,6 +55,7 @@ type PhotoActions = {
   onChangeTexts?: () => void
   onChangeFilmData?: () => void
   onExport?: () => void
+  onCompose?: () => void
   /** Puts the photos into another project, or with `create` into a new one. */
   onToProject?: (create: boolean) => void
   onRemove?: (target: 'project' | 'trash') => void
@@ -211,6 +213,12 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
         icon: <ExportIcon className={ICON} />,
         shortcut: 'E',
         onSelect: actions.onExport,
+      },
+      {
+        key: 'compose',
+        label: t('New collage, book or film…'),
+        icon: <CollageIcon className={ICON} />,
+        onSelect: actions.onCompose,
       },
     ],
     [

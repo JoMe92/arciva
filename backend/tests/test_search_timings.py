@@ -107,16 +107,18 @@ async def test_the_question_is_understood_while_the_look_is_compared(
 async def test_no_answer_goes_on_when_the_search_breaks(
     client, switched_on, question, searches, monkeypatch  # noqa: F811
 ):
-    ended = asyncio.Event()
+    asked, ended = asyncio.Event(), asyncio.Event()
 
     async def ask(*_, **__):
+        asked.set()
         try:
             await asyncio.sleep(3600)
         finally:
             ended.set()
 
     async def compare(*_):
-        await asyncio.sleep(0.05)
+        # Before that, there is no answer that could go on.
+        await asyncio.wait_for(asked.wait(), 20)
         raise ValueError("broken")
 
     monkeypatch.setattr(assistants, "ask", ask)

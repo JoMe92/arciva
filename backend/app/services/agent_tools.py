@@ -42,7 +42,8 @@ from pydantic import (
     ValidationError,
 )
 
-from .. import schemas
+from .. import db as database
+from .. import models, schemas
 from ..imaging import common_jpeg
 from . import (
     agent_orders,
@@ -891,13 +892,24 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             others += rest
             best = turn.photos.of(group["best_asset_id"])
             lines.append(f"best {best}, others {turn.photos.spans(rest)}")
+        # An older server compares while it answers, and does not say how far it is.
+        waiting = found.get("photos", 0) - found.get("compared", 0)
+        still = (
+            f"{count(waiting, 'photo')} of {found['photos']:,} are still being "
+            "compared in the background, so more groups may follow."
+            if waiting > 0
+            else ""
+        )
         if not others:
-            return "No similar photos."
+            return (
+                f"No similar photos so far. {still}" if still else "No similar photos."
+            )
         name = remember("similar", others)
         more = found["total"] - len(lines)
         lines.append(f"{more} more groups after these are tidied up." if more else "")
+        lines.append(still)
         head = f"{count(found['total'], 'group')}. All but the best: list {name}."
-        return "\n".join([head, *lines]).strip()
+        return "\n".join(line for line in [head, *lines] if line)
 
     async def opinion_on(photo_id: str, photo: dict[str, Any]) -> Any:
         """What the suggested stars are based on, in few words."""
@@ -1070,7 +1082,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Develop photos with sliders. Everything not given stays as it is. For a single
         photo the answer has the finished picture, so no other look is needed.
 
-        exposure: -4 to 4 stops, 0.3 is a little brighter. contrast: 0.2 to 2, neutral 1.
+        exposure: -4 to 4 stops, 0.3 is a bit brighter. contrast: 0.2 to 2, neutral 1.
         Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
         is warmer. saturation -1 is black and white.
 
@@ -1095,9 +1107,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
-        k2}.
+        k2}, look {strength}.
         profile: the look of the camera, only for RAW photos, such as
-        fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
+        fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
         given = locals()
         values = {name: given[name] for name in SLIDERS if given[name] is not None}
@@ -1532,16 +1544,27 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 known = await api.json("GET", "/v1/looks")
                 if save_as.strip().casefold() in {k["name"].casefold() for k in known}:
                     raise ToolError("There is a look with this name already.")
-                body = {"name": save_as, "adjustments": await api.adjustments(*source)}
+                adjustments = await api.adjustments(*source)
+                used = adjustments.get("look")
+                if used:
+                    # A look contains no other one, so its values come into this one.
+                    adjustments = {**used["adjustments"], **adjustments}
+                body = {"name": save_as, "adjustments": adjustments}
                 saved = await api.json("PUT", "/v1/looks", json=body)
                 turn.can_undo(kind="look", name=saved["name"])
+                if used:
+                    return (
+                        f"{step.label}. The photo had a look already. Its values are "
+                        "part of the new one at full strength, except for tools that "
+                        "the photo has settings of its own for."
+                    )
                 return step.label
         if not remove:
             raise ToolError("Give save_as and from_photo, or remove.")
         found = await find_look(remove)
         async with change(f"Removed the look {_quoted(found['name'])}") as step:
             await api("DELETE", f"/v1/looks/{found['id']}")
-            body = {name: found[name] for name in ("name", "adjustments")}
+            body = {name: found[name] for name in ("name", "category", "adjustments")}
             _call(turn, "PUT", "/v1/looks", body)
             return step.label
 
@@ -2105,6 +2128,17 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         turn.show([photo for photo in ids if photo in found])
         return f"{count(len(found))} shown."
 
+    async def _is_owner() -> bool:
+        async with database.SessionLocal() as db:
+            user = await db.get(models.User, turn.user_id)
+        return bool(user and user.is_owner)
+
+    async def _seen_part(part: str | None) -> str | None:
+        """Two parts are about the whole server."""
+        if part in ("sharing", "server") and not await _is_owner():
+            raise ToolError("Only the owner of the server has this part. Say so.")
+        return part
+
     @tool
     async def open_page(
         page: (
@@ -2114,9 +2148,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         project: str | None = None,
         photo: _Photos | None = None,
         theme: Literal["light", "dark", "system"] | None = None,
+        part: (
+            Literal["general", "account", "ai", "photos", "sharing", "server"] | None
+        ) = None,
     ) -> str:
-        """Lead the user to a page, a project or a photo, or switch the colors of the
-        application."""
+        """Lead the user to a page, a part of the settings, a project or a photo, or
+        switch the colors of the application."""
         place: dict[str, Any] = {"theme": theme} if theme else {}
         label = _THEMES[theme] if theme else ""
         if project or photo:
@@ -2133,8 +2170,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     turn.project_id if turn.project_id in ids else ids[0]
                 )
             label = "Opened a photo" if photo else label
-        elif page:
-            place["page"] = page
+        elif page or part:
+            place["page"] = page = "settings" if part else page
+            place["section"] = await _seen_part(part)
             label = _PAGES[page]
         if not place:
             raise ToolError("Say what to open.")
@@ -2149,8 +2187,15 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         press, for questions such as "where is" and "show me"."""
         guide = TOPICS[topic]
         async with turn.step(f"Looked at the guide: {topic}") as step:
+            text = guide.text
+            if guide.section == "sharing" and not await _is_owner():
+                text += (
+                    "\nThis user is not the owner of the server and does not have this "
+                    "part of the settings. Say that the owner has to do it."
+                )
+                show = False
             if not show:
-                return guide.text
+                return text
             place: dict[str, Any] = {"point_at": [n.split("|") for n in guide.press]}
             if guide.place in ("project", "photo"):
                 project_id, photo_id = turn.project_id, None
@@ -2304,6 +2349,7 @@ _TOOLS = {
     "colorGrading": "color grading",
     "blackWhite": "black and white",
     "pointColors": "point color",
+    "look": "strength of the look",
 }
 _LABELS = {
     "None": "no color label",

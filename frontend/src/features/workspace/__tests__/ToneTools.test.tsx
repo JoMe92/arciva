@@ -2,12 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { rememberGroup } from '../components/openGroups'
-import {
-  BlackWhiteTool,
-  ColorGradingTool,
-  LevelsTool,
-  PointColorTool,
-} from '../components/ToneTools'
+import { BlackWhiteTool, LevelsTool, PointColorTool } from '../components/ToneTools'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { createDefaultQuickFixState, NEW_POINT_COLOR } from '../quickFixState'
 
@@ -46,9 +41,7 @@ const slide = (name: string, value: number) =>
 
 // On a new device, most tools are closed.
 beforeEach(() =>
-  ['Levels', 'Black & White', 'Color Grading', 'Point Color'].forEach((title) =>
-    rememberGroup(title, true)
-  )
+  ['Levels', 'Black & White', 'Point Color'].forEach((title) => rememberGroup(title, true))
 )
 
 describe('Levels', () => {
@@ -77,23 +70,6 @@ describe('Black & White', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Show in black and white' }))
     slide('Blues', -50)
     expect(state.current).toMatchObject({ enabled: true, blue: -0.5, red: 0 })
-  })
-})
-
-describe('Color Grading', () => {
-  it('takes hue and saturation from the wheel, as one step like a slider', () => {
-    const onPointerDown = vi.fn()
-    const grading = createDefaultQuickFixState().colorGrading
-    const state = show(ColorGradingTool, grading, { onPointerDown })
-    fireEvent.click(screen.getByRole('radio', { name: 'Middle' }))
-    const wheel = screen.getByTestId('color-wheel')
-    wheel.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect
-    fireEvent.pointerDown(wheel, { clientX: 75, clientY: 50 })
-    expect(onPointerDown).toHaveBeenCalledOnce()
-    expect(state.current.midtones).toMatchObject({ hue: 90, saturation: 0.5 })
-    fireEvent.pointerMove(wheel, { clientX: 50, clientY: 300, buttons: 1 })
-    expect(state.current.midtones).toMatchObject({ hue: 180, saturation: 1 })
-    expect(state.current.shadows).toEqual(grading.shadows)
   })
 })
 

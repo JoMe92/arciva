@@ -63,3 +63,11 @@ it('selects a photo of the library with its circle, while a click opens it', () 
   // Stars belong to a project, which the library does not show otherwise.
   expect(screen.getByTitle('Rated in Lisbon')).toBeInTheDocument()
 })
+
+it('says on a small tile only that the photo is in the project, without a badge below it', () => {
+  const primary = { asset_id: 'a', original_filename: 'a.nef', type: 'RAW', projects: [] }
+  const tile = { id: 'a', primary, assetIds: ['a'] } as never
+  render(<AssetTile tile={tile} viewMode="grid" onClick={vi.fn()} compact disabled />)
+  expect(screen.getByText('In project')).toBeInTheDocument()
+  expect(screen.queryByText('RAW')).toBeNull()
+})

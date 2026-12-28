@@ -136,6 +136,10 @@ A user SHALL see the devices that are logged in, SHALL be able to log out each o
 - **WHEN** somebody logs in to the account from another device
 - **THEN** the devices of the user say so until the user has looked at the list
 
+#### Scenario: Login while Arciva is open
+- **WHEN** somebody logs in from another device while the user has Arciva open
+- **THEN** the message appears with the next page or when the user comes back to the window, without a reload, and the server is asked at most once a minute
+
 #### Scenario: Not sure who it was
 - **WHEN** a user closes this message without an answer
 - **THEN** nothing is confirmed, the message covers nothing meanwhile, and the next visit shows it again

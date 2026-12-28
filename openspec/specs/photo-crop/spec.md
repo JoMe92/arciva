@@ -50,6 +50,10 @@ The frame SHALL only contain parts of the photo.
 - **WHEN** a user turns the photo
 - **THEN** the frame becomes small enough to exclude the empty corners
 
+#### Scenario: Turned by the assistant
+- **WHEN** a user asks the assistant to turn a photo by some degrees
+- **THEN** the photo gets the largest frame without empty corners, and a frame that it has already stays, or shrinks if it has to
+
 ### Requirement: Mirror photos
 A user SHALL be able to mirror a photo left to right and top to bottom. The photo SHALL show the same part as before, mirrored, with its angle, perspective, masks and repairs. The original file MUST NOT change.
 

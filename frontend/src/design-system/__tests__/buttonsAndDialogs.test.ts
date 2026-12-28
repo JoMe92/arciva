@@ -57,7 +57,6 @@ const FILES = [
   'pages/ConnectServer.tsx',
   'pages/CreationEditor.tsx',
   'pages/People.tsx',
-  'pages/SharedGallery.tsx',
   'pages/Similar.tsx',
   'pages/Switch.tsx',
   'shared/components/VideoPlayer.tsx',
@@ -84,7 +83,6 @@ const OWN: Record<string, [count: number, why: string]> = {
     'the picture of a look, and the bin in its corner, where a round button of 44 px would hide it',
   ],
   'pages/People.tsx': [1, 'the tile of a person'],
-  'pages/SharedGallery.tsx': [2, 'the tile of a photo and its mark for choosing'],
   'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
 
@@ -278,7 +276,6 @@ describe('dialogs', () => {
     for (const [path, label] of [
       ['features/hub/components/SimilarViewer.tsx', 'Back to the groups'],
       ['features/workspace/components/CompareDialog.tsx', 'Back to the project'],
-      ['pages/SharedGallery.tsx', 'Back to the gallery'],
     ]) {
       const text = source(path)
       const back = buttons(text).find((tag) => tag.includes(`aria-label={t('${label}')}`))

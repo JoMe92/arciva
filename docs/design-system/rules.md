@@ -82,7 +82,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it | [Layout](patterns.md#layout) | Eye |
+| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it. A width in a style is in `rem`, so that large letters get the layout with more room for them | [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, Eye |
 | LAY-2 | A page is header, content and navigation. Only the content scrolls | [Layout](patterns.md#layout) | Eye |
 | LAY-3 | Content lies in `.page` and begins with `PageTitle.tsx`. No page sets a width, an edge or the size of its title itself | [Layout](patterns.md#layout) | `rules.test.ts` |
 | LAY-4 | Every page belongs to a place of the navigation, which marks it. The title of a page is its name there, on every device | [Layout](patterns.md#layout) | `AppNav.test.tsx`, `rules.test.ts` |
@@ -98,6 +98,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
+| LAY-20 | What is compared stands in sight together, on every size of LAY-14. If there is too little room, it gets smaller or shows less, and the rest is in a large view of one | [Layout](patterns.md#layout) | `wheelLayout.test.ts`, Eye |
 
 ## Navigation
 
@@ -155,7 +156,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SEL-4 | A selected photo has a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour | [Selection](components.md#selection) | `states.test.ts` |
 | SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | `SelectedPhotos.test.tsx`, Eye |
 | SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | `TopBar.test.tsx`, Eye |
-| SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `Library.test.tsx` |
+| SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `ActionBar.test.tsx`, `Library.test.tsx` |
 | SEL-8 | The word is "selected", and the number is written "12 selected", on every page and also for a visitor. Not "marked" and not "chosen" | [Choosing](patterns.md#choosing) | `states.test.ts` |
 
 ## Dialogs
@@ -168,11 +169,12 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
 | DLG-6 | The header has the title and "×", which `DialogHeader.tsx` brings for every dialog. The footer has "Cancel" on the left and the action on its right. The word for not doing it is "Cancel" | [Dialog](components.md#dialog) | Eye, `buttonsAndDialogs.test.ts` |
-| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it | [Dialog](components.md#dialog) | `together.test.tsx` |
+| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it. Beside the assistant, Escape closes only what has the focus | [Dialog](components.md#dialog) | `together.test.tsx` |
 | DLG-8 | Enter sends the form of a dialog | [Dialog](components.md#dialog) | Eye |
 | DLG-9 | Many settings are parts with a row that leads to them. What is for the whole server is a part of its own, which only its owner sees | [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
 | DLG-10 | A dialog that saves itself ends with "Done" alone. "Done" is outlined and never filled, there is no "Cancel" beside it, and no two buttons do the same | [Dialog](components.md#dialog) | `ModalShell.test.tsx`, `buttonsAndDialogs.test.ts` |
 | DLG-11 | A view that fills the window and is opened from a grid goes back with an arrow at the top left. What plays by itself ends with "Close" among its controls | [Views that fill the window](screens.md#views-that-fill-the-window) | Eye |
+| DLG-12 | The assistant is in reach beside every dialog, and what was entered stays. Only a question before something is lost (`danger`) covers it | [Assistant](components.md#assistant) | `besideDialogs.test.tsx` |
 
 ## Deleting and undoing
 
@@ -193,7 +195,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-3 | Progress of known length is a bar, `<progress>`, with the numbers below it. Of unknown length it is a word, and a number that rises if it takes longer than some seconds. There is no spinner | [Progress](components.md#progress) | `states.test.ts` |
 | FB-4 | Content that arrives has its room before it is there, as a quiet shape of the same size. Nothing jumps | [Progress](components.md#progress) | Eye |
 | FB-5 | A long task has one fixed place, in the header of every page, so that the user can go on. What it shows there covers no control | [Progress](components.md#progress) | Eye |
-| FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, and never holds the only way to something important | [Notice](components.md#notice) | Eye |
+| FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, never holds the only way to something important, and never covers controls: a bar at the bottom has `data-keep-clear`, and the notice stands above it | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-7 | A failure has a sign, stays until it is closed, and offers "Try again" if that can help | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-8 | A message stays where it belongs: in the form, dialog or panel. Its text says what kind it is, not only its colour | [Message](components.md#message) | Eye |
 | FB-9 | What waits for an answer stands above the page, takes its height from the page, covers nothing, and can always be closed | [News above the page](components.md#news-above-the-page) | Eye |
@@ -204,6 +206,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-14 | A page or list that loads shows grey shapes of its content where they are known. Otherwise it is one sentence, "Loading the galleries…", from `Loading.tsx`, in the place of the content | [Progress](components.md#progress) | `states.test.ts` |
 | FB-15 | A short fact is a `.badge`: plain on the page, `.badge--photo` on a photo, `.badge--ai` for a suggestion, `.badge--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
 | FB-16 | Content that could not be loaded says so in its place with `LoadFailed.tsx`: what is missing, and "Try again" | [Message](components.md#message) | `loadFailed.test.tsx` |
+| FB-17 | Work at one place, such as a part of a photo, says there what happens, with "Cancel". The place stays marked until the result is there, and the message does not cover it. It is said only once, not in a panel as well | [Progress](components.md#progress) | `PhotoToolOverlay.test.tsx`, `besidePlace.test.ts` |
 
 ## Sending and saving
 
@@ -232,7 +235,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | PHOTO-7 | A photo that could not be read shows a sign and words, never an empty area | [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | PHOTO-8 | Stars, pick, reject and colour label stand in this order everywhere | [Controls on photos](components.md#controls-on-photos) | Eye |
 | PHOTO-9 | An open photo looks and works the same wherever it was opened from | [Photos](patterns.md#photos) | Eye |
-| PHOTO-10 | In a strip of photos, the open one is in the middle, so that the next ones can be seen | [Photos](patterns.md#photos) | Eye |
+| PHOTO-10 | In a strip of photos, at least two are in sight on each side of the open one, as far as there is room. The strip moves only as far as that needs, so that a click in it does not take the next photo away from under the pointer | [Photos](patterns.md#photos) | Eye |
 
 ## Mouse, finger and keys
 
@@ -304,6 +307,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | KEY-7 | Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-8 | Text has a contrast of 4.5 to 1; icons, marks and the focus ring 3 to 1 | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
+| KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
+| KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 
 ## Wording
 

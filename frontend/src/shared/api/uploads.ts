@@ -35,6 +35,8 @@ export type PutUploadResponse = {
   bytes: number
   /** Only if the upload is finished with it, see `CompleteUploadResponse`. */
   status?: string
+  /** The photo that has the file already, if the upload was merged into it. */
+  assetId?: string
 }
 
 /** Either an upload to go on with, a photo that is already there, or why it cannot be sent. */
@@ -131,6 +133,14 @@ export async function initDirectUpload(payload: InitUploadPayload): Promise<Init
   return fromAnswer((await res.json()) as InitAnswer)
 }
 
+/** The page is being closed, so nobody sends these files any more. */
+export const leaveUploads = (assetIds: string[]) =>
+  request<void>('/v1/uploads/left', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds }),
+    keepalive: true,
+  })
+
 /** How many bytes the server has of a file whose upload broke off. */
 export async function receivedBytes(assetId: string, token: string): Promise<number> {
   const res = await send(requireBase(`/v1/uploads/${assetId}`), {
@@ -194,19 +204,22 @@ async function takeFromWindow(
 ): Promise<PutUploadResponse> {
   for (let start = offset; ; start += COPIED_BYTES) {
     const last = start + COPIED_BYTES >= size
-    const answer = await request<PutUploadResponse>(`/v1/uploads/${assetId}/from-window`, {
-      method: 'POST',
-      headers: { 'X-Upload-Token': token },
-      body: JSON.stringify({
-        ...place,
-        offset: start,
-        // The rest without a limit, so that the server sees a file that has grown.
-        length: last ? undefined : COPIED_BYTES,
-        finish: finish && last,
-      }),
-    })
+    const { asset_id, ...answer } = await request<PutUploadResponse & { asset_id?: string }>(
+      `/v1/uploads/${assetId}/from-window`,
+      {
+        method: 'POST',
+        headers: { 'X-Upload-Token': token },
+        body: JSON.stringify({
+          ...place,
+          offset: start,
+          // The rest without a limit, so that the server sees a file that has grown.
+          length: last ? undefined : COPIED_BYTES,
+          finish: finish && last,
+        }),
+      }
+    )
     onProgress?.(answer.bytes)
-    if (last) return answer
+    if (last) return { ...answer, assetId: asset_id }
   }
 }
 
@@ -252,6 +265,7 @@ function putPart(
           ok: Boolean(payload.ok),
           bytes: Number(payload.bytes) || file.size,
           status: payload.status,
+          assetId: payload.asset_id,
         })
       } catch {
         resolve({ ok: true, bytes: file.size })

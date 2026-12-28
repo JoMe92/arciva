@@ -62,7 +62,9 @@ export function Comments({
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-footnote font-semibold">
-                    {comment.mine ? t('You') : (comment.name ?? t('Photographer'))}
+                    {comment.mine
+                      ? t('You')
+                      : comment.name || (comment.by_owner ? t('Photographer') : t('A visitor'))}
                   </p>
                   <p className="text-caption text-text-muted">
                     {formatDateTime(comment.created_at)}

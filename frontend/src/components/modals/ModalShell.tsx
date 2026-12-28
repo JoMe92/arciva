@@ -1,6 +1,8 @@
 import React, { useRef } from 'react'
 import DialogHeader from '../DialogHeader'
+import { useAgentShown } from '../../features/agent/agentStore'
 import { useDialogFocus } from '../../shared/hooks/useDialogFocus'
+import { useReportDialog } from '../../shared/openDialogs'
 import { trapTab } from '../../shared/trapTab'
 import { t } from '../../shared/i18n'
 
@@ -14,7 +16,10 @@ export interface ModalShellProps {
   formId?: string
   primaryLabel?: string
   primaryDisabled?: boolean
-  /** The primary button deletes something that cannot be brought back. */
+  /**
+   * The primary button deletes something that cannot be brought back. Such a question waits for
+   * its answer: it covers the assistant, which stays in reach beside every other dialog.
+   */
   danger?: boolean
   /**
    * The dialog saves itself, or its answer is given already: it ends with "Done"
@@ -59,7 +64,9 @@ const ModalShell: React.FC<ModalShellProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
 
-  useDialogFocus(panelRef)
+  const chatBeside = useAgentShown() && !danger
+  useReportDialog(title, danger, panelRef)
+  useDialogFocus(panelRef, danger)
 
   const renderFooterRight = () => {
     if (done) {
@@ -105,11 +112,11 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="dialog-backdrop z-[72]">
+    <div className="dialog-backdrop z-[72]" data-assistant={danger ? 'covered' : 'beside'}>
       <div
         ref={panelRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!chatBeside}
         aria-label={title}
         tabIndex={-1}
         onKeyDown={(event) => {
@@ -126,6 +133,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           onClose={onClose}
           actions={headerRight}
           closeDisabled={closeDisabled}
+          assistant={!danger}
           closeLabel={t('Close {title}', { title })}
         />
         {nav}

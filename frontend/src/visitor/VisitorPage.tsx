@@ -133,7 +133,13 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             <h1 className="break-words text-title">{gallery.title}</h1>
             <p className="field-hint mt-2">
               {[
-                count(photos.length, '{n} photo', '{n} photos'),
+                gallery.complete === false
+                  ? count(
+                      photos.length,
+                      '{n} photo · more are being added',
+                      '{n} photos · more are being added'
+                    )
+                  : count(photos.length, '{n} photo', '{n} photos'),
                 gallery.ends_at
                   ? t('available until {date}', { date: formatDate(gallery.ends_at) })
                   : null,
@@ -146,7 +152,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                 {gallery.text}
               </p>
             ) : null}
-            {gallery.downloads ? (
+            {gallery.downloads && gallery.complete !== false && photos.length ? (
               <a href={`${addressOf(token)}/download`} download className="btn btn--secondary mt-5">
                 <DownloadIcon className="h-4 w-4" />
                 {t('Download all photos')}
@@ -190,7 +196,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             <p className="px-4 pb-16 pt-8 text-center text-body text-text-muted">
               {filter === 'chosen'
                 ? t('Nothing selected yet. Tap the circle on a photo.')
-                : t('No photo has a comment yet.')}
+                : filter === 'comments'
+                  ? t('No photo has a comment yet.')
+                  : t('There are no photos here yet.')}
             </p>
           )}
           {gallery.comments_allowed || general.length ? (

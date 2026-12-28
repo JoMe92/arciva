@@ -415,6 +415,54 @@ const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
   }
 }
 
+/** The small picture of a photo with its edits, or null as long as there is none. */
+function useEditedThumb(
+  photo: Photo,
+  state: QuickFixState | null | undefined,
+  /** The file without edits. */
+  file: string | null,
+  mayRender: boolean
+) {
+  const isVideo = photo.type === 'VIDEO'
+  const adjustments = useMemo(
+    () => (state && !isVideo ? renderedPayload(state) : null),
+    [isVideo, state]
+  )
+  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
+  return useThumbRender(
+    photo.id,
+    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : file,
+    adjustments ?? (development ? NO_ADJUSTMENTS : null),
+    mayRender
+  )
+}
+
+/** A photo in the filmstrip with its edits. It takes the picture of the grid if there is one. */
+function StripImage({ photo, state }: { photo: Photo; state?: QuickFixState | null }) {
+  const file = cachedThumb(photo)
+  const image = useEditedThumb(photo, state, file ?? null, true)
+  const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
+  return (
+    <>
+      <Thumb
+        photo={photo}
+        ownFilm={isFilm}
+        src={file}
+        alt={photo.name}
+        covered={Boolean(image)}
+        className={`h-full w-full object-cover ${image || isFilm ? 'invisible' : ''}`}
+      />
+      {image ? (
+        <RenderedImage
+          image={image}
+          alt={photo.name}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
+    </>
+  )
+}
+
 /** A photo in the grid with its edits. The file without them stays until they are drawn. */
 function GridImage({
   photo,
@@ -430,20 +478,8 @@ function GridImage({
   fit: 'object-cover' | 'object-contain'
 }) {
   const [, setLoadedSrc] = useState<string | null>(null)
-  const isVideo = photo.type === 'VIDEO'
-  const adjustments = useMemo(
-    () => (state && !isVideo ? renderedPayload(state) : null),
-    [isVideo, state]
-  )
-  const isFilm = Boolean(state?.film) && !isVideo
-  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
-  const loaded = loadedGridImage(photo)
-  const image = useThumbRender(
-    photo.id,
-    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
-    adjustments ?? (development ? NO_ADJUSTMENTS : null),
-    useMayDrawEdits()
-  )
+  const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
+  const image = useEditedThumb(photo, state, loadedGridImage(photo), useMayDrawEdits())
   return (
     <>
       {/* The browser chooses the sharper file only where the tile needs it. */}
@@ -569,6 +605,7 @@ export function DetailView({
   local,
   photoRatio,
   quickFixState,
+  savedStateOf,
   adjusting = false,
   editing = false,
   compact = false,
@@ -602,6 +639,11 @@ export function DetailView({
   /** Width by height of the photo without its crop. */
   photoRatio?: number | null
   quickFixState?: QuickFixState | null
+  /**
+   * The edits that the filmstrip shows. It follows when a slider is released: while one moves,
+   * the open photo has the renderer for itself.
+   */
+  savedStateOf?: (photoId: string) => QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
   /** The sliders are on the screen. */
@@ -1524,12 +1566,7 @@ export function DetailView({
                           .join(', ')}
                       >
                         <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-                          <Thumb
-                            photo={p}
-                            src={cachedThumb(p)}
-                            alt={p.name}
-                            className="h-full w-full object-cover"
-                          />
+                          <StripImage photo={p} state={savedStateOf?.(p.id)} />
                         </div>
                         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
                         {selected ? (

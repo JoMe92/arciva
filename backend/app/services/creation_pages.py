@@ -103,9 +103,11 @@ def _shown_part(photo: Image.Image, item: schemas.CreationPhoto, place: Box) -> 
     ratio = (right - left) / (bottom - top)
     width = min(photo.width, photo.height * ratio) / item.zoom
     height = width / ratio
-    x = (photo.width - width) * item.focus_x
-    y = (photo.height - height) * item.focus_y
-    return x, y, x + width, y + height
+    # One side is often exactly as long as the photo, but rounding can make it longer by
+    # a trillionth. Pillow refuses to draw even that.
+    x = max(0.0, photo.width - width) * item.focus_x
+    y = max(0.0, photo.height - height) * item.focus_y
+    return x, y, min(photo.width, x + width), min(photo.height, y + height)
 
 
 def draw_photo(

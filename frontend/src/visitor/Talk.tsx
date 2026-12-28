@@ -62,7 +62,9 @@ export function Comments({
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-footnote font-semibold">
-                    {comment.mine ? t('You') : (comment.name ?? t('Photographer'))}
+                    {comment.mine
+                      ? t('You')
+                      : comment.name || (comment.by_owner ? t('Photographer') : t('A visitor'))}
                   </p>
                   <p className="text-caption text-text-muted">
                     {formatDateTime(comment.created_at)}
@@ -127,6 +129,7 @@ export function Composer({
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [arrived, setArrived] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (shape) field.current?.focus()
@@ -136,8 +139,12 @@ export function Composer({
     if (!text.trim() || pending) return
     setPending(true)
     setError(null)
+    setArrived(false)
     try {
-      if (await onSend(text.trim())) setText('')
+      if (await onSend(text.trim())) {
+        setText('')
+        setArrived(true)
+      }
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
@@ -202,6 +209,9 @@ export function Composer({
       >
         {pending ? t('Sending…') : t('Send comment')}
       </button>
+      <p role="status" className="field-hint empty:hidden">
+        {arrived && !text ? t('The comment has arrived.') : null}
+      </p>
     </form>
   )
 }

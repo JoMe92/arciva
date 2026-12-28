@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import { fetchGalleries, publishGallery, type Gallery } from '../../shared/api/galleries'
-import { rich, t } from '../../shared/i18n'
+import { count, rich, t } from '../../shared/i18n'
 import GalleryHostSettings from './GalleryHostSettings'
 import { GalleryLink, LinkReach } from './GalleryLink'
 import { GalleryState } from './GalleryState'
@@ -112,8 +112,9 @@ function PublishGallery({
   const queryClient = useQueryClient()
   const { host, connected, isOwner } = useInternet()
   const [password, setPassword] = useState('')
+  const asksPassword = gallery.password_again ?? gallery.has_password
   const publish = useMutation({
-    mutationFn: () => publishGallery(gallery.id, gallery.has_password ? password : undefined),
+    mutationFn: () => publishGallery(gallery.id, asksPassword ? password : undefined),
     onSuccess: (next) => {
       queryClient.setQueryData<Gallery[]>(['galleries'], (list) =>
         list?.map((entry) => (entry.id === next.id ? { ...entry, ...next } : entry))
@@ -177,11 +178,18 @@ function PublishGallery({
         <p className="message message--warning">
           {t('The link changes. The old one stops working at once, so send the new one.')}
         </p>
-        {gallery.chosen || gallery.selection_sent_at || gallery.selection ? (
+        {gallery.selection || gallery.stars || gallery.comments_allowed || gallery.chosen ? (
           <p>
             {t(
-              'What visitors have selected and written so far stays with you. On the internet, each visitor enters a name and begins a selection of their own.'
-            )}
+              'What visitors have selected and written so far stays with you, but they do not see it any more. With the new link, they enter their name again and begin anew.'
+            )}{' '}
+            {gallery.still_choosing
+              ? count(
+                  gallery.still_choosing,
+                  '{n} visitor is still choosing.',
+                  '{n} visitors are still choosing.'
+                )
+              : null}
           </p>
         ) : null}
         {abilities.length ? (
@@ -194,11 +202,11 @@ function PublishGallery({
             </ul>
           </div>
         ) : null}
-        {gallery.has_password ? (
+        {asksPassword ? (
           <Field
             label={t('Password for visitors')}
             hint={t(
-              'Arciva cannot read the password of this gallery and take it along. Enter it again, or a new one.'
+              'It was set with an earlier version of Arciva and cannot be taken along. Enter it again, or a new one.'
             )}
           >
             {(field) => (

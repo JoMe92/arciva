@@ -6,7 +6,7 @@ from typing import Any, Literal, Sequence
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
@@ -27,6 +27,7 @@ from .photo_suggestions import load_suggestions
 from . import photo_discard
 from .derivatives import derivative_urls, listed_images
 from .folders import is_exported, load_folders
+from .unfinished_uploads import NOT_UPLOADED, not_uploaded
 
 logger = logging.getLogger("arciva.assets")
 
@@ -248,6 +249,25 @@ _RAW_COLUMNS = (
 )
 
 
+def not_a_stand_in(asset_id: Any) -> ColumnElement[bool]:
+    """Leaves out photos that only stand in for one the account already has.
+
+    They are gone as soon as their upload ends. Shown meanwhile, the project would have
+    a photo too many, which cannot be opened.
+    """
+    return ~exists().where(
+        models.Upload.asset_id == asset_id, models.Upload.duplicate_id.is_not(None)
+    )
+
+
+async def only_uploaded(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
+    """For the number of photos in a project: only links to photos that are there, or on
+    their way. The list also shows the places of photos that were not uploaded.
+    """
+    link = models.ProjectAsset.asset_id
+    return and_(not_a_stand_in(link), link.not_in(await not_uploaded(db, user_id)))
+
+
 async def photo_list_json(
     db: AsyncSession,
     project_id: UUID,
@@ -258,9 +278,17 @@ async def photo_list_json(
     asset_ids: Sequence[UUID] | None = None,
 ) -> bytes:
     """What `load_asset_items` returns, as JSON and fast enough for thousands."""
+    columns = _RAW_COLUMNS
+    if waiting := await not_uploaded(db, user_id):
+        warnings = case(
+            (models.Asset.id.in_(waiting), NOT_UPLOADED),
+            else_=models.Asset.metadata_warnings,
+        ).label("assets_metadata_warnings")
+        columns = [warnings if c.name == warnings.name else c for c in columns]
     query = _photos_query(
-        _RAW_COLUMNS, project_id, user_id, sort, whole=limit is None
+        columns, project_id, user_id, sort, whole=limit is None
     ).limit(limit)
+    query = query.where(not_a_stand_in(models.ProjectAsset.asset_id))
     if asset_ids is not None:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()
@@ -321,6 +349,10 @@ async def load_asset_items(
         )
         for asset, link, pair, state, exported in rows
     ]
+    waiting = await not_uploaded(db, user_id)
+    for item in items:
+        if item.id in waiting:
+            item.metadata_warnings = [NOT_UPLOADED]
     if asset_ids:
         order_map = {asset_id: idx for idx, asset_id in enumerate(asset_ids)}
         items.sort(key=lambda item: order_map.get(item.id, len(order_map)))
@@ -365,6 +397,7 @@ async def asset_detail(
 
     suggestion = (await load_suggestions(db, asset.user_id, [asset.id])).get(asset.id)
     folders = (await load_folders(db, [asset.id])).get(asset.id)
+    waiting = await not_uploaded(db, asset.user_id)
     metadata_state_out: schemas.MetadataStateOut | None = None
     if metadata and link:
         metadata_state_out = schemas.MetadataStateOut(
@@ -397,7 +430,11 @@ async def asset_detail(
         processing_started_at=asset.processing_started_at,
         completed_at=asset.completed_at,
         last_error=asset.last_error,
-        metadata_warnings=warnings_from_text(asset.metadata_warnings),
+        metadata_warnings=(
+            [NOT_UPLOADED]
+            if asset.id in waiting
+            else warnings_from_text(asset.metadata_warnings)
+        ),
         thumb_url=urls.thumb_url,
         preview_url=urls.preview_url,
         derivatives=derivatives,

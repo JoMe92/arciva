@@ -6,6 +6,7 @@ Browsers with WebGPU use the same models, see frontend/src/features/workspace/mo
 from __future__ import annotations
 
 import asyncio
+import os
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
@@ -16,6 +17,7 @@ import numpy as np
 from PIL import Image
 
 from . import edit_models, model_sessions
+from .model_sessions import Stop
 
 T = TypeVar("T")
 #: Left, top, right and bottom, as fractions of the photo.
@@ -38,19 +40,37 @@ _KEEP_PHOTOS = 3
 # One after another, as each takes several cores and up to 1 GB.
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="object-tools")
 _seen: OrderedDict[str, list[np.ndarray]] = OrderedDict()
+#: Only for the thread of `_worker`. Who removes one thing often removes another.
+_sessions: dict[str, Any] = {}
+_KEEP_SECONDS = 120
+_idle: asyncio.TimerHandle | None = None
+#: Somebody waits for the result, so only one core is left for everything else.
+_THREADS = max(1, (os.cpu_count() or 2) - 1)
 
 
 async def _run(job: Callable[..., T], *args: Any) -> T:
-    return await asyncio.get_running_loop().run_in_executor(_worker, job, *args)
+    global _idle
+    try:
+        return await model_sessions.run_until_left(_worker, job, *args)
+    finally:
+        if _idle:
+            _idle.cancel()
+        _idle = asyncio.get_running_loop().call_later(
+            _KEEP_SECONDS, _worker.submit, _sessions.clear
+        )
 
 
-def _session(name: str):
-    if f"{name}_data" in edit_models.FILES:
-        edit_models.path_of(f"{name}_data")
-    return model_sessions.on_processor(edit_models.path_of(name))
+def _session(name: str) -> Any:
+    if name not in _sessions:
+        if f"{name}_data" in edit_models.FILES:
+            edit_models.path_of(f"{name}_data")
+        _sessions[name] = model_sessions.on_processor(
+            edit_models.path_of(name), threads=_THREADS
+        )
+    return _sessions[name]
 
 
-def _look_at(preview: Path, part: Box | None = None) -> list[np.ndarray]:
+def _look_at(stop: Stop, preview: Path, part: Box | None = None) -> list[np.ndarray]:
     with Image.open(preview) as file:
         width, height = file.size
         x0, y0, x1, y1 = part or (0, 0, 1, 1)
@@ -60,11 +80,24 @@ def _look_at(preview: Path, part: Box | None = None) -> list[np.ndarray]:
         )
     pixels = (np.asarray(image, np.float32) / 255 - _MEAN) / _STD
     batch = pixels.transpose(2, 0, 1)[None]
-    return _session("vision_encoder.onnx").run(None, {"pixel_values": batch})
+    return stop.run(_session("vision_encoder.onnx"), None, {"pixel_values": batch})
+
+
+def _view(
+    stop: Stop, key: str, preview: Path, part: Box | None = None
+) -> list[np.ndarray]:
+    """What the model sees in a photo, or in a part of it."""
+    if part:
+        key = f"{key}/{part}"
+    seen = _seen.pop(key, None) or _look_at(stop, preview, part)
+    _seen[key] = seen
+    while len(_seen) > _KEEP_PHOTOS:
+        _seen.popitem(last=False)
+    return seen
 
 
 def _decode(
-    seen: list[np.ndarray], points: np.ndarray, labels: np.ndarray
+    stop: Stop, seen: list[np.ndarray], points: np.ndarray, labels: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
     session = _session("prompt_encoder_mask_decoder.onnx")
     inputs = {f"image_embeddings.{index}": part for index, part in enumerate(seen)}
@@ -73,29 +106,25 @@ def _decode(
         "input_labels": labels,
         "input_boxes": np.zeros((1, 0, 4), np.float32),
     }
-    scores, masks = session.run(["iou_scores", "pred_masks"], inputs)
+    scores, masks = stop.run(session, ["iou_scores", "pred_masks"], inputs)
     return scores[0, 0], masks[0, 0]
 
 
 def _find(
+    stop: Stop,
     key: str,
     preview: Path,
     points: Sequence[tuple[float, float, bool]],
     box: Box | None = None,
     part: Box | None = None,
 ) -> tuple[list[float], list[bytes]]:
-    if part:
-        key = f"{key}/{part}"
-    seen = _seen.pop(key, None) or _look_at(preview, part)
-    _seen[key] = seen
-    while len(_seen) > _KEEP_PHOTOS:
-        _seen.popitem(last=False)
+    seen = _view(stop, key, preview, part)
     # The model knows a box by two corners with labels of their own.
     corners = [(box[0], box[1], 2), (box[2], box[3], 3)] if box else []
     marks = [*corners, *points]
     places = np.array([[[[x, y] for x, y, _ in marks]]], np.float32) * _SIDE
     labels = np.array([[[int(label) for *_, label in marks]]], np.int64)
-    scores, masks = _decode(seen, places, labels)
+    scores, masks = _decode(stop, seen, places, labels)
     values = (np.clip(masks / _LIMIT, -1, 1) + 1) * 127.5
     return (
         [float(score) for score in scores],
@@ -120,7 +149,17 @@ async def find_object(
     return await _run(_find, key, preview, points, box, part)
 
 
-def _fill(png: bytes) -> bytes:
+def _prepare(stop: Stop, key: str, preview: Path) -> None:
+    _view(stop, key, preview)
+    _session("prompt_encoder_mask_decoder.onnx")
+
+
+async def look_at(key: str, preview: Path) -> None:
+    """Looks at a photo before somebody taps an object in it, as that takes longest."""
+    await _run(_prepare, key, preview)
+
+
+def _fill(stop: Stop, png: bytes) -> bytes:
     try:
         with Image.open(BytesIO(png), formats=["PNG"]) as file:
             if max(file.size) > MAX_FILL_SIDE:
@@ -133,7 +172,7 @@ def _fill(png: bytes) -> bytes:
         raise ValueError("Nothing is marked.")
     image = pixels[..., :3].transpose(2, 0, 1)[None]
     inputs = {"image": image, "mask": keep[None, None]}
-    (result,) = _session("migan.onnx").run(None, inputs)
+    (result,) = stop.run(_session("migan.onnx"), None, inputs)
     with BytesIO() as target:
         filled = Image.fromarray(result[0].transpose(1, 2, 0))
         filled.save(target, "PNG", compress_level=1)

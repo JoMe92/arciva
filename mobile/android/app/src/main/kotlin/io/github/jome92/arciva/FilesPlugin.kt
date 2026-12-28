@@ -115,32 +115,44 @@ class FilesPlugin : Plugin() {
             call.resolve()
         } catch (_: IOException) {
             call.reject(NO_SPACE)
+        } catch (_: RuntimeException) {
+            // An error that nobody catches would end the app.
+            call.reject("This phone does not accept the file.")
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun saveShared(item: Outgoing) {
+    private fun saveShared(item: Outgoing) = try {
+        saveShared(item, item.type)
+    } catch (_: RuntimeException) {
+        // The gallery does not accept every RAW format.
+        saveShared(item, "application/octet-stream")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveShared(item: Outgoing, type: String) {
         val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
-        val collection = when (directory(item.type)) {
+        val collection = when (directory(type)) {
             Environment.DIRECTORY_PICTURES -> MediaStore.Images.Media.getContentUri(volume)
             Environment.DIRECTORY_MOVIES -> MediaStore.Video.Media.getContentUri(volume)
             else -> MediaStore.Downloads.getContentUri(volume)
         }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, item.file.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, item.type)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${directory(item.type)}/Arciva")
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${directory(type)}/Arciva")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = context.contentResolver
         val uri: Uri = resolver.insert(collection, values) ?: throw IOException()
+        var complete = false
         try {
             resolver.openOutputStream(uri)?.use { out -> item.file.inputStream().use { it.copyTo(out) } }
                 ?: throw IOException()
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        } catch (error: IOException) {
-            resolver.delete(uri, null, null)
-            throw error
+            complete = true
+        } finally {
+            if (!complete) resolver.delete(uri, null, null)
         }
     }
 

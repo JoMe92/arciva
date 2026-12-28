@@ -46,6 +46,8 @@ export function PhotoPicker({
         <div className="flex min-h-0 flex-1 flex-col">
           <ImageHubBrowser
             mode="select"
+            single
+            startWith={raw ? 'RAW' : undefined}
             serverOnly
             selectedIds={new Set(tile ? [tile.id] : [])}
             onSelect={select}

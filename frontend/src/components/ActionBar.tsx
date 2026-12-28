@@ -14,6 +14,8 @@ export type BarAction = {
   more?: boolean
 }
 
+/** So many fit beside each other with their words (SEL-7), with the menu “More”. */
+const MOST = 5
 const BUTTON =
   'flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-[11px] font-semibold leading-tight disabled:opacity-40'
 
@@ -36,8 +38,14 @@ export default function ActionBar({
   className?: string
 }) {
   const pressed = onPhoto ? 'active:bg-white/15' : 'active:bg-surface-muted'
-  const more = actions.filter((action) => action.more)
-  const buttons = actions.filter((action) => !action.more)
+  const danger = actions.filter((action) => action.danger && !action.more)
+  const usual = actions.filter((action) => !action.danger && !action.more)
+  const hasMore = actions.some((action) => action.more)
+  // What has no room goes into the menu as well, which then takes a place itself.
+  const room = MOST - danger.length
+  const shown = usual.slice(0, usual.length + Number(hasMore) > room ? room - 1 : room)
+  const buttons = [...shown, ...danger]
+  const more = actions.filter((action) => !buttons.includes(action))
   const button = ({ key, label, shortLabel, icon, onSelect, danger }: BarAction) => (
     <button
       key={key}
@@ -69,7 +77,7 @@ export default function ActionBar({
       } ${className}`}
     >
       <div className={rail ? 'flex w-16 flex-col gap-1 p-1' : 'mx-auto flex max-w-xl gap-1 p-1'}>
-        {buttons.filter(({ danger }) => !danger).map(button)}
+        {shown.map(button)}
         {more.length ? (
           <OverflowMenu
             items={more}
@@ -85,7 +93,7 @@ export default function ActionBar({
             }}
           />
         ) : null}
-        {buttons.filter(({ danger }) => danger).map(button)}
+        {danger.map(button)}
       </div>
     </div>
   )

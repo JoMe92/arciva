@@ -378,6 +378,10 @@ const texts: Texts = {
   'The mask is not shown.': 'Die Maske ist nicht zu sehen.',
   // features/workspace/layers/photoPixels.ts
   'The browser has no canvas': 'Der Browser hat keine Zeichenfläche',
+  // features/workspace/layers/useEditWork.ts and WorkOnPhoto.tsx
+  'Done.': 'Fertig.',
+  '{description} did not work.': '„{description}“ hat nicht geklappt.',
+  'Cancelled. The photo is as it was.': 'Abgebrochen. Das Foto ist wie vorher.',
   // features/workspace/layers/useLocalEdits.ts
   'Change layer': 'Ebene ändern',
   '{description} did not work. Please try again.':
@@ -392,10 +396,14 @@ const texts: Texts = {
   'Nothing was found here. Please tap another place.':
     'Hier wurde nichts gefunden. Bitte tippe auf eine andere Stelle.',
   'Finding the object': 'Objekt finden',
+  'Finding the object…': 'Objekt wird gesucht…',
   'Changing the object': 'Objekt ändern',
   'Nothing was found here. Please paint over it.':
     'Hier wurde nichts gefunden. Bitte übermale die Stelle.',
   Removing: 'Entfernen',
+  'Removing the object…': 'Objekt wird entfernt…',
+  'Healing the place…': 'Stelle wird repariert…',
+  'Copying…': 'Stelle wird geklont…',
   'Looking for dust…': 'Staub wird gesucht…',
   'Removing dust': 'Staub entfernen',
   'Delete dust repairs': 'Staubreparaturen löschen',
@@ -425,19 +433,20 @@ const texts: Texts = {
   '{made} of {length}…': '{made} von {length}…',
   'Create {length} images': '{length} Bilder erstellen',
   'Download {length} images': '{length} Bilder herunterladen',
-  'Collage of {length} photos as {label}, {description}':
-    'Collage aus {length} Fotos als {label}, {description}',
+  '{length} photos in one image as {label}, {description}':
+    '{length} Fotos in einem Bild als {label}, {description}',
   '{value} as {label}, {description}': '{value} als {label}, {description}',
   '{length} photos': '{length} Fotos',
   'One image each': 'Einzelbilder',
-  'A collage has up to {MAX_COLLAGE} photos.': 'Eine Collage hat bis zu {MAX_COLLAGE} Fotos.',
+  'All in one image': 'Alle in einem Bild',
+  'Up to {MAX_COLLAGE} photos fit into one image.':
+    'In ein Bild passen bis zu {MAX_COLLAGE} Fotos.',
   Section: 'Ausschnitt',
   'Or drag the photo.': 'Oder das Foto verschieben.',
   Border: 'Rand',
   // features/workspace/models/objectModels.ts
   'No answer': 'Keine Antwort',
   'The worker failed': 'Der Hintergrundprozess ist abgestürzt',
-  'Loading the model, {value}': 'Modell wird geladen, {value}',
   // features/workspace/photoFacts.ts
   unknown: 'unbekannt',
   Yes: 'Ja',
@@ -453,6 +462,10 @@ const texts: Texts = {
   'Import date': 'Importdatum',
   'could not be processed': 'Verarbeitung fehlgeschlagen',
   'file is incomplete': 'Datei unvollständig',
+  'not uploaded': 'nicht hochgeladen',
+  'Not uploaded': 'Nicht hochgeladen',
+  'The import ended before this photo arrived. Import the file again to fill this place, or move it to the trash.':
+    'Der Import endete, bevor dieses Foto ankam. Importiere die Datei noch einmal, dann füllt sie diesen Platz. Oder lege ihn in den Papierkorb.',
   'The file is empty. If you still have the photo, import it again.':
     'Die Datei ist leer. Falls du das Foto noch hast, importiere es erneut.',
   'macOS makes such files next to photos for its own notes. There is no picture in it, so you can delete it.':
@@ -470,13 +483,16 @@ const texts: Texts = {
     'Die RAW-Datei konnte nicht vollständig gelesen werden, deshalb fehlt vielleicht die Vorschau.',
   // features/workspace/photoFinder.ts
   'Newest first': 'Neueste zuerst',
+  Newest: 'Neueste',
+  Oldest: 'Älteste',
+  Added: 'Zuletzt',
   'Oldest first': 'Älteste zuerst',
   'Last added first': 'Zuletzt hinzugefügt',
   // features/workspace/printLayout.ts
   '10 × 15 cm': '10 × 15 cm',
   '13 × 18 cm': '13 × 18 cm',
   'US Letter': 'US Letter',
-  // features/workspace/quickFixState.ts
+  // features/workspace/edits/
   Calibration: 'Kalibrierung',
   'Lookup table': 'Farbtabelle',
   // features/workspace/socialCanvas.ts

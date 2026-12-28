@@ -8,6 +8,7 @@ import PageTitle from '../components/PageTitle'
 import { ChangeGalleryDialog } from '../features/galleries/ChangeGalleryDialog'
 import { DeleteGalleryDialog } from '../features/galleries/DeleteGalleryDialog'
 import { formatDay } from '../features/galleries/GalleryFields'
+import { EarlierComments, forOwner } from '../features/galleries/EarlierComments'
 import { GalleryActions } from '../features/galleries/GalleryActions'
 import { LinkReach } from '../features/galleries/GalleryLink'
 import { flowOf, GalleryFlow } from '../features/galleries/GalleryFlow'
@@ -46,9 +47,7 @@ export default function GalleryPage() {
     refetchInterval: ({ state: { data } }) =>
       data?.status === 'rendering' || (data?.link && !data.published && !hasEnded(data))
         ? 2_000
-        : data?.on_host
-          ? 5_000
-          : false,
+        : 5_000,
   })
   const gallery = query.data
   return (
@@ -108,10 +107,8 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
     comments: t('With comments'),
   }
   const shown = gallery.photos.filter(fits[filter])
-  const general = gallery.comments
-    .filter(({ number }) => number === null)
-    .map((comment) => ({ ...comment, mine: comment.by_owner }))
-  const talks = Boolean(gallery.on_host && (gallery.comments_allowed || general.length))
+  const general = gallery.comments.filter(({ number }) => number === null).map(forOwner)
+  const talks = Boolean(gallery.comments_allowed || general.length)
   const facts = [
     countPhotos(gallery.photos.length),
     placeName(gallery),
@@ -195,19 +192,24 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface p-3"
                 >
                   <div className="min-w-0 text-body">
-                    <p className="break-words font-semibold">{visitor.name}</p>
+                    <p className="break-words font-semibold">
+                      {visitor.name || t('Visitor without a name')}
+                    </p>
                     <p className="field-hint">
                       {count(visitor.chosen, '{n} photo selected', '{n} photos selected')}
                       {' · '}
                       {visitor.sent_at
                         ? t('selection sent on {value}', { value: formatDay(visitor.sent_at) })
-                        : t('selection not sent yet')}
+                        : visitor.earlier
+                          ? t('selection not sent')
+                          : t('selection not sent yet')}
+                      {visitor.earlier ? ` · ${t('with the old link')}` : null}
                     </p>
                     {visitor.message ? (
                       <p className="mt-1 whitespace-pre-line break-words">{visitor.message}</p>
                     ) : null}
                   </div>
-                  {visitor.sent_at ? (
+                  {visitor.sent_at && !visitor.earlier ? (
                     <button
                       type="button"
                       disabled={work.busy}
@@ -283,6 +285,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
               {t('About the whole gallery')}
             </h2>
             <Comments comments={general} actions={work.commentActions} />
+            <EarlierComments comments={general} />
             {gallery.published ? (
               <Composer
                 filled={false}

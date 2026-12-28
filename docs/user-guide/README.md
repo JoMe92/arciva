@@ -26,13 +26,14 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 
 | Place | What it is for |
 | --- | --- |
-| **Projects** (start page) | All projects, with a search and filters. |
-| **Library** | All photos, the map, people and things, similar photos, collages, shared galleries, color profiles and the trash. |
+| **Projects** (start page) | All projects, with a search and filters, and below them all your collages, books and films. |
+| **Library** | All photos, the map, people and things, similar photos, shared galleries and the trash. |
 | **Archive** | Projects that are finished, see [Archive](projects.md#archive). |
+| **Color profiles** | Your cameras, films and lookup tables, see [Color charts and lookup tables](color-profiles.md). |
 | **A project** | Viewing, choosing, editing and exporting its photos. |
 | **Settings** | Six parts: General (appearance, language, analog photography, RAW and JPEG), Account, AI, Photos (storage, switching, download of all originals), and Sharing and Server for whoever set it up. |
 
-Inside a project on a computer, the date filter, **Import** and **Overview** are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
+Inside a project on a computer, the date filter, **Import**, **Overview** and the **collages, books and films** of the project are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
 
 ## All topics
 

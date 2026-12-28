@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
-import json
 import re
 import secrets
-import sqlite3
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote, urlsplit
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import archive, publish, rules
-from .store import Store, fingerprint, now
+from .place import Place, Shared, Visitor
+from .store import Store
 
-_HEADERS = {
+#: Arciva at home sends them for its own galleries as well.
+HEADERS = {
     "Content-Security-Policy": "; ".join(
         (
             "default-src 'none'",
@@ -46,14 +45,14 @@ _GONE = "This gallery is not available."
 class Gallery:
     """A gallery the visitor may see, and who the visitor is."""
 
-    def __init__(self, row: sqlite3.Row, visitor: sqlite3.Row | None) -> None:
-        self.id: str = row["id"]
-        self.page: dict[str, Any] = json.loads(row["page"])
-        self.ends_at: str | None = row["ends_at"]
+    def __init__(self, shared: Shared, visitor: Visitor | None) -> None:
+        self.shared = shared
+        self.id = shared.id
+        self.page = shared.page
         self.visitor = visitor
 
 
-def _store(request: Request) -> Store:
+def _store(request: Request) -> Place:
     return request.app.state.store
 
 
@@ -65,47 +64,43 @@ def _address(request: Request) -> str:
     return rules.network_of(request.client.host if request.client else None)
 
 
-def _gallery_row(request: Request, token: str) -> sqlite3.Row:
+def _shared(request: Request, token: str) -> Shared:
     """The same answer for a gallery that has ended and one that never was."""
-    with _store(request).open() as db:
-        row = db.execute(
-            "SELECT * FROM galleries WHERE token = ?", (fingerprint(token),)
-        ).fetchone()
-    if row is None or (
-        row["ends_at"]
-        and datetime.fromisoformat(row["ends_at"]) <= datetime.now(timezone.utc)
-    ):
+    shared = _store(request).find(token)
+    if shared is None:
         raise HTTPException(404, _GONE)
-    return row
+    return shared
 
 
 def _open_gallery(request: Request, token: str) -> Gallery:
-    row = _gallery_row(request, token)
-    if row["password_hash"] and not rules.may_enter(
-        _store(request).signing_key,
-        row["id"],
-        row["password_hash"],
-        request.cookies.get(f"visit_{row['id']}"),
+    store, shared = _store(request), _shared(request, token)
+    if shared.password_hash and not rules.may_enter(
+        store.signing_key,
+        shared.id,
+        shared.password_hash,
+        request.cookies.get(f"visit_{shared.id}"),
     ):
         raise HTTPException(403, "This gallery has a password.")
-    secret = request.cookies.get(f"visitor_{row['id']}")
-    visitor = None
-    if secret:
-        with _store(request).open() as db:
-            visitor = db.execute(
-                "SELECT * FROM visitors WHERE secret = ? AND gallery_id = ?",
-                (fingerprint(secret), row["id"]),
-            ).fetchone()
-    return Gallery(row, visitor)
+    secret = request.cookies.get(f"visitor_{shared.id}")
+    return Gallery(shared, store.visitor(shared, secret))
+
+
+def _named(request: Request, gallery: Gallery, what: str, count: int) -> Gallery:
+    if gallery.visitor is None or not gallery.visitor.name:
+        raise HTTPException(401, "Please enter your name first.")
+    if not _limits(request).allow(what, str(gallery.visitor.id), count, 60):
+        raise HTTPException(429, "Too many changes. Please wait a moment.")
+    return gallery
 
 
 def _known(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
     """For everything that is written down: it needs a name."""
-    if gallery.visitor is None:
-        raise HTTPException(401, "Please enter your name first.")
-    if not _limits(request).allow("write", str(gallery.visitor["id"]), 60, 60):
-        raise HTTPException(429, "Too many changes. Please wait a moment.")
-    return gallery
+    return _named(request, gallery, "write", 60)
+
+
+def _choosing(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
+    """Whoever taps one photo after the other is fast, and it needs no space."""
+    return _named(request, gallery, "mark", 300)
 
 
 def _set_cookie(
@@ -116,20 +111,17 @@ def _set_cookie(
         value,
         max_age=seconds,
         httponly=True,
-        secure=request.url.scheme == "https",
+        secure=_store(request).is_secure(request),
         samesite="lax",
         path=f"/v1/shared/{request.path_params['token']}",
     )
 
 
-def _photo(db: sqlite3.Connection, gallery: Gallery, number: int) -> sqlite3.Row:
-    row = db.execute(
-        "SELECT * FROM photos WHERE gallery_id = ? AND number = ?",
-        (gallery.id, number),
-    ).fetchone()
-    if row is None:
+def _version(request: Request, gallery: Gallery, number: int) -> int:
+    version = _store(request).version(gallery.shared, number)
+    if version is None:
         raise HTTPException(404, "This photo is not in the gallery.")
-    return row
+    return version
 
 
 def _file_name(gallery: Gallery, suffix: str) -> str:
@@ -150,62 +142,55 @@ router = APIRouter(prefix="/v1/shared/{token}")
 def visit(
     request: Request, response: Response, token: str, body: rules.Password
 ) -> None:
-    row = _gallery_row(request, token)
-    if not row["password_hash"]:
+    shared = _shared(request, token)
+    if not shared.password_hash:
         return
-    limits, who = _limits(request), f"{row['id']} {_address(request)}"
+    limits, who = _limits(request), f"{shared.id} {_address(request)}"
     # Whoever has many addresses must not get around the limit.
     if not (
         limits.allow("password a minute", who, 10, 60)
         and limits.allow("password an hour", who, 100, 3600)
-        and limits.allow("password of all", row["id"], 300, 3600)
+        and limits.allow("password of all", shared.id, 300, 3600)
     ):
         raise HTTPException(429, "Too many attempts. Please try again later.")
-    if not rules.is_password(body.password, row["password_hash"]):
+    if not rules.is_password(body.password.strip(), shared.password_hash):
         raise HTTPException(400, "This is not the password of the gallery.")
+    # Many visitors can have one address, and those who know it do not guess.
+    limits.forget("password a minute", who)
+    limits.forget("password an hour", who)
     key = _store(request).signing_key
-    value = rules.visit_value(key, row["id"], row["password_hash"])
-    _set_cookie(request, response, f"visit_{row['id']}", value, rules.VISIT_SECONDS)
+    value = rules.visit_value(key, shared.id, shared.password_hash)
+    _set_cookie(request, response, f"visit_{shared.id}", value, rules.VISIT_SECONDS)
 
 
 @router.get("")
 def read(request: Request, gallery: Gallery = Depends(_open_gallery)) -> dict[str, Any]:
-    me = gallery.visitor
-    with _store(request).open() as db:
-        db.execute(
-            "UPDATE galleries SET views = views + 1, last_viewed_at = ? WHERE id = ?",
-            (now(), gallery.id),
-        )
-        photos = _own_marks(db, gallery)
-        comments = db.execute(
-            "SELECT comments.*, visitors.name FROM comments"
-            " LEFT JOIN visitors ON visitors.id = visitor_id"
-            " WHERE comments.gallery_id = ? ORDER BY comments.id",
-            (gallery.id,),
-        ).fetchall()
+    store, me = _store(request), gallery.visitor
+    store.count_view(gallery.shared)
+    photos = store.photos(gallery.shared, me)
+    if gallery.page["downloads"]:
+        size = _download_size(gallery)
+        for row in photos:
+            path = store.file(gallery.id, row["number"], row["version"], size)
+            row["bytes"] = path.stat().st_size if path.is_file() else None
     return {
         **gallery.page,
-        "ends_at": gallery.ends_at,
+        "ends_at": gallery.shared.ends_at,
+        "complete": gallery.shared.complete,
+        "downloads_paused": getattr(request.state, "traffic", {}).get("paused", False),
         "photos": photos,
-        "comments": [_comment(row, gallery) for row in comments],
-        "me": ({"name": me["name"], "sent": me["sent_at"] is not None} if me else None),
+        "comments": [_comment(row, gallery) for row in store.comments(gallery.shared)],
+        # Without a name: what was chosen when nobody had to say one.
+        "me": (
+            {"name": me.name, "sent": me.sent_at is not None, "sent_at": me.sent_at}
+            if me
+            else None
+        ),
     }
 
 
-def _own_marks(db: sqlite3.Connection, gallery: Gallery) -> list[dict[str, Any]]:
-    """The photos with what this visitor said. Others' marks are not told."""
-    me = gallery.visitor
-    rows = db.execute(
-        "SELECT photos.number, version, width, height, COALESCE(stars, 0) AS stars,"
-        " COALESCE(chosen, 0) AS chosen FROM photos"
-        " LEFT JOIN marks ON marks.number = photos.number AND visitor_id = ?"
-        " WHERE gallery_id = ? ORDER BY position",
-        (me["id"] if me else None, gallery.id),
-    )
-    return [{**dict(row), "chosen": bool(row["chosen"])} for row in rows]
-
-
-def _comment(row: sqlite3.Row, gallery: Gallery) -> dict[str, Any]:
+def _comment(row: dict[str, Any], gallery: Gallery) -> dict[str, Any]:
+    """`row` is a comment with the ID and the name of its visitor."""
     by_owner = row["visitor_id"] is None
     me = gallery.visitor
     return {
@@ -213,12 +198,12 @@ def _comment(row: sqlite3.Row, gallery: Gallery) -> dict[str, Any]:
         "number": row["number"],
         "version": row["version"],
         "text": row["text"],
-        "shape": json.loads(row["shape"]) if row["shape"] else None,
+        "shape": row["shape"],
         "created_at": row["created_at"],
         "done": bool(row["done"]),
         "by_owner": by_owner,
-        "name": gallery.page.get("sender") if by_owner else row["name"],
-        "mine": me is not None and row["visitor_id"] == me["id"],
+        "name": (gallery.page.get("sender") if by_owner else row["name"]) or None,
+        "mine": bool(me and me.name) and row["visitor_id"] == me.id,
     }
 
 
@@ -229,37 +214,17 @@ def introduce(
     body: rules.Visitor,
     gallery: Gallery = Depends(_open_gallery),
 ) -> None:
-    if not _limits(request).allow("name", _address(request), 20, 3600):
+    # Behind some proxies, all visitors have the same address.
+    if not _limits(request).allow("name", _address(request), 100, 3600):
         raise HTTPException(429, "Too many changes. Please wait a moment.")
-    with _store(request).open() as db:
-        if gallery.visitor:
-            db.execute(
-                "UPDATE visitors SET name = ? WHERE id = ?",
-                (body.name, gallery.visitor["id"]),
-            )
-            return
-        db.execute("BEGIN IMMEDIATE")
-        (count,) = db.execute(
-            "SELECT COUNT(*) FROM visitors WHERE gallery_id = ?", (gallery.id,)
-        ).fetchone()
-        if count >= rules.MAX_VISITORS:
-            raise HTTPException(409, "This gallery has too many visitors.")
-        secret = secrets.token_urlsafe(32)
-        db.execute(
-            "INSERT INTO visitors (gallery_id, secret, name) VALUES (?, ?, ?)",
-            (gallery.id, fingerprint(secret), body.name),
-        )
+    if gallery.visitor and gallery.visitor.name:
+        _store(request).rename(gallery.visitor, body.name)
+        return
+    secret = secrets.token_urlsafe(32)
+    _store(request).add_visitor(gallery.shared, body.name, secret)
     _set_cookie(
         request, response, f"visitor_{gallery.id}", secret, 180 * rules.VISIT_SECONDS
     )
-
-
-def _not_sent(db: sqlite3.Connection, gallery: Gallery) -> None:
-    (sent,) = db.execute(
-        "SELECT sent_at FROM visitors WHERE id = ?", (gallery.visitor["id"],)
-    ).fetchone()
-    if sent:
-        raise HTTPException(409, "Your selection was sent already.")
 
 
 @router.put("/marks/{number}", status_code=204)
@@ -267,22 +232,30 @@ def mark(
     request: Request,
     number: int,
     body: rules.Mark,
-    gallery: Gallery = Depends(_known),
+    gallery: Gallery = Depends(_choosing),
 ) -> None:
     if (body.chosen and not gallery.page["selection"]) or (
         body.stars and not gallery.page["stars"]
     ):
         raise HTTPException(403, "This gallery does not ask for it.")
-    with _store(request).open() as db:
-        db.execute("BEGIN IMMEDIATE")
-        _photo(db, gallery, number)
-        _not_sent(db, gallery)
-        db.execute(
-            "INSERT INTO marks VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE"
-            " SET chosen = excluded.chosen, stars = excluded.stars",
-            (gallery.visitor["id"], number, body.chosen, body.stars),
-        )
-        _store(request).note_feedback(db, gallery.id)
+    _version(request, gallery, number)
+    _store(request).mark(
+        gallery.shared, gallery.visitor, number, body.chosen, body.stars
+    )
+
+
+@router.put("/marks", status_code=204)
+def choose(
+    request: Request, body: rules.Choice, gallery: Gallery = Depends(_choosing)
+) -> None:
+    if not gallery.page["selection"]:
+        raise HTTPException(403, "This gallery does not ask for it.")
+    numbers = sorted(set(body.numbers))
+    store = _store(request)
+    there = {row["number"] for row in store.photos(gallery.shared, None)}
+    if not there.issuperset(numbers):
+        raise HTTPException(404, "This photo is not in the gallery.")
+    store.choose(gallery.shared, gallery.visitor, numbers, body.chosen)
 
 
 @router.post("/send", status_code=204)
@@ -291,14 +264,7 @@ def send(
 ) -> None:
     if not gallery.page["selection"]:
         raise HTTPException(403, "This gallery does not ask for it.")
-    with _store(request).open() as db:
-        db.execute("BEGIN IMMEDIATE")
-        _not_sent(db, gallery)
-        db.execute(
-            "UPDATE visitors SET sent_at = ?, message = ? WHERE id = ?",
-            (now(), body.message, gallery.visitor["id"]),
-        )
-        _store(request).note_feedback(db, gallery.id)
+    _store(request).send(gallery.shared, gallery.visitor, body.message)
 
 
 @router.post("/comments", status_code=201)
@@ -307,36 +273,10 @@ def comment(
 ) -> dict[str, Any]:
     if not gallery.page["comments_allowed"]:
         raise HTTPException(403, "This gallery does not ask for it.")
-    with _store(request).open() as db:
-        db.execute("BEGIN IMMEDIATE")
-        version = None
-        if body.number is not None:
-            version = _photo(db, gallery, body.number)["version"]
-        (count,) = db.execute(
-            "SELECT COUNT(*) FROM comments WHERE gallery_id = ?", (gallery.id,)
-        ).fetchone()
-        if count >= rules.MAX_COMMENTS:
-            raise HTTPException(409, "No more comments fit into this gallery.")
-        added = db.execute(
-            "INSERT INTO comments"
-            " (gallery_id, number, version, visitor_id, text, shape, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                gallery.id,
-                body.number,
-                version,
-                gallery.visitor["id"],
-                body.text,
-                body.shape.model_dump_json() if body.shape else None,
-                now(),
-            ),
-        ).lastrowid
-        _store(request).note_feedback(db, gallery.id)
-        row = db.execute(
-            "SELECT comments.*, visitors.name FROM comments"
-            " JOIN visitors ON visitors.id = visitor_id WHERE comments.id = ?",
-            (added,),
-        ).fetchone()
+    version = None
+    if body.number is not None:
+        version = _version(request, gallery, body.number)
+    row = _store(request).add_comment(gallery.shared, gallery.visitor, body, version)
     return _comment(row, gallery)
 
 
@@ -344,14 +284,8 @@ def comment(
 def take_back(
     request: Request, comment_id: int, gallery: Gallery = Depends(_known)
 ) -> None:
-    with _store(request).open() as db:
-        found = db.execute(
-            "DELETE FROM comments WHERE id = ? AND gallery_id = ? AND visitor_id = ?",
-            (comment_id, gallery.id, gallery.visitor["id"]),
-        )
-        if not found.rowcount:
-            raise HTTPException(404, "This comment does not exist.")
-        _store(request).note_feedback(db, gallery.id)
+    if not _store(request).take_back(gallery.shared, gallery.visitor, comment_id):
+        raise HTTPException(404, "This comment does not exist.")
 
 
 def _download_size(gallery: Gallery) -> str:
@@ -372,8 +306,7 @@ def photo(
     kind = {"thumb": "thumb", "preview": "preview", "download": "download"}.get(size)
     if kind is None:
         raise HTTPException(404, "This photo is not in the gallery.")
-    with _store(request).open() as db:
-        row = _photo(db, gallery, number)
+    version = _version(request, gallery, number)
     # Asked again each time, so that a gallery that was closed is gone at once.
     headers = {"Cache-Control": "private, no-cache"}
     if kind == "download":
@@ -381,10 +314,10 @@ def photo(
         headers["Content-Disposition"] = _as_download(
             _file_name(gallery, f"-{number:03d}.jpg")
         )
-    path = _store(request).file(gallery.id, row["number"], row["version"], kind)
+    path = _store(request).file(gallery.id, number, version, kind)
     if not path.is_file():
         raise HTTPException(404, "This photo is not in the gallery.")
-    etag = f'"{number}-{row["version"]}-{kind}"'
+    etag = f'"{number}-{version}-{kind}"'
     headers["ETag"] = etag
     if request.headers.get("If-None-Match") == etag:
         return Response(status_code=304, headers=headers)
@@ -392,26 +325,32 @@ def photo(
 
 
 @router.get("/download")
-def download_all(
-    request: Request, gallery: Gallery = Depends(_open_gallery)
+def download(
+    request: Request,
+    numbers: Annotated[
+        str | None, Query(max_length=12_000, pattern=r"^\d{1,6}(,\d{1,6})*$")
+    ] = None,
+    gallery: Gallery = Depends(_open_gallery),
 ) -> StreamingResponse:
+    """All photos, or those with these numbers."""
     size = _download_size(gallery)
     # Each one costs traffic, which the provider may charge for.
-    if not _limits(request).allow("zip", f"{gallery.id} {_address(request)}", 10, 3600):
+    if not _limits(request).allow("zip", f"{gallery.id} {_address(request)}", 30, 3600):
         raise HTTPException(429, "Too many downloads. Please try again later.")
+    if not gallery.shared.complete:
+        raise HTTPException(409, "The photos are still prepared.")
     store = _store(request)
-    with store.open() as db:
-        rows = db.execute(
-            "SELECT number, version FROM photos WHERE gallery_id = ? ORDER BY position",
-            (gallery.id,),
-        ).fetchall()
+    wanted = {int(number) for number in numbers.split(",")} if numbers else None
     files = [
         (
             _file_name(gallery, f"-{row['number']:03d}.jpg"),
             store.file(gallery.id, row["number"], row["version"], size),
         )
-        for row in rows
+        for row in store.photos(gallery.shared, None)
+        if wanted is None or row["number"] in wanted
     ]
+    if wanted and not files:
+        raise HTTPException(404, "This photo is not in the gallery.")
     return StreamingResponse(
         archive.stream([file for file in files if file[1].is_file()]),
         media_type="application/zip",
@@ -455,7 +394,7 @@ def create_app(folder: Path, pages: Path, home_key: str | None = None) -> FastAP
                 response = Response("This is too much.", 413)
         if response is None:
             response = await call_next(request)
-        for name, value in _HEADERS.items():
+        for name, value in HEADERS.items():
             response.headers.setdefault(name, value)
         if request.url.path.startswith(("/g/", "/v1/")):
             response.headers.setdefault("Cache-Control", "no-store")

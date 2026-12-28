@@ -3,6 +3,7 @@ import Field from '../../components/Field'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import { t } from '../../shared/i18n'
 import { formatDate } from '../../shared/format'
+import { GalleryNeed } from './GalleryNeed'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PERIODS = [7, 30, 90, 365]
@@ -18,6 +19,7 @@ export const formatDay = (iso: string) => formatDate(iso)
 export function GalleryFields({
   options,
   keptEnd,
+  photoIds,
   hasPassword = false,
   onHost = false,
   onChange,
@@ -25,8 +27,10 @@ export function GalleryFields({
   options: GalleryOptions
   /** Whether visitors have to enter one already. */
   hasPassword?: boolean
-  /** The gallery host can do more than this server. */
+  /** Space is short there. */
   onHost?: boolean
+  /** Of a new gallery, to say what it needs on the gallery host. */
+  photoIds?: string[]
   /** The end that the gallery has already. Undefined for a new one. */
   keptEnd?: string | null
   onChange: (options: GalleryOptions) => void
@@ -45,32 +49,28 @@ export function GalleryFields({
           />
         )}
       </Field>
-      {onHost ? (
-        <>
-          <Field label={t('Your name for the visitors (optional)')}>
-            {(field) => (
-              <input
-                type="text"
-                value={options.sender ?? ''}
-                maxLength={120}
-                onChange={(event) => onChange({ ...options, sender: event.target.value })}
-                {...field}
-              />
-            )}
-          </Field>
-          <Field label={t('Text for the visitors (optional)')}>
-            {(field) => (
-              <textarea
-                rows={3}
-                value={options.text ?? ''}
-                maxLength={2000}
-                onChange={(event) => onChange({ ...options, text: event.target.value })}
-                {...field}
-              />
-            )}
-          </Field>
-        </>
-      ) : null}
+      <Field label={t('Your name for the visitors (optional)')}>
+        {(field) => (
+          <input
+            type="text"
+            value={options.sender ?? ''}
+            maxLength={120}
+            onChange={(event) => onChange({ ...options, sender: event.target.value })}
+            {...field}
+          />
+        )}
+      </Field>
+      <Field label={t('Text for the visitors (optional)')}>
+        {(field) => (
+          <textarea
+            rows={3}
+            value={options.text ?? ''}
+            maxLength={2000}
+            onChange={(event) => onChange({ ...options, text: event.target.value })}
+            {...field}
+          />
+        )}
+      </Field>
       <Field label={t('The link works')}>
         {(field) => (
           <select
@@ -146,7 +146,7 @@ export function GalleryFields({
         />
         {t('Offer a download button')}
       </label>
-      {onHost && options.downloads ? (
+      {options.downloads ? (
         <div className="space-y-1">
           <SegmentedChoice
             label={t('Size of the downloads')}
@@ -161,18 +161,34 @@ export function GalleryFields({
           />
           <p className="field-hint">
             {options.full_size
-              ? t(
-                  'Large photos take longer to upload, and need more space on the gallery host. About 60 fit into 1 GB.'
-                )
+              ? onHost
+                ? t(
+                    'Large photos take longer to upload, and need more space on the gallery host. About 60 fit into 1 GB.'
+                  )
+                : t('As large as your photos, with your edits.')
               : t('2048 pixels wide or high.')}
           </p>
         </div>
+      ) : null}
+      {onHost && photoIds?.length ? (
+        <GalleryNeed
+          photoIds={photoIds}
+          fullSize={options.downloads && !!options.full_size}
+          downloads={options.downloads}
+        />
       ) : null}
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input
           type="checkbox"
           checked={options.selection}
-          onChange={(event) => onChange({ ...options, selection: event.target.checked })}
+          onChange={({ target: { checked } }) =>
+            onChange({
+              ...options,
+              selection: checked,
+              // Whoever chooses photos mostly has wishes for them, too.
+              comments_allowed: checked || options.comments_allowed,
+            })
+          }
           className="accent-primary"
         />
         {t('Let visitors choose photos')}
@@ -180,13 +196,7 @@ export function GalleryFields({
       {options.selection ? (
         <Field
           label={t('Number of photos to choose (optional)')}
-          hint={
-            onHost
-              ? t('Visitors see it, but can choose more.')
-              : t(
-                  'Visitors see it, but can choose more. They can also write a note for each photo.'
-                )
-          }
+          hint={t('Visitors see it, but can choose more.')}
         >
           {(field) => (
             <input
@@ -206,28 +216,24 @@ export function GalleryFields({
           )}
         </Field>
       ) : null}
-      {onHost ? (
-        <>
-          <label className="flex min-h-control items-center gap-2.5 text-body">
-            <input
-              type="checkbox"
-              checked={options.stars ?? false}
-              onChange={(event) => onChange({ ...options, stars: event.target.checked })}
-              className="accent-primary"
-            />
-            {t('Let visitors give stars')}
-          </label>
-          <label className="flex min-h-control items-center gap-2.5 text-body">
-            <input
-              type="checkbox"
-              checked={options.comments_allowed ?? false}
-              onChange={(event) => onChange({ ...options, comments_allowed: event.target.checked })}
-              className="accent-primary"
-            />
-            {t('Let visitors write comments and mark places')}
-          </label>
-        </>
-      ) : null}
+      <label className="flex min-h-control items-center gap-2.5 text-body">
+        <input
+          type="checkbox"
+          checked={options.stars ?? false}
+          onChange={(event) => onChange({ ...options, stars: event.target.checked })}
+          className="accent-primary"
+        />
+        {t('Let visitors give stars')}
+      </label>
+      <label className="flex min-h-control items-center gap-2.5 text-body">
+        <input
+          type="checkbox"
+          checked={options.comments_allowed ?? false}
+          onChange={(event) => onChange({ ...options, comments_allowed: event.target.checked })}
+          className="accent-primary"
+        />
+        {t('Let visitors write comments and mark places')}
+      </label>
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { fetchPhotoPart, getAsset } from '../../shared/api/assets'
 import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { uncoverPage } from './agentSize'
+import { useDialogInTheWay } from './useAgent'
 import { t } from '../../shared/i18n'
 import { formatNumber } from '../../shared/format'
 
@@ -36,7 +37,7 @@ const useFinishedPhoto = ({ id, project_id }: AgentPhoto) =>
     retry: false,
   }).data
 
-function Thumb({ photo, more }: { photo: AgentPhoto; more: number }) {
+function Thumb({ photo, more, blocked }: { photo: AgentPhoto; more: number; blocked: boolean }) {
   const { name = t('photo'), url } = useFinishedPhoto(photo) ?? {}
   const navigate = useNavigate()
   const { compact } = useCompactLayout()
@@ -55,6 +56,7 @@ function Thumb({ photo, more }: { photo: AgentPhoto; more: number }) {
     <button
       type="button"
       onClick={show}
+      disabled={blocked}
       aria-label={more ? t('Show {more} more photos', { more }) : t('Open {name}', { name })}
       className="relative aspect-square overflow-hidden rounded-xl bg-[var(--surface-placeholder,#F3EBDD)]"
     >
@@ -79,18 +81,27 @@ export default function AgentPhotos({
   short?: boolean
 }) {
   const { compact } = useCompactLayout()
+  const inTheWay = useDialogInTheWay()
   if (!photos.length) return null
   const shown = photos.slice(0, short && compact ? IN_A_ROW : SHOWN)
   const hidden = count - shown.length
   return (
-    <div className={`grid gap-1.5 ${shown.length === 1 ? 'max-w-[220px]' : 'grid-cols-3'}`}>
-      {shown.map((photo, index) => (
-        <Thumb
-          key={photo.id}
-          photo={photo}
-          more={hidden && index === shown.length - 1 ? hidden + 1 : 0}
-        />
-      ))}
+    <div className="space-y-1">
+      <div className={`grid gap-1.5 ${shown.length === 1 ? 'max-w-[220px]' : 'grid-cols-3'}`}>
+        {shown.map((photo, index) => (
+          <Thumb
+            key={photo.id}
+            photo={photo}
+            more={hidden && index === shown.length - 1 ? hidden + 1 : 0}
+            blocked={Boolean(inTheWay)}
+          />
+        ))}
+      </div>
+      {inTheWay ? (
+        <p className="field-hint">
+          {t('To open the photos, close “{dialog}” first.', { dialog: inTheWay })}
+        </p>
+      ) : null}
     </div>
   )
 }

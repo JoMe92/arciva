@@ -46,7 +46,6 @@ describe('badges', () => {
     expectNoMoreThan(pills, {
       'features/hub/components/AssetTile.tsx': 4,
       'features/workspace/components/Views.tsx': 1,
-      'features/workspace/layers/PhotoToolOverlay.tsx': 1,
       // A button.
       'features/workspace/components/CompareButton.tsx': 1,
     })
@@ -104,9 +103,9 @@ describe('waiting', () => {
       'pages/FilmProfile.tsx',
       'pages/Galleries.tsx',
       'pages/People.tsx',
+      'pages/Person.tsx',
       'pages/PhotoMap.tsx',
       'pages/Share.tsx',
-      'pages/SharedGallery.tsx',
       'pages/Similar.tsx',
       'pages/Trash.tsx',
       'pages/WhereElse.tsx',
@@ -120,6 +119,8 @@ describe('waiting', () => {
     })
     expectNoMoreThan(own, {
       'components/Splash.tsx': 1,
+      // The bar of a model, and the number below it.
+      'components/WorkMessage.tsx': 2,
       // The word of a sign.
       'features/devices/DeviceMap.tsx': 1,
       'features/hub/ImageHubBrowser.tsx': 2,
@@ -146,7 +147,7 @@ describe('waiting', () => {
 })
 
 describe('selected photos', () => {
-  const PAGES = ['pages/SharedGallery.tsx', 'pages/Similar.tsx', 'pages/WhereElse.tsx']
+  const PAGES = ['features/things/PhotoTile.tsx', 'pages/Similar.tsx']
 
   it('have the mark of `SelectMark` and a border (SEL-4)', () => {
     for (const path of PAGES) {
@@ -185,7 +186,6 @@ describe('selected photos', () => {
     )
     for (const path of [
       ...PAGES,
-      'features/galleries/Choosing.tsx',
       'features/hub/components/SimilarViewer.tsx',
       'pages/Galleries.tsx',
       'visitor/Dialogs.tsx',

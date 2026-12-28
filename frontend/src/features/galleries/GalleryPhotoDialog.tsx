@@ -8,6 +8,7 @@ import { t } from '../../shared/i18n'
 import { trapTab } from '../../shared/trapTab'
 import { Shapes } from '../../visitor/Shapes'
 import { Comments, Composer } from '../../visitor/Talk'
+import { EarlierComments, forOwner } from './EarlierComments'
 import type { GalleryWork } from './useGalleryWork'
 
 /** One shared photo, with what visitors said about it. */
@@ -29,10 +30,7 @@ export function GalleryPhotoDialog({
   const index = gallery.photos.findIndex((photo) => photo.number === number)
   const photo = gallery.photos[index]
   const comments = useMemo(
-    () =>
-      gallery.comments
-        .filter((comment) => comment.number === number)
-        .map((comment) => ({ ...comment, mine: comment.by_owner })),
+    () => gallery.comments.filter((comment) => comment.number === number).map(forOwner),
     [gallery.comments, number]
   )
   const placed = comments
@@ -155,40 +153,38 @@ export function GalleryPhotoDialog({
             ) : (
               <p className="text-text-muted">{t('Not selected')}</p>
             )}
-            {photo.stars.map(([name, stars]) => (
-              <p key={name}>{t('{name}: {stars} of 5 stars', { name, stars })}</p>
+            {/* Two visitors can have the same name. */}
+            {photo.stars.map(([name, stars], place) => (
+              <p key={place}>{t('{name}: {stars} of 5 stars', { name, stars })}</p>
             ))}
             {photo.note ? <p className="whitespace-pre-line break-words">{photo.note}</p> : null}
           </div>
-          {gallery.on_host ? (
-            comments.length ? (
-              <Comments
-                comments={comments}
-                labels={labels}
-                active={active}
-                onActivate={setActive}
-                actions={work.commentActions}
-              />
-            ) : (
-              <p className="field-hint">{t('No comments.')}</p>
-            )
-          ) : null}
+          {comments.length ? (
+            <Comments
+              comments={comments}
+              labels={labels}
+              active={active}
+              onActivate={setActive}
+              actions={work.commentActions}
+            />
+          ) : (
+            <p className="field-hint">{t('No comments.')}</p>
+          )}
+          <EarlierComments comments={comments} />
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             {gallery.project_id ? (
               <Link to={`/projects/${gallery.project_id}`} className="btn btn--secondary">
                 {t('Open the project')}
               </Link>
             ) : null}
-            {gallery.on_host ? (
-              <button
-                type="button"
-                disabled={work.busy || (gallery.cover ?? gallery.photos[0].number) === number}
-                onClick={() => work.setCover(number)}
-                className="btn btn--secondary"
-              >
-                {t('Use as cover')}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              disabled={work.busy || (gallery.cover ?? gallery.photos[0].number) === number}
+              onClick={() => work.setCover(number)}
+              className="btn btn--secondary"
+            >
+              {t('Use as cover')}
+            </button>
             <button
               type="button"
               disabled={work.busy}
@@ -209,7 +205,7 @@ export function GalleryPhotoDialog({
             </p>
           ) : null}
         </div>
-        {gallery.on_host && gallery.published ? (
+        {gallery.published ? (
           <div className="safe-bottom border-t border-border">
             <div className="p-4 max-lg:py-3">
               <Composer

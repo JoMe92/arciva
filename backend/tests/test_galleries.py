@@ -17,6 +17,7 @@ from PIL import Image
 from backend.app import models
 from backend.app.services import attempts, export_jobs, galleries, passwords
 from backend.app.storage import PosixStorage
+from backend.share import rules
 from backend.tests.test_image_pipeline import (  # noqa: F401  fixture
     _jpeg,
     add_photo,
@@ -66,7 +67,7 @@ async def _share(client, *assets, **options) -> dict:
     return next(g for g in all_ if g["id"] == created.json()["id"])
 
 
-_unmarked = {"chosen": False, "note": ""}
+_unmarked = {"chosen": False, "stars": 0, "version": 1}
 
 
 def _folder(gallery: dict) -> Path:
@@ -85,17 +86,26 @@ async def test_visitors_see_edited_copies(client, visitor, add_photo):  # noqa: 
 
     base = f"/v1/shared/{gallery['token']}"
     shown = await visitor(base)
+    end = shown.json().pop("ends_at")
+    assert end is not None
     assert shown.json() == {
         "title": "Norway",
-        "downloads": False,
+        "sender": "",
+        "text": "",
+        "cover": 1,
+        "downloads": None,
         "complete": True,
+        "ends_at": end,
         "photos": [
             {**_unmarked, "number": 1, "width": 400, "height": 400},
             {**_unmarked, "number": 2, "width": 600, "height": 400},
         ],
         "selection": False,
         "selection_limit": None,
-        "selection_sent": False,
+        "stars": False,
+        "comments_allowed": False,
+        "comments": [],
+        "me": None,
     }
     assert "noindex" in shown.headers["x-robots-tag"]
     assert shown.headers["referrer-policy"] == "no-referrer"
@@ -147,7 +157,7 @@ async def test_downloads_only_if_allowed(client, visitor, add_photo):  # noqa: F
     assert changed.json()["title"] == "Sea/Sun"
     found = await visitor(url)
     assert found.is_success
-    assert 'filename="Sea-Sun-001.jpg"' in found.headers["content-disposition"]
+    assert "''Sea%20Sun-001.jpg" in found.headers["content-disposition"]
 
 
 @pytest.mark.asyncio
@@ -301,11 +311,12 @@ async def test_guessing_from_many_addresses(
     client, add_photo, monkeypatch  # noqa: F811
 ):
     gallery = await _share(client, await add_photo(_jpeg()), password="fjord and sea")
-    numbers = iter(range(1000))
     # Each request comes from another address.
-    monkeypatch.setattr(attempts, "network_of", lambda _: str(next(numbers)))
+    numbers = iter(range(1000))
+    monkeypatch.setattr(rules, "network_of", lambda _: str(next(numbers)))
+    name = uuid.UUID(gallery["id"]).hex
     for _ in range(300):
-        attempts.whole_galleries.count(gallery["id"])
+        assert attempts.visitors.allow("password of all", name, 300, 3600)
     answer = await client.post(
         f"/v1/shared/{gallery['token']}/visit", json={"password": "fjord and sea"}
     )

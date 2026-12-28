@@ -14,7 +14,7 @@ from ..middleware import STREAMED
 from ..security import get_current_user
 from ..deps import get_settings
 from ..storage import PosixStorage
-from ..services import jobs, photo_source, uploads, window_folders
+from ..services import jobs, photo_source, unfinished_uploads, uploads, window_folders
 from ..services.known_files import check_files
 from ..utils.projects import ensure_project_access
 
@@ -200,6 +200,16 @@ async def begin_uploads(
         else:
             answer.append(schemas.BegunUploadOut(upload=_begun(one)))
     return schemas.UploadsBeginOut(files=answer)
+
+
+@router.post("/uploads/left", status_code=204)
+async def leave_uploads(
+    body: schemas.UploadsLeft,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+):
+    """The page that announced these files is closed, and sends them no more."""
+    await unfinished_uploads.give_up(db, current_user.id, body.asset_ids)
 
 
 async def open_upload(

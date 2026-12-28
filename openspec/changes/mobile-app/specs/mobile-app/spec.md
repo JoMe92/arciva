@@ -114,9 +114,32 @@ The app SHALL import photos and videos from a folder of a connected memory card 
 - **WHEN** a user copies a card to the phone for a new project while no server can be reached
 - **THEN** the card can be taken out after the copies, and the photos arrive in the project once the backup reaches the server
 
+#### Scenario: RAW format that the phone does not know
+- **WHEN** a card with CR3 files and JPEGs is copied to a phone with Android 15
+- **THEN** each file is on the phone with its name, extension and content unchanged, also if the folder has a file with this name
+- **AND** the backup sends all of them, as RAW files and with the same folder as the JPEGs
+- **AND** a file that the phone does not accept is named with this reason, and "Try again" copies only what is missing
+- **AND** as long as a file is missing, the app does not count it as copied, warns of erasing the card, and does not say that the card can be taken out. This also holds for files that are sent directly from the card
+
+#### Scenario: Card that was used again
+- **WHEN** a card has other photos with the names and sizes of an earlier import, and is copied into the same project
+- **THEN** the photos of both imports are on the phone, and none of them is taken for the other
+
+#### Scenario: Copies deleted before they were sent
+- **WHEN** the user deletes copies in the gallery and imports the same card again
+- **THEN** they are copied again, and only what is on the phone counts as copied
+
 #### Scenario: Card is pulled out
-- **WHEN** the card is pulled out during the import
-- **THEN** the import stops with a message, and goes on with the missing files once it is connected again
+- **WHEN** the card is pulled out during the import, between two files or in the middle of one, or is not there when the import starts
+- **THEN** the import stops with one message about the card, and "Try again" goes on with the missing files once it is connected again
+
+#### Scenario: A file disappears during the import
+- **WHEN** a file of the card, or a photo that the backup sends, cannot be opened any more
+- **THEN** the import or the backup goes on with the others, and names the file as one that cannot be read
+
+#### Scenario: Error that nobody expected
+- **WHEN** the import of a card ends with an error of the app
+- **THEN** the interface says that the import has stopped, and offers to try again. It never shows an import as running that is not
 
 #### Scenario: Too little space on the phone
 - **WHEN** the files do not fit on the phone
@@ -177,6 +200,18 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 #### Scenario: Logout while something is loading
 - **WHEN** a user logs out, and an answer of the server arrives only afterwards
 - **THEN** it is not kept for anybody
+
+#### Scenario: Logout that breaks off
+- **WHEN** the app ends in the middle of a logout or of leaving a server, and starts again without a connection
+- **THEN** nothing of the account can be seen, the app asks for the login or the server, and deletes what is left
+
+#### Scenario: Login that has ended
+- **WHEN** the login of an account ends on the server, and the same account logs in again
+- **THEN** what was kept for it is still there
+
+#### Scenario: Kept answer that is deleted while it is asked for
+- **WHEN** a logout, or a newer picture that needs the place, deletes a kept answer at the moment in which it is shown
+- **THEN** it counts as not kept, and the app goes on
 
 #### Scenario: Little free space
 - **WHEN** a user looks at pictures while the phone has less than 500 MB of free space
@@ -290,6 +325,14 @@ The app SHALL take photos and videos that other apps share, and SHALL ask where 
 #### Scenario: From the gallery
 - **WHEN** a user shares three photos in the gallery with Arciva
 - **THEN** the app shows them, and imports them into the library or the chosen project
+
+#### Scenario: Shared photos and another account
+- **WHEN** photos were shared, but not imported, and somebody else logs in, after a logout, after the login has ended on the server, or on another server
+- **THEN** the app shows and imports them only for the account that was known when they came, also if they could not be deleted before
+
+#### Scenario: Shared before the login
+- **WHEN** photos are shared while nobody is logged in
+- **THEN** they wait for the account that logs in next, and for no other
 
 #### Scenario: Photo that cannot be read
 - **WHEN** one of the shared photos cannot be read

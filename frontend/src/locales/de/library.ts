@@ -104,6 +104,7 @@ const texts: Texts = {
   ', video': ', Video',
   ', export': ', Export',
   ', could not be read': ', nicht lesbar',
+  ', not uploaded': ', nicht hochgeladen',
   ', only on this phone': ', nur auf diesem Handy',
   ', not at home yet': ', noch nicht zu Hause',
   ', already in this project': ', schon in diesem Projekt',
@@ -119,6 +120,8 @@ const texts: Texts = {
     'Die Karte oder das Laufwerk ist nicht verbunden. Bitte wieder einstecken und weitermachen.',
   'The phone has not enough space left for the copies.':
     'Auf dem Handy ist nicht genug Platz für die Kopien.',
+  'Something went wrong in the app. What has arrived stays. Try it again.':
+    'In der App ist etwas schiefgegangen. Was angekommen ist, bleibt. Versuche es noch einmal.',
   'The server does not answer. The import tries it again by itself.':
     'Der Server antwortet nicht. Der Import versucht es von selbst noch einmal.',
   'The import has stopped': 'Der Import ist stehen geblieben',
@@ -138,6 +141,13 @@ const texts: Texts = {
   'Import from the card': 'Import von der Karte',
   'Imported from the card': 'Von der Karte importiert',
   '{value} failed: {name}. {reason}': '{value} fehlgeschlagen: {name}. {reason}',
+  '{value} copied to this phone, {missing} missing': '{value} aufs Handy kopiert, {missing} fehlen',
+  '{value} imported, {missing} missing': '{value} importiert, {missing} fehlen',
+  '{names} and {value} more': '{names} und {value} weitere',
+  'Only Arciva can see some of the RAW files. Do not remove the app before they are sent.':
+    'Einige RAW-Dateien sieht nur Arciva. Entferne die App nicht, bevor sie gesendet sind.',
+  'Do not erase the card yet. Some files are only there.':
+    'Lösche die Karte noch nicht. Einige Dateien gibt es nur dort.',
   // features/hub/components/DamagedPhotosNotice.tsx
   '{value} damaged': '{value} beschädigt',
   '{value} cannot be shown': '{value} nicht darstellbar',
@@ -216,8 +226,13 @@ const texts: Texts = {
   'All photos are ready': 'Alle Fotos sind fertig',
   'It was already in your library': 'Es war schon in deiner Mediathek',
   'All were already in your library': 'Alle waren schon in deiner Mediathek',
-  '{n} of them was already in your library': '{n} davon war schon in deiner Mediathek',
-  '{n} of them were already in your library': '{n} davon waren schon in deiner Mediathek',
+  '{n} more was already in your library': '{n} weiteres war schon in deiner Mediathek',
+  '{n} more were already in your library': '{n} weitere waren schon in deiner Mediathek',
+  '{n} photo was already here': '{n} Foto war schon da',
+  '{n} photos were already here': '{n} Fotos waren schon da',
+  'already here': 'schon da',
+  'It is in your library and in the project.': 'Es ist in deiner Mediathek und im Projekt.',
+  'They are in your library and in the project.': 'Sie sind in deiner Mediathek und im Projekt.',
   'You can go on working: the import continues while this is closed. Only keep Arciva open until all photos are imported.':
     'Du kannst weiterarbeiten: Der Import läuft weiter, auch wenn diese Karte zu ist. Lass nur Arciva geöffnet, bis alle Fotos importiert sind.',
   'The storage with the originals is not connected. Your photos are safe and continue once it is back.':
@@ -275,7 +290,6 @@ const texts: Texts = {
   'New project…': 'Neues Projekt…',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
-  'Back to the gallery': 'Zurück zur Galerie',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
   'Select, to move it to the trash later (X)':
     'Auswählen, um es später in den Papierkorb zu verschieben (X)',
@@ -343,10 +357,17 @@ const texts: Texts = {
     'Die Farbprofile konnten nicht geladen werden. {message}',
   'Loading the color profiles…': 'Farbprofile werden geladen…',
   Cameras: 'Kameras',
-  'Calibrations with a color chart, for true colors in RAW photos.':
-    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos.',
-  'Take a RAW photo of a ColorChecker Classic, open it in a project, and choose Edit, Profile, “Use a color chart”.':
-    'Mach ein RAW-Foto von einem ColorChecker Classic, öffne es in einem Projekt und wähle unter Bearbeiten, Profil den Eintrag „Farbtafel verwenden“.',
+  'How your cameras and films see colors, and your lookup tables.':
+    'Wie deine Kameras und Filme Farben sehen, und deine Farbtabellen.',
+  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Color, Profile.':
+    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos. Du wendest sie in einem Projekt unter Bearbeiten, Farbe, Profil an.',
+  'Take a RAW photo of a ColorChecker Classic in the light you work in, import it, and choose “Calibrate a camera”.':
+    'Mach ein RAW-Foto von einem ColorChecker Classic in dem Licht, in dem du arbeitest, importiere es und wähle „Kamera kalibrieren“.',
+  'Calibrate a camera…': 'Kamera kalibrieren…',
+  'Calibrate a camera': 'Kamera kalibrieren',
+  'Choose the RAW photo that shows the color chart.':
+    'Wähle das RAW-Foto, das die Farbtafel zeigt.',
+  'Calibration “{name}” saved.': 'Kalibrierung „{name}“ gespeichert.',
   Films: 'Filme',
   'Profiles that give photos the colors of a film that you use.':
     'Profile, die Fotos die Farben eines Films geben, den du verwendest.',
@@ -386,6 +407,8 @@ const texts: Texts = {
   'Not saved': 'Nicht gespeichert',
   'Could not open the draft. {message}': 'Der Entwurf konnte nicht geöffnet werden. {message}',
   'To all drafts': 'Zu allen Entwürfen',
+  'All collages, books and films': 'Alle Collagen, Bücher, Filme',
+  'Back to “{name}”': 'Zurück zu „{name}“',
   'Loading the draft…': 'Entwurf wird geladen…',
   'New page': 'Neue Seite',
   'Duplicate page': 'Seite duplizieren',
@@ -422,8 +445,10 @@ const texts: Texts = {
   'Loading the drafts…': 'Entwürfe werden geladen…',
   'No collages, books or films': 'Keine Collagen, Fotobücher oder Filme',
   'To the library': 'Zur Mediathek',
-  'Select photos in the library or in a project, and choose “New collage, book or film”. Or start with an empty page.':
-    'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Collage, Fotobuch oder Film erstellen“. Oder beginne mit einer leeren Seite.',
+  'To the projects': 'Zu den Projekten',
+  'Project: {title}': 'Projekt: {title}',
+  'Pages with several photos and text, photo books for printing, and films. Start one in a project with its photos, or here with an empty page.':
+    'Seiten mit mehreren Fotos und Text, Fotobücher für den Druck und Filme. Beginne in einem Projekt mit dessen Fotos oder hier mit einer leeren Seite.',
   // pages/Devices.tsx
   'Connect a computer': 'Computer verbinden',
   'Could not load the devices. {message}': 'Die Geräte konnten nicht geladen werden. {message}',
@@ -503,7 +528,6 @@ const texts: Texts = {
   'No shared galleries': 'Keine geteilten Galerien',
   'Select photos in the library or in a project, and choose “Share gallery” to show them to others by link.':
     'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Galerie teilen“, um sie anderen per Link zu zeigen.',
-  'New selection': 'Neue Auswahl',
   '{finished} of {total} photos are ready.': '{finished} von {total} Fotos sind fertig.',
   '{n} photo selected. The selection was sent on {value}.':
     '{n} Foto ausgewählt. Die Auswahl wurde am {value} gesendet.',
@@ -628,14 +652,17 @@ const texts: Texts = {
     'Wähle in der Galerie deines Handys Fotos aus und teile sie mit Arciva. Sie erscheinen dann hier.',
   'Imported photos': 'Importierte Fotos',
   'Only to the library': 'Nur in die Mediathek',
-  // pages/SharedGallery.tsx
-  'Could not load the photos.': 'Die Fotos konnten nicht geladen werden.',
-  '{n} photo · more are being added': '{n} Foto · weitere kommen noch',
-  '{n} photos · more are being added': '{n} Fotos · weitere kommen noch',
   // pages/Similar.tsx
   Clear: 'Aufheben',
   'Could not move the photos.': 'Die Fotos konnten nicht verschoben werden.',
   'Could not compare the photos. {message}': 'Die Fotos konnten nicht verglichen werden. {message}',
+  'Loading similar photos…': 'Ähnliche Fotos werden geladen…',
+  '{compared} of {photos} compared': '{compared} von {photos} verglichen',
+  'Compared photos': 'Verglichene Fotos',
+  'Arciva goes on in the background. More groups may follow.':
+    'Arciva macht im Hintergrund weiter. Es können noch Gruppen dazukommen.',
+  'Arciva goes on in the background. Groups appear here as they are found.':
+    'Arciva macht im Hintergrund weiter. Gruppen erscheinen hier, sobald sie gefunden sind.',
   'Loading people and things…': 'Personen und Dinge werden geladen…',
   'Comparing your photos…': 'Deine Fotos werden verglichen…',
   '1 group of photos that show nearly the same. Open a photo to look closely, and select what can go.':
@@ -738,6 +765,36 @@ const texts: Texts = {
   'Could not delete the photos.': 'Die Fotos konnten nicht gelöscht werden.',
   '{value} will be deleted from the disk, with ratings and edits. This cannot be undone.':
     'Du löschst {value} mit Bewertungen und Bearbeitungen von der Festplatte. Das lässt sich nicht rückgängig machen.',
+  // pages/Person.tsx, features/things/SamePerson.tsx
+  'Unknown faces': 'Unbekannte Gesichter',
+  'Is this the same person?': 'Ist das dieselbe Person?',
+  'Each answer helps Arciva to recognise people better.':
+    'Mit jeder Antwort erkennt Arciva Personen besser.',
+  'Not sure': 'Weiß nicht',
+  '{count} taken out.': '{count} herausgenommen.',
+  '{count} taken out, and {others} with similar faces.':
+    '{count} herausgenommen, dazu {others} mit ähnlichen Gesichtern.',
+  '{count} now belong to {name}.': '{count} jetzt bei {name}.',
+  'Say who this is…': 'Sagen, wer das ist…',
+  'This is somebody else…': 'Das ist jemand anderes…',
+  'Somebody else': 'Jemand anderes',
+  'Not this person': 'Nicht diese Person',
+  'Does not belong': 'Gehört nicht dazu',
+  'Belongs here': 'Gehört dazu',
+  'Please check': 'Bitte prüfen',
+  'Arciva thinks so. The least certain come first.':
+    'Das vermutet Arciva. Die unsichersten stehen vorn.',
+  '{count}, {confirmed} of them confirmed': '{count}, davon {confirmed} bestätigt',
+  'Clear faces that belong to nobody yet. Select those of one person and give a name.':
+    'Deutliche Gesichter, die noch zu niemandem gehören. Wähle die Gesichter einer Person aus und gib ihr einen Namen.',
+  'Give a name…': 'Namen geben…',
+  'No unknown faces': 'Keine unbekannten Gesichter',
+  'No photos': 'Keine Fotos',
+  'Every clear face that Arciva has found belongs to somebody.':
+    'Jedes deutliche Gesicht, das Arciva gefunden hat, gehört zu jemandem.',
+  'Nobody is recognised in any photo under this name at the moment.':
+    'Unter diesem Namen wird gerade auf keinem Foto jemand erkannt.',
+  'Who is in these photos?': 'Wer ist auf diesen Fotos?',
   // pages/WhereElse.tsx
   Back: 'Zurück',
   '{count} confirmed.': '{count} bestätigt.',

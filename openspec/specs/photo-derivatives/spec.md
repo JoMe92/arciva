@@ -72,6 +72,10 @@ When a photo is opened, nothing else SHALL compete with loading it.
 - **WHEN** the opened photo is still loading
 - **THEN** its neighbours are not requested yet, and are loaded ahead afterwards
 
+#### Scenario: Going through photos quickly
+- **WHEN** a user passes several photos with the arrow keys and stays at one of them
+- **THEN** the small picture of each is shown at once, and only the photo where the user stays loads its large picture and its details
+
 #### Scenario: Edited photos
 - **WHEN** a project with photos is open
 - **THEN** the renderer is started before a photo is opened or a slider is moved

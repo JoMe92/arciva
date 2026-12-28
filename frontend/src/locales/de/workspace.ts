@@ -15,8 +15,6 @@ const texts: Texts = {
     'Es sind noch nicht alle Fotos geladen. Passende Fotos erscheinen hier, sobald sie da sind.',
   'No photo has these words. The search by meaning looks at what the photos show.':
     'Kein Foto enthält diese Wörter. Die Suche nach Bedeutung achtet darauf, was auf den Fotos zu sehen ist.',
-  'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.':
-    'Deine Filter blenden alle Fotos aus. Verringere die Mindestbewertung oder entferne die Filter für Farbe und Dateityp.',
   // features/workspace/components/CompareButton.tsx
   'Hold to show the original': 'Gedrückt halten, um das Original zu sehen',
   'Hold to show the original (B)': 'Gedrückt halten, um das Original zu sehen (B)',
@@ -214,6 +212,12 @@ const texts: Texts = {
   // features/workspace/components/LoadingPhotos.tsx
   '{loaded} of {all} files loaded…': '{loaded} von {all} Dateien geladen…',
   '{loaded} files loaded, more are coming…': '{loaded} Dateien geladen, weitere folgen…',
+  // shared/api/looks.ts, shared/api/layerPresets.ts
+  'Update Arciva on the server to change saved looks.':
+    'Aktualisiere Arciva auf dem Server, um gespeicherte Looks zu ändern.',
+  'Update Arciva on the server to save templates for layers.':
+    'Aktualisiere Arciva auf dem Server, um Vorlagen für Ebenen zu speichern.',
+
   // features/workspace/components/LooksTool.tsx
   'The look could not be saved.': 'Der Look konnte nicht gespeichert werden.',
   'The look could not be deleted.': 'Der Look konnte nicht gelöscht werden.',
@@ -289,7 +293,6 @@ const texts: Texts = {
   'Loading the profiles…': 'Profile werden geladen…',
   'This RAW file cannot be developed. You see and edit the picture the camera made.':
     'Diese RAW-Datei kann nicht entwickelt werden. Du siehst und bearbeitest das Bild, das die Kamera erzeugt hat.',
-  'set in the camera': 'in der Kamera eingestellt',
   'In camera': 'Kamera',
   'Camera profile': 'Kameraprofil',
   'Arciva does not know the {camera} yet. The colors are those of a similar camera and may be a little off.':
@@ -313,7 +316,7 @@ const texts: Texts = {
   'Reset channel': 'Kanal zurücksetzen',
   // features/workspace/components/QuickFixGroup.tsx
   changed: 'geändert',
-  'Auto {title}': '{title} automatisch',
+  'Auto {title}': 'Auto: {title}',
   Auto: 'Auto',
   Changed: 'Geändert',
   'Only for the whole photo': 'Nur für das ganze Foto',
@@ -324,7 +327,7 @@ const texts: Texts = {
   Hue: 'Farbton',
   Saturation: 'Sättigung',
   Luminance: 'Luminanz',
-  // features/workspace/components/QuickFixPanel.tsx
+  // features/workspace/components/QuickFixPanel.tsx, parts/ and tools/
   Coarse: 'Grob',
   Fine: 'Fein',
   'B&W': 'S/W',
@@ -519,6 +522,19 @@ const texts: Texts = {
   '“{name}” was created, but the photos could not be added. {error}':
     '„{name}“ wurde erstellt, aber die Fotos konnten nicht hinzugefügt werden. {error}',
   'This project': 'Dieses Projekt',
+  // features/workspace/components/ColorWheel.tsx
+  'Hue {hue}°, saturation {saturation}': 'Farbton {hue}°, Sättigung {saturation}',
+  'Left and right change the hue, up and down the saturation.':
+    'Links und rechts ändern den Farbton, hoch und runter die Sättigung.',
+  // features/workspace/components/ColorGradingTool.tsx
+  Midtones: 'Mitteltöne',
+  'Color, {tones}': 'Farbe, {tones}',
+  'Brightness, {tones}': 'Helligkeit, {tones}',
+  'Enlarge {label}': '{label} vergrößern',
+  'All wheels': 'Alle Räder',
+  'Press a name for brightness and exact numbers.':
+    'Tippe auf einen Namen für Helligkeit und genaue Zahlen.',
+  Blending: 'Überblendung',
   // features/workspace/components/ToneTools.tsx
   Range: 'Bereich',
   'All ¦ tones': 'Gesamt',
@@ -538,9 +554,6 @@ const texts: Texts = {
   Magentas: 'Magentatöne',
   'Show in black and white': 'In Schwarz-Weiß anzeigen',
   'How bright each color becomes.': 'Wie hell jede Farbe wird.',
-  Bright: 'Hell',
-  'Tones to color': 'Welche Töne eingefärbt werden',
-  Blending: 'Überblendung',
   'Chosen colors': 'Gewählte Farben',
   'Take a color from the photo, and change only colors that are similar to it.':
     'Nimm eine Farbe aus dem Foto auf und ändere nur Farben, die ihr ähnlich sind.',

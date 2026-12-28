@@ -146,7 +146,6 @@ describe('ShareGalleryDialog', () => {
   it('offers the internet instead of a link that only works on this computer', async () => {
     open()
     await here()
-    expect(screen.getByText(/only work in galleries on the internet/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('The link works'), { target: { value: 'always' } })
     await submit()
     expect(await screen.findByText(/This gallery is not on the internet yet/)).toBeInTheDocument()
@@ -196,7 +195,7 @@ describe('ShareGalleryDialog', () => {
     expect(await screen.findByText(/To create the link, set up the internet/)).toBeInTheDocument()
     expect(create()).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Set up now' }))
-    fireEvent.click(await screen.findByRole('radio', { name: 'Another server' }))
+    fireEvent.click(await screen.findByRole('radio', { name: /^Another server/ }))
     fireEvent.change(screen.getByLabelText('Address of the gallery host'), {
       target: { value: 'https://my.fly.dev' },
     })

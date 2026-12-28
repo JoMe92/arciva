@@ -189,6 +189,57 @@ it('puts a gallery of this computer on the internet first', async () => {
   expect(await screen.findByRole('dialog', { name: 'Put on the internet' })).toBeInTheDocument()
 })
 
+it('keeps what visitors said with the old link, and says so', async () => {
+  const anna = { name: 'Anna', message: '', chosen: 1 }
+  show({
+    selection_sent_at: null,
+    views: 0,
+    photos: [
+      photo(1, {
+        chosen_by: ['Anna', 'Anna'],
+        stars: [
+          ['Anna', 2],
+          ['Anna', 5],
+        ],
+      }),
+    ],
+    visitors: [
+      { ...anna, id: -1, sent_at: '2026-12-24T12:00:00Z', message: 'Thanks', earlier: true },
+      { ...anna, id: -2, name: 'Ben', sent_at: null, earlier: true },
+    ],
+    comments: [{ ...comment(-1, null, 'Very nice'), earlier: true }, comment(1, 1, 'Darker')],
+  })
+  await screen.findByRole('region', { name: 'Progress of the gallery' })
+  // Nobody has opened the new link.
+  expect(steps()[1]).toMatch(/Opened, open/)
+  const visitors = section('Visitors')
+  expect(visitors.getByText('Thanks')).toBeInTheDocument()
+  expect(visitors.getAllByText(/with the old link/)).toHaveLength(2)
+  expect(visitors.getByText(/selection not sent · with the old link/)).toBeInTheDocument()
+  // Nobody could send it again.
+  expect(visitors.queryByRole('button', { name: 'Let them change it again' })).toBeNull()
+  const talk = section('About the whole gallery')
+  expect(talk.getByText('Anna, with the old link')).toBeInTheDocument()
+  expect(talk.getByText(/are only here for you/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Photo 1/ }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Photo 1 of 1' }))
+  expect(dialog.getByText('Anna: 2 of 5 stars')).toBeInTheDocument()
+  expect(dialog.getByText('Anna: 5 of 5 stars')).toBeInTheDocument()
+  expect(dialog.queryByText(/are only here for you/)).toBeNull()
+})
+
+it.each([
+  [false, null],
+  [true, /earlier version of Arciva/],
+])('asks for the password only if it has to: %s', async (password_again, hint) => {
+  show({ on_host: false, link: null, has_password: true, password_again, still_choosing: 1 })
+  fireEvent.click(await screen.findByRole('button', { name: 'Put on the internet…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Put on the internet' }))
+  expect(dialog.getByText(/1 visitor is still choosing/)).toBeInTheDocument()
+  if (hint) expect(dialog.getByText(hint)).toBeInTheDocument()
+  else expect(dialog.queryByLabelText(/Password for visitors/)).toBeNull()
+})
+
 it('answers, finishes comments, and removes a photo', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Photo 2, 1 comment' }))

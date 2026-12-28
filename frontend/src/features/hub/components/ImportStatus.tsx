@@ -87,6 +87,8 @@ function ImportRing() {
             ? 'ready'
             : null
   const { total = 0, done = 0, known = 0 } = state ?? {}
+  const added = done - known
+  const inProject = Boolean(state?.projects.length)
   const halt = phase === 'sending' ? (state?.halt ?? null) : null
   const left = total - done - failed.length
   const timeLeft = useTimeLeft(
@@ -113,18 +115,26 @@ function ImportRing() {
     preparing: stopped
       ? t('{value} waiting', { value: countLabel(waiting) })
       : t('Preparing photos, {waiting} left', { waiting: formatNumber(waiting) }),
-    done: t('{value} imported', { value: countLabel(done) }),
+    done: added
+      ? t('{value} imported', { value: countLabel(added) })
+      : count(known, '{n} photo was already here', '{n} photos were already here'),
     ready: t('All photos are ready'),
   }[phase]
-  const knownNote = known
-    ? known === done
-      ? count(known, 'It was already in your library', 'All were already in your library')
-      : count(
+  const knownNote = !known
+    ? null
+    : added
+      ? count(
           known,
-          '{n} of them was already in your library',
-          '{n} of them were already in your library'
+          '{n} more was already in your library',
+          '{n} more were already in your library'
         )
-    : null
+      : inProject
+        ? count(
+            known,
+            'It is in your library and in the project.',
+            'They are in your library and in the project.'
+          )
+        : count(known, 'It was already in your library', 'All were already in your library')
   const note = {
     sending: halt
       ? haltText(halt)
@@ -172,7 +182,11 @@ function ImportRing() {
       unit: t('not imported'),
       sign: 'trouble',
     },
-    done: { text: formatNumber(done), unit: t('imported'), sign: 'done' },
+    done: {
+      text: formatNumber(added || known),
+      unit: added ? t('imported') : t('already here'),
+      sign: 'done',
+    },
     // On a phone, the check mark leaves the room to the title.
     ready: { unit: t('Ready', undefined, 'photos'), sign: 'done' },
   }

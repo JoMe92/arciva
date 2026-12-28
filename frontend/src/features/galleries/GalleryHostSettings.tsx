@@ -5,17 +5,22 @@ import ModalShell from '../../components/modals/ModalShell'
 import Field from '../../components/Field'
 import HelpLink from '../../components/HelpLink'
 import Section from '../../components/Section'
-import SegmentedChoice from '../../components/SegmentedChoice'
+import OptionCards from '../../components/OptionCards'
 import {
   connectGalleryHost,
   disconnectGalleryHost,
   fetchGalleryHost,
+  fetchGalleryHostImage,
   GALLERY_HOST_KEY,
   setUpAtFly,
   type GalleryHost,
 } from '../../shared/api/galleryHost'
 import { fromServer, rich, t } from '../../shared/i18n'
 import LoadFailed from '../../components/LoadFailed'
+import AskAssistant from '../agent/AskAssistant'
+import { appToken, flyName, ORGANISATION_TOKEN } from './fly'
+import { FlyToken } from './FlyToken'
+import { GalleryHostSpace } from './GalleryHostSpace'
 
 const STEPS = {
   app: t('Reserving the address…'),
@@ -23,7 +28,9 @@ const STEPS = {
   machine: t('Starting the server…'),
   start: t('Waiting until it answers. This can take a few minutes…'),
 }
-const TOKENS = 'https://fly.io/user/personal_access_tokens'
+const GALLERY_IMAGE_KEY = [...GALLERY_HOST_KEY, 'image']
+
+type Way = 'new' | 'existing' | 'own'
 
 /** Others with the same idea took the plain name already. */
 const proposedName = () => {
@@ -39,9 +46,11 @@ export default function GalleryHostSettings() {
     queryFn: fetchGalleryHost,
     refetchInterval: ({ state }) => (state.data?.setting_up ? 2_000 : 30_000),
   })
-  const [way, setWay] = useState<'fly' | 'own'>('fly')
+  const [chosen, setWay] = useState<Way | null>(null)
   const [renewing, setRenewing] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  // Whoever is connected already has one.
+  const way: Way = chosen ?? (!data?.address ? 'new' : flyName(data.address) ? 'existing' : 'own')
   const keep = (state: GalleryHost) => queryClient.setQueryData(GALLERY_HOST_KEY, state)
 
   return (
@@ -74,9 +83,10 @@ export default function GalleryHostSettings() {
             </p>
           ) : (
             <p className="message message--success">
-              {t('Choose “On the internet” when you share photos.')}
+              {t('Choose “Everybody with the link, on the internet” when you share photos.')}
             </p>
           )}
+          <AskAssistant about={data.setup_error ?? data.problem} />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setRenewing(true)} className="btn btn--secondary">
               {t('Update or connect again')}
@@ -89,21 +99,37 @@ export default function GalleryHostSettings() {
               {t('Disconnect')}
             </button>
           </div>
+          <GalleryHostSpace address={data.address} />
         </>
       ) : (
         <>
-          <SegmentedChoice
-            label={t('Where the gallery host runs')}
+          <OptionCards<Way>
+            legend={t('Gallery host')}
             name="gallery-host-way"
             value={way}
             onChange={setWay}
             options={[
-              { value: 'fly', label: t('Fly.io') },
-              { value: 'own', label: t('Another server') },
+              {
+                value: 'new',
+                title: t('Set up a new gallery host'),
+                text: t('Arciva does it for you, in your account at Fly.io.'),
+              },
+              {
+                value: 'existing',
+                title: t('I have a gallery host already'),
+                text: t('At Fly.io. Arciva connects to it and updates it.'),
+              },
+              {
+                value: 'own',
+                title: t('Another server'),
+                text: t('For a gallery host that you run yourself.'),
+              },
             ]}
           />
-          {way === 'fly' ? (
+          {way !== 'own' ? (
             <FlyForm
+              key={way}
+              existing={way === 'existing'}
               known={data.address}
               problem={data.setup_error}
               onCancel={renewing ? () => setRenewing(false) : undefined}
@@ -129,23 +155,29 @@ export default function GalleryHostSettings() {
   )
 }
 
+/** Sets up a new gallery host, or connects one that is there. */
 function FlyForm({
+  existing,
   known,
   problem,
   onCancel,
   onStarted,
 }: {
+  existing: boolean
   known: string | null
   problem: string | null
   onCancel?: () => void
   onStarted: (state: GalleryHost) => void
 }) {
   const [token, setToken] = useState('')
-  const [name, setName] = useState(
-    () => /^https:\/\/([a-z0-9-]+)\.fly\.dev$/.exec(known ?? '')?.[1] ?? proposedName()
-  )
+  const [name, setName] = useState(() => flyName(known) ?? (existing ? '' : proposedName()))
+  const image = useQuery({
+    queryKey: GALLERY_IMAGE_KEY,
+    queryFn: fetchGalleryHostImage,
+    staleTime: 60_000,
+  })
   const start = useMutation({
-    mutationFn: () => setUpAtFly({ token: token.trim(), name, organisation: 'personal' }),
+    mutationFn: () => setUpAtFly({ token: token.trim(), name, organisation: 'personal', existing }),
     onSuccess: (state) => {
       setToken('')
       onStarted(state)
@@ -156,53 +188,49 @@ function FlyForm({
     start.mutate()
   }
   const failure = start.error?.message ?? (problem ? fromServer(problem) : null)
+  const missing = image.data?.state === 'missing'
+  // Asked first, so that nobody creates a token in vain.
+  if (!existing && image.isPending)
+    return (
+      <p role="status" className="message">
+        {t('Checking whether Fly.io can load the gallery host…')}
+      </p>
+    )
+  if (!existing && missing)
+    return (
+      <>
+        <p className="message message--warning">
+          {rich(
+            'Nothing can be set up at Fly.io right now, and you need no token yet: the gallery host of this version of Arciva is not public, so Fly.io cannot load it. Try again after the next update of Arciva, or <0>publish your own build</0>.',
+            [<HelpLink to="galleryHostBuild" />]
+          )}
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          {onCancel ? (
+            <button type="button" onClick={onCancel} className="btn btn--plain">
+              {t('Cancel')}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void image.refetch()}
+            disabled={image.isFetching}
+            className="btn btn--secondary"
+          >
+            {image.isFetching ? t('Checking…') : t('Check again')}
+          </button>
+        </div>
+      </>
+    )
   return (
     <form onSubmit={submit} className="space-y-3">
-      <ol className="list-decimal space-y-1 pl-5 text-body">
-        <li>
-          {rich(
-            'Log in at <0>fly.io</0>. You need an account with a way to pay or credit. Without visitors, it costs about 15 cents a month.',
-            [
-              <a
-                href="https://fly.io/dashboard"
-                target="_blank"
-                rel="noreferrer"
-                className="underline"
-              />,
-            ]
-          )}
-        </li>
-        <li>
-          {rich('Create a token under <0>Access Tokens</0>, and copy it.', [
-            <a href={TOKENS} target="_blank" rel="noreferrer" className="underline" />,
-          ])}
-        </li>
-        <li>{t('Paste it here. Arciva then sets up everything in your account.')}</li>
-      </ol>
       <Field
-        label={t('Token of Fly.io')}
-        hint={t(
-          'Arciva uses it only for the setup, and does not keep it. You can delete it at Fly.io afterwards.'
-        )}
-      >
-        {(field) => (
-          <input
-            type="password"
-            required
-            autoComplete="off"
-            minLength={20}
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-            {...field}
-          />
-        )}
-      </Field>
-      <Field
-        label={t('Name of the address')}
-        hint={t(
-          'Clients see it in the link: https://{name}.fly.dev. If you have a gallery host already, enter its name.',
-          { name: name || '…' }
-        )}
+        label={existing ? t('Name of your gallery host') : t('Name of the address')}
+        hint={
+          existing
+            ? t('The part before “.fly.dev” in its address.')
+            : t('Clients see it in the link: https://{name}.fly.dev', { name: name || '…' })
+        }
       >
         {(field) => (
           <input
@@ -220,11 +248,47 @@ function FlyForm({
           />
         )}
       </Field>
+      <FlyToken
+        first={
+          existing
+            ? undefined
+            : rich(
+                'Log in at <0>fly.io</0>. You need an account with a way to pay or credit. Without visitors, it costs about 15 cents a month.',
+                [
+                  <a
+                    href="https://fly.io/dashboard"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  />,
+                ]
+              )
+        }
+        command={existing ? appToken(name || 'NAME') : ORGANISATION_TOKEN}
+        where={
+          existing
+            ? t('open the application at fly.io, and create it under “Tokens”.')
+            : t('choose your organisation at fly.io, and create it under “Tokens”.')
+        }
+        value={token}
+        onChange={setToken}
+      />
+      {existing ? (
+        <p className="field-hint">
+          {missing
+            ? t(
+                'Its galleries stay. Fly.io cannot load a newer version at the moment, so it keeps the one it has.'
+              )
+            : t('Its galleries stay, and it gets the version that fits this Arciva.')}{' '}
+          {t('Another Arciva that uses it has to be connected again afterwards.')}
+        </p>
+      ) : null}
       {failure ? (
         <p role="alert" className="message message--danger">
           {failure}
         </p>
       ) : null}
+      <AskAssistant about={failure} />
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel ? (
           <button type="button" onClick={onCancel} className="btn btn--plain">
@@ -301,6 +365,7 @@ function OwnForm({
           {connect.error.message}
         </p>
       ) : null}
+      <AskAssistant about={connect.error?.message} />
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel ? (
           <button type="button" onClick={onCancel} className="btn btn--plain">

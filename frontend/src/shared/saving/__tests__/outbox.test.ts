@@ -146,6 +146,7 @@ describe('outbox', () => {
       },
     })
     expect(events).toContainEqual({ type: 'merged', projectId: 'p', assetIds: ['a'] })
+    expect(events).toContainEqual({ type: 'saved', projectId: 'p', items: [], assetIds: ['a'] })
     expect(box.outboxState()).toMatchObject({ waiting: 0, problem: null })
   })
 

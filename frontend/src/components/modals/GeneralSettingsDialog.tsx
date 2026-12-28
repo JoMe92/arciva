@@ -34,6 +34,8 @@ type GeneralSettingsDialogProps = {
   onClose: () => void
   /** Where to begin, for buttons that lead to one setting. */
   section?: SettingsSection
+  /** A new one leads to `section` again. */
+  request?: unknown
 }
 
 const SECTIONS = [
@@ -59,6 +61,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   open,
   onClose,
   section,
+  request: led,
 }) => {
   const { user } = useAuth()
   const { data: originals } = useQuery({
@@ -86,7 +89,9 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <SectionNav
           label={t('Parts of the settings')}
           sections={sections}
-          first={section && `settings-${section}`}
+          // Not everybody has all of them.
+          first={sections.find(({ id }) => id === `settings-${section}`)?.id}
+          request={led}
         />
       }
     >

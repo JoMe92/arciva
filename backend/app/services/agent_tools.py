@@ -42,7 +42,8 @@ from pydantic import (
     ValidationError,
 )
 
-from .. import schemas
+from .. import db as database
+from .. import models, schemas
 from ..imaging import common_jpeg
 from . import (
     agent_orders,
@@ -167,6 +168,7 @@ class Turn(Protocol):
     lists: dict[str, list[str] | Found]
     photos: Numbers
     projects: Numbers
+    people: Numbers
     #: Files of example pictures by their names, such as example-1.
     pictures: dict[str, str]
     #: One change after the other.
@@ -198,6 +200,10 @@ class Turn(Protocol):
     async def supersede(self, action: dict[str, Any]) -> None: ...
 
 
+#: The most frequent people and things are the ones somebody asks about.
+_MAX_PEOPLE = 150
+#: Each is compared with the whole library.
+_MAX_COMPARED = 5
 #: In place of what a description says.
 NOT_TOLD = (
     "left out: the user has not allowed the AI to see this photo of the phone. It can be "
@@ -767,6 +773,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     async def find_photos(
         meaning: str | None = None,
         words: str | None = None,
+        who: list[str] | None = None,
         project: str | None = None,
         only: (
             Literal[
@@ -798,12 +805,14 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         meaning: what photos show, in any language, such as "children by the water". Not
         for what is missing; read the lines of all photos for that.
         words: each must occur in file name, camera, date, project or description.
+        who: names or S-numbers from people, all in one photo.
         Dates look like 2026-05-31. best_first: by the AI score instead of the date.
         minimum_stars: also counts stars the AI suggests for unrated photos. Lines show
         those of the user. own_stars: true only these, false both, if the user said it.
         """
         filters: dict[str, Any] = {
             "search": words,
+            "subjects": who and [await subject_of(one) for one in who],
             "ratings": minimum_stars and [minimum_stars],
             "ratedBy": minimum_stars and own_stars and "user",
             "labels": color_labels,
@@ -867,6 +876,73 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             summary += f" Lines {start + 1} to {end}, more with start={end}."
         return f"{summary}\n{lines}".strip()
 
+    async def subject_of(who: str) -> str:
+        if number := re.fullmatch(r"S(\d{1,6})", who.strip()):
+            return turn.people.id(int(number[1]))
+        for one in await api.json("GET", "/v1/subjects"):
+            if (one["name"] or "").casefold() == who.strip().casefold():
+                return one["id"]
+        raise ToolError(f"Nobody is called {who!r}. See people.")
+
+    @tool
+    async def people(photo: _Photos | None = None) -> str:
+        """Who Arciva recognised, also pets and things: all, or those in one photo with
+        lists of their other photos. Can be wrong."""
+        async with turn.step("Looked at who Arciva recognises"):
+            state = await api.json("GET", "/v1/recognition")
+            if not (state["people"] or state["things"]):
+                return "The user has not turned this on: settings, AI."
+            tells = state["tell_names"]
+
+            def called(who: dict[str, Any] | None) -> str:
+                if not who or not who["name"]:
+                    return "no name yet"
+                return who["name"] if tells else "has a name you may not know"
+
+            if photo is None:
+                known = await api.json("GET", "/v1/subjects")
+                lines = [
+                    f"S{turn.people.of(who['id'])}|{called(who)}|{who['kind']}|"
+                    f"{who['asset_count']}"
+                    for who in known
+                    if not who["hidden"]
+                ]
+                shown = "\n".join(lines[:_MAX_PEOPLE])
+                return f"number|name|kind|photos\n{shown}" if lines else "Nobody yet."
+            photo_id = await one(photo)
+            seen = await api.json("GET", f"/v1/assets/{photo_id}/things")
+            lines = ["name|kind|where in the photo|other photos"]
+            compared = 0
+            for thing in seen["things"]:
+                left, top, width, height = thing["box"]
+                place = f"{left + width / 2:.0%} from left, {top + height / 2:.0%} down"
+                subject = thing["subject"]
+                kind = thing["label"] or thing["kind"]
+                if subject:
+                    others = f"find_photos who S{turn.people.of(subject['id'])}"
+                elif compared < _MAX_COMPARED:
+                    compared += 1
+                    path = f"/v1/things/{thing['id']}/matches"
+                    found = (await api.json("GET", path))["matches"]
+                    sure = [m["asset"]["asset_id"] for m in found if m["probable"]]
+                    maybe = [m["asset"]["asset_id"] for m in found if not m["probable"]]
+                    others = ", ".join(
+                        f"{word}: {count(len(ids))} in {remember('same', ids)}"
+                        for word, ids in (("probably", sure), ("only similar", maybe))
+                        if ids
+                    )
+                else:
+                    others = "not compared"
+                sign = "" if not subject or thing["confirmed"] else " (a guess)"
+                lines.append(
+                    f"{called(subject)}{sign}|{kind}|{place}|{others or 'none'}"
+                )
+        if len(lines) == 1:
+            return (
+                f"Nobody was found in it (state: {seen['status'] or 'not looked at'})."
+            )
+        return "\n".join(lines)
+
     @tool
     async def find_similar_photos() -> str:
         """Groups of photos that show nearly the same, such as bursts, with the best of
@@ -891,13 +967,24 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             others += rest
             best = turn.photos.of(group["best_asset_id"])
             lines.append(f"best {best}, others {turn.photos.spans(rest)}")
+        # An older server compares while it answers, and does not say how far it is.
+        waiting = found.get("photos", 0) - found.get("compared", 0)
+        still = (
+            f"{count(waiting, 'photo')} of {found['photos']:,} are still being "
+            "compared in the background, so more groups may follow."
+            if waiting > 0
+            else ""
+        )
         if not others:
-            return "No similar photos."
+            return (
+                f"No similar photos so far. {still}" if still else "No similar photos."
+            )
         name = remember("similar", others)
         more = found["total"] - len(lines)
         lines.append(f"{more} more groups after these are tidied up." if more else "")
+        lines.append(still)
         head = f"{count(found['total'], 'group')}. All but the best: list {name}."
-        return "\n".join([head, *lines]).strip()
+        return "\n".join(line for line in [head, *lines] if line)
 
     async def opinion_on(photo_id: str, photo: dict[str, Any]) -> Any:
         """What the suggested stars are based on, in few words."""
@@ -1070,7 +1157,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Develop photos with sliders. Everything not given stays as it is. For a single
         photo the answer has the finished picture, so no other look is needed.
 
-        exposure: -4 to 4 stops, 0.3 is a little brighter. contrast: 0.2 to 2, neutral 1.
+        exposure: -4 to 4 stops, 0.3 is a bit brighter. contrast: 0.2 to 2, neutral 1.
         Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
         is warmer. saturation -1 is black and white.
 
@@ -1095,9 +1182,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
-        k2}.
+        k2}, look {strength}.
         profile: the look of the camera, only for RAW photos, such as
-        fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
+        fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
         given = locals()
         values = {name: given[name] for name in SLIDERS if given[name] is not None}
@@ -1532,16 +1619,27 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 known = await api.json("GET", "/v1/looks")
                 if save_as.strip().casefold() in {k["name"].casefold() for k in known}:
                     raise ToolError("There is a look with this name already.")
-                body = {"name": save_as, "adjustments": await api.adjustments(*source)}
+                adjustments = await api.adjustments(*source)
+                used = adjustments.get("look")
+                if used:
+                    # A look contains no other one, so its values come into this one.
+                    adjustments = {**used["adjustments"], **adjustments}
+                body = {"name": save_as, "adjustments": adjustments}
                 saved = await api.json("PUT", "/v1/looks", json=body)
                 turn.can_undo(kind="look", name=saved["name"])
+                if used:
+                    return (
+                        f"{step.label}. The photo had a look already. Its values are "
+                        "part of the new one at full strength, except for tools that "
+                        "the photo has settings of its own for."
+                    )
                 return step.label
         if not remove:
             raise ToolError("Give save_as and from_photo, or remove.")
         found = await find_look(remove)
         async with change(f"Removed the look {_quoted(found['name'])}") as step:
             await api("DELETE", f"/v1/looks/{found['id']}")
-            body = {name: found[name] for name in ("name", "adjustments")}
+            body = {name: found[name] for name in ("name", "category", "adjustments")}
             _call(turn, "PUT", "/v1/looks", body)
             return step.label
 
@@ -2105,18 +2203,40 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         turn.show([photo for photo in ids if photo in found])
         return f"{count(len(found))} shown."
 
+    async def _is_owner() -> bool:
+        async with database.SessionLocal() as db:
+            user = await db.get(models.User, turn.user_id)
+        return bool(user and user.is_owner)
+
+    async def _seen_part(part: str | None) -> str | None:
+        """Two parts are about the whole server."""
+        if part in ("sharing", "server") and not await _is_owner():
+            raise ToolError("Only the owner of the server has this part. Say so.")
+        return part
+
     @tool
     async def open_page(
         page: (
-            Literal["projects", "library", "archive", "trash", "similar", "settings"]
+            Literal[
+                "projects",
+                "library",
+                "people",
+                "archive",
+                "trash",
+                "similar",
+                "settings",
+            ]
             | None
         ) = None,
         project: str | None = None,
         photo: _Photos | None = None,
         theme: Literal["light", "dark", "system"] | None = None,
+        part: (
+            Literal["general", "account", "ai", "photos", "sharing", "server"] | None
+        ) = None,
     ) -> str:
-        """Lead the user to a page, a project or a photo, or switch the colors of the
-        application."""
+        """Lead the user to a page, a part of the settings, a project or a photo, or
+        switch the colors of the application."""
         place: dict[str, Any] = {"theme": theme} if theme else {}
         label = _THEMES[theme] if theme else ""
         if project or photo:
@@ -2133,8 +2253,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     turn.project_id if turn.project_id in ids else ids[0]
                 )
             label = "Opened a photo" if photo else label
-        elif page:
-            place["page"] = page
+        elif page or part:
+            place["page"] = page = "settings" if part else page
+            place["section"] = await _seen_part(part)
             label = _PAGES[page]
         if not place:
             raise ToolError("Say what to open.")
@@ -2149,8 +2270,15 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         press, for questions such as "where is" and "show me"."""
         guide = TOPICS[topic]
         async with turn.step(f"Looked at the guide: {topic}") as step:
+            text = guide.text
+            if guide.section == "sharing" and not await _is_owner():
+                text += (
+                    "\nThis user is not the owner of the server and does not have this "
+                    "part of the settings. Say that the owner has to do it."
+                )
+                show = False
             if not show:
-                return guide.text
+                return text
             place: dict[str, Any] = {"point_at": [n.split("|") for n in guide.press]}
             if guide.place in ("project", "photo"):
                 project_id, photo_id = turn.project_id, None
@@ -2304,6 +2432,7 @@ _TOOLS = {
     "colorGrading": "color grading",
     "blackWhite": "black and white",
     "pointColors": "point color",
+    "look": "strength of the look",
 }
 _LABELS = {
     "None": "no color label",
@@ -2321,6 +2450,7 @@ _THEMES = {
 _PAGES = {
     "projects": "Opened the projects",
     "library": "Opened the library",
+    "people": "Opened people and things",
     "archive": "Opened the archive",
     "trash": "Opened the trash",
     "similar": "Opened the similar photos",

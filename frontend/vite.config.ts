@@ -40,6 +40,17 @@ const preloadStart = (): Plugin => ({
   },
 })
 
+/** The server of Arciva answers the link of a gallery with the page for visitors. */
+const visitorPage = (): Plugin => ({
+  name: 'arciva-visitor-page',
+  configureServer(server) {
+    server.middlewares.use((request, _response, next) => {
+      if (request.url?.startsWith('/g/')) request.url = '/gallery.html'
+      next()
+    })
+  },
+})
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const enableHttps = env.DEV_SERVER_HTTPS === 'true' || env.DEV_SERVER_HTTPS === '1'
@@ -61,6 +72,7 @@ export default defineConfig(({ mode }) => {
   const plugins = [
     react(),
     preloadStart(),
+    visitorPage(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
@@ -68,14 +80,15 @@ export default defineConfig(({ mode }) => {
       manifest,
       workbox: {
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/v1\//],
+        // Visitors have a page of their own, also in the browser of the owner.
+        navigateFallbackDenylist: [/^\/v1\//, /^\/g\//],
         importScripts: ['share-target.js'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2}'],
         runtimeCaching: [
           {
             // Downloads are no pages, and may be larger than the memory.
             urlPattern: ({ request, url }) =>
-              request.mode === 'navigate' && !url.pathname.startsWith('/v1/'),
+              request.mode === 'navigate' && !/^\/(v1|g)\//.test(url.pathname),
             handler: 'NetworkFirst',
             options: {
               cacheName: 'arciva-pages',

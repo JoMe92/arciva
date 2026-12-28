@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import uuid
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
@@ -99,6 +100,24 @@ async def test_draft_is_saved(client, add_photo):  # noqa: F811
     listed = next(d for d in (await client.get(URL)).json() if d["id"] == made["id"])
     assert (listed["page_count"], listed["photo_count"]) == (1, 1)
     assert list(listed["thumbs"]) == [str(asset.id)]
+
+
+@pytest.mark.asyncio
+async def test_drafts_of_a_project(client, add_photo, as_other_user):  # noqa: F811
+    project = str(add_photo.project_id)
+    inside = await _create(client, _draft([], project_id=project))
+    outside = await _create(client, _draft([]))
+    assert (inside["project_title"], outside["project_title"]) == ("Pipeline", None)
+
+    listed = (await client.get(URL, params={"project_id": project})).json()
+    assert [draft["id"] for draft in listed] == [inside["id"]]
+    assert listed[0]["project_title"] == "Pipeline"
+    everywhere = {draft["id"] for draft in (await client.get(URL)).json()}
+    assert {inside["id"], outside["id"]} <= everywhere
+
+    # Another account learns nothing about the project, not even with its id.
+    as_other_user()
+    assert (await client.get(URL, params={"project_id": project})).json() == []
 
 
 @pytest.mark.asyncio
@@ -287,6 +306,33 @@ def test_part_of_a_photo(tmp_path: Path):
     outside = page(x=-200, width=400, height=200)
     assert (outside == blue).all()
     assert (page(x=300) == white).all()
+
+
+def test_photos_of_any_size_in_places_of_any_size():
+    """Rounding must not make the part that is shown larger than the photo."""
+    numbers = random.Random(1)
+    paper = Image.new("RGB", (60, 60))
+    photos = [
+        Image.new("RGB", (numbers.randint(20, 300), numbers.randint(20, 300)))
+        for _ in range(60)
+    ]
+    for _ in range(3000):
+        photo = numbers.choice(photos)
+        width, height = numbers.uniform(20, 500), numbers.uniform(20, 500)
+        item = schemas.CreationPhoto(
+            asset_id=uuid.uuid4(),
+            x=numbers.uniform(-10, 300),
+            y=numbers.uniform(-10, 300),
+            width=width,
+            height=height,
+            focus_x=numbers.choice([0, 0.5, 1, numbers.random()]),
+            focus_y=numbers.choice([0, 0.5, 1, numbers.random()]),
+            zoom=numbers.choice([1, 1, numbers.uniform(1, 8)]),
+        )
+        part = creation_pages._shown_part(photo, item, (0, 0, width, height))
+        assert 0 <= part[0] < part[2] <= photo.width, (photo.size, item)
+        assert 0 <= part[1] < part[3] <= photo.height, (photo.size, item)
+        creation_pages.draw_photo(paper, photo, item, 0.12)
 
 
 def test_text_lies_in_its_lines():

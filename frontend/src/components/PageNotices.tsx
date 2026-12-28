@@ -63,23 +63,30 @@ export function PageNotice({
       role={urgent ? 'alert' : 'status'}
       className="safe-x border-b border-border bg-surface text-body text-text"
     >
-      <div className="flex items-start gap-2 py-1 pl-4 pr-1">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 py-2">
-          <div className="min-w-0 flex-1 basis-64">
+      <div className="page-notices__row flex items-start gap-2 py-1 pl-4 pr-1">
+        <div className="page-notices__content flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2 py-2">
+          <div className="min-w-0 flex-1 basis-64 hyphens-auto break-words">
             <strong className="font-semibold">{title}</strong>
             {children ? <div className="text-footnote text-text-muted">{children}</div> : null}
           </div>
-          {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+          {/* If the text is too long for the area, only the text scrolls. */}
+          {actions ? (
+            <div className="page-notices__answers sticky bottom-0 -my-1 flex flex-wrap gap-2 bg-surface py-1 max-sm:w-full">
+              {actions}
+            </div>
+          ) : null}
         </div>
-        <button
-          type="button"
-          aria-label={closeLabel}
-          title={closeLabel}
-          onClick={onClose}
-          className="icon-button icon-button--plain"
-        >
-          <CloseIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
+        <div className="sticky top-1 bg-surface">
+          <button
+            type="button"
+            aria-label={closeLabel}
+            title={closeLabel}
+            onClick={onClose}
+            className="icon-button icon-button--plain"
+          >
+            <CloseIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </section>
   )

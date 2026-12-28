@@ -46,6 +46,7 @@ from backend.app.services import (
     broken_photos,
     creations,
     edit_images,
+    edit_models,
     fresh_originals,
     galleries,
     helpers,
@@ -54,12 +55,14 @@ from backend.app.services import (
     leases,
     lookup_tables,
     lost_previews,
+    model_sessions,
     modern_photos,
     original_places,
     photo_kinds,
     photo_merges,
     placeholders,
     shared_work,
+    similar,
     project_backup,
     security_events,
     statistics,
@@ -472,9 +475,11 @@ async def _ingest_asset(asset_id: str):
             )
 
             why_unreadable: str | None = None
+            is_developed = False
 
             async def _pixels():
                 nonlocal raw_preview_bytes, develop_later, why_unreadable
+                nonlocal is_developed
                 try:
                     if develop_later:
                         photo = await _process_photo_async(raw_preview_bytes)
@@ -493,6 +498,7 @@ async def _ingest_asset(asset_id: str):
                                 developed, asset.turn or 0, DEVELOPED_QUALITY
                             )
                             raw_preview_bytes = whole[0]
+                            is_developed = True
                             return *photo, smaller
                     if is_modern:
                         raw_preview_bytes = await asyncio.to_thread(
@@ -561,8 +567,9 @@ async def _ingest_asset(asset_id: str):
                 elif (width > height) != (pixel_width > pixel_height):
                     # A photo that is processed again stays the way it was turned.
                     width, height = height, width
-                if develop_later:
-                    # Not comparable to those of other RAW photos.
+                if is_raw_candidate and not is_developed:
+                    # Only of a picture in the file. Another photo can have the same one, and
+                    # a merge deletes an original.
                     pixel_hash = None
             else:
                 warnings.append(broken_photos.NO_PICTURE)
@@ -1086,6 +1093,19 @@ async def delete_accounts(ctx):
             logger.warning("delete_accounts: the originals are not connected")
 
 
+def _use_graphics_card() -> Callable[[], str | None]:
+    """Lets the models use the graphics card. The answer tells its name, once in use."""
+    if not SETTINGS.use_graphics_card:
+        return lambda: None
+    from backend.helper.graphics import Graphics, own_command
+
+    folder = edit_models.folder()
+    folder.mkdir(parents=True, exist_ok=True)
+    graphics = Graphics(own_command(), folder / "graphics-crashes")
+    model_sessions.card = graphics.open
+    return lambda: graphics.state.note if graphics.state.word == "used" else None
+
+
 async def startup(ctx):
     arciva_imaging.limit_pixels(SETTINGS.max_megapixels * 1_000_000)
     # The worker may start before the API after an update.
@@ -1116,13 +1136,18 @@ async def startup(ctx):
     ctx["places"] = asyncio.create_task(original_places.arrange_forever(IMPORTS.pause))
     ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
     ctx["upright"] = asyncio.create_task(upright.check_forever(IMPORTS.pause))
+    ctx["similar"] = asyncio.create_task(
+        similar.compare_forever(IMPORTS.pause, lambda: IMPORTS.finished)
+    )
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
-    ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
+    ctx["scan"] = asyncio.create_task(
+        photo_scan.scan_forever(IMPORTS.pause, _use_graphics_card())
+    )
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
     ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
     ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
     ctx["faces"] = asyncio.create_task(
-        _repeat(GROUPING_SECONDS, photo_scan.group_waiting)
+        _repeat(GROUPING_SECONDS, photo_scan.group_faces_again)
     )
     # A large import can multiply the library within hours.
     ctx["statistics"] = asyncio.create_task(
@@ -1170,6 +1195,7 @@ _LOOPS = (
     "originals",
     "places",
     "upright",
+    "similar",
     "development",
     "scan",
     "backups",

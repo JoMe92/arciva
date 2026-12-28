@@ -56,7 +56,7 @@ describe('CompareDialog', () => {
     fireEvent.keyDown(dialog, { key: '+' })
     expect(zoomOf('a')).toBe('scale(1.5)')
     expect(zoomOf('b')).toBe('scale(1.5)')
-    fireEvent.click(screen.getByRole('button', { name: 'Fit the photos' }))
+    fireEvent.click(screen.getByRole('button', { name: '1.5×, Fit the photos' }))
     expect(zoomOf('b')).toBe('scale(1)')
   })
 

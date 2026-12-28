@@ -1,13 +1,9 @@
-import SegmentedChoice from '../../../components/SegmentedChoice'
 import SwitchRow from '../../../components/SwitchRow'
-import MirrorIcon from '../../../components/MirrorIcon'
-import TurnIcon from '../../../components/TurnIcon'
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useMemo, useState } from 'react'
 import {
   ActiveGroupContext,
   ChangedGroupsContext,
   OnLayerContext,
-  QuickFixGroup,
   ShownGroupsContext,
   ToolActionsContext,
   type ToolActions,
@@ -15,10 +11,7 @@ import {
 import {
   QuickFixGroupKey,
   QuickFixState,
-  areQuickFixStatesEqual,
-  cloneQuickFixState,
   createDefaultQuickFixState,
-  developmentOf,
   focusLayer,
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
@@ -40,26 +33,23 @@ import {
 } from './editTools'
 import Tabs from '../../../components/Tabs'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
-import { formatSigned, SliderControl } from './QuickFixSlider'
-import { QuickFixHSL } from './QuickFixHSL'
-import { QuickFixCurves } from './QuickFixCurves'
+import { EditPanelContext, type EditPanel } from './editContext'
+import { useLiveEdits } from './useLiveEdits'
 import { HistogramIcon } from './PhotoTonesPanel'
-import { QuickFixSplitToning } from './QuickFixSplitToning'
-import { BlackWhiteTool, ColorGradingTool, LevelsTool, PointColorTool } from './ToneTools'
-import { LayersTool } from './LayersTool'
-import { LooksTool } from './LooksTool'
-import { VersionsTool, type VersionsOf } from './VersionsTool'
-import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
-import { CalibrationTool, OwnFilms } from '../../color/CalibrationTool'
-import { TableTool } from '../../color/TableTool'
-import { RetouchTool } from './RetouchTool'
-import { FilmTool, FindFrameButton } from '../film/FilmTool'
+import type { VersionsOf } from './VersionsTool'
+import type { ProfilePhoto } from './ProfileTool'
+import { LayersOfPhoto } from './tools/LayersGroup'
+import { LightPart } from './parts/LightPart'
+import { ColorPart } from './parts/ColorPart'
+import { CropPart } from './parts/CropPart'
+import { DetailPart } from './parts/DetailPart'
+import { LooksPart } from './parts/LooksPart'
+import { LocalPart } from './parts/LocalPart'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
-import { fixed } from '../../../shared/language'
 
 const TOOLS_ID = 'workspace-edit-tools'
 
@@ -155,8 +145,6 @@ function QuickFixPanelComponent({
   onPasteEdits,
 }: QuickFixPanelProps) {
   const quickFix = useMemo(() => quickFixState ?? createDefaultQuickFixState(), [quickFixState])
-  const [liveState, setLiveState] = useState<QuickFixState | null>(null)
-  const liveStateRef = useRef<QuickFixState | null>(null)
   const [chosenTab, setTab] = useRemembered<ToolTab>(
     TAB_KEY,
     TOOL_TABS.map(({ value }) => value),
@@ -206,23 +194,23 @@ function QuickFixPanelComponent({
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }
 
-  useEffect(() => {
-    liveStateRef.current = liveState
-  }, [liveState])
   const controlsDisabled = !hasSelection || !quickFixState
   const disableMessage = !hasSelection ? t('Select a photo to start adjusting it.') : null
   const hasAdjustments = canReset ?? (quickFixState ? hasQuickFixAdjustments(quickFixState) : false)
-  const cropped = quickFixState ? !isQuickFixGroupDefault(quickFixState, 'crop') : false
-  const wholeState = liveState ?? quickFix
+  const {
+    whole: wholeState,
+    change,
+    slideWhole,
+    sliderEvents,
+  } = useLiveEdits({
+    stored: quickFixState,
+    saved: quickFix,
+    disabled: controlsDisabled,
+    onChange: onQuickFixChange,
+    onLiveStateChange,
+    onAdjustingChange,
+  })
   const displayedState = useMemo(() => focusLayer(wholeState, layerId), [layerId, wholeState])
-  const commitTimeoutRef = useRef<number | null>(null)
-  const activePointerRef = useRef<number | null>(null)
-
-  const handleQuickFixValueChange = (updater: (state: QuickFixState) => QuickFixState) => {
-    if (controlsDisabled) return
-    onQuickFixChange(updater)
-  }
-
   const withoutTool = (state: QuickFixState, group: QuickFixGroupKey) =>
     unfocusLayer(
       state,
@@ -234,7 +222,7 @@ function QuickFixPanelComponent({
     if (!group || group === 'layers' || controlsDisabled || cropping) return {}
     return {
       onReset: () => {
-        if (onLayer) handleQuickFixValueChange((prev) => withoutTool(prev, group))
+        if (onLayer) change((prev) => withoutTool(prev, group))
         else for (const key of groupsOf(group)) onPhotoGroupReset(key)
       },
       // The photo itself does not change, only what is shown of it.
@@ -245,160 +233,11 @@ function QuickFixPanelComponent({
     }
   }
 
-  const clearCommitTimeout = useCallback(() => {
-    if (commitTimeoutRef.current !== null) {
-      window.clearTimeout(commitTimeoutRef.current)
-      commitTimeoutRef.current = null
-    }
-  }, [])
-
-  const commitLiveState = useCallback(
-    (resetDraft: boolean) => {
-      if (controlsDisabled) return
-      const draft = liveStateRef.current
-      if (!draft || !quickFixState) {
-        if (resetDraft) setLiveState(null)
-        return
-      }
-      if (areQuickFixStatesEqual(draft, quickFixState)) {
-        if (resetDraft) setLiveState(null)
-        return
-      }
-      handleQuickFixValueChange(() => cloneQuickFixState(draft))
-      if (resetDraft) setLiveState(null)
-    },
-    [controlsDisabled, handleQuickFixValueChange, quickFixState]
-  )
-
-  const scheduleLiveCommit = useCallback(() => {
-    if (controlsDisabled) return
-    clearCommitTimeout()
-    commitTimeoutRef.current = window.setTimeout(() => {
-      commitTimeoutRef.current = null
-      // A drag is one step to undo, also with a rest on the way.
-      if (activePointerRef.current === null) commitLiveState(true)
-    }, 350)
-  }, [clearCommitTimeout, commitLiveState, controlsDisabled])
-
-  useEffect(
-    () => () => {
-      clearCommitTimeout()
-    },
-    [clearCommitTimeout]
-  )
-
-  const updateWholeState = useCallback(
-    (updater: (draft: QuickFixState) => QuickFixState) => {
-      if (controlsDisabled) return
-      setLiveState((prev) => {
-        const base = prev ? cloneQuickFixState(prev) : cloneQuickFixState(quickFix)
-        return updater(base)
-      })
-      scheduleLiveCommit()
-    },
-    [controlsDisabled, quickFix, scheduleLiveCommit]
-  )
-
-  const updateLiveState = (updater: (draft: QuickFixState) => QuickFixState) => {
+  const slide = (updater: (draft: QuickFixState) => QuickFixState) => {
     // The color of the mask would hide what the slider does.
     if (local?.showMask) local.setShowMask(false)
-    updateWholeState((prev) => unfocusLayer(prev, layerId, updater(focusLayer(prev, layerId))))
+    slideWhole((prev) => unfocusLayer(prev, layerId, updater(focusLayer(prev, layerId))))
   }
-
-  const handleSliderPointerDown = useCallback(
-    (event: React.PointerEvent<Element>) => {
-      if (controlsDisabled) return
-      activePointerRef.current = event.pointerId
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId)
-      } catch {
-        // Ignore if the browser does not support pointer capture on range inputs
-      }
-    },
-    [controlsDisabled]
-  )
-
-  const releasePointer = useCallback(
-    (event?: React.PointerEvent<Element>) => {
-      const pointerId = event?.pointerId
-      if (typeof pointerId === 'number' && activePointerRef.current !== pointerId) return
-      const target = event?.currentTarget
-      if (typeof pointerId === 'number' && target?.hasPointerCapture?.(pointerId)) {
-        target.releasePointerCapture(pointerId)
-      }
-      activePointerRef.current = null
-      clearCommitTimeout()
-      commitLiveState(true)
-    },
-    [clearCommitTimeout, commitLiveState]
-  )
-
-  const handleSliderBlur = useCallback(() => {
-    if (activePointerRef.current !== null) return
-    clearCommitTimeout()
-    commitLiveState(true)
-  }, [clearCommitTimeout, commitLiveState])
-
-  const adjusting = Boolean(liveState && quickFixState)
-
-  useEffect(() => {
-    onAdjustingChange?.(adjusting)
-  }, [adjusting, onAdjustingChange])
-
-  useEffect(() => {
-    if (!onLiveStateChange) return
-    if (!quickFixState || !liveState) {
-      onLiveStateChange(null)
-      return
-    }
-    if (areQuickFixStatesEqual(liveState, quickFixState)) {
-      onLiveStateChange(null)
-    } else {
-      onLiveStateChange(liveState)
-    }
-  }, [liveState, onLiveStateChange, quickFixState])
-
-  useEffect(() => {
-    if (!quickFixState) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Drop any in-progress slider draft when the selection changes.
-      setLiveState(null)
-      return
-    }
-    const draft = liveStateRef.current
-    if (draft && areQuickFixStatesEqual(draft, quickFixState)) {
-      return
-    }
-    if (activePointerRef.current !== null) return
-    setLiveState(null)
-  }, [quickFixState])
-
-  useEffect(() => {
-    if (!controlsDisabled) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Controls are disabled, so discard any stale draft values.
-    setLiveState(null)
-    onLiveStateChange?.(null)
-  }, [controlsDisabled, onLiveStateChange])
-
-  const sliderEvents = {
-    onPointerDown: handleSliderPointerDown,
-    onPointerUp: (event: React.PointerEvent<Element>) => releasePointer(event),
-    onPointerCancel: (event: React.PointerEvent<Element>) => releasePointer(event),
-    onBlur: handleSliderBlur,
-  }
-
-  useEffect(
-    () => () => {
-      onLiveStateChange?.(null)
-      onAdjustingChange?.(false)
-    },
-    [onAdjustingChange, onLiveStateChange]
-  )
-
-  // The calibration changes the small pictures of the profiles as well.
-  const measured = useMemo(
-    () => developmentOf({ ...quickFix, profile: { id: null } }) ?? undefined,
-    [quickFix]
-  )
 
   const historyButtons =
     compact && (onUndo || onRedo) ? (
@@ -450,16 +289,31 @@ function QuickFixPanelComponent({
         : t('This photo has no edits.')
   const canResetAll = !onLayer && !controlsDisabled && hasAdjustments
 
-  const layersTool = local ? (
-    <LayersTool
-      compact={compact}
-      state={wholeState}
-      local={local}
-      disabled={controlsDisabled || cropping}
-      onSlide={updateWholeState}
-      sliderEvents={sliderEvents}
-    />
-  ) : null
+  const editPanel: EditPanel = {
+    compact,
+    state: displayedState,
+    whole: wholeState,
+    saved: quickFix,
+    stored: quickFixState,
+    disabled: controlsDisabled,
+    cropping,
+    onLayer,
+    photo,
+    hasFilm: film,
+    local,
+    versions,
+    sliderEvents,
+    slide,
+    slideWhole,
+    change,
+    onAuto,
+    onStartCrop,
+    onTurn,
+    onMirror,
+    onApplyLook,
+    onUseChart,
+    onResetGroup: onPhotoGroupReset,
+  }
 
   const panel = (
     <div
@@ -484,11 +338,14 @@ function QuickFixPanelComponent({
               onChange={onApplyToSelectionChange}
             />
           ) : null}
-          <p role="status" className="text-caption text-text-muted">
-            {several
-              ? t('Changes apply to {editedCount} photos.', { editedCount })
-              : t('Changes apply only to the open photo.')}
-          </p>
+          {/* The switch says it already, unless the open photo is not one of the selected. */}
+          {onApplyToSelectionChange && (!several || editedCount === selectionCount) ? null : (
+            <p role="status" className="text-caption text-text-muted">
+              {several
+                ? t('Changes apply to {editedCount} photos.', { editedCount })
+                : t('Changes apply only to the open photo.')}
+            </p>
+          )}
         </div>
       ) : null}
 
@@ -507,747 +364,14 @@ function QuickFixPanelComponent({
         </div>
       ) : null}
 
-      {film ? <FilmTool /> : null}
-
-      <QuickFixGroup
-        name="Exposure"
-        title={t('Exposure')}
-        onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_exposure') : undefined}
-      >
-        <div className="space-y-4">
-          <SliderControl
-            label={t('Exposure')}
-            value={displayedState.exposure.exposure}
-            min={-4}
-            max={4}
-            steps={160}
-            format={(value) => `${formatSigned(value, 2)} EV`}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, exposure: value },
-              }))
-            }
-            {...sliderEvents}
-            data-testid="quickfix-exposure-slider"
-          />
-          <SliderControl
-            label={t('Contrast')}
-            value={displayedState.exposure.contrast}
-            min={0.2}
-            max={2}
-            center={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, contrast: value },
-              }))
-            }
-            {...sliderEvents}
-            data-testid="quickfix-contrast-slider"
-          />
-          <SliderControl
-            label={t('Highlights')}
-            value={displayedState.exposure.highlights}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, highlights: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Shadows')}
-            value={displayedState.exposure.shadows}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, shadows: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Whites')}
-            value={displayedState.exposure.whites}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, whites: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Blacks')}
-            value={displayedState.exposure.blacks}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, blacks: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Brightness')}
-            value={displayedState.exposure.brightness}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, brightness: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-        </div>
-      </QuickFixGroup>
-
-      <QuickFixGroup
-        name="Color"
-        title={t('Color')}
-        onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_white_balance') : undefined}
-      >
-        <div className="space-y-4">
-          <SliderControl
-            label={t('Temperature')}
-            value={displayedState.color.temperature}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                color: { ...prev.color, temperature: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Tint')}
-            value={displayedState.color.tint}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                color: { ...prev.color, tint: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Vibrance')}
-            value={displayedState.color.vibrance}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                color: { ...prev.color, vibrance: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Saturation')}
-            value={displayedState.color.saturation}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                color: { ...prev.color, saturation: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-        </div>
-      </QuickFixGroup>
-
-      <QuickFixGroup name="Crop & Align" title={t('Crop & Align')} wholePhotoOnly>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={controlsDisabled || cropping}
-            onClick={onStartCrop}
-            className="btn btn--secondary btn--compact flex-1"
-          >
-            {cropped ? t('Change crop') : t('Crop photo')}
-          </button>
-          {onAuto ? (
-            <button
-              type="button"
-              disabled={controlsDisabled || cropping}
-              onClick={() => onAuto('auto_crop')}
-              className="btn btn--secondary btn--compact flex-1"
-            >
-              {t('Straighten')}
-            </button>
-          ) : null}
-        </div>
-        {onTurn ? (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {([3, 1] as const).map((quarters) => (
-              <button
-                key={quarters}
-                type="button"
-                title={quarters === 1 ? 'R' : t('Shift + R')}
-                disabled={controlsDisabled || cropping}
-                onClick={() => onTurn(quarters)}
-                className="btn btn--secondary btn--compact"
-              >
-                <TurnIcon left={quarters === 3} className="h-4 w-4" />
-                {quarters === 1 ? t('Turn right') : t('Turn left')}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {onMirror ? (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {(['horizontal', 'vertical'] as const).map((axis) => (
-              <button
-                key={axis}
-                type="button"
-                title={
-                  axis === 'horizontal'
-                    ? t('Left and right change places')
-                    : t('Top and bottom change places')
-                }
-                disabled={controlsDisabled || cropping}
-                onClick={() => onMirror(axis)}
-                className="btn btn--secondary btn--compact"
-              >
-                <MirrorIcon upsideDown={axis === 'vertical'} className="h-4 w-4" />
-                {axis === 'horizontal' ? t('Mirror') : t('Flip')}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {film ? <FindFrameButton /> : null}
-      </QuickFixGroup>
-
-      {onApplyLook ? (
-        <QuickFixGroup name="Looks" title={t('Looks')} wholePhotoOnly>
-          <LooksTool
-            state={quickFixState && wholeState}
-            disabled={controlsDisabled}
-            photo={photo}
-            onApply={onApplyLook}
-            onSlide={updateWholeState}
-            sliderEvents={sliderEvents}
-          />
-        </QuickFixGroup>
-      ) : null}
-
-      {hasProfiles ? (
-        <QuickFixGroup
-          name="Profile"
-          title={t('Profile')}
-          wholePhotoOnly
-          subtitle={quickFix.profile.own?.name ?? profileTitle(quickFix.profile.id)}
-        >
-          <div className="space-y-4">
-            <OwnFilms
-              previewSrc={photo.previewSrc}
-              value={quickFix.profile.own}
-              development={measured}
-              disabled={controlsDisabled}
-              onChange={(own) =>
-                handleQuickFixValueChange((prev) => ({ ...prev, profile: { id: null, own } }))
-              }
-            />
-            <ProfileTool
-              key={photo.id}
-              photo={photo}
-              value={quickFix.profile.id}
-              replaced={Boolean(quickFix.profile.own)}
-              development={measured}
-              disabled={controlsDisabled}
-              onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
-            />
-            <div className="border-t border-border pt-4">
-              <CalibrationTool
-                photoId={photo.id}
-                calibration={quickFix.calibration.camera}
-                neutral={quickFix.calibration.neutral}
-                disabled={controlsDisabled}
-                onChange={(change) =>
-                  handleQuickFixValueChange((prev) => ({
-                    ...prev,
-                    calibration: { ...prev.calibration, ...change },
-                  }))
-                }
-                onUseChart={onUseChart}
-              />
-            </div>
-          </div>
-        </QuickFixGroup>
-      ) : null}
-
-      <LevelsTool
-        state={displayedState.levels}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({ ...prev, levels: updater(prev.levels) }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
-      />
-
-      <QuickFixCurves
-        state={displayedState.curves}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({
-            ...prev,
-            curves: updater(prev.curves),
-          }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
-      />
-
-      <QuickFixHSL
-        state={displayedState.hsl}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({
-            ...prev,
-            hsl: updater(prev.hsl),
-          }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
-      />
-
-      <PointColorTool
-        state={displayedState.pointColors}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({ ...prev, pointColors: updater(prev.pointColors) }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
-        local={cropping ? undefined : local}
-      />
-
-      <BlackWhiteTool
-        state={displayedState.blackWhite}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({ ...prev, blackWhite: updater(prev.blackWhite) }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
-      />
-
-      <ColorGradingTool
-        state={displayedState.colorGrading}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({ ...prev, colorGrading: updater(prev.colorGrading) }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
-      />
-
-      <QuickFixSplitToning
-        state={displayedState.splitToning}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({
-            ...prev,
-            splitToning: updater(prev.splitToning),
-          }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
-      />
-
-      <QuickFixGroup
-        name="Lookup Table"
-        title={t('Lookup Table')}
-        subtitle={quickFix.lut?.name}
-        wholePhotoOnly
-      >
-        <TableTool
-          state={wholeState}
-          photo={photo}
-          disabled={controlsDisabled}
-          onChange={(lut) => handleQuickFixValueChange((prev) => ({ ...prev, lut }))}
-          onSlide={updateWholeState}
-          sliderEvents={sliderEvents}
-        />
-      </QuickFixGroup>
-
-      <QuickFixGroup name="Detail & Denoise" title={t('Detail & Denoise')}>
-        <div className="space-y-4">
-          <SliderControl
-            label={t('Sharpness')}
-            value={displayedState.detail.sharpenAmount}
-            min={0}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                detail: { ...prev.detail, sharpenAmount: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Sharpen Radius')}
-            value={displayedState.detail.sharpenRadius}
-            min={0.1}
-            max={3.0}
-            initial={1}
-            steps={29}
-            format={(value) => `${fixed(value, 1)} px`}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                detail: { ...prev.detail, sharpenRadius: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Sharpen only edges')}
-            value={displayedState.detail.sharpenMasking}
-            min={0}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                detail: { ...prev.detail, sharpenMasking: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Texture')}
-            value={displayedState.detail.texture}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                detail: { ...prev.detail, texture: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Clarity')}
-            value={displayedState.detail.clarity}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                detail: { ...prev.detail, clarity: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Dehaze')}
-            value={displayedState.detail.dehaze}
-            min={0}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                detail: { ...prev.detail, dehaze: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          {onLayer ? (
-            <p className="text-caption text-text-muted">
-              {t('Noise and color fringes are only for the whole photo.')}
-            </p>
-          ) : (
-            <>
-              <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
-              <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">{t('Denoise')}</h4>
-              <SliderControl
-                label={t('Luminance')}
-                value={displayedState.detail.denoiseLuminance}
-                min={0}
-                max={1}
-                disabled={controlsDisabled}
-                onChange={(value) =>
-                  updateLiveState((prev) => ({
-                    ...prev,
-                    detail: { ...prev.detail, denoiseLuminance: value },
-                  }))
-                }
-                {...sliderEvents}
-              />
-              <SliderControl
-                label={t('Color')}
-                value={displayedState.detail.denoiseColor}
-                min={0}
-                max={1}
-                disabled={controlsDisabled}
-                onChange={(value) =>
-                  updateLiveState((prev) => ({
-                    ...prev,
-                    detail: { ...prev.detail, denoiseColor: value },
-                  }))
-                }
-                {...sliderEvents}
-              />
-              <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
-              <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">
-                {t('Color fringes at edges')}
-              </h4>
-              <SliderControl
-                label={t('Purple')}
-                value={displayedState.detail.defringePurple}
-                min={0}
-                max={1}
-                disabled={controlsDisabled}
-                onChange={(value) =>
-                  updateLiveState((prev) => ({
-                    ...prev,
-                    detail: { ...prev.detail, defringePurple: value },
-                  }))
-                }
-                {...sliderEvents}
-              />
-              <SliderControl
-                label={t('Green')}
-                value={displayedState.detail.defringeGreen}
-                min={0}
-                max={1}
-                disabled={controlsDisabled}
-                onChange={(value) =>
-                  updateLiveState((prev) => ({
-                    ...prev,
-                    detail: { ...prev.detail, defringeGreen: value },
-                  }))
-                }
-                {...sliderEvents}
-              />
-            </>
-          )}
-        </div>
-      </QuickFixGroup>
-
-      {compact && layersTool ? (
-        <QuickFixGroup name="Layers" title={t('Layers')}>
-          {layersTool}
-        </QuickFixGroup>
-      ) : null}
-
-      {local ? (
-        <QuickFixGroup name="Retouch" title={t('Retouch')} wholePhotoOnly>
-          <RetouchTool
-            state={wholeState}
-            local={local}
-            disabled={controlsDisabled || cropping}
-            onSlide={updateWholeState}
-            sliderEvents={sliderEvents}
-            onReset={() => onPhotoGroupReset('retouch')}
-          />
-        </QuickFixGroup>
-      ) : null}
-
-      {versions ? (
-        <QuickFixGroup name="Versions" title={t('Versions')} wholePhotoOnly>
-          <VersionsTool
-            key={versions.photoId}
-            {...versions}
-            state={quickFixState}
-            disabled={controlsDisabled}
-          />
-        </QuickFixGroup>
-      ) : null}
-
-      <QuickFixGroup name="Grain" title={t('Grain')} wholePhotoOnly>
-        <div className="space-y-4">
-          <SliderControl
-            label={t('Amount')}
-            value={displayedState.grain.amount}
-            min={0}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                grain: { ...prev.grain, amount: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SegmentedChoice
-            label={t('Size')}
-            labelled
-            name="grain-size"
-            options={[
-              { value: 'fine', label: t('Fine') },
-              { value: 'medium', label: t('Medium') },
-              { value: 'coarse', label: t('Coarse') },
-            ]}
-            value={quickFix.grain.size}
-            disabled={controlsDisabled}
-            onChange={(size) =>
-              handleQuickFixValueChange((prev) => ({ ...prev, grain: { ...prev.grain, size } }))
-            }
-          />
-        </div>
-      </QuickFixGroup>
-
-      <QuickFixGroup name="Vignette" title={t('Vignette')} wholePhotoOnly>
-        <div className="space-y-4">
-          <SliderControl
-            label={t('Amount')}
-            value={displayedState.vignette.amount}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                vignette: { ...prev.vignette, amount: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Midpoint')}
-            value={displayedState.vignette.midpoint}
-            min={0}
-            max={1}
-            initial={0.5}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                vignette: { ...prev.vignette, midpoint: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Roundness')}
-            value={displayedState.vignette.roundness}
-            min={-1}
-            max={1}
-            // Zero for the unedited photo, although the renderer counts from another place.
-            center={0.5}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                vignette: { ...prev.vignette, roundness: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Feather')}
-            value={displayedState.vignette.feather}
-            min={0}
-            max={1}
-            initial={0.5}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                vignette: { ...prev.vignette, feather: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-        </div>
-      </QuickFixGroup>
-
-      <QuickFixGroup name="Geometry" title={t('Geometry')} wholePhotoOnly>
-        <div className="space-y-4">
-          <SliderControl
-            label={t('Vertical')}
-            value={displayedState.geometry.vertical}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                geometry: { ...prev.geometry, vertical: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Horizontal')}
-            value={displayedState.geometry.horizontal}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                geometry: { ...prev.geometry, horizontal: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
-          <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">{t('Distortion')}</h4>
-          <SliderControl
-            label={t('Lens distortion')}
-            value={displayedState.geometry.distortionK1}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                geometry: { ...prev.geometry, distortionK1: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-          <SliderControl
-            label={t('Fine correction')}
-            value={displayedState.geometry.distortionK2}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                geometry: { ...prev.geometry, distortionK2: value },
-              }))
-            }
-            {...sliderEvents}
-          />
-        </div>
-      </QuickFixGroup>
+      {/* All of them stay here, and those that are not chosen show nothing: so they keep what was
+          chosen in them. */}
+      <LightPart />
+      <ColorPart />
+      <CropPart />
+      <DetailPart />
+      <LooksPart />
+      <LocalPart />
 
       {compact && !onLayer ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-3 text-xs text-text-muted">
@@ -1284,15 +408,17 @@ function QuickFixPanelComponent({
     />
   )
   const withContext = (children: React.ReactNode) => (
-    <ToolActionsContext.Provider value={actionsOf}>
-      <ChangedGroupsContext.Provider value={changedTitles}>
-        <OnLayerContext.Provider value={onLayer}>
-          <ShownGroupsContext.Provider value={tools.map(({ title }) => title)}>
-            {children}
-          </ShownGroupsContext.Provider>
-        </OnLayerContext.Provider>
-      </ChangedGroupsContext.Provider>
-    </ToolActionsContext.Provider>
+    <EditPanelContext.Provider value={editPanel}>
+      <ToolActionsContext.Provider value={actionsOf}>
+        <ChangedGroupsContext.Provider value={changedTitles}>
+          <OnLayerContext.Provider value={onLayer}>
+            <ShownGroupsContext.Provider value={tools.map(({ title }) => title)}>
+              {children}
+            </ShownGroupsContext.Provider>
+          </OnLayerContext.Provider>
+        </ChangedGroupsContext.Provider>
+      </ToolActionsContext.Provider>
+    </EditPanelContext.Provider>
   )
 
   if (!compact)
@@ -1313,10 +439,10 @@ function QuickFixPanelComponent({
           busy={previewBusy}
         />
         {histogram}
-        {layersTool && !disableMessage ? (
+        {local && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
           <div className="max-h-[60%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">
-            {layersTool}
+            <LayersOfPhoto />
           </div>
         ) : null}
         <div className="flex-shrink-0 px-3 py-2">{tabBar}</div>

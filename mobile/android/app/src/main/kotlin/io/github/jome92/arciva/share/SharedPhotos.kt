@@ -13,6 +13,7 @@ import android.webkit.WebResourceResponse
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import io.github.jome92.arciva.FilesPlugin
+import io.github.jome92.arciva.offline.Offline
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -26,28 +27,27 @@ import java.io.InputStream
 class SharedPhotos(private val context: Context) {
     class Waiting(val key: String, val name: String, val type: String)
 
-    private val folder = File(context.noBackupFilesDir, "shared")
+    private val folder = folder(context)
 
     /** Nobody has come back for these. */
-    fun forgetOld() {
-        val limit = System.currentTimeMillis() - KEPT_MS
-        folder.listFiles()?.filter { it.lastModified() < limit }?.forEach(File::deleteRecursively)
-    }
+    fun forgetOld() = folder.forgetOld(System.currentTimeMillis() - KEPT_MS)
 
-    /** Returns how many could not be copied. */
-    fun keep(photos: List<Uri>): Int {
+    /** For `owner`, who was known when they came. Returns how many could not be copied. */
+    fun keep(photos: List<Uri>, owner: String?): Int {
         val now = System.currentTimeMillis()
-        return photos.withIndex().count { (index, photo) -> !keep(photo, "$now-${"%04d".format(index)}") }
+        return photos.withIndex().count { (index, photo) -> !keep(photo, "$now-${"%04d".format(index)}", owner) }
     }
 
-    private fun keep(photo: Uri, key: String): Boolean {
+    private fun keep(photo: Uri, name: String, owner: String?): Boolean {
         val type = context.contentResolver.getType(photo).orEmpty()
         if (!isPhoto(type)) return false
         // The folder says the kind, and the file has the name that the photo had.
-        val place = File(folder, "$key.${type.replace('/', '.')}")
+        val key = "$name.${type.replace('/', '.')}"
+        val place = folder.begin(key)
         return try {
             place.mkdirs()
             open(photo).use { content -> File(place, nameOf(photo)).outputStream().use(content::copyTo) }
+            folder.keep(key, owner) { Offline.known(context) }
             true
         } catch (_: IOException) {
             place.deleteRecursively()
@@ -81,33 +81,39 @@ class SharedPhotos(private val context: Context) {
     }
 
     /** The oldest first. */
-    fun waiting(): List<Waiting> = folder.listFiles().orEmpty().sortedBy(File::getName).mapNotNull { place ->
+    fun waiting(): List<Waiting> = folder.of(Offline.known(context)).mapNotNull { place ->
         val file = place.listFiles()?.singleOrNull() ?: return@mapNotNull null
         Waiting(place.name, file.name, typeOf(place.name))
     }
 
     /** Without keys, all of them. */
     fun forget(keys: List<String>?) {
-        if (keys == null) folder.deleteRecursively()
-        keys?.filter(KEY::matches)?.forEach { File(folder, it).deleteRecursively() }
+        val owner = Offline.known(context)
+        if (keys == null) folder.forgetAll(owner) else folder.forget(owner, keys)
     }
 
     /** Shows one in the interface, which imports it like a chosen file. */
     fun answer(path: String): WebResourceResponse {
         val key = path.removePrefix(PATH)
-        val file = if (KEY.matches(key)) File(folder, key).listFiles()?.singleOrNull() else null
+        val content = try {
+            folder.file(Offline.known(context), key)?.inputStream()
+        } catch (_: IOException) {
+            // Deleted at this moment. An exception here would end the app.
+            null
+        }
         val headers = mapOf("Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff")
-        return if (file == null) {
+        return if (content == null) {
             WebResourceResponse("text/plain", null, 404, "Not Found", headers, ByteArray(0).inputStream())
         } else {
-            WebResourceResponse(typeOf(key), null, 200, "OK", headers, file.inputStream())
+            WebResourceResponse(typeOf(key), null, 200, "OK", headers, content)
         }
     }
 
     companion object {
         const val PATH = "/_phone/shared/"
         private const val KEPT_MS = 7 * 24 * 60 * 60 * 1000L
-        private val KEY = Regex("\\d{1,20}-\\d{4,9}\\.(image|video)\\.[A-Za-z0-9.+-]{1,80}")
+
+        fun folder(context: Context) = SharedFolder(File(context.noBackupFilesDir, "shared"))
 
         private fun isPhoto(type: String) = Regex("(image|video)/[A-Za-z0-9.+-]{1,80}").matches(type)
 

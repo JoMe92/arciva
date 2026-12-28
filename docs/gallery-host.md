@@ -9,21 +9,62 @@ The gallery host has copies of the shared photos without place and camera data, 
 Costs in December 2026, after the [prices of Fly.io](https://fly.io/docs/about/pricing/): $0.15 a month for the volume of 1 GB, about $2.50 if the machine never sleeps, and $0.02 for each GB that visitors load. It sleeps while nobody looks.
 
 1. Create an account at [fly.io](https://fly.io) with a second factor, and add credit or a way to pay. Whoever has the account has the gallery host.
-2. Create a token under [Access Tokens](https://fly.io/user/personal_access_tokens), and copy it. For an application that exists already, a token for this application alone is enough and safer: in the dashboard under **Tokens** of the application, or `fly tokens create deploy -a my-gallery -x 1h`.
-3. In Arciva, open **Settings → Sharing**. Paste the token, choose a name for the address, and choose **Connect with Fly.io**. This is only possible for the owner of the server, and takes a few minutes.
-4. Delete the token at Fly.io. Arciva does not keep it.
+2. In Arciva, open **Settings → Sharing**, and choose **Set up a new gallery host**. This is only possible for the owner of the server. Arciva first checks whether Fly.io can load the image, and says so if not.
+3. Create a [token for your organisation](https://fly.io/docs/security/tokens/). It is safer than a personal one, because it is only for one organisation and one hour. With [flyctl](https://fly.io/docs/flyctl/install/):
 
-Arciva creates one application with an address, a volume of 1 GB and one small machine in Frankfurt. The image is the one of your version of Arciva.
+   ```bash
+   fly tokens create org --org personal --name arciva --expiry 1h
+   ```
 
-> **The images of Arciva are currently private,** and Fly.io cannot load them. Until that changes, [publish your own build](#publish-your-own-build) first, and then connect it as described here.
+   Without a terminal: in the dashboard, choose the organisation and then **Tokens**.
+4. Paste **all** of the token, with the word `FlyV1` at the beginning. Choose a name for the address, and **Connect with Fly.io**. This takes a few minutes.
+5. Delete the token at Fly.io, if it is still valid. Arciva does not keep it.
 
-**Update or connect again:** choose this button under **Settings → Sharing**, and do the same with a token and the same name. Galleries and feedback stay. The gallery host gets a new key, so another Arciva that uses it has to be connected again as well.
+Arciva creates one application with an address, a volume of 1 GB and one small machine in Frankfurt. The image is `ghcr.io/jome92/arciva-gallery-host` in your version of Arciva.
+
+> **This image is currently not public,** and Fly.io cannot load it. Until that changes, Arciva says so instead of asking for a token. You can [publish your own build](#publish-your-own-build) first, and then connect it.
+
+### You have a gallery host already
+
+Choose **I have a gallery host already**, or **Update or connect again** if it is connected. A token for this application alone is enough:
+
+```bash
+fly tokens create deploy --app my-gallery --expiry 1h
+```
+
+Without a terminal: in the dashboard, under **Tokens** of the application. Arciva creates nothing here: if there is no gallery host with this name, it says so. Galleries and feedback stay. If Fly.io cannot load the image of your version, the gallery host keeps the one it has. It gets a new key, so another Arciva that uses it has to be connected again as well.
+
+### Fly.io demands single sign-on
+
+Fly.io gives you no personal token as soon as one organisation of your account demands single sign-on. The tokens above are not personal ones. If Fly.io refuses them as well, check with which account you are logged in, for example with `fly auth whoami`, or use an account for the galleries that does not belong to that organisation.
+
+### What Arciva says about a token
+
+| Message | Reason |
+| --- | --- |
+| Fly.io does not accept this token | It was not copied as a whole, or has expired |
+| This name is taken | The token works, but the name belongs to somebody else |
+| This token may not set up anything in your organisation | It is for one application, or for another organisation |
+| Your token does not reach an application with this name | The name is wrong, or the token is for something else |
+
+## Storage and downloads
+
+A gallery to choose from is small: 100 photos need about 130 MB. Finished photos in full size are not: about 60 fit into 1 GB. Before a gallery is made, Arciva says about how much it needs, and warns if it does not fit or if downloads would soon pause.
+
+**Settings → Sharing → Storage and downloads** shows what is free. There, the owner of the server can change two things. Both can cost more:
+
+- **Enlarge storage** at Fly.io, up to 100 GB. It costs $0.15 a month for each GB, so $1.50 for 10 GB, and **can never be made smaller again**. Arciva asks for a token as above, and for a yes to the price.
+- **Limit for one day**, at first 2 GB. After it, downloads pause until midnight (UTC), and visitors can still look, choose and comment. If they load 2 GB every day, this costs about $1.20 a month.
+
+So that a stranger with a link cannot run up any bill, looking ends as well when 10 GB more than the limit were loaded on one day. Then all galleries are closed until midnight (UTC).
+
+A gallery host of version 0.54.0 or older knows none of this, and closes all galleries at the limit. Update it as described above.
 
 **Other applications in the same organisation** of Fly.io can reach the machine without its proxy and invent addresses of visitors. This only weakens the limit for wrong passwords. If you run applications there that you do not trust, use another organisation.
 
 ## On another server
 
-Run the image `ghcr.io/jome92/arciva:gallery-host-VERSION` behind a proxy with HTTPS that does not log the addresses, because they contain the links.
+Run the image `ghcr.io/jome92/arciva-gallery-host:VERSION` behind a proxy with HTTPS that does not log the addresses, because they contain the links.
 
 1. Make a key, and its fingerprint for the gallery host:
 
@@ -37,10 +78,12 @@ Run the image `ghcr.io/jome92/arciva:gallery-host-VERSION` behind a proxy with H
    ```bash
    docker run -d --name gallery-host --restart unless-stopped --memory 256m \
      -p 127.0.0.1:8000:8000 -v galleries:/data \
-     -e GALLERY_KEY_SHA256=FINGERPRINT ghcr.io/jome92/arciva:gallery-host-VERSION
+     -e GALLERY_KEY_SHA256=FINGERPRINT ghcr.io/jome92/arciva-gallery-host:VERSION
    ```
 
 3. In Arciva, under **Settings → Sharing → Another server**, enter the address and the key.
+
+Up to version 0.54.0, the image was `ghcr.io/jome92/arciva:gallery-host-VERSION`. Newer versions are only in the new package.
 
 ## Take everything offline
 
@@ -60,7 +103,7 @@ Arciva sets those that Fly.io needs.
 | `GALLERY_DATA` | `/data` | Folder with galleries and feedback |
 | `GALLERY_PAGES` | `/app/pages` | Folder with the built pages |
 | `GALLERY_ADDRESS_HEADER` | – | Header in which the proxy names the visitor, such as `Fly-Client-IP`. **Only** if nobody can go around the proxy. Without it, visitors behind a proxy share one limit for wrong passwords |
-| `GALLERY_GB_A_DAY` | `2` | After so much traffic, all galleries are closed until midnight (UTC) |
+| `GALLERY_GB_A_DAY` | `2` | After so much traffic, [downloads pause](#storage-and-downloads) until midnight (UTC). Counts until another limit is set in Arciva |
 | `PORT` | `8000` | |
 
 The container starts as root to take over a new volume, and gives up all rights before it listens.

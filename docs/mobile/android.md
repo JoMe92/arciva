@@ -56,6 +56,7 @@ What a rule does with a file depends on what the server has of it:
 - The login is that of the interface. If it ends, the backup waits for the next login. After each login and logout, a run starts again, also that of a memory card, so that no photo gets into another account.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
+- The app adds the cookies to its own requests itself (`WebCookies.kt`), after it has checked the server. The plugin of Capacitor for cookies is off (`MainActivity.kt`), as it would add them to every request. It also removed cookies without an end each time the app was opened. Now they stay, such as the login of a proxy. Those of Arciva all have an end.
 - **ID and marks of the phone:** if the server knows `phone-ids`, an upload brings the ID that the photo has in the local library, its stars, label and flag in the project of the upload, and whether edits follow. The answer names the ID that counts, and the library follows. An older server gives the ID as before.
 - Only the interface sends changes. While some wait, the notification says that the app has to be opened.
 - The backup deletes nothing on the phone.
@@ -109,9 +110,11 @@ Share photos or videos in the gallery and choose **Arciva**. The app asks where 
 | File | Task |
 | --- | --- |
 | `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
+| `SharedFolder.kt` | Keeps the copies of each account apart. Without Android, so that it can be tested |
 | `SharePlugin.kt` | Tells the page about them |
 
 - If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.
+- A copy belongs to the server and account that were known when it came, and nobody else gets it. This does not depend on deleting it in time. Without a known account, it goes to the next login. Copies of versions before this rule go to the account that is known at the first start after the update, and are deleted if there is none.
 - Other apps can send any address. So the app takes only photos and videos, and never files of its own.
 
 ## Without a connection
@@ -131,7 +134,9 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 - Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
-- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
+- The app can end in the middle of a logout or while it leaves a server. So the account goes first, and the folders get another name before they are deleted (`Vanish.kt`). The next start deletes what is left, and all folders of other servers and accounts, see `putAway` in `Offline.kt`.
+- A kept answer can be deleted between the look for it and its use. Then it counts as not kept. An exception in `shouldInterceptRequest` would end the app.
 
 ## Mobile data
 
@@ -158,11 +163,14 @@ Connect the card or drive, open the import, and choose "Memory card or drive". A
 | --- | --- |
 | `Card.kt` | Photos and videos in all folders of the card |
 | `CardWorker.kt` | One import, directly or over the phone |
-| `PhoneCopies.kt` | Copies into `DCIM/Arciva/<project>`, and compares each copy with the card |
+| `PhoneCopies.kt`, `PhonePlace.kt` | Copies into `DCIM/Arciva/<project>`, and compares each copy with the card |
 
 - **Directly:** the files are read from the card and sent with the `Sender` of the backup.
 - **Copied first (Android 10 and later):** the card can be taken out after the copies. The backup sends them later, also if it is off for all other photos, and puts them into the project.
-- If the card is pulled out, the import stops and goes on where it was. Nothing on the card is ever changed.
+- **What counts as copied:** only a file whose copy is on the phone at this moment. The log of the import names the copy and its state. Without the log, or after a change, the app compares the content. The name and the size are not enough: a card that was used again has the same names, and RAW files of one camera often have the same size.
+- **RAW formats that Android does not know:** Android 15 takes only files into `DCIM` that it knows as photos or videos, which is not so for 3FR, CR3, DCR, FFF, IIQ, KDC, MEF, MOS, MRW, ORI, RAW, RWL, SR2, SRF and X3F. `PhonePlace.kt` puts these into `Documents/Arciva/<project>`. To the backup and the server they have the same folder as the others of their import, so that the RAW file and the JPEG of a photo stay one pair. Gallery apps do not show them. After the app was installed again, it does not see those that were not sent yet, because Android shows such files only to the app that wrote them. So the notice about the import says not to remove the app before.
+- If the card is pulled out, the import stops, and "Try again" goes on where it was. Nothing on the card is ever changed.
+- **Reading files:** open and read them only within `readFile`. Android answers with many kinds of exceptions if a file has disappeared, and there they all become `UnreadableFile`. Keep other code out of it, or a mistake of the app looks like a damaged file. Any other error ends the import with the problem `unexpected`.
 - Debug builds have a `TestCard`, because an emulator has no slot for a card. Users do not see it.
 
 ## Security

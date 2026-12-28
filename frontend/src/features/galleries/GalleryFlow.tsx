@@ -35,7 +35,8 @@ export function flowOf(gallery: GalleryDetail) {
     {
       key: 'opened',
       name: t('Opened'),
-      done: gallery.views > 0 || Boolean(sentAt) || gallery.visitors.length > 0,
+      done:
+        gallery.views > 0 || Boolean(sentAt) || gallery.visitors.some(({ earlier }) => !earlier),
       detail: gallery.last_viewed_at
         ? t('last on {day}', { day: formatDate(gallery.last_viewed_at) })
         : undefined,

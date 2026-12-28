@@ -41,9 +41,11 @@ RUN case "$TARGETARCH" in \
 # Not Debian: it leaves many known vulnerabilities open until its next version. Wolfi has
 # the current version of each package, for the C library that Python packages expect.
 FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS base
-# Only what runs. The database needs time zones, and the entrypoint gives up its rights.
+# Only what runs. The database needs time zones, the entrypoint gives up its rights, and
+# a graphics card is found with Vulkan. Its driver comes from outside.
 RUN apk upgrade --no-cache \
-    && apk add --no-cache bash coreutils libstdc++ perl python-3.12 setpriv tzdata
+    && apk add --no-cache bash coreutils libstdc++ perl python-3.12 setpriv tzdata \
+        vulkan-loader-libs
 
 FROM base AS python-packages
 RUN apk add --no-cache py3.12-pip && python3.12 -m venv /opt/python

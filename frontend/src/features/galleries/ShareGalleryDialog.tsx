@@ -13,7 +13,6 @@ import {
 } from '../../shared/api/galleries'
 import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
 import GalleryHostSettings from './GalleryHostSettings'
-import { LocalLimits } from './LocalLimits'
 import { onlyHere, serverHost, serverReach, useInternet } from './reach'
 import { SharedGalleryDialog } from './SharedGalleryDialog'
 import { LeftOutNote } from '../phone/PhoneNotes'
@@ -271,7 +270,6 @@ export function ShareGalleryDialog({
                   },
                 ]}
               />
-              {place === 'here' ? <LocalLimits /> : null}
               {missingHost && !host.isPending ? (
                 <p className="message">
                   {t(
@@ -280,9 +278,14 @@ export function ShareGalleryDialog({
                   )}
                 </p>
               ) : null}
-              <GalleryFields options={options} onHost={place === 'host'} onChange={setOptions} />
+              <GalleryFields
+                options={options}
+                onHost={place === 'host'}
+                photoIds={tooMany || !connected ? undefined : photoIds}
+                onChange={setOptions}
+              />
               <p className="field-hint">
-                {options.downloads && options.full_size && place === 'host'
+                {options.downloads && options.full_size
                   ? t(
                       'Visitors need no account. They get copies with your edits, without place and camera data. Your originals and all other photos stay private.'
                     )

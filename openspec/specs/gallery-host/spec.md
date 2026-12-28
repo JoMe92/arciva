@@ -36,7 +36,7 @@ Only the owner of the server SHALL connect, change or disconnect the gallery hos
 - **THEN** all galleries on it go offline and their copies there are deleted, and if it does not answer, the owner reads that they stay public
 
 ### Requirement: Setup at Fly.io
-Arciva SHALL set up a gallery host in the account of the owner at Fly.io with a token and a name. The token SHALL neither be stored nor logged. Repeating the setup with the same name SHALL keep the galleries.
+Arciva SHALL set up a gallery host in the account of the owner at Fly.io with a token and a name, or connect one that is there already. The token SHALL neither be stored nor logged. Repeating the setup with the same name SHALL keep the galleries. The interface SHALL show how to get a token for one organisation or one application, with a command to copy, and SHALL NOT need a personal token.
 
 #### Scenario: First setup
 - **WHEN** the owner enters a token and a free name
@@ -49,6 +49,45 @@ Arciva SHALL set up a gallery host in the account of the owner at Fly.io with a 
 #### Scenario: Other application
 - **WHEN** the name belongs to an application that is no gallery host
 - **THEN** nothing in it is changed
+
+#### Scenario: Image cannot be loaded
+- **WHEN** the owner wants to set up a new gallery host, and its image cannot be loaded without a login
+- **THEN** Arciva says so before it asks for a token
+
+#### Scenario: Gallery host is there already
+- **WHEN** the owner chooses to connect an existing gallery host, and there is none with this name
+- **THEN** nothing is created, and the owner reads that the name is wrong
+
+#### Scenario: Update without a newer image
+- **WHEN** an existing gallery host is connected again, and the image of this version cannot be loaded
+- **THEN** it is connected and keeps the version it has
+
+#### Scenario: Token or name
+- **WHEN** Fly.io refuses the token for the name
+- **THEN** Arciva says whether the token is invalid or the name is taken, as far as Fly.io tells
+
+### Requirement: Storage and traffic
+Before a gallery is published, Arciva SHALL say about how much storage it needs, and SHALL warn if it does not fit or if a few complete downloads reach the limit of a day. Only the owner of the server SHALL enlarge the storage at Fly.io or change the limit. Enlarging SHALL need a yes to the price. Without a change, the storage is 1 GB and the limit 2 GB a day.
+
+#### Scenario: Does not fit
+- **WHEN** a gallery in full size needs 5 GB and 1 GB is free
+- **THEN** the dialog says so before the gallery is created, and it can still be created
+
+#### Scenario: Enlarge
+- **WHEN** the owner chooses 10 GB
+- **THEN** the price for a month is shown, and without a yes to it nothing is changed
+
+#### Scenario: Limit of a day is reached
+- **WHEN** visitors have loaded as much as the limit on one day (UTC)
+- **THEN** downloads pause until the next day and the page says so, while visitors can still look at photos, choose and comment
+
+#### Scenario: Far beyond the limit
+- **WHEN** 10 GB more than the limit were loaded on one day
+- **THEN** all galleries are closed until the next day, and Arciva can still reach the gallery host
+
+#### Scenario: Older gallery host
+- **WHEN** the gallery host does not know its free storage
+- **THEN** galleries can be published as before, and the settings say that it needs an update
 
 ### Requirement: Publishing in one step
 Visitors SHALL see either the earlier or the new state of a gallery, never a mixture. An interrupted upload SHALL continue, and files that are already there SHALL NOT be sent again.

@@ -8,7 +8,7 @@ Three tools for photographers who want exact colours, or the colours of a film t
 | [The colours of a film](#make-the-profile-of-a-film) | The same chart, photographed with your camera and on film | A **film profile** for RAW photos of all cameras |
 | [A finished style](#lookup-tables) | A `.cube` file, or a photo you have edited | A **lookup table** (LUT) for all photos |
 
-Arciva knows the ColorChecker Classic with 24 patches, also the one in the ColorChecker Passport. Everything you make is on the page **Library › Color profiles**, where you can rename, download and delete it.
+Arciva knows the ColorChecker Classic with 24 patches, also the one in the ColorChecker Passport. Everything you make is on the page **Color profiles**, which you reach from everywhere in the navigation. It lists your calibrations by camera, your film profiles and your lookup tables. There you make new ones, and rename, download and delete them.
 
 **Nothing changes by itself.** A calibration, profile or table only counts for the photos to which you apply it. It is an edit like all others: you can undo it, copy it to other photos and export it. If you change or delete a profile later, your photos stay as they are.
 
@@ -17,13 +17,13 @@ Arciva knows the ColorChecker Classic with 24 patches, also the one in the Color
 Two copies of a camera do not see exactly the same colours, and lamps change them further. The chart shows how far off yours are.
 
 1. **Photograph the chart** as a RAW photo in the light of your series. It should lie evenly in the light, without reflections, and be at least a tenth of the picture wide. Nothing on it may be too bright.
-2. Import the photo, open it in a project, and choose **Edit → Color → Profile**, then **Use a color chart…**.
+2. Import the photo. On the page **Color profiles**, choose **Calibrate a camera…** and then the photo. This saves the calibration without changing a photo. Or open the photo in a project, and choose **Edit → Color → Profile**, then **Use a color chart…**, to apply the calibration at once.
 3. Arciva looks for the chart and marks its patches. Check that each mark lies on a patch. If not, choose **Correct the chart** and drag the round corners. If the chart was not found, you can look for a small one, or mark it yourself.
 4. Look at the result. Each patch is shown as it should be (top) and with the calibration (bottom). A sentence says how good it is. If something is wrong with the photo, for example a reflection, it is named together with what helps.
-5. Choose what to take from the chart:
+5. In a project, choose what to take from the chart:
    - **True colors of the camera** suits all RAW photos of this camera in similar light.
    - **White balance** suits only photos in exactly the same light.
-6. Choose where to apply it: this photo, the selected ones, or all RAW photos of this camera in the project. Then choose **Save and apply**.
+6. In a project, choose where to apply it: this photo, the selected ones, or all RAW photos of this camera in the project. Then choose **Save and apply**. On the page **Color profiles**, choose **Save**: the calibration then waits under **Edit → Color → Profile** for the photos of this camera.
 
 **How many lights?** One photo in daylight is enough for sun, clouds and shade. Take a second one in lamp light and add it to the same calibration. Arciva then mixes both to suit the light of each photo. LED and fluorescent lamps are better with a calibration of their own.
 

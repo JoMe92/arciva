@@ -15,6 +15,8 @@ let lists: ({ aiDiscards?: boolean } | null)[]
 let suggested: Record<string, boolean>
 
 beforeEach(() => {
+  // Wide enough for all actions beside the filters.
+  window.innerWidth = 1440
   localStorage.clear()
   features = ['photo-source', 'phone-ai']
   kept = []

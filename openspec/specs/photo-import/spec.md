@@ -199,6 +199,11 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** a user imports 3 photos that the project has
 - **THEN** the project never shows a photo twice, and Arciva says that 3 photos were already here instead of that they were imported
 
+#### Scenario: Two copies of a file at the same moment
+- **WHEN** two copies of a file that the library has arrive at the same moment
+- **THEN** both uploads end without an error, and the project has the photo once
+- **AND** the list and the card of the project always say the same number of photos
+
 #### Scenario: Nothing to import
 - **WHEN** a user chooses files for the library and none of them is a photo
 - **THEN** the library says so

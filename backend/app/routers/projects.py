@@ -13,6 +13,7 @@ from sqlalchemy.orm import load_only
 from .. import models, schemas
 from ..db import belongs_to, get_db
 from ..security import get_current_user
+from ..services.assets import not_a_stand_in
 from ..services.derivatives import derivative_urls
 from ..services.pairing import set_stacks_pairs, stacks_pairs
 from ..services.trash import move_to_trash
@@ -255,6 +256,7 @@ async def list_projects(
                 and_(
                     models.ProjectAsset.project_id == models.Project.id,
                     models.ProjectAsset.user_id == current_user.id,
+                    not_a_stand_in(models.ProjectAsset.asset_id),
                 ),
             )
             .where(models.Project.user_id == current_user.id)
@@ -304,6 +306,7 @@ async def get_project(
             .where(
                 models.ProjectAsset.project_id == proj.id,
                 models.ProjectAsset.user_id == current_user.id,
+                not_a_stand_in(models.ProjectAsset.asset_id),
             )
         )
     ).scalar_one()
@@ -371,6 +374,7 @@ async def update_project(
             .where(
                 models.ProjectAsset.project_id == proj.id,
                 models.ProjectAsset.user_id == current_user.id,
+                not_a_stand_in(models.ProjectAsset.asset_id),
             )
         )
     ).scalar_one()

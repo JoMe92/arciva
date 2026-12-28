@@ -1376,12 +1376,19 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             ]
             answer: list[Any] = [f"{step.label}."]
             if waiting:
+                # As `selectLayer` in useLocalEdits.ts.
+                tone = any(layer.get("preset") in ("dodge", "burn") for layer in layers)
+                brush = (
+                    "which turns the brush on, and then paint."
+                    if tone
+                    else "press “Brush” and then paint. On a large screen, “Brush” is "
+                    "under “Mask”."
+                )
                 answer[0] += (
                     f" {', '.join(waiting)} changes nothing until the user paints, which "
                     "you cannot do. So do not say that the photo is changed there. Tell "
                     "the user to open “Edit” and “Layers”, choose this layer in the list, "
-                    "press “Brush” and then paint. On a large screen, “Brush” is under "
-                    "“Mask”. What the template says about it: "
+                    f"{brush} What the template says about it: "
                     f"{template.next}"
                 )
             if len(waiting) == len(layers):

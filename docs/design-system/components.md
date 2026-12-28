@@ -136,6 +136,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
 - With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel. Either all tabs of a bar have one, or none.
+- Tabs stay at the same place when another one is chosen. In a sheet, which stands at the bottom, they would move with its height: there, `OverlayDialog` gets `steady` and has its full height at once.
 - A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone uses it as well.
 
 ## Chip
@@ -407,7 +408,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - With very large text, the tools of a mask take a second row, a row of the list leaves out its picture and its handle, and the tiles of a choice stand in one column.
 - A click only chooses. What brings the user back to the whole photo is a row of its own.
 - The eye of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.
-- A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
+- A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu, and Enter or Escape lead back to the menu. A layer that is alone has no handle.
 - What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
 
 ## Samples of grain

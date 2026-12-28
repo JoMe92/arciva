@@ -435,6 +435,14 @@ it('begins Dodge & Burn with one press, and changes between both halves', () => 
   // A press on the row of the other half goes on with the brush.
   choose('Lighten')
   expect(now.local).toMatchObject({ layer: { name: 'Lighten' }, tool: { type: 'mask', part: 0 } })
+  // Also later, when another layer was chosen meanwhile, or the tool was put away.
+  choose('Sky')
+  expect(now.local.tool).toBeNull()
+  choose('Darken')
+  expect(now.local.tool).toEqual({ type: 'mask', part: 0 })
+  act(() => now.local.leave())
+  choose('Darken')
+  expect(now.local.tool).toEqual({ type: 'mask', part: 0 })
   // Another layer has its own brush.
   choose('Sky')
   expect(now.local).toMatchObject({ tool: null, brush: { opacity: 1 } })
@@ -535,6 +543,7 @@ it('uses, renames, sorts and deletes own templates where a layer begins', async 
   fireEvent.change(refused, { target: { value: 'windows' } })
   expect(screen.queryByRole('alert')).toBeNull()
   press('Escape', refused)
+  expect(within(own).getByRole('button', { name: 'Actions for Lamp' })).toHaveFocus()
 
   menu('Lamp', 'Rename')
   const field = screen.getByRole('textbox', { name: 'Name of the template' })

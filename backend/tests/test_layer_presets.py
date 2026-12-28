@@ -128,7 +128,7 @@ async def test_a_name_is_there_once(client):
 async def test_a_name_counts_in_any_case(client, second_account):  # noqa: F811
     glow = await _add(client, name="Glow")
     other = await _add(client, name="Straße")
-    for name in ("glow", "GLOW"):
+    for name in ("glow", "GLOW", "Glo\u00adw"):
         refused = await client.post(PRESETS, json={**SKY, "name": name})
         assert refused.status_code == 409, refused.text
         refused = await client.patch(f"{PRESETS}/{other['id']}", json={"name": name})
@@ -136,6 +136,8 @@ async def test_a_name_counts_in_any_case(client, second_account):  # noqa: F811
     # It can still be written in another way itself.
     renamed = await client.patch(f"{PRESETS}/{glow['id']}", json={"name": "glow"})
     assert renamed.status_code == 200 and renamed.json()["name"] == "glow"
+    hidden = await _add(client, name="Lichter zurück\u00adholen")
+    assert hidden["name"] == "Lichter zurückholen"
     # Those of another account do not count.
     with second_account():
         await _add(client, name="GLOW")

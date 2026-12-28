@@ -197,6 +197,43 @@
     transition: background-color var(--duration-fast);
   }
 
+  /* The word below its icon, for a bar with many parts. */
+  .tab--icon {
+    display: flex;
+    min-height: var(--spacing-control);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    padding-inline: 0.0625rem;
+    font-size: var(--text-caption2);
+    /* Lighter than other tabs, so that seven German words fit into the panel. */
+    font-weight: 500;
+    line-height: var(--text-caption2--line-height);
+  }
+
+  /* A bar that scrolls sideways fades out where it goes on. See `useScrollEdges`. */
+  .scrolls-on {
+    --before: 0rem;
+    --after: 0rem;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--before),
+      #000 calc(100% - var(--after)),
+      transparent
+    );
+    scrollbar-width: none;
+  }
+
+  .scrolls-on[data-more-before] {
+    --before: 2rem;
+  }
+
+  .scrolls-on[data-more-after] {
+    --after: 2rem;
+  }
+
   .tab:hover,
   .tab[aria-selected='true'] {
     color: var(--text);
@@ -213,7 +250,7 @@
   }
 
   @media (pointer: coarse) {
-    .tab {
+    .tab:not(.tab--icon) {
       min-height: 2.25rem;
       padding-inline: 0.5rem;
       font-size: var(--text-footnote);
@@ -465,7 +502,8 @@
   /* Many of them, side by side and without an arrow. */
   .action-list--tiles {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* One column if a word would not fit into half of the width. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
     gap: 0.5rem;
     border: 0;
     background-color: transparent;
@@ -732,6 +770,48 @@
     pointer-events: none;
   }
 
+  .photo-hint:has(.photo-hint__action) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* The one thing to do about it, underlined as it stands in a sentence. */
+  .photo-hint__action {
+    min-height: var(--spacing-control-compact);
+    padding-inline: 0.25rem;
+    text-decoration: underline;
+    pointer-events: auto;
+  }
+
+  .photo-hint__action:focus-visible {
+    outline: 2px solid var(--on-photo);
+  }
+
+  /* All of the photo, where a tap chooses a place. The cross is for the keyboard. */
+  .tap-area {
+    position: absolute;
+    inset: 0;
+    outline: none;
+  }
+
+  .tap-area__cross {
+    position: absolute;
+    display: none;
+    width: 2rem;
+    height: 2rem;
+    transform: translate(-50%, -50%);
+    fill: none;
+    stroke: var(--on-photo);
+    stroke-width: 2;
+    filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.9));
+    pointer-events: none;
+  }
+
+  .tap-area:focus-visible .tap-area__cross {
+    display: block;
+  }
+
   /* The photo below its layers: stronger than they are, as it carries them. */
   .photo-foundation {
     display: flex;
@@ -787,10 +867,10 @@
     }
   }
 
-  /* Three such lines for the chosen tool of a layer. The last one keeps its place. */
+  /* Three such lines for the chosen tool. The one for the layer stands apart below them. */
   .layer-controls {
     display: flex;
-    height: 5.25rem;
+    height: 7.625rem;
     flex-direction: column;
     gap: 0;
     overflow: hidden;
@@ -798,12 +878,29 @@
 
   .layer-controls__last {
     margin-top: auto;
+    border-top: 1px solid var(--border);
+    padding-top: 0.25rem;
+  }
+
+  .layer-controls__last .slider-line {
+    grid-template-columns: 7.75rem minmax(0, 1fr) 4.25rem;
+  }
+
+  /* In the place of "Add" and "Remove", for the tool that decides with each tap. */
+  .mask-taps {
+    display: flex;
+    min-height: 2rem;
+    max-width: 10.5rem;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.25;
   }
 
   /* As high as all tools for a mask, so that nothing below moves when they are gone. */
   .layer-tools-placeholder {
     display: flex;
-    height: 11rem;
+    height: 13.375rem;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -812,28 +909,80 @@
     text-align: center;
   }
 
-  /* The layers above the photo. They scroll, however many there are. */
+  /*
+   * The layers above the photo. They scroll, however many there are. The height depends only on
+   * the window and on whether there are more than two, and a cut row says that there are more.
+   */
   .layer-list {
+    container-type: inline-size;
     height: 4.75rem;
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
 
+  @media (min-height: 56rem) {
+    .layer-list[data-many] {
+      height: 8.375rem;
+    }
+  }
+
+  @media (min-height: 64rem) {
+    .layer-list[data-many] {
+      height: 10.875rem;
+    }
+  }
+
   @media (pointer: coarse) {
     .layer-controls {
-      height: 8.25rem;
+      height: 11.625rem;
     }
 
     .layer-tools-placeholder {
-      height: 14.5rem;
+      height: 17.875rem;
     }
 
     .layer-list {
       height: 6.75rem;
     }
 
+    .layer-list[data-many] {
+      height: 11.25rem;
+    }
+
     .photo-foundation {
       height: 3.25rem;
+    }
+
+    .mask-taps {
+      min-height: var(--spacing-control);
+    }
+  }
+
+  .mask-tools {
+    container-type: inline-size;
+  }
+
+  /* Large text on a narrow phone: the name matters more than what the menu does as well. */
+  @container (max-width: 13rem) {
+    .layer-row .layer-row__handle,
+    .layer-row .layer-thumb {
+      display: none;
+    }
+
+    .layer-controls {
+      height: auto;
+    }
+
+    .layer-controls .slider-line {
+      height: auto;
+      min-height: var(--spacing-control);
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .layer-controls .slider-line > :last-child {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      padding-block: 0.5rem;
     }
   }
 

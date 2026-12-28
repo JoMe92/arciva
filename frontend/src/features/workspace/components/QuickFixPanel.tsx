@@ -32,6 +32,7 @@ import {
   type ToolTab,
 } from './editTools'
 import Tabs from '../../../components/Tabs'
+import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { EditPanelContext, type EditPanel } from './editContext'
 import { useLiveEdits } from './useLiveEdits'
@@ -204,6 +205,7 @@ function QuickFixPanelComponent({
     tools.find(({ group }) => group !== 'film') ??
     tools[0]
   ).title
+  const toolsRef = useScrollEdges<HTMLDivElement>()
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     rememberTool(tab, title)
@@ -258,7 +260,7 @@ function QuickFixPanelComponent({
 
   const historyButtons =
     compact && (onUndo || onRedo) ? (
-      <div className="flex items-center gap-1 border-l border-border pl-1">
+      <div className="ml-auto flex flex-shrink-0 items-center gap-1 border-l border-border pl-1">
         {histogramSwitch ? (
           <button
             type="button"
@@ -414,10 +416,12 @@ function QuickFixPanelComponent({
       panelId={TOOLS_ID}
       tabs={[
         ...(hasMask ? [{ value: 'mask' as const, label: t('Mask') }] : []),
-        ...tabs.map(({ value, label }) => ({
+        ...tabs.map(({ value, label, icon }) => ({
           value,
           // The layers are not in it on a wide screen, so it has only one tool.
           label: value === 'local' && !compact ? t('Retouch') : label,
+          // A phone has the width of the bar for all of them, but not for long words.
+          ...(compact && { icon }),
           changed: changedTools.some(
             (changed) => changed.tab === value && offered.includes(changed)
           ),
@@ -475,41 +479,43 @@ function QuickFixPanelComponent({
 
   return withContext(
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-shrink-0 items-center gap-1">
-        <div className="min-w-0 flex-1">{tabBar}</div>
+      <div className="flex-shrink-0">{tabBar}</div>
+      {/* Always there, so that the tools do not move when another part is chosen. */}
+      <div className="flex flex-shrink-0 items-center border-b border-border">
+        {tools.length > 1 ? (
+          <div
+            ref={toolsRef}
+            role="group"
+            aria-label={t('Tools')}
+            className="scrolls-on flex min-w-0 flex-1 gap-1 overflow-x-auto"
+          >
+            {tools.map(({ title, label }) => (
+              <button
+                key={title}
+                type="button"
+                aria-pressed={tool === title}
+                onClick={(event) => chooseTool(title, event.currentTarget)}
+                className={`relative h-11 flex-shrink-0 px-3 text-[13px] font-semibold ${
+                  tool === title
+                    ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
+                    : 'text-text-muted'
+                }`}
+              >
+                {label}
+                {changedTitles.includes(title) ? ' ' : null}
+                {changedTitles.includes(title) ? (
+                  <span
+                    role="img"
+                    aria-label={t('changed')}
+                    className="absolute right-1 top-1.5 h-1.5 w-1.5 rounded-full bg-primary"
+                  />
+                ) : null}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {historyButtons}
       </div>
-      {tools.length > 1 ? (
-        <div
-          role="group"
-          aria-label={t('Tools')}
-          className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]"
-        >
-          {tools.map(({ title, label }) => (
-            <button
-              key={title}
-              type="button"
-              aria-pressed={tool === title}
-              onClick={(event) => chooseTool(title, event.currentTarget)}
-              className={`relative h-11 flex-shrink-0 px-3 text-[13px] font-semibold ${
-                tool === title
-                  ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
-                  : 'text-text-muted'
-              }`}
-            >
-              {label}
-              {changedTitles.includes(title) ? ' ' : null}
-              {changedTitles.includes(title) ? (
-                <span
-                  role="img"
-                  aria-label={t('changed')}
-                  className="absolute right-1 top-1.5 h-1.5 w-1.5 rounded-full bg-primary"
-                />
-              ) : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
       <ActiveGroupContext.Provider value={tool}>{panel}</ActiveGroupContext.Provider>
     </div>
   )

@@ -274,7 +274,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-2 | The list has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity, and a click on the name chooses it | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-3 | It is always said what the sliders change: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer is not offered there | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-4 | The mask can be seen on the photo while it is made, and can be shown and hidden at any time with one press and with a key | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-5 | Painting and erasing are two states of one brush. Its size and its soft edge can be changed without leaving the photo | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-5 | Painting and erasing are two states of one brush, and it never does the opposite of what is chosen. Its size, its soft edge and its strength can be changed without leaving the photo | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-6 | A new layer is chosen at once, its tool is on, and its mask is shown | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-7 | Layers are edits like all others: saved by themselves, taken back with `Ctrl+Z`, reset, and copied to other photos | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |
@@ -283,6 +283,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-11 | Nothing below the layers moves when another layer, tool or mask is chosen. The list and the area of the tools have a constant height, and what does not fit is under "More" | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-12 | What to do on the photo is said on the photo, until it has been done once | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-13 | At 1440 × 900, at least 45 % of the panel for editing is left to the mask or to the sliders of the chosen layer, while the list stays in sight | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-14 | Trying a tool changes nothing. What was not used is gone when the tool ends | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
+| LAYER-15 | What belongs to the layer and what belongs to the tool stand apart, and the names say which is which | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 
 ## Suggestions of the AI
 

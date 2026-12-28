@@ -55,7 +55,7 @@ export function LayersTool(props: LayersToolProps) {
   return (
     // On a phone, the tool around it has the same name already.
     <section aria-label={compact ? undefined : t('Layers')} className="space-y-2 text-text">
-      <div className="wide-bar flex items-center gap-2">
+      <div className="wide-bar flex flex-wrap items-center gap-2">
         {toolsOnly ? (
           <button
             type="button"
@@ -67,7 +67,9 @@ export function LayersTool(props: LayersToolProps) {
             className="btn btn--plain btn--compact min-w-0 px-2"
           >
             <ChevronRightIcon className="h-4 w-4 flex-shrink-0 rotate-180" />
-            <span className="truncate">{layer ? layer.name || t('Layer') : t('Layers')}</span>
+            <span className="truncate" title={layer?.name}>
+              {layer ? layer.name || t('Layer') : t('Layers')}
+            </span>
           </button>
         ) : null}
         {compact ? null : (
@@ -114,6 +116,11 @@ export function LayersTool(props: LayersToolProps) {
       {shown ? (
         <>
           <div className="space-y-1" hidden={toolsOnly}>
+            {state.layers.length ? null : (
+              <p className="text-caption text-text-muted">
+                {t('Change only a part of the photo.')}
+              </p>
+            )}
             {state.layers.length ? (
               <Stack
                 {...{ state, local, disabled }}
@@ -232,6 +239,7 @@ function Stack({
     {
       key: 'delete',
       label: t('Delete layer'),
+      icon: <LineIcon path={PATHS.bin} className="h-4 w-4" />,
       separated: true,
       onSelect: () => local.removeLayer(entry.id),
     },
@@ -240,7 +248,12 @@ function Stack({
     isChosen ? 'border-text bg-surface-muted' : 'border-border bg-surface'
 
   return (
-    <ul ref={listRef} aria-label={t('Layers')} className="layer-list space-y-1">
+    <ul
+      ref={listRef}
+      aria-label={t('Layers')}
+      data-many={layers.length > 2 || undefined}
+      className="layer-list space-y-1"
+    >
       {rows.map((entry, at) => {
         const isChosen = entry.id === chosen?.id
         const name = entry.name || t('Layer')
@@ -248,7 +261,7 @@ function Stack({
           <li
             key={entry.id}
             data-chosen={isChosen || undefined}
-            className={`flex h-9 items-center rounded-lg border pointer-coarse:h-11 ${rowLook(isChosen)} ${drag?.id === entry.id ? 'relative z-10 shadow-md' : ''}`}
+            className={`layer-row flex h-9 items-center rounded-lg border pointer-coarse:h-11 ${rowLook(isChosen)} ${drag?.id === entry.id ? 'relative z-10 shadow-md' : ''}`}
             style={shift(at) ? { transform: `translateY(${shift(at)}px)` } : undefined}
           >
             <label
@@ -296,7 +309,7 @@ function Stack({
               <button
                 type="button"
                 aria-pressed={isChosen}
-                title={t('Double-click to rename')}
+                title={`${name}\n${t('Double-click to rename')}`}
                 onClick={() => onChoose(entry.id)}
                 onDoubleClick={() => setRenaming(entry.id)}
                 className={`flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-xs font-semibold ${entry.enabled ? '' : 'opacity-50'}`}
@@ -364,7 +377,7 @@ function Stack({
                 if (to !== from) local.placeLayer(entry.id, rows.length - 1 - to)
               }}
               onPointerCancel={() => setDrag(null)}
-              className="grid h-full w-7 flex-shrink-0 cursor-grab touch-none place-items-center text-text-muted disabled:invisible pointer-coarse:w-11"
+              className="layer-row__handle grid h-full w-7 flex-shrink-0 cursor-grab touch-none place-items-center text-text-muted disabled:invisible pointer-coarse:w-11"
             >
               <LineIcon path={PATHS.grip} className="h-4 w-4" />
             </button>

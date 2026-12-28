@@ -33,7 +33,20 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 #### Scenario: Nothing moves
 - **WHEN** a user chooses another layer, the photo, another tool or another mask
 - **THEN** the list, the tools of the mask and everything below them stay in their place
-- **AND** what a tool can beyond two controls is offered under "More"
+- **AND** what a tool can beyond three controls is offered under "More"
+- **AND** the list has a place for two layers, and for three or four if there are more than two and the window is high enough, so the first and the third layer move what is below
+
+#### Scenario: No layer yet
+- **WHEN** a photo has no layer
+- **THEN** the list says that a layer changes only a part of the photo, and needs no room for rows that do not exist
+
+#### Scenario: Hidden layer
+- **WHEN** the chosen layer is hidden, also while the user paints on it
+- **THEN** the photo says so and offers to show it
+
+#### Scenario: Copy of a layer
+- **WHEN** a user duplicates "Brush 2"
+- **THEN** the copy gets the next free number, such as "Brush 3"
 
 #### Scenario: Room for the sliders
 - **WHEN** a layer is chosen beside a wide photo
@@ -44,6 +57,7 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 #### Scenario: Phone
 - **WHEN** a user chooses a layer on a phone, which has no room for all of it
 - **THEN** the tools of the layer take the place of the list, and one press leads back to it
+- **AND** the part of the panel is called "Layers" and is in sight without scrolling
 
 #### Scenario: Choosing
 - **WHEN** a user clicks on the layer that is already chosen
@@ -65,7 +79,26 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 - **WHEN** a layer is chosen
 - **THEN** brush, object, gradient, circle, brightness and color are one press away, with their names always in sight
 - **AND** the user chooses whether they add to the mask or take away from it
-- **AND** a tool goes on with the part that it has made before, unless a later part would undo it
+- **AND** a tool goes on with the part that it has made before
+
+#### Scenario: A tool is only tried
+- **WHEN** a user chooses a tool and ends it without moving, setting, tapping or painting anything
+- **THEN** the mask is the same as before, and nothing is saved
+
+#### Scenario: Paint and take away in turn
+- **WHEN** a user changes between "Add" and "Remove" and paints after each change
+- **THEN** each stroke does what is chosen, with the same result as painting on what is there
+- **AND** the mask gets at most two further parts for that, however often it changes
+- **AND** masks that were saved before look the same
+
+#### Scenario: No room
+- **WHEN** the mask has no room for a stroke
+- **THEN** the photo says so and nothing is painted
+
+#### Scenario: Strength
+- **WHEN** the brush is chosen
+- **THEN** its size, soft edge and strength stand together, apart from the opacity of the layer
+- **AND** the photo shows the brush while they change
 
 #### Scenario: Last part deleted
 - **WHEN** a user deletes the only part of a mask
@@ -95,6 +128,12 @@ The editor SHALL find the object at a clicked place and use it as a mask. The mo
 - **WHEN** a user clicks beside the chosen object
 - **THEN** what is found there is added, and nothing is taken away
 - **AND** a click on the object takes away what is found there, and adds nothing
+- **AND** for a mask of several areas, a click takes away what the layer covers at this place, and adds what it does not cover
+- **AND** "Add" and "Remove" are not offered meanwhile, and the marks on the photo say what the layer covers more or less since then
+
+#### Scenario: Keyboard
+- **WHEN** the photo waits for a place and has the focus of the keyboard
+- **THEN** the arrow keys move a cross on it, and Enter chooses the place
 
 #### Scenario: Wrong size
 - **WHEN** the last click has found too little or too much
@@ -118,6 +157,7 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 #### Scenario: Copy to other photos
 - **WHEN** edits are copied, or saved as a look
 - **THEN** layers with gradients, brightness and color are taken along, and layers that were painted or found in the photo are not
+- **AND** copying says how many were left out
 
 #### Scenario: Page from before an update
 - **WHEN** a page that does not know layers saves other adjustments

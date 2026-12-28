@@ -77,7 +77,7 @@ The tools stand in six parts, in the same order on every device (`TOOLS` in `edi
 3. **Crop:** crop and geometry.
 4. **Detail:** detail and noise, grain, vignette.
 5. **Looks:** looks, lookup table, and the versions of the photo.
-6. **Local:** what only changes a part, [layers](#layers-and-masks) and retouching.
+6. **Layers** on a phone: what only changes a part, [layers](#layers-and-masks) and retouching. Beside a photo, the layers are above the parts, and this one is **Retouch**.
 
 On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). A tool that has changed something is marked with a dot.
 
@@ -134,9 +134,11 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 │ [Mask] Light  Color  Detail          │   one of them has the rest of the panel
 │ Brush Object Gradient Circle  …      │   tools with an icon and a word
 │ [Add|Remove]    ● Show mask    More  │
-│ Size       ━━━━●━━━━            12 % │   three lines for the chosen tool,
-│ Soft edge  ━━●━━━━━━            50 % │   the last one for the layer
-│ Opacity    ━━━━━━━━●           100 % │
+│ Size       ━━━━●━━━━            12 % │   three lines for the chosen tool
+│ Soft edge  ━━●━━━━━━            50 % │
+│ Strength   ━━━━━━━━●           100 % │
+├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+│ Opacity of the layer  ━━━━━●   100 % │   apart from them, the layer
 └──────────────────────────────────────┘
 ```
 
@@ -145,16 +147,18 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **The photo is the foundation.** It is no layer, so it looks different: a real picture in color, a stronger area, how it was developed and how many tools have changed it. It has no handle, no eye and no menu (LAYER-9).
 - **A new layer begins with a question,** "What do you want to edit?", and not with the name of a tool. Each answer has a short explanation (LAYER-10).
 - **Room for the sliders.** Beside a photo, the mask is a part of its own before "Light", so only the list is always in sight, and most of the panel is left to what the user does now. Taking a tool for the mask opens it, and the brush stays ready in the other parts (LAYER-13).
-- **Nothing moves.** The list, the tools and what they can have the same height with every layer, tool and mask. What does not fit is under "More" (LAYER-11).
-- **What to do on the photo** is said on the photo, until it has been done once (LAYER-12).
+- **Nothing moves.** The list, the tools and what they can have the same height with every layer, tool and mask. What does not fit is under "More" (LAYER-11). With more than two layers, a high window shows three or four rows and cuts the last one, so that one sees that there are more. Only the first layer, and the third one, move what is below.
+- **Trying a tool changes nothing.** Its handles are on the photo at once, but the mask gets an area only when it is moved, set or painted. What was not used is gone when the tool ends (LAYER-14).
+- **What belongs to the layer and what belongs to the tool stand apart.** The strength of the brush stands with its size, and "Opacity of the layer" has its full name and a line above it (LAYER-15).
+- **What to do on the photo** is said on the photo, until it has been done once (LAYER-12). The panel does not repeat it. A hidden layer says so in the same place, with "Show", also while somebody paints on it.
 - **What the sliders change** is always said: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer, such as the crop or the grain, is not offered there (LAYER-3).
 - **The mask** can be seen on the photo while it is made, and can be shown and hidden at any time, with one press and with a key (LAYER-4).
-- **The brush** adds or removes: two states of one tool. Its size and its soft edge can be changed without leaving the photo (LAYER-5).
+- **The brush** adds or removes: two states of one tool. Its size, its soft edge and its strength can be changed without leaving the photo (LAYER-5). While they change, the brush is shown in the middle of the photo, as a finger has no cursor. However often it changes between both, it needs no more than two areas (`paintMask` in `layerState.ts`). Without room for a stroke, the photo says so, and nothing is painted.
 - **A new layer** is chosen at once, its tool is on, and its mask is shown: the next movement of the hand already paints (LAYER-6).
 - **Layers are edits** like all others: saved by themselves, taken back with `Ctrl+Z`, reset, and copied to other photos (LAYER-7).
 - **Limits** are said before they are reached: the button to add is disabled and says why (LAYER-8, BTN-6).
 - A mask is made of areas that add, take away or intersect. The kinds are object, brush, gradient, circle, brightness and colour (specification `photo-layers`). Beside the tools there is only "Add" and "Remove"; the list of areas is under "More".
-- An object is found with one click on it. A click beside it adds, a click on it takes away, so there is no switch for that. "Only this part" and "The whole object" say how much was meant.
+- An object is found with one click on it. A click adds what the layer does not cover, and takes away what it covers, so "Add" and "Remove" are gone meanwhile. "+" and "−" on the photo say what the layer covers since then, also for an object that it leaves out. With the keyboard, the arrow keys move a cross, and Enter taps. "Only this part" and "The whole object" say how much was meant.
 - Deleting, duplicating and inverting are in the menu of the layer, as they are needed rarely.
 - The order of layers is changed by dragging the handle of a row, or with the arrow keys on it.
 - Keys: B paints with the brush, E takes away with it, and Alt changes between both while it is held. M shows or hides the mask, and [ and ] change the size of the brush (`useLayerKeys.ts`).

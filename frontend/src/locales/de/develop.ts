@@ -356,7 +356,13 @@ const texts: Texts = {
   'Paint over what is not to be edited.': 'Übermale, was nicht bearbeitet werden soll.',
   'Paint over what you want to edit.': 'Übermale, was du bearbeiten möchtest.',
   'Tap the color that you want to edit.': 'Tippe auf die Farbe, die du bearbeiten möchtest.',
-  'Tap the object that is to be taken away.': 'Tippe auf das Objekt, das wegfallen soll.',
+  'This layer is hidden.': 'Diese Ebene ist ausgeblendet.',
+  'Move the cross with the arrow keys and press Enter.':
+    'Bewege das Kreuz mit den Pfeiltasten und drücke Enter.',
+  'Choose the brightness with “From” and “To”.': 'Wähle die Helligkeit mit „Von“ und „Bis“.',
+  'Tap what is to be added or taken away.': 'Tippe auf das, was dazukommen oder wegfallen soll.',
+  'Tap the object to which the layer is limited.':
+    'Tippe auf das Objekt, auf das die Ebene begrenzt wird.',
   'Tap the object that you want to edit.': 'Tippe auf das Objekt, das du bearbeiten möchtest.',
   'Tap the object. Everything around it gets edited.':
     'Tippe auf das Objekt. Bearbeitet wird alles drum herum.',
@@ -400,7 +406,9 @@ const texts: Texts = {
   'Change mask': 'Maske ändern',
   'Move layer': 'Ebene verschieben',
   'Copy mask': 'Maske kopieren',
-  'Layer deleted.': 'Ebene gelöscht.',
+  'Layer “{name}” deleted.': 'Ebene „{name}“ gelöscht.',
+  'No room for more areas in this mask. Delete one under “More”, or add a layer.':
+    'In dieser Maske ist kein Platz für weitere Bereiche. Lösche einen unter „Mehr“ oder lege eine Ebene an.',
   'Part of the mask deleted.': 'Teil der Maske gelöscht.',
   'Choosing a color': 'Farbe wählen',
   'Choosing a value': 'Wert wählen',

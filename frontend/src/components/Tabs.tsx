@@ -1,9 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, type ComponentType, type SVGProps } from 'react'
+import { useScrollEdges } from '../shared/hooks/useScrollEdges'
 import { t } from '../shared/i18n'
 
 export type Tab<T extends string> = {
   value: T
   label: string
+  /** Above the word. Either all tabs of a bar have one, or none. */
+  icon?: ComponentType<SVGProps<SVGSVGElement>>
   /** Something in it differs from the beginning. */
   changed?: boolean
 }
@@ -22,7 +25,7 @@ function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
   next.click()
 }
 
-/** Parts of a panel, one of which is shown. At most six, with one word each. */
+/** Parts of a panel, one of which is shown. At most six, or eight with an icon, with one word each. */
 export default function Tabs<T extends string>({
   label,
   tabs,
@@ -38,20 +41,32 @@ export default function Tabs<T extends string>({
   panelId: string
 }) {
   const barRef = useRef<HTMLDivElement>(null)
+  const watchEdges = useScrollEdges<HTMLDivElement>()
+  const setBar = useCallback(
+    (bar: HTMLDivElement | null) => {
+      barRef.current = bar
+      return watchEdges(bar)
+    },
+    [watchEdges]
+  )
   useEffect(() => {
-    // On a narrow phone, the chosen one may be outside.
-    barRef.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    // On a narrow phone, the chosen one may be outside, also after the phone was turned.
+    const show = () =>
+      barRef.current
+        ?.querySelector('[aria-selected="true"]')
+        ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    show()
+    window.addEventListener('resize', show)
+    return () => window.removeEventListener('resize', show)
   }, [value])
 
   return (
     <div
-      ref={barRef}
+      ref={setBar}
       role="tablist"
       aria-label={label}
       onKeyDown={moveBetweenTabs}
-      className="tabs"
+      className="tabs scrolls-on"
     >
       {tabs.map((tab) => (
         <button
@@ -63,8 +78,9 @@ export default function Tabs<T extends string>({
           aria-controls={panelId}
           tabIndex={tab.value === value ? 0 : -1}
           onClick={() => onChange(tab.value)}
-          className="tab"
+          className={`tab ${tab.icon ? 'tab--icon' : ''}`}
         >
+          {tab.icon ? <tab.icon className="h-5 w-5" aria-hidden="true" /> : null}
           {tab.label}
           {tab.changed ? ' ' : null}
           {tab.changed ? (

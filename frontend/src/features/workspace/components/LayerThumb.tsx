@@ -73,7 +73,7 @@ export const LayerThumb = memo(function LayerThumb({
   return (
     <span
       aria-hidden="true"
-      className={`grid h-8 w-8 flex-shrink-0 place-items-center overflow-hidden rounded border border-border-strong ${covered ? 'bg-white' : 'bg-black'}`}
+      className={`layer-thumb grid h-8 w-8 flex-shrink-0 place-items-center overflow-hidden rounded border border-border-strong ${covered ? 'bg-white' : 'bg-black'}`}
     >
       {covered ? null : (
         <canvas ref={canvasRef} width={1} height={1} className="max-h-full max-w-full" />

@@ -5,6 +5,14 @@ import {
   type QuickFixState,
 } from '../quickFixState'
 import { t } from '../../../shared/i18n'
+import {
+  ColorIcon,
+  CropIcon,
+  DetailIcon,
+  LightIcon,
+  LooksIcon,
+} from '../../../shared/icons/EditPartIcons'
+import { LayersIcon } from './maskIcons'
 
 export type ToolTab = 'light' | 'color' | 'crop' | 'detail' | 'looks' | 'local'
 
@@ -17,13 +25,14 @@ export type EditTool = {
   label: string
 }
 
-export const TOOL_TABS: { value: ToolTab; label: string }[] = [
-  { value: 'light', label: t('Light', undefined, 'brightness') },
-  { value: 'color', label: t('Color') },
-  { value: 'crop', label: t('Crop') },
-  { value: 'detail', label: t('Detail') },
-  { value: 'looks', label: t('Looks') },
-  { value: 'local', label: t('Local', undefined, 'parts of a photo') },
+export const TOOL_TABS: { value: ToolTab; label: string; icon: typeof LightIcon }[] = [
+  { value: 'light', label: t('Light', undefined, 'brightness'), icon: LightIcon },
+  { value: 'color', label: t('Color'), icon: ColorIcon },
+  { value: 'crop', label: t('Crop'), icon: CropIcon },
+  { value: 'detail', label: t('Detail'), icon: DetailIcon },
+  { value: 'looks', label: t('Looks'), icon: LooksIcon },
+  // Beside a photo, the layers are above the tools, and only retouching is left.
+  { value: 'local', label: t('Layers'), icon: LayersIcon },
 ]
 
 /**

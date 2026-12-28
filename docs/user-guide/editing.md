@@ -59,7 +59,7 @@ The tools are in six parts:
 | **Crop** | Crop & Align, Geometry |
 | **Detail** | Detail & Denoise, Grain, Vignette |
 | **Looks** | Looks, Lookup Table, Versions |
-| **Retouch**, on a phone **Local** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
+| **Retouch**, on a phone **Layers** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
 Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
 
@@ -111,11 +111,12 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 
 The mask is where a layer applies. Choose the layer, on a computer also **Mask** below the list, and then a tool:
 
-- **Add** and **Remove** say what the tools do. To take a tree out of a gradient for the sky, choose **Remove**, then **Object**, and tap the tree. With **Remove** and **Brush**, you erase.
-- **Object:** after the first tap, tap beside the object to add something, and on it to take that away. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.
+- **Add** and **Remove** say what the tools do. With **Remove** and **Brush**, you erase. You can change between both as often as you like.
+- **Object:** each tap decides by itself. Tap something that the layer does not cover yet to add it, and something that it covers to take it away, for example a tree in a gradient for the sky. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.
 - **Show mask**, or `M`, covers the photo in a colour where the layer applies.
-- **Opacity** makes the whole layer weaker.
-- **More** has the rest: more sliders of the tool, **Invert this area**, a second area of the same kind, an area that limits the mask, and the list of all areas. There you also choose when you see the mask, and in which colour, if red is hard to see on the photo.
+- **Opacity of the layer** makes the whole layer weaker. **Strength**, beside the size of the brush, is only for the next strokes.
+- Nothing happens to the mask when you only try a tool. It counts once you paint, tap, or move something.
+- **More** has the rest: **Invert this area**, a second gradient or circle, an area that limits the mask, and the list of all areas. There you also choose when you see the mask, and in which colour, if red is hard to see on the photo.
 
 In the list, the layer on top lies on the others. The eye shows or hides a layer, the small picture is its mask, and a dot says that it changes something. Drag a layer by its dots to move it, and double-click its name to change it. **⋮** has the rest: duplicate, invert or clear the mask, copy the mask of another layer, delete. [Keys for layers](shortcuts.md#in-a-project)
 

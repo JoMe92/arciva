@@ -100,7 +100,12 @@ class WorkNetworkTest {
         try {
             // An app may only start something of another one while somebody sees it.
             TestWifi.shell("am start -W -n $tests/io.github.jome92.arciva.TestVpnSwitch")
-            TestWifi.waitUntil("a VPN", isSo = ::isVpn)
+            try {
+                TestWifi.waitUntil("a VPN", seconds = 20, isSo = ::isVpn)
+            } catch (error: AssertionError) {
+                // It runs in a process of its own, so its errors are only there.
+                throw AssertionError(TestWifi.shell("logcat -d -t 200 -s AndroidRuntime:E Vpn:V VpnService:V ActivityTaskManager:I"), error)
+            }
             assertEquals(true, begins(WorkNetwork.FREE_CHECKED))
             assertEquals(true, begins(WorkNetwork.FREE))
             // What every new request asks for would never begin.
@@ -148,8 +153,10 @@ class WorkNetworkTest {
             waiting.forEach { waitForState(it, WorkInfo.State.SUCCEEDED) }
             BackupSchedule.giveNetwork(context)
             assertEquals(before.map { it + 1 }, waiting.map { infoOf(it).generation })
+            // After a card, another run of the backup follows it, as always.
             val all = work.getWorkInfosForUniqueWork(BackupSchedule.RUN).get()
-            assertEquals("$all", waiting.take(1), all.map { it.id })
+            assertTrue("$all", all.any { it.id == waiting[0] })
+            assertEquals(List(2) { 1 }, waiting.map { infoOf(it).runAttemptCount })
         }
     }
 

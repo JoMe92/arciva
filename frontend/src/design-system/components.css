@@ -680,6 +680,14 @@
     color: inherit;
   }
 
+  /* With large letters, the text of a notice needs the room more than its cross does. */
+  @media (max-width: 18rem) {
+    .page-notices .icon-button {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
   .icon-button--photo {
     border-color: transparent;
     background-color: var(--photo-control);

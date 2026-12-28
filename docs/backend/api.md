@@ -297,11 +297,15 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. The search goes on if the connection ends. The same question gets the answer of the running search, or the one from the last ten minutes. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings and picks of the photos in a project, and which could go (`discard`). Descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
-| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. `context` says what the user sees: project, photo, selection, and the open `dialog` with its `part` and the `failure` it shows, never what is in its fields. The latest 30 are kept. |
+| `GET /v1/agent/chats` | All chats of the account, with those in the archive, the one used last first. `working` names the chat and the request the assistant works on. An account has one at a time. |
+| `GET /v1/agent/chats/{id}/turns` | The newest 100 requests of a chat. `earlier` says how many it leaves out. |
+| `PATCH /v1/agent/chats/{id}` | Rename a chat (`title`), put it into a project or none (`project_id`), move it to the archive or back (`archived`) |
+| `DELETE /v1/agent/chats/{id}` | Delete a chat with its requests and example pictures. What it changed stays. 409 while the assistant works in it. |
+| `GET`, `POST /v1/agent/turns` | The requests of the chat that was used last, and a new request. It names its chat with `chat_id`. An id that no chat has begins one, in the project of `context`, so the page chooses it. `context` says what the user sees: project, photo, selection, and the open `dialog` with its `part` and the `failure` it shows, never what is in its fields. Without one, the request goes to the chat that was used last. A request with the `id` of an earlier one is not started again, but answered with that one. The newest 30 answers of an account can be undone and continued; older ones have `undo: "expired"` and `old: true`. 409 while the assistant works, also in another chat. |
+| `POST /v1/agent/pictures?chat_id=`, `GET /v1/agent/pictures/{id}` | An example picture for a request, as the body. It belongs to the chat, and is deleted with it. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question (with the `id` of one of its `choices`, if there are any), undo an answer. A large one takes a while, and everything else in the chat is answered with 409 until then. |
-| `POST /v1/agent/turns/{id}:continue` | Go on with the last answer after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |
-| `POST /v1/agent/pictures`, `GET /v1/agent/pictures/{id}` | An example picture for a question in the chat. The file is the body of the request. |
+| `POST /v1/agent/turns/{id}:continue` | Go on with the last answer of its chat after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |
 | `GET`, `PATCH /v1/ai/search/settings` | How the search by meaning is prepared, and who answers it |
 | `PUT`, `DELETE /v1/ai/search/key` | An own key for the service that compares texts. It is tried before it is saved, and stored encrypted |
 | `POST /v1/image-hub/assets:find-turns` | Find photos that are not upright |

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import ModalShell from '../../components/modals/ModalShell'
 import {
   decide,
   pictureUrl,
@@ -11,6 +10,7 @@ import {
 } from '../../shared/api/agent'
 import Disclosure from '../../components/Disclosure'
 import { withBase } from '../../shared/api/base'
+import ModalShell from '../../components/modals/ModalShell'
 import { useBack } from '../../shared/back'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { newId } from '../../shared/newId'
@@ -20,13 +20,17 @@ import { withReset } from '../ai/limitReset'
 import { AiMark } from '../ai/AiMark'
 import { CloseIcon } from '../workspace/components/icons'
 import { useAi } from '../ai/useAi'
+import AgentChats from './AgentChats'
 import AgentPhotos from './AgentPhotos'
 import AnswerText from './AnswerText'
 import { setAgentSplit, useAgentSplit, useAgentWidth } from './agentSize'
 import {
   dropUnsent,
+  setAgentChat,
   setAgentOpen,
   setDraft,
+  takePrepared,
+  useAgentChat,
   useAsked,
   useDraft,
   usePageContext,
@@ -99,13 +103,37 @@ function useRoomAboveKeyboard() {
 }
 
 export default function AgentPanel() {
-  const { turns, loadError, working, ask, unsent, sending, undo, goOn, forget } = useAgent()
+  const {
+    chat,
+    several,
+    chats,
+    turns,
+    earlier,
+    loadError,
+    working,
+    workingIn,
+    ask,
+    unsent,
+    sending,
+    undo,
+    goOn,
+    change,
+    remove,
+    forget,
+  } = useAgent()
   const ai = useAi().data
   const context = usePageContext()
   const text = useDraft()
   const bottom = useRoomAboveKeyboard()
-  const { pictures, problem, add, drop, clear, restore } = usePictures()
+  const { pictures, problem, add, drop, clear, restore } = usePictures(several ? chat : null)
   const [dragging, setDragging] = useState(false)
+  // The list of the chats, in the place of the conversation.
+  const [choosing, setChoosing] = useState(false)
+  // Only a server with one chat: "New chat" deletes it there, so it asks first.
+  const [starting, setStarting] = useState(false)
+  const { fresh } = useAgentChat()
+  const current = chats?.find(({ id }) => id === chat)
+  const archived = current?.archived ?? false
   const guideAt = turns?.findIndex(({ steps }) => readTheGuide(steps)) ?? -1
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLElement>(null)
@@ -123,6 +151,30 @@ export default function AgentPanel() {
   const suggested = atDialog ? aboutDialog() : examples(context)
   // On a phone, the chat takes the lower half of the page.
   useBack(compact, () => setAgentOpen(false))
+  useBack(compact && choosing, () => setChoosing(false))
+  const asked = useAsked()
+  const [answered, setAnswered] = useState(asked)
+  if (asked !== answered) {
+    setAnswered(asked)
+    setChoosing(false)
+  }
+  const settled = useRef(false)
+  useEffect(() => {
+    if (!chats) return
+    const prepared = takePrepared()
+    // Nobody can write in an archived chat, so what the page has prepared begins a new one.
+    if (prepared && archived) {
+      setDraft('')
+      setAgentChat()
+      setDraft(text)
+    }
+    if (settled.current) return
+    settled.current = true
+    // Whoever opens the assistant while it works wants to see that.
+    if (workingIn && !prepared) setAgentChat(workingIn)
+  }, [asked, chats, archived, text, workingIn])
+  // Pictures that wait for a request stay with their chat.
+  useEffect(() => clear(), [chat, clear])
 
   useEffect(() => {
     document.body.dataset.agent = 'open'
@@ -166,7 +218,6 @@ export default function AgentPanel() {
       ;(outside ? open : before)?.focus({ preventScroll: true })
     }
   }, [])
-  const asked = useAsked()
   useEffect(() => {
     if (asked) inputRef.current?.focus()
   }, [asked])
@@ -174,9 +225,13 @@ export default function AgentPanel() {
   const atEndRef = useRef(true)
   useLayoutEffect(() => {
     const list = listRef.current
-    if (list && (turns?.length || unsent.length) && atEndRef.current)
+    if (list && !choosing && (turns?.length || unsent.length) && atEndRef.current)
       list.scrollTop = list.scrollHeight
   })
+  useEffect(() => {
+    // Back from the list, or in another chat: go on writing.
+    if (!choosing && window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus()
+  }, [chat, choosing])
 
   const arriving = pictures.some(({ id }) => !id)
   // A picture alone says enough while a photo is open.
@@ -184,12 +239,12 @@ export default function AgentPanel() {
   const send = (wanted: string) => {
     const request =
       wanted.trim() || (pictures.length ? t('Give my photo the look of this picture') : '')
-    if (!request || arriving || working || sending) return
+    if (!request || arriving || working || workingIn || sending || archived) return
     atEndRef.current = true
     const { label: _, ...seen } = context
     const sent = pictures.flatMap(({ id }) => id ?? [])
     const about = { ...seen, ...whatIsOpen() }
-    ask({ id: newId(), text: request, context: about, pictures: sent, problem: null })
+    ask({ id: newId(), chat, text: request, context: about, pictures: sent, problem: null })
     setDraft('')
     clear()
   }
@@ -199,71 +254,323 @@ export default function AgentPanel() {
     dropUnsent(({ id }) => id === request.id)
     inputRef.current?.focus()
   }
-  const [asking, setAsking] = useState(false)
-  const canUndo = turns?.some(({ undo }) => undo === 'possible')
   const failure =
     undo.error?.message ??
     goOn.error?.message ??
-    forget.error?.message ??
+    change.error?.message ??
     problem ??
     (turns ? null : loadError?.message)
 
   return (
-    <>
-      <aside
-        ref={panelRef}
-        aria-label={t('Assistant')}
-        // "Back" on a phone looks for these.
-        role={atDialog ? 'dialog' : undefined}
-        tabIndex={atDialog ? -1 : undefined}
-        onKeyDown={(event) => {
-          // The page has shortcuts for single keys.
-          event.stopPropagation()
-          if (besideChat()) trapTab(event, panelRef.current)
-          if (event.key === 'Escape') setAgentOpen(false)
-        }}
-        onDragOver={(event) => {
-          if (!event.dataTransfer.types.includes('Files')) return
-          // The page behind would import them into the library.
-          event.preventDefault()
-          event.stopPropagation()
-          setDragging(true)
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
-        }}
-        onDrop={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          setDragging(false)
-          add(event.dataTransfer.files)
-        }}
-        style={{ bottom }}
-        className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] outline-none"
+    <aside
+      ref={panelRef}
+      aria-label={t('Assistant')}
+      // "Back" on a phone looks for these.
+      role={atDialog ? 'dialog' : undefined}
+      tabIndex={atDialog ? -1 : undefined}
+      onKeyDown={(event) => {
+        // The page has shortcuts for single keys.
+        event.stopPropagation()
+        // Not from a menu or a dialog of the chat, which React counts as inside of it.
+        if (!event.currentTarget.contains(event.target as Node)) return
+        if (besideChat()) trapTab(event, panelRef.current)
+        if (event.key === 'Escape') setAgentOpen(false)
+      }}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        // The page behind would import them into the library.
+        event.preventDefault()
+        event.stopPropagation()
+        setDragging(true)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        setDragging(false)
+        add(event.dataTransfer.files)
+      }}
+      style={{ bottom }}
+      className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] outline-none"
+    >
+      {compact ? null : <ResizeHandle />}
+      <header
+        className={`flex h-14 flex-shrink-0 items-center gap-1 border-b border-[var(--border,#E1D3B9)] pr-2 lg:h-16 ${
+          several ? 'pl-2' : 'gap-2 pl-4'
+        }`}
       >
-        {compact ? null : <ResizeHandle />}
-        <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-[var(--border,#E1D3B9)] pl-4 pr-2 lg:h-16">
-          <AiMark className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
-          <h2 className="flex-1 text-[15px] font-semibold">{t('Assistant')}</h2>
-          {turns?.length ? (
+        {several ? (
+          <h2 className="min-w-0 flex-1">
+            {/* The name of the chat leads to all of them. */}
             <button
               type="button"
-              className="btn btn--plain btn--compact"
-              disabled={Boolean(working) || forget.isPending}
-              onClick={() => (canUndo ? setAsking(true) : forget.mutate())}
+              aria-label={current && !choosing ? `${t('Chats')} (${current.title})` : t('Chats')}
+              title={t('Chats')}
+              aria-expanded={choosing}
+              className="btn btn--plain max-w-full justify-start gap-2 px-2 text-text"
+              onClick={() => setChoosing(!choosing)}
             >
-              {t('New chat')}
+              <AiMark className="h-4 w-4 flex-shrink-0 text-[var(--ai,#2C5B58)]" />
+              <span className="truncate text-subhead">
+                {choosing ? t('Chats') : (current?.title ?? t('Assistant'))}
+              </span>
+              <svg
+                viewBox="0 0 24 24"
+                className={`h-4 w-4 flex-shrink-0 text-[var(--text-muted,#6B645B)] ${choosing ? 'rotate-180' : ''}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </button>
+          </h2>
+        ) : (
+          <>
+            <AiMark className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
+            <h2 className="flex-1 text-[15px] font-semibold">{t('Assistant')}</h2>
+          </>
+        )}
+        {/* It keeps the chat that is shown. A chat that has not begun is new already. */}
+        {(several ? choosing || !fresh || unsent.length : turns?.length) ? (
+          <button
+            type="button"
+            className="btn btn--plain btn--compact flex-shrink-0"
+            disabled={!several && (Boolean(working) || forget.isPending)}
+            onClick={() => {
+              if (!several) return setStarting(true)
+              setAgentChat()
+              setChoosing(false)
+            }}
+          >
+            {t('New chat')}
+          </button>
+        ) : null}
+        {/* A phone always gives each a half, one above the other. */}
+        {compact ? null : (
+          <button
+            type="button"
+            aria-label={t('Half of the screen')}
+            title={t('Half of the screen')}
+            aria-pressed={split}
+            className="icon-button"
+            onClick={() => setAgentSplit(!split)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="5" width="18" height="14" rx="2.500" />
+              <path d="M12 5v14" />
+            </svg>
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={t('Close assistant')}
+          title={t('Close assistant')}
+          className="icon-button"
+          onClick={() => setAgentOpen(false)}
+        >
+          <CloseIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </header>
+      <div
+        ref={listRef}
+        onScroll={({ currentTarget: list }) => {
+          if (choosing) return
+          atEndRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40
+        }}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+      >
+        {choosing ? (
+          <AgentChats
+            chats={chats ?? []}
+            current={chat}
+            openProject={context.project_id}
+            workingIn={workingIn ?? (working ? chat : undefined)}
+            onOpen={(id) => {
+              setAgentChat(id)
+              setChoosing(false)
+              atEndRef.current = true
+            }}
+            actions={{
+              change: (id, next) => change.mutateAsync({ chat: id, ...next }),
+              remove: (id) => remove.mutateAsync(id),
+            }}
+          />
+        ) : null}
+        <div className={`agent-column space-y-5 ${choosing ? 'hidden' : ''}`}>
+          {earlier ? (
+            <p className={`text-center ${muted}`}>
+              {count(
+                earlier,
+                'One earlier request is not shown.',
+                '{n} earlier requests are not shown.'
+              )}
+            </p>
           ) : null}
-          {/* A phone always gives each a half, one above the other. */}
-          {compact ? null : (
+          {turns && !turns.length && !unsent.length ? (
+            <Welcome
+              company={ai?.company ?? ''}
+              examples={suggested}
+              disabled={sending}
+              onPick={send}
+            />
+          ) : null}
+          {turns?.map((turn, index) => (
+            <Turn
+              key={turn.id}
+              turn={turn}
+              newest={index === turns.length - 1}
+              explains={guideAt >= 0 && index >= guideAt}
+              undoing={undo.isPending && undo.variables === turn.id}
+              onContinue={
+                working || workingIn || sending || archived || goOn.isPending
+                  ? undefined
+                  : () => goOn.mutate(turn.id)
+              }
+              onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
+            />
+          ))}
+          {unsent.map((request) => (
+            <UnsentTurn
+              key={request.id}
+              request={request}
+              onRetry={working || workingIn || sending ? undefined : () => ask(request)}
+              onEdit={() => editAgain(request)}
+            />
+          ))}
+        </div>
+      </div>
+      {archived && !choosing ? (
+        <div className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-3">
+          <div className="agent-column flex flex-wrap items-center gap-2 pb-3">
+            {failure ? (
+              <p role="alert" className="field-error basis-full px-1">
+                {failure}
+              </p>
+            ) : null}
+            <p className={`flex-1 px-1 ${muted}`}>{t('This chat is in the archive.')}</p>
             <button
               type="button"
-              aria-label={t('Half of the screen')}
-              title={t('Half of the screen')}
-              aria-pressed={split}
+              className={pill}
+              disabled={change.isPending}
+              onClick={() => change.mutate({ chat, archived: false })}
+            >
+              {t('Unarchive')}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <form
+        hidden={choosing || archived}
+        className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          send(text)
+        }}
+      >
+        <div className="agent-column">
+          {failure ? (
+            <p role="alert" className="field-error px-1 pb-1">
+              {failure}
+            </p>
+          ) : null}
+          {workingIn ? (
+            <p role="status" className={`flex items-center gap-2 px-1 pb-2 ${muted}`}>
+              <span className="flex-1">{t('The assistant is working in another chat.')}</span>
+              <button
+                type="button"
+                className="btn btn--secondary btn--compact flex-shrink-0"
+                onClick={() => setAgentChat(workingIn)}
+              >
+                {t('Go to that chat')}
+              </button>
+            </p>
+          ) : null}
+          {label ? (
+            <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
+              {t('About: {label}', { label })}
+            </p>
+          ) : null}
+          {turns?.length && !working && !workingIn && !text && (context.photo_id || atDialog) ? (
+            <div
+              role="group"
+              aria-label={
+                atDialog ? t('Questions about this dialog') : t('Questions about this photo')
+              }
+              className="agent-questions"
+            >
+              {suggested.map((request) => (
+                <button
+                  key={request}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => send(request)}
+                  className="btn btn--secondary btn--compact flex-shrink-0"
+                >
+                  {request}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {pictures.length ? (
+            <ul aria-label={t('Attached pictures')} className="flex gap-2 px-1 pb-2">
+              {pictures.map(({ key, preview, id }, index) => (
+                <li key={key} className="relative">
+                  <img
+                    src={preview}
+                    alt={t('Example {value}', { value: index + 1 })}
+                    className={`h-16 w-16 rounded-xl object-cover ${id ? '' : 'agent-thinking'}`}
+                  />
+                  <button
+                    type="button"
+                    aria-label={t('Remove example {value}', { value: index + 1 })}
+                    onClick={() => drop(key)}
+                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*,.heic,.heif,.avif"
+            multiple
+            hidden
+            data-testid="agent-files"
+            onChange={(event) => {
+              add(event.target.files ?? [])
+              event.target.value = ''
+            }}
+          />
+          <div
+            className={`mb-3 flex items-end gap-1 rounded-3xl border bg-[var(--surface,#FFFFFF)] p-1 ${
+              dragging ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border-strong,#C8BFAF)]'
+            } focus-within:border-[var(--focus,#A56A4A)]`}
+          >
+            <button
+              type="button"
+              aria-label={t('Attach an example picture')}
+              title={t('Attach an example picture')}
+              disabled={pictures.length >= MAX_PICTURES}
+              onClick={() => fileRef.current?.click()}
               className="icon-button"
-              onClick={() => setAgentSplit(!split)}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -275,239 +582,92 @@ export default function AgentPanel() {
                 strokeLinejoin="round"
                 aria-hidden="true"
               >
-                <rect x="3" y="5" width="18" height="14" rx="2.500" />
-                <path d="M12 5v14" />
+                <path d="m20 11.5-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.8" />
               </svg>
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={t('Close assistant')}
-            title={t('Close assistant')}
-            className="icon-button"
-            onClick={() => setAgentOpen(false)}
-          >
-            <CloseIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </header>
-        <div
-          ref={listRef}
-          onScroll={({ currentTarget: list }) => {
-            atEndRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40
-          }}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
-        >
-          <div className="agent-column space-y-5">
-            {turns && !turns.length && !unsent.length ? (
-              <Welcome
-                company={ai?.company ?? ''}
-                examples={suggested}
-                disabled={sending}
-                onPick={send}
-              />
-            ) : null}
-            {turns?.map((turn, index) => (
-              <Turn
-                key={turn.id}
-                turn={turn}
-                newest={index === turns.length - 1}
-                explains={guideAt >= 0 && index >= guideAt}
-                undoing={undo.isPending && undo.variables === turn.id}
-                onContinue={
-                  working || sending || goOn.isPending ? undefined : () => goOn.mutate(turn.id)
-                }
-                onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
-              />
-            ))}
-            {unsent.map((request) => (
-              <UnsentTurn
-                key={request.id}
-                request={request}
-                onRetry={working || sending ? undefined : () => ask(request)}
-                onEdit={() => editAgain(request)}
-              />
-            ))}
-          </div>
-        </div>
-        <form
-          className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            send(text)
-          }}
-        >
-          <div className="agent-column">
-            {failure ? (
-              <p role="alert" className="field-error px-1 pb-1">
-                {failure}
-              </p>
-            ) : null}
-            {label ? (
-              <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
-                {t('About: {label}', { label })}
-              </p>
-            ) : null}
-            {turns?.length && !working && !text && (context.photo_id || atDialog) ? (
-              <div
-                role="group"
-                aria-label={
-                  atDialog ? t('Questions about this dialog') : t('Questions about this photo')
-                }
-                className="agent-questions"
-              >
-                {suggested.map((request) => (
-                  <button
-                    key={request}
-                    type="button"
-                    disabled={sending}
-                    onClick={() => send(request)}
-                    className="btn btn--secondary btn--compact flex-shrink-0"
-                  >
-                    {request}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            {pictures.length ? (
-              <ul aria-label={t('Attached pictures')} className="flex gap-2 px-1 pb-2">
-                {pictures.map(({ key, preview, id }, index) => (
-                  <li key={key} className="relative">
-                    <img
-                      src={preview}
-                      alt={t('Example {value}', { value: index + 1 })}
-                      className={`h-16 w-16 rounded-xl object-cover ${id ? '' : 'agent-thinking'}`}
-                    />
-                    <button
-                      type="button"
-                      aria-label={t('Remove example {value}', { value: index + 1 })}
-                      onClick={() => drop(key)}
-                      className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*,.heic,.heif,.avif"
-              multiple
-              hidden
-              data-testid="agent-files"
-              onChange={(event) => {
-                add(event.target.files ?? [])
-                event.target.value = ''
+            <textarea
+              ref={inputRef}
+              aria-label={t('Your request')}
+              placeholder={
+                dragging ? t('Drop the example picture here') : t('Ask or hand over a task')
+              }
+              rows={1}
+              maxLength={4000}
+              value={text}
+              onChange={(event) => setDraft(event.target.value)}
+              onPaste={(event) => {
+                if (!event.clipboardData.files.length) return
+                event.preventDefault()
+                add(event.clipboardData.files)
               }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+                event.preventDefault()
+                send(text)
+              }}
+              className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-[var(--text-muted,#6B645B)]"
             />
-            <div
-              className={`mb-3 flex items-end gap-1 rounded-3xl border bg-[var(--surface,#FFFFFF)] p-1 ${
-                dragging ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border-strong,#C8BFAF)]'
-              } focus-within:border-[var(--focus,#A56A4A)]`}
-            >
+            {working ? (
               <button
                 type="button"
-                aria-label={t('Attach an example picture')}
-                title={t('Attach an example picture')}
-                disabled={pictures.length >= MAX_PICTURES}
-                onClick={() => fileRef.current?.click()}
-                className="icon-button"
+                aria-label={t('Stop')}
+                title={t('Stop')}
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
+                onClick={() => void stopTurn(working).catch(() => undefined)}
+              >
+                <span className="h-3.5 w-3.5 rounded-[3px] bg-[var(--surface,#FFFFFF)]" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                aria-label={t('Send')}
+                title={t('Send')}
+                disabled={!ready || sending || Boolean(workingIn)}
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
               >
                 <svg
                   viewBox="0 0 24 24"
                   className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="m20 11.5-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.8" />
+                  <path d="M12 19V5M6 11l6-6 6 6" />
                 </svg>
               </button>
-              <textarea
-                ref={inputRef}
-                aria-label={t('Your request')}
-                placeholder={
-                  dragging ? t('Drop the example picture here') : t('Ask or hand over a task')
-                }
-                rows={1}
-                maxLength={4000}
-                value={text}
-                onChange={(event) => setDraft(event.target.value)}
-                onPaste={(event) => {
-                  if (!event.clipboardData.files.length) return
-                  event.preventDefault()
-                  add(event.clipboardData.files)
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing)
-                    return
-                  event.preventDefault()
-                  send(text)
-                }}
-                className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-[var(--text-muted,#6B645B)]"
-              />
-              {working ? (
-                <button
-                  type="button"
-                  aria-label={t('Stop')}
-                  title={t('Stop')}
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
-                  onClick={() => void stopTurn(working).catch(() => undefined)}
-                >
-                  <span className="h-3.5 w-3.5 rounded-[3px] bg-[var(--surface,#FFFFFF)]" />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  aria-label={t('Send')}
-                  title={t('Send')}
-                  disabled={!ready || sending}
-                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M12 19V5M6 11l6-6 6 6" />
-                  </svg>
-                </button>
-              )}
-            </div>
+            )}
           </div>
-        </form>
-      </aside>
-      {asking
+        </div>
+      </form>
+      {starting
         ? createPortal(
             <ModalShell
               title={t('Start a new chat?')}
-              onClose={() => setAsking(false)}
-              onPrimary={() => {
-                setAsking(false)
-                forget.mutate()
-              }}
+              onClose={() => setStarting(false)}
+              closeDisabled={forget.isPending}
+              onPrimary={() => forget.mutate(undefined, { onSuccess: () => setStarting(false) })}
+              primaryLabel={t('Delete and start anew')}
+              primaryDisabled={forget.isPending}
               danger
-              primaryLabel={t('New chat')}
             >
               <p className="text-body">
                 {t(
-                  'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.'
+                  'This server keeps one chat only, so a new chat deletes this one. What the assistant changed in your photos stays, and can then no longer be undone from the chat.'
                 )}
               </p>
+              {forget.error ? (
+                <p role="alert" className="field-error">
+                  {forget.error.message}
+                </p>
+              ) : null}
             </ModalShell>,
             document.body
           )
         : null}
-    </>
+    </aside>
   )
 }
 
@@ -666,7 +826,11 @@ function Turn({
         <p className="text-[14px] leading-relaxed">{turn.outcome.map(fromServer).join(' ')}</p>
       ) : null}
       {/* Never by itself: hours later, nobody would watch what it changes. */}
-      {newest && !working && turn.undo !== 'done' && (turn.state !== 'done' || turn.left > 0) ? (
+      {newest &&
+      !working &&
+      !turn.old &&
+      turn.undo !== 'done' &&
+      (turn.state !== 'done' || turn.left > 0) ? (
         <button
           type="button"
           disabled={!onContinue}
@@ -848,6 +1012,10 @@ function Undo({
 }) {
   const [asking, setAsking] = useState(false)
   if (turn.undo === 'none') return null
+  if (turn.undo === 'expired') {
+    // What it changed is in the photos. Only the way back is gone.
+    return <p className={muted}>{t('This answer is too old to be undone.')}</p>
+  }
   if (turn.undo === 'done') {
     return (
       <p role="status" className={muted}>

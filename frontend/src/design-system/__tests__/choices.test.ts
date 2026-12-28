@@ -97,7 +97,7 @@ describe('one of several', () => {
   it('has its hidden inputs in an element that holds them', () => {
     let hidden = 0
     const wrong = Object.entries(SOURCES).flatMap(([path, text]) => {
-      const elements = tags(text, '[A-Za-z]')
+      const elements = tags(text, '[A-Za-z][\\w.]*')
       return elements
         .filter((tag, at) => {
           if (!tag.startsWith('<input') || !/\b(sr-only|opacity-0)\b/.test(tag)) return false

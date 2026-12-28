@@ -180,7 +180,6 @@ export function InspectorPanel({
   const [keyDataOpen, setKeyDataOpen] = useState(true)
   const [projectsOpen, setProjectsOpen] = useState(true)
   const [metadataOpen, setMetadataOpen] = useState(false)
-  const [liveQuickFixState, setLiveQuickFixState] = useState<QuickFixState | null>(null)
   const liveQuickFixDraftRef = useRef<QuickFixState | null>(null)
   const lastPreviewBusyRef = useRef(quickFixControls?.previewBusy ?? false)
   const pendingTargetRef = useRef<RightPanelTarget | null>(null)
@@ -236,8 +235,6 @@ export function InspectorPanel({
   useEffect(() => {
     if (!hasSelection) {
       liveQuickFixDraftRef.current = null
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset optimistic preview immediately when there is no selection.
-      setLiveQuickFixState(null)
     }
   }, [hasSelection])
 
@@ -246,15 +243,12 @@ export function InspectorPanel({
       onLiveQuickFixChange?.(state) // Notify parent
       if (state) {
         liveQuickFixDraftRef.current = state
-        setLiveQuickFixState(state)
         return
       }
       if (quickFixPreviewBusy) {
-        setLiveQuickFixState(liveQuickFixDraftRef.current)
         onLiveQuickFixChange?.(liveQuickFixDraftRef.current)
       } else {
         liveQuickFixDraftRef.current = null
-        setLiveQuickFixState(null)
         onLiveQuickFixChange?.(null)
       }
     },
@@ -264,8 +258,6 @@ export function InspectorPanel({
   useEffect(() => {
     if (lastPreviewBusyRef.current && !quickFixPreviewBusy) {
       liveQuickFixDraftRef.current = null
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear optimistic layer once server preview catches up.
-      setLiveQuickFixState(null)
     }
     lastPreviewBusyRef.current = quickFixPreviewBusy
   }, [quickFixPreviewBusy])

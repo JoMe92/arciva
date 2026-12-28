@@ -23,12 +23,15 @@ const isBlack = (red: number, green: number, blue: number) =>
 
 export function countTones({ data, width, height }: ImageData): PhotoTones {
   const [red, green, blue] = [0, 1, 2].map(() => new Uint32Array(256))
-  const step = Math.max(1, Math.floor((width * height) / COUNTED)) * 4
+  const step = Math.max(1, Math.ceil((width * height) / COUNTED)) * 4
   let highlights = 0
   let shadows = 0
   let count = 0
   for (let at = 0; at < data.length; at += step) {
-    const [r, g, b] = [data[at], data[at + 1], data[at + 2]]
+    // No array for each pixel: this runs for every picture while a slider moves.
+    const r = data[at]
+    const g = data[at + 1]
+    const b = data[at + 2]
     red[r]++
     green[g]++
     blue[b]++

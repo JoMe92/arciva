@@ -261,6 +261,7 @@ const texts: Texts = {
   'Only the photo': 'Nur das Foto',
   'Back to the trash': 'Zurück zum Papierkorb',
   'Change capture date': 'Aufnahmedatum ändern',
+  'Change capture date…': 'Aufnahmedatum ändern…',
   'Turn left (Shift + R)': 'Links drehen (Umschalt + R)',
   'Turn right (R)': 'Rechts drehen (R)',
   // features/hub/components/PlacePicker.tsx
@@ -435,6 +436,7 @@ const texts: Texts = {
     'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Collage, Fotobuch oder Film erstellen“. Oder beginne mit einer leeren Seite.',
   // pages/Devices.tsx
   'Connect a computer': 'Computer verbinden',
+  'Connect a computer…': 'Computer verbinden…',
   'Could not load the devices. {message}': 'Die Geräte konnten nicht geladen werden. {message}',
   'Loading the devices…': 'Geräte werden geladen…',
   'Computers that help': 'Computer, die helfen',
@@ -786,6 +788,7 @@ const texts: Texts = {
   'Note ¦ kind': 'Notiz',
   'Received picture': 'Empfangenes Bild',
   'Kind of photo': 'Art des Fotos',
+  'Kind of photo…': 'Art des Fotos…',
   'Kind ¦ photo': 'Art',
   'What does the photo show?': 'Was zeigt das Foto?',
   'What do the {n} photos show?': 'Was zeigen die {n} Fotos?',

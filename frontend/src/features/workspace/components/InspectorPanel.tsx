@@ -393,8 +393,8 @@ export function InspectorPanel({
                             className="btn btn--secondary btn--compact mt-3 w-full"
                           >
                             {selectionCount > 1
-                              ? t('Film data of {selectionCount} photos', { selectionCount })
-                              : t('Change film data')}
+                              ? t('Film data of {selectionCount} photos…', { selectionCount })
+                              : t('Change film data…')}
                           </button>
                         ) : null}
                         {about ? <div className="mt-3">{about}</div> : null}

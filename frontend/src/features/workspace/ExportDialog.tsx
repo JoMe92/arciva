@@ -343,7 +343,7 @@ function ExportContent({
         {onSocialImage ? (
           <List>
             <ListRow
-              title={t('Social media image')}
+              title={t('Social media image…')}
               detail={t('With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16')}
               onOpen={onSocialImage}
             />

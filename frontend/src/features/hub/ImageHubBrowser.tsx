@@ -1059,7 +1059,7 @@ export default function ImageHubBrowser({
     {
       key: 'date',
       more: true,
-      label: t('Change capture date'),
+      label: t('Change capture date…'),
       shortLabel: t('Date'),
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(list),
@@ -1067,7 +1067,7 @@ export default function ImageHubBrowser({
     {
       key: 'place',
       more: true,
-      label: t('Change place'),
+      label: t('Change place…'),
       shortLabel: t('Place'),
       icon: <MapIcon className="h-5 w-5" />,
       onSelect: () => askForPlace(list),
@@ -1075,7 +1075,7 @@ export default function ImageHubBrowser({
     {
       key: 'texts',
       more: true,
-      label: t('Title and keywords'),
+      label: t('Title and keywords…'),
       shortLabel: t('Keywords'),
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(list),
@@ -1085,7 +1085,7 @@ export default function ImageHubBrowser({
           {
             key: 'film-data',
             more: true,
-            label: t('Film data'),
+            label: t('Film data…'),
             shortLabel: t('Film'),
             icon: <FilmIcon className="h-5 w-5" />,
             onSelect: () => askForFilmData(list),
@@ -1131,7 +1131,7 @@ export default function ImageHubBrowser({
           {
             key: 'kind',
             more: true,
-            label: t('Kind of photo'),
+            label: t('Kind of photo…'),
             shortLabel: t('Kind', undefined, 'photo'),
             icon: <LayoutListIcon className="h-5 w-5" />,
             onSelect: () => {

@@ -64,8 +64,8 @@ Click the circle at the top right of a photo, which appears below the mouse, and
 - **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
 - **Use AI ratings**, if the [AI functions](suggestions.md#descriptions-and-suggested-ratings) are on
 - **New collage, book or film…**, see [Collages, books and films](exporting.md#collages-books-and-films)
-- **Change capture date** and **Change place**
-- **Title and keywords**
+- **Change capture date…** and **Change place…**
+- **Title and keywords…**
 - **Move to trash**
 
 **With the keyboard:** press `Tab` until a photo has a frame, and move with the arrow keys. `Enter` opens the photo, `Space` selects it, and `Shift` with an arrow key selects all on the way. `Ctrl`+`A` selects all photos, and `Esc` ends the selection. [Keyboard shortcuts](shortcuts.md#library) has the keys for the actions.
@@ -78,7 +78,7 @@ Turning a photo or changing its date or texts applies everywhere: in the library
 
 ## Correct the capture date
 
-Select photos and choose **Change capture date** (under **More**, in a project under **Actions**).
+Select photos and choose **Change capture date…** (under **More**, in a project under **Actions**).
 
 | Choice | Use it for |
 | --- | --- |
@@ -92,7 +92,7 @@ The date in the original file stays as it is. Exports carry the new date.
 
 ## Choose the place
 
-Many cameras do not save where a photo was taken. Select photos and choose **Change place** (in the library under **More**), or click the place in the **Info** of a photo.
+Many cameras do not save where a photo was taken. Select photos and choose **Change place…** (in the library under **More**), or click the place in the **Info** of a photo.
 
 | Choice | Use it for |
 | --- | --- |
@@ -107,7 +107,7 @@ The original file stays as it is, and one undo takes the change back for all pho
 
 ## Title, caption, keywords and copyright
 
-Open or select photos and choose **Title and keywords**. In the library, **Info** of an open photo has it as well.
+Open or select photos and choose **Title and keywords…**. In the library, **Info** of an open photo has it as well.
 
 - **One photo:** the fields show what the photo has, from its file or from you. Change what you like, or empty a field to remove the text.
 - **Several photos:** what you fill in is set for all of them. Empty fields stay as they are. Keywords can be added to those the photos have, or removed.

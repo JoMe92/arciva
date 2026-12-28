@@ -15,8 +15,11 @@ export type WheelLayout = {
   /** Across a small wheel, in px. */
   small: number
   large: {
-    /** Where the name, the numbers and the brightness are. */
-    controls: 'below' | 'beside'
+    /**
+     * Where the name, the numbers and the brightness are. `low` is beside the wheel too, with
+     * fewer lines.
+     */
+    controls: 'below' | 'beside' | 'low'
     wheel: number
     /** Of all of it, in px. */
     height: number
@@ -66,6 +69,13 @@ export function wheelLayout({ width, height, scale, touch }: WheelRoom): WheelLa
   // The title may leave: this block is scrolled to the top.
   const roomForLarge = known - 16
   const most = touch ? LARGEST.largeOnTouch : LARGEST.large
+  const line = (touch ? 44 : 36) * scale
+  const stacked = 52 * scale
+  // Its name, all wheels, the numbers and the brightness, one below the other.
+  const besideHeight = 20 * scale + line + stacked + brightness
+  // The name shares its line. Beside each other, the numbers would be too small for fingers.
+  const lowHeight = line + (touch ? stacked : 28 * scale) + brightness
+  const isLow = besideHeight > known - 8
   const controls = 2 * row + 16 * scale + brightness
   // Beside it, a finger needs room to scroll the tools.
   const below = Math.min(width - (touch ? 2 * 44 : 0), roomForLarge - controls + 16 * scale)
@@ -76,9 +86,11 @@ export function wheelLayout({ width, height, scale, touch }: WheelRoom): WheelLa
     form,
     small: limited(small, LARGEST.small),
     large: {
-      controls: isBelow ? 'below' : 'beside',
+      controls: isBelow ? 'below' : isLow ? 'low' : 'beside',
       wheel,
-      height: Math.ceil(isBelow ? wheel + controls - 16 * scale : Math.max(wheel, controls)),
+      height: Math.ceil(
+        isBelow ? wheel + controls - 16 * scale : Math.max(wheel, isLow ? lowHeight : besideHeight)
+      ),
     },
   }
 }

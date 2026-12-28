@@ -13,7 +13,7 @@ describe('the place of the wheels', () => {
   // The areas for tools as they are on these screens.
   it.each([
     ['390 × 844', { width: 358, height: 311, touch: true }, 'beside', 'beside'],
-    ['360 × 640', { width: 328, height: 193, touch: true }, 'row', 'beside'],
+    ['360 × 640', { width: 328, height: 193, touch: true }, 'row', 'low'],
     ['844 × 390', { width: 325, height: 224, touch: true }, 'row', 'beside'],
     ['1024 × 768', { height: 196 }, 'row', 'beside'],
     ['1440 × 900', { height: 328 }, 'below', 'below'],
@@ -31,6 +31,11 @@ describe('the place of the wheels', () => {
     expect(layout.small).toBeGreaterThanOrEqual(64)
     expect(layout.large.wheel).toBeGreaterThan(layout.small)
     expect(layout.large.height).toBeLessThanOrEqual(height)
+  })
+
+  it('has a lower form of the large wheel beside a layer', () => {
+    const { large } = wheelLayout(room({ height: 108 }))
+    expect(large).toMatchObject({ controls: 'low', wheel: 92, height: 106 })
   })
 
   it('has room for everything if the height is not known', () => {

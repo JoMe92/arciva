@@ -396,7 +396,7 @@ Color grading SHALL show the wheels for dark, middle, bright and all tones at th
 
 #### Scenario: Large wheel
 - **WHEN** a user presses the name of a wheel
-- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels", Escape or the back of the phone leads back, without leaving the edit
+- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels", Escape or, in the app, the back of the phone leads back, without leaving the edit
 
 #### Scenario: Reset one wheel
 - **WHEN** a user resets one wheel

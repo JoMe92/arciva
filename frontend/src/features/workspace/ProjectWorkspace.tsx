@@ -86,6 +86,7 @@ import {
   mirrorEdits,
   groupsToCopy,
   describeChange,
+  describeReset,
   withFraming,
   withoutLook,
   areQuickFixStatesEqual,
@@ -2647,7 +2648,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
-      description?: string,
+      description?: string | ((before: QuickFixState) => string),
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
@@ -2672,7 +2673,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!changed) return
 
       const step = {
-        description: description ?? describeChange(before, after),
+        description:
+          typeof description === 'function'
+            ? description(before)
+            : (description ?? describeChange(before, after)),
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
       }
@@ -2694,7 +2698,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const handleQuickFixGroupReset = useCallback(
     (group: QuickFixGroupKey) =>
-      applyQuickFixChange((prev) => withoutGroup(prev, group, photoRatio), t('Reset a tool')),
+      applyQuickFixChange(
+        (prev) => withoutGroup(prev, group, photoRatio),
+        (before) => describeReset(group, before)
+      ),
     [applyQuickFixChange, photoRatio]
   )
   /** How many photos the tools change. */
@@ -3881,7 +3888,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
-        showFilmstrip={showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))}
+        showFilmstrip={
+          showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))
+        }
         photoOnly={photoOnly}
         onPhotoOnlyChange={photoShown && !cropping ? setPhotoOnly : undefined}
         assetDimensions={currentAssetDimensions}

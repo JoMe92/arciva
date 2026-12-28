@@ -158,7 +158,6 @@ const texts: Texts = {
   'Could not be changed. {message}': 'Das konnte nicht geändert werden. {message}',
   '{value} removed from “{projectName}”. Still in the library.':
     '{value} aus „{projectName}“ entfernt. Weiterhin in der Mediathek.',
-  'Reset a tool': 'Werkzeug zurücksetzen',
   '{width} pixels': '{width} Pixel',
   'Not all photos are loaded yet. Please try again when the list is complete.':
     'Es sind noch nicht alle Fotos geladen. Bitte versuche es erneut, wenn die Liste vollständig ist.',

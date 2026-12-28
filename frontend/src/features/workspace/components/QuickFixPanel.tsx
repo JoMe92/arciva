@@ -12,6 +12,7 @@ import {
   QuickFixGroupKey,
   QuickFixState,
   createDefaultQuickFixState,
+  describeReset,
   focusLayer,
   hasMix,
   hasQuickFixAdjustments,
@@ -282,7 +283,8 @@ function QuickFixPanelComponent({
       }
     return {
       onReset: () => {
-        if (onLayer) change((prev) => withoutTool(prev, group))
+        if (onLayer)
+          change((prev) => withoutTool(prev, group), describeReset(group, displayedState))
         else onPhotoGroupReset(group)
       },
       // The photo itself does not change, only what is shown of it.

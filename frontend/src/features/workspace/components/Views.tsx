@@ -1311,6 +1311,18 @@ export function DetailView({
     return () => viewer.removeEventListener('wheel', handleWheel)
   }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomStep, zoomTo])
 
+  /** Fingers draw, zoom or swipe here, and never scroll the page. */
+  const takesTouch = compact || cropModeActive || working || zoomValue > 1 || enableSwipeNavigation
+  // For Chromium, a tap shortly after a stroke belongs to it, wherever it is: a button beside the
+  // photo would get no click. Not so if the page takes the stroke. React cannot do that.
+  useEffect(() => {
+    const viewer = viewerRef.current
+    if (!viewer || !takesTouch) return
+    const take = (event: TouchEvent) => event.preventDefault()
+    viewer.addEventListener('touchmove', take, { passive: false })
+    return () => viewer.removeEventListener('touchmove', take)
+  }, [cur?.id, takesTouch])
+
   // The server applies the camera profile, everything else happens here.
   const developedSrc = cur ? developedPreview(cur, quickFixState) : null
 
@@ -1587,10 +1599,7 @@ export function DetailView({
                   onContextMenu={(event) => onMenu?.(index, event)}
                   style={{
                     cursor: interactionCursor,
-                    touchAction:
-                      compact || cropModeActive || working || zoomValue > 1 || enableSwipeNavigation
-                        ? 'none'
-                        : 'auto',
+                    touchAction: takesTouch ? 'none' : 'auto',
                   }}
                   onDoubleClick={(event) => {
                     // A finger has a double tap of its own.

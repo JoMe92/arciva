@@ -105,3 +105,13 @@ it('ends the tool with its photo, also on a desktop', async () => {
   await settle()
   expect(await tool()).toHaveAttribute('aria-pressed', 'false')
 })
+
+it('takes a stroke from the browser, which would swallow the next tap', async () => {
+  await openSmallProject(PHOTOS, { phone: true })
+  await press('Edit')
+  await startTool()
+  const photo = document.querySelector('.object-contain')!
+  // It is false once the page has taken it.
+  expect(fireEvent.touchMove(photo)).toBe(false)
+  expect(fireEvent.touchMove(await button(ARROW))).toBe(true)
+})

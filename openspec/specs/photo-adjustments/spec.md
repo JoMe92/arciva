@@ -553,6 +553,10 @@ At the top of the part "Color" there SHALL always be a choice between color and 
 - **AND** the panel says how much of the colors the look takes, also from toning, and offers to remove it
 - **AND** a layer, which comes after the look, has no colors to change if the look takes all of them
 
+#### Scenario: Look that tints a black and white photo
+- **WHEN** a photo is black and white by its own choice and gets a look that tints, such as "Golden light"
+- **THEN** the look tints its grays, as a toned black and white photo, and the choice stays "Black & White"
+
 #### Scenario: Black and white negative
 - **WHEN** a scan was developed as a black and white negative
 - **THEN** the tools say that it has no colors to change, and offer to tone it

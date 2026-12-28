@@ -105,6 +105,21 @@ The assistant SHALL be able to develop only a part of a photo, on a layer the us
 - **WHEN** no sky is found in a photo
 - **THEN** the photo has no new layer, and the answer does not claim a change
 
+### Requirement: Templates for layers
+The assistant SHALL be able to list the templates for layers, those of Arciva and those of the user, never those of another account, and to add the layers of one to a photo as a single step that can be taken back. A template that needs a gradient, a circle or a found object SHALL only be applied with such a place, and one with a saved gradient or a range of brightness or color, or for the whole photo, SHALL be applied at once. Painting SHALL be left to the user: for a template with the brush, the assistant SHALL only prepare the layers, say that nothing has changed there yet, and say what to paint. The templates of Arciva SHALL be the same as in the interface.
+
+#### Scenario: Template with a gradient
+- **WHEN** a user asks to use "Darken the sky" on the open photo
+- **THEN** the photo has the layer with a gradient over the sky, and one step takes it back
+
+#### Scenario: Template that is painted
+- **WHEN** a user asks for softer skin with the template
+- **THEN** the photo has a layer that waits for the brush and looks as before, and the answer asks the user to paint over the skin
+
+#### Scenario: No area
+- **WHEN** a template needs an object and none is found
+- **THEN** the photo has no new layer, and the answer does not claim a change
+
 ### Requirement: Measured comparison
 The assistant SHALL be able to compare all edited photos of a project, or chosen ones, as finished pictures side by side, with measured brightness, contrast, lost shadows and highlights and the tint of the grays, and with the distance of each photo from the middle of them. It SHALL say if a photo has too little gray to judge the white balance. It SHALL NOT even out differences that belong to the scenes.
 

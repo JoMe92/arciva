@@ -78,6 +78,7 @@ describe('fromServer', () => {
       'Adjusting 6,128 photos (1,600 of 6,128)': 'Bearbeitet 6.128 Fotos (1.600 von 6.128)',
       'Adjusted 60 photos: exposure +0.3, contrast -1, split toning':
         '60 Fotos bearbeitet: Belichtung +0,3, Kontrast -1, Teiltonung',
+      'Prepared “Darken, Lighten” in 1 photo': '„Darken, Lighten“ in 1 Foto vorbereitet',
       'Marked 2 photos: 1 star, red label': '2 Fotos markiert: 1 Stern, Farbmarkierung Rot',
       'Searched for “sea (1 of 2)” in “Trip”: 3 photos, read 1 to 2':
         '„sea (1 of 2)“ in „Trip“ gesucht: 3 Fotos, gelesen 1 bis 2',

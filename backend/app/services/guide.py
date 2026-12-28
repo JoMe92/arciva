@@ -94,6 +94,17 @@ TOPICS: dict[str, Topic] = {
         "photo",
         ("Edit",),
     ),
+    "layers": Topic(
+        "Open a photo in a project, choose “Edit” and “Layers”. “New layer” asks for the "
+        "part that is meant: “Object”, “Background”, “Brush”, “Gradient”, “Circle”, "
+        "“Brightness”, “Color” or “Whole photo”. Then all sliders change only this layer. "
+        "Templates such as “Dodge & Burn”, “Darken the sky” or “Softer skin” are below: "
+        "one press makes the layer, and the photo says what to do. To paint, choose the "
+        "layer and “Brush”; “Add” and “Remove” change what it does. “Save as a "
+        "template…” in the menu of a layer keeps it for other photos.",
+        "photo",
+        ("Edit", "Layers"),
+    ),
     "crop": Topic(
         "Open a photo in a project, choose “Edit”, then “Crop photo” (on phones first "
         "the tool “Crop”). Drag the frame, choose an aspect ratio such as “1:1”, set the "

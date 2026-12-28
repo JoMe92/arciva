@@ -6,6 +6,7 @@ import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
 
 /** What the server answered, for the server that the app is connected with. */
@@ -35,11 +36,11 @@ object Offline {
 
     fun open(context: Context, origin: String?, onChange: (Boolean) -> Unit) {
         val app = context.applicationContext
-        if (origin == null) {
-            server = null
-            owner = null
-            return
-        }
+        // Also if the app has ended while its server was left.
+        if (origin == null) leaveServer(app)
+        val left = putAway(app, origin)
+        if (left.isNotEmpty()) Thread { left.forEach { it.deleteRecursively() } }.start()
+        if (origin == null) return
         // Reading the size of all pictures takes a moment, and nobody waits for it.
         val known = PhoneOwner(app, origin)
         owner = known
@@ -58,30 +59,79 @@ object Offline {
         Thread { known.account?.let(known::store)?.trim(PICTURES) }.start()
     }
 
-    fun forgetAll(context: Context) {
+    /** Who is known here, as a name for files. Another server has other accounts. */
+    fun known(context: Context): String? = keyOf(Server.saved(context), settings(context).getString(ACCOUNT, null))
+
+    private fun keyOf(origin: String?, account: String?) =
+        if (origin == null || account == null) null else hash("$origin $account")
+
+    /**
+     * What a logout could not delete, because the app has ended, and what belongs to another
+     * server or account. After a login that has ended, everything stays for its account. The
+     * folders get other names here, before anybody can log in. Changes that were not sent yet are
+     * not among them, but in the local library.
+     */
+    private fun putAway(context: Context, origin: String?): List<File> {
+        val settings = settings(context)
+        val kept = listOf(ACCOUNT, ENDED).mapNotNullTo(HashSet()) { keyOf(origin, settings.getString(it, null)) }
+        return SharedPhotos.folder(context).start(known(context), kept) +
+            folder(context).putAway { it.name in kept } + context.filesDir.putAway { true }
+    }
+
+    /** Somebody has logged out. */
+    fun leave(context: Context) {
+        val left = known(context) ?: keyOf(Server.saved(context), settings(context).getString(ENDED, null))
+        server?.clear()
+        SharedPhotos.folder(context).forgetAll(left)
+        PhoneData.forgetPage(context)
+    }
+
+    /** The server is not chosen any more. The next start does what is left of this. */
+    fun leaveServer(context: Context) {
         // Otherwise an answer that is still on its way would be kept afterwards.
         server?.clear()
         PhoneData.forgetPage(context)
         server = null
         owner = null
         settings(context).edit(commit = true) { clear() }
-        folder(context).deleteRecursively()
+        SharedPhotos.folder(context).start(null, emptySet()).forEach { it.deleteRecursively() }
+        folder(context).vanish()
     }
+
+    private const val ACCOUNT = "account"
+    private const val ENDED = "ended"
 
     private fun settings(context: Context) = context.getSharedPreferences("offline", Context.MODE_PRIVATE)
 
     private class PhoneOwner(private val context: Context, private val origin: String) : Owner {
         @Volatile
-        private var known = settings(context).getString("account", null)
+        private var known = settings(context).getString(ACCOUNT, null)
 
         override var account: String?
             get() = known
             set(value) {
                 if (known == value) return
                 known = value
-                settings(context).edit { putString("account", value) }
+                // At once, as the next start goes by it.
+                settings(context).edit(commit = true) {
+                    putString(ACCOUNT, value)
+                    if (value != null) remove(ENDED)
+                }
+                keyOf(origin, value)?.let(SharedPhotos.folder(context)::adopt)
             }
 
-        override fun store(account: String) = AnswerStore(File(folder(context), hash("$origin $account")))
+        override var ended: String?
+            get() = settings(context).getString(ENDED, null)
+            set(value) = settings(context).edit(commit = true) { putString(ENDED, value) }
+
+        override fun leave() {
+            known = null
+            settings(context).edit(commit = true) {
+                remove(ACCOUNT)
+                remove(ENDED)
+            }
+        }
+
+        override fun store(account: String) = AnswerStore(File(folder(context), keyOf(origin, account)!!))
     }
 }

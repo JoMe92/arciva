@@ -146,9 +146,9 @@ export function LinesBar({ tool, disabled }: { tool: LineTool; disabled: boolean
             onClick={tool.removeAll}
             className="btn btn--secondary min-w-0 px-4"
           >
-            {t('Remove lines')}
+            <span className="truncate">{t('Remove lines')}</span>
           </button>
-          <button type="button" onClick={tool.close} className="btn btn--primary px-4">
+          <button type="button" onClick={tool.close} className="btn btn--primary flex-shrink-0 px-4">
             {t('Done')}
           </button>
         </>

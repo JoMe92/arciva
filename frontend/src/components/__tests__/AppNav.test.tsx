@@ -113,10 +113,24 @@ it.each(['/color-profiles', '/color-profiles/film/1'])(
 it.each([
   ['/trash', 'Back to the library', '/library'],
   ['/creations', 'Back to the projects', '/'],
+  ['/this-phone', 'Back to the library', '/library'],
+  ['/devices', 'Back to the projects', '/'],
+  ['/switch', 'Back to the projects', '/'],
 ])('has a way back on a phone from %s', (path, name, to) => {
   mocks.compact = true
   show(path)
   expect(screen.getByRole('link', { name })).toHaveAttribute('href', to)
+})
+
+it.each([false, true])('names the place of the page for screen readers (phone: %s)', (compact) => {
+  mocks.compact = compact
+  show('/this-phone')
+  const main = screen.getByRole('navigation', { name: 'Main' })
+  expect(within(main).getByRole('link', { name: 'Library' })).toHaveAttribute(
+    'aria-current',
+    'true'
+  )
+  expect(within(main).getAllByRole('link', { current: true })).toHaveLength(1)
 })
 
 it('offers the pages below the projects in the menu of a phone', () => {

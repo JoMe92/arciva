@@ -52,3 +52,10 @@ export const pagesAround = (pathname: string) => {
 const SETTINGS_PAGES = ['/devices', '/switch']
 
 export const isSettingsPage = (pathname: string) => SETTINGS_PAGES.includes(pathname)
+
+/** Where the arrow of a phone leads: from every page that is no place itself. */
+export const wayBack = (pathname: string) => {
+  // The settings can be opened anywhere, so their pages lead to the start.
+  const around = pagesAround(isSettingsPage(pathname) ? '/' : pathname)
+  return around && around.place !== pathname ? { to: around.place, label: around.back } : undefined
+}

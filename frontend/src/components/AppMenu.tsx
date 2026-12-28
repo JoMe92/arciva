@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { FolderIcon, ShortcutIcon } from '../features/workspace/components/icons'
+import { FolderIcon, PreviewIcon, ShortcutIcon } from '../features/workspace/components/icons'
 import { useShortcuts } from '../shared/hooks/useShortcuts'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import PaletteIcon from '../shared/icons/PaletteIcon'
 import LinkIcon from '../shared/icons/LinkIcon'
+import NewTabIcon from '../shared/icons/NewTabIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import ContextMenu from './ContextMenu'
 import type { MenuItem } from './MenuEntries'
@@ -65,6 +66,7 @@ export default function AppMenu() {
         {
           key: 'open',
           label: t('Open'),
+          icon: <PreviewIcon className="h-5 w-5" />,
           onSelect: () => {
             const url = new URL(link)
             if (url.origin === window.location.origin) navigate(url.pathname + url.search)
@@ -74,6 +76,7 @@ export default function AppMenu() {
         {
           key: 'tab',
           label: t('Open in new tab'),
+          icon: <NewTabIcon className="h-5 w-5" />,
           onSelect: () => window.open(link, '_blank', 'noopener'),
         },
         // Only there with https or on the same computer.

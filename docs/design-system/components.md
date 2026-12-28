@@ -225,6 +225,7 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
 - The three dots always open a menu, never a dialog. Their button is `.icon-button`, which `OverflowMenu.tsx` brings. On a page it is called "More actions", at a row or a tile "Actions for {name}".
 - An entry that deletes or removes is the last one, and has `TrashIcon`.
+- In a menu, either every entry has an icon or none. "Open in new tab" has `NewTabIcon`.
 - No menus in menus. With more than about 12 entries, look for a better place. A project has three: **Share** in the header makes something out of the photos, **Actions** beside the number of selected photos changes them, and **⋮** has the project and the application. `shareItems` and `photoItems` have the entries of the first two, also for phones.
 
 `ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:

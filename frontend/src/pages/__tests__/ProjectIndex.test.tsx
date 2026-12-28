@@ -381,6 +381,9 @@ describe('ProjectIndex', () => {
     renderPage()
     fireEvent.contextMenu(await screen.findByTestId('project-card-open-p1'), { button: 2 })
     expect(screen.getByRole('menu', { name: 'Project' })).toHaveTextContent('Alps')
+    // Each has its icon, or one name would stand apart from the others (D189).
+    for (const entry of screen.getAllByRole('menuitem'))
+      expect(entry.querySelector('svg')).not.toBeNull()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete project…' }))
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })

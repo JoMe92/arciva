@@ -77,7 +77,7 @@ export type PhotoTool =
       first?: boolean
     }
   /** Draws the first part of a layer from a template, which applies nowhere until then. */
-  | { type: 'place'; shape: 'linear' | 'radial' }
+  | { type: 'place'; shape: 'linear' | 'radial'; feather?: number }
   /** Takes a color for a new point color, or for the one at `index`. */
   | { type: 'point'; index: number | null }
   /** Takes the value of a scan of film that becomes black or white. */
@@ -119,6 +119,9 @@ type Session = {
   /** The user has asked for it. Only then it covers what Dodge & Burn does. */
   askMask?: boolean
 }
+
+/** What an undo says it takes back. */
+const added = (name: string) => t('Add layer “{name}”', { name })
 
 /** Gives back the step of the history, for a notice with "Undo". */
 type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
@@ -217,11 +220,14 @@ export function useLocalEdits({
     [assetId, stored]
   )
   const layer = state?.layers.find(({ id }) => id === session.layerId) ?? null
-  const { brush, brushOf, setBrush, offerBrush } = useBrushes(layer?.preset)
   const tool =
     session.tool?.type === 'mask' && !(layer && partOfTool(layer.mask, session.tool))
       ? null
       : session.tool
+  const { brush, firstBrush, brushOf, setBrush, offerBrush } = useBrushes(
+    layer?.preset,
+    tool?.type === 'mask' && erase !== swapped
+  )
 
   // What takes a while continues with the state of that time.
   const latest = useRef({ state })
@@ -291,7 +297,7 @@ export function useLocalEdits({
           hideMask: false,
         })
       const created = newLayer(start, start === 'whole' ? [] : [createMaskPart(start)], state)
-      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), t('Add layer'))
+      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), added(created.name))
       update({
         layerId: created.id,
         tool: start === 'whole' ? null : { type: 'mask', part: 0 },
@@ -311,8 +317,8 @@ export function useLocalEdits({
       if (known) return paintTone(known)
       if (layers.length + template.layers.length > MAX_LAYERS) return
       const made = layersFrom(template, layers)
-      onChange((prev) => ({ ...prev, layers: [...prev.layers, ...made] }), t('Add layer'))
-      const { start, preset } = template.layers.at(-1)!
+      onChange((prev) => ({ ...prev, layers: [...prev.layers, ...made] }), added(template.name))
+      const { start, preset, feather } = template.layers.at(-1)!
       for (const { preset, brush } of template.layers) if (brush) offerBrush(preset, brush)
       const chosen = made.at(-1)!
       setErase(false)
@@ -321,7 +327,7 @@ export function useLocalEdits({
         start === 'object' || start === 'background'
           ? { type: 'object', op: 'add', background: start === 'background', first: true }
           : (start === 'linear' || start === 'radial') && part?.type === 'brush'
-            ? { type: 'place', shape: start }
+            ? { type: 'place', shape: start, feather }
             : part
               ? { type: 'mask', part: 0 }
               : null
@@ -357,7 +363,7 @@ export function useLocalEdits({
       onChange((prev) => {
         const at = prev.layers.findIndex(({ id }) => id === layer.id) + (wanted === DODGE ? 1 : 0)
         return { ...prev, layers: [...prev.layers.slice(0, at), made, ...prev.layers.slice(at)] }
-      }, t('Add layer'))
+      }, added(made.name))
       paintTone(made)
     }
 
@@ -522,6 +528,7 @@ export function useLocalEdits({
       saved: state,
       paints,
       brush,
+      firstBrush,
       brushOf,
       erase: erase !== swapped,
       setSwapped,
@@ -550,6 +557,10 @@ export function useLocalEdits({
       selectLayer: (layerId: string | null) => {
         // Again on the photo: the object that was looked for is not wanted any more.
         if (layerId === session.layerId && tool?.type !== 'object') return
+        // The other half of Dodge & Burn, which is painted with the same brush.
+        const next = state?.layers.find(({ id }) => id === layerId)
+        if (next && isTone(next) && isTone(layer) && chosenPart?.type === 'brush')
+          return paintTone(next)
         setErase(false)
         update({ layerId, tool: null, showMask: false, hideMask: false, askMask: false })
       },
@@ -927,6 +938,7 @@ export function useLocalEdits({
     erase,
     failure,
     faintShown,
+    firstBrush,
     forgetFailure,
     layer,
     offerBrush,

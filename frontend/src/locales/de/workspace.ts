@@ -146,6 +146,7 @@ const texts: Texts = {
   'Use adjustments of {name}': 'Bearbeitung aus {name} übernehmen',
   // features/workspace/components/LayerTemplates.tsx
   Templates: 'Vorlagen',
+  'From Arciva': 'Von Arciva',
   'Your templates': 'Deine Vorlagen',
   'Name of the template': 'Name der Vorlage',
   'Move forward': 'Nach vorn',
@@ -174,7 +175,8 @@ const texts: Texts = {
     'Das gefundene Objekt gehört zu diesem Foto und wird nicht gespeichert.',
   '“{name}” is under “New layer” now.': '„{name}“ ist jetzt unter „Neue Ebene“.',
   // features/workspace/layers/templates.ts
-  'Dodge & Burn': 'Abwedeln & Nachbelichten',
+  // With places to break long words, as a tile on a phone is narrower than they are.
+  'Dodge & Burn': 'Abwedeln & Nach\u00ADbelichten',
   'Lighten and darken with the brush': 'Mit dem Pinsel aufhellen und abdunkeln',
   'Paint softly. Every stroke adds a little.': 'Male sanft. Jeder Strich verstärkt ein wenig.',
   Lighten: 'Aufhellen',
@@ -193,7 +195,7 @@ const texts: Texts = {
   'Clearer eyes': 'Augen betonen',
   'With a small brush': 'Mit einem kleinen Pinsel',
   'Paint over the colored part of the eyes.': 'Male über den farbigen Teil der Augen.',
-  'Bring back highlights': 'Lichter zurückholen',
+  'Bring back highlights': 'Lichter zurück\u00ADholen',
   'Only where it is bright': 'Nur wo es hell ist',
   'Paint roughly over the bright places. The dark ones stay.':
     'Male grob über die hellen Stellen. Die dunklen bleiben.',
@@ -254,7 +256,7 @@ const texts: Texts = {
   '{n} changes': '{n} Änderungen',
   'Whole photo': 'Ganzes Foto',
   'No more than {MAX_LAYERS} layers': 'Höchstens {MAX_LAYERS} Ebenen',
-  'Add layer': 'Ebene hinzufügen',
+  'Add layer “{name}”': 'Ebene „{name}“ hinzufügen',
   'Color of the mask': 'Farbe der Maske',
   'Copy mask from': 'Maske kopieren von',
   'Copy mask from…': 'Maske kopieren von…',
@@ -538,6 +540,7 @@ const texts: Texts = {
   'Light ¦ brightness': 'Licht',
   'Copy edits (C)': 'Bearbeitung kopieren (C)',
   'Paste edits (V)': 'Bearbeitung einfügen (V)',
+  'Painted layers cannot be copied.': 'Gemalte Ebenen lassen sich nicht kopieren.',
   'There are no edits to copy.': 'Es gibt keine Bearbeitung zum Kopieren.',
   'Copy the edits of a photo first.': 'Kopiere zuerst die Bearbeitung eines Fotos.',
   'Edits copied.': 'Bearbeitung kopiert.',

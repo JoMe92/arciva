@@ -463,6 +463,10 @@
     transition: background-color var(--duration-fast);
   }
 
+  .action-row > span:last-child {
+    overflow-wrap: break-word;
+  }
+
   .action-row:hover {
     background-color: var(--surface-hover);
   }
@@ -523,6 +527,11 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background-color: var(--surface);
+  }
+
+  /* The menu beside it, or the field for its name. */
+  .action-list--tiles > li > :not(.action-row) {
+    align-self: center;
   }
 
   .action-list--tiles .action-row {

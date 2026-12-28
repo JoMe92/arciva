@@ -27,6 +27,7 @@ export function EditActions({
   onUndo,
   onRedo,
   onCopy,
+  painted = false,
   onPaste,
   versions,
   reset,
@@ -38,6 +39,8 @@ export function EditActions({
   onRedo?: () => void
   /** Undefined without edits. */
   onCopy?: () => void
+  /** The photo has layers that belong to its places. */
+  painted?: boolean
   /** Undefined while nothing was copied. */
   onPaste?: () => void
   /** The button for them, beside the one that resets. */
@@ -61,7 +64,11 @@ export function EditActions({
     },
     {
       label: t('Copy edits'),
-      title: onCopy ? t('Copy edits (C)') : t('There are no edits to copy.'),
+      title: onCopy
+        ? t('Copy edits (C)')
+        : painted
+          ? t('Painted layers cannot be copied.')
+          : t('There are no edits to copy.'),
       icon: <CopyIcon className="h-4 w-4" />,
       onSelect: onCopy,
     },

@@ -105,11 +105,13 @@ beforeEach(() => {
   onNotice.mockReset()
 })
 
-const newLayer = (name: RegExp) => {
+const newLayer = (name: RegExp, tab = 'Tools') => {
   fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  fireEvent.click(screen.getByRole('tab', { name: tab }))
   const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
   fireEvent.click(within(choice).getAllByRole('button', { name })[0])
 }
+const newTemplate = (name: RegExp) => newLayer(name, 'Templates')
 const photo = () => screen.getByTestId('photo-foundation')
 
 it('asks what to edit, and the tool for it is ready', () => {
@@ -401,7 +403,7 @@ it('has keys for the mask only while a layer is chosen', () => {
 
 it('begins Dodge & Burn with one press, and changes between both halves', () => {
   render(<Page layers={[layer('Sky')]} />)
-  newLayer(/^Dodge & Burn/)
+  newTemplate(/^Dodge & Burn/)
   expect(names()).toEqual(['Sky', 'Darken', 'Lighten'])
   expect(now.local).toMatchObject({ layer: { name: 'Lighten' }, tool: { type: 'mask', part: 0 } })
   expect(now.local.brush.opacity).toBe(0.15)
@@ -423,21 +425,44 @@ it('begins Dodge & Burn with one press, and changes between both halves', () => 
   expect(now.local.layer?.name).toBe('Lighten')
 
   // There is one pair, and a half that was deleted comes back.
-  newLayer(/^Dodge & Burn/)
+  newTemplate(/^Dodge & Burn/)
   expect(names()).toHaveLength(3)
   fromMenu('Darken', 'Delete layer')
   press('o')
   expect(names()).toEqual(['Sky', 'Darken', 'Lighten'])
   expect(now.state.layers[1].mask).toHaveLength(2)
 
+  // A press on the row of the other half goes on with the brush.
+  choose('Lighten')
+  expect(now.local).toMatchObject({ layer: { name: 'Lighten' }, tool: { type: 'mask', part: 0 } })
   // Another layer has its own brush.
   choose('Sky')
+  expect(now.local).toMatchObject({ tool: null, brush: { opacity: 1 } })
+})
+
+it('begins with the brush of the template, and takes away with a strength of its own', () => {
+  render(<Page layers={[]} />)
+  newTemplate(/^Dodge & Burn/)
+  const reset = () => screen.queryAllByRole('button', { name: /^Reset (Size|Strength|Soft edge)/ })
+  expect(reset()).toHaveLength(0)
+  act(() => now.local.setBrush({ ...now.local.brush, opacity: 0.4 }))
+  expect(reset()).toHaveLength(1)
+  fireEvent.click(reset()[0])
+  expect(now.local.brush.opacity).toBe(0.15)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   expect(now.local.brush.opacity).toBe(1)
+  expect(reset()).toHaveLength(0)
+  act(() => now.local.setBrush({ ...now.local.brush, opacity: 0.7 }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(now.local.brush.opacity).toBe(0.15)
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  expect(now.local.brush.opacity).toBe(0.7)
 })
 
 it('waits with a template until its place is drawn', () => {
   render(<Page layers={[]} />)
-  newLayer(/^Darken the sky/)
+  newTemplate(/^Darken the sky/)
   expect(now.local.tool).toEqual({ type: 'place', shape: 'linear' })
   expect(now.state.layers).toMatchObject([
     { name: 'Darken the sky', preset: 'sky', mask: [{ type: 'brush', strokes: [] }] },
@@ -483,11 +508,34 @@ it('uses, renames, sorts and deletes own templates where a layer begins', async 
   api.fetchLayerPresets.mockResolvedValue([preset('1', 'Lamp'), preset('2', 'Window')])
   render(<Page layers={[]} />)
   fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Templates' }))
   const own = await screen.findByRole('list', { name: 'Your templates' })
   const menu = (name: string, entry: string) => {
     fireEvent.click(within(own).getByRole('button', { name: `Actions for ${name}` }))
     fireEvent.click(screen.getByRole('menuitem', { name: entry }))
   }
+  // They come before those of Arciva.
+  const lists = within(screen.getByRole('tabpanel')).getAllByRole('list')
+  expect(lists.map((list) => list.getAttribute('aria-label'))).toEqual([
+    'Your templates',
+    'From Arciva',
+  ])
+
+  // A name that is taken: the field stays, and says so until something is typed.
+  api.updateLayerPreset.mockRejectedValueOnce(new Error('There is a template with this name.'))
+  menu('Lamp', 'Rename')
+  const refused = screen.getByRole('textbox', { name: 'Name of the template' })
+  fireEvent.change(refused, { target: { value: 'window' } })
+  press('Enter', refused)
+  expect(await screen.findByRole('alert')).toHaveTextContent('There is a template with this name.')
+  expect(refused).toHaveValue('window')
+  expect(refused).toHaveAccessibleDescription('There is a template with this name.')
+  fireEvent.blur(refused)
+  expect(api.updateLayerPreset).toHaveBeenCalledTimes(1)
+  fireEvent.change(refused, { target: { value: 'windows' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+  press('Escape', refused)
+
   menu('Lamp', 'Rename')
   const field = screen.getByRole('textbox', { name: 'Name of the template' })
   fireEvent.change(field, { target: { value: 'Lantern' } })

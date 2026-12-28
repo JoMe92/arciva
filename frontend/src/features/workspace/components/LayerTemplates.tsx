@@ -57,7 +57,7 @@ function TemplatePicture({ template, looks }: { template: LayerTemplate; looks: 
   )
 }
 
-/** Ready layers below the question what to edit: those of Arciva, and those of the user. */
+/** Ready layers to begin with: those of the user first, then those of Arciva. */
 export function LayerTemplates({
   free,
   onChoose,
@@ -77,8 +77,13 @@ export function LayerTemplates({
   } = useQuery({ queryKey: TEMPLATES_KEY, queryFn: fetchLayerPresets })
   const onSettled = () => queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY })
   const change = useMutation({
-    mutationFn: ({ id, ...changes }: { id: string; name?: string; position?: number }) =>
-      updateLayerPreset(id, changes),
+    mutationFn: ({ id, position }: { id: string; position: number }) =>
+      updateLayerPreset(id, { position }),
+    onSettled,
+  })
+  // Its field says itself what went wrong.
+  const rename = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) => updateLayerPreset(id, { name }),
     onSettled,
   })
   const remove = useMutation({
@@ -120,19 +125,8 @@ export function LayerTemplates({
 
   return (
     <>
-      <section className="mt-4 space-y-2">
-        <h3 className="field-label">{t('Templates')}</h3>
-        <ActionList
-          tiles
-          label={t('Templates')}
-          actions={LAYER_TEMPLATES.map((template) =>
-            actionOf(template, BUILT_IN_LOOKS.get(template)!)
-          )}
-          onSelect={choose}
-        />
-      </section>
       {own.length ? (
-        <section className="mt-4 space-y-2">
+        <section className="mb-4 space-y-2">
           <h3 className="field-label">{t('Your templates')}</h3>
           <ActionList
             tiles
@@ -144,16 +138,17 @@ export function LayerTemplates({
                   <NameField
                     name={template.name}
                     label={t('Name of the template')}
-                    onDone={(name) => {
+                    onDone={async (name) => {
+                      if (name && name !== template.name)
+                        await rename.mutateAsync({ id: template.key, name })
                       setRenaming(null)
-                      if (name && name !== template.name) change.mutate({ id: template.key, name })
                     }}
                   />
                 ) : undefined,
               beside: (
                 <OverflowMenu
                   label={t('Actions for {name}', { name: template.name })}
-                  disabled={change.isPending || remove.isPending}
+                  disabled={change.isPending || rename.isPending || remove.isPending}
                   trigger={{
                     content: <MoreIcon className="h-4 w-4" aria-hidden="true" />,
                     className: 'icon-button border-transparent bg-transparent',
@@ -202,7 +197,7 @@ export function LayerTemplates({
           busy={remove.isPending}
           onDelete={() => remove.mutate(asked.key)}
           onKeep={() => setDeleting(null)}
-          className="mt-2"
+          className="mb-4"
         >
           {t('“{name}” will be deleted for good. Layers that were made from it stay.', {
             name: asked.name,
@@ -213,10 +208,21 @@ export function LayerTemplates({
         <LoadFailed onRetry={refetch}>{t('Your templates could not be loaded.')}</LoadFailed>
       ) : null}
       {failure ? (
-        <p role="alert" className="message message--danger mt-2">
+        <p role="alert" className="message message--danger mb-4">
           {failure.message}
         </p>
       ) : null}
+      <section className="space-y-2">
+        {own.length ? <h3 className="field-label">{t('From Arciva')}</h3> : null}
+        <ActionList
+          tiles
+          label={t('From Arciva')}
+          actions={LAYER_TEMPLATES.map((template) =>
+            actionOf(template, BUILT_IN_LOOKS.get(template)!)
+          )}
+          onSelect={choose}
+        />
+      </section>
       {own.length || !saved ? null : (
         <p className="mt-3 text-caption text-text-muted">
           {t('You can save a layer as your own template in its menu ⋮.')}

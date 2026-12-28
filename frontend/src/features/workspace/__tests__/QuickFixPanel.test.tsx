@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createCropDraft } from '../cropUtils'
-import { createDefaultQuickFixState } from '../quickFixState'
+import { createMaskPart } from '../layers/layerState'
+import { createDefaultQuickFixState, createLayerLook } from '../quickFixState'
 
 /** Enough of the layers for a panel in which none is chosen. */
 const LOCAL = {
@@ -327,6 +328,23 @@ describe('QuickFixPanel', () => {
       'Copy the edits of a photo first.'
     )
     expect(all.getByRole('button', { name: 'Reset all' })).toBeEnabled()
+  })
+
+  it('says why there is nothing to copy', () => {
+    const copy = () => screen.getByRole('button', { name: 'Copy edits' })
+    const { unmount } = renderPanel(false)
+    expect(copy()).toHaveAttribute('title', 'There are no edits to copy.')
+    unmount()
+    const painted = createDefaultQuickFixState()
+    painted.layers = [
+      {
+        ...{ id: 'a', name: 'Sky', enabled: true, opacity: 1 },
+        ...{ mask: [createMaskPart('brush')], look: createLayerLook() },
+      },
+    ]
+    renderPanel(false, undefined, { quickFixState: painted })
+    expect(copy()).toBeDisabled()
+    expect(copy()).toHaveAttribute('title', 'Painted layers cannot be copied.')
   })
 
   it.each([true, false])('says how many photos a change applies to (compact: %s)', (compact) => {

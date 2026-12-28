@@ -125,6 +125,23 @@ async def test_a_name_is_there_once(client):
 
 
 @pytest.mark.asyncio
+async def test_a_name_counts_in_any_case(client, second_account):  # noqa: F811
+    glow = await _add(client, name="Glow")
+    other = await _add(client, name="Straße")
+    for name in ("glow", "GLOW"):
+        refused = await client.post(PRESETS, json={**SKY, "name": name})
+        assert refused.status_code == 409, refused.text
+        refused = await client.patch(f"{PRESETS}/{other['id']}", json={"name": name})
+        assert refused.status_code == 409, refused.text
+    # It can still be written in another way itself.
+    renamed = await client.patch(f"{PRESETS}/{glow['id']}", json={"name": "glow"})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "glow"
+    # Those of another account do not count.
+    with second_account():
+        await _add(client, name="GLOW")
+
+
+@pytest.mark.asyncio
 async def test_there_is_a_limit(client, monkeypatch):
     monkeypatch.setattr(layer_presets, "MAX_PRESETS", 1)
     await _add(client, name="a")

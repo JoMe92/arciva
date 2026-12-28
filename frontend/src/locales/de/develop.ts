@@ -186,7 +186,14 @@ const texts: Texts = {
   'Adjustments of “{name}” applied.': 'Bearbeitung aus „{name}“ übernommen.',
   'The adjustments of “{name}” could not be loaded.':
     'Die Bearbeitung aus „{name}“ konnte nicht geladen werden.',
-  'Apply look': 'Look anwenden',
+  'Look “{name}”': 'Look „{name}“',
+  'Strength of “{name}”': 'Stärke von „{name}“',
+  'Strength of the table': 'Stärke der Tabelle',
+  'Remove look': 'Look entfernen',
+  '“{name}” also set the camera profile in “Develop”.':
+    '„{name}“ hat auch das Kameraprofil in „Entwickeln“ gesetzt.',
+  '“{name}” only has a camera profile, which changes nothing but RAW photos.':
+    '„{name}“ hat nur ein Kameraprofil. Das ändert nur RAW-Fotos.',
   'Apply version': 'Version anwenden',
   'The photos could not be changed.': 'Die Fotos konnten nicht geändert werden.',
   'The photos could not be changed. {reason}': 'Die Fotos konnten nicht geändert werden. {reason}',
@@ -242,6 +249,18 @@ const texts: Texts = {
   Warm: 'Warm',
   Faded: 'Verblasst',
   Mono: 'Mono',
+  Cool: 'Kühl',
+  'Golden light': 'Goldenes Licht',
+  Pastel: 'Pastell',
+  'Strong ¦ look': 'Hart',
+  'Soft ¦ look': 'Weich',
+  'Dark sky': 'Dunkler Himmel',
+  'Portrait film': 'Porträtfilm',
+  'Slide film ¦ look': 'Diafilm',
+  'Instant picture': 'Sofortbild',
+  // features/workspace/lookSteps.ts
+  'Levels and curves': 'Tonwerte und Kurven',
+  'Sharpness and clarity': 'Schärfe und Klarheit',
   // features/workspace/cropUtils.ts
   Free: 'Frei',
   Own: 'Eigenes',

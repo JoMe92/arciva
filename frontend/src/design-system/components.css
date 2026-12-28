@@ -321,6 +321,26 @@
     color: var(--danger);
   }
 
+  /* See PanelBar.tsx. The room below belongs to the button of the slider. */
+  /* Three in a row, and two if large text would leave no room for the names. */
+  .tile-choice {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(4.25rem, (100% - 1rem) / 3 - 1px), 1fr));
+    gap: 0.5rem;
+  }
+
+  .panel-bar {
+    margin-inline: -0.25rem;
+    padding: 0.25rem 0.25rem 0.625rem;
+    background-color: var(--surface);
+  }
+
+  .panel-bar--fixed {
+    position: sticky;
+    z-index: 10;
+    bottom: 0;
+  }
+
   .chip {
     display: inline-flex;
     min-height: var(--spacing-control-compact);
@@ -463,6 +483,10 @@
     transition: background-color var(--duration-fast);
   }
 
+  .action-row > span:last-child {
+    overflow-wrap: break-word;
+  }
+
   .action-row:hover {
     background-color: var(--surface-hover);
   }
@@ -523,6 +547,11 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
     background-color: var(--surface);
+  }
+
+  /* The menu beside it, or the field for its name. */
+  .action-list--tiles > li > :not(.action-row) {
+    align-self: center;
   }
 
   .action-list--tiles .action-row {

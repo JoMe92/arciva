@@ -16,6 +16,7 @@ import copy
 import hashlib
 import json
 import logging
+import secrets
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -35,6 +36,7 @@ from .. import models, schemas
 from ..db import belongs_to
 from ..storage import PosixStorage
 from . import edit_images, look_match, quick_fixes, suggestions
+from .looks import STEP_VALUES, full
 from .metadata_states import new_state
 
 logger = logging.getLogger(__name__)
@@ -68,7 +70,7 @@ BASIS = (*FRAMING, *PROFILES, "layers")
 WHOLE = ("crop", "pointColors", "calibration", "neutral", "lut", *PROFILES)
 
 #: Photos that are saved together. Few enough that nobody notices the lock.
-BATCH = {"values": 40, "style": 40, "correct": 24, "match": 1}
+BATCH = {"values": 40, "style": 40, "look": 40, "correct": 24, "match": 1}
 #: The rest of the time belongs to the requests of the page.
 PAUSE_SHARE = 0.25
 MAX_PAUSE = 0.5
@@ -247,9 +249,102 @@ def _with_style(style: Adjustments, adjustments: Adjustments) -> Adjustments:
     layers += filter(schemas.is_drawn, adjustments.get("layers", []))
     if layers:
         copied["layers"] = layers[-schemas.MAX_LAYERS :]
+    before = _profile_below(adjustments)
     if not any(name in copied for name in PROFILES):
-        copied |= {k: v for k, v in adjustments.items() if k in PROFILES}
+        copied |= before
+    if (copied.get("look") or {}).get("profiles"):
+        copied["look"]["profiles"]["before"] = before
     return {**copied, **framing}
+
+
+#: Marks layers that came with a look, as `lookSteps.ts` does.
+LAYER_OF_LOOK = "look"
+
+
+def _profile(values: Adjustments) -> Adjustments:
+    return {k: v for k, v in values.items() if k in PROFILES and v}
+
+
+def _profile_below(adjustments: Adjustments) -> Adjustments:
+    """The camera profile without the look: the one before it, unless somebody chose
+    another one since. The same as `profileBelow` in `edits/looks.ts`."""
+    now = _profile(adjustments)
+    profiles = (adjustments.get("look") or {}).get("profiles")
+    if not profiles or _profile(profiles.get("set") or {}) != now:
+        return now
+    return _profile(profiles.get("before") or {})
+
+
+def _without_values_of(
+    look: Adjustments, adjustments: Adjustments
+) -> Adjustments | None:
+    """A photo that has all values of the look in its sliders would get them twice. Then
+    this is the photo without them, as in `lookSteps.ts`. Otherwise it is None."""
+    wanted, own = full(look), full(adjustments)
+    if any(own.get(name) != value for name, value in wanted.items()):
+        return None
+    if any(
+        look.get(name) != adjustments.get(name) for name in PROFILES if name in look
+    ):
+        return None
+
+    def content(layer: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in layer.items() if k not in ("id", "preset")}
+
+    layers = [
+        layer
+        for layer in adjustments.get("layers") or []
+        if layer.get("preset") != LAYER_OF_LOOK
+    ]
+    for layer in look.get("layers") or []:
+        if schemas.is_drawn(layer):
+            continue
+        same = next((x for x in layers if content(x) == content(layer)), None)
+        if same is None:
+            return None
+        layers.remove(same)
+    rest = {k: v for k, v in adjustments.items() if k not in wanted}
+    return {**rest, "layers": layers}
+
+
+def _with_look(look: dict[str, Any], adjustments: Adjustments) -> Adjustments:
+    """Puts a saved look over the photo, as the interface does in `lookSteps.ts`."""
+    values = look["adjustments"]
+    before = _profile_below(adjustments)
+    step = {k: v for k, v in values.items() if k in STEP_VALUES}
+    # Of a look over another one, only a part came from the sliders of a photo.
+    own_values = look.get("own")
+    rest = _without_values_of(values if own_values is None else own_values, adjustments)
+    if step.get("grain"):
+        in_look = (adjustments.get("look") or {}).get("adjustments") or {}
+        own = (adjustments.get("grain") if rest else None) or in_look.get("grain")
+        # A photo keeps its pattern, also the one without a number.
+        seed = own.get("seed") if own else secrets.randbits(32)
+        if seed is not None:
+            step["grain"]["seed"] = seed
+    if rest is not None:
+        adjustments = rest
+    layers = [
+        {**layer, "id": uuid4().hex[:12], "preset": LAYER_OF_LOOK}
+        for layer in values.get("layers", [])
+        if not schemas.is_drawn(layer)
+    ]
+    layers += [
+        layer
+        for layer in adjustments.pop("layers", None) or []
+        if layer.get("preset") != LAYER_OF_LOOK
+    ]
+    if layers:
+        adjustments["layers"] = layers[-schemas.MAX_LAYERS :]
+    name = {"id": look["id"], "name": look["name"]}
+    step = {**name, "strength": 1.0, "adjustments": step}
+    # It develops the photo and cannot be mixed in.
+    profile = _profile(values) or before
+    if profile != before:
+        step["profiles"] = {"set": profile, "before": before}
+    for key in PROFILES:
+        adjustments.pop(key, None)
+    return {**adjustments, **profile, "look": step}
 
 
 def _corrected(
@@ -307,6 +402,8 @@ def _edited(
             # Without its film, a negative would be all that is left.
             return {k: v for k, v in adjustments.items() if k == "film"}
         return _with_style(copy.deepcopy(action["style"]), adjustments)
+    if kind == "look":
+        return _with_look(copy.deepcopy(action["look"]), adjustments)
     if found is None:
         return None
     if kind == "correct":

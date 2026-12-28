@@ -417,6 +417,54 @@ const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
   }
 }
 
+/** The small picture of a photo with its edits, or null as long as there is none. */
+function useEditedThumb(
+  photo: Photo,
+  state: QuickFixState | null | undefined,
+  /** The file without edits. */
+  file: string | null,
+  mayRender: boolean
+) {
+  const isVideo = photo.type === 'VIDEO'
+  const adjustments = useMemo(
+    () => (state && !isVideo ? renderedPayload(state) : null),
+    [isVideo, state]
+  )
+  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
+  return useThumbRender(
+    photo.id,
+    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : file,
+    adjustments ?? (development ? NO_ADJUSTMENTS : null),
+    mayRender
+  )
+}
+
+/** A photo in the filmstrip with its edits. It takes the picture of the grid if there is one. */
+function StripImage({ photo, state }: { photo: Photo; state?: QuickFixState | null }) {
+  const file = cachedThumb(photo)
+  const image = useEditedThumb(photo, state, file ?? null, true)
+  const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
+  return (
+    <>
+      <Thumb
+        photo={photo}
+        ownFilm={isFilm}
+        src={file}
+        alt={photo.name}
+        covered={Boolean(image)}
+        className={`h-full w-full object-cover ${image || isFilm ? 'invisible' : ''}`}
+      />
+      {image ? (
+        <RenderedImage
+          image={image}
+          alt={photo.name}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
+    </>
+  )
+}
+
 /** A photo in the grid with its edits. The file without them stays until they are drawn. */
 function GridImage({
   photo,
@@ -432,20 +480,8 @@ function GridImage({
   fit: 'object-cover' | 'object-contain'
 }) {
   const [, setLoadedSrc] = useState<string | null>(null)
-  const isVideo = photo.type === 'VIDEO'
-  const adjustments = useMemo(
-    () => (state && !isVideo ? renderedPayload(state) : null),
-    [isVideo, state]
-  )
-  const isFilm = Boolean(state?.film) && !isVideo
-  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
-  const loaded = loadedGridImage(photo)
-  const image = useThumbRender(
-    photo.id,
-    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
-    adjustments ?? (development ? NO_ADJUSTMENTS : null),
-    useMayDrawEdits()
-  )
+  const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
+  const image = useEditedThumb(photo, state, loadedGridImage(photo), useMayDrawEdits())
   return (
     <>
       {/* The browser chooses the sharper file only where the tile needs it. */}
@@ -552,6 +588,7 @@ type Point = { x: number; y: number }
 /** A photo of the strip. Going through the photos changes only two of them. */
 const StripPhoto = memo(function StripPhoto({
   photo: p,
+  edits,
   index,
   size,
   open,
@@ -561,6 +598,7 @@ const StripPhoto = memo(function StripPhoto({
   onMenu,
 }: {
   photo: Photo
+  edits?: QuickFixState | null
   index: number
   size: number
   /** It is shown large. */
@@ -595,12 +633,7 @@ const StripPhoto = memo(function StripPhoto({
           .join(', ')}
       >
         <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-          <Thumb
-            photo={p}
-            src={cachedThumb(p)}
-            alt={p.name}
-            className="h-full w-full object-cover"
-          />
+          <StripImage photo={p} state={edits} />
         </div>
         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
         {selected ? (
@@ -640,7 +673,7 @@ const StripPhoto = memo(function StripPhoto({
   )
 })
 
-/** All photos below the open one. Nothing in it depends on the edits, so a slider does not draw it. */
+/** All photos below the open one. A slider that moves does not draw it. */
 const FilmStrip = memo(function FilmStrip({
   items,
   index,
@@ -650,6 +683,8 @@ const FilmStrip = memo(function FilmStrip({
   onMenu,
   paginatorRef,
   compact,
+  savedStateOf,
+  resting,
 }: {
   items: Photo[]
   index: number
@@ -659,6 +694,13 @@ const FilmStrip = memo(function FilmStrip({
   onMenu: (idx: number, event: React.MouseEvent) => void
   paginatorRef?: React.Ref<HTMLDivElement>
   compact: boolean
+  /**
+   * The edits that it shows. It follows when a slider is released: while one moves, the open photo
+   * has the renderer for itself.
+   */
+  savedStateOf?: (photoId: string) => QuickFixState | null
+  /** While somebody crops, it only keeps its room, so that the photo does not move. */
+  resting: boolean
 }) {
   const canPrev = index > 0
   const canNext = index < items.length - 1
@@ -747,7 +789,10 @@ const FilmStrip = memo(function FilmStrip({
   })
 
   return (
-    <div className="group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+    <div
+      inert={resting}
+      className={`group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${resting ? 'opacity-40' : ''}`}
+    >
       {items.length > 0 ? (
         <div
           ref={paginatorRef}
@@ -802,6 +847,7 @@ const FilmStrip = memo(function FilmStrip({
                 <StripPhoto
                   key={p.id}
                   photo={p}
+                  edits={savedStateOf?.(p.id)}
                   index={i}
                   size={THUMB}
                   open={i === index}
@@ -842,6 +888,7 @@ export function DetailView({
   local,
   photoRatio,
   quickFixState,
+  savedStateOf,
   adjusting = false,
   editing = false,
   compact = false,
@@ -875,6 +922,11 @@ export function DetailView({
   /** Width by height of the photo without its crop. */
   photoRatio?: number | null
   quickFixState?: QuickFixState | null
+  /**
+   * The edits that the filmstrip shows. It follows when a slider is released: while one moves,
+   * the open photo has the renderer for itself.
+   */
+  savedStateOf?: (photoId: string) => QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
   /** The sliders are on the screen. */
@@ -1433,7 +1485,7 @@ export function DetailView({
         ) : cur ? (
           <>
             <div
-              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--photo-ground)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
+              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--photo-ground)]'} ${compact || photoOnly ? (cropModeActive ? 'p-6' : '') : 'p-4'}`}
             >
               <div
                 ref={viewerRef}
@@ -1663,6 +1715,8 @@ export function DetailView({
           onMenu={openMenu}
           paginatorRef={paginatorRef}
           compact={compact}
+          savedStateOf={savedStateOf}
+          resting={cropModeActive}
         />
       ) : null}
     </div>

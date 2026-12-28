@@ -208,7 +208,7 @@ export function SliderControl({
   return (
     <div className={inline ? 'slider-line' : undefined}>
       <div className={inline ? 'contents' : 'flex h-8 items-center justify-between text-xs'}>
-        <span className="min-w-0 truncate font-medium text-text" title={inline ? label : undefined}>
+        <span className="min-w-0 truncate font-medium text-text" title={label}>
           {label}
         </span>
         <span className="flex h-full flex-shrink-0 items-center justify-end">

@@ -296,7 +296,7 @@ function Stack({
           >
             <label
               title={entry.enabled ? t('Hide') : t('Show')}
-              className="grid h-full w-9 flex-shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus pointer-coarse:w-11"
+              className="relative grid h-full w-9 flex-shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus pointer-coarse:w-11"
             >
               <input
                 type="checkbox"

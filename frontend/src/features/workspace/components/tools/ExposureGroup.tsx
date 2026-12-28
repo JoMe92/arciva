@@ -34,7 +34,7 @@ export function ExposureGroup() {
             onChange={(brightness) => set({ brightness })}
             {...common}
           />
-          <p className="field-hint">
+          <p className="field-hint mt-3">
             {t(
               'Exposure changes all tones, as more light would. Midtones leaves black and white as they are.'
             )}

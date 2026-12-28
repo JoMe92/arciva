@@ -10,10 +10,16 @@ export type Look = {
   category: string
   /** Same format as the adjustments of a photo, without crop, geometry and another look. */
   adjustments: Record<string, unknown>
+  /** What of it was in the sliders of its photo, if that had a look as well. */
+  own?: Record<string, unknown> | null
 }
 
-/** Without a category, a look that is replaced keeps its own. */
-export type NewLook = Pick<Look, 'name' | 'adjustments'> & Partial<Pick<Look, 'category'>>
+export type NewLook = Pick<Look, 'name' | 'adjustments'> & {
+  /** Without it, a look that is replaced keeps its own. */
+  category?: string
+  /** The look that the photo has over these adjustments. The server makes a single one of both. */
+  over?: { id: string; name: string; strength: number; adjustments: Record<string, unknown> }
+}
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const res = await send(withBase(`/v1/looks${path}`)!, { credentials: 'include', ...init })

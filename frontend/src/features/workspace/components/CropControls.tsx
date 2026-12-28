@@ -74,10 +74,10 @@ function CropActions({
 }) {
   return (
     <div className={`flex items-center justify-between gap-1 ${className}`}>
-      <button type="button" onClick={onCancel} className="btn btn--secondary px-4">
-        {t('Cancel')}
+      <button type="button" onClick={onCancel} className="btn btn--secondary min-w-0 shrink px-4">
+        <span className="truncate">{t('Cancel')}</span>
       </button>
-      <button type="button" onClick={onReset} className="btn btn--plain min-w-0 px-2">
+      <button type="button" onClick={onReset} className="btn btn--plain min-w-0 shrink px-2">
         <span className="truncate">{t('Reset')}</span>
       </button>
       <button type="button" onClick={onDone} className="btn btn--primary px-4">
@@ -109,7 +109,7 @@ export function CropBar({
     <div
       role="group"
       aria-label={t('Crop')}
-      className="wide-bar flex-shrink-0 border-t border-border bg-surface px-3 py-2"
+      className="wide-bar sticky bottom-0 z-10 flex-shrink-0 border-t border-border bg-surface px-3 py-2"
     >
       {active ? (
         <CropActions

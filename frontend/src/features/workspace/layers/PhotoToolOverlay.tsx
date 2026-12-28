@@ -16,8 +16,17 @@ import { hintOf } from './hints'
 import { createMaskPart, isReversed, partOfTool } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
-import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
-import type { LocalEdits } from './useLocalEdits'
+import type {
+  LinearMask,
+  MaskPart,
+  MaskType,
+  Position,
+  RadialMask,
+  RetouchStep,
+  Stroke,
+} from './types'
+import { useToolFocus } from './toolFocus'
+import type { LocalEdits, PhotoTool } from './useLocalEdits'
 import { WorkOnPhoto } from './WorkOnPhoto'
 import { t } from '../../../shared/i18n'
 
@@ -52,7 +61,8 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = tool?.type === 'mask' ? partOfTool(layer?.mask, tool) : undefined
   const retouching =
-    tool !== null && !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
+    tool !== null &&
+    !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -74,6 +84,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
       tool?.type === 'tone' ? (
         <TapArea
           {...{ width, height, map, viewer }}
+          tool={part?.type === 'color' ? 'color' : 'other'}
           label={
             tool?.type === 'film'
               ? tool.end === 'black'
@@ -94,6 +105,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {tapping ? (
         <TapArea
           {...{ width, height, map, viewer }}
+          tool={removing ? 'other' : 'image'}
           label={removing ? t('Remove the object at a place') : t('Choose the object at a place')}
           busy={local.working}
           onTap={(place) => {
@@ -102,7 +114,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
           }}
         />
       ) : null}
-      {tool?.type === 'place' ? <PlaceArea {...props} shape={tool.shape} /> : null}
+      {tool?.type === 'place' ? <PlaceArea {...props} {...tool} /> : null}
       {part?.type === 'image' ? (
         <Points {...{ map, width, height }} points={local.points} reversed={isReversed(part)} />
       ) : null}
@@ -168,15 +180,19 @@ function TapArea({
   height,
   map,
   viewer,
+  tool,
   label,
   busy = false,
   onTap,
 }: FrameProps & {
   viewer: Box
+  tool: MaskType | 'other'
   label: string
   busy?: boolean
   onTap: (place: Position) => void
 }) {
+  const areaRef = useRef<HTMLDivElement>(null)
+  useToolFocus(areaRef, tool)
   const seen = shared({ left: 0, top: 0, right: width, bottom: height }, viewer)
   const [moved, setMoved] = useState<Position | null>(null)
   const at: Position = moved ?? [
@@ -188,6 +204,7 @@ function TapArea({
   }
   return (
     <div
+      ref={areaRef}
       role="button"
       tabIndex={0}
       aria-label={label}
@@ -300,6 +317,7 @@ function Handle({
   small = false,
   size = small ? 28 : TOUCH,
   bare = false,
+  first,
   onPress,
 }: {
   at: Position
@@ -313,10 +331,14 @@ function Handle({
   size?: number
   /** Something else is the mark, which a dot would hide. */
   bare?: boolean
+  /** The tool that begins with this handle. */
+  first?: MaskType
   /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
   const dragRef = useRef<{ id: number; dx: number; dy: number; moved: boolean } | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useToolFocus(buttonRef, first)
   const [left, top] = screenOf(frame, at)
   if (!Number.isFinite(left) || !Number.isFinite(top)) return null
   const place = (event: React.PointerEvent<HTMLElement>): Position => {
@@ -327,6 +349,7 @@ function Handle({
   }
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-label={label}
       title={label}
@@ -411,6 +434,7 @@ function LinearHandles({ part, change, ...frame }: PartProps<LinearMask>) {
         at={middle}
         frame={frame}
         label={t('Move the gradient')}
+        first="linear"
         active={false}
         onMove={([u, v], done) => {
           const [du, dv] = [u - middle[0], v - middle[1]]
@@ -476,6 +500,7 @@ function RadialHandles({ part, change, ...frame }: PartProps<RadialMask>) {
         at={center}
         frame={frame}
         label={t('Move the ellipse')}
+        first="radial"
         active={false}
         onMove={(place, done) => change({ ...part, center: place }, done)}
       />
@@ -626,14 +651,22 @@ function PlaceArea({
   map,
   local,
   shape,
-}: OverlayProps & { shape: 'linear' | 'radial' }) {
+  feather,
+}: OverlayProps & Extract<PhotoTool, { type: 'place' }>) {
+  const areaRef = useRef<HTMLButtonElement>(null)
+  useToolFocus(areaRef, shape)
+  /** Of the usual size, in the middle of the photo. */
+  const first = (): MaskPart => {
+    const part = createMaskPart(shape)
+    return part.type === 'radial' && feather !== undefined ? { ...part, feather } : part
+  }
   const startRef = useRef<{ id: number; from: Position } | null>(null)
   const placeOf = (event: React.PointerEvent<HTMLElement>): Position => {
     const box = event.currentTarget.getBoundingClientRect()
     return map.toPhoto((event.clientX - box.left) / width, (event.clientY - box.top) / height)
   }
   const partTo = (from: Position, to: Position): MaskPart => {
-    const usual = createMaskPart(shape)
+    const usual = first()
     const [dx, dy] = [(to[0] - from[0]) * map.scale[0], (to[1] - from[1]) * map.scale[1]]
     const length = Math.hypot(dx, dy)
     if (usual.type === 'radial')
@@ -647,6 +680,7 @@ function PlaceArea({
   }
   return (
     <button
+      ref={areaRef}
       type="button"
       data-testid="place-area"
       aria-label={
@@ -657,7 +691,7 @@ function PlaceArea({
         if (event.key !== 'Enter' && event.key !== ' ') return
         event.preventDefault()
         event.stopPropagation()
-        local.placePart(createMaskPart(shape), true)
+        local.placePart(first(), true)
       }}
       onPointerDown={(event) => {
         if (event.button !== 0) return

@@ -4,7 +4,7 @@ The native module gets the same JSON, see `QuickFixAdjustments` in Chroma Lab. E
 else imports these from `schemas`.
 """
 
-from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Self, Tuple, Union
 from uuid import UUID
 
 from pydantic import (
@@ -654,6 +654,21 @@ class LookStepAdjustments(LayerAdjustments):
     vignette: Optional[VignetteSettings] = None
 
 
+class CameraProfile(BaseModel):
+    """As in `Development`. Without both, it is the standard one."""
+
+    profile: Optional[str] = Field(default=None, max_length=80)
+    ownProfile: Optional[OwnProfile] = None
+
+
+class ProfilesOfLook(BaseModel):
+    """A look with a camera profile sets that of the photo, which it cannot mix in."""
+
+    set: CameraProfile = Field(default_factory=CameraProfile)
+    #: Comes back when the look leaves, unless the user chose another one since.
+    before: CameraProfile = Field(default_factory=CameraProfile)
+
+
 class LookStep(BaseModel):
     """A look over the user's own light and color, below the layers.
 
@@ -666,6 +681,7 @@ class LookStep(BaseModel):
     name: Optional[ProfileName] = None
     strength: Share = 1.0
     adjustments: LookStepAdjustments = Field(default_factory=LookStepAdjustments)
+    profiles: Optional[ProfilesOfLook] = None
 
 
 class QuickFixAdjustments(Development):
@@ -742,28 +758,37 @@ SavedName = Annotated[
 Category = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)]
 
 
-def _changes_something(value: LookAdjustments) -> LookAdjustments:
-    if not value.model_dump(exclude_none=True):
-        raise ValueError("A look needs at least one adjustment")
-    return value
+class _ValuesOfLook(BaseModel):
+    adjustments: Optional[LookAdjustments] = None
+    #: The look that the photo has over these adjustments. It becomes part of the new
+    #: one.
+    over: Optional[LookStep] = None
+    #: As in `LookOut`, to bring back a look that was deleted. Without meaning with
+    #: `over`.
+    own: Optional[LookAdjustments] = None
+
+    @model_validator(mode="after")
+    def _changes_something(self) -> Self:
+        given = [self.adjustments, self.over and self.over.adjustments]
+        if self.adjustments is not None and not any(
+            part and part.model_dump(exclude_none=True) for part in given
+        ):
+            raise ValueError("A look needs at least one adjustment")
+        return self
 
 
-SavedAdjustments = Annotated[LookAdjustments, AfterValidator(_changes_something)]
-
-
-class LookIn(BaseModel):
+class LookIn(_ValuesOfLook):
     name: SavedName
     #: If it is missing, a look that is replaced keeps its own.
     category: Optional[Category] = None
-    adjustments: SavedAdjustments
+    adjustments: LookAdjustments
 
 
-class LookPatch(BaseModel):
+class LookPatch(_ValuesOfLook):
     """What is missing stays."""
 
     name: Optional[SavedName] = None
     category: Optional[Category] = None
-    adjustments: Optional[SavedAdjustments] = None
 
 
 class LookOut(BaseModel):
@@ -771,6 +796,8 @@ class LookOut(BaseModel):
     name: str
     category: str
     adjustments: dict[str, Any]
+    #: What of it the photo had in its own sliders, if it had a look besides them.
+    own: Optional[dict[str, Any]] = None
 
 
 #: They fit every photo.

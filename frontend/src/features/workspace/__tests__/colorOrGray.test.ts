@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { grayProfileName, isGrayProfile } from '../components/grayProfiles'
-import { atStrength } from '../lookStrength'
+import { BUILT_IN_LOOKS } from '../builtInLooks'
+import { applyLook, grayLookOf, lookTints } from '../lookSteps'
 import {
   areQuickFixStatesEqual,
   colorsChangeGrays,
@@ -135,10 +136,17 @@ describe('color or black and white', () => {
     expect(showInBlackWhite(next, false).color).toEqual(other.color)
   })
 
-  it('makes a look weaker that has something set aside', () => {
-    const half = atStrength(showInBlackWhite(colored(), true), 0.5)
-    expect(half.blackWhite).toMatchObject({ enabled: true, blue: -0.2 })
-    expect(half.blackWhite.aside?.saturation).toBe(-1)
+  it('knows when a look takes the colors, and leaves the choice of the photo alone', () => {
+    const wearing = (id: string) =>
+      applyLook(plain, BUILT_IN_LOOKS.find((look) => look.id === id) ?? null, false)
+    const mono = wearing('mono')
+    expect(mono.blackWhite.enabled).toBe(false)
+    expect(grayLookOf(mono)?.name).toBe('Mono')
+    expect(lookTints(mono)).toBe(false)
+    expect(grayLookOf({ ...mono, look: { ...mono.look!, strength: 0 } })).toBeNull()
+    expect([grayLookOf(wearing('sepia'))?.id, lookTints(wearing('sepia'))]).toEqual(['sepia', true])
+    expect([grayLookOf(wearing('warm')), lookTints(wearing('warm'))]).toEqual([null, true])
+    expect(grayLookOf(plain)).toBeNull()
   })
 })
 

@@ -42,6 +42,8 @@ type QuickFixGroupProps = {
   wholePhotoOnly?: boolean
   /** Its controls are in use. */
   alwaysOpen?: boolean
+  /** A small button beside the title. */
+  action?: React.ReactNode
 }
 
 function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
@@ -114,6 +116,7 @@ export function QuickFixGroup({
   defaultOpen,
   wholePhotoOnly = false,
   alwaysOpen = false,
+  action,
 }: QuickFixGroupProps) {
   const [chosenOpen, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
   const open = chosenOpen || alwaysOpen
@@ -131,12 +134,13 @@ export function QuickFixGroup({
 
   if (activeGroup !== null) {
     if (activeGroup !== title) return null
-    const hasButtons = Boolean(onAuto || toolActions.onReset || toolActions.onHide)
+    const hasButtons = Boolean(action || onAuto || toolActions.onReset || toolActions.onHide)
     return (
       <section aria-label={title}>
         {hasButtons ? (
           <div className="mb-1 flex min-h-11 items-center gap-2">
             <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h3>
+            {action}
             <ToolButtons title={title} changed={changed} />
             {onAuto ? (
               <button
@@ -201,6 +205,7 @@ export function QuickFixGroup({
             )}
           </div>
         </button>
+        {action}
         <ToolButtons title={title} changed={changed} />
         {onAuto && (
           <button

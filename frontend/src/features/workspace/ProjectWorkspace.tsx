@@ -90,6 +90,7 @@ import {
   copyGroups,
   mirrorEdits,
   groupsToCopy,
+  describeChange,
   withFraming,
   withoutLook,
   areQuickFixStatesEqual,
@@ -97,6 +98,7 @@ import {
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
+import { applyLook, onlySetsProfile, setsProfile, type Look } from './lookSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
@@ -2618,6 +2620,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [currentAssetId, photoById, quickFixStateByPhoto]
   )
+  const savedStateOf = useCallback(
+    (id: string) => quickFixStateByPhoto[id] ?? null,
+    [quickFixStateByPhoto]
+  )
   /** What the grid shows. A slider that is moved changes all photos it will apply to. */
   const gridAdjustmentsOf = useCallback(
     (id: string, moving: QuickFixState | null) => {
@@ -2633,7 +2639,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
-      description = t('Quick Fix Adjustment'),
+      description?: string,
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
@@ -2658,7 +2664,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!changed) return
 
       const step = {
-        description,
+        description: description ?? describeChange(before, after),
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
       }
@@ -2874,12 +2880,30 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
   }
   const handleApplyLook = useCallback(
-    (look: QuickFixState) => {
+    (look: Look | null) => {
       if (!currentAssetId) return
       const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
-      transferLook(look, new Set(ids), t('Apply look'))
+      const isRaw = (id: string) => photoById.get(id)?.type === 'RAW'
+      if (look && onlySetsProfile(look) && !ids.some(isRaw)) {
+        setNotice({
+          message: t('“{name}” only has a camera profile, which changes nothing but RAW photos.', {
+            name: look.name,
+          }),
+        })
+        return
+      }
+      const { changed, step } = transferEdits(
+        new Set(ids),
+        look ? t('Look “{name}”', { name: look.name }) : t('Remove look'),
+        (own, id) => applyLook(own, look, isRaw(id))
+      )
+      if (changed && look && setsProfile(look) && ids.some(isRaw))
+        setNotice({
+          message: t('“{name}” also set the camera profile in “Develop”.', { name: look.name }),
+          step,
+        })
     },
-    [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
+    [applyToSelection, currentAssetId, photoById, selectedPhotoIds, transferEdits]
   )
   /** Brings back all edits of the open photo, with its crop. */
   const applyVersion = useCallback(
@@ -3207,6 +3231,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
   const filmOffered = analogTools || Boolean(currentFilm)
+  const turnOnAnalogTools = useCallback(() => {
+    // The tool that appears now is the one that was asked for.
+    openFilmTool(null)
+    changeAnalogTools?.(true).catch(({ message }: Error) =>
+      setNotice({ message: t('Could not be changed. {message}', { message }), failed: true })
+    )
+  }, [changeAnalogTools, setNotice])
   useEffect(() => {
     showFilmToolRef.current = () => {
       if (!filmOffered || cropping) return
@@ -3377,6 +3408,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       blocked: blockedEdits,
       note: currentPhoto?.onPhone ? <PhoneEditNote photo={currentPhoto} /> : null,
       film: filmOffered,
+      onUseAnalogTools: changeAnalogTools && !filmOffered ? turnOnAnalogTools : undefined,
       filmAsked,
       crop: cropInPanel,
       onTurn: openOnPhone ? undefined : turnOpenPhoto,
@@ -3392,6 +3424,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedCount,
       canReset: editedHaveEdits,
       onApplyLook: handleApplyLook,
+      onNotify: notifyMessage,
       onUseChart: readChart,
       versions,
       previewBusy: false,
@@ -3415,7 +3448,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedHaveEdits,
       filmAsked,
       filmOffered,
+      changeAnalogTools,
+      turnOnAnalogTools,
       handleApplyLook,
+      notifyMessage,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
@@ -3511,7 +3547,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
   const canCopyEdits = actionCount > 0 && groupsToCopy(copySource).length > 0
   const copyEdits = useSteady(() => {
-    if (!canCopyEdits || !copySource) return
+    if (!copySource) return
+    if (!canCopyEdits) {
+      if (actionCount > 0 && copySource.layers.some(isDrawn))
+        setNotice({ message: t('Painted layers cannot be copied.') })
+      return
+    }
     const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
     setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
     const left = copySource.layers.filter(isDrawn).length
@@ -3759,6 +3800,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
   const editorShown =
     !photoOnly && (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
+  const cropsInPanel = isMobileLayout || !(rightPanelCollapsed || activeInspectorTab === 'details')
   const localShown = editorShown && !cropping && !comparing
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
@@ -3787,6 +3829,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         zoomStep={DETAIL_ZOOM_FACTOR}
         local={localShown ? local : null}
         photoRatio={currentDetailAspectRatio}
+        savedStateOf={savedStateOf}
         edits={shownQuickFixState}
         // The edge of the film is outside of the crop, but black is taken from it.
         uncropped={localShown && localTool?.type === 'film'}
@@ -3794,7 +3837,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
-        showFilmstrip={showFilmstrip && !cropping && !photoOnly}
+        showFilmstrip={
+          showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))
+        }
         photoOnly={photoOnly}
         onPhotoOnlyChange={photoShown && !cropping ? setPhotoOnly : undefined}
         assetDimensions={currentAssetDimensions}
@@ -4381,13 +4426,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ref={setContentRef}
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
-              {photoOnly || cropping ? null : (
-                <ActiveFilters
-                  filters={currentFilters}
-                  summary={filterSummary}
-                  onClear={resetFilters}
-                  className="m-3"
-                />
+              {photoOnly ? null : (
+                <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
+                  <ActiveFilters
+                    filters={currentFilters}
+                    summary={filterSummary}
+                    onClear={resetFilters}
+                    className="m-3"
+                  />
+                </div>
               )}
               {hasAny && view === 'grid' ? (
                 <>
@@ -4408,13 +4455,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
               {/* If the panel does not show the edits, nobody could confirm the crop there. */}
-              {cropping
-                ? rightPanelCollapsed || activeInspectorTab === 'details'
-                  ? cropControls
-                  : null
-                : hasAny && !photoOnly
-                  ? cullingBar
-                  : null}
+              {cropping && !cropsInPanel ? cropControls : null}
+              {hasAny && !photoOnly && (!cropping || cropsInPanel) ? (
+                // While somebody crops, it only keeps its room, so that the photo does not move.
+                <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
+                  {cullingBar}
+                </div>
+              ) : null}
             </main>
 
             {photoOnly ? null : (

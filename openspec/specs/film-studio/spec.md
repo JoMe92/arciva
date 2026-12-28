@@ -29,7 +29,11 @@ Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode
 
 #### Scenario: Mixed project
 - **WHEN** a user goes from a developed scan to a digital photo
-- **THEN** the part "Develop" stays, says that this photo is finished, and has the development as one closed line
+- **THEN** the part "Develop" stays, asks whether the photo is a scan, and has the development as one closed line
+
+#### Scenario: Scan while the tools for film are hidden
+- **WHEN** a user opens the part "Develop" for a photo that is no RAW file, and "Analog photography" is off
+- **THEN** the part asks whether this is a scan of film, names the switch, and has a button that turns it on and shows the development open
 
 #### Scenario: Key
 - **WHEN** a user presses N on an open photo

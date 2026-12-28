@@ -31,7 +31,7 @@ Arciva measures the brightness, the colours and the lines of a photo and suggest
 
 The result is ordinary slider values in the **Edit** tab. Change them as you like. If Arciva finds nothing to improve, it leaves the photo alone.
 
-**Straighten** goes by upright walls, posts and horizons, and turns a photo by at most 7.5 degrees. If the lines contradict each other, as in a view up a tower, it changes nothing. A crop of your own is replaced by **Straighten**, and stays with **All corrections**.
+**Straighten** goes by upright walls, posts and horizons, and turns a photo by at most 7.5 degrees. If the lines contradict each other, as in a view up a tower, or a horizon disappears in the haze, it changes nothing. A crop of your own is replaced by **Straighten**, and stays with **All corrections**.
 
 Automatic corrections do not know what you intended. A silhouette or a foggy morning may become too bright. Use **Undo** in that case.
 
@@ -218,7 +218,7 @@ You can close the chat during a long task. A dot on its button shows when it is 
 
 **Whose stars?** If some of these photos only have stars that the AI suggested, the assistant asks first. It tells you how many photos you rated yourself, and you choose between all photos and only yours.
 
-In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.
+In the **Looks** tool, **Look from the assistant…** has two shortcuts for this: **Like another picture…** and **In the style of…**.
 
 ![The tool Looks with the shortcuts to the assistant](images/ai-looks.webp "Looks by the assistant")
 

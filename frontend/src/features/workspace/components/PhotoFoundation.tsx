@@ -1,5 +1,3 @@
-import { profilePreviewUrl } from '../../../shared/api/profiles'
-import { developmentOf } from '../edits/develop'
 import { FILM_PROFILES } from '../film/profiles'
 import type { FilmKind } from '../film/types'
 import { isQuickFixGroupDefault, type QuickFixState } from '../quickFixState'
@@ -38,12 +36,6 @@ function countChanges(state: QuickFixState): number {
  */
 export function PhotoFoundation({ chosen, onChoose }: { chosen: boolean; onChoose: () => void }) {
   const { photo, saved } = useEditPanel()
-  const plain = photo?.thumbSrc ?? photo?.previewSrc
-  // A profile can make the photo black and white. No server develops one that only a phone has.
-  const src =
-    photo?.type === 'RAW' && !photo.onPhone
-      ? profilePreviewUrl(plain, developmentOf(saved), 'thumb')
-      : plain
   const development = nameOfDevelopment(photo, saved)
   const changes = countChanges(saved)
   return (
@@ -55,15 +47,7 @@ export function PhotoFoundation({ chosen, onChoose }: { chosen: boolean; onChoos
       data-testid="photo-foundation"
     >
       <span className="photo-foundation__picture">
-        {photo && src ? (
-          <LookPreview
-            photoId={photo.id}
-            src={src}
-            name="foundation"
-            look={saved}
-            film={saved.film}
-          />
-        ) : null}
+        {photo?.thumbSrc ? <LookPreview photo={photo} name="foundation" state={saved} /> : null}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">

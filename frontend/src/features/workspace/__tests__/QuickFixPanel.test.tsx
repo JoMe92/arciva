@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createCropDraft } from '../cropUtils'
+import { createMaskPart } from '../layers/layerState'
 import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
 
 /** Enough of the layers for a panel in which none is chosen. */
@@ -59,11 +60,11 @@ describe('QuickFixPanel', () => {
     renderPanel(compact, undefined, { onApplyLook: vi.fn(), local: LOCAL })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'Develop',
+      'Looks',
       'Light',
       'Color',
       'Crop',
       'Detail',
-      'Looks',
       compact ? 'Layers' : 'Retouch',
     ])
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()
@@ -90,10 +91,10 @@ describe('QuickFixPanel', () => {
     const { unmount: close } = renderPanel(compact, undefined, { photo: photo('JPEG') })
     expect(names()).toEqual(parts)
     expect(screen.getByRole('tab', { name: 'Develop' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText(/There is nothing to develop/)).toBeInTheDocument()
+    expect(screen.getByText(/Is this a scan of film/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Camera profile/ })).toBeNull()
     openTab('Light')
-    expect(screen.queryByText(/There is nothing to develop/)).toBeNull()
+    expect(screen.queryByText(/Is this a scan of film/)).toBeNull()
     close()
 
     renderPanel(compact, undefined, { photo: photo('RAW', true) })
@@ -199,6 +200,14 @@ describe('QuickFixPanel', () => {
     openTab('Develop')
     expect(screen.getByText('Is this a scan? Then develop it here.')).toBeInTheDocument()
     expect(screen.queryByText(/finished/)).toBeNull()
+  })
+
+  it.each([true, false])('turns on the tools for a scan of film (compact: %s)', (compact) => {
+    const onUseAnalogTools = vi.fn()
+    renderPanel(compact, undefined, { photo: photo('JPEG'), onUseAnalogTools })
+    openTab('Develop')
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on Analog photography' }))
+    expect(onUseAnalogTools).toHaveBeenCalledOnce()
   })
 
   it('shows one tool at a time on phones and marks the changed ones', () => {
@@ -434,6 +443,25 @@ describe('QuickFixPanel', () => {
       expect(screen.getByRole('slider', { name: 'Hue' })).toBeDisabled()
     })
 
+    it('says that a look takes the colors, also for toning, and offers to remove it', () => {
+      const state = openColor(true, (edits) => {
+        edits.look = {
+          id: 'mono',
+          name: 'Mono',
+          strength: 0.8,
+          adjustments: { blackWhite: { enabled: true } },
+        }
+      })
+      const note = () => screen.queryByText(/The look “Mono” takes 80% of the colors/)
+      expect(note()).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /^Grading/ }))
+      expect(note()).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Remove the look' }))
+      expect(state.current.look).toBeNull()
+      expect(state.current.blackWhite.enabled).toBe(false)
+      expect(note()).toBeNull()
+    })
+
     it('names the steps to undo', () => {
       const names: (string | undefined)[] = []
       const state = createDefaultQuickFixState()
@@ -489,6 +517,23 @@ describe('QuickFixPanel', () => {
       'Copy the edits of a photo first.'
     )
     expect(all.getByRole('button', { name: 'Reset all' })).toBeEnabled()
+  })
+
+  it('says why there is nothing to copy', () => {
+    const copy = () => screen.getByRole('button', { name: 'Copy edits' })
+    const { unmount } = renderPanel(false)
+    expect(copy()).toHaveAttribute('title', 'There are no edits to copy.')
+    unmount()
+    const painted = createDefaultQuickFixState()
+    painted.layers = [
+      {
+        ...{ id: 'a', name: 'Sky', enabled: true, opacity: 1 },
+        ...{ mask: [createMaskPart('brush')], look: createLayerLook() },
+      },
+    ]
+    renderPanel(false, undefined, { quickFixState: painted })
+    expect(copy()).toBeDisabled()
+    expect(copy()).toHaveAttribute('title', 'Painted layers cannot be copied.')
   })
 
   it.each([true, false])('says how many photos a change applies to (compact: %s)', (compact) => {

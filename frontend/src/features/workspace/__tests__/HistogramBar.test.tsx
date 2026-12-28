@@ -8,7 +8,7 @@ afterEach(() => tellShownPixels(null))
 it('keeps the room for the data of the camera', () => {
   act(() => tellShownPixels({ image: null }))
   const { container } = render(<HistogramBar marked={false} onMark={vi.fn()} />)
-  expect(container.querySelector('p')).toHaveClass('min-h-6')
+  expect(container.querySelector('p')).toHaveClass('histogram-bar__facts')
 })
 
 it('shows the tones of the open photo above the tools, and how it was taken', () => {

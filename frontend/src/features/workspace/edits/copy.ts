@@ -6,6 +6,7 @@ import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
 import { colorsChangeGrays, showInBlackWhite, withMixOf } from './colorOrGray'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixGroupKey, QuickFixState } from './types'
+import { lookEqual, lookForPhoto } from './looks'
 import { deepEqual } from './values'
 
 /** Edits that go to another photo, or to the other side of this one. */
@@ -59,6 +60,12 @@ export function copyChangedGroups(
     )
     next.film = { ...target.film, ...Object.fromEntries(changes) }
   }
+  if (before.look && after.look && target.look) {
+    // Only the strength was moved, and another photo may have another look.
+    const { strength } = after.look
+    if (lookEqual({ ...before.look, strength }, after.look))
+      next.look = { ...target.look, strength }
+  }
   next.retouch = target.retouch
   if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)
@@ -74,6 +81,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
   return cloneQuickFixState({
     ...look,
     profile,
+    look: lookForPhoto(look.look, framing),
     film: framing.film,
     calibration: framing.calibration,
     crop: framing.crop,
@@ -88,6 +96,7 @@ const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
   { group: 'film', title: t('Film development') },
   { group: 'profile', title: t('Profile') },
   { group: 'calibration', title: t('Calibration') },
+  { group: 'look', title: t('Look') },
   { group: 'exposure', title: t('Exposure') },
   { group: 'color', title: t('Color') },
   { group: 'levels', title: t('Levels') },
@@ -113,6 +122,29 @@ export function groupsToCopy(state: QuickFixState | null | undefined) {
   return COPIED_GROUPS.filter(({ group }) => !isQuickFixGroupDefault({ ...state, layers }, group))
 }
 
+const changedGroups = (before: Partial<QuickFixState>, after: Partial<QuickFixState>) =>
+  COPIED_GROUPS.filter(({ group }) =>
+    group === 'look'
+      ? !lookEqual(before.look ?? null, after.look ?? null)
+      : !deepEqual(before[group], after[group])
+  )
+
+/** What a step changed, for the notice after it was taken back. */
+export function describeChange(before: QuickFixState, after: QuickFixState): string {
+  const changed = changedGroups(before, after)
+  if (changed.length !== 1) return t('Quick Fix Adjustment')
+  const [{ group, title }] = changed
+  if (group === 'layers' && before.layers.length === after.layers.length) {
+    // The sliders act on a layer: it is still their tool that was used.
+    const own = after.layers.flatMap((layer, at) =>
+      changedGroups(before.layers[at].look, layer.look)
+    )
+    if (own.length === 1) return own[0].title
+  }
+  if (group !== 'look' || !after.look || before.look?.id !== after.look.id) return title
+  return t('Strength of “{name}”', { name: after.look.name || t('Look') })
+}
+
 /** Replaces the chosen groups of `target`. The caller fits the crop to the photo. */
 export function copyGroups(
   source: QuickFixState,
@@ -122,6 +154,7 @@ export function copyGroups(
   const start = groups.has('blackWhite') ? withMixOf(target, source) : target
   const next: Record<string, unknown> = { ...start }
   for (const group of groups) if (group !== 'blackWhite') next[group] = source[group]
+  if (groups.has('look')) next.look = lookForPhoto(source.look, target)
   next.retouch = target.retouch
   if (groups.has('layers')) next.layers = combineLayers(source.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)

@@ -21,6 +21,7 @@ import { COLOR_MAP } from '../utils'
 import { QuickFixPanel } from './QuickFixPanel'
 import type { ProfilePhoto } from './ProfileTool'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
+import type { Look } from '../lookSteps'
 import type { QuickFixAction } from '../autoActions'
 import type { CropInPanel } from './editContext'
 import type { MirrorAxis } from '../cropUtils'
@@ -45,6 +46,7 @@ type QuickFixControlsProps = {
   note?: React.ReactNode
   /** Whether to offer the development of film. */
   film?: boolean
+  onUseAnalogTools?: () => void
   /** Counts how often the user asked for it with its key. */
   filmAsked?: number
   crop?: CropInPanel
@@ -59,7 +61,8 @@ type QuickFixControlsProps = {
   onQuickFixGlobalReset: () => void
   editedCount?: number
   canReset?: boolean
-  onApplyLook?: (look: QuickFixState) => void
+  onApplyLook?: (look: Look | null) => void
+  onNotify?: (message: string) => void
   onUseChart?: () => void
   versions?: VersionsOf
   previewBusy: boolean
@@ -406,6 +409,7 @@ export function InspectorPanel({
                 photo={quickFixControls?.photo}
                 note={quickFixControls?.note}
                 film={quickFixControls?.film}
+                onUseAnalogTools={quickFixControls?.onUseAnalogTools}
                 filmAsked={quickFixControls?.filmAsked}
                 crop={quickFixControls?.crop}
                 onTurn={quickFixControls?.onTurn}
@@ -418,6 +422,7 @@ export function InspectorPanel({
                 onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => {})}
                 onQuickFixGlobalReset={quickFixControls?.onQuickFixGlobalReset ?? (() => {})}
                 onApplyLook={quickFixControls?.onApplyLook}
+                onNotify={quickFixControls?.onNotify}
                 onUseChart={quickFixControls?.onUseChart}
                 versions={quickFixControls?.versions}
                 previewBusy={quickFixControls?.previewBusy ?? false}

@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { QuickFixAction } from '../autoActions'
 import type { CropDraft, MirrorAxis } from '../cropUtils'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import type { Look } from '../lookSteps'
 import { useShared, type Shared } from '../../../shared/hooks/useShared'
 import { focusLayer, type QuickFixGroupKey, type QuickFixState } from '../quickFixState'
 import type { ProfilePhoto } from './ProfileTool'
@@ -37,6 +38,8 @@ export type EditPanel = {
   photo: ProfilePhoto | null
   /** Whether to offer the development of film. */
   hasFilm: boolean
+  /** Turns on the tools for scans of film. Undefined if they are on or cannot be changed. */
+  onUseAnalogTools?: () => void
   local?: LocalEdits
   versions?: VersionsOf
   /** For everything that is dragged: a drag is one step to undo. */
@@ -53,7 +56,8 @@ export type EditPanel = {
   crop?: CropInPanel
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
-  onApplyLook?: (look: QuickFixState) => void
+  onApplyLook?: (look: Look | null) => void
+  onNotify?: (message: string) => void
   onUseChart?: () => void
   /** Resets a group of the photo. */
   onResetGroup: (group: QuickFixGroupKey) => void

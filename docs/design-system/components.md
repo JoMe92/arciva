@@ -140,7 +140,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Chip
 
-`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. In a filter, a rating is a row of chips and a color a row of `.color-swatch`; in the bar of the library, which has no room for them, both are a `select`. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
+`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. Where the room is low and something important follows, as above the looks, they are in one row that scrolls, with `useScrollEdges` and `.scrolls-on`. In a filter, a rating is a row of chips and a color a row of `.color-swatch`; in the bar of the library, which has no room for them, both are a `select`. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
 
 ## Active filters
 
@@ -214,8 +214,8 @@ A mark at the edge stands out of the wheel: leave 12 px, also with `scroll-margi
 
 Without its slider, a dot beside the name says that the brightness is changed, and a sentence says where it is. With text at 200 % the wheels keep their size in px, and the tools scroll.
 
-- The name is a button that makes the wheel large. The large one takes the place of all of them, and the area is always as high as the higher of both, so nothing below it moves. It has hue and saturation as numbers that can be typed, and the brightness, in a low area beside it.
-- "All wheels", Escape or the back of the phone (`useBack`) leads back, and the focus returns to the name.
+- The name is a button that makes the wheel large. The large one takes the place of all of them, and the area is always as high as the higher of both, so nothing below it moves. It has hue and saturation as numbers that can be typed, and the brightness, in a low area beside it. Beside it, its name has a line of its own. In the lowest area it shares it with "All wheels", which is only an icon then, so the name is never cut.
+- "All wheels", Escape or, in the app, the back of the phone (`useBack`) leads back, and the focus returns to the name.
 - Only the wheel that changes is drawn again: a drag does this for every picture of the screen.
 
 `.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
@@ -392,6 +392,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
+- **Pictures to choose from:** `.tile-choice` has three in a row, and two if large text would leave no room for the names. Looks and lookup tables use it.
+- **Look:** in `LooksTool.tsx`. The photo with the look, its name below, and a line in `--primary` around the chosen one. A tap applies it. The first tile is always "None", which takes it away. The user's own looks have their menu in the top right corner, on `bg-photo-control`, so that it can be seen on every photo. Its name has up to two lines. Until the picture is there, its place is an empty area in `--surface-muted`, never the photo without the look. Pictures in sight come first. A look that was deleted has "Only in this photo" below its name. Groups stand above as chips in one row, the strength below, with the name of the look.
 - **Photo that is not on this phone:** `BlurredPhoto.tsx` shows its colors, blurred, with a cloud. Only the app for phones uses it, while mobile data is saved. It is no error, so never use the sign of `BrokenPhoto.tsx` for it.
 - **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
 - **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
@@ -426,12 +428,14 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
 
+**A control that stays in sight:** `PanelBar.tsx` keeps a control at the lower edge of the panel while the list above it scrolls, such as the strength of a look below all looks. It covers at most a quarter of the panel. In a lower panel, or with very large text, it is only at the end of the list, so that the list keeps its room. `onFarAway` tells this, and the title then needs a small button with the value that leads to the control (`LooksGroup.tsx`). While there is nothing to set, it is not shown but keeps its place, so nothing moves when it appears. It also makes sure that what has the focus is never behind it.
+
 ## Stack of layers
 
 `LayersTool.tsx`, pinned above the tools of the edit panel: a header with "New layer" (`NewLayer.tsx`), the list, and the photo as the foundation (`PhotoFoundation.tsx`, `.photo-foundation`). The tools for the mask (`MaskTools.tsx`) are the part "Mask" below, before "Light". On a phone they take the place of the list.
 
 - `.layer-list` is as high as its layers, up to two rows, or three to four in a high window if there are more (`data-many`). Their number is in the header. The other parts have a constant height: `.layer-controls` with three lines for the tool and one for the layer, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves while somebody works.
-- Templates (`LayerTemplates.tsx`) are tiles below the question of `NewLayer.tsx`. `.template-picture` shows the open photo with the effect where it usually applies. `SaveTemplate.tsx` makes one of a layer. `.tone-choice` is a `ViewSegments` over the whole width of the panel.
+- Templates (`LayerTemplates.tsx`) are the second tab of the question in `NewLayer.tsx`, so that they are in sight at once. Those of the user come first. `.template-picture` shows the open photo with the effect where it usually applies. `SaveTemplate.tsx` makes one of a layer. `.tone-choice` is a `ViewSegments` over the whole width of the panel.
 - `.photo-hint` says on the photo what to do there. It takes no clicks and goes with the first step. With `.photo-hint__action`, it offers the one thing that helps, such as "Show" for a hidden layer.
 - `.tap-area` covers the photo while a tap chooses a place. With the keyboard, it shows a cross (`.tap-area__cross`) that the arrow keys move.
 - With very large text, the tools of a mask take a second row, a row of the list leaves out its picture and its handle, and the tiles of a choice stand in one column.

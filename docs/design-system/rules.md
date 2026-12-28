@@ -77,6 +77,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SCREEN-7 | Which photo of how many is open stands below the photo on a desktop and in the header on a phone, as "4 of 23" | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-8 | On a phone, a panel leaves the photo visible, in the same place for every panel: above it, or beside it on a phone on its side | [Project](screens.md#project) | Eye |
 | SCREEN-9 | The panels beside a photo can be collapsed and made wider or narrower, also with the keyboard, and keep what the user chose | [Panels](interactions.md#panels) | Eye |
+| SCREEN-10 | What stays in sight at an edge of a panel covers at most a quarter of its height, and is never the only content in sight. If the panel is too low for it, it scrolls with the rest, and a button in the title leads there: `PanelBar.tsx` | [Panel](components.md#panel) | `PanelBar.test.tsx` |
 
 ## Frame of a page
 
@@ -355,6 +356,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-14 | Every value on a scale is `SliderControl`, in a dialog as well as in the panel for edits, with its unit at the value | [Slider](components.md#slider) | `choices.test.ts` |
 | FORM-15 | A field is `Field.tsx`: the label above, then the control, a hint, and an error, connected for screen readers. Only a search field, `.field--search`, may do without the label | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 | FORM-16 | A link to the guide is `HelpLink.tsx`, and its address is in `shared/help.ts`. What somebody needs to go on is not behind a link | [Link to the guide](components.md#link-to-the-guide) | `fieldBlocks.test.tsx`, `structure.test.ts` |
+| FORM-17 | An input that nobody sees, because its label shows the state, is the first thing in an element with `relative`. Otherwise the browser scrolls to a wrong place when it gets the focus, and a click moves the whole page | [Segments](components.md#segments) | `choices.test.ts` |
 
 ## Lists, cards and tiles
 

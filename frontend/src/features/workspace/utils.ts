@@ -9,12 +9,29 @@ import { developmentOf, type QuickFixState } from './quickFixState'
 import { ColorTag, type Photo } from './types'
 import { formatDate, formatMonth } from '../../shared/format'
 
+type Developed = Pick<Photo, 'type' | 'previewSrc' | 'onPhone' | 'reduced'>
+/** What the small pictures of looks and tables need of a photo. */
+export type PreviewPhoto = Developed & Pick<Photo, 'id' | 'thumbSrc'>
+
+// The app has one picture of a RAW file, and no server that develops it.
+const canDevelop = ({ type, onPhone, reduced }: Developed) => type === 'RAW' && !onPhone && !reduced
+
 /** The preview of a photo as its RAW file is developed, before all other edits. */
-export const developedPreview = (photo: Photo, state: QuickFixState | null | undefined) =>
-  // The app has one picture of a RAW file, and no server that develops it.
-  photo.type === 'RAW' && !photo.onPhone && !photo.reduced
+export const developedPreview = (photo: Developed, state: QuickFixState | null | undefined) =>
+  canDevelop(photo)
     ? profilePreviewUrl(photo.previewSrc, developmentOf(state))
     : (photo.previewSrc ?? null)
+
+/** The same as a small picture. */
+export function developedThumb(
+  photo: Omit<PreviewPhoto, 'id'>,
+  state: QuickFixState | null | undefined
+): string | null {
+  const development = canDevelop(photo) ? developmentOf(state) : null
+  return development
+    ? profilePreviewUrl(photo.previewSrc, development, 'thumb')
+    : (photo.thumbSrc ?? null)
+}
 
 export const TOKENS = {
   clay500: cssVar('--clay-500', '#A56A4A'),

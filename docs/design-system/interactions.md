@@ -73,16 +73,18 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 The tools stand in seven parts, in the order of the work and the same on every device (`TOOL_TABS` and `TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
 1. **Develop:** what makes a photo out of the file: the camera profile of a RAW file and its calibration, and the development of film for those who work with it. A finished photo gets one sentence. A photo that may be a scan is never called finished: the sentence asks for it.
-2. **Light:** exposure, levels, curves.
-3. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there; on a phone it stands in the first tool of each side, so that the wheels have the whole area (LAY-20). For colour: colour, HSL, point colour, colour grading. For black and white: the mix, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`). Where hidden values of an older photo still act, a sentence says so and offers to set them aside (EDIT-16).
-4. **Crop:** crop and geometry.
-5. **Detail:** detail and noise, grain, vignette.
-6. **Looks:** looks and the lookup table.
+2. **Looks:** looks and the lookup table. A look decides the direction, so it comes before the fine work.
+3. **Light:** exposure, levels, curves.
+4. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there; on a phone it stands in the first tool of each side, so that the wheels have the whole area (LAY-20). For colour: colour, HSL, point colour, colour grading. For black and white: the mix, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`). Where hidden values of an older photo still act, a sentence says so and offers to set them aside (EDIT-16). A look is calculated after all of them: if it takes the colours, a sentence says so and offers to remove it, and the choice stays what the photo itself has.
+5. **Crop:** crop and geometry.
+6. **Detail:** detail and noise, grain, vignette.
 7. **Layers** on a phone: what only changes a part, [layers](#layers-and-masks) and retouching. Beside a photo, the layers are above the parts, and this one is **Retouch**.
 
 The bar has a symbol and a word for each part, and the same parts for every photo, so that nothing moves from one photo to the next. A part begins at its top when it or the photo changes (EDIT-14). "Versions" belong to all parts and stand beside "Reset all".
 
 On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). Undo and redo stand at the end of this row. "Develop" is the exception: it is done from top to bottom, so a phone shows its tools below each other as well. A tool that has changed something is marked with a dot.
+
+A tool always has room, also with text at 200 % (LAY-14): on a desktop, all of the panel scrolls before a tool gets lower than 15 rem, and on a phone the row of the tools scrolls together with the buttons beside it.
 
 ### A slider
 
@@ -103,7 +105,7 @@ On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`)
 
 ### Undo, copy, compare
 
-- `Ctrl+Z` takes back the last step, whatever it was: an edit, a rating, a stack. A notice says what was taken back. With Shift it comes again (EDIT-10, specification `keyboard-shortcuts`).
+- `Ctrl+Z` takes back the last step, whatever it was: an edit, a rating, a stack. A notice says what was taken back, for an edit by the name of its tool, also on a layer. With Shift it comes again (EDIT-10, specification `keyboard-shortcuts`).
 - Because every step can be taken back, nothing inside an edit asks before it deletes: not a layer, not a part of a mask, not a repair (EDIT-11, UNDO-1).
 - C copies the edits of a photo, V gives them to all chosen photos as one step, and Shift + V asks which ones (EDIT-12).
 - Holding B, or the button on the photo, shows the photo without its edits.
@@ -129,7 +131,7 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
 | Result | Every stroke or drag counts at once and is one step for undo |
 
-Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. Going on to another part confirms the crop.
+Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. Going on to another part confirms the crop.
 
 ## Layers and masks
 
@@ -158,7 +160,7 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **The list** has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity. A click on the name chooses the layer, a click on "Photo" the whole photo (LAYER-2).
 - **The photo is the foundation.** It is no layer, so it looks different: a real picture in color, a stronger area, how it was developed and how many tools have changed it. It has no handle, no eye and no menu (LAYER-9).
 - **A new layer begins with a question,** "What do you want to edit?", and not with the name of a tool. Each answer has a short explanation (LAYER-10).
-- **Ready layers** stand below that question and not in a menu of their own. Each says what it does and with which tool, with a small picture of the open photo if the effect can be seen in it. It changes nothing before the first movement on the photo, and one line says which one that is (LAYER-16).
+- **Ready layers** are the second tab of that question and not a menu of their own, with those of the user first. Their values are weak: one sees the photo, not the template. Each says what it does and with which tool, with a small picture of the open photo if the effect can be seen in it. It changes nothing before the first movement on the photo, and one line says which one that is (LAYER-16).
 - **Room for the sliders.** Beside a photo, the mask is a part of its own before "Light", so only the list is always in sight, and most of the panel is left to what the user does now. Taking a tool for the mask opens it, and the brush stays ready in the other parts (LAYER-13).
 - **Nothing moves.** Choosing another layer, tool or mask leaves the list and the tools as high as they were. What does not fit is under "More" (LAYER-11). The list is as high as its layers, without an empty row. With more than two of them, a high window shows three or four rows and cuts the last one, so that one sees that there are more. So only a new or a deleted layer can move what is below.
 - **Trying a tool changes nothing.** Its handles are on the photo at once, but the mask gets an area only when it is moved, set or painted. What was not used is gone when the tool ends (LAYER-14).
@@ -172,6 +174,7 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **Limits** are said before they are reached: the button to add is disabled and says why (LAYER-8, BTN-6).
 - A mask is made of areas that add, take away or intersect. The kinds are object, brush, gradient, circle, brightness and colour (specification `photo-layers`). Beside the tools there is only "Add" and "Remove"; the list of areas is under "More".
 - An object is found with one click on it. A click adds what the layer does not cover, and takes away what it covers, so "Add" and "Remove" are gone meanwhile. "+" and "−" on the photo say what the layer covers since then, also for an object that it leaves out. With the keyboard, the arrow keys move a cross, and Enter taps. "Only this part" and "The whole object" say how much was meant.
+- With the keyboard, the focus goes to the photo when a tool is chosen, to its cross or its first handle, and back to the tool when it ends (`useToolFocus` in `toolFocus.ts`). After a click it stays where it is, so that the arrow keys still show other photos.
 - Deleting, duplicating and inverting are in the menu of the layer, as they are needed rarely.
 - The order of layers is changed by dragging the handle of a row, or with the arrow keys on it.
 - Keys: B paints with the brush, E takes away with it, and Alt changes between both while it is held. M shows or hides the mask, O changes between lightening and darkening in Dodge & Burn, and [ and ] change the size of the brush (`useLayerKeys.ts`).

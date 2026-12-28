@@ -80,7 +80,7 @@ it('shows nothing about film to those who do not use it', async () => {
   quickFix = { exposure: { exposure: 1 } }
   await edit()
   fireEvent.click(screen.getByRole('tab', { name: 'Develop' }))
-  expect(screen.getByText(/There is nothing to develop/)).toBeInTheDocument()
+  expect(screen.getByText(/Is this a scan of film/)).toBeInTheDocument()
   expect(film()).toBeNull()
   fireEvent.keyDown(window, { key: 'n' })
   expect(film()).toBeNull()

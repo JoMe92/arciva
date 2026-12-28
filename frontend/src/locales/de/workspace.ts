@@ -146,6 +146,7 @@ const texts: Texts = {
   'Use adjustments of {name}': 'Bearbeitung aus {name} übernehmen',
   // features/workspace/components/LayerTemplates.tsx
   Templates: 'Vorlagen',
+  'From Arciva': 'Von Arciva',
   'Your templates': 'Deine Vorlagen',
   'Name of the template': 'Name der Vorlage',
   'Move forward': 'Nach vorn',
@@ -174,7 +175,8 @@ const texts: Texts = {
     'Das gefundene Objekt gehört zu diesem Foto und wird nicht gespeichert.',
   '“{name}” is under “New layer” now.': '„{name}“ ist jetzt unter „Neue Ebene“.',
   // features/workspace/layers/templates.ts
-  'Dodge & Burn': 'Abwedeln & Nachbelichten',
+  // With places to break long words, as a tile on a phone is narrower than they are.
+  'Dodge & Burn': 'Abwedeln & Nach\u00ADbelichten',
   'Lighten and darken with the brush': 'Mit dem Pinsel aufhellen und abdunkeln',
   'Paint softly. Every stroke adds a little.': 'Male sanft. Jeder Strich verstärkt ein wenig.',
   Lighten: 'Aufhellen',
@@ -193,7 +195,7 @@ const texts: Texts = {
   'Clearer eyes': 'Augen betonen',
   'With a small brush': 'Mit einem kleinen Pinsel',
   'Paint over the colored part of the eyes.': 'Male über den farbigen Teil der Augen.',
-  'Bring back highlights': 'Lichter zurückholen',
+  'Bring back highlights': 'Lichter zurück\u00ADholen',
   'Only where it is bright': 'Nur wo es hell ist',
   'Paint roughly over the bright places. The dark ones stay.':
     'Male grob über die hellen Stellen. Die dunklen bleiben.',
@@ -254,7 +256,7 @@ const texts: Texts = {
   '{n} changes': '{n} Änderungen',
   'Whole photo': 'Ganzes Foto',
   'No more than {MAX_LAYERS} layers': 'Höchstens {MAX_LAYERS} Ebenen',
-  'Add layer': 'Ebene hinzufügen',
+  'Add layer “{name}”': 'Ebene „{name}“ hinzufügen',
   'Color of the mask': 'Farbe der Maske',
   'Copy mask from': 'Maske kopieren von',
   'Copy mask from…': 'Maske kopieren von…',
@@ -296,23 +298,63 @@ const texts: Texts = {
   'Update Arciva on the server to save templates for layers.':
     'Aktualisiere Arciva auf dem Server, um Vorlagen für Ebenen zu speichern.',
 
+  // features/workspace/components/LookDialog.tsx
+  'Save look': 'Look speichern',
+  'Name and group': 'Name und Gruppe',
+  'Update “{name}”': '„{name}“ aktualisieren',
+  Update: 'Aktualisieren',
+  'There is a look with this name. It will be replaced.':
+    'Es gibt schon einen Look mit diesem Namen. Er wird ersetzt.',
+  Group: 'Gruppe',
+  'What belongs to it': 'Was dazugehört',
+  'The edits of this photo together with its look “{name}”, as you see them now. Its crop, layers and retouching stay with it.':
+    'Die Bearbeitung dieses Fotos zusammen mit seinem Look „{name}“, so wie du es gerade siehst. Zuschnitt, Ebenen und Retusche bleiben beim Foto.',
+  'Fine details can look slightly different, because “{name}” also changes sharpness or clarity.':
+    'Feine Details können etwas anders aussehen, weil „{name}“ auch Schärfe oder Klarheit ändert.',
+  'Arciva has a look with this name itself. Choose another one.':
+    'Arciva hat selbst einen Look mit diesem Namen. Wähle einen anderen.',
+  'New group…': 'Neue Gruppe…',
+  'Name of the group': 'Name der Gruppe',
+  'The edits of this photo. Its crop, layers and retouching stay with it.':
+    'Die Bearbeitung dieses Fotos. Zuschnitt, Ebenen und Retusche bleiben beim Foto.',
+  'Photos that have this look already stay as they are.':
+    'Fotos, die diesen Look schon haben, bleiben unverändert.',
+  'The look could not be saved. {message}': 'Der Look konnte nicht gespeichert werden. {message}',
   // features/workspace/components/LooksTool.tsx
-  'The look could not be saved.': 'Der Look konnte nicht gespeichert werden.',
+  Look: 'Look',
+  'All ¦ looks': 'Alle',
+  'Own ¦ looks': 'Eigene',
+  'None ¦ look': 'Ohne',
+  'Groups of looks': 'Gruppen von Looks',
+  'Only in this photo': 'Nur in diesem Foto',
+  'Strength: {name}': 'Stärke: {name}',
+  '+ Save…': '+ Speichern…',
+  '+ Save look…': '+ Look speichern…',
+  'Go to the strength': 'Zur Stärke',
+  'Strength {value}. Go to the slider': 'Stärke {value}. Zum Regler',
+  'Edit the photo first, then save its edits as a look.':
+    'Bearbeite zuerst das Foto und speichere dann die Bearbeitung als Look.',
+  'Change name and group…': 'Name und Gruppe ändern…',
+  'Update with this photo…': 'Mit diesem Foto aktualisieren…',
+  'Takes over the edits of the open photo': 'Übernimmt die Bearbeitung des offenen Fotos',
+  '“{name}” is saved.': '„{name}“ ist gespeichert.',
+  '“{name}” will be deleted for good. Photos that have it stay as they are.':
+    '„{name}“ wird endgültig gelöscht. Fotos mit diesem Look bleiben unverändert.',
+  'You have no looks of your own yet. Edit a photo, then save its edits as a look.':
+    'Du hast noch keine eigenen Looks. Bearbeite ein Foto und speichere die Bearbeitung als Look.',
   'The look could not be deleted.': 'Der Look konnte nicht gelöscht werden.',
   'Your looks could not be loaded.': 'Deine Looks konnten nicht geladen werden.',
-  'Your looks': 'Deine Looks',
   'Delete {name} for good': '{name} endgültig löschen',
   '“{name}” will be deleted for good.': '„{name}“ wird endgültig gelöscht.',
-  'Built-in looks': 'Mitgelieferte Looks',
-  'Built in': 'Mitgeliefert',
-  'Looks by the assistant': 'Looks vom Assistenten',
-  'By the assistant': 'Vom Assistenten',
-  'Match a picture': 'Wie ein anderes Bild',
+  'Look from the assistant': 'Look vom Assistenten',
+  'Look from the assistant…': 'Look vom Assistenten…',
+  'Like another picture…': 'Wie ein anderes Bild…',
+  'Attach the picture to the message': 'Hänge das Bild an die Nachricht an',
+  'In the style of…': 'Im Stil von…',
+  'Write the name of a photographer': 'Schreibe den Namen einer Fotografin oder eines Fotografen',
   'Give this photo the look of the picture I attach':
     'Gib diesem Foto den Look des Bildes, das ich anhänge',
-  'Photographer…': 'Im Stil von…',
   'Develop this photo in the style of': 'Entwickle dieses Foto im Stil von',
-  'Save the edits of this photo as a look': 'Bearbeitung dieses Fotos als Look speichern',
   // features/workspace/components/MobileComponents.tsx
   'Export ¦ short': 'Export',
   Use: 'Übernehmen',
@@ -439,8 +481,9 @@ const texts: Texts = {
   'Your server can develop this photo as soon as it has it.':
     'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
   'Is this a scan? Then develop it here.': 'Ist das ein Scan? Dann entwickle ihn hier.',
-  'This photo is finished. There is nothing to develop.':
-    'Dieses Foto ist fertig. Hier gibt es nichts zu entwickeln.',
+  'Is this a scan of film? Turn on “Analog photography” to develop it. The switch is also in the menu ⋮.':
+    'Ist das ein Scan von Film? Schalte „Analoge Fotografie“ ein, um ihn zu entwickeln. Der Schalter ist auch im Menü ⋮.',
+  'Turn on Analog photography': 'Analoge Fotografie einschalten',
   'Arciva found no clear lines that are tilted. The photo stays as it is.':
     'Arciva hat keine deutlichen schiefen Linien gefunden. Das Foto bleibt, wie es ist.',
   'Straightened by {angle}.': 'Um {angle} begradigt.',
@@ -508,6 +551,7 @@ const texts: Texts = {
   'Light ¦ brightness': 'Licht',
   'Copy edits (C)': 'Bearbeitung kopieren (C)',
   'Paste edits (V)': 'Bearbeitung einfügen (V)',
+  'Painted layers cannot be copied.': 'Gemalte Ebenen lassen sich nicht kopieren.',
   'There are no edits to copy.': 'Es gibt keine Bearbeitung zum Kopieren.',
   'Copy the edits of a photo first.': 'Kopiere zuerst die Bearbeitung eines Fotos.',
   'Edits copied.': 'Bearbeitung kopiert.',
@@ -635,7 +679,6 @@ const texts: Texts = {
   'All ¦ tones': 'Gesamt',
   'Channel of the levels': 'Kanal der Tonwerte',
   'Black point': 'Schwarzpunkt',
-  Middle: 'Mitten',
   'White point': 'Weißpunkt',
   'Darkest tone': 'Dunkelster Ton',
   'Brightest tone': 'Hellster Ton',
@@ -680,6 +723,9 @@ const texts: Texts = {
   'Temperature and tint can still color its grays.':
     'Temperatur und Tönung können seine Grautöne noch färben.',
   'Set colors aside': 'Farbwerte zurücklegen',
+  'Remove the look': 'Look entfernen',
+  'The look “{name}” takes {share} of the colors out of this photo, after all tools here. This includes toning.':
+    'Der Look „{name}“ nimmt diesem Foto {share} der Farben, und zwar nach allen Werkzeugen hier. Das gilt auch für eine Tonung.',
   'Saturation, vibrance, HSL or point colors of this photo still change its grays. Set aside, they only come back with “Color”.':
     'Sättigung, Dynamik, HSL oder Punktfarben dieses Fotos ändern noch seine Grautöne. Zurückgelegt kommen sie erst mit „Farbe“ wieder.',
   // features/workspace/components/tools/ExposureGroup.tsx

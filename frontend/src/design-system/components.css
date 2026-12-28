@@ -724,6 +724,8 @@
 
     .phone-title {
       display: -webkit-box;
+      /* Not higher than two lines, or the third one would show below the "…". */
+      min-height: 0 !important;
       padding-inline: 4px !important;
       overflow-wrap: anywhere;
       white-space: normal;
@@ -743,6 +745,12 @@
 
   .phone-title--project {
     font-size: min(var(--text-subhead), 5vw);
+  }
+
+  @media (max-width: 17rem) {
+    .phone-title--project {
+      min-height: 44px !important;
+    }
   }
 
   @media (min-width: 17.001rem) {

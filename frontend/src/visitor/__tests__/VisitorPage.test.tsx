@@ -62,7 +62,10 @@ beforeEach(() => {
     })
   )
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
 
 const sayName = async (name: string) => {
   fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: name } })
@@ -154,6 +157,134 @@ it('opens no other addresses than websites', async () => {
   render(<VisitorPage token="secret" />)
   await screen.findByRole('link', { name: 'Privacy' })
   expect(screen.queryByRole('link', { name: 'Imprint' })).toBeNull()
+})
+
+const named = (more: Partial<Gallery> = {}) => ({
+  ...GALLERY,
+  me: { name: 'Jana', sent: false },
+  photos: [1, 2, 3, 4].map(photo),
+  ...more,
+})
+const pressed = () =>
+  screen
+    .getAllByRole('button', { name: /^Select photo/ })
+    .map((button) => button.getAttribute('aria-pressed') === 'true')
+
+it('selects by tapping the photos, and many with one request', async () => {
+  answers['GET '] = () => json(named())
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  // The whole photo is the button now.
+  expect(screen.queryByRole('button', { name: 'Open photo 1' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 1' }))
+  await waitFor(() => expect(pressed()[0]).toBe(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 3' }), { shiftKey: true })
+  await waitFor(() => expect(pressed()).toEqual([true, true, true, false]))
+  fireEvent.click(screen.getByRole('button', { name: 'Select all (4)' }))
+  await waitFor(() => expect(pressed()).toEqual([true, true, true, true]))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection (4)' }))
+  await waitFor(() => expect(pressed()).toEqual([false, false, false, false]))
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+  await waitFor(() => expect(pressed()).toEqual([true, true, true, true]))
+  await waitFor(() =>
+    expect(calls.slice(1)).toEqual([
+      ['PUT', '/marks/1', { chosen: true, stars: 0 }],
+      ['PUT', '/marks', { numbers: [2, 3], chosen: true }],
+      ['PUT', '/marks', { numbers: [4], chosen: true }],
+      ['PUT', '/marks', { numbers: [1, 2, 3, 4], chosen: false }],
+      ['PUT', '/marks', { numbers: [1, 2, 3, 4], chosen: true }],
+    ])
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(screen.getByRole('button', { name: 'Open photo 1' })).toBeInTheDocument()
+})
+
+it('takes many marks back that the host refuses', async () => {
+  answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }, photo(2)] }))
+  answers['PUT /marks'] = () => json({}, 429)
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select all (2)' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('too often')
+  await waitFor(() => expect(pressed()).toEqual([true, false]))
+})
+
+it('selects the open photo with the space bar', async () => {
+  answers['GET '] = () => json(named())
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 1' }))
+  const viewer = screen.getByRole('dialog')
+  fireEvent.keyDown(viewer, { key: ' ' })
+  expect(await within(viewer).findByRole('button', { name: 'Selected' })).toBeInTheDocument()
+  // In a text it is a space.
+  fireEvent.keyDown(within(viewer).getByLabelText('Comment on this photo'), { key: ' ' })
+  // On a button that was reached with the keys, it presses this button.
+  fireEvent.keyDown(within(viewer).getByRole('button', { name: 'Close' }), { key: ' ' })
+  expect(within(viewer).getByRole('button', { name: 'Selected' })).toBeInTheDocument()
+  expect(calls).toHaveLength(2)
+})
+
+it('says what to do, until it is closed', async () => {
+  const { unmount } = render(<VisitorPage token="secret" />)
+  const guide = within(await screen.findByRole('region', { name: 'How to select' }))
+  expect(guide.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+    'Tap the circle on each photo that you like. 1 photo is agreed.',
+    'Open a photo to give it stars, write a wish or mark a place.',
+    'Tap Send selection to Studio at the bottom.',
+  ])
+  fireEvent.click(guide.getByRole('button', { name: 'Close How to select' }))
+  unmount()
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'How it works' }))
+  expect(screen.getByRole('region', { name: 'How to select' })).toBeInTheDocument()
+})
+
+it('has other words where nothing can be selected', async () => {
+  answers['GET '] = () => json(named({ selection: false, downloads: null, stars: false }))
+  const { unmount } = render(<VisitorPage token="secret" />)
+  expect(await screen.findByRole('region', { name: 'How to give feedback' })).toHaveTextContent(
+    'Everything arrives at Studio at once.'
+  )
+  expect(screen.queryByRole('button', { name: /Send selection/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()
+  unmount()
+  answers['GET '] = () =>
+    json(named({ selection: false, downloads: null, stars: false, comments_allowed: false }))
+  render(<VisitorPage token="secret" />)
+  await screen.findByRole('heading', { name: 'Coast' })
+  expect(screen.queryByRole('button', { name: 'How it works' })).toBeNull()
+})
+
+it('says what sending means, and that it has worked', async () => {
+  answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }, photo(2)] }))
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Send selection to Studio' }))
+  const dialog = within(screen.getByRole('dialog'))
+  expect(dialog.getByText(/^Studio then sees your 1 photo and your comments/)).toBeInTheDocument()
+  expect(dialog.getByText(/cannot change the selection any more/)).toBeInTheDocument()
+  fireEvent.change(dialog.getByLabelText(/^Message/), { target: { value: 'Thanks' } })
+  fireEvent.click(dialog.getByRole('button', { name: 'Send 1 photo' }))
+  await screen.findByRole('dialog', { name: 'Selection sent' })
+  expect(calls.at(-1)).toEqual(['POST', '/send', { message: 'Thanks' }])
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(screen.getByText(/^Selection sent on/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Send selection/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'How to select' })).toBeNull()
+})
+
+it('can be ended with comments alone', async () => {
+  answers['GET '] = () => json(named())
+  const { unmount } = render(<VisitorPage token="secret" />)
+  // The comment that is there is of somebody else.
+  expect(await screen.findByRole('button', { name: /Send selection/ })).toBeDisabled()
+  unmount()
+  answers['GET '] = () => json(named({ comments: [{ ...GALLERY.comments[0], mine: true }] }))
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: /Send selection/ }))
+  expect(screen.getByText(/^You have selected no photos\. Studio has your/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Send without photos' }))
+  await screen.findByRole('dialog', { name: 'Selection sent' })
 })
 
 it('has all its texts in the one file that visitors load', () => {

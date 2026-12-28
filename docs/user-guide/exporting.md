@@ -112,13 +112,20 @@ To add photos, select them in the project or the library, choose **Share gallery
 
 Turn on what you want when you share the gallery, or later with **Change gallery** in its menu.
 
-- **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. With **Send selection**, they tell you that they are done, and then nothing changes until you let them change it again.
+- **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. At the end they tap **Send selection to** with your name. Before that, the page says what it means, and afterwards on which day it was sent. Then nothing changes until you let them change it again. Who only wrote comments can send as well, to say that nothing should be selected.
 - **Let visitors give stars:** one to five for each photo.
 - **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean.
 
 Before they say anything, visitors enter a name, and **each has a selection of their own**. Galleries on your own server from version 0.54 or earlier had one selection for all, without names. It is still there: whoever enters a name first goes on with it, and notes have become comments.
 
 When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** in the gallery marks the selected photos as picks in the project you shared them from, or collects them in a new project. For a gallery on your own server, it is under **Selection** in the list. Stars and comments of visitors never change your own.
+
+### What the page explains
+
+A box above the photos says in a few steps what to do. It depends on what you allow, and names you if you entered your name. Whoever closes it finds it again under **How it works**.
+
+- **Select** above the photos: then a tap anywhere on a photo selects it, until **Done**. **Select all** and **Clear selection** are for the photos that are shown. The circle on a photo always works
+- **On a computer:** Shift and a click select all photos in between, Ctrl and a click select one, and the space bar selects the open photo
 
 ### Good to know
 

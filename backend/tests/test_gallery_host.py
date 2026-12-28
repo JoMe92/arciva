@@ -110,6 +110,35 @@ def test_each_visitor_has_an_own_selection(host) -> None:
     assert ben.put("/v1/shared/one/marks/1", json={"chosen": True}).status_code == 204
 
 
+def test_many_photos_at_once(host) -> None:
+    app, add = host
+    add("one")
+    anna, url = visitor(app, "one"), "/v1/shared/one"
+
+    def choose(numbers: list[int], chosen: bool = True) -> int:
+        body = {"numbers": numbers, "chosen": chosen}
+        return anna.put(f"{url}/marks", json=body).status_code
+
+    def marks() -> list[tuple[bool, int]]:
+        photos = anna.get(url).json()["photos"]
+        return [(photo["chosen"], photo["stars"]) for photo in photos]
+
+    anna.put(f"{url}/marks/2", json={"chosen": False, "stars": 3})
+    assert choose([1, 2, 2]) == 204
+    assert marks() == [(True, 0), (True, 3)]
+    # One photo that is not there, and nothing changes.
+    assert choose([1, 99], False) == 404
+    assert choose([]) == choose([1] * 2001) == 422
+    assert marks() == [(True, 0), (True, 3)]
+    assert choose([1, 2], False) == 204
+    assert marks() == [(False, 0), (False, 3)]
+    anna.post(f"{url}/send", json={})
+    assert choose([1]) == 409
+    looking = TestClient(app)
+    body = {"numbers": [1], "chosen": True}
+    assert looking.put(f"{url}/marks", json=body).status_code == 401
+
+
 def test_comments_with_a_place(host) -> None:
     app, add = host
     add("one")

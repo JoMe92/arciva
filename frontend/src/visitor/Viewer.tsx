@@ -37,6 +37,11 @@ export function Viewer({
   const { token } = visit
   const { compact } = useCompactLayout()
   const dialogRef = useRef<HTMLDivElement>(null)
+  /** So that the keys mean the photo again, and not the button that was clicked last. */
+  const handleClick = (event: React.MouseEvent) => {
+    // Without a mouse or a finger, the button keeps the focus.
+    if (event.detail > 0 && document.activeElement?.tagName === 'BUTTON') dialogRef.current?.focus()
+  }
   const [photoOnly, setPhotoOnly] = useState(false)
   const [talking, setTalking] = useState(false)
   const [tool, setTool] = useState<ShapeKind | null>(null)
@@ -62,6 +67,7 @@ export function Viewer({
     [placed]
   )
 
+  const toggle = () => void visit.mark(photo, { chosen: !photo.chosen })
   const step = (delta: 1 | -1) => {
     const next = photos[index + delta]
     if (!next) return
@@ -105,7 +111,9 @@ export function Viewer({
     } else if (writing) return trapTab(event, dialogRef.current)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key === 'ArrowLeft') step(-1)
-    else return trapTab(event, dialogRef.current)
+    else if (event.key === ' ' && event.target === dialogRef.current && gallery.selection) {
+      if (!locked && !event.repeat) toggle()
+    } else return trapTab(event, dialogRef.current)
     event.preventDefault()
   }
 
@@ -129,7 +137,8 @@ export function Viewer({
         type="button"
         aria-pressed={photo.chosen}
         disabled={locked}
-        onClick={() => void visit.mark(photo, { chosen: !photo.chosen })}
+        onClick={toggle}
+        title={compact ? undefined : t('Select (Space)')}
         className={`btn ${photo.chosen ? 'btn--primary' : dark ? 'btn--photo' : 'btn--secondary'}`}
       >
         {photo.chosen ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
@@ -156,6 +165,7 @@ export function Viewer({
       aria-label={t('Photo {value} of {length}', { value: index + 1, length: photos.length })}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
+      onClick={handleClick}
       className="fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none lg:flex-row"
     >
       <div className="relative min-h-0 min-w-0 flex-1">
@@ -263,7 +273,8 @@ export function Viewer({
         >
           {compact ? (
             <header className="flex items-center justify-between py-1 pl-4 pr-1">
-              <h2 className="text-headline">{t('Comments')}</h2>
+              <h2 className="min-w-0 flex-1 truncate text-headline">{t('Comments')}</h2>
+              {chooseButton(false)}
               <button
                 type="button"
                 onClick={() => {
@@ -281,7 +292,7 @@ export function Viewer({
               <div className="grid">{chooseButton(false)}</div>
               <div className="flex justify-center text-primary">{stars}</div>
               {locked ? (
-                <p className="field-hint text-center">{t('Your selection was sent. Thank you.')}</p>
+                <p className="field-hint text-center">{t('Your selection was sent.')}</p>
               ) : null}
             </div>
           ) : null}
@@ -321,10 +332,11 @@ export function Viewer({
           ) : null}
         </aside>
       ) : (
-        <div className={`safe-bottom safe-x ${bar}`}>
+        <div className="safe-bottom safe-x">
           <div className="flex items-center justify-between gap-1 p-2 [&>.btn]:flex-shrink-0 [&>.btn]:px-4">
+            {/* Stays when a tap hides the rest, because it is what most have come for. */}
             {chooseButton(true)}
-            {stars}
+            <div className={`min-w-0 ${bar}`}>{stars}</div>
             {canTalk || comments.length ? (
               <button
                 type="button"
@@ -334,7 +346,7 @@ export function Viewer({
                     ? count(comments.length, '{n} comment', '{n} comments')
                     : t('Comment on this photo')
                 }
-                className="btn btn--photo"
+                className={`btn btn--photo ${bar}`}
               >
                 <CommentIcon className="h-5 w-5" />
                 {comments.length ? <span className="tabular-nums">{comments.length}</span> : null}

@@ -1,6 +1,7 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  Send: 'Senden',
   // features/agent/OpenAgentButton.tsx
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',

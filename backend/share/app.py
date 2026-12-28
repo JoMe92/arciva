@@ -85,13 +85,22 @@ def _open_gallery(request: Request, token: str) -> Gallery:
     return Gallery(shared, store.visitor(shared, secret))
 
 
-def _known(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
-    """For everything that is written down: it needs a name."""
+def _named(request: Request, gallery: Gallery, what: str, count: int) -> Gallery:
     if gallery.visitor is None or not gallery.visitor.name:
         raise HTTPException(401, "Please enter your name first.")
-    if not _limits(request).allow("write", str(gallery.visitor.id), 60, 60):
+    if not _limits(request).allow(what, str(gallery.visitor.id), count, 60):
         raise HTTPException(429, "Too many changes. Please wait a moment.")
     return gallery
+
+
+def _known(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
+    """For everything that is written down: it needs a name."""
+    return _named(request, gallery, "write", 60)
+
+
+def _choosing(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
+    """Whoever taps one photo after the other is fast, and it needs no space."""
+    return _named(request, gallery, "mark", 300)
 
 
 def _set_cookie(
@@ -216,7 +225,7 @@ def mark(
     request: Request,
     number: int,
     body: rules.Mark,
-    gallery: Gallery = Depends(_known),
+    gallery: Gallery = Depends(_choosing),
 ) -> None:
     if (body.chosen and not gallery.page["selection"]) or (
         body.stars and not gallery.page["stars"]
@@ -226,6 +235,20 @@ def mark(
     _store(request).mark(
         gallery.shared, gallery.visitor, number, body.chosen, body.stars
     )
+
+
+@router.put("/marks", status_code=204)
+def choose(
+    request: Request, body: rules.Choice, gallery: Gallery = Depends(_choosing)
+) -> None:
+    if not gallery.page["selection"]:
+        raise HTTPException(403, "This gallery does not ask for it.")
+    numbers = sorted(set(body.numbers))
+    store = _store(request)
+    there = {row["number"] for row in store.photos(gallery.shared, None)}
+    if not there.issuperset(numbers):
+        raise HTTPException(404, "This photo is not in the gallery.")
+    store.choose(gallery.shared, gallery.visitor, numbers, body.chosen)
 
 
 @router.post("/send", status_code=204)

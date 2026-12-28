@@ -126,6 +126,7 @@ export function Composer({
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [arrived, setArrived] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (shape) field.current?.focus()
@@ -135,8 +136,12 @@ export function Composer({
     if (!text.trim() || pending) return
     setPending(true)
     setError(null)
+    setArrived(false)
     try {
-      if (await onSend(text.trim())) setText('')
+      if (await onSend(text.trim())) {
+        setText('')
+        setArrived(true)
+      }
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
@@ -197,6 +202,9 @@ export function Composer({
       <button type="submit" disabled={!text.trim() || pending} className="btn btn--primary w-full">
         {pending ? t('Sending…') : t('Send comment')}
       </button>
+      <p role="status" className="field-hint empty:hidden">
+        {arrived && !text ? t('The comment has arrived.') : null}
+      </p>
     </form>
   )
 }

@@ -133,6 +133,14 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 - **WHEN** a visitor changes the selection after it was sent
 - **THEN** nothing changes, and the gallery says why
 
+#### Scenario: Sending
+- **WHEN** a visitor wants to send the selection
+- **THEN** the page names the owner if the name is known, says how many photos are sent and that the selection cannot be changed afterwards, and then shows for good that and when it was sent
+
+#### Scenario: Only comments
+- **WHEN** a visitor has written comments or given stars but selected no photo
+- **THEN** the selection can be sent, and the page says that comments and stars have arrived already
+
 #### Scenario: Not asked for
 - **WHEN** the owner did not ask for a selection, or the visitor has not entered the password
 - **THEN** no selection is kept
@@ -140,6 +148,28 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 #### Scenario: New for the owner
 - **WHEN** a visitor has sent a selection, and the owner opens any page of the application
 - **THEN** the library in the navigation and the gallery are marked, until the owner has opened the selection, which is also possible if it has no photos
+
+### Requirement: Help for visitors
+The page SHALL say in a few steps what a visitor can do, only for what the owner allows. It SHALL be possible to close this and to open it again. The text SHALL say whether something has to be sent.
+
+#### Scenario: Selection asked for
+- **WHEN** a visitor opens a gallery with a selection for the first time
+- **THEN** the steps say how to select, what an open photo offers, and which button sends
+
+#### Scenario: Only comments allowed
+- **WHEN** the owner asks for no selection but allows comments
+- **THEN** the page says that they arrive at once, and offers nothing to send
+
+### Requirement: Selecting many photos
+Visitors SHALL be able to select photos by tapping anywhere on them, to select all shown photos and to take that back. On a computer, Shift SHALL select a range, and the space bar SHALL select the open photo. Many photos SHALL be one request, which changes all of them or none, and SHALL keep their stars.
+
+#### Scenario: All photos with comments
+- **WHEN** a visitor shows only photos with comments and selects all
+- **THEN** only these are selected, and the number on the button said how many
+
+#### Scenario: Cleared by accident
+- **WHEN** a visitor clears the selection of all shown photos
+- **THEN** one tap brings it back
 
 ### Requirement: Stars and comments of visitors
 If the owner allows it, visitors SHALL be able to give stars, to comment on photos and on the gallery, and to mark a place on a photo. The owner SHALL be able to answer, to close and to delete comments. Texts SHALL be shown as text only. Nothing of it SHALL change the marks of the owner.

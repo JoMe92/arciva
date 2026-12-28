@@ -51,7 +51,7 @@ export async function openSmallProject(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'http://localhost')
-      const more = answer?.(pathname, init)
+      const more = await answer?.(pathname, init)
       if (more) return json(more)
       if (pathname.endsWith('/projects/p/assets')) return json(photos)
       if (pathname.endsWith('/projects/p'))
@@ -59,11 +59,10 @@ export async function openSmallProject(
       return new Response('{}', { status: 404 })
     })
   )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <ThemeProvider>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/projects/p']}>
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
@@ -73,5 +72,5 @@ export async function openSmallProject(
     </ThemeProvider>
   )
   await screen.findAllByText(new RegExp(`of ${photos.length}\\b|^${photos.length} photos`))
-  return view
+  return { ...view, client }
 }

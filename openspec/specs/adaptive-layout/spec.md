@@ -59,7 +59,7 @@ The project list SHALL provide preview images from the project's photos when non
 ### Requirement: Main navigation
 Projects, library, archive and color profiles SHALL be reachable from each other with one tap and SHALL mark the current page. Compact screens show this navigation at the bottom, or at the side if they are lower than 500 px. Wide screens show it in the header.
 
-A page below one of these places SHALL mark its place. The library SHALL only have pages that show photos: all photos, the map, people and things, similar photos, shared galleries and the trash.
+A page below one of these places SHALL mark its place. "This phone" belongs to the library. The devices and the switch from another app belong to the settings, whose button is marked on wide screens. The library SHALL only have pages that show photos: all photos, the map, people and things, similar photos, shared galleries and the trash.
 
 #### Scenario: From the library to the archive on a phone
 - **WHEN** a user taps Archive in the library

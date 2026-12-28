@@ -12,8 +12,8 @@ type Page = {
   to: string
   label: string
   Icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
-  /** Another address that belongs to the page. */
-  also?: string
+  /** Other addresses that belong to the page. */
+  also?: string[]
 }
 
 /** What is made in projects. The title of each page is its name here. */
@@ -24,9 +24,9 @@ export const PROJECT_PAGES: Page[] = [
 
 /** Everything that shows the photos of the library. */
 export const LIBRARY_PAGES: Page[] = [
-  { to: '/library', label: t('All photos'), Icon: LibraryIcon, also: '/sort-out' },
+  { to: '/library', label: t('All photos'), Icon: LibraryIcon, also: ['/sort-out', '/this-phone'] },
   { to: '/map', label: t('Map'), Icon: MapIcon },
-  { to: '/people', label: t('People and things'), Icon: PeopleIcon, also: '/where-else' },
+  { to: '/people', label: t('People and things'), Icon: PeopleIcon, also: ['/where-else'] },
   { to: '/similar', label: t('Similar photos'), Icon: SimilarIcon },
   { to: '/galleries', label: t('Shared galleries'), Icon: LinkIcon },
   { to: '/trash', label: t('Trash'), Icon: TrashIcon },
@@ -42,8 +42,20 @@ const PLACES = [
 export const pagesAround = (pathname: string) => {
   const first = pathname.replace(/^(\/[^/]+)\/.*/, '$1')
   for (const place of PLACES) {
-    const here = place.pages.find(({ to, also }) => to === first || also === first)
+    const here = place.pages.find(({ to, also }) => to === first || also?.includes(first))
     if (here) return { ...place, here }
   }
   return undefined
+}
+
+/** Pages that are opened from the settings, which are no place of the navigation. */
+const SETTINGS_PAGES = ['/devices', '/switch']
+
+export const isSettingsPage = (pathname: string) => SETTINGS_PAGES.includes(pathname)
+
+/** Where the arrow of a phone leads: from every page that is no place itself. */
+export const wayBack = (pathname: string) => {
+  // The settings can be opened anywhere, so their pages lead to the start.
+  const around = pagesAround(isSettingsPage(pathname) ? '/' : pathname)
+  return around && around.place !== pathname ? { to: around.place, label: around.back } : undefined
 }

@@ -242,7 +242,7 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 `AppHeader` and `BottomNav` in `AppNav.tsx`; inside a project `MobileNav` in `MobileComponents.tsx`.
 
 - 3 to 5 places, always the same, each with icon and word. They change the place and never do anything else.
-- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`.
+- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`. A place whose page below it is open looks the same, with `aria-current="true"`.
 - Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`navPages.ts`). On a phone they are in the menu, and the arrow back leads to the first page of the place. At most 6 pages below a place: a seventh is a sign that something stands in the wrong place.
 - **Jump marks** for the parts of a long dialog: `SectionNav.tsx`, above the content that scrolls. They look like the navigation, but only scroll: all parts stay below each other on one page. The part that is read has `aria-current="true"`, never `"page"`.
 - Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.

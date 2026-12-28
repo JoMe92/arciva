@@ -22,7 +22,7 @@ import { ChevronLeftIcon, FolderIcon } from '../features/workspace/components/ic
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import PaletteIcon from '../shared/icons/PaletteIcon'
-import { pagesAround } from './navPages'
+import { isSettingsPage, pagesAround, wayBack } from './navPages'
 import { count, t } from '../shared/i18n'
 
 const PAGES = [
@@ -35,12 +35,13 @@ const PAGES = [
 function usePages() {
   const { pathname } = useLocation()
   const place = pagesAround(pathname)?.place
-  return PAGES.map((page) => ({
-    ...page,
+  return PAGES.map((page) => {
     // Also on the pages below a place, and on those that open from one of its pages.
-    active: pathname === page.to || place === page.to || pathname.startsWith(`${page.to}/`),
-    current: pathname === page.to ? ('page' as const) : undefined,
-  }))
+    const active = pathname === page.to || place === page.to || pathname.startsWith(`${page.to}/`)
+    // There, the link does not lead to the page itself, so it is not `page`.
+    const current = pathname === page.to ? ('page' as const) : active || undefined
+    return { ...page, active, current }
+  })
 }
 
 /** News on a place of the navigation. The name of the link has to say it as well. */
@@ -141,6 +142,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const around = pagesAround(pathname)
+  const back = wayBack(pathname)
   const news = useNewSelections()
   usePageTitle(title)
 
@@ -170,13 +172,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
       <div
         className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? '' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
       >
-        {compact && around && around.here.to !== around.place ? (
-          <Link
-            to={around.place}
-            aria-label={around.back}
-            title={around.back}
-            className="icon-button"
-          >
+        {compact && back ? (
+          <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
         ) : (
@@ -210,7 +207,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
               type="button"
               onClick={() => setSettingsOpen(true)}
               title={t('Application settings')}
-              className="btn btn--secondary btn--compact"
+              data-active={isSettingsPage(pathname) || undefined}
+              className="btn btn--secondary btn--compact data-active:border-primary data-active:bg-surface-muted"
             >
               <SettingsIcon className="h-4 w-4" aria-hidden="true" />
               {t('Settings')}

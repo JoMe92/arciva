@@ -48,7 +48,7 @@ import { SUBJECTS_KEY } from '../things/keys'
 import { shownFilters } from '../things/shownFilters'
 import type { PhotoOrder } from '../../shared/api/assets'
 import SortSelect from '../workspace/components/SortSelect'
-import SmartAlbums from './components/SmartAlbums'
+import SmartAlbums, { AlbumNameForm } from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
 import {
   ALBUMS_KEY,
@@ -1407,7 +1407,16 @@ export default function ImageHubBrowser({
   }
   // With the filters: in their bar, or in the open panel. A phone has room for it only there.
   const saveAlbumButton =
-    albumFilters && !activeAlbum && !namingAlbum ? (
+    !albumFilters || activeAlbum ? null : namingAlbum ? (
+      // On a phone, the form has a row of its own, as it needs the whole width.
+      compact ? null : (
+        <AlbumNameForm
+          albums={albums}
+          filters={albumFilters}
+          onClose={() => setNamingAlbum(false)}
+        />
+      )
+    ) : (
       <button
         type="button"
         onClick={() => setNamingAlbum(true)}
@@ -1415,7 +1424,7 @@ export default function ImageHubBrowser({
       >
         {t('Save as album…')}
       </button>
-    ) : null
+    )
   const sourceLabel =
     tab === 'all'
       ? (activeAlbum?.name ?? (filters.area ? t('Area on the map') : t('All photos')))
@@ -1519,10 +1528,12 @@ export default function ImageHubBrowser({
           {pickedActions.filter(({ danger }) => danger).map(barButton)}
         </>
       ) : null}
-      {mode === 'page' && tiles.length ? (
+      {mode === 'page' ? (
         <button
           type="button"
           aria-pressed={picked !== null}
+          // It stays while a search loads, or the field would move under the finger.
+          disabled={!picked && !tiles.length}
           onClick={() => {
             if (picked) setPicked(null)
             else startPicking()
@@ -1629,6 +1640,7 @@ export default function ImageHubBrowser({
             active={activeAlbum}
             filters={albumFilters}
             naming={namingAlbum}
+            formElsewhere={!compact}
             onNaming={setNamingAlbum}
             onOpen={(album) => {
               setTab('all')

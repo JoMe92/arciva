@@ -1,12 +1,12 @@
 import Disclosure from '../../../components/Disclosure'
 import { useQuery } from '@tanstack/react-query'
-import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import RatingReasons from '../../ai/RatingReasons'
 import InThisPhoto from '../../things/InThisPhoto'
 import { captureTime } from '../../../shared/captureTime'
 import { withChanges } from '../../workspace/components/ChangeableFacts'
+import { OverlayDialog } from '../../workspace/components/Common'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
@@ -54,7 +54,7 @@ export default function PhotoDetailsDialog({
   const rows = buildMetadataRows(data?.metadata)
 
   return (
-    <ModalShell title={t('Info')} onClose={onClose}>
+    <OverlayDialog title={t('Info')} onClose={onClose} maxWidthClass="max-w-lg">
       <div className="space-y-4">
         <PhotoWarnings
           assetId={photo.asset_id}
@@ -105,6 +105,6 @@ export default function PhotoDetailsDialog({
           </Disclosure>
         ) : null}
       </div>
-    </ModalShell>
+    </OverlayDialog>
   )
 }

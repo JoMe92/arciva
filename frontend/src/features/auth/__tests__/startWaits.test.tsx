@@ -108,3 +108,10 @@ it('shows nothing of an account that was logged out before', async () => {
   await act(() => vi.advanceTimersByTimeAsync(5_000))
   expect(await screen.findByText('login', {}, { timeout: 3000 })).toBeInTheDocument()
 })
+
+it('says in the app for phones that there is no connection, where the phone answers with 503', async () => {
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+  answer = () => Response.json({ detail: 'There is no connection to the server' }, { status: 503 })
+  show()
+  expect(await screen.findByText('waits for connection', {}, { timeout: 3000 })).toBeInTheDocument()
+})

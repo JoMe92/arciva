@@ -13,6 +13,7 @@ import { forgetRequests } from '../agent/agentStore'
 import { forgetImport, setImportOwner } from '../hub/importPhotos'
 import { forgetSharedPhotos } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
+import { isNative } from '../../shared/native'
 import { untilNextTry } from '../../shared/api/server'
 import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
@@ -55,8 +56,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (error) {
           const { status } = error as { status?: number }
           if (status === 401) return null
+          // Without a connection, the app for phones answers by itself, with 503.
+          const answered = status !== undefined && !(isNative() && status === 503)
           // The login would look as if the session were over, and could not work either.
-          if (!stop.signal.aborted) setWaitsFor(status ? 'server' : 'connection')
+          if (!stop.signal.aborted) setWaitsFor(answered ? 'server' : 'connection')
           await untilNextTry(stop.signal)
         }
       }

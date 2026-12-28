@@ -35,6 +35,8 @@ export type TemplateLayer = {
   /** What is in the mask besides what is still to be painted, found or drawn. */
   mask: MaskPart[]
   brush?: BrushSettings
+  /** How soft the edge of the circle is that the user draws. */
+  feather?: number
 }
 
 export type LayerTemplate = {
@@ -127,7 +129,10 @@ const single = (
   layers: [{ preset: key, name, opacity: 1, mask: [], ...layer }],
 })
 
-/** None of them changes the photo before the user has painted, drawn or tapped something. */
+/**
+ * None of them changes the photo before the user has painted, drawn or tapped something. Their
+ * values are weak: one should see the photo and not the template, and more is one slider away.
+ */
 export const LAYER_TEMPLATES: LayerTemplate[] = [
   {
     key: 'dodge-burn',
@@ -148,8 +153,8 @@ export const LAYER_TEMPLATES: LayerTemplate[] = [
     {
       start: 'linear',
       look: look((state) => {
-        state.exposure.exposure = -0.6
-        state.exposure.highlights = -0.3
+        state.exposure.exposure = -0.25
+        state.detail.dehaze = 0.1
         state.color.vibrance = 0.15
       }),
     }
@@ -165,9 +170,10 @@ export const LAYER_TEMPLATES: LayerTemplate[] = [
     {
       start: 'radial',
       look: look((state) => {
-        state.exposure.exposure = 0.35
-        state.exposure.shadows = 0.15
+        state.exposure.exposure = 0.2
+        state.exposure.shadows = 0.1
       }),
+      feather: 0.8,
     }
   ),
   single(
@@ -180,10 +186,10 @@ export const LAYER_TEMPLATES: LayerTemplate[] = [
     {
       start: 'brush',
       look: look((state) => {
-        state.detail.texture = -0.45
-        state.detail.clarity = -0.2
+        state.detail.texture = -0.35
+        state.detail.clarity = -0.1
       }),
-      brush: { size: 0.6, softness: 0.8, opacity: 0.6 },
+      brush: { size: 0.6, softness: 1, opacity: 0.5 },
     }
   ),
   single(
@@ -196,11 +202,11 @@ export const LAYER_TEMPLATES: LayerTemplate[] = [
     {
       start: 'brush',
       look: look((state) => {
-        state.exposure.exposure = 0.3
-        state.detail.clarity = 0.25
-        state.color.saturation = 0.1
+        state.exposure.exposure = 0.2
+        state.detail.clarity = 0.2
+        state.color.saturation = 0.08
       }),
-      brush: { size: 0.3, softness: 0.6, opacity: 0.6 },
+      brush: { size: 0.3, softness: 0.8, opacity: 0.6 },
     }
   ),
   single(
@@ -214,11 +220,13 @@ export const LAYER_TEMPLATES: LayerTemplate[] = [
     {
       start: 'brush',
       look: look((state) => {
-        state.exposure.exposure = -0.3
-        state.exposure.highlights = -0.6
+        // More would turn a bright sky gray. Dehaze gives it back the contrast this takes.
+        state.exposure.highlights = -0.1
+        state.detail.dehaze = 0.1
+        state.detail.clarity = 0.2
       }),
-      mask: [only(range(0.65, 1, 0.25))],
-      brush: { size: 0.8, softness: 0.7, opacity: 1 },
+      mask: [only(range(0.6, 1, 0.35))],
+      brush: { size: 0.8, softness: 1, opacity: 0.5 },
     }
   ),
   single(
@@ -229,9 +237,14 @@ export const LAYER_TEMPLATES: LayerTemplate[] = [
       next: t('Tap the object that keeps its colors.'),
       picture: 'around',
     },
-    { start: 'background', look: look((state) => void (state.color.saturation = -0.6)) }
+    { start: 'background', look: look((state) => void (state.color.saturation = -0.35)) }
   ),
 ]
+
+const builtInLayer = (preset: string | undefined) =>
+  LAYER_TEMPLATES.flatMap(({ layers }) => layers).find((layer) => layer.preset === preset)
+export const firstBrushOf = (preset: string | undefined) => builtInLayer(preset)?.brush
+export const firstFeatherOf = (preset: string | undefined) => builtInLayer(preset)?.feather
 
 /** What to do next with a layer from a template that comes with Arciva. */
 export const nextStepOf = (preset: string | undefined) =>

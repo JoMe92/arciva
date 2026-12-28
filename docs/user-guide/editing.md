@@ -109,7 +109,7 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 
 ### Templates: ready layers
 
-Below these choices, **New layer** has templates. One press makes a layer with a name, its edits and the right tool. The photo changes only when you paint, drag or tap in it. The photo says what to do.
+**New layer** has a second tab, **Templates**. One press makes a layer with a name, its edits and the right tool. The photo changes only when you paint, drag or tap in it. The photo says what to do.
 
 | Template | What to do |
 | --- | --- |
@@ -121,11 +121,11 @@ Below these choices, **New layer** has templates. One press makes a layer with a
 | **Bring back highlights** | Paint roughly over the bright places. The dark ones stay as they are. |
 | **Mute the background** | Tap the object that keeps its colours. |
 
-![The question for a new layer with the templates below it](images/layer-templates.webp "New layer: what do you want to edit, and the templates.") ![Dodge & Burn with its brush](images/dodge-burn.webp "Dodge & Burn: lighten and darken with a soft brush.")
+![The templates for a new layer](images/layer-templates.webp "New layer: the templates.") ![Dodge & Burn with its brush](images/dodge-burn.webp "Dodge & Burn: lighten and darken with a soft brush.")
 
-They are layers like all others, so you can change everything about them. Arciva remembers the brush of each template on this device. With a pen that feels pressure, a stroke is weaker if you press lightly.
+They are layers like all others, so you can change everything about them. Their values are weak, so that one sees the photo and not the template: for more, move the sliders. Arciva remembers the brush of each template on this device. **Remove** has a strength of its own, at first 100. With a pen that feels pressure, a stroke is weaker if you press lightly.
 
-**Your own templates:** open the menu **⋮** of a layer and choose **Save as a template…**. You can save this layer or all layers of the photo together. The edits, the opacity, the kind of the mask and the brush are saved. What you painted and found objects belong to the photo and stay there. Your templates are then under **New layer** on all your devices. Their menu **⋮** renames, moves and deletes them. Layers that you made with them stay.
+**Your own templates:** open the menu **⋮** of a layer and choose **Save as a template…**. You can save this layer or all layers of the photo together. The edits, the opacity, the kind of the mask and the brush are saved. What you painted and found objects belong to the photo and stay there. Your templates are then the first ones under **New layer → Templates**, on all your devices. Their menu **⋮** renames, moves and deletes them. Layers that you made with them stay.
 
 ### Change the mask
 

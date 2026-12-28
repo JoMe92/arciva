@@ -1,9 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import ActionList from '../../../components/ActionList'
+import Tabs from '../../../components/Tabs'
+import { fetchLayerPresets } from '../../../shared/api/layerPresets'
+import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { MAX_LAYERS, START_NAMES, type LayerStart } from '../layers/layerState'
 import type { LayerTemplate } from '../layers/templates'
 import { OverlayDialog } from './Common'
-import { LayerTemplates } from './LayerTemplates'
+import { LayerTemplates, TEMPLATES_KEY } from './LayerTemplates'
 import { LineIcon, PATHS, START_PATHS } from './maskIcons'
 import { t } from '../../../shared/i18n'
 
@@ -17,6 +21,12 @@ const CHOICES: { start: LayerStart; hint: string }[] = [
   { start: 'color', hint: t('Places of one color') },
   { start: 'whole', hint: t('Without a mask') },
 ]
+
+const PARTS = [
+  { value: 'tools', label: t('Tools') },
+  { value: 'templates', label: t('Templates') },
+] as const
+const PANEL = 'new-layer-choices'
 
 /** The button for a new layer. It asks what is to be edited, and not which tool to take. */
 export function NewLayer({
@@ -34,6 +44,13 @@ export function NewLayer({
 }) {
   const full = free <= 0
   const [button, setButton] = useState<DOMRect | null>(null)
+  const [part, setPart] = useRemembered(
+    'workspace-new-layer',
+    PARTS.map(({ value }) => value),
+    'tools'
+  )
+  // Known before the question is asked, so that own templates do not push the others down.
+  useQuery({ queryKey: TEMPLATES_KEY, queryFn: fetchLayerPresets, staleTime: 60_000 })
   return (
     <>
       <button
@@ -54,27 +71,39 @@ export function NewLayer({
           anchorRect={button}
           onClose={() => setButton(null)}
         >
-          <ActionList
-            tiles
+          <Tabs
             label={t('What do you want to edit?')}
-            actions={CHOICES.map(({ start, hint }) => ({
-              key: start,
-              icon: <LineIcon path={START_PATHS[start]} />,
-              title: START_NAMES[start],
-              hint,
-            }))}
-            onSelect={(start) => {
-              setButton(null)
-              onChoose(start as LayerStart)
-            }}
+            tabs={[...PARTS]}
+            value={part}
+            onChange={setPart}
+            panelId={PANEL}
           />
-          <LayerTemplates
-            free={free}
-            onChoose={(template) => {
-              setButton(null)
-              onTemplate(template)
-            }}
-          />
+          <div id={PANEL} role="tabpanel" aria-labelledby={`tab-${part}`} className="mt-4">
+            {part === 'tools' ? (
+              <ActionList
+                tiles
+                label={t('What do you want to edit?')}
+                actions={CHOICES.map(({ start, hint }) => ({
+                  key: start,
+                  icon: <LineIcon path={START_PATHS[start]} />,
+                  title: START_NAMES[start],
+                  hint,
+                }))}
+                onSelect={(start) => {
+                  setButton(null)
+                  onChoose(start as LayerStart)
+                }}
+              />
+            ) : (
+              <LayerTemplates
+                free={free}
+                onChoose={(template) => {
+                  setButton(null)
+                  onTemplate(template)
+                }}
+              />
+            )}
+          </div>
         </OverlayDialog>
       ) : null}
     </>

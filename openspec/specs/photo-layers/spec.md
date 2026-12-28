@@ -121,6 +121,11 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 - **WHEN** the photo is turned, cropped or straightened afterwards
 - **THEN** the mask stays on the same content
 
+#### Scenario: Tool with the keyboard
+- **WHEN** a tool that is set on the photo is chosen with the keyboard
+- **THEN** the focus goes to the photo or to the first handle there, and back to the tool when it ends
+- **AND** after a click or a tap the focus stays where it is
+
 ### Requirement: Objects by a click
 The editor SHALL find the object at a clicked place and use it as a mask. The model SHALL run on the device, and on the server if the device cannot.
 
@@ -157,7 +162,7 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 #### Scenario: Copy to other photos
 - **WHEN** edits are copied, or saved as a look
 - **THEN** layers with gradients, brightness and color are taken along, and layers that were painted or found in the photo are not
-- **AND** copying says how many were left out
+- **AND** copying says how many were left out, and with nothing else to copy that painted layers cannot be copied
 
 #### Scenario: Page from before an update
 - **WHEN** a page that does not know layers saves other adjustments
@@ -168,7 +173,7 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 - **THEN** saving and exporting say so instead of leaving the mask out
 
 ### Requirement: Ready layers
-Where a new layer begins, the editor SHALL also offer templates: Dodge & Burn, darken the sky, brighten a face, softer skin, clearer eyes, bring back highlights and mute the background, and below them the templates of the user. A template SHALL make named layers with one press, and one line SHALL say what to do next. The templates that come with Arciva MUST NOT change the photo before the user has painted, drawn or tapped something. What they made SHALL be ordinary layers, which preview, zoom and export show alike.
+Where a new layer begins, the editor SHALL also offer templates, in sight at once on every screen: Dodge & Burn, darken the sky, brighten a face, softer skin, clearer eyes, bring back highlights and mute the background, and before them the templates of the user. A template SHALL make named layers with one press, and one line SHALL say what to do next. The templates that come with Arciva MUST NOT change the photo before the user has painted, drawn or tapped something, and their values SHALL be so weak that the photo does not show that a template was used. What they made SHALL be ordinary layers, which preview, zoom and export show alike.
 
 #### Scenario: Dodge & Burn
 - **WHEN** a user chooses Dodge & Burn
@@ -187,6 +192,15 @@ Where a new layer begins, the editor SHALL also offer templates: Dodge & Burn, d
 #### Scenario: Brush of a template
 - **WHEN** a user changes size, edge or strength of the brush on a layer from a template
 - **THEN** this device keeps it for this template, and the brush of other layers stays as it was
+- **AND** a reset leads back to what the template begins with, which does not count as changed
+
+#### Scenario: Strength for taking away
+- **WHEN** a user changes to "Remove"
+- **THEN** the brush has a strength of its own, at first the full one, which is remembered apart from the one for painting
+
+#### Scenario: Bright sky
+- **WHEN** somebody paints with "Bring back highlights" over a bright sky
+- **THEN** the sky stays bright, and the differences in it stay visible
 
 #### Scenario: Pen
 - **WHEN** a user paints a mask with a pen that tells its pressure
@@ -200,6 +214,7 @@ Where a new layer begins, the editor SHALL also offer templates: Dodge & Burn, d
 #### Scenario: Order of own templates
 - **WHEN** a user renames, moves or deletes an own template
 - **THEN** this happens in the list where layers begin, and deleting asks before
+- **AND** with a name that is taken, the field stays open with what was typed and says why, until something is changed
 
 ### Requirement: Templates for layers
 The server SHALL keep templates for layers with a name, their adjustments, opacity, the way a layer starts, a mask and a brush, or several such layers together, in an order the user chooses. They belong to one account and MUST NOT be visible to others. A layer can say from which template it is.
@@ -209,7 +224,7 @@ The server SHALL keep templates for layers with a name, their adjustments, opaci
 - **THEN** these parts are left out, and gradients, brightness and color are kept
 
 #### Scenario: Name is taken
-- **WHEN** a template gets a name that another one of the user has
+- **WHEN** a template gets a name that another one of the user has, also if only capital letters differ
 - **THEN** it is refused, and nothing changes
 
 #### Scenario: Deleted template

@@ -1,4 +1,6 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
+import { lazyFile } from '../../components/lazyFile'
+import DialogWaits from '../../components/modals/DialogWaits'
 import { isTyping } from '../../shared/keyboard'
 import SettingsDialog from '../../components/modals/SettingsDialog'
 import { SparkIcon } from '../ai/SparkIcon'
@@ -17,7 +19,10 @@ import Pointer from './Pointer'
 import { useFollowAgent } from './useAgent'
 import { t } from '../../shared/i18n'
 
-const AgentPanel = lazy(() => import('./AgentPanel'))
+const AgentPanel = lazyFile(
+  () => import('./AgentPanel'),
+  () => <DialogWaits title={t('Assistant')} onClose={() => setAgentOpen(false)} />
+)
 
 /** The chat beside every page, as soon as somebody opens it. */
 export default function Agent() {

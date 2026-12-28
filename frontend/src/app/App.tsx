@@ -24,31 +24,33 @@ import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportNotice from '../features/hub/components/ImportNotice'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash, { PageLoading } from '../components/Splash'
+import { lazyFile } from '../components/lazyFile'
+import PageWaits from './PageWaits'
 import { pages, sharedToken } from './pages'
 import { createQueryClient } from './queryClient'
 
-const ProjectIndex = lazy(pages.projects)
-const ProjectWorkspace = lazy(pages.workspace)
-const Library = lazy(pages.library)
-const Share = lazy(pages.share)
-const Trash = lazy(pages.trash)
-const ThisPhone = lazy(pages.thisPhone)
-const Similar = lazy(pages.similar)
-const SortOut = lazy(pages.sortOut)
-const People = lazy(pages.people)
-const WhereElse = lazy(pages.whereElse)
-const PhotoMap = lazy(pages.map)
-const Switch = lazy(pages.switch)
-const Devices = lazy(pages.devices)
-const Galleries = lazy(pages.galleries)
-const GalleryPage = lazy(pages.gallery)
-const Creations = lazy(pages.creations)
-const ColorProfiles = lazy(pages.colorProfiles)
-const FilmProfile = lazy(pages.filmProfile)
-const CreationEditor = lazy(pages.creationEditor)
+const ProjectIndex = lazyFile(pages.projects, PageWaits)
+const ProjectWorkspace = lazyFile(pages.workspace, PageWaits)
+const Library = lazyFile(pages.library, PageWaits)
+const Share = lazyFile(pages.share, PageWaits)
+const Trash = lazyFile(pages.trash, PageWaits)
+const ThisPhone = lazyFile(pages.thisPhone, PageWaits)
+const Similar = lazyFile(pages.similar, PageWaits)
+const SortOut = lazyFile(pages.sortOut, PageWaits)
+const People = lazyFile(pages.people, PageWaits)
+const WhereElse = lazyFile(pages.whereElse, PageWaits)
+const PhotoMap = lazyFile(pages.map, PageWaits)
+const Switch = lazyFile(pages.switch, PageWaits)
+const Devices = lazyFile(pages.devices, PageWaits)
+const Galleries = lazyFile(pages.galleries, PageWaits)
+const GalleryPage = lazyFile(pages.gallery, PageWaits)
+const Creations = lazyFile(pages.creations, PageWaits)
+const ColorProfiles = lazyFile(pages.colorProfiles, PageWaits)
+const FilmProfile = lazyFile(pages.filmProfile, PageWaits)
+const CreationEditor = lazyFile(pages.creationEditor, PageWaits)
 const SharedGallery = lazy(pages.sharedGallery)
 
-const NotFound = lazy(pages.notFound)
+const NotFound = lazyFile(pages.notFound, PageWaits)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>

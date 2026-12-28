@@ -201,7 +201,7 @@ export function MobileGridToolbar({
     // With large letters, the buttons go to a line of their own.
     <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
       <span
-        className={`min-w-0 font-medium text-[var(--text-muted,#6B645B)] ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
+        className={`min-w-0 py-1.5 font-medium text-[var(--text-muted,#6B645B)] ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
         aria-live="polite"
       >
         {label}

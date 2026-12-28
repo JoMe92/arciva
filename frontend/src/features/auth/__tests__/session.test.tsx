@@ -45,7 +45,7 @@ function Page() {
       <button onClick={() => void logout().catch(alert)}>Log out</button>
     </>
   ) : (
-    <button onClick={() => void login('', '')}>Log in</button>
+    <button onClick={() => void login('', '').catch(alert)}>Log in</button>
   )
 }
 
@@ -242,5 +242,24 @@ describe('a logout in the app for phones', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Log in' }))
     expect(await screen.findByText('me@example.com')).toBeTruthy()
     expect(steps).toEqual(['server', 'server', 'clear', 'login', 'use'])
+  })
+
+  it('stops the login while the server cannot finish it, and says why', async () => {
+    alert.mockClear()
+    const failed = () => Response.json({ detail: 'Out of order' }, { status: 500 })
+    let answer: () => Response | Promise<Response> = failed
+    phone(() => answer(), true)
+    await waitFor(() => expect(steps).toEqual(['server']))
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in' }))
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1))
+    const error = alert.mock.calls[0][0] as Error & { status?: number }
+    expect(error.message).toMatch(/the last logout on this phone is not finished.*Out of order/)
+    expect(error.status).toBeUndefined()
+    expect(steps).toEqual(['server', 'server'])
+
+    answer = done
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByText('me@example.com')).toBeTruthy()
+    expect(steps).toEqual(['server', 'server', 'server', 'clear', 'login', 'use'])
   })
 })

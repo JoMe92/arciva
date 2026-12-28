@@ -71,6 +71,18 @@ function finishLogout(): Promise<void> {
   return finishing
 }
 
+/** Otherwise the session of the account before would stay on the server for ever. */
+const finishLogoutFirst = () =>
+  finishLogout().catch(({ message }: Error) => {
+    // Without the status, as this says nothing about the password or the code.
+    throw new Error(
+      t(
+        'You are not logged in yet, because the last logout on this phone is not finished. Try again in a moment. {message}',
+        { message }
+      )
+    )
+  })
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient()
   const [user, setUser] = useState<authApi.AuthUser | null>(null)
@@ -147,8 +159,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleLogin = useCallback(
     async (email: string, password: string, code?: string) => {
-      // Otherwise the session of the account before would stay on the server for ever.
-      await finishLogout()
+      await finishLogoutFirst()
       const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
       await keepFor(nextUser.id)
       await openLibrary(nextUser.id, nextUser.email)
@@ -160,7 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleSignup = useCallback(
     async (email: string, password: string, setupCode?: string) => {
-      await finishLogout()
+      await finishLogoutFirst()
       const nextUser = await authApi.signup({
         email: normalizeEmail(email),
         password,

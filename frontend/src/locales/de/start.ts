@@ -495,6 +495,10 @@ const texts: Texts = {
   'New password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Neues Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Recent activity': 'Letzte Aktivitäten',
+  // features/auth/AuthContext.tsx
+  'You are not logged in yet, because the last logout on this phone is not finished. Try again in a moment. {message}':
+    'Du bist noch nicht angemeldet, weil das letzte Abmelden auf diesem Handy noch nicht abgeschlossen ist. Versuch es gleich noch einmal. {message}',
+
   // features/auth/AuthGate.tsx
   'Authentication failed': 'Anmeldung fehlgeschlagen',
   'Log in': 'Anmelden',

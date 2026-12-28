@@ -51,6 +51,31 @@ describe('PanelBar', () => {
     expect(panel.style.scrollPaddingBottom).toBe('')
   })
 
+  it('says when it is only at the end of the list', () => {
+    height = 200
+    const onFarAway = vi.fn()
+    const bar = (shown: boolean) => (
+      <div style={{ overflowY: 'auto' }}>
+        <PanelBar shown={shown} onFarAway={onFarAway}>
+          Strength
+        </PanelBar>
+      </div>
+    )
+    const { rerender, unmount } = render(bar(true))
+    resize()
+    expect(onFarAway).toHaveBeenLastCalledWith(true)
+    rerender(bar(false))
+    expect(onFarAway).toHaveBeenLastCalledWith(false)
+    rerender(bar(true))
+    height = 900
+    resize()
+    expect(onFarAway).toHaveBeenLastCalledWith(false)
+    height = 200
+    resize()
+    unmount()
+    expect(onFarAway).toHaveBeenLastCalledWith(false)
+  })
+
   it('keeps its place while there is nothing to show', () => {
     height = 900
     render(show(false))

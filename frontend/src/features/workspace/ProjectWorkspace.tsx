@@ -93,7 +93,7 @@ import {
   type QuickFixGroupKey,
   describeChange,
 } from './quickFixState'
-import { applyLook, setsProfile, type Look } from './lookSteps'
+import { applyLook, onlySetsProfile, setsProfile, type Look } from './lookSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
@@ -2870,6 +2870,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!currentAssetId) return
       const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
       const isRaw = (id: string) => photoById.get(id)?.type === 'RAW'
+      if (look && onlySetsProfile(look) && !ids.some(isRaw)) {
+        setNotice({
+          message: t('“{name}” only has a camera profile, which changes nothing but RAW photos.', {
+            name: look.name,
+          }),
+        })
+        return
+      }
       const { changed, step } = transferEdits(
         new Set(ids),
         look ? t('Look “{name}”', { name: look.name }) : t('Remove look'),

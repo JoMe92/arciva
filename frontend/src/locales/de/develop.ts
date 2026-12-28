@@ -192,6 +192,8 @@ const texts: Texts = {
   'Remove look': 'Look entfernen',
   '“{name}” also set the camera profile in “Develop”.':
     '„{name}“ hat auch das Kameraprofil in „Entwickeln“ gesetzt.',
+  '“{name}” only has a camera profile, which changes nothing but RAW photos.':
+    '„{name}“ hat nur ein Kameraprofil. Das ändert nur RAW-Fotos.',
   'Apply version': 'Version anwenden',
   'The photos could not be changed.': 'Die Fotos konnten nicht geändert werden.',
   'The photos could not be changed. {reason}': 'Die Fotos konnten nicht geändert werden. {reason}',

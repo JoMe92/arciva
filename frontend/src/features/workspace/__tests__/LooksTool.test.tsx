@@ -64,7 +64,7 @@ function renderTool(edit?: (state: QuickFixState) => void) {
   )
   return { onApply, onNotify, state: () => now }
 }
-const look = (name: string) => screen.getByRole('button', { name })
+const look = (name: string | RegExp) => screen.getByRole('button', { name })
 const openMenu = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Actions for Evening' }))
 }
@@ -139,6 +139,21 @@ describe('LooksTool', () => {
     expect(new Set(await shownFiles())).toEqual(new Set([`${src}/thumb`]))
   })
 
+  it('has no strength for a look that only sets a camera profile', async () => {
+    renderTool((state) => {
+      const adjustments = { profile: 'fujifilm-velvia' }
+      state.look = { id: 'l1', name: 'Evening', strength: 1, adjustments: {} }
+      vi.mocked(fetchLooks).mockResolvedValue([{ ...evening, adjustments }])
+    })
+    expect(await screen.findByRole('button', { name: 'Evening' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    const slider = screen.getByLabelText('Strength: Evening')
+    expect(slider).toBeDisabled()
+    expect(slider.closest('.panel-bar')).toHaveClass('invisible')
+  })
+
   it('shows one group at a time', async () => {
     renderTool()
     await screen.findByRole('button', { name: 'Evening' })
@@ -155,7 +170,7 @@ describe('LooksTool', () => {
     renderTool()
     await screen.findByRole('button', { name: 'Evening' })
     fireEvent.click(look('Mono'))
-    fireEvent.click(look('+ Save…'))
+    fireEvent.click(look(/^\+ Save/))
     expect(screen.getByRole('combobox', { name: 'Group' })).toHaveValue('bw')
   })
 
@@ -174,7 +189,7 @@ describe('LooksTool', () => {
       edit.crop.rotation = 5
     })
     await screen.findByRole('button', { name: 'Evening' })
-    fireEvent.click(look('+ Save…'))
+    fireEvent.click(look(/^\+ Save/))
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
       target: { value: ' Evening ' },
     })
@@ -191,7 +206,7 @@ describe('LooksTool', () => {
   it('does not offer saving for a photo that is only cropped', async () => {
     renderTool((edit) => (edit.crop.rotation = 5))
     await screen.findByRole('button', { name: 'Evening' })
-    expect(look('+ Save…')).toBeDisabled()
+    expect(look(/^\+ Save/)).toBeDisabled()
   })
 
   it('renames and updates a look in its menu', async () => {
@@ -249,7 +264,7 @@ describe('LooksTool', () => {
   it('saves in a new group, but not under the name of a look of Arciva', async () => {
     renderTool((edit) => (edit.exposure.exposure = 0.5))
     await screen.findByRole('button', { name: 'Evening' })
-    fireEvent.click(look('+ Save…'))
+    fireEvent.click(look(/^\+ Save/))
     const name = screen.getByRole('textbox', { name: 'Name' })
     const save = screen.getByRole('button', { name: 'Save' })
     fireEvent.change(name, { target: { value: 'kräftig' } })

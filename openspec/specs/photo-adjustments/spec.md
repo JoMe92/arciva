@@ -20,6 +20,11 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **WHEN** the user releases the slider
 - **THEN** the photo is shown in full preview size at the same position and size
 
+#### Scenario: Another photo comes while a slider is held
+- **WHEN** a user holds a slider, a point, a wheel or a handle on the photo, and a key or a click opens another photo
+- **THEN** what was changed until then is saved for the photo it was made on
+- **AND** the rest of the drag changes nothing
+
 ### Requirement: Changes arrive
 Edits, ratings, colour labels and picks SHALL be kept on the device until the server has confirmed them, and SHALL be sent again by themselves after an error. They SHALL survive a reload. A change of many photos SHALL be sent in one request. A message SHALL only say that something is done when it is saved.
 

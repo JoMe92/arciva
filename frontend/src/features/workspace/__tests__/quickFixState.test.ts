@@ -256,27 +256,39 @@ describe('the name of a step', () => {
     expect(describeReset('colorGrading', plain)).toBe('Reset Color Grading')
     expect(describeReset('retouch', plain)).toBe('Reset Retouch')
   })
-})
 
-    it('knows which changes only all pixels of the photo show', () => {
-        const plain = createDefaultQuickFixState()
-        const detail = (change: Partial<QuickFixState['detail']>) => ({ detail: { ...plain.detail, ...change } })
-        const layer = (change: object) => ({
-            layers: [{ id: 'a', name: 'Sky', enabled: true, opacity: 1, mask: [], look: { ...createLayerLook(), ...change } }],
-        })
-        const differs = (change: Partial<QuickFixState>, before: Partial<QuickFixState> = {}) =>
-            differsInFineDetail({ ...plain, ...before }, { ...plain, ...change })
-        expect(differs({ grain: { amount: 0.4, size: 'medium', profile: 'slide-50', scale: 1.2 } })).toBe(true)
-        for (const key of ['sharpenAmount', 'texture', 'clarity', 'denoiseLuminance'] as const)
-            expect(differs(detail({ [key]: 0.3 }))).toBe(true)
-        expect(differs(layer(detail({ texture: 0.3 })), layer({}))).toBe(true)
-
-        expect(differs({})).toBe(false)
-        expect(differs(detail({ dehaze: 0.3 }))).toBe(false)
-        const exposure = { exposure: { ...plain.exposure, exposure: 1 } }
-        expect(differs(exposure)).toBe(false)
-        expect(differs({ ...exposure, ...detail({ texture: 0.3 }) })).toBe(false)
-        expect(differs(layer(exposure), layer({}))).toBe(false)
-        expect(differs({ vignette: { ...plain.vignette, amount: 0.3 } })).toBe(false)
+  it('knows which changes only all pixels of the photo show', () => {
+    const plain = createDefaultQuickFixState()
+    const detail = (change: Partial<QuickFixState['detail']>) => ({
+      detail: { ...plain.detail, ...change },
     })
+    const layer = (change: object) => ({
+      layers: [
+        {
+          id: 'a',
+          name: 'Sky',
+          enabled: true,
+          opacity: 1,
+          mask: [],
+          look: { ...createLayerLook(), ...change },
+        },
+      ],
+    })
+    const differs = (change: Partial<QuickFixState>, before: Partial<QuickFixState> = {}) =>
+      differsInFineDetail({ ...plain, ...before }, { ...plain, ...change })
+    expect(
+      differs({ grain: { amount: 0.4, size: 'medium', profile: 'slide-50', scale: 1.2 } })
+    ).toBe(true)
+    for (const key of ['sharpenAmount', 'texture', 'clarity', 'denoiseLuminance'] as const)
+      expect(differs(detail({ [key]: 0.3 }))).toBe(true)
+    expect(differs(layer(detail({ texture: 0.3 })), layer({}))).toBe(true)
+
+    expect(differs({})).toBe(false)
+    expect(differs(detail({ dehaze: 0.3 }))).toBe(false)
+    const exposure = { exposure: { ...plain.exposure, exposure: 1 } }
+    expect(differs(exposure)).toBe(false)
+    expect(differs({ ...exposure, ...detail({ texture: 0.3 }) })).toBe(false)
+    expect(differs(layer(exposure), layer({}))).toBe(false)
+    expect(differs({ vignette: { ...plain.vignette, amount: 0.3 } })).toBe(false)
+  })
 })

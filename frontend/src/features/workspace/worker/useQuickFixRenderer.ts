@@ -29,8 +29,8 @@ export type RenderedPreview = {
   image: ImageData
   /** What it shows, which is behind the newest edits while a slider moves. */
   adjustments: QuickFixAdjustments
-  /** Smaller, and the whole one follows. */
-  draft: boolean
+  /** The first small one of a photo. The whole one follows. */
+  first: boolean
 }
 
 /**
@@ -106,7 +106,7 @@ export function useQuickFixRenderer(
             assetId,
             image,
             adjustments: request.adjustments,
-            draft: small,
+            first,
           })
           setError(null)
         } catch (err) {

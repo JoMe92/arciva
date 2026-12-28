@@ -72,7 +72,7 @@ describe('useQuickFixRenderer', () => {
     const { rerender, result } = start({ id: 'a', adjustments: brighter, editing: false })
     await pass(1000)
     expect(drafts()).toEqual([true, false])
-    expect(result.current.rendered?.draft).toBe(false)
+    expect(result.current.rendered?.first).toBe(false)
 
     // There is a picture already, which stays until the whole one is there.
     rerender({ id: 'a', adjustments: { exposure: { exposure: 0.6 } }, editing: false })
@@ -94,15 +94,15 @@ describe('useQuickFixRenderer', () => {
     )
     await pass(1000)
     expect(renderThumb).toHaveBeenCalledWith('a', '/small-a', brighter, expect.any(AbortSignal))
-    expect(result.current.rendered).toMatchObject({ image: small, draft: true })
+    expect(result.current.rendered).toMatchObject({ image: small, first: true })
     finish({ width: 9, height: 9 })
     await pass(1000)
-    expect(result.current.rendered).toMatchObject({ image: { width: 9 }, draft: false })
+    expect(result.current.rendered).toMatchObject({ image: { width: 9 }, first: false })
 
     renderThumb.mockRejectedValueOnce(new Error('gone'))
     rerender({ id: 'b' })
     await pass(1000)
-    expect(result.current.rendered).toMatchObject({ assetId: 'b', draft: false })
+    expect(result.current.rendered).toMatchObject({ assetId: 'b', first: false })
     expect(result.current.error).toBeNull()
   })
 

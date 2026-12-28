@@ -118,10 +118,19 @@ A user SHALL be able to correct the perspective of a photo with two to four line
 
 #### Scenario: Line beside another
 - **WHEN** a user draws a line that begins at the corner where another one ends
-- **THEN** a new line begins, unless the pointer is on the mark of that end
+- **THEN** a new line begins, and the other one stays as it is
+
+#### Scenario: Move a line
+- **WHEN** a user taps a line, or reaches its ends with the keyboard
+- **THEN** it is chosen, looks different from the others, and its ends can be dragged until another place is tapped or a new line is drawn
+- **AND** with four lines, every end can be dragged at once, as no new line can begin there
+
+#### Scenario: Leaning walls on a wide screen
+- **WHEN** a user opens the crop at 1440×900 pixels
+- **THEN** the title of "Geometry" is in sight, and "Leaning walls?" beside the angle leads there also where the screen is lower
 
 #### Scenario: Walls that run together
-- **WHEN** a user presses "Auto" of the crop, and the upright lines of the photo run together
+- **WHEN** a user presses "Auto" of the crop, and the upright lines of the photo run together, also steeply as in a view up a facade
 - **THEN** the message names the lines in "Geometry", which has them in its title also while it is closed
 
 ### Requirement: Crop follows the perspective

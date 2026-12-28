@@ -143,8 +143,8 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **What will be cut off** is dimmed, as while cropping. The crop itself follows by itself and leaves no empty corners.
 - **Without a pointer:** buttons in the panel add a line. An arrow key moves an end by 0.2 % of the photo, with Shift by 1 %. Delete removes the line, as does the cross in its middle.
 - **The panel keeps its size:** the sentence that says what to do has room for three lines, and controls that do nothing yet are disabled and not hidden. The same sentence says what is wrong, if lines contradict each other or "Find lines" finds none, and that the angle and the sliders went to 0 because lines replace them.
-- **Start and end** are a bar at the lower edge of the panel, `LinesBar`, like the one of the crop: "Remove lines" and "Done" stay in sight while the tools scroll.
-- **The end of a line** can be taken in 44 px if the line was drawn or touched last, else in 28 px, so that the next line can begin at the same corner. The bar for the zoom is away while lines are drawn.
+- **Start and end** are a bar at the lower edge of the panel, `LinesBar`, like the one of the crop: "Remove lines" and "Done" stay in sight while the tools scroll. With little room, it scrolls along (EDIT-18).
+- **Only the chosen line can be moved.** A tap on a line chooses it, also an arrow key on one of its ends. It is thicker, its ends are filled and can be taken in 44 px. A line that was just drawn is not chosen, because the next one often begins at its corner: a press there draws. With four lines, every end can be taken. The bar for the zoom is away while lines are drawn.
 
 ## Layers and masks
 

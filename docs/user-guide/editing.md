@@ -82,7 +82,7 @@ If you photograph a house from below, its walls lean towards each other. **Geome
 
 1. Choose **Vertical** for walls, **Horizontal** for edges that should be level, or **Both**.
 2. Draw a line on the photo along an edge, and a second one along another edge. From two lines on, the photo follows. You can use up to four.
-3. Drag the ends of a line to place it more exactly. A magnifier shows the place under your finger. The × in the middle of a line removes it.
+3. To place a line more exactly, tap it and drag its ends. With four lines, you can drag every end at once. A magnifier shows the place under your finger. The × in the middle of a line removes it.
 4. Press **Done** below the tools. **Change lines** brings them back at any time.
 
 - **Find lines** looks for clear edges by itself. If it finds none, it says so.

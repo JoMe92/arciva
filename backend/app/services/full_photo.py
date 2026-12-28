@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections import OrderedDict
+from collections import Counter, OrderedDict
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -19,6 +20,12 @@ KEEP_SECONDS = 60
 #: Four photos with 24 megapixels, as in a comparison, need 288 MB.
 MAX_PHOTOS = 4
 MAX_PIXELS = 100_000_000
+#: How often to look whether somebody still waits.
+LOOK_SECONDS = 0.2
+
+
+class NobodyWaits(Exception):
+    """The browser has cancelled its request."""
 
 
 class PhotoKey(NamedTuple):
@@ -58,6 +65,8 @@ class FullPhotos:
             PhotoKey, asyncio.Task[arciva_imaging.FinishedPhoto]
         ] = OrderedDict()
         self._timers: dict[PhotoKey, asyncio.TimerHandle] = {}
+        self._waiting: Counter[PhotoKey] = Counter()
+        self._started: set[PhotoKey] = set()
         self._rendering = asyncio.Semaphore(RENDERED_AT_ONCE)
 
     async def region(
@@ -65,10 +74,15 @@ class FullPhotos:
         key: PhotoKey,
         part: tuple[float, float, float, float],
         photo_width: int,
+        is_gone: Callable[[], Awaitable[bool]] | None = None,
     ) -> bytes:
-        """A JPEG. Raises ValueError if the photo or the part cannot be shown."""
+        """A JPEG. Raises ValueError if the photo or the part cannot be shown.
+
+        Raises NobodyWaits if `is_gone` says so. A photo that nobody else waits for
+        is then not rendered, unless that has begun already.
+        """
         adjustments, grain = without_film_grain(key.adjustments)
-        photo = await self._photo(key._replace(adjustments=adjustments))
+        photo = await self._photo(key._replace(adjustments=adjustments), is_gone)
         return await asyncio.to_thread(photo.region, part, photo_width, grain)
 
     async def whole(self, key: PhotoKey, long_edge: int) -> bytes:
@@ -78,7 +92,9 @@ class FullPhotos:
         photo_width = max(1, round(width * min(1, long_edge / max(width, height))))
         return await asyncio.to_thread(photo.region, (0, 0, 1, 1), photo_width)
 
-    async def _photo(self, key: PhotoKey) -> arciva_imaging.FinishedPhoto:
+    async def _photo(
+        self, key: PhotoKey, is_gone: Callable[[], Awaitable[bool]] | None = None
+    ) -> arciva_imaging.FinishedPhoto:
         task = self._photos.get(key)
         if task is None:
             task = self._photos[key] = asyncio.create_task(self._render(key))
@@ -88,19 +104,34 @@ class FullPhotos:
         self._timers[key] = asyncio.get_running_loop().call_later(
             KEEP_SECONDS, self._forget, key
         )
+        self._waiting[key] += 1
         try:
-            # Others may wait for the same photo.
-            photo = await asyncio.shield(task)
+            # Others may wait for the same photo, so this does not cancel it.
+            while not (await asyncio.wait({task}, timeout=LOOK_SECONDS))[0]:
+                if is_gone and await is_gone():
+                    raise NobodyWaits
+            photo = task.result()
         except (RawPyAdapterError, ValueError, OSError):
             self._forget(key)
             raise
+        finally:
+            self._waiting[key] -= 1
+            if not self._waiting[key]:
+                del self._waiting[key]
+                if not task.done() and key not in self._started:
+                    task.cancel()
+                    self._forget(key)
         width, height = photo.size
         self._make_room(key, width * height)
         return photo
 
     async def _render(self, key: PhotoKey) -> arciva_imaging.FinishedPhoto:
         async with self._rendering:
-            return await asyncio.to_thread(self._finish, key)
+            self._started.add(key)
+            try:
+                return await asyncio.to_thread(self._finish, key)
+            finally:
+                self._started.discard(key)
 
     @staticmethod
     def _finish(key: PhotoKey) -> arciva_imaging.FinishedPhoto:

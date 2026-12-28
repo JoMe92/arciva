@@ -143,3 +143,49 @@ async def test_other_grain_does_not_need_the_photo_again(tmp_path, monkeypatch):
     # The simple grain counts from the corner of the finished photo, as before.
     simple = json.dumps({"grain": {"amount": 0.5, "size": "fine"}})
     assert full_photo.without_film_grain(simple) == (simple, None)
+
+
+@pytest.mark.asyncio
+async def test_a_photo_that_nobody_waits_for_is_not_rendered(monkeypatch):
+    rendered, gone = [], set()
+    begin = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    class Finished:
+        size = (100, 100)
+
+        def region(self, *_):
+            return b"part"
+
+    def finish(key):
+        rendered.append(key.adjustments)
+        asyncio.run_coroutine_threadsafe(begin.wait(), loop).result()
+        return Finished()
+
+    monkeypatch.setattr(full_photo, "LOOK_SECONDS", 0.01)
+    monkeypatch.setattr(FullPhotos, "_finish", staticmethod(finish))
+    photos = FullPhotos()
+    photos._rendering = asyncio.Semaphore(1)
+
+    def ask(value, who):
+        async def is_gone():
+            return who in gone
+
+        key = PhotoKey("photo.jpg", json.dumps({"value": value}), 0)
+        return asyncio.create_task(photos.region(key, (0, 0, 1, 1), 100, is_gone))
+
+    first, second, third = ask(1, "a"), ask(2, "b"), ask(3, "c")
+    also_third, last = ask(3, "d"), ask(4, "e")
+    await asyncio.sleep(0.05)
+    gone |= {"a", "b", "c"}
+    for cancelled in (first, second, third):
+        with pytest.raises(full_photo.NobodyWaits):
+            await cancelled
+    begin.set()
+    # The other one that waits for the third gets it.
+    assert await also_third == await last == b"part"
+    values = [json.loads(edits)["value"] for edits in rendered]
+    # The first had begun. The second is rendered once somebody asks for it again.
+    assert values == [1, 3, 4]
+    assert await ask(2, "f") == b"part"
+    assert len(rendered) == 4 and not photos._waiting and not photos._started

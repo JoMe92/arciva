@@ -19,7 +19,7 @@ from .. import models, schemas
 from ..security import get_current_user
 from ..storage import PosixStorage
 from ..services.pairing import pair_photos
-from ..services.full_photo import FullPhotos, PhotoKey
+from ..services.full_photo import FullPhotos, NobodyWaits, PhotoKey
 from ..services.annotations import write_later
 from ..services.metadata_states import ensure_state_for_link, new_state
 from ..services.photo_suggestions import rating_basis
@@ -556,6 +556,7 @@ async def get_developed(
 
 @router.post("/assets/{asset_id}/region", response_class=Response)
 async def get_region(
+    request: Request,
     asset_id: UUID,
     body: schemas.PhotoRegionIn,
     db: AsyncSession = Depends(get_db, scope="function"),
@@ -590,8 +591,13 @@ async def get_region(
     )
     try:
         jpeg = await full_photos.region(
-            key, (body.x, body.y, body.width, body.height), body.photo_width
+            key,
+            (body.x, body.y, body.width, body.height),
+            body.photo_width,
+            request.is_disconnected,
         )
+    except NobodyWaits:
+        raise HTTPException(499, "The request was cancelled.") from None
     except (RawPyAdapterError, ValueError, OSError) as exc:
         logger.warning("get_region: asset=%s failed: %s", asset_id, exc)
         raise HTTPException(422, "This part cannot be shown.") from None

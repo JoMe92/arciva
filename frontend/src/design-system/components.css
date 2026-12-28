@@ -82,6 +82,8 @@
 @layer components {
   .btn {
     display: inline-flex;
+    /* With large letters, its words take a second line instead of leaving the screen. */
+    max-width: 100%;
     min-height: var(--spacing-control);
     flex-shrink: 0;
     align-items: center;
@@ -601,6 +603,20 @@
   }
 
   /* A place in a navigation that is a row. */
+  /*
+   * A word below an icon in the bar at the bottom of a phone. It grows with the letters as far as
+   * five of them fit beside each other, and three of them with `--few`.
+   */
+  .bar-word {
+    font-size: max(11px, min(var(--text-caption2), 3.4vw));
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .bar-word--few {
+    font-size: max(11px, min(var(--text-caption2), 5vw));
+  }
+
   .nav-link {
     display: inline-flex;
     height: var(--spacing-control-compact);

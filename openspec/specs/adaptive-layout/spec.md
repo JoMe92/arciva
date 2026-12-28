@@ -23,6 +23,10 @@ Interactive controls MUST NOT overlap each other or extend beyond the viewport a
 - **WHEN** the workspace is opened at 360, 820, 1024, 1280 or 1440 px width
 - **THEN** every header control is fully visible and can be clicked
 
+#### Scenario: Large letters on a phone
+- **WHEN** a user has set the letters of the browser to 200 % and opens the page of projects at 360 px
+- **THEN** the search has a row of its own above the filters, the projects stand in one column with their names, the words of the navigation are larger as well, and the buttons of a dialog stay inside of the screen
+
 ### Requirement: Words on buttons
 On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip. On a phone, the actions of an open photo in the library and the trash SHALL be at the bottom, each with a word, and moving it to the trash or deleting it SHALL be last and set apart.
 

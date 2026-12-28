@@ -105,7 +105,7 @@ export function MobileNav({
             onClick={item.onClick}
             disabled={item.disabled}
             aria-current={item.active ? 'page' : undefined}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+            className={`bar-word flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors disabled:opacity-40 ${
               rail ? 'min-h-[52px]' : 'min-h-[52px] px-1'
             } ${
               item.active

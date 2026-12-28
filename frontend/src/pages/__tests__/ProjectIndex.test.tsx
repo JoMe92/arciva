@@ -102,6 +102,15 @@ describe('ProjectIndex', () => {
     })
   })
 
+  it('has room for the search and the names with large letters on a phone', async () => {
+    server = [project('1', 'Norway')]
+    renderPage()
+    const tile = (await screen.findByTestId('project-card-open-1')).closest('article')!
+    expect(tile.parentElement).toHaveClass('large-letters:grid-cols-1')
+    expect(screen.getByRole('search')).toHaveClass('large-letters:flex-wrap')
+    expect(screen.getByRole('searchbox')).toHaveClass('large-letters:basis-full')
+  })
+
   it('opens the first match with Enter in the search', async () => {
     renderPage()
     const search = screen.getByPlaceholderText('Search projects…')

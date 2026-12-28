@@ -95,7 +95,8 @@ async function readPart(
   { assetId }: PhotoSource,
   state: QuickFixState,
   [x, y, width, height]: Rect,
-  ratio: number
+  ratio: number,
+  signal: AbortSignal
 ): Promise<{ image: ImageData; profile: Uint8Array | null }> {
   const scale = scaleOf(ratio)
   const longest = Math.max(width * scale[0], height * scale[1])
@@ -115,7 +116,7 @@ async function readPart(
         retouch: state.retouch,
       }),
     },
-    new AbortController().signal
+    signal
   )
   const bitmap = await createImageBitmap(jpeg, { colorSpaceConversion: 'none' })
   return { image: bitmapPixels(bitmap), profile: profileOfJpeg(await jpeg.arrayBuffer()) }
@@ -127,12 +128,13 @@ export async function removeFromPhoto(
   state: QuickFixState,
   unwanted: Unwanted,
   ratio: number,
-  report: Report
+  report: Report,
+  signal: AbortSignal
 ): Promise<Patch | null> {
   const place = placeOf(unwanted, ratio)
   if (!place) return null
   const part = surroundings(place, ratio)
-  const { image, profile } = await readPart(source, state, part, ratio)
+  const { image, profile } = await readPart(source, state, part, ratio, signal)
   const { width, height, data } = image
 
   // Objects shine a little into what is around them, so that a border would stay.
@@ -143,7 +145,7 @@ export async function removeFromPhoto(
   const marked = gapIn(part, unwanted, ratio, width, height).map((value) => (value > 80 ? 255 : 0))
   const gap = grow(marked, width, height, margin)
   for (let at = 0; at < gap.length; at++) data[at * 4 + 3] = gap[at] ? 0 : 255
-  const filled = await fillGap(image, report)
+  const filled = await fillGap(image, report, signal)
 
   // The model works with 512 pixels, so only the gap itself is taken from it.
   const edge = Math.max(1, Math.round(margin / 2))
@@ -158,10 +160,9 @@ export async function removeFromPhoto(
     patch.set(filled.subarray(from * 4, (from + patchWidth) * 4), y * patchWidth * 4)
     for (let x = 0; x < patchWidth; x++) patch[(y * patchWidth + x) * 4 + 3] = cover[from + x]
   }
-  const name = await storeEditImage(
-    source.assetId,
-    await encodePng(patch, patchWidth, patchHeight, profile)
-  )
+  const png = await encodePng(patch, patchWidth, patchHeight, profile)
+  signal.throwIfAborted()
+  const name = await storeEditImage(source.assetId, png)
   return {
     type: 'patch',
     image: name,

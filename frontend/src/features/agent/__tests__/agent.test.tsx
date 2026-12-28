@@ -12,6 +12,7 @@ import Agent, { AgentButton } from '../Agent'
 import '../AgentPanel'
 import { DEFAULT_WIDTH, setAgentWidth } from '../agentSize'
 import {
+  agentChat,
   askInAgent,
   forgetRequests,
   setAgentChat,
@@ -170,7 +171,12 @@ function open(answers: Record<string, unknown> = {}, over = false) {
     }
     if (path in answers) return Response.json(answers[path])
     if (path !== '/v1/agent/turns') return Response.json(turn())
-    const { id, chat_id = 'c1', text, context } = body as {
+    const {
+      id,
+      chat_id = 'c1',
+      text,
+      context,
+    } = body as {
       id: string
       chat_id?: string
       text: string
@@ -703,10 +709,11 @@ describe('Assistant', () => {
     fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
     expect(screen.queryByLabelText('Your request')).toBeNull()
     const dialog = document.body.appendChild(document.createElement('div'))
-    dialog.className = 'dialog-backdrop'
+    // Such as the preview of a film, which has no room for the chat.
+    dialog.setAttribute('aria-modal', 'true')
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(screen.queryByLabelText('Your request')).toBeNull()
-    dialog.className = ''
+    dialog.removeAttribute('aria-modal')
     dialog.setAttribute('role', 'menu')
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(screen.queryByLabelText('Your request')).toBeNull()
@@ -766,7 +773,10 @@ describe('Assistant', () => {
     it('opens the chat that was used last, also on a device that knows none', async () => {
       server = {
         chats: [chat({ id: 'c2', title: 'Sort my photos' }), chat()],
-        turns: { c1: [DONE], c2: [turn({ id: 't2', chat_id: 'c2', state: 'done', text: 'Sorted.' })] },
+        turns: {
+          c1: [DONE],
+          c2: [turn({ id: 't2', chat_id: 'c2', state: 'done', text: 'Sorted.' })],
+        },
         single: false,
         earlier: 0,
       }
@@ -783,6 +793,25 @@ describe('Assistant', () => {
       act(() => setAgentChat('gone'))
       open()
       expect(await screen.findByText('Sorted.')).toBeInTheDocument()
+    })
+
+    it('puts a question the page has prepared where it can be sent', async () => {
+      server = {
+        chats: [chat({ archived: true })],
+        turns: { c1: [turn({ state: 'done', text: 'Done.' })] },
+        single: false,
+        earlier: 0,
+      }
+      act(() => setAgentChat('c1'))
+      act(() => askInAgent('What does this mean?'))
+      open()
+      await waitFor(() => expect(agentChat().id).not.toBe('c1'))
+      expect(screen.getByLabelText('Your request')).toHaveValue('What does this mean?')
+      // Also while the list of the chats is in its place.
+      fireEvent.click(screen.getByRole('button', { name: 'Chats' }))
+      expect(screen.queryByRole('textbox')).toBeNull()
+      act(() => askInAgent('And this?'))
+      expect(screen.getByRole('textbox')).toHaveValue('What does this mean?\n\nAnd this?')
     })
 
     it('lists the chats of the open project first, and those in the archive apart', async () => {
@@ -835,6 +864,12 @@ describe('Assistant', () => {
       chats()
       choose('Brighter, please', 'Rename…')
       const rename = within(screen.getByRole('dialog', { name: 'Rename chat' }))
+      // It belongs to the chat, so it covers it, and the assistant does not hear of it.
+      expect(document.querySelector('[data-assistant]')).toHaveAttribute(
+        'data-assistant',
+        'covered'
+      )
+      expect(screen.queryByText(/^About: Rename chat/)).toBeNull()
       fireEvent.change(rename.getByLabelText('Name'), { target: { value: ' Evening light ' } })
       fireEvent.click(rename.getByRole('button', { name: 'Rename' }))
       expect(await screen.findByRole('button', { name: /^Evening light/ })).toBeInTheDocument()
@@ -856,8 +891,9 @@ describe('Assistant', () => {
       chats()
       choose('Brighter, please', 'Delete…')
       const dialog = within(screen.getByRole('dialog', { name: 'Delete chat' }))
-      expect(dialog.getByText(/changed in your photos stays, and can then no longer be undone/))
-        .toBeInTheDocument()
+      expect(
+        dialog.getByText(/changed in your photos stays, and can then no longer be undone/)
+      ).toBeInTheDocument()
       expect(calls).toEqual([])
       fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
       expect(await screen.findByText(/^No chats yet/)).toBeInTheDocument()

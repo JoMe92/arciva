@@ -26,7 +26,11 @@ type Level = 'page' | 'over'
 
 const NOTHING: PageContext = {}
 let open = false
+/** The AI functions are switched on, so there is a chat to open. */
+let ready = false
 let settings: { section?: SettingsSection } | null = null
+/** Settings that a page has opened itself. */
+let otherSettings = 0
 let pointAt: string[][] | null = null
 let news: 'working' | 'finished' | null = null
 let context = NOTHING
@@ -47,6 +51,8 @@ let chat = remembered()
 /** What is written but not sent, for each chat. */
 let drafts: Record<string, string> = {}
 let asked = 0
+/** The page has written a request that the user has not seen yet. */
+let prepared = false
 let unsent: Unsent[] = []
 const listeners = new Set<() => void>()
 const changeListeners = new Set<() => void>()
@@ -66,7 +72,13 @@ export function setAgentOpen(next: boolean) {
 }
 /** Opens the chat with the beginning of a request, which the user finishes. */
 export function askInAgent(text = '') {
-  if (text) drafts = { ...drafts, [chat.id]: text }
+  const begun = (drafts[chat.id] ?? '').trim()
+  // What the user has written themselves stays.
+  if (text) {
+    const whole = begun && !begun.includes(text) ? `${begun}\n\n${text}` : text
+    drafts = { ...drafts, [chat.id]: whole }
+    prepared = true
+  }
   asked += 1
   setAgentOpen(true)
 }
@@ -130,7 +142,20 @@ export function forgetRequests() {
 }
 /** Changes whenever the page leads somebody to the field for the request. */
 export const useAsked = () => useSyncExternalStore(subscribe, () => asked)
+/** Tells once that the page has written a request, so that the chat shows it. */
+export function takePrepared() {
+  const was = prepared
+  prepared = false
+  return was
+}
 export const isAgentOpen = () => open
+export function setAgentReady(next: boolean) {
+  ready = next
+  tell()
+}
+export const useAgentReady = () => useSyncExternalStore(subscribe, () => ready)
+/** Whether the chat is really there, and not only wanted. */
+export const useAgentShown = () => useSyncExternalStore(subscribe, () => open && ready)
 
 /** Shows the settings on whatever page is open, and begins at the given part. */
 export function setAgentSettings(next: boolean, section?: SettingsSection) {
@@ -138,6 +163,19 @@ export function setAgentSettings(next: boolean, section?: SettingsSection) {
   tell()
 }
 export const useAgentSettings = () => useSyncExternalStore(subscribe, () => settings)
+/** While a page shows the settings itself, the assistant leads there instead of opening more. */
+export function useOwnSettings(own: boolean) {
+  useEffect(() => {
+    if (!own) return
+    otherSettings += 1
+    tell()
+    return () => {
+      otherSettings -= 1
+      tell()
+    }
+  }, [own])
+}
+export const useOtherSettings = () => useSyncExternalStore(subscribe, () => otherSettings > 0)
 
 /** Highlights what the user has to press. */
 export function setPointAt(steps: string[][] | null) {

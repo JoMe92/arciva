@@ -43,6 +43,13 @@ class Mark(BaseModel):
     stars: Annotated[int, Field(ge=0, le=5)] = 0
 
 
+class Choice(BaseModel):
+    """Many photos at once. Their stars stay."""
+
+    numbers: Annotated[list[int], Field(min_length=1, max_length=2000)]
+    chosen: bool
+
+
 class Shape(BaseModel):
     """A place on a photo. The points are parts of its width and height."""
 
@@ -97,6 +104,14 @@ class Limits:
                 return False
             times.append(at)
             return True
+
+    def forget(self, what: str, who: str) -> None:
+        with self._lock:
+            self._times.pop((what, who), None)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._times.clear()
 
     def _forget(self, at: float) -> None:
         """No limit counts longer than an hour."""

@@ -207,6 +207,11 @@ const texts: Texts = {
   'A photo can have {max} versions. Delete one first.':
     'Ein Foto kann {max} Versionen haben. Lösche zuerst eine.',
   'Look not found': 'Diesen Look gibt es nicht mehr.',
+  'There is a look with this name already.': 'Es gibt schon einen Look mit diesem Namen.',
+  'Template not found': 'Diese Vorlage gibt es nicht mehr.',
+  'There is a template with this name already.': 'Es gibt schon eine Vorlage mit diesem Namen.',
+  'You can have {most} templates. Delete one first.':
+    'Du kannst {most} Vorlagen haben. Lösche zuerst eine.',
   'Album not found': 'Dieses Album gibt es nicht mehr.',
   'You can have {max} albums. Delete one first.':
     'Du kannst {max} Alben haben. Lösche zuerst eins.',
@@ -277,12 +282,6 @@ const texts: Texts = {
     'Galerien können keine Videos enthalten. Nimm sie zuerst heraus.',
   'You can have {max} galleries. Delete one first.':
     'Du kannst {max} Galerien haben. Lösche zuerst eine.',
-  'This gallery does not exist any more.': 'Diese Galerie gibt es nicht mehr.',
-  'This gallery has a password.': 'Diese Galerie hat ein Passwort.',
-  'This password is wrong.': 'Dieses Passwort ist falsch.',
-  'The owner does not ask for a selection.': 'Für diese Galerie ist keine Auswahl vorgesehen.',
-  'The selection was already sent.': 'Die Auswahl wurde schon geschickt.',
-  'The owner does not offer downloads.': 'Diese Galerie bietet keine Downloads an.',
   'Not all photos could be prepared.': 'Nicht alle Fotos konnten vorbereitet werden.',
   'Enter an address such as https://my-gallery.fly.dev.':
     'Gib eine Adresse wie https://my-gallery.fly.dev ein.',
@@ -314,8 +313,26 @@ const texts: Texts = {
   'Fly.io asks for a way to pay. Add it at fly.io/dashboard, and try again.':
     'Fly.io verlangt ein Zahlungsmittel. Hinterlege es unter fly.io/dashboard, und versuch es noch einmal.',
   'Fly.io did not accept it: {reason}': 'Fly.io hat es nicht angenommen: {reason}',
-  'Fly.io does not accept this token, or the name is taken. Try another name or a new token.':
-    'Fly.io nimmt dieses Token nicht an, oder der Name ist vergeben. Versuch einen anderen Namen oder ein neues Token.',
+  'Fly.io does not accept this token. Paste all of it, with “FlyV1” at the beginning, and check that it has not expired.':
+    'Fly.io nimmt dieses Token nicht an. Füge es ganz ein, mit „FlyV1“ am Anfang, und prüfe, ob es noch gilt.',
+  'This name is taken. Choose another one.': 'Dieser Name ist vergeben. Wähle einen anderen.',
+  'This token may not set up anything in your organisation. Create one for the organisation.':
+    'Dieses Token darf in deiner Organisation nichts einrichten. Erstelle eines für die Organisation.',
+  'Fly.io does not accept this token for this name. Check the name, and that you pasted all of the token, with “FlyV1” at the beginning.':
+    'Fly.io nimmt dieses Token für diesen Namen nicht an. Prüfe den Namen, und ob du das ganze Token eingefügt hast, mit „FlyV1“ am Anfang.',
+  'Your token does not reach an application with this name. Check the name.':
+    'Dein Token erreicht keine Anwendung mit diesem Namen. Prüfe den Namen.',
+  'There is no gallery host with this name. Check the name, or set up a new one.':
+    'Es gibt keinen Galerie-Server mit diesem Namen. Prüfe den Namen, oder richte einen neuen ein.',
+  'Arciva cannot check the gallery host, because GitHub does not answer. Try again later.':
+    'Arciva kann den Galerie-Server nicht prüfen, weil GitHub nicht antwortet. Versuch es später noch einmal.',
+  'There is no gallery host with this name at Fly.io.':
+    'Bei Fly.io gibt es keinen Galerie-Server mit diesem Namen.',
+  'The gallery host does not run at Fly.io.': 'Der Galerie-Server läuft nicht bei Fly.io.',
+  'The storage has {size} GB already. It can only become larger.':
+    'Der Speicher hat schon {size} GB. Er kann nur größer werden.',
+  'The gallery host is too old for this. Update it first.':
+    'Der Galerie-Server ist dafür zu alt. Aktualisiere ihn zuerst.',
   'There is another application with this name.':
     'Es gibt schon eine andere Anwendung mit diesem Namen.',
   'The gallery host of this version of Arciva is not published yet.':
@@ -600,6 +617,7 @@ const texts: Texts = {
   'Looked for photos to judge again': 'Fotos für eine neue Bewertung gesucht',
   'Has {photos} judged again in the background': 'Lässt {photos} im Hintergrund neu beurteilen',
   'Looked at your library': 'Mediathek angesehen',
+  'Looked at who Arciva recognises': 'Nachgesehen, wen Arciva erkennt',
   'Searching your photos': 'Durchsucht deine Fotos',
   'Searching {title}': 'Sucht {title}',
   'Searched: {photos}': 'Gesucht: {photos}',
@@ -641,6 +659,7 @@ const texts: Texts = {
   'Opened the project {title}': 'Projekt {title} geöffnet',
   'Opened the projects': 'Projekte geöffnet',
   'Opened the library': 'Mediathek geöffnet',
+  'Opened people and things': 'Personen und Dinge geöffnet',
   'Opened the archive': 'Archiv geöffnet',
   'Opened the trash': 'Papierkorb geöffnet',
   'Opened the similar photos': 'Ähnliche Fotos geöffnet',
@@ -669,6 +688,7 @@ const texts: Texts = {
   levels: 'Tonwerte',
   texture: 'Struktur',
   'point color': 'Punktfarbe',
+  'strength of the look': 'Stärke des Looks',
   defringe: 'Farbsäume',
   grain: 'Körnung',
   denoise: 'Rauschen',

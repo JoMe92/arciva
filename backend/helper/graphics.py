@@ -1,4 +1,6 @@
-"""The graphics card of a helper, for the models that recognise people and things.
+"""The graphics card, for the models that recognise people and things.
+
+A server and its helpers use it in the same way, whenever there is one.
 
 A driver can crash the whole program or never answer. So another process tries the card
 first and compares it with the processor. Only then this one uses it.
@@ -18,15 +20,18 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
+from backend.app.deps import get_settings
 from backend.app.exiftool import NO_CONSOLE
 from backend.app.services import edit_models, model_files, model_sessions
 from backend.app.services import recognition_models
 
 logger = logging.getLogger("arciva.helper")
 
-#: Both models are opened twice, on a computer that may be slow.
+#: All models are opened twice, on a computer that may be slow.
 _TRIAL_SECONDS = 240
 _LIBRARY = "webgpu"
+#: After as many ends of the program while the card was calculating, it is not used again.
+_MAX_CRASHES = 3
 _NONE_FOUND = "No graphics card was found that Arciva can use."
 
 
@@ -109,10 +114,24 @@ def same_look(expected: dict[str, np.ndarray], found: dict[str, np.ndarray]) -> 
     return bool(a @ b > 0.999 * np.linalg.norm(a) * np.linalg.norm(b))
 
 
+def same_faces(expected: dict[str, np.ndarray], found: dict[str, np.ndarray]) -> bool:
+    return all(
+        np.abs(value - found[name]).max() <= 0.02 * max(1.0, float(np.abs(value).max()))
+        for name, value in expected.items()
+    )
+
+
+def same_face(expected: dict[str, np.ndarray], found: dict[str, np.ndarray]) -> bool:
+    a, b = (next(iter(one.values()))[0] for one in (expected, found))
+    return bool(a @ b > 0.999 * np.linalg.norm(a) * np.linalg.norm(b))
+
+
 #: Values as `recognition_models` prepares them.
 _TRIALS = {
     "find_things.onnx": (640, lambda value: value, same_things),
     "compare_things.onnx": (224, lambda value: value * 2 - 1, same_look),
+    "find_faces.onnx": (640, lambda value: value * 255, same_faces),
+    "compare_faces.onnx": (112, lambda value: value * 255, same_face),
 }
 
 
@@ -143,17 +162,19 @@ def try_card() -> dict[str, Any]:
     """What the other process answers."""
     try:
         card = _find_card()
-        slow = fast = 0.0
+        faster = []
         for name in _TRIALS:
             path = _model(name)
             seconds = compare(
                 name, model_sessions.on_processor(path), _open(path, card)
             )
-            slow, fast = slow + seconds[0], fast + seconds[1]
-        logger.info("processor %.3f s, graphics card %.3f s", slow, fast)
-        if fast >= slow:
+            logger.info("%s: processor %.3f s, graphics card %.3f s", name, *seconds)
+            # Small models can take longer on a card, as the pictures have to get there.
+            if seconds[1] < seconds[0]:
+                faster.append(name)
+        if not faster:
             raise Unusable("The graphics card is not faster than the processor.")
-        return {"card": _name_of(card)}
+        return {"card": _name_of(card), "models": faster}
     except Unusable as exc:
         return {"problem": str(exc)}
     except Exception as exc:
@@ -168,11 +189,42 @@ def _model(name: str) -> Path:
 # --- using it ---
 
 
-class Graphics:
-    """Tried with the first photo, as the models may have to be loaded first."""
+class _Guarded:
+    """Leaves a mark while the card calculates, which stays if the program crashes."""
 
-    def __init__(self, command: list[str]) -> None:
+    def __init__(self, session: Any, mark: Path) -> None:
+        self._session = session
+        self._mark = mark
+        self.get_inputs = session.get_inputs
+        self.get_outputs = session.get_outputs
+
+    def run(self, names: list[str] | None, inputs: dict[str, np.ndarray]) -> list:
+        crashes = _crashes(self._mark)
+        self._mark.write_text(str(crashes + 1))
+        try:
+            return self._session.run(names, inputs)
+        finally:
+            # Also after an error, as the program goes on with the processor then.
+            self._mark.unlink(missing_ok=True)
+
+
+def _crashes(mark: Path) -> int:
+    try:
+        return int(mark.read_text())
+    except (OSError, ValueError):
+        return 0
+
+
+class Graphics:
+    """Tried with the first photo, as the models may have to be loaded first.
+
+    `mark` is a file that remembers crashes of the driver between two starts.
+    """
+
+    def __init__(self, command: list[str], mark: Path | None = None) -> None:
         self._command = command
+        self._mark = mark
+        self._models: list[str] = list(_TRIALS)
         self._lock = threading.Lock()
         self._card: Any = None
         self.state = State()
@@ -186,7 +238,11 @@ class Graphics:
                 stderr=subprocess.DEVNULL,
                 timeout=_TRIAL_SECONDS,
                 creationflags=NO_CONSOLE,
-                env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"},
+                env={
+                    **os.environ,
+                    "PYINSTALLER_RESET_ENVIRONMENT": "1",
+                    "EDIT_MODELS_DIR": str(edit_models.folder().absolute()),
+                },
             )
             return json.loads(done.stdout.splitlines()[-1])
         except subprocess.TimeoutExpired:
@@ -195,12 +251,15 @@ class Graphics:
             return {"problem": "The driver of the graphics card has crashed."}
 
     def _try(self) -> None:
+        if self._mark and _crashes(self._mark) >= _MAX_CRASHES:
+            raise Unusable("The driver of the graphics card has crashed.")
         for name in _TRIALS:
             # So that the time for the trial is not spent on loading them.
             _model(name)
         answer = self._ask_other_process()
         if problem := answer.get("problem"):
             raise Unusable(problem)
+        self._models = answer.get("models", self._models)
         self._card = _find_card()
         self.state = State("used", str(answer.get("card")))
 
@@ -212,7 +271,10 @@ class Graphics:
             try:
                 if self._card is None:
                     self._try()
-                return _open(path, self._card)
+                if path.name not in self._models:
+                    return None
+                session = _open(path, self._card)
+                return _Guarded(session, self._mark) if self._mark else session
             except model_files.ModelUnavailable:
                 raise
             except Exception as exc:
@@ -225,6 +287,19 @@ class Graphics:
                 )
                 logger.warning("without the graphics card: %s", self.state.note)
                 return None
+
+
+def own_command() -> list[str]:
+    """What starts the other process for a server, which has no folder of a helper."""
+    if getattr(sys, "frozen", False):
+        folder = Path(get_settings().app_media_root).absolute().parent
+        return [sys.executable, "helper", "--try-graphics", "--data-dir", str(folder)]
+    # The place of the code, as the server may have been started from another folder.
+    code = (
+        f"import sys; sys.path.insert(0, {str(Path(__file__).parents[2])!r}); "
+        "from backend.helper.graphics import print_trial; print_trial()"
+    )
+    return [sys.executable, "-c", code]
 
 
 def print_trial() -> int:

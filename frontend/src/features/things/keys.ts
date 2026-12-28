@@ -9,9 +9,14 @@ export const matchesKey = (thingId: string, everything: boolean) => [
   everything,
 ]
 
+export const subjectPhotosKey = (id: string) => ['subject-photos', id]
+export const QUESTIONS_KEY = ['subject-questions']
+
 /** After the user said who or what something is, all lists that show it are old. */
 export const refreshThings = (client: QueryClient) =>
   client.invalidateQueries({
     predicate: ({ queryKey }) =>
-      /^(subjects|things|thing-matches|imagehub-(facets|assets))$/.test(String(queryKey[0])),
+      /^(subjects|subject-photos|subject-questions|things|thing-matches|imagehub-(facets|assets))$/.test(
+        String(queryKey[0])
+      ),
   })

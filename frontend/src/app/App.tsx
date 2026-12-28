@@ -24,7 +24,7 @@ import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportNotice from '../features/hub/components/ImportNotice'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
-import { pages, sharedToken } from './pages'
+import { pages } from './pages'
 import { createQueryClient } from './queryClient'
 
 const ProjectIndex = lazy(pages.projects)
@@ -36,6 +36,7 @@ const ThisPhone = lazy(pages.thisPhone)
 const Similar = lazy(pages.similar)
 const SortOut = lazy(pages.sortOut)
 const People = lazy(pages.people)
+const Person = lazy(pages.person)
 const WhereElse = lazy(pages.whereElse)
 const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
@@ -46,7 +47,6 @@ const Creations = lazy(pages.creations)
 const ColorProfiles = lazy(pages.colorProfiles)
 const FilmProfile = lazy(pages.filmProfile)
 const CreationEditor = lazy(pages.creationEditor)
-const SharedGallery = lazy(pages.sharedGallery)
 
 const NotFound = lazy(pages.notFound)
 
@@ -74,6 +74,7 @@ const AppRoutes: React.FC = () => (
           <Route path="/similar" element={<Similar />} />
           <Route path="/sort-out" element={<SortOut />} />
           <Route path="/people" element={<People />} />
+          <Route path="/people/:subjectId" element={<Person />} />
           <Route path="/where-else/:thingId" element={<WhereElse />} />
           <Route path="/map" element={<PhotoMap />} />
           <Route path="/switch" element={<Switch />} />
@@ -127,20 +128,12 @@ const ProtectedApp: React.FC = () => {
 
 export default function App() {
   const [client] = useState(createQueryClient)
-  const [token] = useState(() => sharedToken(window.location.pathname))
 
   return (
     <QueryClientProvider client={client}>
-      {token ? (
-        // Visitors have no account, so nothing here may ask for one.
-        <Suspense fallback={<div className="app-screen" />}>
-          <SharedGallery token={token} />
-        </Suspense>
-      ) : (
-        <AuthProvider>
-          <ProtectedApp />
-        </AuthProvider>
-      )}
+      <AuthProvider>
+        <ProtectedApp />
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

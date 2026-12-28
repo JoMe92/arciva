@@ -5,14 +5,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
-import ModalShell from '../components/modals/ModalShell'
 import NoticeBar, { type Notice } from '../components/NoticeBar'
 import { SelectedAtBottom, SelectedAtTop, type SelectedAction } from '../components/SelectedPhotos'
-import { SelectMark } from '../components/SelectMark'
-import { countLabel, photoDateLabel } from '../features/hub/utils'
+import { countLabel } from '../features/hub/utils'
+import PhotoTile, { LargePhoto, PHOTO_TILES } from '../features/things/PhotoTile'
 import { matchesKey, refreshThings } from '../features/things/keys'
 import { CheckIcon, CloseIcon } from '../features/workspace/components/icons'
-import { withBase } from '../shared/api/base'
 import { answerMatches, fetchMatches, thingPicture, type ThingMatch } from '../shared/api/things'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import PeopleIcon from '../shared/icons/PeopleIcon'
@@ -171,11 +169,11 @@ function Matches({ thingId }: { thingId: string }) {
                       </button>
                     }
                   >
-                    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+                    <ul className={PHOTO_TILES}>
                       {section.matches.map((match) => (
-                        <Tile
+                        <PhotoTile
                           key={match.thing_id}
-                          match={match}
+                          photo={match}
                           selected={selected.has(match.thing_id)}
                           onToggle={(on) => toggle([match.thing_id], on)}
                           onOpen={() => setLarge(match)}
@@ -200,66 +198,8 @@ function Matches({ thingId }: { thingId: string }) {
       </main>
       <SelectedAtBottom {...picked} />
       {compact && !selected.size ? <BottomNav /> : null}
-      {large ? (
-        <ModalShell
-          title={large.asset.original_filename}
-          subtitle={photoDateLabel(large.asset)}
-          onClose={() => setLarge(null)}
-          wide
-        >
-          <img
-            src={withBase(large.asset.preview_url ?? large.asset.grid_url) ?? undefined}
-            alt={large.asset.original_filename}
-            className="mx-auto h-full max-w-full object-contain"
-          />
-        </ModalShell>
-      ) : null}
+      {large ? <LargePhoto asset={large.asset} onClose={() => setLarge(null)} /> : null}
       {notice ? <NoticeBar notice={notice} onClose={closeNotice} /> : null}
     </div>
-  )
-}
-
-function Tile({
-  match,
-  selected,
-  onToggle,
-  onOpen,
-}: {
-  match: ThingMatch
-  selected: boolean
-  onToggle: (on: boolean) => void
-  onOpen: () => void
-}) {
-  const { original_filename: filename } = match.asset
-  return (
-    <li className="space-y-1">
-      <button
-        type="button"
-        aria-pressed={selected}
-        aria-label={t('Select {filename}', { filename })}
-        onClick={() => onToggle(!selected)}
-        className={`relative block aspect-square w-full overflow-hidden rounded-tile bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${selected ? 'ring-2 ring-primary' : ''}`}
-      >
-        {/* The part with the person or thing, as it is small in many photos. */}
-        <img
-          src={thingPicture(match.thing_id)}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover"
-        />
-        <span className="absolute right-1.5 top-1.5">
-          <SelectMark selected={selected} />
-        </span>
-      </button>
-      <button
-        type="button"
-        onClick={onOpen}
-        title={t('Show {filename}', { filename })}
-        aria-label={t('Show {filename}', { filename })}
-        className="btn btn--plain btn--compact w-full px-0"
-      >
-        <span className="truncate">{photoDateLabel(match.asset)}</span>
-      </button>
-    </li>
   )
 }

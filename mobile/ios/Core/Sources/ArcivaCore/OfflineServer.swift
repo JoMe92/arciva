@@ -275,7 +275,8 @@ public final class OfflineServer: @unchecked Sendable {
         "/v1/projects(/\(id)(/assets(/order)?)?)?",
         "/v1/assets/\(id)(/projects|/profiles)?",
         "/v1/image-hub/(assets(/compact)?|projects|dates|folders|facets)",
-        "/v1/settings/(image-hub|pairs)", "/v1/looks", "/v1/smart-albums", "/v1/subjects",
+        "/v1/settings/(image-hub|pairs)", "/v1/looks", "/v1/layer-presets",
+        "/v1/smart-albums", "/v1/subjects",
         "/v1/creations(/\(id))?",
     ].joined(separator: "|")
 

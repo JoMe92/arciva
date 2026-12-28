@@ -20,6 +20,92 @@ from enum import Enum
 from uuid import UUID
 
 from .originals import LocationState
+from .schemas_edits import (  # noqa: F401  for everybody who uses `schemas`
+    Amount,
+    BlackWhiteSettings,
+    BrushMask,
+    BrushStroke,
+    CalibrationLight,
+    CalibrationSettings,
+    Category,
+    Change,
+    ChannelCurve,
+    ClaritySettings,
+    ColorGradingSettings,
+    ColorMask,
+    ColorSettings,
+    Coordinate,
+    Corners,
+    CropRect,
+    CropSettings,
+    CurvePoint,
+    CurvesSettings,
+    DefringeSettings,
+    Degrees,
+    DehazeSettings,
+    DenoiseSettings,
+    Development,
+    EditImageName,
+    Exponent,
+    ExposureSettings,
+    FilmPaper,
+    FilmSettings,
+    GeometrySettings,
+    GradingWheel,
+    GrainProfile,
+    GrainSettings,
+    GuideLine,
+    HslRangeSettings,
+    HslSettings,
+    ImageMask,
+    Kelvin,
+    Layer,
+    LayerAdjustments,
+    LayerPresetIn,
+    LayerPresetOut,
+    LayerPresetPatch,
+    LayerPresetSettings,
+    Length,
+    LensDistortionSettings,
+    LevelRange,
+    LevelsSettings,
+    LinearMask,
+    LookAdjustments,
+    LookIn,
+    LookOut,
+    LookPatch,
+    LookStep,
+    LookStepAdjustments,
+    LookValues,
+    LookupTableSettings,
+    LumaMask,
+    MAX_LAYERS,
+    MaskPart,
+    Neutral,
+    OwnProfile,
+    Patch,
+    PerspectiveGuides,
+    PointColor,
+    PointColors,
+    Position,
+    ProfileName,
+    Quarters,
+    QuickFixAdjustments,
+    RadialMask,
+    Repair,
+    RetouchStep,
+    Share,
+    Shares,
+    SharpenSettings,
+    SixShares,
+    SplitToningSettings,
+    Strokes,
+    TextureSettings,
+    Triple,
+    VignetteSettings,
+    Waves,
+    is_drawn,
+)
 
 
 def _with_time_zone(value: datetime) -> str:
@@ -459,10 +545,14 @@ class AgentPlace(BaseModel):
     """Where to lead the user. A project or a photo has a page of its own."""
 
     page: Optional[
-        Literal["projects", "library", "archive", "trash", "similar", "settings"]
+        Literal[
+            "projects", "library", "people", "archive", "trash", "similar", "settings"
+        ]
     ] = None
     # The part of the settings, if it is about one.
-    section: Optional[Literal["general", "account", "ai", "photos", "server"]] = None
+    section: Optional[
+        Literal["general", "account", "ai", "photos", "sharing", "server"]
+    ] = None
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     # What to press there, one after the other. Each entry has the names a control has
@@ -574,6 +664,11 @@ class AgentContext(BaseModel):
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     selected: List[UUID] = Field(default_factory=list, max_length=200_000)
+    # The dialog over the page, the part of it, and the failure it shows, in the words
+    # of the page. Never what is in its fields: that could be a password or a token.
+    dialog: Optional[str] = Field(default=None, max_length=200)
+    part: Optional[str] = Field(default=None, max_length=100)
+    failure: Optional[str] = Field(default=None, max_length=1000)
 
 
 class AgentRequest(BaseModel):
@@ -745,6 +840,10 @@ class UploadInitIn(BaseModel):
     marks: Optional[UploadMarks] = None
     # The phone has edits for the photo, which it sends when the upload is complete.
     edits_follow: bool = False
+
+
+class UploadsLeft(BaseModel):
+    asset_ids: list[UUID] = Field(max_length=200)
 
 
 class PhonePhoto(BaseModel):
@@ -1826,6 +1925,8 @@ class _CreationInfo(BaseModel):
     kind: str
     title: str
     project_id: Optional[UUID]
+    # The way back to the project it was started in.
+    project_title: Optional[str] = None
     revision: int
     created_at: UtcDatetime
     updated_at: UtcDatetime
@@ -1879,6 +1980,8 @@ class HubAsset(BaseModel):
     exported: bool = False
     # The file could not be read, so there is no picture of it.
     broken: bool = False
+    # The import was left before the file arrived. Only the trash can have such photos.
+    not_uploaded: bool = False
     width: Optional[int]
     height: Optional[int]
     camera_model: Optional[str] = None
@@ -1956,6 +2059,10 @@ class SimilarPhotos(BaseModel):
     groups: List[SimilarPhotosGroup]
     #: Including the groups that are not in this answer.
     total: int
+    #: The photos of the library that can be compared, and how many of them have been.
+    #: While some wait, more groups may follow.
+    photos: int
+    compared: int
 
 
 class KeepSimilar(BaseModel):
@@ -1993,6 +2100,10 @@ class RecognitionState(BaseModel):
     waiting: int
     done: int
     failed: int
+    #: The assistant may learn the names.
+    tell_names: bool = True
+    #: The graphics card of the server, if it is used.
+    graphics: Optional[str] = None
 
 
 class RecognitionSwitch(BaseModel):
@@ -2000,6 +2111,8 @@ class RecognitionSwitch(BaseModel):
 
     things: bool
     people: bool
+    #: Empty: as before.
+    tell_names: Optional[bool] = None
 
 
 ThingBox = Tuple[float, float, float, float]
@@ -2081,8 +2194,52 @@ class ThingAnswers(BaseModel):
     different: List[UUID] = Field(default=[], max_length=500)
 
 
+class ThingPhoto(BaseModel):
+    thing_id: UUID
+    asset: HubAsset
+    #: The user said so. Otherwise it is a guess.
+    confirmed: bool
+
+
+class ThingPhotos(BaseModel):
+    """The photos of a person or thing, or of faces that belong to nobody."""
+
+    subject: Optional[SubjectRef]
+    kind: Literal["person", "animal", "thing"]
+    hidden: bool
+    total: int
+    confirmed: int
+    photos: List[ThingPhoto]
+    next_cursor: Optional[int]
+
+
+class AnswersTaken(BaseModel):
+    #: Others that were taken out, as they are closer to a refused one.
+    others: int
+
+
+class SubjectQuestion(BaseModel):
+    """Are these two the same person?"""
+
+    known: SubjectRef
+    other: SubjectRef
+    known_thing_id: UUID
+    other_thing_id: UUID
+
+
+class MergeSubject(BaseModel):
+    #: The one that becomes a part of this one.
+    other: UUID
+    #: What the user saw of both when saying so.
+    seen: List[UUID] = Field(default=[], max_length=10)
+
+
 class NameIn(BaseModel):
     name: SubjectName
+
+
+class NameThings(NameIn):
+    things: List[UUID] = Field(min_length=1, max_length=500)
 
 
 class SubjectOut(SubjectRef):
@@ -2269,441 +2426,6 @@ class ImageHubAssetsResponse(BaseModel):
     dates: List[HubDateSummary]
 
 
-# Quick-Fix Adjustments
-class CropRect(BaseModel):
-    """Visible part of the photo, as fractions of its size."""
-
-    x: float = Field(ge=0, le=1)
-    y: float = Field(ge=0, le=1)
-    width: float = Field(gt=0, le=1)
-    height: float = Field(gt=0, le=1)
-
-
-#: Every control stays far below this. The renderer calculates with 32 bits, in which
-#: larger numbers become infinite.
-Amount = Annotated[float, Field(ge=-1000, le=1000, allow_inf_nan=False)]
-
-
-class CropSettings(BaseModel):
-    aspect_ratio: Optional[Union[Amount, str]] = (
-        0.0  # 0.0 = Original/Free? Or use specific values like "1:1".
-    )
-    rotation: Amount = 0.0
-    rect: Optional[CropRect] = None
-
-    @field_validator("aspect_ratio")
-    @classmethod
-    def parse_ratio(cls, value):
-        """Accept "3:2" as well as 1.5; anything unusable means no crop."""
-        if not isinstance(value, str):
-            return value
-        width, _, height = value.partition(":")
-        try:
-            ratio = float(width) / float(height or 1)
-        except (ValueError, ZeroDivisionError):
-            return 0.0
-        return ratio if 0 < ratio <= 1000 else 0.0
-
-
-Share = Annotated[float, Field(ge=0, le=1)]
-#: From -1 to 1, where 0 changes nothing.
-Change = Annotated[float, Field(ge=-1, le=1)]
-Degrees = Annotated[float, Field(ge=0, le=360)]
-
-
-class ExposureSettings(BaseModel):
-    exposure: Amount = 0.0
-    contrast: Amount = 1.0
-    highlights: Amount = 0.0
-    shadows: Amount = 0.0
-    #: The brightest and the darkest tones.
-    whites: Change = 0.0
-    blacks: Change = 0.0
-    #: The middle. Black and white stay.
-    brightness: Change = 0.0
-
-
-class ColorSettings(BaseModel):
-    temperature: Amount = 0.0
-    tint: Amount = 0.0
-    saturation: Amount = 0.0
-    vibrance: Amount = 0.0
-
-
-class GrainSettings(BaseModel):
-    amount: Amount = 0.0
-    size: Literal["fine", "medium", "coarse"] = "medium"
-
-
-class GeometrySettings(BaseModel):
-    vertical: Amount = 0.0
-    horizontal: Amount = 0.0
-    flipVertical: bool = False
-    flipHorizontal: bool = False
-
-
-class CurvePoint(BaseModel):
-    x: Amount
-    y: Amount
-
-
-class ChannelCurve(BaseModel):
-    #: Far more than anybody sets by hand.
-    points: List[CurvePoint] = Field(max_length=1000)
-
-
-class CurvesSettings(BaseModel):
-    intensity: Amount = 1.0
-    master: Optional[ChannelCurve] = None
-    red: Optional[ChannelCurve] = None
-    green: Optional[ChannelCurve] = None
-    blue: Optional[ChannelCurve] = None
-    #: Changes the brightness and keeps the color.
-    luminance: Optional[ChannelCurve] = None
-
-
-class LevelRange(BaseModel):
-    """Spreads the tones from `black` to `white` over `outBlack` to `outWhite`."""
-
-    black: Share = 0.0
-    white: Share = 1.0
-    #: More than 1 makes the middle brighter.
-    gamma: Annotated[float, Field(ge=0.1, le=10)] = 1.0
-    outBlack: Share = 0.0
-    outWhite: Share = 1.0
-
-
-class LevelsSettings(BaseModel):
-    master: Optional[LevelRange] = None
-    red: Optional[LevelRange] = None
-    green: Optional[LevelRange] = None
-    blue: Optional[LevelRange] = None
-
-
-class HslRangeSettings(BaseModel):
-    hue: Amount = 0.0
-    saturation: Amount = 0.0
-    luminance: Amount = 0.0
-
-
-class HslSettings(BaseModel):
-    red: Optional[HslRangeSettings] = None
-    orange: Optional[HslRangeSettings] = None
-    yellow: Optional[HslRangeSettings] = None
-    green: Optional[HslRangeSettings] = None
-    aqua: Optional[HslRangeSettings] = None
-    blue: Optional[HslRangeSettings] = None
-    purple: Optional[HslRangeSettings] = None
-    magenta: Optional[HslRangeSettings] = None
-
-
-class PointColor(BaseModel):
-    """Changes the colors that are similar to one from the photo."""
-
-    hue: Degrees
-    saturation: Share
-    luminance: Share
-    #: How different a color may be, in degrees and as shares.
-    hueRange: Annotated[float, Field(ge=1, le=180)] = 30.0
-    saturationRange: Annotated[float, Field(ge=0, le=2)] = 0.5
-    luminanceRange: Annotated[float, Field(ge=0, le=2)] = 0.5
-    hueShift: Change = 0.0
-    saturationShift: Change = 0.0
-    luminanceShift: Change = 0.0
-    #: How much similar colors become the chosen one.
-    uniformity: Share = 0.0
-
-
-class BlackWhiteSettings(BaseModel):
-    """Shades of gray, in which every color can be darker or brighter."""
-
-    enabled: bool = True
-    red: Change = 0.0
-    orange: Change = 0.0
-    yellow: Change = 0.0
-    green: Change = 0.0
-    aqua: Change = 0.0
-    blue: Change = 0.0
-    purple: Change = 0.0
-    magenta: Change = 0.0
-
-
-class GradingWheel(BaseModel):
-    hue: Degrees = 0.0
-    saturation: Share = 0.0
-    luminance: Change = 0.0
-
-
-class ColorGradingSettings(BaseModel):
-    shadows: Optional[GradingWheel] = None
-    midtones: Optional[GradingWheel] = None
-    highlights: Optional[GradingWheel] = None
-    #: All tones.
-    global_: Optional[GradingWheel] = Field(default=None, alias="global")
-    #: How much the parts overlap.
-    blending: Share = 0.5
-    balance: Change = 0.0
-
-    # `global` is a keyword of Python.
-    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
-
-
-class SplitToningSettings(BaseModel):
-    shadowHue: Amount = 0.0
-    shadowSat: Amount = 0.0
-    highlightHue: Amount = 0.0
-    highlightSat: Amount = 0.0
-    balance: Amount = 0.0
-
-
-class VignetteSettings(BaseModel):
-    amount: Amount = 0.0
-    midpoint: Amount = 0.5
-    roundness: Amount = 0.5
-    feather: Amount = 0.5
-
-
-class SharpenSettings(BaseModel):
-    amount: Amount = 0.0
-    #: Pixels. The renderer needs memory for each of them.
-    radius: Annotated[float, Field(ge=0, le=40)] = 1.0
-    threshold: Amount = 0.0
-    #: From 0 (everything) to 1 (only strong edges).
-    masking: Share = 0.0
-
-
-class TextureSettings(BaseModel):
-    amount: Change = 0.0
-
-
-class DefringeSettings(BaseModel):
-    """Takes the color from purple and green fringes at edges."""
-
-    purple: Share = 0.0
-    green: Share = 0.0
-
-
-class ClaritySettings(BaseModel):
-    amount: Amount = 0.0
-
-
-class DehazeSettings(BaseModel):
-    amount: Amount = 0.0
-
-
-class DenoiseSettings(BaseModel):
-    luminance: Amount = 0.0
-    color: Amount = 0.0
-
-
-class LensDistortionSettings(BaseModel):
-    k1: Amount = 0.0
-    k2: Amount = 0.0
-
-
-#: A place in a photo before geometry and crop, as fractions of its width and height.
-#: A mask may begin or end outside of the photo.
-Coordinate = Annotated[float, Field(ge=-10, le=10, allow_inf_nan=False)]
-Position = Tuple[Coordinate, Coordinate]
-#: A length, as a fraction of the long edge of the photo.
-Length = Annotated[float, Field(ge=0, le=10)]
-Quarters = Annotated[int, Field(ge=0, le=3)]
-#: Name of a file from services/edit_images.py.
-EditImageName = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
-
-
-class BrushStroke(BaseModel):
-    """A line drawn with a round brush."""
-
-    #: x, y, x, y, …
-    points: List[Coordinate] = Field(min_length=2, max_length=8000)
-    radius: Length
-    #: From 0 (soft) to 1 (sharp).
-    hardness: Share = 0.0
-    opacity: Share = 1.0
-    #: Takes away what earlier strokes painted.
-    erase: bool = False
-
-    @field_validator("points")
-    @classmethod
-    def _in_pairs(cls, value: List[float]) -> List[float]:
-        if len(value) % 2:
-            raise ValueError("A point needs two numbers")
-        return value
-
-
-Strokes = Annotated[List[BrushStroke], Field(min_length=1, max_length=500)]
-
-
-class _MaskPart(BaseModel):
-    #: How the part changes the mask of the parts before it.
-    op: Literal["add", "subtract", "intersect"] = "add"
-    invert: bool = False
-
-
-class LinearMask(_MaskPart):
-    """Everything before `start`, nothing after `end`."""
-
-    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
-
-    type: Literal["linear"]
-    start: Position = Field(alias="from")
-    end: Position = Field(alias="to")
-
-
-class RadialMask(_MaskPart):
-    """The inside of an ellipse."""
-
-    type: Literal["radial"]
-    center: Position
-    radius: Tuple[Length, Length]
-    angle: Annotated[float, Field(ge=-360, le=360)] = 0.0
-    feather: Share = 0.5
-
-
-class BrushMask(_MaskPart):
-    type: Literal["brush"]
-    #: Without any, it masks nothing.
-    strokes: List[BrushStroke] = Field(max_length=500)
-
-
-class ImageMask(_MaskPart):
-    """The brightness of an image of the whole photo, for example of a found object."""
-
-    type: Literal["image"]
-    image: EditImageName
-    #: Quarters of a full turn, clockwise, since the image was made.
-    quarters: Quarters = 0
-    feather: Share = 0.0
-
-
-class LumaMask(_MaskPart):
-    """By brightness before all color adjustments."""
-
-    type: Literal["luma"]
-    min: Share = 0.0
-    max: Share = 1.0
-    feather: Share = 0.1
-
-
-class ColorMask(_MaskPart):
-    """By color before all color adjustments."""
-
-    type: Literal["color"]
-    color: Tuple[Share, Share, Share]
-    tolerance: Share = 0.1
-    feather: Share = 0.1
-
-
-MaskPart = Annotated[
-    Union[LinearMask, RadialMask, BrushMask, ImageMask, LumaMask, ColorMask],
-    Field(discriminator="type"),
-]
-
-
-#: As many as the interface offers.
-PointColors = Annotated[List[PointColor], Field(max_length=8)]
-
-
-class LayerAdjustments(BaseModel):
-    """The adjustments that make sense for a part of a photo."""
-
-    exposure: Optional[ExposureSettings] = None
-    color: Optional[ColorSettings] = None
-    levels: Optional[LevelsSettings] = None
-    curves: Optional[CurvesSettings] = None
-    hsl: Optional[HslSettings] = None
-    pointColors: Optional[PointColors] = None
-    blackWhite: Optional[BlackWhiteSettings] = None
-    colorGrading: Optional[ColorGradingSettings] = None
-    splitToning: Optional[SplitToningSettings] = None
-    sharpen: Optional[SharpenSettings] = None
-    texture: Optional[TextureSettings] = None
-    clarity: Optional[ClaritySettings] = None
-    dehaze: Optional[DehazeSettings] = None
-
-
-#: The renderer has the same limit.
-MAX_LAYERS = 16
-
-
-class Layer(BaseModel):
-    id: str = Field(min_length=1, max_length=40)
-    name: str = Field(default="", max_length=60)
-    enabled: bool = True
-    opacity: Share = 1.0
-    adjustments: LayerAdjustments = Field(default_factory=LayerAdjustments)
-    #: Without any part, the layer changes the whole photo.
-    mask: List[MaskPart] = Field(default_factory=list, max_length=20)
-
-
-def is_drawn(layer: Dict[str, Any]) -> bool:
-    """Whether the mask was painted or found in one photo and fits no other."""
-    return any(part.get("type") in ("brush", "image") for part in layer.get("mask", []))
-
-
-class Repair(BaseModel):
-    """Copies from another place, as it is or fitted to the surroundings."""
-
-    type: Literal["clone", "heal"]
-    strokes: Strokes
-    #: From the place to its source.
-    offset: Position
-    opacity: Share = 1.0
-    #: It covers dust that was found, and not a place that the user painted.
-    dust: Optional[Literal[True]] = None
-
-
-class Patch(BaseModel):
-    """An image instead of a part of the photo, for example without an object."""
-
-    type: Literal["patch"]
-    image: EditImageName
-    #: x, y, width, height
-    rect: Tuple[Share, Share, Share, Share]
-    quarters: Quarters = 0
-    opacity: Share = 1.0
-
-
-RetouchStep = Annotated[Union[Repair, Patch], Field(discriminator="type")]
-
-
-Triple = Tuple[Share, Share, Share]
-Exponent = Annotated[float, Field(ge=0.1, le=10)]
-
-
-class FilmPaper(BaseModel):
-    """How a development profile prints the tones. See native/src/film.rs."""
-
-    contrast: Change = 0.0
-    saturation: Annotated[float, Field(ge=0, le=3)] = 1.0
-    #: Exponents for red, green and blue.
-    curve: Tuple[Exponent, Exponent, Exponent] = (1.0, 1.0, 1.0)
-    #: The color of black and of white.
-    low: Triple = (0.0, 0.0, 0.0)
-    high: Triple = (1.0, 1.0, 1.0)
-
-
-class FilmSettings(BaseModel):
-    """Develops a scan of film, before all other edits."""
-
-    kind: Literal["color", "bw", "slide"]
-    #: Values of the scan that become black and white. In a negative, black is the
-    #: bright film base.
-    black: Triple
-    white: Triple
-    brightness: Change = 0.0
-    contrast: Change = 0.0
-    blacks: Change = 0.0
-    whites: Change = 0.0
-    temperature: Change = 0.0
-    tint: Change = 0.0
-    saturation: Annotated[float, Field(ge=0, le=3)] = 1.0
-    #: Only to show which one was chosen. Its values are in `paper`.
-    profile: Optional[str] = Field(default=None, max_length=80)
-    paper: Optional[FilmPaper] = None
-
-
 class FilmAnalysisRequest(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)
     #: What is on the scans. Found out for each photo if empty.
@@ -2721,136 +2443,6 @@ class FilmAnalysis(BaseModel):
     tint: float
     #: The picture without the holder and the edge of the film.
     crop: Optional[CropSettings] = None
-
-
-def _limited_to(most: float) -> Any:
-    return Field(ge=-most, le=most, allow_inf_nan=False)
-
-
-#: Values of a profile. The native module accepts no others.
-Shares = Annotated[List[Annotated[float, _limited_to(5)]], Field(max_length=6)]
-Waves = Annotated[
-    List[Annotated[float, _limited_to(5)]], Field(min_length=9, max_length=9)
-]
-SixShares = Annotated[Shares, Field(min_length=6)]
-
-
-class LookValues(BaseModel):
-    """What a profile does to colors. See `Look` in the crate color-profiles."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    curve: Annotated[List[Share], Field(min_length=15, max_length=15)]
-    cast: Annotated[
-        List[Annotated[float, _limited_to(6)]], Field(min_length=2, max_length=2)
-    ] = Field(default_factory=lambda: [0.0, 0.0])
-    matrix: SixShares = Field(default_factory=lambda: [0.0] * 6)
-    mix: Optional[Annotated[Shares, Field(min_length=3, max_length=3)]] = None
-    chroma: Waves = Field(default_factory=lambda: [0.0] * 9)
-    chroma_tilt: Waves = Field(default_factory=lambda: [0.0] * 9)
-    hue: Waves = Field(default_factory=lambda: [0.0] * 9)
-    hue_tilt: Waves = Field(default_factory=lambda: [0.0] * 9)
-    light: Waves = Field(default_factory=lambda: [0.0] * 9)
-    toning: Annotated[
-        List[Annotated[float, _limited_to(1)]], Field(min_length=6, max_length=6)
-    ] = Field(default_factory=lambda: [0.0] * 6)
-
-    @field_validator("curve")
-    @classmethod
-    def _rises(cls, value: List[float]) -> List[float]:
-        if any(a > b for a, b in zip(value, value[1:])):
-            raise ValueError("A tone curve must not fall")
-        return value
-
-
-Kelvin = Annotated[float, Field(ge=1000, le=30000, allow_inf_nan=False)]
-ProfileName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
-]
-
-
-class OwnProfile(BaseModel):
-    """A profile that the user made. Its values are here, so that the photo stays as it
-    is when the profile is deleted. The id and the name only show which one it was."""
-
-    id: Optional[UUID] = None
-    name: ProfileName
-    look: LookValues
-
-
-class CalibrationLight(BaseModel):
-    kelvin: Kelvin
-    #: Shares of the other two channels, so that gray stays gray.
-    matrix: SixShares
-
-
-class CalibrationSettings(BaseModel):
-    """The true colors of a camera. Like `OwnProfile`, with its values."""
-
-    id: Optional[UUID] = None
-    name: ProfileName
-    #: The one that suits the light in the photo is used, or a mix of two.
-    lights: List[CalibrationLight] = Field(min_length=1, max_length=8)
-
-
-Neutral = Annotated[float, Field(ge=0.001, le=1000, allow_inf_nan=False)]
-
-
-class Development(BaseModel):
-    """How a RAW photo is developed, before all other edits."""
-
-    #: One of those in services/camera_profiles.py.
-    profile: Optional[str] = Field(default=None, max_length=80)
-    #: Counts instead of `profile`.
-    ownProfile: Optional[OwnProfile] = None
-    calibration: Optional[CalibrationSettings] = None
-    #: What the sensor measured for gray, from a color chart in the same light.
-    neutral: Optional[Tuple[Neutral, Neutral, Neutral]] = None
-
-
-class LookupTableSettings(BaseModel):
-    """A lookup table over the finished colors."""
-
-    #: The content of a table, see services/lookup_tables.py.
-    externalId: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
-    intensity: Share = 1.0
-    #: Only to show which one was chosen.
-    name: Optional[ProfileName] = None
-
-
-class QuickFixAdjustments(Development):
-    film: Optional[FilmSettings] = None
-    lut: Optional[LookupTableSettings] = None
-    crop: Optional[CropSettings] = None
-    exposure: Optional[ExposureSettings] = None
-    color: Optional[ColorSettings] = None
-    grain: Optional[GrainSettings] = None
-    geometry: Optional[GeometrySettings] = None
-    levels: Optional[LevelsSettings] = None
-    curves: Optional[CurvesSettings] = None
-    hsl: Optional[HslSettings] = None
-    pointColors: Optional[PointColors] = None
-    blackWhite: Optional[BlackWhiteSettings] = None
-    colorGrading: Optional[ColorGradingSettings] = None
-    splitToning: Optional[SplitToningSettings] = None
-    vignette: Optional[VignetteSettings] = None
-    sharpen: Optional[SharpenSettings] = None
-    texture: Optional[TextureSettings] = None
-    clarity: Optional[ClaritySettings] = None
-    dehaze: Optional[DehazeSettings] = None
-    denoise: Optional[DenoiseSettings] = None
-    defringe: Optional[DefringeSettings] = None
-    distortion: Optional[LensDistortionSettings] = None
-    #: Repairs of single places, applied before everything else.
-    retouch: Optional[List[RetouchStep]] = Field(default=None, max_length=500)
-    #: Adjustments of parts of the photo, the lowest layer first.
-    layers: Optional[List[Layer]] = Field(default=None, max_length=MAX_LAYERS)
-
-    def image_names(self) -> set[str]:
-        """Files from services/edit_images.py that are needed to show the photo."""
-        parts = [part for layer in self.layers or [] for part in layer.mask]
-        steps = [*parts, *(self.retouch or [])]
-        return {step.image for step in steps if isinstance(step, (ImageMask, Patch))}
 
 
 class QuickFixItem(BaseModel):
@@ -3214,49 +2806,6 @@ class PhotoRegionIn(BaseModel):
     photo_width: int = Field(ge=1, le=65_535)
 
 
-class LookAdjustments(QuickFixAdjustments):
-    """Film, crop, geometry, distortion and repairs depend on the single photo, and so
-    do layers whose mask was painted or found in it."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def _drop_framing(cls, value: Any) -> Any:
-        if not isinstance(value, dict):
-            return value
-        framing = {"film", "crop", "geometry", "distortion", "retouch"}
-        # And these on the camera and the light.
-        framing |= {"calibration", "neutral"}
-        return {key: item for key, item in value.items() if key not in framing}
-
-    @field_validator("layers")
-    @classmethod
-    def _drop_drawn_layers(cls, value: Optional[List[Layer]]) -> Optional[List[Layer]]:
-        return [x for x in value or [] if not is_drawn(x.model_dump())] or None
-
-
-class LookIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=60)
-    adjustments: LookAdjustments
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def _strip_name(cls, value: Any) -> Any:
-        return value.strip() if isinstance(value, str) else value
-
-    @field_validator("adjustments")
-    @classmethod
-    def _not_empty(cls, value: LookAdjustments) -> LookAdjustments:
-        if not value.model_dump(exclude_none=True):
-            raise ValueError("A look needs at least one adjustment")
-        return value
-
-
-class LookOut(BaseModel):
-    id: UUID
-    name: str
-    adjustments: dict[str, Any]
-
-
 Names = Annotated[
     List[Annotated[str, Field(max_length=255)]], Field(min_length=1, max_length=50)
 ]
@@ -3377,7 +2926,6 @@ class GalleryIn(BaseModel):
     selection: bool = False
     #: How many the owner expects. Visitors may choose more.
     selection_limit: Optional[int] = Field(default=None, ge=1, le=500)
-    # The rest is only for galleries on the gallery host.
     text: SeveralLines = Field(default="", max_length=2000)
     sender: OneLine = Field(default="", max_length=120)
     stars: bool = False
@@ -3422,7 +2970,7 @@ class GalleryOut(BaseModel):
     selection_sent_at: Optional[UtcDatetime]
     #: It was sent, and the owner has not looked at it.
     selection_new: bool
-    #: How many visitors of the gallery host have chosen photos but not sent them.
+    #: How many visitors have chosen photos but not sent them.
     still_choosing: int = 0
     #: How many photos visitors have chosen.
     chosen: int
@@ -3458,8 +3006,9 @@ class GalleryPhotoOut(BaseModel):
     version: int
     width: int
     height: int
-    #: Names of the visitors who chose it. Without a name for those at this server.
+    #: Names of the visitors who chose it. Empty for those of an earlier version.
     chosen_by: List[str]
+    #: Empty. Notes are comments now, but an earlier app reads this.
     note: str = ""
     #: What visitors gave, with their names.
     stars: List[tuple[str, int]]
@@ -3521,40 +3070,46 @@ class FlySetupIn(BaseModel):
     token: SecretStr = Field(..., min_length=20, max_length=20_000)
     name: str = Field(..., max_length=30)
     organisation: str = Field(default="personal", pattern=r"^[a-z0-9-]{1,60}$")
+    #: Only connect to a gallery host that is there, and create nothing.
+    existing: bool = False
 
 
-class GalleryPassword(BaseModel):
-    password: str = Field(..., max_length=200)
+class GalleryHostImage(BaseModel):
+    """Whether Fly.io could load the image for a new gallery host."""
+
+    state: Literal["ready", "missing", "unknown"]
 
 
-class SharedPhoto(BaseModel):
-    number: int
-    width: int
-    height: int
-    chosen: bool = False
-    note: str = ""
+class GalleryHostSpace(BaseModel):
+    """Empty where the gallery host does not say it, such as an older one."""
+
+    total_bytes: Optional[int] = None
+    free_bytes: Optional[int] = None
+    day_bytes: Optional[int] = None
+    sent_bytes: Optional[int] = None
 
 
-class SharedGalleryOut(BaseModel):
-    """What visitors see. Nothing here tells who shared the photos."""
-
-    title: str
-    downloads: bool
-    complete: bool
-    photos: List[SharedPhoto]
-    selection: bool = False
-    selection_limit: Optional[int] = None
-    #: Then nothing can be changed any more, until the owner opens it again.
-    selection_sent: bool = False
+class GalleryHostLimit(BaseModel):
+    gb_a_day: int = Field(..., ge=1, le=1000)
 
 
-class GalleryChoiceIn(BaseModel):
-    chosen: bool
-    note: SeveralLines = Field(default="", max_length=500)
+class GalleryHostStorage(BaseModel):
+    token: SecretStr = Field(..., min_length=20, max_length=20_000)
+    size_gb: int = Field(..., ge=2, le=100)
+    #: Fly.io charges for it each month, so nobody enlarges it by accident.
+    price_accepted: Literal[True]
 
 
-class GallerySelectionIn(BaseModel):
-    message: SeveralLines = Field(default="", max_length=2000)
+class GalleryNeedIn(BaseModel):
+    photo_ids: list[UUID] = Field(..., min_length=1, max_length=500)
+    full_size: bool = False
+
+
+class GalleryNeed(BaseModel):
+    """Estimated, because the copies are not made yet."""
+
+    stored_bytes: int
+    download_bytes: int
 
 
 class GalleryChosenPhoto(BaseModel):

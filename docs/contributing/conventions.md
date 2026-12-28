@@ -49,7 +49,7 @@ CI uses `black` 24.3.0. It runs the backend tests in several processes, and thos
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
-| `docker-release.yml` | Publishes the image, and the one of the gallery host as `gallery-host-VERSION` |
+| `docker-release.yml` | Publishes the image, and the one of the gallery host as a package of its own. Then checks that everybody can load the latter (`tools/image/is_public.sh`) |
 | `ios.yml` | Builds and tests the app for iPhone. Runs only when it is started by hand |
 | `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release. If a pull request changes only `frontend/`, it uses only `linux-x64`, and of the backend tests only those that read the interface |
 | `ci-cache.yml` | Builds the native module for `desktop.yml` and downloads its packages, so that pull requests do not have to. Releases do not use this |
@@ -89,7 +89,7 @@ tools/sbom/check.sh source
 
 1. Set the new version in `backend/app/version.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`. Use a merge commit, not a squash, so that `main` has the whole history. Then merge `main` back into `develop`, also with a merge commit.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
-3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`, and the gallery host as `gallery-host-X.Y.Z`.
+3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`, and the gallery host as `ghcr.io/jome92/arciva-gallery-host`. If **Everybody can load the gallery host** fails, nobody can set one up at Fly.io with this version: the package is private, as every new one. Open it at GitHub under **Packages → arciva-gallery-host → Package settings → Change visibility**, and run the job again. A public package can never be made private again.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
 5. `android.yml` attaches the [signed app](../mobile/android.md#signed-app) `arciva-android.apk` and its checksum `arciva-android.apk.sha256`. The user guide links to the one of the newest release.
 6. `docker-release.yml` also attaches the SBOMs of the source code and the image. The check from step 3 stops the image if it finds a serious vulnerability with a fix: update the package, and publish a new version.

@@ -1,12 +1,27 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
-  // features/agent/Agent.tsx
+  Send: 'Senden',
+  // features/agent/OpenAgentButton.tsx
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
+  // features/agent/AskAssistant.tsx
+  'Arciva says: “{problem}” What does this mean, and what can I do?':
+    'Arciva meldet: „{problem}“ Was bedeutet das, und was kann ich tun?',
+  // features/agent/AnswerText.tsx
+  // features/agent/AgentPhotos.tsx
+  'To open the photos, close “{dialog}” first.':
+    'Um die Fotos zu öffnen, schließe zuerst „{dialog}“.',
+  // components/CopyButton.tsx
+  'The text is selected. Copy it from here.': 'Der Text ist markiert. Kopiere ihn von hier.',
   // features/agent/AgentPanel.tsx
+  'What can I do here, and what should I choose?':
+    'Was kann ich hier machen, und was soll ich wählen?',
+  'How do I show photos to a client?': 'Wie zeige ich Fotos einem Kunden?',
+  'Questions about this dialog': 'Fragen zu diesem Dialog',
+  'To go there, close “{dialog}” first.': 'Um dorthin zu gehen, schließe zuerst „{dialog}“.',
   '{n} steps': '{n} Schritte',
   '{n} step': '{n} Schritt',
   'Make these photos a bit brighter': 'Mach diese Fotos etwas heller',
@@ -45,8 +60,7 @@ const texts: Texts = {
   'Delete and start anew': 'Löschen und neu anfangen',
   'This server keeps one chat only, so a new chat deletes this one. What the assistant changed in your photos stays, and can then no longer be undone from the chat.':
     'Dieser Server kennt nur einen Chat, deshalb löscht ein neuer Chat diesen. Was der Assistent an deinen Fotos geändert hat, bleibt und lässt sich dann nicht mehr über den Chat rückgängig machen.',
-  'This answer is too old to be undone.':
-    'Diese Antwort ist zu alt, um sie rückgängig zu machen.',
+  'This answer is too old to be undone.': 'Diese Antwort ist zu alt, um sie rückgängig zu machen.',
   'Close assistant': 'Assistenten schließen',
   'About: {label}': 'Es geht um: {label}',
   'Questions about this photo': 'Fragen zu diesem Foto',
@@ -300,16 +314,6 @@ const texts: Texts = {
   'Your own rating stays for {kept}.': 'Deine eigene Bewertung bleibt bei {kept}.',
   '{without_project} must be added to a project before a rating.':
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
-  // features/galleries/Choosing.tsx
-  '<0>{value} of {limit}</0> selected, {more} more than agreed':
-    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
-  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
-  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
-  'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
-    'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
-  'Note about this photo': 'Notiz zu diesem Foto',
-  'Change note': 'Notiz ändern',
-  'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
   'for {days} days from now': 'ab jetzt {days} Tage',
   'for a year from now': 'ab jetzt ein Jahr',
@@ -326,8 +330,6 @@ const texts: Texts = {
   'Offer a download button': 'Herunterladen anbieten',
   'Let visitors choose photos': 'Besucher dürfen Fotos auswählen',
   'Number of photos to choose (optional)': 'Gewünschte Anzahl Fotos (optional)',
-  'Visitors see it, but can choose more. They can also write a note for each photo.':
-    'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
   'Send to…': 'Senden an…',
   'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':
@@ -511,6 +513,10 @@ const texts: Texts = {
   // features/things/ThingDialog.tsx
   'Arciva thinks that this is {name}. Is that right?': 'Arciva meint, das ist {name}. Stimmt das?',
   'This is not {name}': 'Das ist nicht {name}',
+  'Tell the assistant the names': 'Dem Assistenten die Namen nennen',
+  'It then finds “Anna by the lake” in the chat. The names go to Claude or ChatGPT with your request, what Arciva knows about faces never does.':
+    'Dann findet er im Chat „Anna am See“. Die Namen gehen mit deiner Anfrage an Claude oder ChatGPT, was Arciva über Gesichter weiß, nie.',
+  'Runs on the graphics card: {name}': 'Läuft auf der Grafikkarte: {name}',
   'It does not appear in this photo any more. Mark it to get it back.':
     'Erscheint dann nicht mehr auf diesem Foto. Markiere es, um es zurückzuholen.',
   // features/things/names.ts

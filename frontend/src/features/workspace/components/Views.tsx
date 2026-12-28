@@ -1,5 +1,6 @@
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import React, {
+  memo,
   useContext,
   useState,
   useRef,
@@ -35,6 +36,8 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { LargePhoto } from './LargePhoto'
+import { loadAhead } from '../passing'
 import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPanel'
 import { SplitView } from './SplitView'
 import type { PhotoAids } from '../usePhotoAids'
@@ -48,7 +51,7 @@ import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { useHoldsBack, usePicture, usePictureChance } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
-import { isBroken, problemOf, typeLabel } from '../photoFacts'
+import { isBroken, isNotUploaded, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import { useMayDrawEdits } from '../../../shared/hooks/useFastScroll'
@@ -303,17 +306,26 @@ function BrokenBadge({ photo }: { photo: Photo }) {
   return (
     <span className="pointer-events-none absolute left-1 top-1 flex">
       <Badge
-        label={t('Error')}
+        label={isNotUploaded(photo) ? t('Missing') : t('Error')}
         tone="danger"
         icon="!"
-        ariaLabel={isBroken(photo) ? t('Could not be processed') : t('File is incomplete')}
+        ariaLabel={
+          isBroken(photo)
+            ? t('Could not be processed')
+            : isNotUploaded(photo)
+              ? t('Not uploaded')
+              : t('File is incomplete')
+        }
       />
     </span>
   )
 }
 
-/** The small picture of a photo, or the placeholder if there is none or it is gone. */
-function Thumb({
+/**
+ * The small picture of a photo, or the placeholder if there is none or it is gone. With `memo`,
+ * like all parts of a tile: a list draws again with every key, and has up to 60 of them.
+ */
+const Thumb = memo(function Thumb({
   photo,
   src: file,
   srcSet,
@@ -333,7 +345,8 @@ function Thumb({
   const picture = usePicture(photo.thumbSrc)
   const holdsBack = useHoldsBack()
   const unreadable = useUnreadable(photo.thumbSrc)
-  if (isBroken(photo) || unreadable) return <BrokenPhoto />
+  if (isBroken(photo) || isNotUploaded(photo) || unreadable)
+    return <BrokenPhoto codes={photo.metadataWarnings} />
   if (picture !== 'load')
     return (
       <BlurredPhoto
@@ -358,7 +371,7 @@ function Thumb({
       }}
     />
   )
-}
+})
 
 /** How many photos are in the stack. Opens and closes it. */
 function StackButton({
@@ -415,8 +428,56 @@ const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
   }
 }
 
+/** The small picture of a photo with its edits, or null as long as there is none. */
+function useEditedThumb(
+  photo: Photo,
+  state: QuickFixState | null | undefined,
+  /** The file without edits. */
+  file: string | null,
+  mayRender: boolean
+) {
+  const isVideo = photo.type === 'VIDEO'
+  const adjustments = useMemo(
+    () => (state && !isVideo ? renderedPayload(state) : null),
+    [isVideo, state]
+  )
+  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
+  return useThumbRender(
+    photo.id,
+    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : file,
+    adjustments ?? (development ? NO_ADJUSTMENTS : null),
+    mayRender
+  )
+}
+
+/** A small photo with its edits, as in the filmstrip. It takes the picture of the grid if there is one. */
+export function StripImage({ photo, state }: { photo: Photo; state?: QuickFixState | null }) {
+  const file = cachedThumb(photo)
+  const image = useEditedThumb(photo, state, file ?? null, true)
+  const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
+  return (
+    <>
+      <Thumb
+        photo={photo}
+        ownFilm={isFilm}
+        src={file}
+        alt={photo.name}
+        covered={Boolean(image)}
+        className={`h-full w-full object-cover ${image || isFilm ? 'invisible' : ''}`}
+      />
+      {image ? (
+        <RenderedImage
+          image={image}
+          alt={photo.name}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
+    </>
+  )
+}
+
 /** A photo in the grid with its edits. The file without them stays until they are drawn. */
-function GridImage({
+const GridImage = memo(function GridImage({
   photo,
   state,
   sizes,
@@ -430,20 +491,8 @@ function GridImage({
   fit: 'object-cover' | 'object-contain'
 }) {
   const [, setLoadedSrc] = useState<string | null>(null)
-  const isVideo = photo.type === 'VIDEO'
-  const adjustments = useMemo(
-    () => (state && !isVideo ? renderedPayload(state) : null),
-    [isVideo, state]
-  )
-  const isFilm = Boolean(state?.film) && !isVideo
-  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
-  const loaded = loadedGridImage(photo)
-  const image = useThumbRender(
-    photo.id,
-    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
-    adjustments ?? (development ? NO_ADJUSTMENTS : null),
-    useMayDrawEdits()
-  )
+  const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
+  const image = useEditedThumb(photo, state, loadedGridImage(photo), useMayDrawEdits())
   return (
     <>
       {/* The browser chooses the sharper file only where the tile needs it. */}
@@ -469,7 +518,7 @@ function GridImage({
       ) : null}
     </>
   )
-}
+})
 
 const NO_ADJUSTMENTS = {}
 
@@ -569,6 +618,7 @@ export function DetailView({
   local,
   photoRatio,
   quickFixState,
+  savedStateOf,
   adjusting = false,
   editing = false,
   compact = false,
@@ -602,6 +652,11 @@ export function DetailView({
   /** Width by height of the photo without its crop. */
   photoRatio?: number | null
   quickFixState?: QuickFixState | null
+  /**
+   * The edits that the filmstrip shows. It follows when a slider is released: while one moves,
+   * the open photo has the renderer for itself.
+   */
+  savedStateOf?: (photoId: string) => QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
   /** The sliders are on the screen. */
@@ -1050,7 +1105,8 @@ export function DetailView({
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
     (aidsShown && (editing || Boolean(aids?.histogram || aids?.clipping))) ||
-      Boolean(local?.showFaint)
+      Boolean(local?.showFaint),
+    cur?.id
   )
   useEffect(() => {
     tellShownPixels(cur && aidsShown && editing ? { image: shownPixels } : null)
@@ -1070,9 +1126,10 @@ export function DetailView({
     const thumb = waiting ? finishedThumb(cur.thumbSrc ?? undefined, quickFixState!) : null
     if (displaySrc) {
       return (
-        <img
+        <LargePhoto
           // A new element per photo, so the old one never lingers while loading.
           key={cur.id}
+          photoId={cur.id}
           src={displaySrc}
           alt={cur.name}
           draggable={false}
@@ -1101,7 +1158,8 @@ export function DetailView({
       )
     }
 
-    if (isBroken(cur)) return <BrokenPhoto large codes={cur.metadataWarnings} />
+    if (isBroken(cur) || isNotUploaded(cur))
+      return <BrokenPhoto large codes={cur.metadataWarnings} />
 
     return (
       <div className="pointer-events-none">
@@ -1117,9 +1175,8 @@ export function DetailView({
   const previousSrc = items[index - 1]?.previewSrc
   useEffect(() => {
     if (!currentLoaded) return
-    for (const src of [nextSrc, previousSrc]) {
-      if (src) new Image().src = src
-    }
+    const ends = [nextSrc, previousSrc].flatMap((src) => (src ? [loadAhead(src)] : []))
+    return () => ends.forEach((end) => end())
   }, [currentLoaded, nextSrc, previousSrc])
 
   useEffect(() => {
@@ -1375,6 +1432,12 @@ export function DetailView({
                           adjustments={quickFixPayload}
                           source={{ url: workerAsset.preview_url, assetId: cur.id }}
                           local={local}
+                          viewer={{
+                            left: -photoBox.left,
+                            top: -photoBox.top,
+                            right: containerSize.width - photoBox.left,
+                            bottom: containerSize.height - photoBox.top,
+                          }}
                           adjusting={adjusting && !working}
                         />
                       </div>
@@ -1524,12 +1587,7 @@ export function DetailView({
                           .join(', ')}
                       >
                         <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-                          <Thumb
-                            photo={p}
-                            src={cachedThumb(p)}
-                            alt={p.name}
-                            className="h-full w-full object-cover"
-                          />
+                          <StripImage photo={p} state={savedStateOf?.(p.id)} />
                         </div>
                         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
                         {selected ? (
@@ -1579,7 +1637,13 @@ export function DetailView({
   )
 }
 
-export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
+export const ThumbContent = memo(function ThumbContent({
+  p,
+  place,
+}: {
+  p: Photo
+  place?: PhotoPlace
+}) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
@@ -1608,10 +1672,10 @@ export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
       ) : null}
     </div>
   )
-}
+})
 
 /** Name and rating of a photo. The bar below the grid changes them. */
-export function ThumbCaption({ p }: { p: Photo }) {
+export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
   const statusBadge: BadgeConfig | null = (() => {
     const problem = problemOf(p)
     if (p.status === 'READY' && problem)
@@ -1620,6 +1684,13 @@ export function ThumbCaption({ p }: { p: Photo }) {
         tone: 'danger',
         icon: '!',
         ariaLabel: t('Photo {problem}', { problem }),
+      }
+    if (isNotUploaded(p))
+      return {
+        label: t('Not uploaded'),
+        tone: 'danger',
+        icon: '!',
+        ariaLabel: t('Not uploaded'),
       }
     switch (p.status) {
       case 'READY':
@@ -1691,4 +1762,4 @@ export function ThumbCaption({ p }: { p: Photo }) {
       </span>
     </div>
   )
-}
+})

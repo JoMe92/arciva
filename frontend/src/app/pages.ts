@@ -15,6 +15,7 @@ export const pages = {
   similar: () => import('../pages/Similar'),
   sortOut: () => import('../pages/SortOut'),
   people: () => import('../pages/People'),
+  person: () => import('../pages/Person'),
   whereElse: () => import('../pages/WhereElse'),
   map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
@@ -27,18 +28,10 @@ export const pages = {
   filmProfile: () => import('../pages/FilmProfile'),
   creationEditor: () => import('../pages/CreationEditor'),
   notFound: () => import('../pages/NotFound'),
-  sharedGallery: () => import('../pages/SharedGallery'),
 }
-
-/** The secret of the gallery whose link was opened, or null in the application itself. */
-export const sharedToken = (pathname: string) => /^\/g\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null
 
 /** Requests what the opened page needs at once, instead of one thing after the other. */
 export function startPage(pathname: string) {
-  if (sharedToken(pathname)) {
-    pages.sharedGallery().catch(() => undefined)
-    return
-  }
   // Nobody can have logged in since, so "not logged in" shows the login at once.
   requestKept('/auth/me', ({ ok, status }) => ok || status === 401)
   const project = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1]
@@ -64,6 +57,8 @@ export function startPage(pathname: string) {
   } else if (pathname === '/people') {
     requestEarly('/v1/subjects')
     code = pages.people
+  } else if (pathname.startsWith('/people/')) {
+    code = pages.person
   } else if (pathname.startsWith('/where-else/')) {
     code = pages.whereElse
   } else if (pathname === '/map') {

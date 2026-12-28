@@ -245,6 +245,7 @@ function ChatTask({
       primaryLabel={wanted === 'rename' ? t('Rename') : wanted === 'move' ? t('Save') : t('Delete')}
       primaryDisabled={busy || !ready}
       danger={wanted === 'delete'}
+      ofAssistant
     >
       <form
         id={formId}

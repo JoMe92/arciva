@@ -147,8 +147,6 @@ const texts: Texts = {
   'Helps as soon as you have signed in, without opening Arciva.':
     'Hilft, sobald du dich am Computer angemeldet hast, auch ohne Arciva zu öffnen.',
   'Use the graphics card': 'Grafikkarte nutzen',
-  'Recognises people and things faster. New, so off at first.':
-    'Erkennt Personen und Dinge schneller. Noch neu, deshalb zunächst ausgeschaltet.',
   '{value} in work · {value2} done since the last start · {failed} failed':
     '{value} in Arbeit · {value2} erledigt seit dem letzten Start · {failed} fehlgeschlagen',
   '{value} in work · {value2} done since the last start':

@@ -35,11 +35,19 @@ Fixed bars and sheets SHALL keep their controls outside device safe-area insets.
 - **THEN** the bottom navigation adds that inset below its buttons
 
 ### Requirement: Keyboard in dialogs
-A dialog SHALL take the focus when it opens, keep it inside, close with Escape unless it is busy, and return the focus afterwards.
+A dialog SHALL take the focus when it opens, keep it inside, close with Escape unless it is busy, and return the focus afterwards. If the assistant is open beside a dialog, Tab SHALL lead from one to the other and to nothing else, and Escape SHALL close only the one that has the focus. A dialog SHALL NOT take the focus from somebody who writes in the assistant. A question before something is lost SHALL keep the focus for itself.
 
 #### Scenario: Close with Escape
 - **WHEN** a dialog is open and a user presses Escape
 - **THEN** it closes and the button that opened it has the focus
+
+#### Scenario: Escape beside the assistant
+- **WHEN** the assistant is open beside the settings, and a user presses Escape in the field for the request
+- **THEN** the assistant closes, the settings stay open, and the focus is in them
+
+#### Scenario: Tab beside the assistant
+- **WHEN** the last control of a dialog has the focus, the assistant is beside it, and a user presses Tab
+- **THEN** the first control of the assistant has the focus
 
 ### Requirement: Messages can be read in peace
 A message about what just happened SHALL stay long enough to use its action, SHALL wait while the pointer or the focus is on it, and SHALL have a button to close it. A failure SHALL stay until it is closed.
@@ -47,6 +55,22 @@ A message about what just happened SHALL stay long enough to use its action, SHA
 #### Scenario: Several messages on a phone
 - **WHEN** more than one message above the page waits for an answer on a phone
 - **THEN** only one is shown, and the next follows when it is closed
+
+#### Scenario: Message that can wait
+- **WHEN** a question to the owner or a new version of the app comes while a page is shown
+- **THEN** the page stays where it is, and the message is shown above the next page
+
+#### Scenario: Message about safety
+- **WHEN** somebody has logged in on a new device, or other people can open the photos
+- **THEN** the message is shown at once
+
+#### Scenario: Login from a new device with large letters
+- **WHEN** a user has set the letters of the browser to 200 % and is told about new devices at 360 × 640 px
+- **THEN** the whole text and both answers are in sight without scrolling
+
+#### Scenario: Message with large letters
+- **WHEN** a message above the page is longer than 45 % of the window
+- **THEN** its text can be scrolled, its answers stay in sight, and the page keeps the rest of the window
 
 #### Scenario: Slow reader
 - **WHEN** photos were removed and the user moves the pointer onto the message

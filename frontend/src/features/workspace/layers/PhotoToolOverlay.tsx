@@ -2,12 +2,14 @@ import React, { useRef, useState } from 'react'
 import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource, QuickFixAdjustments } from '../worker/client'
 import { brushRadius, extendStroke, startStroke, strokePath } from './brush'
+import type { Box } from './besidePlace'
 import { isDust, middleOf } from './dust'
 import { isReversed } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
 import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
 import type { LocalEdits } from './useLocalEdits'
+import { WorkOnPhoto } from './WorkOnPhoto'
 import { t } from '../../../shared/i18n'
 
 /** Large enough for a finger. The visible marks are smaller. */
@@ -24,13 +26,15 @@ type OverlayProps = {
   adjustments: QuickFixAdjustments | null
   source: PhotoSource
   local: LocalEdits
+  /** The area in which the photo is seen, from the top left of the photo. */
+  viewer: Box
   /** A slider is moving, whose effect should be seen. */
   adjusting: boolean
 }
 
 /** The tool of the panel on the photo itself: handles, the brush, and the mask in color. */
 export function PhotoToolOverlay(props: OverlayProps) {
-  const { width, height, map, state, adjustments, source, local, adjusting } = props
+  const { width, height, map, state, adjustments, source, local, viewer, adjusting } = props
   const { tool } = local
   const layerIndex = state.layers.findIndex(({ id }) => id === local.layer?.id)
   const layer = state.layers[layerIndex]
@@ -42,7 +46,14 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
 
   return (
-    <div className="absolute inset-0" data-testid="photo-tool">
+    <div
+      className="absolute inset-0"
+      data-testid="photo-tool"
+      role="group"
+      aria-label={t('Photo')}
+      // Takes the focus back from a message that closes.
+      tabIndex={-1}
+    >
       {local.showMask && layer && adjustments && !adjusting ? (
         <MaskShade
           source={source}
@@ -94,14 +105,10 @@ export function PhotoToolOverlay(props: OverlayProps) {
         />
       ) : null}
       {part?.type === 'image' ? <Points {...{ map, width, height }} points={local.points} /> : null}
-      {local.working && (tapping || retouching) ? (
-        <p className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-3 py-1.5 text-xs font-medium text-white">
-          {local.progress ?? t('Working…')}
-        </p>
-      ) : null}
       {part?.type === 'linear' ? <LinearHandles {...{ part, map, width, height, change }} /> : null}
       {part?.type === 'radial' ? <RadialHandles {...{ part, map, width, height, change }} /> : null}
       {retouching ? <RepairMarks {...props} /> : null}
+      <WorkOnPhoto {...{ map, width, height, local, viewer }} />
     </div>
   )
 }

@@ -42,7 +42,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --config vite.gallery.config.ts --mode home",
     "build:gallery": "tsc -b && vite build --config vite.gallery.config.ts",
     "preview": "vite preview",
     "lint": "eslint .",

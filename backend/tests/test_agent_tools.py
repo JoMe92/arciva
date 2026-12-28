@@ -200,6 +200,25 @@ async def test_undo_keeps_a_project_with_other_photos(
 
 
 @pytest.mark.asyncio
+async def test_undo_keeps_a_project_with_a_photo_that_was_not_uploaded(
+    chat, client, add_photo  # noqa: F811
+):
+    """The project counts no photo, but the user has begun to import one into it."""
+    ours = str((await add_photo(_photo((823, 500)))).id)
+    call = await chat()
+    wanted = [{"project": "Ours", "photos": call.n(ours)}]
+    await call("sort_into_projects", projects=wanted)
+    made = call.turn.answer.open.project_id
+    file = {"filename": "a.jpg", "size_bytes": 9, "mime": "image/jpeg"}
+    begun = await client.post(f"/v1/projects/{made}/uploads/init", json=file)
+    waiting = begun.json()["asset_id"]
+    await client.post("/v1/uploads/left", json={"asset_ids": [waiting]})
+    assert (await call.undo()).kept == 1
+    assert await photos_in(client, made) == {waiting}
+    assert (await client.get(f"/v1/projects/{made}")).json()["asset_count"] == 0
+
+
+@pytest.mark.asyncio
 async def test_lists_photos_in_few_words(
     chat, client, add_photo, TestSessionLocal  # noqa: F811
 ):
@@ -378,10 +397,44 @@ async def test_leads_the_user_to_pages_and_controls(chat, add_photo):  # noqa: F
     await call("open_page", theme="light")
     place = call.turn.answer.open
     assert (place.page, place.theme) == ("projects", "light") and place.point_at
+    await call("open_page", part="sharing")
+    place = call.turn.answer.open
+    assert (place.page, place.section) == ("settings", "sharing")
+    await call("how_to", topic="connect fly.io", show=True)
+    place = call.turn.answer.open
+    assert place.section == "sharing" and place.point_at[0] == ["Sharing"]
     # From another page, a photo to explain it with.
     call = await chat()
     await call("how_to", topic="rate", show=True)
     assert call.turn.answer.open.photo_id
+
+
+@pytest.mark.asyncio
+async def test_only_the_owner_is_led_to_what_is_for_the_server(chat, TestSessionLocal):
+    call = await chat()
+
+    async def be_owner(owner):
+        async with TestSessionLocal() as db:
+            (await db.get(models.User, USER)).is_owner = owner
+            await db.commit()
+
+    await be_owner(False)
+    try:
+        for part in ("sharing", "server"):
+            with pytest.raises(Exception, match="Only the owner of the server"):
+                await call("open_page", part=part)
+        said = await call("how_to", topic="connect fly.io", show=True)
+    finally:
+        await be_owner(True)
+    assert "is not the owner" in said
+    assert call.turn.answer.open is None
+
+
+def test_the_guide_explains_how_to_share():
+    said = guide.TOPICS["fly.io single sign-on"].text
+    assert "fly tokens create org --org personal" in said
+    for name in ("share gallery", "selection of a client", "deliver finished photos"):
+        assert name in guide.TOPICS
 
 
 def test_explains_only_controls_that_exist():
@@ -405,7 +458,7 @@ async def test_costs_little_before_anything_is_asked(chat):
     size = sum(
         len(tool.description) + len(json.dumps(tool.input_schema)) for tool in tools
     )
-    assert size + len(agent.INSTRUCTIONS) < 23_500
+    assert size + len(agent.INSTRUCTIONS) < 24_000
     assert not [tool.name for tool in tools if tool.output_schema]
     assert "anyOf" not in json.dumps([tool.input_schema for tool in tools])
 
@@ -658,3 +711,101 @@ async def test_knows_what_a_rating_is_based_on(
     await call("rate_photos", photos="open", stars=3)
     details = await call.details(asset.id)
     assert details["in_project"]["stars_by"] == "the user, or not known"
+
+
+@pytest.mark.asyncio
+async def test_a_look_as_a_step_is_copied_and_saved_as_a_look(
+    chat, client, add_photo  # noqa: F811
+):
+    first, second = [
+        str((await add_photo(_photo((side, 500)))).id) for side in (866, 867)
+    ]
+    project = str(add_photo.project_id)
+    corners = [[0.1, 0.0], [0.9, 0.0], [1.0, 1.0], [0.0, 1.0]]
+    step = {
+        "name": "Evening",
+        "strength": 0.5,
+        "adjustments": {"clarity": {"amount": 0.2}, "color": {"temperature": 0.4}},
+    }
+    edits = {
+        "look": step,
+        "color": {"temperature": -0.1},
+        "geometry": {"corners": corners},
+    }
+    path = f"/v1/projects/{project}/assets/{first}/quick-fix"
+    assert (await client.patch(path, json=edits)).is_success
+    call = await chat(project_id=project, photo_id=second)
+
+    async def adjustments(photo: str) -> dict:
+        return (await call.details(photo))["in_project"].get("adjustments") or {}
+
+    source = call.n(first)
+    await call("apply_style", photos="open", from_photo=source)
+    copied = await adjustments(second)
+    assert copied["look"]["name"] == "Evening" and "geometry" not in copied
+    strength = {"look": {"strength": 0.9}}
+    await call("adjust_photos", photos="open", advanced=strength)
+    assert (await adjustments(second))["look"]["strength"] == 0.9
+    await call("apply_style", photos="open", original=True)
+    assert await adjustments(second) == {}
+
+    said = await call("change_looks", save_as="Mine", from_photo=source)
+    assert "had a look already" in said
+    [look] = (await client.get("/v1/looks")).json()
+    assert set(look["adjustments"]) == {"clarity", "color"}
+    assert look["adjustments"]["color"]["temperature"] == -0.1
+    await client.patch(f"/v1/looks/{look['id']}", json={"category": "Travel"})
+    call = await chat(project_id=project, photo_id=second)
+    await call("change_looks", remove="Mine")
+    assert (await client.get("/v1/looks")).json() == []
+    await call.undo()
+    [back] = (await client.get("/v1/looks")).json()
+    assert (back["name"], back["category"]) == ("Mine", "Travel")
+    await client.delete(f"/v1/looks/{back['id']}")
+
+
+@pytest.mark.asyncio
+async def test_finds_people_that_arciva_recognised(
+    chat, client, add_photo, TestSessionLocal  # noqa: F811
+):
+    from backend.app.services import photo_scan
+
+    photos = [await add_photo(_photo((870 + n, 500))) for n in range(3)]
+    async with TestSessionLocal() as db:
+        await photo_scan.forget_all(db, USER)
+        settings = photo_scan.ScanSettings(things=True, people=True)
+        await photo_scan.save_settings(db, USER, settings)
+        anna = models.Subject(user_id=USER, kind="person", name="Anna")
+        nobody = models.Subject(user_id=USER, kind="person")
+        db.add_all([anna, nobody])
+        await db.flush()
+        for photo, who in zip(photos, (anna, anna, nobody)):
+            thing = models.PhotoThing(
+                asset_id=photo.id, user_id=USER, kind="person", subject_id=who.id
+            )
+            thing.label, thing.box = "Person", [0.4, 0.2, 0.2, 0.6]
+            db.add(thing)
+        await db.commit()
+    try:
+        call = await chat()
+        said = await call("people")
+        assert "|Anna|person|2" in said and "|no name yet|person|1" in said
+        assert "2 photos" in await call("find_photos", who=["anna"])
+        number = re.search(r"S(\d+)\|no name", said)[0].split("|")[0]
+        assert "1 photo" in await call("find_photos", who=[number])
+        seen = await call("people", photo=call.n(photos[0].id))
+        assert "Anna (a guess)|Person|50% from left, 50% down|find_photos who" in seen
+        with pytest.raises(Exception, match="Nobody is called"):
+            await call("find_photos", who=["Ben"])
+
+        # Without the names, if the user wants that.
+        body = {"things": True, "people": True, "tell_names": False}
+        assert (await client.put("/v1/recognition", json=body)).status_code == 200
+        call = await chat()
+        assert "Anna" not in await call("people")
+        assert "Anna" not in await call("people", photo=call.n(photos[0].id))
+    finally:
+        async with TestSessionLocal() as db:
+            await photo_scan.forget_all(db, USER)
+            await photo_scan.save_settings(db, USER, photo_scan.ScanSettings())
+            await db.commit()

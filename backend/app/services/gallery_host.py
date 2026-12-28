@@ -54,6 +54,22 @@ class HostProblem(Exception):
     """The text is for the user."""
 
 
+class _Unexpected(HostProblem):
+    def __init__(self, status: int) -> None:
+        super().__init__(f"The gallery host did not accept it (status {status}).")
+        self.status = status
+
+
+class Space(BaseModel):
+    """Empty where the gallery host does not say it, such as an older one."""
+
+    total_bytes: Annotated[int, Field(ge=0)] | None = None
+    free_bytes: Annotated[int, Field(ge=0)] | None = None
+    #: How much visitors may load on one day, and have loaded today (UTC).
+    day_bytes: Annotated[int, Field(ge=0)] | None = None
+    sent_bytes: Annotated[int, Field(ge=0)] | None = None
+
+
 class Connection(NamedTuple):
     address: str
     key: str
@@ -234,9 +250,7 @@ async def _json(client: httpx.AsyncClient, method: str, path: str, **options) ->
         logger.warning(
             "gallery host: %s %s: status %s", method, path, response.status_code
         )
-        raise HostProblem(
-            f"The gallery host did not accept it (status {response.status_code})."
-        )
+        raise _Unexpected(response.status_code)
     if not content:
         return None
     try:
@@ -251,6 +265,41 @@ async def _list(client: httpx.AsyncClient) -> list[_Listed]:
         return [_Listed.model_validate(entry) for entry in answer]
     except (ValidationError, TypeError) as exc:
         raise HostProblem("The gallery host answers in another way.") from exc
+
+
+async def _connected(db: AsyncSession) -> Connection:
+    host = await connection(db)
+    # Nothing in the database waits for the network.
+    await db.commit()
+    if host is None:
+        raise HostProblem("Arciva is not connected to a gallery host.")
+    return host
+
+
+async def space(db: AsyncSession) -> Space:
+    async with _client(await _connected(db)) as client:
+        try:
+            answer = await _json(client, "GET", "/v1/host/space")
+        except _Unexpected as exc:
+            if exc.status == 404:  # Up to 0.54.0
+                return Space()
+            raise
+    try:
+        return Space.model_validate(answer)
+    except ValidationError as exc:
+        raise HostProblem("The gallery host answers in another way.") from exc
+
+
+async def limit_day(db: AsyncSession, gb_a_day: int) -> None:
+    async with _client(await _connected(db)) as client:
+        try:
+            await _json(client, "PUT", "/v1/host/limit", json={"gb_a_day": gb_a_day})
+        except _Unexpected as exc:
+            if exc.status == 404:
+                raise HostProblem(
+                    "The gallery host is too old for this. Update it first."
+                ) from exc
+            raise
 
 
 def _reached() -> None:
@@ -287,23 +336,7 @@ async def _description(
         "token": gallery.token,
         "password_hash": gallery.password_hash,
         "ends_at": end.isoformat() if end else None,
-        "page": {
-            "title": gallery.title,
-            "sender": gallery.sender or "",
-            "text": gallery.text or "",
-            "cover": (
-                gallery.cover if gallery.cover in photos else next(iter(photos), None)
-            ),
-            "downloads": (
-                None
-                if not gallery.downloads
-                else "full" if gallery.full_size else "web"
-            ),
-            "selection": bool(gallery.selection),
-            "selection_limit": gallery.selection_limit,
-            "stars": bool(gallery.stars),
-            "comments_allowed": bool(gallery.comments_allowed),
-        },
+        "page": galleries.page_of(gallery, photos),
         "photos": [
             {
                 "number": number,

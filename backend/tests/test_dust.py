@@ -37,7 +37,7 @@ class FakeModel:
 
     seen: list[tuple[int, ...]] = []
 
-    def run(self, outputs, inputs):
+    def run(self, outputs, inputs, options=None):
         image = inputs["image"]
         self.seen.append(image.shape)
         dark = (image.max(1, keepdims=True) < 0.1).astype(np.float32)

@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.share.app import create_app
-from backend.share.proxy import Proxy, TrafficLimit
+from backend.share.proxy import LOOKING_BYTES, Proxy, TrafficLimit
 from backend.share.rules import passwords
 from backend.share.store import Store
 
@@ -108,6 +108,35 @@ def test_each_visitor_has_an_own_selection(host) -> None:
     assert anna.post("/v1/shared/one/send", json={"message": "Done"}).status_code == 204
     assert anna.put("/v1/shared/one/marks/2", json={"chosen": True}).status_code == 409
     assert ben.put("/v1/shared/one/marks/1", json={"chosen": True}).status_code == 204
+
+
+def test_many_photos_at_once(host) -> None:
+    app, add = host
+    add("one")
+    anna, url = visitor(app, "one"), "/v1/shared/one"
+
+    def choose(numbers: list[int], chosen: bool = True) -> int:
+        body = {"numbers": numbers, "chosen": chosen}
+        return anna.put(f"{url}/marks", json=body).status_code
+
+    def marks() -> list[tuple[bool, int]]:
+        photos = anna.get(url).json()["photos"]
+        return [(photo["chosen"], photo["stars"]) for photo in photos]
+
+    anna.put(f"{url}/marks/2", json={"chosen": False, "stars": 3})
+    assert choose([1, 2, 2]) == 204
+    assert marks() == [(True, 0), (True, 3)]
+    # One photo that is not there, and nothing changes.
+    assert choose([1, 99], False) == 404
+    assert choose([]) == choose([1] * 2001) == 422
+    assert marks() == [(True, 0), (True, 3)]
+    assert choose([1, 2], False) == 204
+    assert marks() == [(False, 0), (False, 3)]
+    anna.post(f"{url}/send", json={})
+    assert choose([1]) == 409
+    looking = TestClient(app)
+    body = {"numbers": [1], "chosen": True}
+    assert looking.put(f"{url}/marks", json=body).status_code == 401
 
 
 def test_comments_with_a_place(host) -> None:
@@ -217,6 +246,30 @@ def test_downloads(host) -> None:
     assert client.get("/v1/shared/one/photos/1/full").status_code == 404
 
 
+def test_downloads_of_some_photos(host) -> None:
+    app, add = host
+    add("one")
+    add("off", {"downloads": None})
+    client, url = TestClient(app), "/v1/shared/one"
+    photos = client.get(url).json()["photos"]
+    for photo in photos:
+        single = client.get(f"{url}/photos/{photo['number']}/download")
+        assert photo["bytes"] == len(single.content)
+
+    def names(numbers: str) -> list[str]:
+        answer = client.get(f"{url}/download", params={"numbers": numbers})
+        assert answer.status_code == 200
+        return zipfile.ZipFile(io.BytesIO(answer.content)).namelist()
+
+    assert [name[-7:] for name in names("2")] == ["002.jpg"]
+    assert len(names("1,2,99")) == 2
+    for numbers, status in (("99", 404), ("", 422), ("1;2", 422), ("../1", 422)):
+        answer = client.get(f"{url}/download", params={"numbers": numbers})
+        assert answer.status_code == status, numbers
+    assert "bytes" not in client.get("/v1/shared/off").json()["photos"][0]
+    assert client.get("/v1/shared/off/download?numbers=1").status_code == 403
+
+
 def test_options_that_are_off(host) -> None:
     app, add = host
     add("one", {"selection": False, "stars": False, "comments_allowed": False})
@@ -261,13 +314,27 @@ def test_traffic_ends_for_the_day_and_survives_a_restart(host) -> None:
     def client() -> TestClient:
         return TestClient(TrafficLimit(app, store, 1000), base_url="https://host")
 
+    downloads = ("/v1/shared/one/download", "/v1/shared/one/photos/1/download")
     first = client()
-    assert first.get("/v1/shared/one").status_code == 200
-    assert first.get("/v1/shared/one").status_code == 503
+    assert first.get("/v1/shared/one").json()["downloads_paused"] is False
+    # Only the downloads pause.
+    assert first.get("/v1/shared/one").json()["downloads_paused"] is True
+    assert [first.get(path).status_code for path in downloads] == [503, 503]
+    assert first.get("/v1/shared/one/photos/1/preview").status_code == 200
     assert first.get("/health").status_code == 200
     store.add_traffic(day, 100)
     assert store.traffic(day) == 1000
+    assert client().get(downloads[0]).status_code == 503
+
+    # A higher limit counts at once, and after a restart.
+    store.set_bytes_a_day(10_000_000)
+    assert first.get(downloads[1]).status_code == 200
+    assert Store(store.folder).bytes_a_day == 10_000_000
+
+    # Looking has an end as well, but Arciva still gets through.
+    store.add_traffic(day, 10_000_000 + LOOKING_BYTES)
     assert client().get("/v1/shared/one").status_code == 503
+    assert client().get("/v1/host/galleries").status_code == 401
     store.add_traffic("2000-01-01", 5)
     store.add_traffic(day, 1)
     assert store.traffic("2000-01-01") == 0

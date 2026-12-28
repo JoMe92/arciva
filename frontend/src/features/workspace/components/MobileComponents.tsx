@@ -329,6 +329,7 @@ export function CullingBar({
   )
   return (
     <fieldset
+      data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
       className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"

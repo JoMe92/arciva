@@ -1010,12 +1010,14 @@ export default function ImageHubBrowser({
     },
     {
       key: 'left',
+      more: true,
       label: t('Turn left'),
       icon: <TurnIcon left className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 3),
     },
     {
       key: 'right',
+      more: true,
       label: t('Turn right'),
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 1),

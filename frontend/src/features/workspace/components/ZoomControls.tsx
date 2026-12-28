@@ -56,7 +56,7 @@ export function ZoomControls({
       : t('Look closely')
   const percent = (value: number) => `${value * 100}%`
   return (
-    <div className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
+    <div data-keep-clear className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
       {zoomed ? (
         <div
           data-testid="zoom-overview"

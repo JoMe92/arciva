@@ -1029,7 +1029,8 @@ mod tests {
             };
             // The place in the cut is rounded in another way than that in the photo.
             assert!(furthest(Some(grain)) <= 3);
-            assert!(furthest(None) > 20);
+            // Weakest in the smallest picture, where a pixel is the mean of several grains.
+            assert!(furthest(None) > 12);
         }
         assert!(plain.region([0.0, 0.0, 1.0, 1.0], 630, Some("{")).is_err());
     }

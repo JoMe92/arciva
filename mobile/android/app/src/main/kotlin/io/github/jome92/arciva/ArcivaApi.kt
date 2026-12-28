@@ -54,8 +54,11 @@ class ArcivaApi(
 ) {
     class Received(val bytes: Long, val complete: Boolean)
 
-    /** The ID of the account that is logged in. */
-    fun account(): String = request("GET", "/auth/me").getString("id")
+    /**
+     * The ID of the account that is logged in. Work in the background asks this first. In the network
+     * of somebody else, nobody answers at the address of the server, so it waits only for a moment.
+     */
+    fun account(connectMs: Int = CONNECT_MS): String = request("GET", "/auth/me", connectMs = connectMs).getString("id")
 
     /** What the account has of these files: `new`, `present`, `trashed` or `deleted`. */
     fun check(checksums: List<String>): Map<String, KnownFile> {
@@ -179,12 +182,12 @@ class ArcivaApi(
         return answer.text("asset_id") ?: upload.assetId.takeUnless { known }
     }
 
-    private fun open(method: String, path: String, token: String?): HttpURLConnection {
+    private fun open(method: String, path: String, token: String?, connectMs: Int = CONNECT_MS): HttpURLConnection {
         checkServer()
         val connection = URL(origin + path).openConnection() as HttpURLConnection
         connection.sayWhoAsks()
         connection.requestMethod = method
-        connection.connectTimeout = 15_000
+        connection.connectTimeout = connectMs
         // The server reads a large file again before it answers.
         connection.readTimeout = 120_000
         connection.instanceFollowRedirects = false
@@ -194,8 +197,10 @@ class ArcivaApi(
         return connection
     }
 
-    private fun request(method: String, path: String, body: JSONObject? = null, token: String? = null): JSONObject {
-        val connection = open(method, path, token)
+    private fun request(
+        method: String, path: String, body: JSONObject? = null, token: String? = null, connectMs: Int = CONNECT_MS,
+    ): JSONObject {
+        val connection = open(method, path, token, connectMs)
         try {
             if (body != null) {
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -229,6 +234,10 @@ class ArcivaApi(
 
     companion object {
         const val BUFFER = 128 * 1024
+        private const val CONNECT_MS = 15_000
+
+        /** Enough for a connection whose first two packets were lost. As long as [Server] waits. */
+        const val FIRST_MS = 5_000
 
         /** What an account can have of a file. */
         const val NEW = "new"

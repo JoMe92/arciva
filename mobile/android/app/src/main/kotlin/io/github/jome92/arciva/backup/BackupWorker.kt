@@ -24,6 +24,8 @@ open class BackupWorker(
 
     override fun again() = BackupSchedule.runMissed(applicationContext, setOf(name))
 
+    override fun afterPause() = BackupSchedule.runAfterPause(applicationContext, name)
+
     override fun doWork(): Result = keptRunning(::send)
 
     private fun send(): Result {
@@ -32,7 +34,11 @@ open class BackupWorker(
         if (!turn.take(name, WAIT_MS, ::mustStop)) return Result.retry()
         try {
             val work = BackupWork(applicationContext, mobile, { mustStop || turn.isWanted }, ::showProgress)
-            return if (work.run() == BackupWork.End.LATER) Result.retry() else Result.success()
+            return when (work.run()) {
+                BackupWork.End.LATER -> Result.retry()
+                BackupWork.End.AWAY -> waitForServer()
+                else -> Result.success()
+            }
         } finally {
             BackupSchedule.runMissed(applicationContext, turn.leave())
         }

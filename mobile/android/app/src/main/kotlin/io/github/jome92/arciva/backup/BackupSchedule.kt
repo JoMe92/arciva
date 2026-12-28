@@ -71,9 +71,41 @@ object BackupSchedule {
     /** Starts runs at once that would otherwise wait longer and longer for their turn. */
     fun runMissed(context: Context, names: Set<String>) {
         if (names.isEmpty()) return
+        for (name in names) if (isNeeded(context, name)) enqueue(context, name, ExistingWorkPolicy.REPLACE)
+    }
+
+    private fun isNeeded(context: Context, name: String): Boolean {
         val networks = networks(context)
-        for (name in names) {
-            if (networks.isNotEmpty() && (name == RUN || true in networks)) enqueue(context, name, ExistingWorkPolicy.REPLACE)
+        return networks.isNotEmpty() && (name == RUN || true in networks)
+    }
+
+    /** The server was not there for a long time. */
+    internal fun runAfterPause(context: Context, name: String) =
+        ServerPause.plan(context, name, request(context, name)) { isNeeded(context, name) }
+
+    /**
+     * Somebody opens the app: what only waits for its next try begins now. What runs goes on. Waits
+     * for WorkManager, so that who opens it twice does not start it twice.
+     */
+    @Synchronized
+    internal fun endPauses(context: Context) {
+        val work = WorkManager.getInstance(context)
+        fun waits(name: String) = work.getWorkInfosForUniqueWork(name).get().any(ServerPause::waits)
+        for (name in listOf(RUN, MOBILE)) {
+            if (waits(name) && isNeeded(context, name)) enqueue(context, name, ExistingWorkPolicy.REPLACE).result.get()
+        }
+        if (waits(CardWorker.RUN)) CardWorker.start(context).result.get()
+    }
+
+    /** Not on the thread of the interface. */
+    fun isOpened(context: Context) {
+        thread(name = "backup-opened") {
+            try {
+                endPauses(context)
+            } catch (error: Exception) {
+                // The backup begins after its pause.
+                Log.w("BackupSchedule", "Could not end the pause of the backup", error)
+            }
         }
     }
 
@@ -82,14 +114,16 @@ object BackupSchedule {
         enqueue(context, RUN, ExistingWorkPolicy.KEEP).result.get()
     }
 
-    private fun enqueue(context: Context, name: String, policy: ExistingWorkPolicy): Operation {
+    private fun enqueue(context: Context, name: String, policy: ExistingWorkPolicy): Operation =
+        WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request(context, name).build())
+
+    private fun request(context: Context, name: String): OneTimeWorkRequest.Builder {
         val (request, network) = if (name == MOBILE) {
             OneTimeWorkRequestBuilder<MobileBackupWorker>() to WorkNetwork.ANY
         } else {
             OneTimeWorkRequestBuilder<BackupWorker>() to WorkNetwork.forAll(context)
         }
-        return WorkManager.getInstance(context)
-            .enqueueUniqueWork(name, policy, request.setConstraints(network.constraints()).build())
+        return request.setConstraints(network.constraints())
     }
 
     /**

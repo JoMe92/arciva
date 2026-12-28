@@ -39,6 +39,8 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
   - Measured on 2026-12-28 on the Redmi A3 with Android 15, for 62 minutes each: Wi-Fi without the check of Android, server not there, one photo waits, screen off, without power as far as the apps know. v0.55.1: no try of the backup. With 2.16: 4 tries. Its jobs, with the one that notices new photos, took 1.2 seconds in all. The use of the battery itself was not measured
   - Then the server was back, still without that check: two photos were sent in the background, unchanged. That took 8 minutes, as the pause after each failed try gets longer
 - [ ] 2.18 Checked on the Redmi A3 with a SIM card, together with 6.10: Android uses mobile data instead of a Wi-Fi without internet, and the app says so
+- [x] 2.19 A server that is not there: the pause of the backup and of the import of a card is 30 minutes at most, and opening the app ends it
+- [ ] 2.20 Checked on the Redmi A3: how long photos wait once the server is back
 
 ## 3. State of the backup
 - [x] 3.1 `BackupLog` keeps the rule and the time of each file

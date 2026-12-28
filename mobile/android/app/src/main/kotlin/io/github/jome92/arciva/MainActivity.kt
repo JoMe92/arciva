@@ -88,6 +88,7 @@ class MainActivity : BridgeActivity() {
     override fun onStart() {
         super.onStart()
         LongWorker.isOpen(this)
+        BackupSchedule.isOpened(applicationContext)
         CardWorker.goOnWhileOpen(this)
     }
 

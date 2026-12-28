@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
@@ -198,6 +198,12 @@ export function SliderControl({
   /** Where the slider and the pointer were when Alt was pressed while dragging. */
   const fine = useRef<{ position: number; pointer: number } | null>(null)
   const altHeld = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  /** What the browser makes of the value, which it rounds to a step. */
+  const rounded = useRef('')
+  useLayoutEffect(() => {
+    rounded.current = input.current!.value
+  })
 
   const percent = (at: number) => `${(100 * (at - low)) / (100 - low)}%`
   const from = percent(Math.min(position, 0))
@@ -242,6 +248,7 @@ export function SliderControl({
           />
         ) : null}
         <input
+          ref={input}
           type="range"
           min={low}
           max={100}
@@ -249,6 +256,10 @@ export function SliderControl({
           value={position}
           disabled={disabled}
           onChange={(event) => {
+            // Once released, the browser tells the value again as it has rounded it. That is no
+            // movement, and would be saved as a second step to undo.
+            if (event.nativeEvent.type === 'change' && event.target.value === rounded.current)
+              return
             const pointer = Number(event.target.value)
             if (!altHeld.current) {
               fine.current = null

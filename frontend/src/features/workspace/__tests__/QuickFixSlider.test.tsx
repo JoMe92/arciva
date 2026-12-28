@@ -1,7 +1,8 @@
 import React from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { formatSigned, SliderControl, type SliderControlProps } from '../components/QuickFixSlider'
+import { roundSliders, tellAgain } from './roundedSliders'
 import { quickFixStateFromApi, quickFixStateToPayload } from '../quickFixState'
 
 function renderSlider(props: Partial<SliderControlProps>) {
@@ -77,6 +78,22 @@ describe('small and large steps', () => {
     fireEvent.change(slider, { target: { value: '25' } })
     fireEvent.change(slider, { target: { value: '45' } })
     expect(onChange.mock.calls).toEqual([[0.2], [0.22]])
+  })
+  it('keeps what was set with Alt when the slider is released', () => {
+    roundSliders()
+    const onChange = vi.fn()
+    const at = (value: number) => (
+      <SliderControl label="Contrast" {...{ value, onChange }} min={-1} max={1} disabled={false} />
+    )
+    const { rerender } = render(at(0.2))
+    rerender(at(0.201))
+    const slider = screen.getByRole('slider', { name: 'Contrast' })
+    expect(slider).toHaveValue('20')
+    act(() => void tellAgain(slider))
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.change(slider, { target: { value: '21' } })
+    expect(onChange.mock.calls).toEqual([[0.21]])
+    vi.restoreAllMocks()
   })
 })
 

@@ -154,4 +154,45 @@ class BackupQueueTest {
         assertNull(month(0, 5, Network.FREE))
         assertEquals("wifi", month(0, 5, isForbidden = true))
     }
+
+    @Test
+    fun `it says when the Wi-Fi is the reason, and only then`() {
+        fun why(network: Network, wifi: String?, mobile: Boolean = false, problem: String? = null, waiting: Int = 1) =
+            Conditions(true, true, problem, network, wifi = wifi).waitsFor(mobile, waiting)
+        for (reason in listOf(UncheckedWifi.NO_INTERNET, UncheckedWifi.UNKNOWN_SERVER)) {
+            assertEquals(reason, why(Network.FREE, reason))
+            // Work with mobile data also needs a network that Android has checked.
+            assertEquals(reason, why(Network.FREE, reason, mobile = true))
+            assertNull(why(Network.FREE, reason, waiting = 0))
+            assertEquals("signed-out", why(Network.FREE, reason, problem = "signed-out"))
+        }
+        assertEquals("wifi-not-used", why(Network.METERED, UncheckedWifi.NOT_USED))
+        // It is sent with mobile data.
+        assertNull(why(Network.METERED, UncheckedWifi.NOT_USED, mobile = true))
+        assertNull(why(Network.METERED, UncheckedWifi.NOT_USED, waiting = 0))
+        // The Wi-Fi is fine, and the server does not answer.
+        assertEquals("server", why(Network.FREE, null, problem = "no-connection"))
+    }
+
+    @Test
+    fun `it knows when Android finds no internet in the Wi-Fi`() {
+        val home = NetworkSeen(isFree = true, isChecked = false)
+        val good = home.copy(isChecked = true)
+        val mobile = NetworkSeen(isFree = false, isChecked = true, isWifi = false)
+        fun reason(used: NetworkSeen?, others: List<NetworkSeen> = emptyList(), known: Boolean = true, sdk: Int = 35) =
+            UncheckedWifi.reason(used, others, known, sdk)
+        assertNull(reason(good, known = false, sdk = 26))
+        assertNull(reason(home, sdk = 28))
+        assertEquals("unknown-server", reason(home, known = false))
+        assertEquals("no-internet", reason(home, sdk = 27))
+        assertEquals("no-internet", reason(home, known = false, sdk = 26))
+        // With a SIM card, Android uses mobile data then.
+        assertEquals("wifi-not-used", reason(mobile, listOf(home)))
+        assertNull(reason(mobile))
+        assertNull(reason(mobile, listOf(good)))
+        // The user has to log in there first, or it is metered as well.
+        assertNull(reason(mobile, listOf(home.copy(wantsLogin = true))))
+        assertNull(reason(mobile, listOf(home.copy(isFree = false))))
+        assertNull(reason(null))
+    }
 }

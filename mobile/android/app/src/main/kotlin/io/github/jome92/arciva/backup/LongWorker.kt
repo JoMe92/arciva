@@ -2,7 +2,6 @@ package io.github.jome92.arciva.backup
 
 import android.app.Activity
 import android.app.PendingIntent
-import android.app.job.JobInfo
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -23,8 +22,7 @@ abstract class LongWorker(
     parameters: WorkerParameters,
     @StringRes title: Int,
     private val notificationId: Int,
-    /** A network of [JobInfo]. If it is gone, the work stops. */
-    private val network: Int,
+    private val network: WorkNetwork,
     channel: ProgressNotification.Channel = ProgressNotification.BACKUP,
     /** For a button that ends the work. */
     cancel: PendingIntent? = null,

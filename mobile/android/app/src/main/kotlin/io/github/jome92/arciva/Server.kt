@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
+import io.github.jome92.arciva.backup.BackupSchedule
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -37,6 +38,12 @@ object Server {
     /** The public key of the server. Null if it has not shown one, such as an older version. */
     fun key(context: Context): String? = settings(context).getString(IDENTITY, null)
 
+    /** Whether another device with its address would be noticed: by its certificate, or by its key. */
+    fun isKnown(context: Context): Boolean {
+        val origin = saved(context) ?: return false
+        return origin.startsWith("https:") || key(context) != null
+    }
+
     /** `identity` is the public key of the server. Without one, the first answer brings it. */
     fun save(context: Context, origin: String?, identity: String? = null) {
         settings(context).edit(commit = true) {
@@ -55,11 +62,15 @@ object Server {
     /**
      * Has to be called before the login goes to the server. Without HTTPS, it asks the server
      * who it is, and again after the device has moved to another network.
+     *
+     * With `mayLearn`, the first answer brings the key if there is none yet. Work in the background may
+     * not do that where Android finds no internet: anybody could answer there.
      */
     @Throws(IOException::class)
-    fun check(context: Context, origin: String) {
+    fun check(context: Context, origin: String, mayLearn: Boolean = true) {
         // Certificates show it already.
         if (origin.startsWith("https:")) return
+        if (!mayLearn && key(context) == null) throw UnknownServer()
         val network = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork?.networkHandle ?: 0
         if (isTrusted(origin, network)) return
         // Many requests at once wait for one answer.
@@ -71,6 +82,7 @@ object Server {
             if (known != null && identity != known) throw OtherServer()
             if (known == null && identity != null) {
                 settings(context).edit(commit = true) { putString(IDENTITY, identity) }
+                BackupSchedule.followNetwork(context)
             }
             trusted = Trusted(origin, network, SystemClock.elapsedRealtime())
         }
@@ -159,6 +171,9 @@ object Server {
     }
 
     class NotArciva : IOException()
+
+    /** The server has never shown a key, and may not do it now. */
+    class UnknownServer : IOException()
 
     /** Something else has the address of the server at the moment. */
     class OtherServer : IOException()

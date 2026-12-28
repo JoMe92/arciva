@@ -29,6 +29,9 @@ const PROBLEMS: Record<string, string> = {
     'You have chosen to use no mobile data. The photos wait for Wi-Fi and then go on by themselves.'
   ),
   unexpected: t('Something went wrong in the app. What has arrived stays. Try it again.'),
+  'unknown-server': t(
+    'Android finds no internet in this Wi-Fi, and the app cannot recognise your server. The import goes on when you open Arciva.'
+  ),
   'no-connection': t('The server does not answer. The import tries it again by itself.'),
 }
 

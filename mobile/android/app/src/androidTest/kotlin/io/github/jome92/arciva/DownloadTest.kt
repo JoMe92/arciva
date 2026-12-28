@@ -19,6 +19,7 @@ import androidx.work.ExistingWorkPolicy
 import io.github.jome92.arciva.download.Download
 import io.github.jome92.arciva.download.Downloads
 import io.github.jome92.arciva.offline.Offline
+import java.security.KeyPair
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.Dispatcher
@@ -33,12 +34,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Files of a server without HTTPS, which the app loads itself, and what older versions left behind. */
 @RunWith(AndroidJUnit4::class)
 class DownloadTest {
+    /** The downloads wait for Wi-Fi, too. */
+    @get:Rule
+    val network = CheckedNetwork()
+
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val server = MockWebServer()
     private val seen = CopyOnWriteArrayList<RecordedRequest>()
@@ -56,6 +62,10 @@ class DownloadTest {
     @Volatile
     private var isHealthy = true
 
+    /** Without one, the server cannot show who it is. */
+    @Volatile
+    private var key: KeyPair? = null
+
     /** Without it, a part cannot go on. */
     @Volatile
     private var hasTag = true
@@ -67,7 +77,7 @@ class DownloadTest {
                 seen += request
                 val json = MockResponse().setHeader("Content-Type", "application/json")
                 return when (request.path?.substringBefore('?')) {
-                    "/health" -> json.setBody("""{"ok": $isHealthy}""")
+                    "/health" -> json.setBody(if (isHealthy) TestIdentity.health(key, request.requestUrl?.queryParameter("nonce")) else """{"ok": false}""")
                     "/auth/me" -> json.setBody("""{"id": "$account"}""")
                     "/v1/file.zip" -> if (account != "me") json.setResponseCode(404).setBody("{}") else file(request)
                     else -> json.setResponseCode(404).setBody("{}")
@@ -195,6 +205,28 @@ class DownloadTest {
         waitFor("forgotten") { kept().getString("all", null) == "{}" }
         assertEquals(before, seen.size)
         assertEquals(emptyList<Uri>(), files())
+    }
+
+    /** As at home without the internet. The server has shown before who it is. */
+    @Test
+    fun loadsInAWifiThatAndroidHasNotChecked() {
+        val known = TestIdentity.newKey().also { key = it }
+        Server.save(context, origin, TestIdentity.publicKey(known))
+        TestWifi.unchecked {
+            Downloads.start(context, "$origin/v1/file.zip", name, "application/zip", anyNetwork = false)
+            waitFor("complete") { files().isNotEmpty() }
+        }
+        assertEquals(1, asked().size)
+    }
+
+    @Test
+    fun waitsThereForAServerThatNobodyKnows() {
+        TestWifi.unchecked {
+            Downloads.start(context, "$origin/v1/file.zip", name, "application/zip", anyNetwork = false)
+            Thread.sleep(5_000)
+            assertEquals(emptyList<String?>(), seen.map { it.path })
+        }
+        waitFor("complete once Android has checked it") { files().isNotEmpty() }
     }
 
     @Test

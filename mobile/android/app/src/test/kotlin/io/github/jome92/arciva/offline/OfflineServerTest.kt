@@ -113,6 +113,7 @@ class OfflineServerTest {
             }
             override fun refused(): Boolean {
                 refusals++
+                assertTrue("a logout must wait", Thread.holdsLock(owner.lock))
                 if (helps) status = 200
                 return helps && refusals == 1
             }

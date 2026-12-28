@@ -116,6 +116,25 @@ it('says why each rule waits, what failed and what nobody covers', async () => {
   expect(screen.getByText(/larger than the server accepts/)).toBeInTheDocument()
 })
 
+it.each([
+  ['no-internet', /^Waits for Wi-Fi with internet: 3/, /The backup begins when it does/],
+  ['unknown-server', /^Waits for Wi-Fi with internet: 3/, /Update Arciva on your server/],
+  ['wifi-not-used', /^Waits, as Android does not use this Wi-Fi: 3/, /choose to stay connected/],
+])('says what to do in a Wi-Fi without internet: %s', async (waitsFor, reason, hint) => {
+  status.rules = [rule({ waitsFor })]
+  show()
+  const card = within(await screen.findByRole('region', { name: 'Everyday' }))
+  expect(card.getByText(reason)).toBeInTheDocument()
+  expect(card.getByText(hint)).toBeInTheDocument()
+})
+
+it('says nothing about the Wi-Fi if another reason counts', async () => {
+  status.rules = [rule({ waitsFor: 'wifi' })]
+  show()
+  await screen.findByRole('region', { name: 'Everyday' })
+  expect(screen.queryByText(/Android finds no internet/)).not.toBeInTheDocument()
+})
+
 it('makes a rule with a new project, only for photos from today', async () => {
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))

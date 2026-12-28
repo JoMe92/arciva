@@ -337,7 +337,9 @@ class BackupPlugin : Plugin() {
 
         val queue = backup.queue
         val data = PhoneData.of(context)
-        val conditions = Conditions(enabled, permitted, seen.problem, networkOf(context), data.left(), data.isForbidden)
+        val conditions = Conditions(
+            enabled, permitted, seen.problem, networkOf(context), data.left(), data.isForbidden, UncheckedWifi.reason(context),
+        )
         val camera = albumsOfCamera(backup.photos)
         answer.put(
             "rules",

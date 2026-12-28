@@ -1,12 +1,14 @@
 package io.github.jome92.arciva.backup
 
 import android.content.Context
+import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.Operation
 import androidx.work.PeriodicWorkRequestBuilder
@@ -14,7 +16,9 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import io.github.jome92.arciva.Server
+import io.github.jome92.arciva.card.CardWorker
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 /** When the backup runs: after new photos, a few times a day, and if the user asks for it. */
 object BackupSchedule {
@@ -80,17 +84,55 @@ object BackupSchedule {
 
     private fun enqueue(context: Context, name: String, policy: ExistingWorkPolicy): Operation {
         val (request, network) = if (name == MOBILE) {
-            OneTimeWorkRequestBuilder<MobileBackupWorker>() to NetworkType.CONNECTED
+            OneTimeWorkRequestBuilder<MobileBackupWorker>() to WorkNetwork.ANY
         } else {
-            OneTimeWorkRequestBuilder<BackupWorker>() to NetworkType.UNMETERED
+            OneTimeWorkRequestBuilder<BackupWorker>() to WorkNetwork.forAll(context)
         }
-        val constraints = Constraints.Builder().setRequiredNetworkType(network).build()
-        return WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request.setConstraints(constraints).build())
+        return WorkManager.getInstance(context)
+            .enqueueUniqueWork(name, policy, request.setConstraints(network.constraints()).build())
+    }
+
+    /**
+     * Work keeps the network that it was planned with: by an older version of the app, or before the
+     * server had shown its key. What waits gets the one that counts now, and stays the same work. What
+     * runs goes on, and has it from its next run on. Waits for WorkManager.
+     */
+    internal fun giveNetwork(context: Context) {
+        // Before that, both conditions are the same.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        val work = WorkManager.getInstance(context)
+        fun follow(name: String, network: WorkNetwork, request: () -> OneTimeWorkRequest.Builder) {
+            val constraints = network.constraints()
+            for (info in work.getWorkInfosForUniqueWork(name).get()) {
+                // A card that needs no network, or work that has it already.
+                val waits = info.constraints.requiredNetworkType == NetworkType.UNMETERED ||
+                    info.constraints.requiredNetworkRequest != null
+                val same = (info.constraints.requiredNetworkRequest == null) == (constraints.requiredNetworkRequest == null)
+                if (info.state.isFinished || !waits || same) continue
+                work.updateWork(request().setId(info.id).setConstraints(constraints).build()).get()
+            }
+        }
+        follow(RUN, WorkNetwork.forAll(context)) { OneTimeWorkRequestBuilder<BackupWorker>() }
+        follow(CardWorker.RUN, WorkNetwork.FREE) { OneTimeWorkRequestBuilder<CardWorker>() }
+    }
+
+    private fun tryToGiveNetwork(context: Context) = try {
+        giveNetwork(context)
+    } catch (error: Exception) {
+        // The next start of the app does it.
+        Log.w("BackupSchedule", "Could not change the network of the backup", error)
+        Unit
+    }
+
+    /** The server has just shown its key. Not on the thread that waits for its answer. */
+    fun followNetwork(context: Context) {
+        thread(name = "backup-network") { tryToGiveNetwork(context) }
     }
 
     /** Not on the thread of the interface, as it waits for WorkManager. */
     fun catchUp(context: Context) {
         val settings = BackupSettings(context)
+        tryToGiveNetwork(context)
         try {
             CatchUp(
                 enabled = settings::enabled,

@@ -37,7 +37,7 @@ Open the settings below the purposes to change:
 
 **Videos** are copied as they are, whatever the format and size, and without a watermark. Without **Include where they were taken**, the place noted in the file is removed. A track that action cameras record during the video stays in it.
 
-Save a combination you often use as a preset. Presets are stored in this browser only.
+Save a combination you often use as a preset. Presets are stored in this browser only, and so are the settings of your last export with the text of the watermark. They stay after you log out, so other accounts in the same browser see them.
 
 Unless you choose other names, exported files keep their name. They also keep date, camera data, copyright, title, caption and keywords, with your [changes](library.md#title-caption-keywords-and-copyright).
 

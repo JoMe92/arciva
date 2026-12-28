@@ -55,6 +55,11 @@ You can also begin at a project: choose **Photos of this phone** in its menu **â
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
+**A Wi-Fi without internet** is enough if your server is in it. If photos wait there, **This phone** says why:
+
+- **Android does not use this Wi-Fi:** the phone uses mobile data instead. Open the Wi-Fi settings of the phone and choose to stay connected.
+- **Waits for Wi-Fi with internet:** update Arciva on your server and open the app once in your network. Then the app recognises the server. With Android 8, the backup always waits for internet.
+
 You may swipe Arciva away from the list of recent apps, and the backup goes on. Only **Force stop** in the settings of Android ends it, until you open Arciva again.
 
 - **Sort out phone photos** shows [what could go](library.md#sort-out-the-photos-of-your-phone).
@@ -192,7 +197,7 @@ To work with several photos, choose **Select** in the grid and tap them. The bar
 - **In the app for Android:** open **Import** in a project and choose **From this device**. You can close the app afterwards. The photos are sent like those of the backup, with mobile data only if the rule of the project allows it. If the project has no rule, they wait for Wi-Fi.
 - **In a browser, or into the library:** keep Arciva open until the upload is done, because phones stop apps in the background.
 - **By itself:** with the [backup of the app for Android](#back-up-the-photos-of-the-phone).
-- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them.
+- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them. Until then, only the account that was logged in while you shared them sees them, for up to a week.
 
 ## Get photos out
 

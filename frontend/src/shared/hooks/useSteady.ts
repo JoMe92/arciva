@@ -1,14 +1,15 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 
 /**
- * A function that stays the same and does what the newest `act` does. For the many entries of a
- * list with `memo`, which would otherwise all draw again because their functions are new. Only
- * for events: while drawing, it would still do what the last `act` did.
+ * The same function for as long as the component lives, which always does what the newest one
+ * would. For events only: a `memo` that gets it is not drawn again because of it.
  */
-export function useSteady<Args extends unknown[]>(act: (...args: Args) => void) {
-  const newest = useRef(act)
+export function useSteady<Args extends unknown[], Result>(
+  callback: (...args: Args) => Result
+): (...args: Args) => Result {
+  const latest = useRef(callback)
   useLayoutEffect(() => {
-    newest.current = act
+    latest.current = callback
   })
-  return useCallback((...args: Args) => newest.current(...args), [])
+  return useCallback((...args: Args) => latest.current(...args), [])
 }

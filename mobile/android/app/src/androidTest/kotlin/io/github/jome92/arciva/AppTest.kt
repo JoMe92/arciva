@@ -427,6 +427,9 @@ class AppTest {
         waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
         outside.asked.clear()
         paths.clear()
+        // The first page is loaded while the app still starts.
+        askFor("https://page.example", "http://page.example", origin)
+        Thread.sleep(3_000)
         for (path in listOf("/", "/library", "/this-phone", "/map")) {
             run("location.assign('$path')")
             waitFor("page $path", "location.pathname === '$path' && !!document.querySelector('header')")

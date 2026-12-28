@@ -15,6 +15,17 @@ import javax.net.ssl.SSLException
 /** Lets the interface choose the server. */
 @CapacitorPlugin(name = "ArcivaServer")
 class ServerPlugin : Plugin() {
+    /**
+     * Here and not in `MainActivity`: Capacitor loads the first page right after its plugins, and
+     * that page would sometimes come past `ServerRequests`.
+     */
+    override fun load() {
+        bridge.webViewClient = ServerRequests(bridge)
+        // Also for what does not come to `ServerRequests`. Only a new WebView holds back a WebSocket
+        // with it, so the page may not open one either, see `ServerRequests.ONLY_HERE`.
+        bridge.webView.settings.blockNetworkLoads = Server.saved(context) == null
+    }
+
     // Plugins are called on a thread of their own, so waiting for the network is fine.
     @PluginMethod
     fun connect(call: PluginCall) {

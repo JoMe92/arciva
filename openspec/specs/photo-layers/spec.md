@@ -34,7 +34,7 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **WHEN** a user chooses another layer, the photo, another tool or another mask
 - **THEN** the list, the tools of the mask and everything below them stay in their place
 - **AND** what a tool can beyond three controls is offered under "More"
-- **AND** the list has a place for two layers, and for three or four if there are more than two and the window is high enough, so the first and the third layer move what is below
+- **AND** the list is as high as its layers, up to two, or three to four if the window is high enough, so only a new or a deleted layer can move what is below
 
 #### Scenario: No layer yet
 - **WHEN** a photo has no layer

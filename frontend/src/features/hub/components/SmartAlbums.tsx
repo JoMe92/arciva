@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ImageHubAssetFilters } from '../../../shared/api/hub'
 import { deleteAlbum, saveAlbum, type SmartAlbum } from '../../../shared/api/smartAlbums'
@@ -6,11 +6,16 @@ import { ALBUMS_KEY } from '../utils'
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
 
-/** Saved filters: opens them, and saves those that are set. */
+/**
+ * Saved filters: opens them, and asks for the name of a new one. The button for that is with
+ * the filters that are set, so that no row comes and goes while somebody types.
+ */
 export default function SmartAlbums({
   albums,
   active,
   filters,
+  naming,
+  onNaming,
   onOpen,
 }: {
   albums: SmartAlbum[]
@@ -18,17 +23,21 @@ export default function SmartAlbums({
   active?: SmartAlbum
   /** What can be saved. Nothing while no filter is set. */
   filters?: ImageHubAssetFilters
+  /** Whether the user is just giving a name. */
+  naming: boolean
+  onNaming: (naming: boolean) => void
   /** Undefined closes the open album. */
   onOpen: (album?: SmartAlbum) => void
 }) {
   const queryClient = useQueryClient()
-  const [name, setName] = useState<string | null>(null)
+  const [name, setName] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ALBUMS_KEY })
   const save = useMutation({
     mutationFn: saveAlbum,
     onSuccess: () => {
-      setName(null)
+      setName('')
+      onNaming(false)
       return refresh()
     },
   })
@@ -37,15 +46,20 @@ export default function SmartAlbums({
     onSuccess: refresh,
     onSettled: () => setDeleting(null),
   })
+  useEffect(() => {
+    // Otherwise the question for a name would be back with the next filter.
+    if (naming && (!filters || active)) onNaming(false)
+  }, [naming, filters, active, onNaming])
   const asking = Boolean(active && deleting === active.id)
-  const trimmed = name?.trim() ?? ''
+  const trimmed = name.trim()
+  const asksName = naming && !active && Boolean(filters)
   const failed = save.error ?? remove.error
 
-  if (!albums.length && !filters) return null
+  if (!albums.length && !asksName && !failed) return null
   return (
     <div
       // One row on a phone, however many there are. Saving and deleting need the whole width.
-      className={`flex w-full flex-shrink-0 items-center gap-2 ${name === null && !asking && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
+      className={`flex w-full flex-shrink-0 items-center gap-2 ${!asksName && !asking && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
     >
       {albums.length ? (
         <div role="group" aria-label={t('Albums')} className="contents">
@@ -86,23 +100,19 @@ export default function SmartAlbums({
             {t('Delete album')}
           </button>
         )
-      ) : filters && name === null ? (
-        <button type="button" onClick={() => setName('')} className="btn btn--plain btn--compact">
-          {t('Save as album…')}
-        </button>
-      ) : filters ? (
+      ) : asksName ? (
         <form
           className="flex w-full items-center gap-2 lg:w-auto"
           onSubmit={(event) => {
             event.preventDefault()
-            if (trimmed) save.mutate({ name: trimmed, filters })
+            if (trimmed && filters) save.mutate({ name: trimmed, filters })
           }}
         >
           <input
             autoFocus
             aria-label={t('Name of the album')}
             placeholder={t('Name of the album')}
-            value={name ?? ''}
+            value={name}
             maxLength={60}
             autoComplete="off"
             enterKeyHint="done"
@@ -111,7 +121,11 @@ export default function SmartAlbums({
           />
           <button
             type="button"
-            onClick={() => setName(null)}
+            onClick={() => {
+              setName('')
+              save.reset()
+              onNaming(false)
+            }}
             className="btn btn--plain btn--compact"
           >
             {t('Cancel')}

@@ -144,7 +144,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Active filters
 
-`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all".
+`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all". What can be done with these filters stands beside it, as "Save as album…" in the library, not in a row of its own.
 
 - It is one line on a phone, and the filters scroll sideways.
 - It is not needed while an open panel in the page shows the same filters.

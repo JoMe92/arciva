@@ -47,7 +47,7 @@ Photos that only the phone has are left out until the server has them. What you 
 
 ### Smart albums
 
-A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album…** and enter a name. Your albums are on all devices of your account, in a row above the photos. On a phone, open the **Filters** to see them; the row stays while something is searched or filtered. A tap opens one, a second tap shows all photos again.
+A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album…** beside them and enter a name. On a phone, the button is in the open **Filters**. Your albums are on all devices of your account, in a row above the photos. On a phone, open the **Filters** to see them; the row stays while something is searched or filtered. A tap opens one, a second tap shows all photos again.
 
 An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters, choose **Save as album…** again, enter the same name and choose **Replace**. **Delete album** removes only the album, never photos.
 

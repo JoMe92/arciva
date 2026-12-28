@@ -43,7 +43,7 @@ export function AlbumNameForm({
         autoComplete="off"
         enterKeyHint="done"
         onChange={(event) => setName(event.target.value)}
-        className="field min-w-48 flex-1 lg:min-h-control-compact lg:w-56 lg:py-1"
+        className="field min-w-0 flex-1 max-sm:basis-full lg:min-h-control-compact lg:w-56 lg:py-1"
       />
       <button type="button" onClick={onClose} className="btn btn--plain btn--compact">
         {t('Cancel')}

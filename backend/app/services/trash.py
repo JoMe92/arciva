@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -264,6 +264,11 @@ async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> li
             select(models.Asset).where(
                 models.Asset.status == models.AssetStatus.UPLOADING,
                 models.Asset.created_at < before,
+                # The same file was announced again since then.
+                ~exists().where(
+                    models.Upload.asset_id == models.Asset.id,
+                    models.Upload.arriving_until >= before,
+                ),
             ),
             execution_options=INCLUDE_DELETED,
         )

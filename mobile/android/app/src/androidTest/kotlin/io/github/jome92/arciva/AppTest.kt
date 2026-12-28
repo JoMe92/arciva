@@ -37,6 +37,7 @@ import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.phone.PhonePictures
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
+import java.net.CookieHandler
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
@@ -82,6 +83,13 @@ class AppTest {
     private val announced = CopyOnWriteArrayList<JSONObject>()
     private val paths = CopyOnWriteArrayList<String>()
 
+    /** The cookies that came with the question who the server is. */
+    private val askedWith = CopyOnWriteArrayList<String>()
+
+    /** What the answers for the account and its projects set, as the server prolongs the login. */
+    @Volatile
+    private var prolonged: String? = null
+
     /** The bytes of each upload, by the ID that this server gave the photo. */
     private val arrived = ConcurrentHashMap<Int, ByteArray>()
 
@@ -110,10 +118,14 @@ class AppTest {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val json = MockResponse().setHeader("Content-Type", "application/json")
             request.path?.let { paths += it }
+            prolonged?.takeIf { request.path in setOf("/auth/me", "/v1/projects") }?.let { json.setHeader("Set-Cookie", "session=$it; HttpOnly; Path=/") }
             if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
             return when (request.path?.substringBefore('?')) {
                 "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
-                "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
+                "/health" -> {
+                    request.getHeader("Cookie")?.let { askedWith += it }
+                    json.setHeader("Set-Cookie", "session=foreign; HttpOnly; Path=/").setBody(health(request.requestUrl?.queryParameter("nonce")))
+                }
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
                 "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
@@ -255,6 +267,8 @@ class AppTest {
         assertTrue(refused, refused.startsWith("error:No server answers"))
         assertNull(Server.saved(context))
         photograph("connect")
+        // The login of an earlier server at the same host.
+        WebCookies(origin).write("session=earlier; Max-Age=600; HttpOnly; Path=/")
 
         // As a user does it.
         run(
@@ -267,6 +281,9 @@ class AppTest {
         waitFor("page of the server", "location.origin", "\"$origin\"")
         waitFor("login", "!!document.querySelector('input[type=password]')")
         assertEquals(origin, Server.saved(context))
+        assertTrue("$paths", paths.any { it.startsWith("/health") })
+        assertEquals(emptyList<String>(), askedWith.toList())
+        assertEquals("session=earlier", WebCookies(origin).read())
         photograph("login")
     }
 
@@ -330,6 +347,74 @@ class AppTest {
         key = null
         assertEquals("ok:502", await("fetch('/v1/echo').then(r => r.status)"))
         assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
+        // The question itself carries no login either, and its answer brings none.
+        assertTrue(paths.size >= 2)
+        assertEquals(emptyList<String>(), askedWith.toList())
+        assertEquals("session=secret", WebCookies(origin).read())
+    }
+
+    /** Asking who answers at an address takes no login along and brings none, also after a redirect. */
+    @Test
+    fun askingAnAddressCarriesNoLogin() {
+        openSignedIn()
+        assertNoCookieHandler()
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
+        // The interface starts anew, as after each change of the server.
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        waitFor("Capacitor", "typeof Capacitor.nativePromise === 'function'")
+        assertNoCookieHandler()
+
+        // Cookies do not depend on the port, so this server could get those of the other one.
+        val entrance = MockWebServer()
+        entrance.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                request.getHeader("Cookie")?.let { askedWith += it }
+                return MockResponse().setResponseCode(302).setHeader("Location", "$origin/health").setHeader("Set-Cookie", "session=foreign; Path=/")
+            }
+        }
+        entrance.start()
+        try {
+            paths.clear()
+            assertEquals(origin, Server.find("http://127.0.0.1:${entrance.port}").origin)
+            assertEquals(1, entrance.requestCount)
+            assertTrue("$paths", paths.any { it.startsWith("/health") })
+            assertEquals(emptyList<String>(), askedWith.toList())
+            assertEquals("session=secret", WebCookies(origin).read())
+        } finally {
+            entrance.shutdown()
+        }
+    }
+
+    /** One would add the cookies of the page to every request of the app, as the plugin of Capacitor does. */
+    private fun assertNoCookieHandler() {
+        var handler: CookieHandler? = null
+        instrumentation.runOnMainSync { handler = CookieHandler.getDefault() }
+        assertNull(handler)
+        // Its script works without it, and the page has its own cookies as usual.
+        assertEquals("\"undefined\"", run("typeof window.CapacitorCookiesAndroidInterface"))
+        assertEquals("true", run("document.cookie = 'plain=1; path=/'; document.cookie.split('; ').includes('plain=1')"))
+        assertEquals("\"\"", run("document.cookie = 'plain=; path=/; max-age=0'; document.cookie"))
+    }
+
+    /** The backup and the pictures without a connection ask the server past the WebView. */
+    @Test
+    fun theAppItselfSendsTheLoginAndKeepsALongerOne() {
+        openSignedIn()
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
+        generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.count()
+
+        prolonged = "second"
+        assertEquals("ok:200", await("fetch('/v1/projects').then(r => r.status)"))
+        assertEquals("session=second", WebCookies(origin).read())
+        prolonged = "third"
+        assertEquals("me", ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account())
+        assertEquals("session=third", WebCookies(origin).read())
+
+        val sent = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.filter { it.path in setOf("/auth/me", "/v1/projects") }
+            .map { it.path to it.getHeader("Cookie") }.toList()
+        assertEquals("$sent", setOf("/auth/me", "/v1/projects"), sent.map { it.first }.toSet())
+        assertTrue("$sent", sent.all { it.second?.startsWith("session=") == true })
     }
 
     @Test
@@ -337,7 +422,7 @@ class AppTest {
         Server.save(context, origin)
         open()
         waitFor("login", "!!document.querySelector('input[type=password]')")
-        // Parts of Capacitor that the interface does not use.
+        // Parts of Capacitor that the interface does not use. The one for cookies is not even there.
         for (call in listOf("'CapacitorHttp', 'get', {url: '$origin/health'}", "'WebView', 'getServerBasePath', {}", "'CapacitorCookies', 'getCookies', {url: '$origin'}")) {
             val answer = await("Capacitor.nativePromise($call)")
             assertTrue(answer, answer.startsWith("error:"))

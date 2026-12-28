@@ -5,6 +5,7 @@ import {
   completeUpload,
   initDirectUpload,
   initUpload,
+  leaveUploads,
   putUpload,
   receivedBytes,
   type InitUploadPayload,
@@ -33,6 +34,8 @@ const LARGEST_BATCH = 24
 const BATCH_BYTES = 100 * 1024 * 1024
 /** How long to wait until a server that does not answer is asked again. */
 const PROBE_MS = 5000
+/** The server takes no more at once. Only a few are ever announced ahead. */
+const MOST_LEFT = 200
 
 /** Uploads that broke off. The next try goes on with the same photo instead of a second one. */
 const begun = new WeakMap<File, { projectId?: string; init: InitUploadResponse }>()
@@ -751,6 +754,24 @@ export function forgetImport() {
   setItems([])
   publish()
 }
+
+const isUnsent = ({ state: at }: Item) => at === 'waiting' || at === 'sending' || at === 'failed'
+
+/** The photos that the server expects from this page. */
+const expected = () =>
+  [...items].flatMap((item) => (isUnsent(item) && begun.get(item.file)?.init.assetId) || [])
+
+/** Whether this page still sends the photo, for example after a long pause. */
+export const isExpected = (assetId: string) =>
+  Boolean(state?.running) && expected().includes(assetId)
+
+/** Otherwise their places would say for ten minutes that they are being processed. */
+function sayGoodbye() {
+  const left = expected().slice(0, MOST_LEFT)
+  if (left.length) void leaveUploads(left).catch(() => {})
+}
+
+if (typeof window !== 'undefined') window.addEventListener('pagehide', sayGoodbye)
 
 export const useImport = () => useSyncExternalStore(subscribe, () => state)
 

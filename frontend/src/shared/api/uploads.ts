@@ -131,6 +131,14 @@ export async function initDirectUpload(payload: InitUploadPayload): Promise<Init
   return fromAnswer((await res.json()) as InitAnswer)
 }
 
+/** The page is being closed, so nobody sends these files any more. */
+export const leaveUploads = (assetIds: string[]) =>
+  request<void>('/v1/uploads/left', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds }),
+    keepalive: true,
+  })
+
 /** How many bytes the server has of a file whose upload broke off. */
 export async function receivedBytes(assetId: string, token: string): Promise<number> {
   const res = await send(requireBase(`/v1/uploads/${assetId}`), {

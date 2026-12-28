@@ -93,7 +93,13 @@ import {
   type QuickFixGroupKey,
 } from './quickFixState'
 import PhotoWarnings from '../../components/PhotoWarnings'
-import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
+import {
+  buildMetadataRows,
+  buildPhotoFacts,
+  formatBytes,
+  isInWork,
+  isNotUploaded,
+} from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
@@ -104,7 +110,7 @@ const SAVE_PATIENCE_MS = 15_000
 
 import ImportDialog from './components/ImportDialog'
 import ModalShell from '../../components/modals/ModalShell'
-import { startImport, useImporting, useImportingInto } from '../hub/importPhotos'
+import { isExpected, startImport, useImporting, useImportingInto } from '../hub/importPhotos'
 import { useChanges } from '../../shared/hooks/useChanges'
 import { useListRequests } from './useListRequests'
 import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges'
@@ -542,6 +548,10 @@ function detectAspect(
   return 'square'
 }
 
+/** After a long pause, the server no longer expects a photo that this page still sends. */
+const warningsOf = (id: string, codes: string[]) =>
+  codes.includes('NOT_UPLOADED') && isExpected(id) ? [] : codes
+
 export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? t('Untitled asset')
   const type = inferTypeFromName(name)
@@ -608,7 +618,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     source: item.source === undefined ? existing?.source : item.source,
     kind: item.kind === undefined ? existing?.kind : item.kind,
     metadataWarnings: Array.isArray(item.metadata_warnings)
-      ? item.metadata_warnings
+      ? warningsOf(item.id, item.metadata_warnings)
       : (existing?.metadataWarnings ?? []),
     status: item.status,
     basename,
@@ -2053,7 +2063,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown])
 
-  const photosWait = useMemo(() => photos.some(isWaiting), [photos])
+  const photosWait = useMemo(
+    () => photos.some((photo) => isWaiting(photo) && !isNotUploaded(photo)),
+    [photos]
+  )
 
   // Custom events vom Grid
   useEffect(() => {
@@ -2375,7 +2388,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     <PhotoWarnings
       assetId={currentPhoto.id}
       status={currentAssetDetail?.status ?? currentPhoto.status}
-      codes={currentAssetDetail?.metadata_warnings ?? currentPhoto.metadataWarnings ?? []}
+      codes={
+        currentAssetDetail?.metadata_warnings
+          ? warningsOf(currentPhoto.id, currentAssetDetail.metadata_warnings)
+          : (currentPhoto.metadataWarnings ?? [])
+      }
     />
   ) : null
   const metadataSummary = useMemo(() => {

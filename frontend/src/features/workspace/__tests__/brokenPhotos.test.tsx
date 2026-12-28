@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeAll, expect, it, vi } from 'vitest'
-import { DetailView, GridView } from '../components/Views'
+import { DetailView, GridView, ThumbCaption } from '../components/Views'
 import type { Photo } from '../types'
 import { noteMobileData, resetMobileData, startMobileData } from '../../../shared/mobileData'
 import type { MobileDataStatus } from '../../../shared/offline'
@@ -46,6 +46,27 @@ it('says it in the large view, also when the import itself has ended', () => {
   render(strip([damaged]))
   expect(screen.getByText(/may be damaged/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /damaged.jpg, could not be processed/ })).toBeVisible()
+})
+
+it('says that a photo never arrived instead of that it is being prepared', () => {
+  const left = photo('left', {
+    status: 'UPLOADING',
+    metadataWarnings: ['NOT_UPLOADED'],
+    thumbSrc: null,
+  })
+  render(strip([left]))
+  expect(screen.getByRole('button', { name: 'View left.jpg, not uploaded' })).toBeVisible()
+  expect(screen.getByText(/Import the file again/)).toBeInTheDocument()
+  expect(screen.queryByText(/being prepared/)).toBeNull()
+  expect(screen.queryByText('Could not be read')).toBeNull()
+
+  cleanup()
+  const { rerender } = render(<ThumbCaption p={left} />)
+  expect(screen.getByLabelText('Not uploaded')).toBeInTheDocument()
+  expect(screen.queryByText('Processing')).toBeNull()
+  // The same file was chosen again and is on its way.
+  rerender(<ThumbCaption p={{ ...left, metadataWarnings: [] }} />)
+  expect(screen.getByText('Processing')).toBeInTheDocument()
 })
 
 it('shows the placeholder for a picture that is gone, until there is another one', () => {

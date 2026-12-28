@@ -9,6 +9,7 @@ from ..db import get_db
 from ..deps import get_settings
 from ..security import get_current_user
 from ..services import library, trash
+from ..services.unfinished_uploads import not_uploaded
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
 
@@ -37,6 +38,9 @@ async def list_trash(
     )
     storage = PosixStorage.from_env()
     items = [library.hub_asset(asset, storage) for asset in assets]
+    waiting = await not_uploaded(db, user.id)
+    for item in items:
+        item.not_uploaded = item.asset_id in waiting
     end = cursor + len(items)
     return schemas.TrashPage(
         assets=items,

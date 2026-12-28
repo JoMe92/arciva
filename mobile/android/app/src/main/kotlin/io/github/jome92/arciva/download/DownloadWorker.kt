@@ -7,7 +7,6 @@ import android.content.Intent
 import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.OsConstants
-import android.webkit.CookieManager
 import androidx.annotation.StringRes
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -20,6 +19,7 @@ import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.ProgressNotification
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -46,14 +46,17 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
     private fun load(): Result {
         val download = Downloads.find(applicationContext, id) ?: return Result.success()
         if (download.isComplete) return complete(download)
+        // The app has ended in the middle of it, and nobody may use that login any more.
+        if (Offline.isLoggingOut(applicationContext)) return fail(download, R.string.download_signed_out)
         if (System.currentTimeMillis() - download.since > LONGEST_MS) return fail(download, R.string.download_too_long)
         // It began a few times and lost what it had each time: that would never end.
         if (download.restarts >= MOST_RESTARTS) return fail(download, R.string.download_stay_open)
+        val cookies = WebCookies(applicationContext, download.origin)
         var part: PartFile? = null
         return try {
             if (!mayGoOn()) return Result.retry()
             if (download.account != null) {
-                val api = ArcivaApi(download.origin, WebCookies(download.origin)) { Server.check(applicationContext, download.origin) }
+                val api = ArcivaApi(download.origin, cookies) { Server.check(applicationContext, download.origin) }
                 if (api.account() != download.account) return fail(download, R.string.download_signed_out)
             }
             part = PartFile.find(applicationContext, download) ?: PartFile.create(applicationContext, download).also { new ->
@@ -62,7 +65,7 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
             }
             val loader = FileLoader(
                 download.url,
-                { CookieManager.getInstance().getCookie(download.url) },
+                cookies::read,
                 { Server.check(applicationContext, download.origin) },
                 { mustStop || !mayGoOn() },
             ) { loaded, total -> showProgress(progress(download.name, loaded, total), loaded, total) }
@@ -122,7 +125,8 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
         lookedAt = now
         val data = PhoneData.of(applicationContext)
         val isMetered = data.status().network.metered
-        mayGoOn = (!isMetered || isAny && !data.isForbidden) && Downloads.find(applicationContext, id) != null
+        mayGoOn = (!isMetered || isAny && !data.isForbidden) &&
+            Downloads.find(applicationContext, id) != null && !Offline.isLoggingOut(applicationContext)
         return mayGoOn
     }
 

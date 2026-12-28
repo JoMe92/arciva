@@ -202,7 +202,7 @@ class BackupPlugin : Plugin() {
     private fun whoIsThere(): String {
         val origin = Server.saved(context) ?: throw Refused("No server is chosen.")
         return try {
-            ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account()
+            ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }.account()
         } catch (error: ApiError) {
             throw error
         } catch (error: IOException) {

@@ -135,8 +135,10 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 - Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
-- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer to an earlier question sets no account, no cookie and is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
 - The app can end in the middle of a logout or while it leaves a server. So the account goes first, and the folders get another name before they are deleted (`Vanish.kt`). The next start deletes what is left, and all folders of other servers and accounts, see `putAway` in `Offline.kt`.
+- A logout counts from the tap on. The mark `leaving` is written first, then the last changes are sent, and then the server ends the login. If the app ends before that, the next start finds the mark: it shows nothing of the account, answers 401 to what needs a login, and gives the backup no cookie. The interface ends the login on the server as soon as there is a connection, at the latest before the next login, see `finishLogout` in `AuthContext.tsx`. If the server does not answer while the app is open, the mark goes again, and the account stays.
+- Android writes cookies only after some seconds. So the app has them written right after each login and logout.
 - A kept answer can be deleted between the look for it and its use. Then it counts as not kept. An exception in `shouldInterceptRequest` would end the app.
 
 ## Mobile data
@@ -169,7 +171,7 @@ With HTTPS, the system loads files of the server (`DownloadManager`), as in a br
 | `Downloads.kt` | Starts and ends them, and takes over those that older versions gave to the system |
 
 - **Going on:** the app asks for the rest with `Range` and `If-Range`. If the server has another version by now, it sends the whole file, and the app begins anew. A project that changes on the way is such a case. After five times, the download ends with a message.
-- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing.
+- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing. If the app has ended in the middle of the logout, the download gets no login any more, ends, and says so.
 - **Refused:** if the server says that there is no such file, the app does not ask again. If it cannot be reached, the app tries for six days, as Android removes incomplete files after a week.
 - **After the update** from a version before, the app ends what the system had not completed yet, and begins it anew on Wi-Fi. Android does not say which account began it. So it only does this if somebody is logged in, and the server refuses files of others. If nobody is, a notification says that the download has ended.
 - **When it is complete,** the app first notes that and then makes the file visible. If it ends between the two, the next run loads nothing again.

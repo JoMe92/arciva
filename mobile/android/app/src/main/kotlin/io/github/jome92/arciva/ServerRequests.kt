@@ -45,6 +45,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
             }
             return super.shouldInterceptRequest(view, request)
         }
+        if (Offline.isLoggingOut(context) && isForAccount(path)) return answer(401, "Unauthorized", "Nobody is logged in.")
         return when {
             // Films are played in parts, and downloads are not for the interface.
             isForServer(path) && (request.method != "GET" || request.isForMainFrame || request.requestHeaders.keys.any { it.equals("Range", ignoreCase = true) }) -> refuse(origin, request)
@@ -106,6 +107,9 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     companion object {
         private const val NOT_ALLOWED = "Arciva may not use mobile data."
         private const val ASK_FIRST = "This would use mobile data, and nobody has allowed it."
+
+        /** What needs a login, and not what starts or ends one. */
+        private fun isForAccount(path: String) = path.startsWith("/v1/") || path == "/auth/me"
 
         fun isForServer(path: String) =
             path.startsWith("/v1/") || path.startsWith("/auth/") || path == "/health"

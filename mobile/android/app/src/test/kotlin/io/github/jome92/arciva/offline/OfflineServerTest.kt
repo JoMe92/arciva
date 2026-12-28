@@ -46,10 +46,14 @@ class OfflineServerTest {
     private val changes = mutableListOf<Boolean>()
     private var now = 1_000_000L
     private var onStore = {}
+    private val written = CopyOnWriteArrayList<String>()
     private val owner = object : Owner {
         override var account: String? = null
         override var ended: String? = null
+        override var logouts = 0
+        override val lock = Any()
         override fun leave() {
+            logouts++
             account = null
             ended = null
         }
@@ -78,7 +82,7 @@ class OfflineServerTest {
                 meanwhile()
                 val answer = MockResponse().setResponseCode(status).setHeader("Content-Type", type)
                 return when {
-                    path == "/auth/me" -> answer.setBody("""{"id": "$user"}""")
+                    path == "/auth/me" -> answer.setBody("""{"id": "$user"}""").setHeader("Set-Cookie", "session=2")
                     status != 200 -> answer.setBody("""{"detail": "No."}""")
                     path == TABLE -> {
                         answer.setHeader("Content-Type", "application/octet-stream").setBody(text)
@@ -104,7 +108,9 @@ class OfflineServerTest {
     private fun restart() {
         val cookies = object : Cookies {
             override fun read() = "session=1"
-            override fun write(header: String) = Unit
+            override fun write(header: String) {
+                written += header
+            }
             override fun refused(): Boolean {
                 refusals++
                 if (helps) status = 200
@@ -246,6 +252,62 @@ class OfflineServerTest {
         there = false
         assertEquals(503, get("/v1/projects").first)
         assertEquals(503, get(PICTURE).first)
+    }
+
+    @Test
+    fun `an answer from before a logout sets no account, also if nobody was known before`() {
+        val leaves = listOf({ offline.clear() }, { owner.leave() })
+        for (leave in leaves) {
+            for (code in listOf(200, 401)) {
+                status = code
+                meanwhile = leave
+                written.clear()
+                assertEquals(code, get("/auth/me").first)
+                assertEquals(listOf(null, null), listOf(owner.account, owner.ended))
+                assertEquals(emptyList<String>(), written)
+                assertFalse(folder.root.walk().any(File::isFile))
+            }
+        }
+        // The same person is back before the answer comes. It is still one of the login before.
+        status = 200
+        meanwhile = {
+            offline.clear()
+            owner.account = "me"
+        }
+        get("/auth/me")
+        assertFalse(folder.root.walk().any(File::isFile))
+        status = 401
+        get("/v1/projects")
+        assertEquals("me", owner.account)
+
+        // Without a logout, the same question says who is there.
+        owner.account = null
+        status = 200
+        meanwhile = {}
+        get("/auth/me")
+        assertEquals("me", owner.account)
+        assertEquals(listOf("session=2"), written)
+        assertTrue(folder.root.walk().any(File::isFile))
+    }
+
+    @Test
+    fun `a logout in a page that was opened again counts for what the old page has asked`() {
+        for (known in listOf(null, "me")) {
+            for (path in listOf("/auth/me", "/v1/projects", PICTURE)) {
+                owner.account = known
+                val old = offline
+                written.clear()
+                meanwhile = {
+                    meanwhile = {}
+                    restart()
+                    offline.clear()
+                }
+                assertEquals(200, old.answer(path)!!.status)
+                assertNull("$known $path", owner.account)
+                assertEquals(emptyList<String>(), written)
+                assertFalse("$known $path", folder.root.walk().any(File::isFile))
+            }
+        }
     }
 
     @Test

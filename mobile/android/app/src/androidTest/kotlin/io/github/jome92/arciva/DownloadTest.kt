@@ -33,12 +33,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Files of a server without HTTPS, which the app loads itself, and what older versions left behind. */
 @RunWith(AndroidJUnit4::class)
 class DownloadTest {
+    /** The downloads wait for Wi-Fi, too. */
+    @get:Rule
+    val network = CheckedNetwork()
+
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val server = MockWebServer()
     private val seen = CopyOnWriteArrayList<RecordedRequest>()
@@ -78,7 +83,7 @@ class DownloadTest {
         tidy()
         Server.save(context, origin)
         login("me")
-        WebCookies(origin).write("arciva_session=secret; Path=/; Max-Age=600; HttpOnly")
+        WebCookies(context, origin).write("arciva_session=secret; Path=/; Max-Age=600; HttpOnly")
     }
 
     private fun file(request: RecordedRequest): MockResponse {
@@ -90,7 +95,11 @@ class DownloadTest {
 
     private fun login(who: String?) = context.getSharedPreferences("offline", Context.MODE_PRIVATE).edit(commit = true) { putString("account", who) }
 
+    /** As if the app had ended in the middle of a logout. */
+    private fun leaving(isSo: Boolean) = context.getSharedPreferences("offline", Context.MODE_PRIVATE).edit(commit = true) { putBoolean("leaving", isSo) }
+
     private fun tidy() {
+        leaving(false)
         Server.save(context, null)
         Downloads.endOthers(context, null)
         login(null)
@@ -167,6 +176,30 @@ class DownloadTest {
         Thread.sleep(5_000)
         assertEquals(emptyList<Uri>(), files())
         assertEquals(1, asked().size)
+    }
+
+    /** The login is still there, as the server has not ended it. */
+    @Test
+    fun endsAtOnceAfterALogoutThatBrokeOff() {
+        leaving(true)
+        Downloads.start(context, "$origin/v1/file.zip", name, "application/zip", anyNetwork = false)
+        waitFor("forgotten") { kept().getString("all", null) == "{}" }
+        assertEquals("arciva_session=secret", CookieManager.getInstance().getCookie(origin))
+        Thread.sleep(3_000)
+        assertEquals(emptyList<String?>(), seen.map { it.path })
+        assertEquals(emptyList<Uri>(), files())
+    }
+
+    @Test
+    fun stopsInTheMiddleAfterALogoutThatBrokeOff() {
+        isSlow = true
+        Downloads.start(context, "$origin/v1/file.zip", name, "application/zip", anyNetwork = false)
+        waitFor("begun") { asked().isNotEmpty() }
+        val before = seen.size
+        leaving(true)
+        waitFor("forgotten") { kept().getString("all", null) == "{}" }
+        assertEquals(before, seen.size)
+        assertEquals(emptyList<Uri>(), files())
     }
 
     @Test

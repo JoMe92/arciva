@@ -93,20 +93,24 @@ export function GrainFilms() {
   const amountOfLook = ofLook ? grainNow({ ...saved, grain: GRAIN_DEFAULTS }).amount : 0
 
   const [chosen, setChosen] = useState<Group | null>(null)
+  /** Where something was chosen for this photo, so that "None" does not lead to another kind. */
+  const [usedHere, setUsedHere] = useState<Group | null>(null)
   /** The simple grain is at 0 because of its slider, which has to stay for that. */
   const [atZero, setAtZero] = useState(false)
   const [seen, setSeen] = useState(photoId)
   if (seen !== photoId) {
     setSeen(photoId)
     setChosen(null)
+    setUsedHere(null)
     setAtZero(false)
   }
   const hasGrain = now.amount > 0 || now.profile !== undefined || atZero
-  const group = chosen ?? groupOf(now) ?? (atZero ? 'simple' : lastGroup)
 
   const part = useGrainPart(photo, saved)
   const grayPart = useMemo(() => Boolean(part && isGray(part.image)), [part])
   const grayEdits = isBlackWhite(saved)
+  const suitable = grayEdits || grayPart ? 'blackWhite' : lastGroup
+  const group = chosen ?? groupOf(now) ?? (atZero ? 'simple' : (usedHere ?? suitable))
   // Exactly what a tap on them gives.
   const choices = useMemo(() => {
     const before = takenAway.get(photoId)
@@ -162,6 +166,7 @@ export function GrainFilms() {
 
   const choose = (grain: QuickFixGrainState) => {
     rememberGroup(group)
+    setUsedHere(group)
     setChosen(null)
     setAtZero(false)
     change((prev) => ({ ...prev, grain: withOwnSeed(grain, grain) }))
@@ -377,9 +382,7 @@ function JudgeHint({ simple, hasGrain }: { simple: boolean; hasGrain: boolean })
         <OneOf shown={!zoom?.showsPixels ? 0 : zoom.loading ? 1 : hasGrain ? 2 : 3}>
           {[
             simple
-              ? t('This grain looks coarser in a smaller picture. Judge it at {percent}.', {
-                  percent,
-                })
+              ? t('Judge grain at {percent}.', { percent })
               : t('Judge grain at {percent}. A smaller picture shows less of it.', { percent }),
             t('Loading all pixels of the photo…'),
             t('An export in full size has this grain.'),

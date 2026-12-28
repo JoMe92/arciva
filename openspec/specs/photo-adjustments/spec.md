@@ -267,7 +267,11 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 
 #### Scenario: Judge the grain
 - **WHEN** a user opens the grain while the whole photo is shown
-- **THEN** a hint says that grain is judged at 100 %, and a button beside it zooms there, and for the simple grain the hint says that it looks coarser in a smaller picture
+- **THEN** a hint says that grain is judged at 100 %, and a button beside it zooms there, and only for films the hint says that a smaller picture shows less of it
+
+#### Scenario: Kind of film that suits the photo
+- **WHEN** a user opens the grain of a photo that has none
+- **THEN** a black and white photo shows the films for black and white, and any other photo the kind of film used last
 
 #### Scenario: Another film while zoomed in
 - **WHEN** a user changes the grain of a film while the photo is shown at 100 %

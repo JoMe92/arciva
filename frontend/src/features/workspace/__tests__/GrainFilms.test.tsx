@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProfilePhoto } from '../components/ProfileTool'
@@ -8,10 +8,13 @@ import { GRAIN_FILMS } from '../grain/films'
 import { tellPhotoZoom } from '../photoZoom'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
 
-const drawn = vi.hoisted(() => ({ grains: [] as Record<string, unknown>[] }))
+const drawn = vi.hoisted(() => ({
+  grains: [] as Record<string, unknown>[],
+  part: null as { image: { data: number[] } } | null,
+}))
 vi.mock('../grain/support', () => ({ useKnowsFilms: () => true }))
 vi.mock('../grain/useGrainSamples', () => ({
-  useGrainPart: () => null,
+  useGrainPart: () => drawn.part,
   useGrainSamples: (_part: unknown, grains: Record<string, unknown>) => {
     drawn.grains.push(grains)
     return {}
@@ -72,6 +75,7 @@ describe('the library of grain', () => {
   beforeEach(() => {
     window.localStorage.clear()
     drawn.grains = []
+    drawn.part = null
   })
 
   it.each([true, false])('chooses a film with its name (phone: %s)', (compact) => {
@@ -255,9 +259,46 @@ describe('the library of grain', () => {
     expect(state.grain.color).toBeUndefined()
   })
 
-  it('says for the simple grain that a smaller picture shows more of it', () => {
+  it('does not say that a smaller picture shows less of the simple grain', () => {
     open({ amount: 0.3, size: 'fine' })
-    expect(screen.getByText(/^This grain looks coarser in a smaller picture/)).toBeTruthy()
+    expect(screen.getByText('Judge grain at 100%.')).toBeTruthy()
+    expect(screen.queryByText(/smaller picture/)).toBeNull()
+  })
+
+  it('opens the kind of film that suits the photo', () => {
+    const kind = () =>
+      within(screen.getByRole('group', { name: 'Kinds of film' }))
+        .getAllByRole('button', { pressed: true })
+        .map((button) => button.textContent)
+    const update = open()
+    press('Color negative')
+    press('Portrait 400')
+    update()
+    cleanup()
+    open()
+    expect(kind()).toEqual(['Color negative'])
+    cleanup()
+
+    // An original that is gray itself.
+    drawn.part = { image: { data: [90, 90, 90, 255] } }
+    const updateGray = open()
+    expect(kind()).toEqual(['Black & White'])
+    // What was chosen for it stays in sight, also after "None".
+    press('Cinema')
+    press('Super 8')
+    updateGray()
+    press('None')
+    updateGray()
+    expect(kind()).toEqual(['Cinema'])
+    cleanup()
+
+    // Edits without colors, and a color photo again.
+    drawn.part = null
+    open(undefined, { ...LOOK, adjustments: { blackWhite: { enabled: true } } } as never)
+    expect(kind()).toEqual(['Black & White'])
+    cleanup()
+    open()
+    expect(kind()).toEqual(['Cinema'])
   })
 
   it('leads to 100 %, and back', () => {

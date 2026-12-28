@@ -80,7 +80,7 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 **Detail → Grain** gives a photo the grain of a film. Choose a kind of film first: **Black & White**, **Color negative**, **Slide** or **Cinema**. Each film is shown on a small part of your own photo at 100 %, in the way it looks after a tap. **None** takes the grain away. If you choose the same film again, it comes back with your settings, as long as Arciva stays open.
 
-The films under **Black & White** also suit a color photo: only their grain is used, and the colors stay. In a black and white photo, the grain of every film is gray.
+The films under **Black & White** also suit a color photo: only their grain is used, and the colors stay. A black and white photo without grain opens with them, any other photo with the kind of film you used last. In a black and white photo, the grain of every film is gray.
 
 | Setting | What it does |
 | --- | --- |

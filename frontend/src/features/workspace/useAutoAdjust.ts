@@ -1,13 +1,22 @@
 import { useCallback, useRef, type RefObject } from 'react'
 import { countLabel } from '../hub/utils'
 import type { SuggestedAdjustments } from '../../shared/api/assets'
-import { correctedParts, isUncropped, withSuggestion, type QuickFixAction } from './autoActions'
+import {
+  correctedParts,
+  hasStraightLines,
+  isUncropped,
+  straightAlready,
+  withSuggestion,
+  type QuickFixAction,
+} from './autoActions'
 import { createDefaultQuickFixState, type QuickFixState } from './quickFixState'
 import { t } from '../../shared/i18n'
 import { formatNumber } from '../../shared/format'
 
 /** Few enough for a quick answer, so a long selection shows progress. */
 const BATCH = 24
+
+const LINES_HINT = t('“Geometry” makes them upright with lines.')
 
 type States = Record<string, QuickFixState>
 type Step = { description: string; undo: () => void; redo: () => void }
@@ -80,6 +89,11 @@ export function useAutoAdjust({
         apply(after)
       }
 
+      // An angle cannot help there, but lines can.
+      const converge = (id: string) =>
+        action === 'auto_crop' &&
+        found[id]?.converging === true &&
+        !hasStraightLines(statesRef.current[id] ?? createDefaultQuickFixState())
       const missed = ids.length - Object.keys(found).length
       const one = ids.length === 1
       // Only what has arrived is reported as done.
@@ -90,14 +104,20 @@ export function useAutoAdjust({
         const which = one ? t('The photo') : countLabel(missed)
         notify({ message: t('{which} could not be analysed.{reason}', { which, reason }) })
       } else if (!count) {
+        const nothing =
+          one && converge(ids[0])
+            ? t('The photo is not tilted, but its walls run together. {hint}', { hint: LINES_HINT })
+            : t('Arciva found no clear lines that are tilted. The photo stays as it is.')
         notify({
           message: !one
             ? t('There is nothing to correct in these photos.')
             : action !== 'auto_crop'
               ? t('There is nothing to correct in this photo.')
               : found[ids[0]].crop
-                ? t('The crop fits already.')
-                : t('Arciva found no clear lines that are tilted. The photo stays as it is.'),
+                ? hasStraightLines(statesRef.current[ids[0]] ?? createDefaultQuickFixState())
+                  ? straightAlready()
+                  : t('The crop fits already.')
+                : nothing,
         })
       } else if (!one) {
         const rest = ids.length - count - missed
@@ -113,10 +133,11 @@ export function useAutoAdjust({
         // It can go wrong, and an own crop is gone, so "Undo" is beside it.
         const [id] = Object.keys(after)
         const angle = `${formatNumber(Math.abs(after[id].crop.rotation))}°`
+        const done = isUncropped(before[id])
+          ? t('Straightened by {angle}.', { angle })
+          : t('Straightened by {angle}, in place of your crop.', { angle })
         notify({
-          message: isUncropped(before[id])
-            ? t('Straightened by {angle}.', { angle })
-            : t('Straightened by {angle}, in place of your crop.', { angle }),
+          message: converge(id) ? `${done} ${t('Its walls run together.')} ${LINES_HINT}` : done,
           step,
         })
       } else if (!quiet) {

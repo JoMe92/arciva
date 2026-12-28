@@ -1,5 +1,5 @@
 import React from 'react'
-import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
+import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
 import { OverflowMenu } from '../../../components/OverflowMenu'
 import { SparkIcon } from '../../ai/SparkIcon'
@@ -195,7 +195,8 @@ export function MobileGridToolbar({
         ? t('Loading…')
         : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
   return (
-    <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
+    // With large letters, the buttons go to a line of their own.
+    <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[13px]">
       <span
         className="whitespace-nowrap font-medium text-[var(--text-muted,#6B645B)]"
         aria-live="polite"
@@ -208,7 +209,7 @@ export function MobileGridToolbar({
           </>
         ) : null}
       </span>
-      <div className="flex items-center">
+      <div className="ml-auto flex flex-wrap items-center justify-end">
         {onCompare ? (
           <button
             type="button"
@@ -233,11 +234,9 @@ export function MobileGridToolbar({
             <button
               type="button"
               onClick={onImport}
-              aria-label={t('Import', undefined, 'do it')}
-              className="btn btn--plain btn--compact min-h-control min-w-11 px-2 max-[400px]:px-0"
+              className="btn btn--plain btn--compact min-h-control px-2"
             >
-              <ImportIcon className="h-4 w-4" aria-hidden="true" />
-              <span className="max-[400px]:hidden">{t('Import', undefined, 'do it')}</span>
+              {t('Import', undefined, 'do it')}
             </button>
           </>
         )}
@@ -343,6 +342,7 @@ export function CullingBar({
             // The current rating again removes it.
             onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
             aria-label={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
+            title={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
             aria-pressed={photo.rating >= value}
             className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
               photo.rating >= value
@@ -378,6 +378,7 @@ export function CullingBar({
         <button
           type="button"
           aria-label={t('Pick')}
+          title={t('Pick')}
           aria-pressed={photo.picked}
           onClick={() => onChange({ picked: !photo.picked })}
           className={flagClass(photo.picked, 'bg-success text-on-state')}
@@ -398,7 +399,7 @@ export function CullingBar({
         <button
           type="button"
           aria-label={suggestsDelete ? t('Reject. AI suggests to delete it') : t('Reject')}
-          title={suggestsDelete ? t('AI suggests to delete it') : undefined}
+          title={suggestsDelete ? t('AI suggests to delete it') : t('Reject')}
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
           className={

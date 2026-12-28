@@ -35,9 +35,10 @@ from .. import db as database
 from .. import models, schemas
 from ..db import belongs_to
 from ..storage import PosixStorage
-from . import edit_images, look_match, quick_fixes, suggestions
+from . import edit_images, film_profiles, look_match, quick_fixes, suggestions
 from .looks import STEP_VALUES, full
 from .metadata_states import new_state
+from .pairing import is_raw
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +71,14 @@ BASIS = (*FRAMING, *PROFILES, "layers")
 WHOLE = ("crop", "pointColors", "calibration", "neutral", "lut", *PROFILES)
 
 #: Photos that are saved together. Few enough that nobody notices the lock.
-BATCH = {"values": 40, "style": 40, "look": 40, "correct": 24, "match": 1}
+BATCH = {
+    "values": 40,
+    "style": 40,
+    "look": 40,
+    "correct": 24,
+    "film": 24,
+    "match": 1,
+}
 #: The rest of the time belongs to the requests of the page.
 PAUSE_SHARE = 0.25
 MAX_PAUSE = 0.5
@@ -86,6 +94,8 @@ class State(StrEnum):
     CHANGED = "changed"
     #: Had these values already.
     SAME = "same"
+    #: Should be developed as film, but is probably no scan. See `_no_scan`.
+    NO_SCAN = "no_scan"
     #: Cannot be changed, for example without a preview or a project.
     REFUSED = "refused"
     UNDONE = "undone"
@@ -187,6 +197,46 @@ def _switch_toning(adjustments: Adjustments) -> None:
         adjustments["blackWhite"] = settings
 
 
+#: What grain of a film begins with, as in `GrainFilms.tsx`.
+_START_AMOUNT = 0.35
+#: The pattern of grain without a number in the renderer.
+_STANDARD_SEED = 42
+
+
+def _put_grain(adjustments: Adjustments, wanted: Adjustments | None) -> None:
+    """Changes the grain that the photo has now, also that of its look, as the interface
+    does in `edits/detail.ts`."""
+    look = adjustments.get("look") or {}
+    of_look = (look.get("adjustments") or {}).get("grain") or {}
+    strength = look.get("strength", 1)
+    from_look = bool(of_look.get("amount") and strength)
+    own = adjustments.get("grain") or {}
+    if not (own.get("amount") or own.get("profile") or own.get("seed") is not None):
+        own = {}
+        if from_look:
+            amount = round(of_look["amount"] * strength, 4)
+            own = {"seed": _STANDARD_SEED, **of_look, "amount": amount}
+    if wanted is None:
+        adjustments.pop("grain", None)
+        if from_look:
+            # Without a number, the grain of the look would come back.
+            seed = own.get("seed", _STANDARD_SEED)
+            adjustments["grain"] = {"amount": 0.0, "size": "medium", "seed": seed}
+        return
+    grain = {**own, **wanted}
+    film = wanted.get("profile")
+    if film and film != own.get("profile"):
+        if "color" not in wanted:
+            # Each film has colors of its own.
+            grain.pop("color", None)
+        if "amount" not in wanted and not own.get("amount"):
+            grain["amount"] = _START_AMOUNT
+    if grain.get("seed") is None and (grain.get("profile") or from_look):
+        # Two photos with the same pattern would look like a layer of dirt.
+        grain["seed"] = _STANDARD_SEED if from_look else secrets.randbits(32)
+    adjustments["grain"] = grain
+
+
 def put_advanced(adjustments: Adjustments, advanced: Adjustments) -> None:
     if "blackWhite" in advanced:
         settings = advanced["blackWhite"]
@@ -198,7 +248,9 @@ def put_advanced(adjustments: Adjustments, advanced: Adjustments) -> None:
         if not wanted:
             _colors_back(adjustments)
     for group, settings in advanced.items():
-        if settings is None:
+        if group == "grain":
+            _put_grain(adjustments, settings)
+        elif settings is None:
             adjustments.pop(group, None)
         elif group == "look" and not (
             "look" in adjustments or "adjustments" in settings
@@ -360,6 +412,40 @@ def _corrected(
     return adjustments
 
 
+def _fits(action: dict[str, Any], adjustments: Adjustments) -> bool:
+    """Whether the scan is developed already, as the kind of film that is wanted."""
+    film = adjustments.get("film")
+    return bool(film and (not action["kinds"] or film["kind"] in action["kinds"]))
+
+
+def _no_scan(asset: models.Asset, found: dict[str, Any] | None = None) -> bool:
+    """Whether this is probably a photo of a digital camera, which film development
+    would turn into a negative. Slides look the same, so only the user knows."""
+    if asset.film:
+        return False
+    # Scanners write their name as well, but have no lens.
+    if asset.lens or (asset.camera and is_raw(asset)):
+        return True
+    return bool(found and found["kind"] == "slide")
+
+
+def _developed(
+    action: dict[str, Any], adjustments: Adjustments, found: dict[str, Any] | None
+) -> Adjustments | None:
+    film, profile = adjustments.get("film"), action["profile"]
+    if _fits(action, adjustments):
+        if profile:
+            adjustments["film"] = film_profiles.with_profile(film or {}, profile)
+        return adjustments
+    if found is None:
+        return None
+    adjustments["film"] = film_profiles.started(found, film, profile)
+    # A crop that somebody chose is not replaced.
+    if found.get("crop") and not adjustments.get("crop"):
+        adjustments["crop"] = found["crop"]
+    return adjustments
+
+
 def _basis(adjustments: Adjustments) -> Adjustments:
     return {k: v for k, v in adjustments.items() if k in BASIS}
 
@@ -404,6 +490,8 @@ def _edited(
         return _with_style(copy.deepcopy(action["style"]), adjustments)
     if kind == "look":
         return _with_look(copy.deepcopy(action["look"]), adjustments)
+    if kind == "film":
+        return _developed(action, adjustments, found)
     if found is None:
         return None
     if kind == "correct":
@@ -424,7 +512,7 @@ async def _measure(
     batch: Sequence[models.AgentOrderPhoto],
 ) -> dict[UUID, dict[str, Any]]:
     """What a photo needs, found without holding up anybody who saves something."""
-    if action["kind"] not in ("correct", "match"):
+    if action["kind"] not in ("correct", "match", "film"):
         return {}
     assets = {
         asset.id: asset
@@ -451,6 +539,11 @@ async def _measure(
         films = {photo: own["film"] for photo, own in known.items() if own.get("film")}
         wanted = [assets[photo] for photo in known]
         return await suggestions.suggest(wanted, PosixStorage.from_env(), films)
+    if action["kind"] == "film":
+        scans = [assets[id_] for id_, own in known.items() if not _fits(action, own)]
+        sure = action["is_film"]
+        trusted = {scan.id for scan in scans if sure or known[scan.id].get("film")}
+        return await _analysed(scans, action["kinds"], trusted)
     look, found = _unpack_look(action["look"]), {}
     for photo, own in known.items():
         basis = _basis(own)
@@ -460,6 +553,38 @@ async def _measure(
             look_match.match, source, look, action["tone"], action["color"], width
         )
         found[photo] = {"adjustments": result.adjustments, "basis": basis}
+    return found
+
+
+async def _analysed(
+    scans: list[models.Asset],
+    kinds: list[film_profiles.Kind],
+    trusted: Collection[UUID],
+) -> dict[UUID, dict[str, Any]]:
+    """`trusted` are film for sure. The others get `no_scan` if they look otherwise."""
+    storage = PosixStorage.from_env()
+    no_scan = {
+        scan.id: {"no_scan": True}
+        for scan in scans
+        if scan.id not in trusted and _no_scan(scan)
+    }
+    scans = [scan for scan in scans if scan.id not in no_scan]
+    # Only without a kind does the analysis tell whether there is the base of a film.
+    found = await suggestions.analyse_film(scans, storage)
+    for scan in scans:
+        if scan.id not in trusted and _no_scan(scan, found.get(scan.id)):
+            no_scan[scan.id] = {"no_scan": True}
+    found |= no_scan
+    others = [
+        scan
+        for scan in scans
+        if kinds
+        and scan.id in found
+        and scan.id not in no_scan
+        and found[scan.id]["kind"] not in kinds
+    ]
+    if others:
+        found |= await suggestions.analyse_film(others, storage, kinds[0])
     return found
 
 
@@ -735,14 +860,15 @@ async def _work_on_batch(
         for row in batch:
             link, state = links.get((row.asset_id, row.project_id), (None, None))
             result = State.REFUSED
-            if link is not None:
+            measured = found.get(row.asset_id)
+            if link is not None and measured and measured.get("no_scan"):
+                result = State.NO_SCAN
+            elif link is not None:
                 if state is None:
                     state = new_state(link)
                     db.add(state)
                 try:
-                    wanted = _edited(
-                        order.action, _quick_fix(state), found.get(row.asset_id)
-                    )
+                    wanted = _edited(order.action, _quick_fix(state), measured)
                     if wanted is not None:
                         result = _save(storage, row, state, wanted)
                 except _Later:

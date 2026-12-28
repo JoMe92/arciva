@@ -69,6 +69,7 @@ export function NewLayer({
         <OverlayDialog
           title={t('What do you want to edit?')}
           anchorRect={button}
+          steady
           onClose={() => setButton(null)}
         >
           <Tabs

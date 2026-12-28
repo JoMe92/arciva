@@ -36,7 +36,7 @@ export default function HomeStorage() {
       side={
         data ? (
           <button type="button" className="btn btn--secondary" onClick={() => setConnecting({})}>
-            {agents.length ? t('Connect another') : t('Connect a storage')}
+            {agents.length ? t('Connect another…') : t('Connect a storage…')}
           </button>
         ) : null
       }

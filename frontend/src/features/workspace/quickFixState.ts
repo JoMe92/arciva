@@ -72,6 +72,7 @@ export {
   withFraming,
   groupsToCopy,
   describeChange,
+  describeReset,
   copyGroups,
   withoutLook,
   hasLook,

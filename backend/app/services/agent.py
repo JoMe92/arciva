@@ -82,6 +82,9 @@ answer. Adjust again only if it misses the request.
 with grid first and read the places from its lines. Then check the red mask: if it misses \
 something or covers too much, correct the area, and look at difficult edges with \
 show_mask. Never tell the user that a part was changed if its mask is wrong.
+- Templates for layers, such as Dodge & Burn, softer skin or clearer eyes: layer_template. \
+The ones to paint are only prepared. Then say that nothing has changed there yet and what \
+the user has to paint; do not paint it for them with adjust_part.
 - A series that belongs together: after developing, compare_photos measures the results. \
 Even out what stands out without a reason in the scene, and name the numbers if asked.
 - "Make this better": look, decide what this photo is about, and begin with what "improve" \
@@ -503,7 +506,8 @@ class Turn:
 
     def stop(self, problem: str | None = None) -> None:
         """`problem` is why, if it was not the user."""
-        if self.task and not self.task.done():
+        # An answer that is over only has to be saved, which must not be cut off.
+        if self.task and not self.task.done() and self.answer.state == "working":
             self.answer.problem = problem or self.answer.problem
             # Before the program has ended, or the tools would begin another batch.
             self._stopped = True
@@ -539,7 +543,9 @@ class Turn:
         """The answer whenever it has changed, and None as a sign of life."""
         seen = -1
         while True:
-            if seen != self._version:
+            # Until it is saved, the user can neither go on with it nor ask anything else.
+            saving = self.answer.state != "working" and self.id in _running
+            if seen != self._version and not saving:
                 seen = self._version
                 yield self.answer
                 if self.answer.state != "working":
@@ -768,7 +774,8 @@ def _close(shown: Shown, orders: Iterable[Order] = ()) -> None:
     numbers: Counter[str] = Counter()
     for order in orders:
         numbers.update(order.numbers)
-    if ended or shown.left or numbers[State.REFUSED] or (numbers and not shown.changed):
+    stayed = numbers[State.REFUSED] or numbers[State.NO_SCAN]
+    if ended or shown.left or stayed or (numbers and not shown.changed):
         shown.outcome = _outcome(shown, numbers, ended)
     else:
         # The steps say it already.
@@ -803,6 +810,12 @@ def _outcome(shown: Shown, numbers: Counter[str], ended: bool) -> list[str]:
             "1 photo could not be changed."
             if refused == 1
             else f"{refused:,} photos could not be changed."
+        )
+    if digital := numbers[State.NO_SCAN]:
+        said.append(
+            "1 photo does not look like a scan of film."
+            if digital == 1
+            else f"{digital:,} photos do not look like scans of film."
         )
     if ended and shown.undo == "possible" and not shown.changed:
         said.append("The steps above say what else was done.")

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { pauseFor } from '../passing'
 import { photoPixels } from '../layers/photoPixels'
 import { clippedParts, highestTone, tonePath, type PhotoTones } from '../photoTones'
 import { tonesOf, useShownTones } from '../shownPixels'
@@ -14,21 +15,27 @@ const EDGE = 1200
 export function useShownPixels(
   rendered: ImageData | null,
   previewUrl: string | null,
-  enabled: boolean
+  enabled: boolean,
+  photoId?: string
 ): ImageData | null {
   const [loaded, setLoaded] = useState<{ url: string; image: ImageData } | null>(null)
   const wanted = enabled && !rendered ? previewUrl : null
   useEffect(() => {
     if (!wanted) return
     let current = true
-    photoPixels(wanted, EDGE).then(
-      (image) => current && setLoaded({ url: wanted, image }),
-      (error) => console.error('The pixels of the photo could not be read', error)
-    )
+    const read = () =>
+      void photoPixels(wanted, EDGE).then(
+        (image) => current && setLoaded({ url: wanted, image }),
+        (error) => console.error('The pixels of the photo could not be read', error)
+      )
+    const pause = photoId ? pauseFor(photoId) : 0
+    const timer = pause ? setTimeout(read, pause) : undefined
+    if (!pause) read()
     return () => {
       current = false
+      clearTimeout(timer)
     }
-  }, [wanted])
+  }, [photoId, wanted])
   if (!enabled) return null
   return rendered ?? (loaded?.url === wanted ? loaded.image : null)
 }

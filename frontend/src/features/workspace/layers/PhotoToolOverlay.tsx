@@ -31,7 +31,7 @@ import { WorkOnPhoto } from './WorkOnPhoto'
 import { t } from '../../../shared/i18n'
 
 /** Large enough for a finger. The visible marks are smaller. */
-const TOUCH = 44
+export const TOUCH = 44
 /** How long the brush is shown after it has changed. */
 const PREVIEW_MS = 900
 const HALO = 'drop-shadow(0 0 1.5px rgba(0,0,0,0.9))'
@@ -222,7 +222,7 @@ function TapArea({
         event.preventDefault()
         event.stopPropagation()
         if (!step) return tap(at)
-        const far = event.shiftKey ? 5 : 1
+        const far = event.shiftKey ? 0.05 : 0.01
         const inside = (value: number) => Math.max(0, Math.min(value, 1))
         setMoved([inside(at[0] + far * step[0]), inside(at[1] + far * step[1])])
       }}
@@ -239,22 +239,22 @@ function TapArea({
   )
 }
 
-/** How far an arrow key moves something on the photo. */
+/** Where an arrow key moves something on the photo. */
 const STEPS: Record<string, Position> = {
-  ArrowLeft: [-0.01, 0],
-  ArrowRight: [0.01, 0],
-  ArrowUp: [0, -0.01],
-  ArrowDown: [0, 0.01],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
 }
 
-type FrameProps = { map: PhotoMap; width: number; height: number }
+export type FrameProps = { map: PhotoMap; width: number; height: number }
 
-const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
+export const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
   const [x, y] = map.toFrame(u, v)
   return [x * width, y * height]
 }
 
-function Lines({
+export function Lines({
   width,
   height,
   children,
@@ -308,7 +308,7 @@ function Points({
 }
 
 /** A round mark that can be dragged, also with the arrow keys. */
-function Handle({
+export function Handle({
   at,
   frame,
   label,
@@ -318,7 +318,9 @@ function Handle({
   size = small ? 28 : TOUCH,
   bare = false,
   first,
+  step = 0.01,
   onPress,
+  onRemove,
 }: {
   at: Position
   frame: FrameProps
@@ -333,6 +335,10 @@ function Handle({
   bare?: boolean
   /** The tool that begins with this handle. */
   first?: MaskType
+  /** How far an arrow key moves it, as a part of the photo. With Shift, five times as far. */
+  step?: number
+  /** With the key Delete. */
+  onRemove?: () => void
   /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
@@ -360,13 +366,19 @@ function Handle({
         onPress?.()
       }}
       onKeyDown={(event) => {
-        const step = STEPS[event.key]
-        if (!step) return
+        if (onRemove && (event.key === 'Delete' || event.key === 'Backspace')) {
+          event.preventDefault()
+          event.stopPropagation()
+          return onRemove()
+        }
+        const move = STEPS[event.key]
+        if (!move) return
+        const far = (event.shiftKey ? 5 : 1) * step
         // The arrow keys of the page show other photos.
         event.preventDefault()
         event.stopPropagation()
         const [x, y] = frame.map.toFrame(...at)
-        onMove?.(frame.map.toPhoto(x + step[0], y + step[1]), true)
+        onMove?.(frame.map.toPhoto(x + far * move[0], y + far * move[1]), true)
       }}
       onPointerDown={(event) => {
         if (event.button !== 0 || dragRef.current || !onMove) return
@@ -378,7 +390,7 @@ function Handle({
           dy: event.clientY - box.top - top,
           moved: false,
         }
-        event.currentTarget.setPointerCapture(event.pointerId)
+        event.currentTarget.setPointerCapture?.(event.pointerId)
       }}
       onPointerMove={(event) => {
         if (dragRef.current?.id !== event.pointerId || !onMove) return

@@ -17,13 +17,14 @@ import {
   renderedPayload,
   withoutLook,
 } from '../quickFixState'
-import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
+import { useQuickFixRenderer, type RenderedPreview } from '../worker/useQuickFixRenderer'
 import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import { profilePreviewUrl } from '../../../shared/api/profiles'
-import { finishedSize, type CropDraft } from '../cropUtils'
+import { finishedSize, FULL_FRAME, visibleRect, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
+import { tellPhotoZoom } from '../photoZoom'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BlurredPhoto from '../../../components/BlurredPhoto'
 import BrokenPhoto from '../../../components/BrokenPhoto'
@@ -36,10 +37,15 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { LargePhoto } from './LargePhoto'
+import { loadAhead } from '../passing'
 import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPanel'
 import { SplitView } from './SplitView'
 import type { PhotoAids } from '../usePhotoAids'
 import { createPhotoMap } from '../layers/photoMap'
+import { cropFromPayload, geometryFromPayload } from '../edits/crop'
+import { LinesOnPhoto, PhotoGrid } from '../perspective/LinesOnPhoto'
+import type { LineTool } from '../perspective/useLineTool'
 import { FaintSpotsView } from '../layers/FaintSpotsView'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -314,8 +320,11 @@ function BrokenBadge({ photo }: { photo: Photo }) {
   )
 }
 
-/** The small picture of a photo, or the placeholder if there is none or it is gone. */
-function Thumb({
+/**
+ * The small picture of a photo, or the placeholder if there is none or it is gone. With `memo`,
+ * like all parts of a tile: a list draws again with every key, and has up to 60 of them.
+ */
+const Thumb = memo(function Thumb({
   photo,
   src: file,
   srcSet,
@@ -360,7 +369,7 @@ function Thumb({
       }}
     />
   )
-}
+})
 
 /** How many photos are in the stack. Opens and closes it. */
 function StackButton({
@@ -466,7 +475,7 @@ function StripImage({ photo, state }: { photo: Photo; state?: QuickFixState | nu
 }
 
 /** A photo in the grid with its edits. The file without them stays until they are drawn. */
-function GridImage({
+const GridImage = memo(function GridImage({
   photo,
   state,
   sizes,
@@ -507,7 +516,7 @@ function GridImage({
       ) : null}
     </>
   )
-}
+})
 
 const NO_ADJUSTMENTS = {}
 
@@ -555,6 +564,19 @@ function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace
 }
 
 /** Paints renderer output directly, without encoding it to an image file first. */
+const { crop: NO_CROP, geometry: NO_GEOMETRY } = createDefaultQuickFixState()
+
+/** Everything that is left after turning the photo. */
+const wholePhoto = (rotation: number) =>
+  rotation ? { ...NO_CROP, rotation, rect: FULL_FRAME } : NO_CROP
+
+/** Whether nothing of the photo was cut off. */
+function showsWhole({ crop }: RenderedPreview['adjustments']): boolean {
+  if (!crop) return true
+  const rect = crop.rect
+  return Boolean(rect && rect.width === 1 && rect.height === 1)
+}
+
 function RenderedImage({
   image,
   alt,
@@ -804,6 +826,7 @@ const FilmStrip = memo(function FilmStrip({
           <button
             type="button"
             aria-label={t('Previous photo')}
+            title={t('Previous photo')}
             onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
             disabled={!canPrev}
             className="icon-button pointer-events-auto shadow-lg"
@@ -813,6 +836,7 @@ const FilmStrip = memo(function FilmStrip({
           <button
             type="button"
             aria-label={t('Next photo')}
+            title={t('Next photo')}
             onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
             disabled={!canNext}
             className="icon-button pointer-events-auto shadow-lg"
@@ -886,6 +910,8 @@ export function DetailView({
   cropDraft,
   onCropDraftChange,
   local,
+  lines,
+  gridShown = false,
   photoRatio,
   quickFixState,
   savedStateOf,
@@ -919,6 +945,10 @@ export function DetailView({
   onCropDraftChange?: (draft: CropDraft) => void
   /** The mask or repair that is being worked on. */
   local?: LocalEdits | null
+  /** Lines that straighten the photo. It is shown whole while they are changed. */
+  lines?: LineTool | null
+  /** Straight lines over the photo, to compare edges with. */
+  gridShown?: boolean
   /** Width by height of the photo without its crop. */
   photoRatio?: number | null
   quickFixState?: QuickFixState | null
@@ -1004,7 +1034,7 @@ export function DetailView({
       setIndex(Math.min(itemsLengthRef.current - 1, Math.max(0, indexRef.current + delta))),
   })
   /** A finger works on the photo instead of moving it. */
-  const working = Boolean(local?.tool) && !cropModeActive
+  const working = Boolean(local?.tool || lines?.active) && !cropModeActive
   const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive && !working
 
   useEffect(() => {
@@ -1292,12 +1322,18 @@ export function DetailView({
 
   // Use the renderer hook
   // Convert state to payload format expected by the worker
+  const linesActive = Boolean(lines?.active) && !cropModeActive
+  // With a perspective, turning can bring parts into the frame that were outside of it. Without
+  // one there are none, and the browser turns the photo faster.
+  const turnedBy = cropDraft?.geometry ? 0 - cropDraft.angle : 0
   const quickFixPayload = useMemo(() => {
     if (!quickFixState) return null
     // While cropping, the frame shows on the whole photo.
-    const crop = cropModeActive ? createDefaultQuickFixState().crop : quickFixState.crop
-    return renderedPayload({ ...quickFixState, crop })
-  }, [cropModeActive, quickFixState])
+    const { crop } = quickFixState
+    if (cropModeActive) return renderedPayload({ ...quickFixState, crop: wholePhoto(turnedBy) })
+    if (linesActive) return renderedPayload({ ...quickFixState, crop: wholePhoto(crop.rotation) })
+    return renderedPayload(quickFixState)
+  }, [cropModeActive, linesActive, quickFixState, turnedBy])
 
   const crop = quickFixState?.crop
   const geometry = quickFixState?.geometry
@@ -1319,7 +1355,22 @@ export function DetailView({
     adjusting,
     editing
   )
-  const rendered = cropModeActive && newest?.cropped ? null : newest
+  const rendered = cropModeActive && newest && !showsWhole(newest.adjustments) ? null : newest
+  /** The angle that the browser still has to turn the photo by. */
+  const angleLeft = cropDraft ? cropDraft.angle + (rendered?.adjustments.crop?.rotation ?? 0) : 0
+  /** Leads to the photo as it is on the screen now, which is behind the newest edits. */
+  const lineMap = useMemo(() => {
+    if (!linesActive || !photoRatio) return null
+    if (!rendered) return quickFixPayload ? null : createPhotoMap(NO_CROP, NO_GEOMETRY, photoRatio)
+    if (!showsWhole(rendered.adjustments)) return null
+    const shown = geometryFromPayload(rendered.adjustments)
+    // Lines belong to the photo after the correction of its lens.
+    return createPhotoMap(
+      cropFromPayload(rendered.adjustments.crop),
+      { ...shown, distortionK1: 0, distortionK2: 0 },
+      photoRatio
+    )
+  }, [linesActive, photoRatio, quickFixPayload, rendered])
 
   // Sliders make a new state all the time, but rarely change what the original needs.
   const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
@@ -1341,13 +1392,31 @@ export function DetailView({
     quickFixPayload ? null : developedSrc,
     inPanel ||
       (aidsShown && Boolean(aids?.histogram || aids?.clipping)) ||
-      Boolean(local?.showFaint)
+      Boolean(local?.showFaint) ||
+      linesActive,
+    cur?.id
   )
   useEffect(() => {
     // Also while cropping: the histogram in the panel stays, so that nothing below it moves.
     tellShownPixels(cur && inPanel ? { image: shownPixels } : null)
   }, [cur, inPanel, shownPixels])
   useEffect(() => () => tellShownPixels(null), [])
+
+  const [loadsSharp, setLoadsSharp] = useState(false)
+  const canZoom = Boolean(cur && onZoomChange && realZoom) && !cropModeActive
+  const showsPixels = realZoom !== null && zoomValue > realZoom * 0.98
+  useEffect(() => {
+    tellPhotoZoom(
+      canZoom && realZoom
+        ? {
+            showsPixels,
+            loading: loadsSharp,
+            show: (pixels) => zoomTo(pixels ? realZoom : minZoom),
+          }
+        : null
+    )
+  }, [canZoom, loadsSharp, minZoom, realZoom, showsPixels, zoomTo])
+  useEffect(() => () => tellPhotoZoom(null), [])
 
   const unreadable = useUnreadable(cur?.thumbSrc)
   const detailImage = useMemo(() => {
@@ -1362,9 +1431,10 @@ export function DetailView({
     const thumb = waiting ? finishedThumb(cur.thumbSrc ?? undefined, quickFixState!) : null
     if (displaySrc) {
       return (
-        <img
+        <LargePhoto
           // A new element per photo, so the old one never lingers while loading.
           key={cur.id}
+          photoId={cur.id}
           src={displaySrc}
           alt={cur.name}
           draggable={false}
@@ -1409,9 +1479,8 @@ export function DetailView({
   const previousSrc = items[index - 1]?.previewSrc
   useEffect(() => {
     if (!currentLoaded) return
-    for (const src of [nextSrc, previousSrc]) {
-      if (src) new Image().src = src
-    }
+    const ends = [nextSrc, previousSrc].flatMap((src) => (src ? [loadAhead(src)] : []))
+    return () => ends.forEach((end) => end())
   }, [currentLoaded, nextSrc, previousSrc])
 
   useEffect(() => {
@@ -1463,6 +1532,7 @@ export function DetailView({
       !holdsBack &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
+    onLoading: setLoadsSharp,
   })
 
   const gridTemplateRows = showFilmstrip ? 'minmax(0,1fr) auto' : 'minmax(0,1fr)'
@@ -1556,9 +1626,7 @@ export function DetailView({
                         <div className="pointer-events-none absolute inset-0 overflow-hidden">
                           <div
                             className="h-full w-full"
-                            style={
-                              cropDraft ? { transform: `rotate(${cropDraft.angle}deg)` } : undefined
-                            }
+                            style={cropDraft ? { transform: `rotate(${angleLeft}deg)` } : undefined}
                           >
                             {detailImage}
                           </div>
@@ -1625,7 +1693,26 @@ export function DetailView({
                         )}
                       </SplitView>
                     ) : null}
+                    {gridShown && !cropModeActive && scaledWidth ? (
+                      <div className="pointer-events-none absolute" style={photoBox}>
+                        <PhotoGrid width={scaledWidth} height={scaledHeight} />
+                      </div>
+                    ) : null}
+                    {lines && lineMap && photoRatio && scaledWidth ? (
+                      <div className="absolute" style={photoBox}>
+                        <LinesOnPhoto
+                          key={cur.id}
+                          tool={lines}
+                          map={lineMap}
+                          width={scaledWidth}
+                          height={scaledHeight}
+                          crop={visibleRect(crop ?? NO_CROP, photoRatio)}
+                          image={shownPixels}
+                        />
+                      </div>
+                    ) : null}
                     {local &&
+                    !linesActive &&
                     photoMap &&
                     quickFixState &&
                     scaledWidth &&
@@ -1673,7 +1760,8 @@ export function DetailView({
                 withButton={!(compact && editing)}
               />
             ) : null}
-            {compact || cropModeActive || !onZoomChange ? null : (
+            {/* It would lie on the ends of lines. The wheel and the keys still zoom. */}
+            {compact || cropModeActive || linesActive || !onZoomChange ? null : (
               <ZoomControls
                 zoom={zoomValue}
                 minZoom={minZoom}
@@ -1723,7 +1811,13 @@ export function DetailView({
   )
 }
 
-export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
+export const ThumbContent = memo(function ThumbContent({
+  p,
+  place,
+}: {
+  p: Photo
+  place?: PhotoPlace
+}) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
@@ -1752,10 +1846,10 @@ export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
       ) : null}
     </div>
   )
-}
+})
 
 /** Name and rating of a photo. The bar below the grid changes them. */
-export function ThumbCaption({ p }: { p: Photo }) {
+export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
   const statusBadge: BadgeConfig | null = (() => {
     const problem = problemOf(p)
     if (p.status === 'READY' && problem)
@@ -1835,4 +1929,4 @@ export function ThumbCaption({ p }: { p: Photo }) {
       </span>
     </div>
   )
-}
+})

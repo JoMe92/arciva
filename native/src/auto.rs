@@ -20,6 +20,9 @@ pub struct Suggestion {
     pub color: Option<Color>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crop: Option<Crop>,
+    /// The upright lines run together, as the camera looked up or down. No angle helps there.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub converging: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -63,10 +66,12 @@ pub fn suggest(bytes: &[u8], film: Option<&Film>) -> Result<Suggestion, String> 
     } else {
         photo::resize(&image, width, height)?
     };
+    let Straight { angle, converging } = straight(&image);
     Ok(Suggestion {
         exposure: exposure(&image),
         color: color(&image),
-        crop: angle(&image).map(|rotation| crop(rotation, width as f64, height as f64)),
+        crop: angle.map(|rotation| crop(rotation, width as f64, height as f64)),
+        converging,
     })
 }
 
@@ -204,6 +209,13 @@ struct Lines {
     share: f64,
 }
 
+/// What it takes to make the lines of a photo straight.
+#[derive(Default)]
+struct Straight {
+    angle: Option<f64>,
+    converging: bool,
+}
+
 /// By how many degrees the renderer has to turn the photo so that its lines are level or upright.
 ///
 /// Upright lines decide. If the camera looks up, they run together, but the one in the middle
@@ -212,11 +224,11 @@ struct Lines {
 /// a single one goes across the photo, with something brighter on its one side than on the other.
 /// Whatever is not certain is left out, since a photo that was turned the wrong way is worse
 /// than one that nobody turned.
-fn angle(image: &RgbImage) -> Option<f64> {
+fn straight(image: &RgbImage) -> Straight {
     let gray = small(image);
     let (width, height) = gray.dimensions();
     if width.min(height) < 100 {
-        return None;
+        return Straight::default();
     }
     let [level, upright] = edges(&gray);
     let weight = |edges: &[Edge]| edges.iter().map(|edge| edge.weight as f64).sum::<f64>();
@@ -225,12 +237,10 @@ fn angle(image: &RgbImage) -> Option<f64> {
 
     let standing =
         lines(&upright, across, down, CONVERGENCE_STEPS).filter(|_| weight(&upright) > 0.1 * all);
-    let certain = |found: &Lines| {
-        found.lead > 1.2
-            && found.clarity > 1.8
-            && found.share > 0.25
-            && found.convergence.abs() < 0.4
-    };
+    let certain = |found: &Lines| found.lead > 1.2 && found.clarity > 1.8 && found.share > 0.25;
+    let converging = standing
+        .as_ref()
+        .is_some_and(|found| certain(found) && found.convergence.abs() > 0.05);
     let parallel = || {
         // Without anything upright, they are the waves of calm water, which run as they like.
         if weight(&level) < 0.1 * all || weight(&upright) < 0.02 * all {
@@ -256,9 +266,14 @@ fn angle(image: &RgbImage) -> Option<f64> {
             && found.angle.abs() < 7.0;
         certain.then_some(found.angle)
     };
-    let angle = standing.filter(certain).map(|found| found.angle);
-    let angle = rounded(angle.or_else(parallel).or_else(skyline)?, 1);
-    (0.3..=MAX_ANGLE).contains(&angle.abs()).then_some(angle)
+    let angle = standing
+        .filter(|found| certain(found) && found.convergence.abs() < 0.4)
+        .map(|found| found.angle)
+        .or_else(parallel)
+        .or_else(skyline)
+        .map(|angle| rounded(angle, 1))
+        .filter(|angle| (0.3..=MAX_ANGLE).contains(&angle.abs()));
+    Straight { angle, converging }
 }
 
 /// A place where the brightness changes, seen along its line.
@@ -582,6 +597,10 @@ mod tests {
     use super::*;
     use image::Rgb;
 
+    fn angle(image: &RgbImage) -> Option<f64> {
+        straight(image).angle
+    }
+
     fn suggestion(image: RgbImage) -> Suggestion {
         let mut png = std::io::Cursor::new(Vec::new());
         image.write_to(&mut png, image::ImageFormat::Png).unwrap();
@@ -699,6 +718,10 @@ mod tests {
     #[test]
     fn upright_lines_that_run_together_do_not_tilt_the_photo() {
         assert_eq!(angle(&facade(0.0, 0.0, 0.2)), None);
+        assert!(straight(&facade(0.0, 0.0, 0.2)).converging);
+        assert!(straight(&facade(-3.0, 0.0, -0.2)).converging);
+        assert!(!straight(&facade(0.0, 6.0, 0.0)).converging);
+        assert!(!straight(&bricks(2.0)).converging);
         for degrees in [-4.0, 4.0] {
             let found = angle(&facade(degrees, 0.0, 0.2)).unwrap();
             assert!((found + degrees).abs() < 0.4, "{degrees}: {found}");

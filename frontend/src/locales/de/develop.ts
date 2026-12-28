@@ -158,7 +158,6 @@ const texts: Texts = {
   'Could not be changed. {message}': 'Das konnte nicht geändert werden. {message}',
   '{value} removed from “{projectName}”. Still in the library.':
     '{value} aus „{projectName}“ entfernt. Weiterhin in der Mediathek.',
-  'Reset a tool': 'Werkzeug zurücksetzen',
   '{width} pixels': '{width} Pixel',
   'Not all photos are loaded yet. Please try again when the list is complete.':
     'Es sind noch nicht alle Fotos geladen. Bitte versuche es erneut, wenn die Liste vollständig ist.',
@@ -295,7 +294,7 @@ const texts: Texts = {
   'Choose a place in the photo that should be black.':
     'Wähle eine Stelle im Foto, die schwarz sein soll.',
   Positive: 'Positiv',
-  'Film data of {selectionCount} photos': 'Filmdaten von {selectionCount} Fotos',
+  'Film data of {selectionCount} photos…': 'Filmdaten von {selectionCount} Fotos…',
   'Develop film': 'Film entwickeln',
   'Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The scan itself does not change.':
     'Arciva findet das Bild im Scan, schneidet es zu und macht aus einem Negativ ein Foto. Der Scan selbst bleibt unverändert.',
@@ -449,6 +448,7 @@ const texts: Texts = {
   '{description} did not work. Please try again.':
     '„{description}“ hat nicht geklappt. Bitte versuche es erneut.',
   'Change mask': 'Maske ändern',
+  'Change mask of “{name}”': 'Maske von „{name}“ ändern',
   'Move layer': 'Ebene verschieben',
   'Copy mask': 'Maske kopieren',
   'Layer “{name}” deleted.': 'Ebene „{name}“ gelöscht.',
@@ -541,6 +541,9 @@ const texts: Texts = {
     'Die RAW-Datei konnte nicht vollständig gelesen werden, deshalb fehlt vielleicht die Vorschau.',
   // features/workspace/photoFinder.ts
   'Newest first': 'Neueste zuerst',
+  Newest: 'Neueste',
+  Oldest: 'Älteste',
+  Added: 'Zuletzt',
   'Oldest first': 'Älteste zuerst',
   'Last added first': 'Zuletzt hinzugefügt',
   // features/workspace/printLayout.ts

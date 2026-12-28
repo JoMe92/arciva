@@ -19,7 +19,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Reset everything:** **Reset all** above the tools, on a phone at the end, removes all edits of the photo with its crop. The development of a scan stays. A message offers **Undo**.
 - **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
-- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
+- **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. If you copied nothing but a crop or a geometry, **Paste edits** asks this too. All other edits of the photos stay as they are.
 
 Scans of negatives and slides have one more tool, **Film development**, in the part **Develop**. It is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
 
@@ -33,7 +33,7 @@ Scans of negatives and slides have one more tool, **Film development**, in the p
 | --- | --- |
 | **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and midtones. **Exposure** changes all tones, as more light would. **Midtones** makes a photo brighter or darker and leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
-| **Crop & Align** | Aspect ratio, frame and angle. The first change, or **Crop photo**, shows the frame on the photo. Drag it, then confirm with `Enter` or **Done**, or cancel with `Esc`. Going on to another part confirms as well. **Auto** straightens the photo by its clear lines, or says that it found none. In a developed scan, it finds the picture and straightens it. Both replace a crop of your own, and **Undo** in the message brings it back. |
+| **Crop & Align** | Aspect ratio, frame and angle. The first change, or **Crop photo**, shows the frame on the photo. Drag it, then confirm with `Enter` or **Done**, or cancel with `Esc`. Going on to another part confirms as well. **Auto** straightens the photo by its clear lines or its horizon, or says that it found none. If the walls of a building run together, it sends you to **Geometry**. In a developed scan, it finds the picture and straightens it. Both replace a crop of your own, and **Undo** in the message brings it back. |
 | **Looks** | Finished styles for color, black and white and film, plus your own. You see each on your photo, and choose how strong it is. See [Looks](#looks). |
 | **Camera profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Calibration** | Only for RAW photos: exact colours with a color chart. See [Calibrate a camera](color-profiles.md#calibrate-a-camera). |
@@ -46,9 +46,9 @@ Scans of negatives and slides have one more tool, **Film development**, in the p
 | **Color Grading** | A colour for the dark, the middle and the bright tones, and for all, each on a colour wheel. See [Color grading](#color-grading). |
 | **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
-| **Grain** | Film grain: amount, and fine, medium or coarse. |
+| **Grain** | The grain of a film. See [Film grain](#film-grain). |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
-| **Geometry** | Correct leaning lines and the distortion of a lens. |
+| **Geometry** | Make leaning buildings upright, with lines or by hand, and correct the distortion of a lens. See [Straighten buildings](#straighten-buildings). |
 
 The tools are in seven parts, in the order in which most photos are edited:
 
@@ -76,6 +76,24 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 ![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
 
+### Straighten buildings
+
+If you photograph a house from below, its walls lean towards each other. **Geometry** in the part **Crop** makes them upright:
+
+1. Choose **Vertical** for walls, **Horizontal** for edges that should be level, or **Both**.
+2. Draw a line on the photo along an edge, and a second one along another edge. From two lines on, the photo follows. You can use up to four.
+3. Drag the ends of a line to place it more exactly. A magnifier shows the place under your finger. The × in the middle of a line removes it.
+4. Press **Done** below the tools. **Change lines** brings them back at any time.
+
+- **Find lines** looks for clear edges by itself. If it finds none, it says so.
+- **Strength:** at 100 %, the lines are exactly straight. A little less often looks more natural.
+- **Proportions** help if a building looks squashed or stretched afterwards.
+- Lines replace the angle of the crop and the sliders **By hand**: these go to 0 when the lines take effect. Change them again afterwards if you want a little more.
+- The crop becomes smaller by itself, so that no empty corners stay, and grows again if you use less.
+- **By hand**, there are still the two sliders for vertical and horizontal, and below them the distortion of the lens.
+
+With the keyboard: **+ Upright line** and **+ Level line** add a line, `Tab` goes to its ends, the arrow keys move them, with `Shift` in larger steps, and `Delete` removes the line.
+
 ## Color grading
 
 **Color Grading** shows four colour wheels at once: **Dark**, **Midtones**, **Bright** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
@@ -99,6 +117,29 @@ A layer has the same choice, for example to leave only one thing in colour.
 - **Nothing to mix?** With a camera profile such as ACROS or Monochrome, a RAW photo has no colours any more. Choose **Use a color profile**, and the mix works. A black and white negative has no colours at all, but you can tone it. The tools for colours are gray then, except **Temperature** and **Tint**, which can still colour the grays.
 - **A look such as Mono** comes after all tools of the photo and takes its colours, whatever you choose here. Toning has no effect then. **Remove the look** brings the colours back.
 - **Older photos** can have changed colours and black and white at the same time. They look as before. **Set colors aside** makes the mix work alone.
+
+## Film grain
+
+**Detail → Grain** gives a photo the grain of a film. Choose a kind of film first: **Black & White**, **Color negative**, **Slide** or **Cinema**. Each film is shown on a small part of your own photo at 100 %, in the way it looks after a tap. **None** takes the grain away. If you choose the same film again, it comes back with your settings, as long as Arciva stays open.
+
+The films under **Black & White** also suit a color photo: only their grain is used, and the colors stay. In a black and white photo, the grain of every film is gray.
+
+| Setting | What it does |
+| --- | --- |
+| **Amount** | How strong the grain is. Each film starts with an amount that suits it. Once you have changed it, other films keep yours. |
+| **Size** | How large it is, compared with that of the film. |
+| **Roughness** | From even to uneven, with clumps. Under **More**, like all below. |
+| **Film format** | 35 mm, medium or large. On a larger film, the same grain is smaller in the photo. |
+| **Color share** | From gray grain to grain in many colours. |
+| **Shadows**, **Midtones**, **Highlights** | How much grain these tones get. |
+
+- **Judge grain at 100 %.** The whole photo on the screen is much smaller than it really is, and shows only a little of a fine grain. **Show at 100%** zooms there.
+- The grain belongs to the photo and not to its size: the preview, the zoomed photo and the export show the same grain. If you crop a photo, its grain becomes larger, as with film.
+- Each photo has a pattern of its own. It keeps it when you paste the edits of another photo.
+- If the grain comes from a look, the tool says so and shows its film and strength. What you choose or change there takes its place, and **Use the grain of the look** brings it back.
+- **Simple** is the grain from before, fine, medium or coarse. Its size counts in pixels, so it looks coarser in the preview than in a large export. Photos that have it do not change.
+
+The names say what kind of film is meant. They follow no product, because none was measured.
 
 ## Change a single colour
 
@@ -138,7 +179,7 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 
 | Template | What to do |
 | --- | --- |
-| **Dodge & Burn** | Paint softly to make light and shadow stronger. Every stroke adds a little. **Lighten** and **Darken**, or `O`, change what the brush does. **Shadows**, **Midtones** and **Highlights** limit it to these tones, also afterwards. |
+| **Dodge & Burn** | Known from the darkroom, in German also as “Abwedeln & Nachbelichten”. Paint softly to make light and shadow stronger. Every stroke adds a little. **Lighten** and **Darken**, or `O`, change what the brush does. **Shadows**, **Midtones** and **Highlights** limit it to these tones, also afterwards. |
 | **Darken the sky** | Drag from the top of the sky to where it ends. |
 | **Brighten a face** | Drag from the middle of the face outwards. |
 | **Softer skin** | Paint over the skin, and leave out eyes and lips. |

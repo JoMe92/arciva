@@ -36,7 +36,7 @@ const total = (places: { count: number }[]) => places.reduce((sum, { count }) =>
 const inNavigation = (path: string) =>
   path.includes('/pages/') && SOURCES[path].includes('<AppHeader') && !path.endsWith('/Share.tsx')
 
-const SHARED_BUTTON = /\b(btn|icon-button|chip|nav-link|color-swatch)\b/
+const SHARED_BUTTON = /\b(btn|icon-button|chip|nav-link|color-swatch|choice-tile)\b/
 const ownButtons = () =>
   Object.values(SOURCES)
     .flatMap((text) => text.match(/<button\b[^>]*?className=(?:"[^"]*"|\{`[^`]*`\})/g) ?? [])

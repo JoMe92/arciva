@@ -24,9 +24,11 @@ import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { Look } from '../lookSteps'
 import type { QuickFixAction } from '../autoActions'
 import type { CropInPanel } from './editContext'
+import type { LineTool } from '../perspective/useLineTool'
 import type { MirrorAxis } from '../cropUtils'
 import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import { useHeldHeight } from '../../../shared/hooks/useHeldHeight'
 import { t } from '../../../shared/i18n'
 
 const RIGHT_PANEL_ID = 'workspace-image-details-panel'
@@ -50,6 +52,8 @@ type QuickFixControlsProps = {
   /** Counts how often the user asked for it with its key. */
   filmAsked?: number
   crop?: CropInPanel
+  lines?: LineTool
+  photoRatio?: number
   onTurn?: (quarters: 1 | 3) => void
   onMirror: (axis: MirrorAxis) => void
   onAuto?: (action: QuickFixAction) => void
@@ -181,6 +185,11 @@ export function InspectorPanel({
   const [projectsOpen, setProjectsOpen] = useState(true)
   const [metadataOpen, setMetadataOpen] = useState(false)
   const pendingTargetRef = useRef<RightPanelTarget | null>(null)
+  // While the arrow keys go through the photos, the panel only changes when details are there.
+  const keyDataArea = useHeldHeight<HTMLDivElement>(metadataLoading)
+  const metadataArea = useHeldHeight<HTMLDivElement>(metadataLoading)
+  // The name of a camera or a lens takes one line for one photo and two for the next.
+  const rowsArea = useHeldHeight<HTMLDivElement>(metadataLoading, true)
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
@@ -286,6 +295,7 @@ export function InspectorPanel({
                 <button
                   type="button"
                   aria-label={t('Collapse photo panel')}
+                  title={t('Collapse photo panel')}
                   aria-controls={RIGHT_PANEL_CONTENT_ID}
                   onClick={onCollapse}
                   className="icon-button"
@@ -320,43 +330,48 @@ export function InspectorPanel({
                   open={keyDataOpen}
                   onToggle={() => setKeyDataOpen((open) => !open)}
                 >
-                  <div className="mb-3 space-y-2 empty:hidden">
+                  <div ref={keyDataArea} className="flow-root">
+                    {/* The rows that wait show it. A line of its own would move them. */}
                     {metadataLoading ? (
-                      <p role="status" className="text-xs text-[var(--text-muted,#6B645B)]">
+                      <p role="status" className="sr-only">
                         {t('Loading details…')}
                       </p>
                     ) : null}
-                    {metadataError ? (
-                      <p role="alert" className="message message--danger">
-                        {metadataError}
-                      </p>
-                    ) : null}
-                    {warnings}
-                  </div>
-                  {hasSelection && description ? (
-                    <Description key={description} text={description} />
-                  ) : null}
-                  {hasSelection ? (
-                    <>
-                      <KeyDataGrid rows={keyDataRows} />
-                      {onChangeFilmData ? (
-                        <button
-                          type="button"
-                          onClick={onChangeFilmData}
-                          className="btn btn--secondary btn--compact mt-3 w-full"
-                        >
-                          {selectionCount > 1
-                            ? t('Film data of {selectionCount} photos', { selectionCount })
-                            : t('Change film data')}
-                        </button>
+                    <div className="mb-3 space-y-2 empty:hidden">
+                      {metadataError ? (
+                        <p role="alert" className="message message--danger">
+                          {metadataError}
+                        </p>
                       ) : null}
-                      {about ? <div className="mt-3">{about}</div> : null}
-                    </>
-                  ) : (
-                    <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      {t('Select a photo from the gallery to inspect its details.')}
-                    </p>
-                  )}
+                      {warnings}
+                    </div>
+                    {hasSelection && description ? (
+                      <Description key={description} text={description} />
+                    ) : null}
+                    {hasSelection ? (
+                      <>
+                        <div ref={rowsArea}>
+                          <KeyDataGrid rows={keyDataRows} />
+                        </div>
+                        {onChangeFilmData ? (
+                          <button
+                            type="button"
+                            onClick={onChangeFilmData}
+                            className="btn btn--secondary btn--compact mt-3 w-full"
+                          >
+                            {selectionCount > 1
+                              ? t('Film data of {selectionCount} photos…', { selectionCount })
+                              : t('Change film data…')}
+                          </button>
+                        ) : null}
+                        {about ? <div className="mt-3">{about}</div> : null}
+                      </>
+                    ) : (
+                      <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                        {t('Select a photo from the gallery to inspect its details.')}
+                      </p>
+                    )}
+                  </div>
                 </PanelSection>
                 {otherProjects.length ? (
                   <PanelSection
@@ -378,19 +393,21 @@ export function InspectorPanel({
                   open={metadataOpen}
                   onToggle={() => setMetadataOpen((open) => !open)}
                 >
-                  {hasSelection ? (
-                    metadataRows.length ? (
-                      <KeyDataGrid rows={metadataRows} />
+                  <div ref={metadataArea} className="flow-root">
+                    {hasSelection ? (
+                      metadataRows.length ? (
+                        <KeyDataGrid rows={metadataRows} />
+                      ) : (
+                        <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                          {metadataLoading ? '…' : t('The file has no other metadata.')}
+                        </p>
+                      )
                     ) : (
                       <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                        {t('The file has no other metadata.')}
+                        {t('Select a photo to review metadata.')}
                       </p>
-                    )
-                  ) : (
-                    <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      {t('Select a photo to review metadata.')}
-                    </p>
-                  )}
+                    )}
+                  </div>
                 </PanelSection>
               </div>
             ) : quickFixControls?.photo?.type === 'VIDEO' ? (
@@ -412,6 +429,8 @@ export function InspectorPanel({
                 onUseAnalogTools={quickFixControls?.onUseAnalogTools}
                 filmAsked={quickFixControls?.filmAsked}
                 crop={quickFixControls?.crop}
+                lines={quickFixControls?.lines}
+                photoRatio={quickFixControls?.photoRatio}
                 onTurn={quickFixControls?.onTurn}
                 onMirror={quickFixControls?.onMirror}
                 onAuto={quickFixControls?.onAuto}

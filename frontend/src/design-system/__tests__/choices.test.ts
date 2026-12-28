@@ -93,7 +93,7 @@ describe('one of several', () => {
   })
 
   // The browser scrolls to what gets the focus. Without an anchor, a hidden input stands
-  // somewhere else, and a click moves the whole page (FORM-17).
+  // somewhere else, and a click moves the whole page (FORM-19).
   it('has its hidden inputs in an element that holds them', () => {
     let hidden = 0
     const wrong = Object.entries(SOURCES).flatMap(([path, text]) => {

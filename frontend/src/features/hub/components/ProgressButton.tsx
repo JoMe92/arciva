@@ -73,7 +73,7 @@ export default function ProgressButton({
       button={
         <>
           <Ring percent={percent} sign={sign} />
-          <span aria-hidden="true" className={text ? undefined : 'max-sm:hidden'}>
+          <span aria-hidden="true" className={`progress-text ${text ? '' : 'max-sm:hidden'}`}>
             {text}
             <span className="max-sm:hidden"> {unit}</span>
           </span>

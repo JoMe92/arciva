@@ -154,14 +154,14 @@ describe('TopBar layout', () => {
     )
     expect(names).toEqual([
       'Auto',
-      'Social media image',
+      'Social media image…',
       'Copy edits',
       'Paste edits to 3 photos',
       'Turn left',
       'Turn right',
       'Turn upright',
-      'Change capture date',
-      'Title and keywords',
+      'Change capture date…',
+      'Title and keywords…',
       'Add 3 photos to project…',
       'New project from 3 photos…',
       'Remove from project',
@@ -172,7 +172,7 @@ describe('TopBar layout', () => {
       'User guide',
       'Log out',
     ])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image…' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
@@ -208,8 +208,22 @@ describe('TopBar layout', () => {
     expect(screen.queryByRole('menuitem', { name: /Turn|Print/ })).toBeNull()
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Share and print' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Print 3 photos' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Print 3 photos…' }))
     expect(onPrint).toHaveBeenCalledOnce()
+  })
+
+  it('keeps its controls in place when several photos are selected (LAY-17)', () => {
+    const names = (selectedCount: number) => {
+      const view = render(
+        <ThemeProvider>
+          <TopBar {...baseProps} view="grid" selectedCount={selectedCount} />
+        </ThemeProvider>
+      )
+      const buttons = screen.getAllByRole('button').map((one) => one.textContent)
+      view.unmount()
+      return buttons.map((name) => name?.replace(/\d+$/, ''))
+    }
+    expect(names(2)).toEqual(names(1))
   })
 
   it('says how many photos it takes, also while only one of them is selected', () => {
@@ -221,7 +235,7 @@ describe('TopBar layout', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Share and print' }))
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Print 1 photo',
+      'Print 1 photo…',
       'Share gallery of 23 photos',
     ])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })

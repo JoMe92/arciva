@@ -27,12 +27,12 @@ Each part is a pull request of its own.
 - [x] E.2 Templates that come with Arciva, and own ones
 
 ## F. Perspective
-- [ ] F.1 Renderer: corners from lines, covered part
-- [ ] F.2 Lines on the photo, "Auto", crop without empty corners
+- [x] F.1 Renderer: corners from lines, covered part
+- [x] F.2 Lines on the photo, "Auto", crop without empty corners
 
 ## G. Grain
-- [ ] G.1 Renderer: profiles, size by the picture
-- [ ] G.2 Library of profiles
+- [x] G.1 Renderer: profiles, size by the picture
+- [x] G.2 Library of profiles
 
 ## Whole application
 - [ ] H.1 Rules in the design system

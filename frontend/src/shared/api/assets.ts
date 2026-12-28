@@ -106,6 +106,8 @@ export type AssetDetail = {
   kind?: string | null
   /** From the phone. The list of the project may know newer edits. */
   kept?: boolean
+  /** When the page asked, on the clock of `performance`. It may have saved edits since. */
+  askedAt?: number
   /** Only the phone has it, see `shared/library`. The server never says this. */
   on_phone?: boolean
 }
@@ -240,11 +242,12 @@ export async function linkAssetsToProject(
 
 export async function getAsset(
   assetId: string,
-  options: { projectId?: string } = {}
+  options: { projectId?: string; signal?: AbortSignal } = {}
 ): Promise<AssetDetail> {
   const query = options.projectId ? `?project_id=${encodeURIComponent(options.projectId)}` : ''
   const res = await send(withBase(`/v1/assets/${assetId}${query}`)!, {
     credentials: 'include',
+    signal: options.signal,
   })
   if (!res.ok) {
     throw await errorFrom(res)
@@ -326,9 +329,13 @@ export async function updateAssetInteractions(
   return (await res.json()) as AssetInteractionUpdateResponse
 }
 
-export async function listAssetProjects(assetId: string): Promise<AssetProjectUsage[]> {
+export async function listAssetProjects(
+  assetId: string,
+  signal?: AbortSignal
+): Promise<AssetProjectUsage[]> {
   const res = await send(withBase(`/v1/assets/${assetId}/projects`)!, {
     credentials: 'include',
+    signal,
   })
   if (!res.ok) {
     throw await errorFrom(res)
@@ -475,6 +482,8 @@ export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: Re
 export type SuggestedAdjustments = {
   exposure?: { exposure: number; contrast: number; highlights: number; shadows: number }
   color?: { temperature: number; tint: number }
+  /** Upright edges run together, as the camera looked up or down. Older servers do not say it. */
+  converging?: boolean
   /** Straightens the photo without empty corners. */
   crop?: {
     rotation: number

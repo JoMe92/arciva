@@ -262,6 +262,7 @@ export default function Similar() {
                               type="button"
                               aria-pressed={leaves}
                               aria-label={t('Select {name}', { name: asset.original_filename })}
+                              title={t('Select {name}', { name: asset.original_filename })}
                               onClick={() => toggle(asset.asset_id)}
                               className="absolute right-0 top-0 flex h-control w-control items-start justify-end p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                             >

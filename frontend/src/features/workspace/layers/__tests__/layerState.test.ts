@@ -105,6 +105,7 @@ describe('the list of layers', () => {
 
   it('gives each layer a name of its own', () => {
     expect(freeName('Brush', [])).toBe('Brush')
+    expect(freeName('Br\u00ADush', [layer('Brush')])).toBe('Brush 2')
     expect(freeName('Brush', [layer('Brush'), layer('Brush 2')])).toBe('Brush 3')
     expect(freeName('Brush 2', [layer('Brush'), layer('Brush 2')])).toBe('Brush 3')
   })

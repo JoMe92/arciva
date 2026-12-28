@@ -88,6 +88,7 @@ from .schemas_edits import (  # noqa: F401  for everybody who uses `schemas`
     PointColor,
     PointColors,
     Position,
+    PresetLayer,
     ProfileName,
     Quarters,
     QuickFixAdjustments,

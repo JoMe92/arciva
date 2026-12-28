@@ -484,7 +484,8 @@
   }
 
   .action-row > span:last-child {
-    overflow-wrap: break-word;
+    /* Also a long word leaves the menu beside it its room. */
+    overflow-wrap: anywhere;
   }
 
   .action-row:hover {
@@ -551,10 +552,13 @@
 
   /* The menu beside it, or the field for its name. */
   .action-list--tiles > li > :not(.action-row) {
+    flex-shrink: 0;
     align-self: center;
   }
 
   .action-list--tiles .action-row {
+    min-width: 0;
+    flex: 1;
     border-radius: inherit;
   }
 
@@ -680,7 +684,7 @@
     content: '';
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 40rem) {
     .device-map {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 1.5rem;
@@ -729,7 +733,7 @@
     max-width: 48rem;
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 64rem) {
     .page {
       padding: 1.5rem;
     }
@@ -821,6 +825,23 @@
   .wide-bar .icon-button {
     width: var(--spacing-control-compact);
     height: var(--spacing-control-compact);
+  }
+
+  /* With large letters, all buttons of a header on a phone still fit on 360 px. */
+  .phone-bar .icon-button {
+    width: min(2.75rem, max(44px, 14vw));
+    height: min(2.75rem, max(44px, 14vw));
+  }
+
+  /*
+   * `rem` is the size of the letters here: a phone with large ones. The title and the buttons
+   * need the room more than the logo and the number of an import, which its label still says.
+   */
+  @media (max-width: 17rem) {
+    .phone-bar .stone-trail-logo,
+    .phone-bar .progress-text {
+      display: none !important;
+    }
   }
 
   @media (pointer: coarse) {
@@ -1396,7 +1417,27 @@
       0 0 0 4px var(--primary);
   }
 
-  :is(.btn, .field, .chip, .switch, .color-swatch, .color-wheel):focus-visible {
+  /* A choice that shows what it does as a picture, with its name below. */
+  .choice-tile {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-tile);
+    background-color: var(--surface);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .choice-tile[aria-pressed='true'] {
+    border-color: var(--primary);
+    background-color: var(--surface-muted);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+
+  :is(.btn, .field, .chip, .switch, .color-swatch, .color-wheel, .choice-tile):focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
@@ -1406,7 +1447,7 @@
     outline-offset: -4px;
   }
 
-  :is(.btn, .field, .chip, .switch, .color-swatch):disabled {
+  :is(.btn, .field, .chip, .switch, .color-swatch, .choice-tile):disabled {
     cursor: not-allowed;
     opacity: 0.5;
   }

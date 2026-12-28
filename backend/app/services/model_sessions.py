@@ -88,6 +88,9 @@ def on_processor(
     # Without it, the memory is given back. Loading again takes less than a second.
     options.enable_cpu_mem_arena = keep_memory
     options.log_severity_level = 3
+    if threads:
+        # Threads that wait would keep almost all cores busy, although others need them.
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     return onnxruntime.InferenceSession(
         str(path), options, providers=["CPUExecutionProvider"]
     )

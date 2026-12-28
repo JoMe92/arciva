@@ -23,7 +23,7 @@ import DamagedPhotosNotice from '../features/hub/components/DamagedPhotosNotice'
 import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportNotice from '../features/hub/components/ImportNotice'
 import ImportStatus from '../features/hub/components/ImportStatus'
-import Splash from '../components/Splash'
+import Splash, { PageLoading } from '../components/Splash'
 import { pages, sharedToken } from './pages'
 import { createQueryClient } from './queryClient'
 
@@ -62,7 +62,7 @@ const AppRoutes: React.FC = () => (
       <NewVersion />
     </PageNotices>
     <PageBoundary>
-      <Suspense fallback={<div className="app-screen" />}>
+      <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<ProjectIndex key="projects" />} />
           <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />

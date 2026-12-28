@@ -164,7 +164,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
   return (
     <header className="group/header safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
       <div
-        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? '' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
+        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? 'phone-bar' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
       >
         {compact && here && pathname !== '/library' ? (
           <Link

@@ -18,6 +18,7 @@ import {
   isDrawnPart,
   isUnused,
   newId,
+  plainName,
   type LayerStart,
 } from './layerState'
 import type { Layer, LayerLook, LumaMask, MaskPart, MaskType } from './types'
@@ -321,11 +322,12 @@ export function templateToSave(
   brushOf: (preset: string | undefined) => BrushSettings | null
 ): NewLayerPreset {
   const all = layers.map((layer) => ({
-    name: layer.name || t('Layer'),
+    name: plainName(layer.name) || t('Layer'),
     ...settingsOf(layer, brushOf(layer.preset)),
   }))
-  if (all.length > 1) return { name, group: all }
-  return { ...all[0], name }
+  const plain = plainName(name)
+  if (all.length > 1) return { name: plain, group: all }
+  return { ...all[0], name: plain }
 }
 
 /** Templates of the user, as the server has saved them. */

@@ -23,7 +23,7 @@ const isBlack = (red: number, green: number, blue: number) =>
 
 export function countTones({ data, width, height }: ImageData): PhotoTones {
   const [red, green, blue] = [0, 1, 2].map(() => new Uint32Array(256))
-  const step = Math.max(1, Math.floor((width * height) / COUNTED)) * 4
+  const step = Math.max(1, Math.ceil((width * height) / COUNTED)) * 4
   let highlights = 0
   let shadows = 0
   let count = 0

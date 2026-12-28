@@ -1,4 +1,5 @@
 import asyncio
+import json
 import uuid
 from io import BytesIO
 
@@ -106,3 +107,39 @@ async def test_a_photo_is_read_once_and_forgotten(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         await photos.region(PhotoKey(broken, None, 0), part, 300)
     assert not photos._photos
+
+
+@pytest.mark.asyncio
+async def test_other_grain_does_not_need_the_photo_again(tmp_path, monkeypatch):
+    read = []
+    finished = full_photo.arciva_imaging.FinishedPhoto
+
+    def _read(source, *args):
+        read.append(source)
+        return finished(source, *args)
+
+    path = tmp_path / "photo"
+    path.write_bytes(_photo((900, 600)))
+    part = (0.2, 0.3, 0.5, 0.4)
+    edits = {
+        "crop": {"rect": {"x": 0.1, "y": 0.1, "width": 0.8, "height": 0.8}},
+        "look": {
+            "strength": 1,
+            "adjustments": {"grain": {"amount": 1, "size": "coarse"}},
+        },
+    }
+
+    def with_grain(**grain):
+        grain = {"size": "medium", "profile": "bw-classic-400", "seed": 5, **grain}
+        return json.dumps({**edits, "grain": grain})
+
+    wanted = [with_grain(amount=0), with_grain(amount=0.4), with_grain(amount=0.9)]
+    whole = [finished(str(path), x, 0, None).region(part, 720) for x in wanted]
+    monkeypatch.setattr(full_photo.arciva_imaging, "FinishedPhoto", _read)
+    photos = FullPhotos()
+    found = [await photos.region(PhotoKey(path, x, 0), part, 720) for x in wanted]
+    assert found == whole and len(set(found)) == 3
+    assert len(read) == 1
+    # The simple grain counts from the corner of the finished photo, as before.
+    simple = json.dumps({"grain": {"amount": 0.5, "size": "fine"}})
+    assert full_photo.without_film_grain(simple) == (simple, None)

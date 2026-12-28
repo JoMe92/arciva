@@ -96,11 +96,13 @@ it('shows camera and exposure, and leads to the date', async () => {
   )
   const { rerender } = render(dialog(false))
   expect(await screen.findAllByText('X-T5')).not.toHaveLength(0)
+  // Nothing is entered here, so "×" is the only way out that has a button (D187).
+  expect(screen.getAllByRole('button', { name: /^(Close|Cancel|Done)/ })).toHaveLength(1)
   expect(screen.getByText(/f\/2\.8/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Change capture date/ }))
   expect(onChangeDate).toHaveBeenCalled()
 
-  expect(screen.queryByRole('button', { name: 'Film data' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Film data…' })).toBeNull()
   rerender(dialog(true))
-  expect(screen.getByRole('button', { name: 'Film data' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Film data…' })).toBeInTheDocument()
 })

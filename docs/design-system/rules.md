@@ -83,7 +83,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it | [Layout](patterns.md#layout) | Eye |
+| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it. A width in a style is in `rem`, so that large letters get the layout with more room for them | [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, Eye |
 | LAY-2 | A page is header, content and navigation. Only the content scrolls | [Layout](patterns.md#layout) | Eye |
 | LAY-3 | Content lies in `.page` and begins with `PageTitle.tsx`. No page sets a width, an edge or the size of its title itself | [Layout](patterns.md#layout) | `rules.test.ts` |
 | LAY-4 | Every page belongs to a place of the navigation, which marks it. The title of a page is its name there, on every device | [Layout](patterns.md#layout) | `AppNav.test.tsx`, `rules.test.ts` |
@@ -99,6 +99,9 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
+| LAY-17 | An area keeps its height and its place when something in it is chosen, switched or finished. What comes and goes has its room reserved, floats, or stands at the end, and the button that was pressed stays under the pointer. News above the page (FB-9) comes with the next page, except when it changes what the user may do now or is about the safety of the account | [What stays in place](patterns.md#what-stays-in-place) | Eye |
+| LAY-18 | Between a page and a control are at most three levels: a part, a section, and "More". The tab "Edit" is the place of the tools and no level: what somebody opens inside it counts. What needs a fourth is a view or a dialog of its own | [Levels of a view](patterns.md#levels-of-a-view) | Eye |
+| LAY-19 | A function has one button in a view. Its key and the menu of a right-click are shortcuts to it, and a second button for the same thing is left out. Three exceptions: "Clear filters" in an empty result (FB-12) beside "Clear all" (FORM-10), "Undo" in the notice (UNDO-1) beside the button for undo, and "×" beside "Cancel" in a dialog (DLG-6) | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
 | LAY-20 | What is compared stands in sight together, on every size of LAY-14. If there is too little room, it gets smaller or shows less, and the rest is in a large view of one | [Layout](patterns.md#layout) | `wheelLayout.test.ts`, Eye |
 
 ## Navigation
@@ -124,7 +127,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-5 | While it works, a button is disabled and says so: "Creating…" | [Button](components.md#button) | Eye |
 | BTN-6 | A button that cannot be used says why, in its `title` or in a line beside it | [Button](components.md#button) | Eye |
 | BTN-7 | Buttons side by side are equally high: 44 px for fingers and in dialogs, 36 px in bars for a mouse | [Button](components.md#button) | Audit |
-| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom | [Icons](foundations.md#icons) | Eye |
+| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom. Every other tool shows its word all the time: a tooltip is no word, as a phone has none and nobody looks for it. Three exceptions, all for want of room: the header (LAY-11), its round buttons on a phone (LAY-12), and the button for filters (BTN-10) | [Icons](foundations.md#icons) | `iconButtons.test.ts`, Eye |
 | BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
 | BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
@@ -198,7 +201,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, and never holds the only way to something important | [Notice](components.md#notice) | Eye |
 | FB-7 | A failure has a sign, stays until it is closed, and offers "Try again" if that can help | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-8 | A message stays where it belongs: in the form, dialog or panel. Its text says what kind it is, not only its colour | [Message](components.md#message) | Eye |
-| FB-9 | What waits for an answer stands above the page, takes its height from the page, covers nothing, and can always be closed | [News above the page](components.md#news-above-the-page) | Eye |
+| FB-9 | What waits for an answer stands above the page, takes its height from the page, at most 45 % of the window, covers nothing, and can always be closed. If it can wait, it comes with the next page; what is about the safety of the account comes at once (LAY-17) | [News above the page](components.md#news-above-the-page) | Eye |
 | FB-10 | News that somebody else has caused is announced where the user is, on every page, until it was looked at | [Feedback](patterns.md#feedback) | `AppNav.test.tsx` |
 | FB-11 | The alerts of the browser are not used | [Feedback](patterns.md#feedback) | `rules.test.ts` |
 | FB-12 | An empty page has an icon, a title, one sentence what it is for, and the first step. When filters hide everything, `NoResults.tsx` offers "Clear filters" | [Empty page](components.md#empty-page) | `states.test.ts`, Eye |
@@ -271,6 +274,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-14 | A part of the edits begins at its top when it or the photo changes, and nothing moves while a tool starts, ends or gets other words | [Order](interactions.md#order) | `QuickFixPanel.test.tsx` |
 | EDIT-15 | Resetting a tool sets its values back and never changes the mode the user chose, such as black and white | [A slider](interactions.md#a-slider) | `colorOrGray.test.ts`, Eye |
 | EDIT-16 | What is hidden does not act, or the panel says that it does. A control that cannot do what its name says is disabled, with the reason | [Order](interactions.md#order) | Eye |
+| EDIT-17 | A control shows what the photo has now, also if a look brought it. Moving it changes exactly that, and what the photo does not have gets no control | [A slider](interactions.md#a-slider) | `GrainFilms.test.tsx` |
 
 ## Layers and masks
 
@@ -345,7 +349,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
 | FORM-4 | One of five or more short values is chosen with the `select` of the browser, which has `.field`, in a bar or a panel for the mouse with `.field--compact` | [Fields](components.md#fields) | `choices.test.ts` |
 | FORM-5 | 2 to 4 choices with short names are segments, `SegmentedChoice.tsx`, never a selection list. One is always chosen, and the same choice has the same names in the same order everywhere | [Segments](components.md#segments) | `choices.test.ts`, `SegmentedChoice.test.tsx` |
-| FORM-6 | Tabs change what a panel shows, segments change how it is shown: `ViewSegments.tsx` | [Tabs](components.md#tabs) | `together.test.tsx`, Eye |
+| FORM-6 | Tabs change what a panel shows, segments change how it is shown: `ViewSegments.tsx`. Tabs stay at the same place when another one is chosen | [Tabs](components.md#tabs) | `together.test.tsx`, Eye |
 | FORM-7 | A chip turns a tag or a filter on and off, and has `aria-pressed`. It never starts an action | [Chip](components.md#chip) | `choices.test.ts` |
 | FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `choices.test.ts` |
 | FORM-9 | A choice that needs a second line, or names too long for segments, is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx`, `choices.test.ts` |
@@ -356,7 +360,9 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-14 | Every value on a scale is `SliderControl`, in a dialog as well as in the panel for edits, with its unit at the value | [Slider](components.md#slider) | `choices.test.ts` |
 | FORM-15 | A field is `Field.tsx`: the label above, then the control, a hint, and an error, connected for screen readers. Only a search field, `.field--search`, may do without the label | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 | FORM-16 | A link to the guide is `HelpLink.tsx`, and its address is in `shared/help.ts`. What somebody needs to go on is not behind a link | [Link to the guide](components.md#link-to-the-guide) | `fieldBlocks.test.tsx`, `structure.test.ts` |
-| FORM-17 | An input that nobody sees, because its label shows the state, is the first thing in an element with `relative`. Otherwise the browser scrolls to a wrong place when it gets the focus, and a click moves the whole page | [Segments](components.md#segments) | `choices.test.ts` |
+| FORM-17 | A value is set in one place, under one name. Two controls that seem to do the same are one, or their names and a sentence say how they differ | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
+| FORM-18 | The choice that decides what follows comes first, and among choices the most frequent one. What cannot work after it is not shown, and its values are kept | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
+| FORM-19 | An input that nobody sees, because its label shows the state, is the first thing in an element with `relative`. Otherwise the browser scrolls to a wrong place when it gets the focus, and a click moves the whole page | [Segments](components.md#segments) | `choices.test.ts` |
 
 ## Lists, cards and tiles
 

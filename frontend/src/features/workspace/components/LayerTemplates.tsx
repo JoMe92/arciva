@@ -30,11 +30,11 @@ const BUILT_IN_LOOKS = new Map(
 /** The open photo with the effect where the template usually applies. */
 function TemplatePicture({ template, looks }: { template: LayerTemplate; looks: QuickFixState[] }) {
   const { photo, saved } = useEditPanel()
-  const { film, profile } = saved
-  // The effect comes on top of how the file is developed.
+  const { film, profile, calibration } = saved
+  // On the photo as it was developed. The same objects for as long as nothing of it changes.
   const states = useMemo(
-    () => looks.map((look) => ({ ...look, film, profile })),
-    [film, looks, profile]
+    () => looks.map((look) => ({ ...look, film, profile, calibration })),
+    [looks, film, profile, calibration]
   )
   if (!photo?.thumbSrc || !template.picture) return null
   const preview = (state: QuickFixState, name: string) => (

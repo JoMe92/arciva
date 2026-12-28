@@ -1,6 +1,58 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  // features/workspace/components/PerspectiveControls.tsx
+  'Both ¦ directions': 'Beides',
+  'Find lines': 'Linien finden',
+  Lines: 'Linien',
+  'Draw lines': 'Linien zeichnen',
+  '“Proportions” makes the photo wider or taller again if straightening has squashed it.':
+    '„Proportionen“ macht das Foto wieder breiter oder höher, wenn das Aufrichten es gestaucht hat.',
+  '+ Upright line': '+ Senkrechte',
+  '+ Level line': '+ Waagerechte',
+  'Remove lines': 'Linien entfernen',
+  'Change lines': 'Linien ändern',
+  Proportions: 'Proportionen',
+  // features/workspace/components/tools/GeometryGroup.tsx
+  'By hand': 'Von Hand',
+  'Straighten buildings with lines': 'Gebäude mit Linien aufrichten',
+  // features/workspace/perspective
+  Perspective: 'Perspektive',
+  'Looking for lines…': 'Linien werden gesucht…',
+  'The lines replace the angle of the crop and the sliders “By hand”: these are at 0 now. What you change from here comes on top.':
+    'Die Linien ersetzen den Winkel des Zuschnitts und die Regler „Von Hand“: Diese stehen jetzt auf 0. Was du ab hier änderst, kommt dazu.',
+  'The photo follows the four lines, more are not possible. Drag their ends.':
+    'Das Foto folgt den vier Linien, mehr sind nicht möglich. Zieh an ihren Enden.',
+  'No clear lines found. Draw them along edges yourself.':
+    'Keine deutlichen Linien gefunden. Zieh sie selbst an Kanten entlang.',
+  'One line is too short. Pull its ends further apart.':
+    'Eine Linie ist zu kurz. Zieh ihre Enden weiter auseinander.',
+  'Two lines are too close to each other. Move them further apart.':
+    'Zwei Linien liegen zu nah beieinander. Schieb sie weiter auseinander.',
+  'These lines contradict each other. Move one of them, or remove it.':
+    'Diese Linien widersprechen sich. Verschieb eine davon oder entferne sie.',
+  'This would distort the photo too much. Choose less strength, or move a line.':
+    'Das würde das Foto zu stark verzerren. Wähl weniger Stärke oder verschieb eine Linie.',
+  'These lines lean too much to become straight. Move one of them.':
+    'Diese Linien sind zu schräg, um gerade zu werden. Verschieb eine davon.',
+  'The photo follows the lines. Drag their ends to change them.':
+    'Das Foto folgt den Linien. Zieh an ihren Enden, um sie zu ändern.',
+  'This photo is straightened with lines.': 'Dieses Foto ist mit Linien ausgerichtet.',
+  'One more line, and the photo becomes straight.': 'Noch eine Linie, dann wird das Foto gerade.',
+  'Choose what should become straight, then draw lines on the photo.':
+    'Wähl, was gerade werden soll, und zieh dann Linien auf dem Foto.',
+  'Draw two lines along edges that should be upright.':
+    'Zieh zwei Linien an Kanten entlang, die senkrecht sein sollen.',
+  'Draw two lines along edges that should be level.':
+    'Zieh zwei Linien an Kanten entlang, die waagerecht sein sollen.',
+  'Draw two to four lines along edges that should be upright or level.':
+    'Zieh zwei bis vier Linien an Kanten entlang, die senkrecht oder waagerecht sein sollen.',
+  'Remove upright line {value}': 'Senkrechte {value} entfernen',
+  'Remove level line {value}': 'Waagerechte {value} entfernen',
+  'Start of upright line {value}': 'Anfang der Senkrechten {value}',
+  'End of upright line {value}': 'Ende der Senkrechten {value}',
+  'Start of level line {value}': 'Anfang der Waagerechten {value}',
+  'End of level line {value}': 'Ende der Waagerechten {value}',
   // features/workspace/components/BrushControls.tsx
   Strength: 'Stärke',
   Size: 'Größe',
@@ -15,8 +67,6 @@ const texts: Texts = {
     'Es sind noch nicht alle Fotos geladen. Passende Fotos erscheinen hier, sobald sie da sind.',
   'No photo has these words. The search by meaning looks at what the photos show.':
     'Kein Foto enthält diese Wörter. Die Suche nach Bedeutung achtet darauf, was auf den Fotos zu sehen ist.',
-  'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.':
-    'Deine Filter blenden alle Fotos aus. Verringere die Mindestbewertung oder entferne die Filter für Farbe und Dateityp.',
   // features/workspace/components/CompareButton.tsx
   'Hold to show the original': 'Gedrückt halten, um das Original zu sehen',
   'Hold to show the original (B)': 'Gedrückt halten, um das Original zu sehen (B)',
@@ -175,8 +225,7 @@ const texts: Texts = {
     'Das gefundene Objekt gehört zu diesem Foto und wird nicht gespeichert.',
   '“{name}” is under “New layer” now.': '„{name}“ ist jetzt unter „Neue Ebene“.',
   // features/workspace/layers/templates.ts
-  // With places to break long words, as a tile on a phone is narrower than they are.
-  'Dodge & Burn': 'Abwedeln & Nach\u00ADbelichten',
+  'Dodge & Burn': 'Dodge & Burn',
   'Lighten and darken with the brush': 'Mit dem Pinsel aufhellen und abdunkeln',
   'Paint softly. Every stroke adds a little.': 'Male sanft. Jeder Strich verstärkt ein wenig.',
   Lighten: 'Aufhellen',
@@ -195,11 +244,12 @@ const texts: Texts = {
   'Clearer eyes': 'Augen betonen',
   'With a small brush': 'Mit einem kleinen Pinsel',
   'Paint over the colored part of the eyes.': 'Male über den farbigen Teil der Augen.',
+  // With a place to break the word, as a tile on a phone is narrower than it.
   'Bring back highlights': 'Lichter zurück\u00ADholen',
   'Only where it is bright': 'Nur wo es hell ist',
   'Paint roughly over the bright places. The dark ones stay.':
     'Male grob über die hellen Stellen. Die dunklen bleiben.',
-  'Mute the background': 'Hintergrund entsättigen',
+  'Mute the background': 'Hinter\u00ADgrund ent\u00ADsättigen',
   'All but an object': 'Alles außer einem Objekt',
   'Tap the object that keeps its colors.': 'Tippe auf das Objekt, das seine Farben behält.',
   '{length} layers': '{length} Ebenen',
@@ -484,9 +534,15 @@ const texts: Texts = {
   'Is this a scan of film? Turn on “Analog photography” to develop it. The switch is also in the menu ⋮.':
     'Ist das ein Scan von Film? Schalte „Analoge Fotografie“ ein, um ihn zu entwickeln. Der Schalter ist auch im Menü ⋮.',
   'Turn on Analog photography': 'Analoge Fotografie einschalten',
+  '“Geometry” makes them upright with lines.': '„Geometrie“ richtet sie mit Linien auf.',
+  'The photo is not tilted, but its walls run together. {hint}':
+    'Das Foto ist nicht schief, aber seine Wände laufen zusammen. {hint}',
+  'Its walls run together.': 'Seine Wände laufen zusammen.',
   'Arciva found no clear lines that are tilted. The photo stays as it is.':
     'Arciva hat keine deutlichen schiefen Linien gefunden. Das Foto bleibt, wie es ist.',
   'Straightened by {angle}.': 'Um {angle} begradigt.',
+  'The perspective of this photo was set with lines, so the crop stays.':
+    'Die Perspektive dieses Fotos ist mit Linien eingestellt, deshalb bleibt der Zuschnitt.',
   'Straightened by {angle}, in place of your crop.':
     'Um {angle} begradigt, anstelle deines Zuschnitts.',
   '{n} photo changed.': '{n} Foto geändert.',
@@ -804,10 +860,13 @@ const texts: Texts = {
   'Show the controls (F)': 'Bedienelemente anzeigen (F)',
   'Only the photo (F)': 'Nur das Foto (F)',
   // features/workspace/components/photoActions.tsx
-  Print: 'Drucken',
+  'Print…': 'Drucken…',
   'Social media image': 'Bild für soziale Medien',
+  'Social media image…': 'Bild für soziale Medien…',
   'Merge to HDR': 'Zu HDR zusammenfügen',
+  'Merge to HDR…': 'Zu HDR zusammenfügen…',
   'Merge to panorama': 'Zum Panorama zusammenfügen',
+  'Merge to panorama…': 'Zum Panorama zusammenfügen…',
   'Copy edits': 'Bearbeitung kopieren',
   'Paste edits': 'Bearbeitung einfügen',
   'Paste some edits…': 'Bearbeitung teilweise einfügen…',
@@ -816,8 +875,8 @@ const texts: Texts = {
   'Dissolve stack': 'Stapel auflösen',
   'Ctrl + Shift + G': 'Strg + Umschalt + G',
   'Remove from project': 'Aus dem Projekt entfernen',
-  'Print {n} photo': '{n} Foto drucken',
-  'Print {n} photos': '{n} Fotos drucken',
+  'Print {n} photo…': '{n} Foto drucken…',
+  'Print {n} photos…': '{n} Fotos drucken…',
   'Share gallery of {n} photo': 'Galerie mit {n} Foto teilen',
   'Share gallery of {n} photos': 'Galerie mit {n} Fotos teilen',
   'Paste edits to {selectedCount} photos': 'Bearbeitung in {selectedCount} Fotos einfügen',
@@ -827,6 +886,51 @@ const texts: Texts = {
   'Add {n} photos to project…': '{n} Fotos zu Projekt hinzufügen…',
   'New project from this photo…': 'Neues Projekt aus diesem Foto…',
   'New project from {n} photos…': 'Neues Projekt aus {n} Fotos…',
+  // features/workspace/grain
+  'Fine 50': 'Fein 50',
+  'Classic 400': 'Klassisch 400',
+  'Modern 100': 'Modern 100',
+  'Modern 400': 'Modern 400',
+  'Pushed 1600': 'Gepusht 1600',
+  'Pushed 3200': 'Gepusht 3200',
+  'Portrait 160': 'Porträt 160',
+  'Portrait 400': 'Porträt 400',
+  'Everyday 200': 'Alltag 200',
+  'Low light 800': 'Nacht 800',
+  'Slide 50': 'Dia 50',
+  'Slide 100': 'Dia 100',
+  'Daylight 50': 'Tageslicht 50',
+  'Daylight 250': 'Tageslicht 250',
+  'Tungsten 500': 'Kunstlicht 500',
+  'Slide ¦ film': 'Dia',
+  'Simple ¦ grain': 'Einfach',
+  'None ¦ grain': 'Ohne',
+  'Kinds of film': 'Arten von Film',
+  'This photo has its own setting instead of the grain of the look “{name}”.':
+    'Dieses Foto hat eine eigene Einstellung statt der Körnung vom Look „{name}“.',
+  'The look “{name}” brings this grain: {grain}. What you choose or change here takes its place.':
+    'Der Look „{name}“ bringt diese Körnung mit: {grain}. Was du hier wählst oder änderst, ersetzt sie.',
+  'Use the grain of the look': 'Körnung des Looks verwenden',
+  Roughness: 'Rauheit',
+  'Film format': 'Filmformat',
+  'Medium ¦ film format': 'Mittel',
+  'Large ¦ film format': 'Groß',
+  'On a larger film, the same grain is smaller in the photo.':
+    'Auf größerem Film ist dieselbe Körnung im Foto feiner.',
+  'Color share': 'Farbanteil',
+  'Loading all pixels of the photo…': 'Alle Pixel des Fotos werden geladen…',
+  'Judge grain at {percent}. A smaller picture shows less of it.':
+    'Körnung bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
+  'This grain looks coarser in a smaller picture. Judge it at {percent}.':
+    'Diese Körnung wirkt in einem kleineren Bild gröber. Bei {percent} beurteilen.',
+  'An export in full size has this grain.': 'Ein Export in voller Größe hat diese Körnung.',
+  'Only the grain. The colors stay.': 'Nur die Körnung. Die Farben bleiben.',
+  'Choose a grain, then set its strength here.':
+    'Wähle eine Körnung. Hier stellst du dann ihre Stärke ein.',
+  'Exposed in little light and developed for longer, which makes the grain coarse.':
+    'Bei wenig Licht belichtet und länger entwickelt, darum ist das Korn grob.',
+  'Film for the warm light of lamps. Here only its grain counts, not its colors.':
+    'Film für das warme Licht von Lampen. Hier zählt nur seine Körnung, nicht seine Farben.',
 }
 
 export default texts

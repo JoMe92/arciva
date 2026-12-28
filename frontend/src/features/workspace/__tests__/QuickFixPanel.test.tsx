@@ -493,6 +493,31 @@ describe('QuickFixPanel', () => {
     })
   })
 
+  it('makes one step of a drag with each slider, which then loses the focus', () => {
+    const onQuickFixChange = vi.fn()
+    const { container } = renderPanel(false, undefined, { onQuickFixChange })
+    const moved = new Set<string>()
+    for (const tab of screen.getAllByRole('tab')) {
+      fireEvent.click(tab)
+      for (const closed of screen.queryAllByRole('button', { expanded: false }))
+        if (closed.getAttribute('aria-haspopup') === null) fireEvent.click(closed)
+      for (const slider of container.querySelectorAll<HTMLInputElement>('input[type="range"]')) {
+        const name = slider.getAttribute('aria-label')!
+        // The angle turns the frame, which is one step when the crop is done.
+        if (slider.disabled || name === 'Angle') continue
+        onQuickFixChange.mockClear()
+        act(() => slider.focus())
+        fireEvent.pointerDown(slider, { pointerId: 1 })
+        fireEvent.change(slider, { target: { value: slider.value === '50' ? '20' : '50' } })
+        fireEvent.pointerUp(slider, { pointerId: 1 })
+        expect(slider).not.toHaveFocus()
+        expect(onQuickFixChange, name).toHaveBeenCalledTimes(1)
+        moved.add(name)
+      }
+    }
+    expect(moved.size).toBeGreaterThan(20)
+  })
+
   it('offers split toning only for photos that have it', () => {
     const { unmount } = renderPanel(false)
     openTab('Color')

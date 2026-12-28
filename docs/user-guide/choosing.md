@@ -68,8 +68,8 @@ As long as a stack is closed, ratings, edits, exports, slideshows and **Remove**
 
 Several photos can become one:
 
-- **Merge to HDR:** photos of the same scene with different exposures, 2 to 9. The result shows details in the bright and in the dark parts. A tripod is good, but not needed.
-- **Merge to panorama:** photos that overlap, 2 to 20. Let each photo share about a third with the next one, and turn on the spot instead of walking.
+- **Merge to HDR…**: photos of the same scene with different exposures, 2 to 9. The result shows details in the bright and in the dark parts. A tripod is good, but not needed.
+- **Merge to panorama…**: photos that overlap, 2 to 20. Let each photo share about a third with the next one, and turn on the spot instead of walking.
 
 Select the photos and choose one of the two under **Actions** (on a phone under **More**). After a few seconds, a preview shows the result. If a photo does not fit, Arciva says which one: take it out of the selection and try again. For a panorama, **Shape** changes how a wide view is laid out on the flat picture. Choose **Merge**, and the new photo appears next to the others.
 

@@ -21,7 +21,7 @@ Only the server writes to the database and to the disk with the photos. A helper
 
 You need the [desktop application](desktop.md) on the computer that should help, in the **same version** as the server.
 
-1. Open Arciva on the server, and choose **Settings → Devices → Show devices → Connect a computer**. Enter your password. An address and a code appear.
+1. Open Arciva on the server, and choose **Settings → Devices → Show devices → Connect a computer…**. Enter your password. An address and a code appear.
 2. Open Arciva on the other computer, and choose there **Settings → Devices → Show devices**. Go to **Help another Arciva**.
 3. Enter the address and the code, or paste the link of **Copy both as a link**. Choose **Connect**.
 
@@ -132,7 +132,7 @@ If the [originals are at home](home-storage.md) and this computer can open their
 | Problem | What helps |
 | --- | --- |
 | The server does not answer | Open the address in the browser of the other computer. If that fails too, both are not in the same network, or the server only allows its own computer: **Settings → Phone and other devices** |
-| The code is wrong or too old | Choose **Connect a computer** again for a new one |
+| The code is wrong or too old | Choose **Connect a computer…** again for a new one |
 | The helper needs an update after the server was updated | Install the same version there. Until then, the server does everything itself |
 | It helps, but is slow | Over Wi-Fi, a RAW photo of 50 MB takes longer to arrive than to develop. Use a cable |
 | The computer ends or freezes with the graphics card | Turn off **Use the graphics card**, or use `helper --graphics off`, and update its driver |

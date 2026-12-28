@@ -146,6 +146,14 @@ describe('work at the photo', () => {
     expect(local.remove).not.toHaveBeenCalled()
   })
 
+  it('gives the focus to the photo, and not to the top of the page, when it is cancelled', () => {
+    show({ works: [work] })
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    cancel.focus()
+    fireEvent.click(cancel)
+    expect(screen.getByRole('group', { name: 'Photo' })).toHaveFocus()
+  })
+
   it('says what did not work, and offers it again', () => {
     const again = vi.fn()
     show({ failure: { message: 'Removing did not work.', place: { stroke }, again } })

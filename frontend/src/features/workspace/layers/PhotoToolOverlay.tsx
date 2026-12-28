@@ -46,7 +46,14 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
 
   return (
-    <div className="absolute inset-0" data-testid="photo-tool">
+    <div
+      className="absolute inset-0"
+      data-testid="photo-tool"
+      role="group"
+      aria-label={t('Photo')}
+      // Takes the focus back from a message that closes.
+      tabIndex={-1}
+    >
       {local.showMask && layer && adjustments && !adjusting ? (
         <MaskShade
           source={source}

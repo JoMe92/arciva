@@ -722,7 +722,6 @@ const texts: Texts = {
   'Left and right change the hue, up and down the saturation.':
     'Links und rechts ändern den Farbton, hoch und runter die Sättigung.',
   // features/workspace/components/ColorGradingTool.tsx
-  Bright: 'Hell',
   'Color, {tones}': 'Farbe, {tones}',
   'Brightness, {tones}': 'Helligkeit, {tones}',
   'Enlarge {label}': '{label} vergrößern',

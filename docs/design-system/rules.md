@@ -103,6 +103,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-18 | Between a page and a control are at most three levels: a part, a section, and "More". The tab "Edit" is the place of the tools and no level: what somebody opens inside it counts. What needs a fourth is a view or a dialog of its own | [Levels of a view](patterns.md#levels-of-a-view) | Eye |
 | LAY-19 | A function has one button in a view. Its key and the menu of a right-click are shortcuts to it, and a second button for the same thing is left out. Three exceptions: "Clear filters" in an empty result (FB-12) beside "Clear all" (FORM-10), "Undo" in the notice (UNDO-1) beside the button for undo, and "×" beside "Cancel" in a dialog (DLG-6) | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
 | LAY-20 | What is compared stands in sight together, on every size of LAY-14. If there is too little room, it gets smaller or shows less, and the rest is in a large view of one | [Layout](patterns.md#layout) | `wheelLayout.test.ts`, Eye |
+| LAY-21 | What somebody opens in a panel scrolls into sight, no further than needed; if it is taller than the panel, its title stands at the top. It jumps there if less motion is wanted | [Sections in a panel](components.md#panel) | `openGroups.test.tsx` |
 
 ## Navigation
 

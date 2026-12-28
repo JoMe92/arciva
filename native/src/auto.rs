@@ -5,7 +5,7 @@
 
 use crate::film::Film;
 use crate::photo;
-use image::{imageops, RgbImage};
+use image::{imageops, GrayImage, RgbImage};
 use serde::Serialize;
 
 /// Enough for lines, and fast.
@@ -208,15 +208,17 @@ struct Lines {
 ///
 /// Upright lines decide. If the camera looks up, they run together, but the one in the middle
 /// still stands. Level lines do not have this: those of a wall seen from the side lean although
-/// the photo is straight. So they only count if all are parallel and nothing else is there.
+/// the photo is straight. So they only count if all are parallel and nothing else is there, or if
+/// a single one goes across the photo, with something brighter on its one side than on the other.
 /// Whatever is not certain is left out, since a photo that was turned the wrong way is worse
 /// than one that nobody turned.
 fn angle(image: &RgbImage) -> Option<f64> {
-    let (width, height) = photo::fit(image.width(), image.height(), LINES_EDGE);
+    let gray = small(image);
+    let (width, height) = gray.dimensions();
     if width.min(height) < 100 {
         return None;
     }
-    let [level, upright] = edges(image, width, height);
+    let [level, upright] = edges(&gray);
     let weight = |edges: &[Edge]| edges.iter().map(|edge| edge.weight as f64).sum::<f64>();
     let all = weight(&level) + weight(&upright);
     let (across, down) = (width as f32 / 2.0, height as f32 / 2.0);
@@ -229,17 +231,33 @@ fn angle(image: &RgbImage) -> Option<f64> {
             && found.share > 0.25
             && found.convergence.abs() < 0.4
     };
-    let found = standing.filter(certain).or_else(|| {
+    let parallel = || {
+        // Without anything upright, they are the waves of calm water, which run as they like.
+        if weight(&level) < 0.1 * all || weight(&upright) < 0.02 * all {
+            return None;
+        }
         let convergence = lines(&level, down, across, CONVERGENCE_STEPS)?.convergence;
-        lines(&level, down, across, 0).filter(|found| {
-            found.lead > 1.5
-                && found.clarity > 2.5
-                && found.share > 0.4
-                && convergence.abs() < 0.07
-                && weight(&level) > 0.1 * all
-        })
-    })?;
-    let angle = rounded(found.angle, 1);
+        let found = lines(&level, down, across, 0)?;
+        let certain = found.lead > 1.5
+            && found.clarity > 2.5
+            && found.share > 0.4
+            && convergence.abs() < 0.07;
+        certain.then_some(found.angle)
+    };
+    // The edge of a roof can be as long. It has upright lines below it.
+    let building = standing.as_ref().is_some_and(|found| found.share > 0.18);
+    let skyline = || {
+        let found = horizon(&gray, &level).filter(|_| !building)?;
+        let certain = found.cover > 0.65
+            && found.cover > 1.4 * found.second
+            && found.sides > 0.8
+            && found.bend < 1.5
+            // A road beside the photo leans more.
+            && found.angle.abs() < 7.0;
+        certain.then_some(found.angle)
+    };
+    let angle = standing.filter(certain).map(|found| found.angle);
+    let angle = rounded(angle.or_else(parallel).or_else(skyline)?, 1);
     (0.3..=MAX_ANGLE).contains(&angle.abs()).then_some(angle)
 }
 
@@ -251,18 +269,21 @@ struct Edge {
     /// How much the position changes along the line.
     slope: f32,
     weight: f32,
+    /// Whether it is brighter below a level line, or right of an upright one.
+    rising: bool,
+}
+
+/// The brightness of the photo, as large as the search for lines needs it.
+fn small(image: &RgbImage) -> GrayImage {
+    let (width, height) = photo::fit(image.width(), image.height(), LINES_EDGE);
+    let gray = imageops::grayscale(image);
+    let gray = imageops::resize(&gray, width, height, imageops::FilterType::Triangle);
+    imageops::blur(&gray, 0.8)
 }
 
 /// The strongest edges of the photo that are more or less level, and those that are upright.
-fn edges(image: &RgbImage, width: u32, height: u32) -> [Vec<Edge>; 2] {
-    let gray = imageops::resize(
-        &imageops::grayscale(image),
-        width,
-        height,
-        imageops::FilterType::Triangle,
-    );
-    let gray = imageops::blur(&gray, 0.8);
-    let (width, height) = (width as usize, height as usize);
+fn edges(gray: &GrayImage) -> [Vec<Edge>; 2] {
+    let (width, height) = (gray.width() as usize, gray.height() as usize);
     // The border has edges of its own.
     const BORDER: usize = 4;
     let at = |x: usize, y: usize| gray.as_raw()[y * width + x] as f32;
@@ -292,6 +313,7 @@ fn edges(image: &RgbImage, width: u32, height: u32) -> [Vec<Edge>; 2] {
                 along: x - middle_x,
                 slope: -across / down,
                 weight,
+                rising: down > 0.0,
             });
         } else if down.abs() < across.abs() * 0.7 {
             found[1].push(Edge {
@@ -299,6 +321,7 @@ fn edges(image: &RgbImage, width: u32, height: u32) -> [Vec<Edge>; 2] {
                 along: middle_y - y,
                 slope: down / across,
                 weight,
+                rising: across > 0.0,
             });
         }
     }
@@ -378,6 +401,161 @@ fn lines(edges: &[Edge], half: f32, reach: f32, convergences: i32) -> Option<Lin
         lead: best[top].0 / second.fold(1.0, f64::max),
         clarity: best[top].0 / sorted[angles / 2].max(1.0),
         share: best[top].2 / all,
+    })
+}
+
+/// A single line across the photo, like the one between the sea and the sky.
+struct Horizon {
+    angle: f64,
+    /// Over which part of the width it can be seen.
+    cover: f64,
+    /// The same for the longest line that is not beside it and has another angle.
+    second: f64,
+    /// How far its edges are from a straight line on average, in pixels.
+    bend: f64,
+    /// Over which part of the width one side is brighter than the other, and always the same.
+    sides: f64,
+}
+
+/// Finds the line that can be seen over most of the width, with something else on each side.
+///
+/// Waves and clouds have many edges, but they are short, and at the next one it is brighter
+/// below instead of above. A horizon stays the same on its whole way.
+fn horizon(gray: &GrayImage, edges: &[Edge]) -> Option<Horizon> {
+    let (reach, half) = (gray.width() as f32 / 2.0, gray.height() as f32 / 2.0);
+    let angles = (2 * SEARCHED + 1) as usize;
+    let spots = (2.0 * half) as usize + 4;
+    let slants: Vec<f32> = (-SEARCHED..=SEARCHED)
+        .map(|step| (step as f32 * ANGLE_STEP as f32).to_radians().tan())
+        .collect();
+    // For every angle and spot, also by which side is brighter: one bit for each part of the
+    // width in which there is an edge.
+    let mut seen = vec![0u64; angles * 2 * spots];
+    for edge in edges {
+        for (row, slant) in slants.iter().enumerate() {
+            let spot = edge.position - slant * edge.along + half + 1.5;
+            if (edge.slope - slant).abs() <= SPREAD && spot >= 0.0 && (spot as usize) < spots {
+                let row = 2 * row + edge.rising as usize;
+                seen[row * spots + spot as usize] |= 1 << part_of(edge, reach);
+            }
+        }
+    }
+
+    // The foam in front of a beach can be as long as the horizon, so the longest lines are
+    // compared.
+    let mut longest: Vec<(u32, usize)> = seen
+        .iter()
+        .enumerate()
+        .map(|(place, seen)| (seen.count_ones(), place))
+        .filter(|(parts, _)| *parts >= PARTS / 2)
+        .collect();
+    longest.sort_unstable_by(|a, b| b.cmp(a));
+    let mut tried: Vec<(usize, usize)> = Vec::new();
+    let mut found: Option<Horizon> = None;
+    for (_, place) in longest {
+        let (row, spot) = (place / (2 * spots), place % (2 * spots));
+        let beside = |(other, at): &(usize, usize)| {
+            other.abs_diff(row) <= 4 && (at % spots).abs_diff(spot % spots) <= 6
+        };
+        if tried.iter().any(beside) {
+            continue;
+        }
+        tried.push((row, spot));
+        let start = (spot % spots) as f32 - half - 1.0;
+        let line = fitted(gray, edges, spot >= spots, start as f64, slants[row] as f64);
+        let better = |line: &Horizon| {
+            found
+                .as_ref()
+                .is_none_or(|best| line.cover * line.sides > best.cover * best.sides)
+        };
+        if let Some(line) = line.filter(better) {
+            let others = seen.chunks_exact(2 * spots).enumerate();
+            let others = others.filter(|(other, _)| other.abs_diff(row) > 8);
+            let second = others
+                .flat_map(|(_, row)| row)
+                .map(|seen| seen.count_ones());
+            let second = second.max().unwrap_or(0) as f64 / PARTS as f64;
+            found = Some(Horizon { second, ..line });
+        }
+        if tried.len() == 6 {
+            break;
+        }
+    }
+    found
+}
+
+/// Into how many parts the width is divided, to see how far a line goes.
+const PARTS: u32 = 64;
+
+fn part_of(edge: &Edge, reach: f32) -> u32 {
+    let part = (edge.along / reach + 1.0) / 2.0 * PARTS as f32;
+    (part as u32).min(PARTS - 1)
+}
+
+/// The line through the edges beside the one that starts like this, and how good it is.
+fn fitted(
+    gray: &GrayImage,
+    edges: &[Edge],
+    rising: bool,
+    mut start: f64,
+    mut slope: f64,
+) -> Option<Horizon> {
+    let (reach, half) = (gray.width() as f64 / 2.0, gray.height() as f64 / 2.0);
+    let (mut cover, mut bend) = (0u64, 0.0);
+    // More exactly each time.
+    for near in [4.0, 3.0, 2.5, 2.5] {
+        let mut sums = [0f64; 5];
+        cover = 0;
+        bend = 0.0;
+        for edge in edges.iter().filter(|edge| edge.rising == rising) {
+            let (x, y, weight) = (edge.along as f64, edge.position as f64, edge.weight as f64);
+            let off = y - start - slope * x;
+            if off.abs() > near || (edge.slope as f64 - slope).abs() > 2.0 * SPREAD as f64 {
+                continue;
+            }
+            for (sum, value) in sums.iter_mut().zip([1.0, x, y, x * x, x * y]) {
+                *sum += weight * value;
+            }
+            bend += weight * off * off;
+            cover |= 1 << part_of(edge, reach as f32);
+        }
+        let [n, x, y, xx, xy] = sums;
+        let spread = n * xx - x * x;
+        if spread <= 0.0 {
+            return None;
+        }
+        slope = (n * xy - x * y) / spread;
+        start = (y - slope * x) / n;
+        bend = (bend / n).sqrt();
+    }
+
+    // How bright a band beside the line is, without the line itself.
+    let band = |part: u32, first: i32| {
+        let (mut sum, mut count) = (0.0, 0.0);
+        for step in 0..4 {
+            let x = (part as f64 + (step as f64 + 0.5) / 4.0) / PARTS as f64 * 2.0 * reach;
+            for away in first..first + 6 {
+                let y = start + slope * (x - reach) + away as f64 + half;
+                if y >= 0.0 && y < gray.height() as f64 {
+                    sum += gray.get_pixel(x as u32, y as u32).0[0] as f64;
+                    count += 1.0;
+                }
+            }
+        }
+        sum / count
+    };
+    let sides = (0..PARTS).filter(|part| {
+        let [far_above, above, below, far_below] = [-14, -8, 3, 9].map(|at| band(*part, at));
+        // Water that only becomes darker towards the shore has no such step.
+        let step = below - above - (above - far_above) - (far_below - below);
+        (if rising { step } else { -step }) > 2.0
+    });
+    Some(Horizon {
+        angle: slope.atan().to_degrees(),
+        cover: cover.count_ones() as f64 / PARTS as f64,
+        second: 0.0,
+        bend,
+        sides: sides.count() as f64 / PARTS as f64,
     })
 }
 
@@ -539,6 +717,51 @@ mod tests {
         });
         let found = angle(&sea).unwrap();
         assert!((found - 2.0).abs() < 0.2, "{found}");
+    }
+
+    /// Water with short waves that run in all directions, turned clockwise. `sky` is how bright
+    /// it is above the horizon.
+    fn sea(degrees: f64, sky: u8) -> RgbImage {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        drawn(|x, y| {
+            let (u, v) = (x * cos + y * sin, y * cos - x * sin + 40.0);
+            if v < 0.0 {
+                // Clouds.
+                let cloud = (u / 37.0).sin() * (v / 11.0 + u / 90.0).sin() > 0.75;
+                return if cloud { sky - 40 } else { sky };
+            }
+            let (column, row) = ((u / 45.0).floor(), (v / 14.0).floor());
+            let lean = ((column * 7.0 + row * 13.0).sin() * 14.0)
+                .to_radians()
+                .tan();
+            let wave = (v % 14.0 - 7.0 - (u.rem_euclid(45.0) - 22.0) * lean).abs() < 2.0;
+            if wave {
+                150
+            } else {
+                90
+            }
+        })
+    }
+
+    #[test]
+    fn a_horizon_counts_beside_waves_and_clouds() {
+        for degrees in [-6.0, -2.0, 3.0, 5.0] {
+            let found = angle(&sea(degrees, 215)).unwrap();
+            assert!((found - degrees).abs() < 0.3, "{degrees}: {found}");
+        }
+        assert_eq!(angle(&sea(0.0, 215)), None);
+    }
+
+    #[test]
+    fn waves_alone_do_not_tilt_the_photo() {
+        // Long waves of one direction, on water that becomes darker towards the shore.
+        let water = drawn(|x, y| {
+            let shift = ((x / 50.0).floor() * 5.0).sin() * 3.0;
+            let wave = (y + x * 5f64.to_radians().tan() + shift + 1000.0) % 40.0 < 3.0;
+            let ground = 160.0 - y / 4.0;
+            (if wave { ground - 30.0 } else { ground }) as u8
+        });
+        assert_eq!(angle(&water), None);
     }
 
     #[test]

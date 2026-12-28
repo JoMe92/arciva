@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..schemas_edits import plain_name
 
 MAX_PRESETS = 200
 
@@ -29,7 +30,7 @@ async def all_of(db: AsyncSession, user_id: UUID) -> list[models.LayerPreset]:
 
 def _check_name(name: str, others: list[models.LayerPreset]) -> None:
     """Two that differ only in capital letters are one for whoever looks for them."""
-    if name.casefold() in {other.name.casefold() for other in others}:
+    if name.casefold() in {plain_name(other.name).casefold() for other in others}:
         raise NameTaken()
 
 

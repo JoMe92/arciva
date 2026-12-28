@@ -38,6 +38,7 @@ import {
   partOfTool,
   placeForPart,
   placeLayer,
+  plainName,
   START_NAMES,
   withPartAt,
   type LayerStart,
@@ -121,7 +122,11 @@ type Session = {
 }
 
 /** What an undo says it takes back. */
-const added = (name: string) => t('Add layer “{name}”', { name })
+const added = (name: string) => t('Add layer “{name}”', { name: plainName(name) })
+const maskChanged = (layer: Layer | null) =>
+  layer
+    ? t('Change mask of “{name}”', { name: plainName(layer.name) || t('Layer') })
+    : t('Change mask')
 
 /** Gives back the step of the history, for a notice with "Undo". */
 type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
@@ -344,7 +349,11 @@ export function useLocalEdits({
     /** The brush for one half of Dodge & Burn. */
     const paintTone = ({ id }: Layer) => {
       setErase(false)
-      update({ layerId: id, tool: { type: 'mask', part: 0 }, step: null, showMask: true })
+      update({
+        ...{ layerId: id, tool: { type: 'mask', part: 0 }, step: null, showMask: true },
+        // It was asked for on another kind of layer.
+        ...(!isTone(layer) && { hideMask: false, askMask: false }),
+      })
     }
 
     /** From lightening to darkening and back. A half that was deleted comes back. */
@@ -556,11 +565,12 @@ export function useLocalEdits({
       },
       selectLayer: (layerId: string | null) => {
         // Again on the photo: the object that was looked for is not wanted any more.
-        if (layerId === session.layerId && tool?.type !== 'object') return
-        // The other half of Dodge & Burn, which is painted with the same brush.
+        const again = layerId === session.layerId
+        if (again && tool && tool.type !== 'object') return
+        // Light is painted, so both halves of Dodge & Burn are chosen with their brush.
         const next = state?.layers.find(({ id }) => id === layerId)
-        if (next && isTone(next) && isTone(layer) && chosenPart?.type === 'brush')
-          return paintTone(next)
+        if (next && isTone(next) && next.mask[0]?.type === 'brush') return paintTone(next)
+        if (again && !tool) return
         setErase(false)
         update({ layerId, tool: null, showMask: false, hideMask: false, askMask: false })
       },
@@ -628,13 +638,13 @@ export function useLocalEdits({
       cancel: () => onLive(null),
       /** Shows the first part of a layer from a template while it is drawn, and keeps it. */
       placePart: (part: MaskPart, done: boolean) => {
-        change(withFirst(part), done, t('Change mask'))
+        change(withFirst(part), done, maskChanged(layer))
         if (done) update({ tool: { type: 'mask', part: 0 }, showMask: true })
       },
       changePart: (index: number, part: MaskPart, done = true) => {
         // A slider has hidden it.
         if (!session.showMask) update({ showMask: true })
-        change(withPart(index, part), done, t('Change mask'))
+        change(withPart(index, part), done, maskChanged(layer))
       },
       /** Changes a tool that is only tried, without using it. */
       changeDraft: (draft: MaskPart) => {
@@ -655,7 +665,7 @@ export function useLocalEdits({
             ),
           }),
           done,
-          t('Change mask')
+          maskChanged(layer)
         )
         return true
       },
@@ -668,7 +678,7 @@ export function useLocalEdits({
             // Without any part, the layer would suddenly change the whole photo.
             return { ...prev, mask: mask.length ? mask : emptyMask() }
           },
-          t('Change mask')
+          maskChanged(layer)
         )
         onNotice?.(t('Part of the mask deleted.'), step)
         update({ tool: null, showMask: false })

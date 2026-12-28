@@ -14,6 +14,7 @@ import {
   withFraming,
   withoutLook,
   describeChange,
+  describeReset,
 } from '../quickFixState'
 
 describe('quickFixState', () => {
@@ -236,5 +237,21 @@ describe('the name of a step', () => {
     expect(describeChange(layer(0), layer(1))).toBe('Exposure')
     expect(describeChange(layer(0), layer(0, 0.5))).toBe('Layers')
     expect(describeChange(plain, layer(0))).toBe('Layers')
+  })
+
+  it('calls the wheels toning in black and white, as the panel does', () => {
+    const gray = (hue: number) =>
+      changed((state) => {
+        state.blackWhite.enabled = true
+        state.colorGrading.shadows.hue = hue
+      })
+    expect(describeChange(gray(0), gray(40))).toBe('Toning')
+    expect(describeReset('colorGrading', gray(40))).toBe('Reset Toning')
+  })
+
+  it('says which tool was reset', () => {
+    expect(describeReset('exposure', plain)).toBe('Reset Exposure')
+    expect(describeReset('colorGrading', plain)).toBe('Reset Color Grading')
+    expect(describeReset('retouch', plain)).toBe('Reset Retouch')
   })
 })

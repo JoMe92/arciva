@@ -113,6 +113,18 @@ export function groupsToCopy(state: QuickFixState | null | undefined) {
   return COPIED_GROUPS.filter(({ group }) => !isQuickFixGroupDefault({ ...state, layers }, group))
 }
 
+type Colored = Pick<QuickFixState, 'blackWhite'>
+
+/** As the panel calls it: in black and white, the wheels tone the grays. */
+const nameOf = (group: QuickFixGroupKey, title: string, { blackWhite }: Colored) =>
+  group === 'colorGrading' && blackWhite.enabled ? t('Toning') : title
+
+/** What a step is called that resets a tool, for the notice after it was taken back. */
+export function describeReset(group: QuickFixGroupKey, state: Colored): string {
+  const title = COPIED_GROUPS.find((known) => known.group === group)?.title ?? t('Retouch')
+  return t('Reset {label}', { label: nameOf(group, title, state) })
+}
+
 const changedGroups = (before: Partial<QuickFixState>, after: Partial<QuickFixState>) =>
   COPIED_GROUPS.filter(({ group }) => !deepEqual(before[group], after[group]))
 
@@ -125,9 +137,14 @@ export function describeChange(before: QuickFixState, after: QuickFixState): str
     const own = after.layers.flatMap((layer, at) =>
       changedGroups(before.layers[at].look, layer.look)
     )
-    if (own.length === 1) return own[0].title
+    if (own.length === 1) {
+      const colored = after.layers.find(
+        ({ look }, at) => !deepEqual(before.layers[at].look, look)
+      )!.look
+      return nameOf(own[0].group, own[0].title, colored)
+    }
   }
-  return changed[0].title
+  return nameOf(changed[0].group, changed[0].title, after)
 }
 
 /** Replaces the chosen groups of `target`. The caller fits the crop to the photo. */

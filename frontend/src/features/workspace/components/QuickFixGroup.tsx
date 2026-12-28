@@ -126,19 +126,22 @@ export function QuickFixGroup({
     return (
       <section aria-label={title}>
         {hasButtons ? (
-          <div className="mb-1 flex min-h-11 items-center gap-2">
-            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h3>
-            <ToolButtons title={title} changed={changed} />
-            {onAuto ? (
-              <button
-                type="button"
-                onClick={onAuto}
-                aria-label={t('Auto {title}', { title: inSentence(title) })}
-                className="btn btn--secondary btn--compact"
-              >
-                {t('Auto')}
-              </button>
-            ) : null}
+          // With large text, the buttons go below the name, which stays whole.
+          <div className="mb-1 flex min-h-11 flex-wrap items-center gap-x-2">
+            <h3 className="min-w-0 flex-[1_1_7.5rem] truncate text-sm font-semibold">{title}</h3>
+            <div className="ml-auto flex items-center gap-2">
+              <ToolButtons title={title} changed={changed} />
+              {onAuto ? (
+                <button
+                  type="button"
+                  onClick={onAuto}
+                  aria-label={t('Auto {title}', { title: inSentence(title) })}
+                  className="btn btn--secondary btn--compact"
+                >
+                  {t('Auto')}
+                </button>
+              ) : null}
+            </div>
           </div>
         ) : null}
         {children}
@@ -161,12 +164,12 @@ export function QuickFixGroup({
     <section
       className={`flex shrink-0 flex-col border-b border-border ${onLayer ? 'shadow-[inset_3px_0_0_var(--primary)]' : ''}`}
     >
-      <div className="wide-bar flex items-center gap-1 px-4 py-2">
+      <div className="wide-bar flex flex-wrap items-center gap-x-1 px-4 py-2">
         <button
           type="button"
           onClick={toggle}
           aria-expanded={open}
-          className="flex flex-1 items-center gap-2 text-left"
+          className="flex flex-[1_1_7.5rem] items-center gap-2 text-left"
         >
           <ChevronRightIcon
             className={`h-4 w-4 transition-transform duration-200 ${onLayer ? 'text-primary' : 'text-text-muted'} ${
@@ -178,12 +181,15 @@ export function QuickFixGroup({
               {title}
               {changed ? ' ' : null}
               {changed ? (
-                <span
-                  role="img"
-                  aria-label={t('changed')}
-                  title={t('Changed')}
-                  className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle"
-                />
+                // It takes no room, or a name could need a second line because of it.
+                <span className="relative">
+                  <span
+                    role="img"
+                    aria-label={t('changed')}
+                    title={t('Changed')}
+                    className="absolute left-1.5 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-primary"
+                  />
+                </span>
               ) : null}
             </span>
             {subtitle && (
@@ -191,17 +197,19 @@ export function QuickFixGroup({
             )}
           </div>
         </button>
-        <ToolButtons title={title} changed={changed} />
-        {onAuto && (
-          <button
-            type="button"
-            onClick={onAuto}
-            aria-label={t('Auto {title}', { title: inSentence(title) })}
-            className="btn btn--secondary btn--compact min-h-8 px-3"
-          >
-            {t('Auto')}
-          </button>
-        )}
+        <div className="ml-auto flex items-center gap-1">
+          <ToolButtons title={title} changed={changed} />
+          {onAuto && (
+            <button
+              type="button"
+              onClick={onAuto}
+              aria-label={t('Auto {title}', { title: inSentence(title) })}
+              className="btn btn--secondary btn--compact min-h-8 px-3"
+            >
+              {t('Auto')}
+            </button>
+          )}
+        </div>
       </div>
       {open && <div className="px-4 pb-4 pt-1">{children}</div>}
     </section>

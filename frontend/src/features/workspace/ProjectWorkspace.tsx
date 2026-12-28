@@ -86,6 +86,7 @@ import {
   mirrorEdits,
   groupsToCopy,
   describeChange,
+  describeReset,
   withFraming,
   withoutLook,
   areQuickFixStatesEqual,
@@ -2624,7 +2625,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
-      description?: string,
+      description?: string | ((before: QuickFixState) => string),
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
@@ -2649,7 +2650,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!changed) return
 
       const step = {
-        description: description ?? describeChange(before, after),
+        description:
+          typeof description === 'function'
+            ? description(before)
+            : (description ?? describeChange(before, after)),
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
       }
@@ -2671,7 +2675,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const handleQuickFixGroupReset = useCallback(
     (group: QuickFixGroupKey) =>
-      applyQuickFixChange((prev) => resetQuickFixGroup(prev, group), t('Reset a tool')),
+      applyQuickFixChange(
+        (prev) => resetQuickFixGroup(prev, group),
+        (before) => describeReset(group, before)
+      ),
     [applyQuickFixChange]
   )
   /** How many photos the tools change. */

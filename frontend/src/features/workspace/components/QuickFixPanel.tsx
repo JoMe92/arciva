@@ -12,6 +12,7 @@ import {
   QuickFixGroupKey,
   QuickFixState,
   createDefaultQuickFixState,
+  describeReset,
   focusLayer,
   hasMix,
   hasQuickFixAdjustments,
@@ -225,7 +226,8 @@ function QuickFixPanelComponent({
     if (!group || group === 'layers' || controlsDisabled || cropping) return {}
     return {
       onReset: () => {
-        if (onLayer) change((prev) => withoutTool(prev, group))
+        if (onLayer)
+          change((prev) => withoutTool(prev, group), describeReset(group, displayedState))
         else for (const key of groupsOf(group)) onPhotoGroupReset(key)
       },
       // The photo itself does not change, only what is shown of it.

@@ -139,7 +139,7 @@ const SmallWheel = memo(function SmallWheel({
       <div
         className={`wide-bar flex items-center ${
           isBeside
-            ? 'w-18 flex-shrink-0 flex-col'
+            ? 'min-w-18 flex-shrink-0 flex-col'
             : `mt-1 ${isRow ? 'justify-center' : 'flex-wrap justify-between'}`
         }`}
       >
@@ -150,8 +150,9 @@ const SmallWheel = memo(function SmallWheel({
           aria-description={brightness}
           title={brightness ? `${enlarge} (${brightness})` : enlarge}
           onClick={() => onEnlarge(part)}
-          className={`btn btn--plain btn--compact relative max-w-full gap-1 px-1 ${form === 'full' ? '' : 'text-caption'} ${
-            isBeside || isRow ? '' : '-ml-1'
+          className={`btn btn--plain btn--compact relative gap-1 px-1 ${form === 'full' ? '' : 'text-caption'} ${
+            // A long name may be a little wider than its wheel: those next to it are short.
+            isBeside || isRow ? '' : form === 'full' ? '-ml-1 max-w-full' : '-ml-1'
           }`}
         >
           <span className="truncate">{label}</span>

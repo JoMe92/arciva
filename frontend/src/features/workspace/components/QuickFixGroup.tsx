@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useState } from 'react'
+import React, { createContext, useContext, useRef, useState } from 'react'
 import { ChevronRightIcon } from './icons'
 import { ResetIcon } from './QuickFixSlider'
 import { isGroupOpen, rememberGroup } from './openGroups'
 import { holdHandlers } from '../../../shared/hold'
+import { showOpened } from '../../../shared/showOpened'
 import { t, inSentence } from '../../../shared/i18n'
 
 /** The title of the only group to show, without a card. Null shows all groups. */
@@ -113,8 +114,10 @@ export function QuickFixGroup({
   const onLayer = useContext(OnLayerContext)
   const shown = useContext(ShownGroupsContext)
   const toolActions = useContext(ToolActionsContext)(title)
+  const section = useRef<HTMLElement>(null)
   const toggle = () => {
     setOpen(!open)
+    if (!open) showOpened(section.current)
     rememberGroup(name, !open)
   }
 
@@ -162,6 +165,7 @@ export function QuickFixGroup({
 
   return (
     <section
+      ref={section}
       className={`flex shrink-0 flex-col border-b border-border ${onLayer ? 'shadow-[inset_3px_0_0_var(--primary)]' : ''}`}
     >
       <div className="wide-bar flex flex-wrap items-center gap-x-1 px-4 py-2">

@@ -99,6 +99,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-20 | What is compared stands in sight together, on every size of LAY-14. If there is too little room, it gets smaller or shows less, and the rest is in a large view of one | [Layout](patterns.md#layout) | `wheelLayout.test.ts`, Eye |
+| LAY-21 | What somebody opens in a panel scrolls into sight, no further than needed; if it is taller than the panel, its title stands at the top. It jumps there if less motion is wanted | [Sections in a panel](components.md#panel) | `openGroups.test.tsx` |
 
 ## Navigation
 

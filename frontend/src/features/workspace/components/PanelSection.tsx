@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { ChevronRightIcon } from './icons'
+import { showOpened } from '../../../shared/showOpened'
 
 /** A part of a side panel that can be closed, separated from the next one by a line. */
 export function PanelSection({
@@ -30,7 +31,10 @@ export function PanelSection({
         type="button"
         aria-expanded={open}
         aria-controls={`${id}-content`}
-        onClick={onToggle}
+        onClick={(event) => {
+          onToggle()
+          if (!open) showOpened(event.currentTarget.parentElement)
+        }}
         className="flex min-h-11 items-center gap-2 px-4 text-left text-sm font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <ChevronRightIcon

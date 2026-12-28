@@ -47,7 +47,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         }
         if (origin == null) {
             // Only what is part of the app. Nobody hears of a phone that is used without a server.
-            return if (ServerAddress.staysHere(request.url.scheme, asked, path, page)) super.shouldInterceptRequest(view, request) else answer(504, "Gateway Timeout", NO_SERVER)
+            return if (ServerAddress.staysHere(request.url.scheme, asked, path, page)) super.shouldInterceptRequest(view, request)?.let(::onlyHere) else answer(504, "Gateway Timeout", NO_SERVER)
         }
         if (asked != origin) {
             // Such as the pictures of a map.
@@ -76,6 +76,11 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         answer.headers,
         answer.content,
     )
+
+    /** Each file says so, because a worker follows the rule of its own file and not that of the page. */
+    private fun onlyHere(file: WebResourceResponse) = file.apply {
+        responseHeaders = responseHeaders.orEmpty() + ("Content-Security-Policy" to ONLY_HERE)
+    }
 
     /** Null if the request may leave the device, with the login. */
     private fun refuse(origin: String, request: WebResourceRequest): WebResourceResponse? = try {
@@ -115,6 +120,13 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     companion object {
         private const val NOT_ALLOWED = "Arciva may not use mobile data."
         private const val NO_SERVER = "Arciva has no server. Nothing leaves this phone."
+
+        /**
+         * The page may only ask the app itself. A script inside of the page is how Capacitor reaches
+         * it in an old WebView.
+         */
+        private const val ONLY_HERE = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; " +
+            "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'"
         private const val ASK_FIRST = "This would use mobile data, and nobody has allowed it."
 
         fun isForServer(path: String) =

@@ -64,7 +64,8 @@ class MainActivity : BridgeActivity() {
         Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
-        // Also for what does not come to `ServerRequests`, such as a WebSocket.
+        // Also for what does not come to `ServerRequests`. Only a new WebView holds back a WebSocket
+        // with it, so the page may not open one either, see `ServerRequests.ONLY_HERE`.
         bridge.webView.settings.blockNetworkLoads = server == null
         bridge.webView.setDownloadListener { url, _, disposition, type, length ->
             download(url, disposition, type, length.takeIf { it > 0 })

@@ -386,18 +386,22 @@ class AppTest {
         }
     }
 
-    /** Asks for something of these addresses in each way that a page has. */
+    /**
+     * Asks for something of these addresses in each way that a page has. Each way has a name of
+     * its own under `page.example`, because a proxy only hears the name of an https address.
+     */
     private fun askFor(vararg hosts: String) {
         for (host in hosts) {
             run(
                 """(() => {
-                    new Image().src = '$host/picture.png';
-                    fetch('$host/fetch', {mode: 'no-cors'}).catch(() => 0);
-                    navigator.sendBeacon('$host/beacon', 'x');
+                    const at = (way) => '$host/x'.replace('page.example', way + '.page.example');
+                    new Image().src = at('picture');
+                    fetch(at('fetch'), {mode: 'no-cors'}).catch(() => 0);
+                    navigator.sendBeacon(at('beacon'), 'x');
                     const frame = document.createElement('iframe');
-                    frame.src = '$host/frame';
+                    frame.src = at('frame');
                     document.body.append(frame);
-                    try { new WebSocket('$host/socket'.replace('http', 'ws')) } catch { }
+                    try { new WebSocket(at('socket').replace('http', 'ws')) } catch { }
                 })()""",
             )
         }
@@ -405,11 +409,11 @@ class AppTest {
 
     @Test
     fun nothingLeavesAPhoneWithoutAServer() = Outside().use { outside ->
-        // With a server, both ways out are seen. Otherwise an empty list would say nothing.
+        // With a server, every way out is seen. Otherwise an empty list would say nothing.
         openSignedIn()
         askFor("http://page.example")
         runCatching { (URL("http://code.example/").openConnection() as HttpURLConnection).responseCode }
-        for (host in listOf("page.example", "code.example")) {
+        for (host in listOf("picture", "fetch", "beacon", "frame", "socket").map { "$it.page.example" } + "code.example") {
             val end = System.currentTimeMillis() + 60_000
             while (outside.asked.none { host in it } && System.currentTimeMillis() < end) Thread.sleep(250)
             assertTrue("$host is not among ${outside.asked}", outside.asked.any { host in it })

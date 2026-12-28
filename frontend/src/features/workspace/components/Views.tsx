@@ -1,5 +1,6 @@
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import React, {
+  memo,
   useContext,
   useState,
   useRef,
@@ -312,8 +313,11 @@ function BrokenBadge({ photo }: { photo: Photo }) {
   )
 }
 
-/** The small picture of a photo, or the placeholder if there is none or it is gone. */
-function Thumb({
+/**
+ * The small picture of a photo, or the placeholder if there is none or it is gone. With `memo`,
+ * like all parts of a tile: a list draws again with every key, and has up to 60 of them.
+ */
+const Thumb = memo(function Thumb({
   photo,
   src: file,
   srcSet,
@@ -358,7 +362,7 @@ function Thumb({
       }}
     />
   )
-}
+})
 
 /** How many photos are in the stack. Opens and closes it. */
 function StackButton({
@@ -416,7 +420,7 @@ const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
 }
 
 /** A photo in the grid with its edits. The file without them stays until they are drawn. */
-function GridImage({
+const GridImage = memo(function GridImage({
   photo,
   state,
   sizes,
@@ -469,7 +473,7 @@ function GridImage({
       ) : null}
     </>
   )
-}
+})
 
 const NO_ADJUSTMENTS = {}
 
@@ -1585,7 +1589,13 @@ export function DetailView({
   )
 }
 
-export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
+export const ThumbContent = memo(function ThumbContent({
+  p,
+  place,
+}: {
+  p: Photo
+  place?: PhotoPlace
+}) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
@@ -1614,10 +1624,10 @@ export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
       ) : null}
     </div>
   )
-}
+})
 
 /** Name and rating of a photo. The bar below the grid changes them. */
-export function ThumbCaption({ p }: { p: Photo }) {
+export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
   const statusBadge: BadgeConfig | null = (() => {
     const problem = problemOf(p)
     if (p.status === 'READY' && problem)
@@ -1697,4 +1707,4 @@ export function ThumbCaption({ p }: { p: Photo }) {
       </span>
     </div>
   )
-}
+})

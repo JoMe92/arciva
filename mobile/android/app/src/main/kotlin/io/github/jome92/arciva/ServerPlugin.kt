@@ -25,6 +25,7 @@ class ServerPlugin : Plugin() {
         // Also for what does not come to `ServerRequests`. Only a new WebView holds back a WebSocket
         // with it, so the page may not open one either, see `ServerRequests.ONLY_HERE`.
         bridge.webView.settings.blockNetworkLoads = Server.saved(context) == null
+        MovedSettings.install(bridge.webView, Server.saved(context) ?: Server.NONE, Server.moved(context))
     }
 
     // Plugins are called on a thread of their own, so waiting for the network is fine.
@@ -36,7 +37,7 @@ class ServerPlugin : Plugin() {
         for (candidate in candidates) {
             try {
                 val found = Server.find(candidate)
-                Server.save(context, found.origin, found.identity)
+                Server.save(context, found.origin, found.identity, MovedSettings.pack(call.getObject("settings")))
                 call.resolve()
                 return openAgain()
             } catch (error: IOException) {
@@ -73,7 +74,7 @@ class ServerPlugin : Plugin() {
         // The rules stay, and wait until the user confirms them.
         BackupSettings(context).disconnect()
         BackupSettings(context).forgetImports()
-        Server.save(context, null)
+        Server.save(context, null, moved = MovedSettings.pack(call.getObject("settings")))
         BackupSchedule.update(context)
         Offline.leaveServer(context)
         Downloads.endOthers(context, null)

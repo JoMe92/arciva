@@ -1,5 +1,6 @@
 import { t } from './i18n'
 import { loadFile } from './api/files'
+import { settingsToMove } from './movedSettings'
 /** What the app for phones adds to the interface. In a browser, none of this is there. */
 
 type Bridge = {
@@ -62,10 +63,13 @@ export const isAlone = () =>
 
 /** Afterwards, the app opens again with the address of the server. */
 export const connectServer = (address: string) =>
-  bridge()!.nativePromise<void>('ArcivaServer', 'connect', { address })
+  bridge()!.nativePromise<void>('ArcivaServer', 'connect', {
+    address,
+    settings: settingsToMove(),
+  })
 
 export const disconnectServer = () =>
-  bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', {})
+  bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', { settings: settingsToMove() })
 
 /** Icons of the system that can be seen on the page. The app only knows the mode of the phone. */
 export function styleSystemBars(mode: 'light' | 'dark') {

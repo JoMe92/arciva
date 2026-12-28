@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ConnectServer from '../../pages/ConnectServer'
 import { triggerBrowserDownload } from '../downloads'
+import { settingsToMove } from '../movedSettings'
 import { addSharing, hasPlugin, isNative, needsServer, serverOrigin } from '../native'
 import { primeTheme } from '../theme'
 
@@ -105,7 +106,9 @@ describe('app for phones', () => {
     fireEvent.change(input, { target: { value: 'raspberrypi:8000' } })
     fireEvent.submit(input.closest('form')!)
     expect(await screen.findByRole('alert')).toHaveTextContent('No server answers')
-    expect(calls).toEqual([['ArcivaServer', 'connect', { address: 'raspberrypi:8000' }]])
+    expect(calls).toEqual([
+      ['ArcivaServer', 'connect', { address: 'raspberrypi:8000', settings: settingsToMove() }],
+    ])
     expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled()
     expect(needsServer('arciva.invalid')).toBe(true)
   })

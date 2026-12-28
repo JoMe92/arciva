@@ -19,6 +19,7 @@ object Server {
     private const val KEY = "origin"
     private const val IDENTITY = "identity"
     private const val ALONE = "alone"
+    private const val MOVED = "moved"
 
     /** How long an answer counts while the device stays in the same network. */
     private const val TRUSTED_MS = 10 * 60_000L
@@ -37,9 +38,16 @@ object Server {
     /** The public key of the server. Null if it has not shown one, such as an older version. */
     fun key(context: Context): String? = settings(context).getString(IDENTITY, null)
 
-    /** `identity` is the public key of the server. Without one, the first answer brings it. */
-    fun save(context: Context, origin: String?, identity: String? = null) {
+    /** What the page at this address gets from the one before, see [MovedSettings]. */
+    fun moved(context: Context): String? = settings(context).getString(MOVED, null)
+
+    /**
+     * `identity` is the public key of the server. Without one, the first answer brings it. `moved` is
+     * saved in the same step: the next start finds the old address or the new one with its settings.
+     */
+    fun save(context: Context, origin: String?, identity: String? = null, moved: String? = null) {
         settings(context).edit(commit = true) {
+            if (moved == null) remove(MOVED) else putString(MOVED, moved)
             if (origin == null) remove(KEY) else putString(KEY, origin)
             if (identity == null) remove(IDENTITY) else putString(IDENTITY, identity)
         }

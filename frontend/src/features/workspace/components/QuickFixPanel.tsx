@@ -338,11 +338,14 @@ function QuickFixPanelComponent({
               onChange={onApplyToSelectionChange}
             />
           ) : null}
-          <p role="status" className="text-caption text-text-muted">
-            {several
-              ? t('Changes apply to {editedCount} photos.', { editedCount })
-              : t('Changes apply only to the open photo.')}
-          </p>
+          {/* The switch says it already, unless the open photo is not one of the selected. */}
+          {onApplyToSelectionChange && (!several || editedCount === selectionCount) ? null : (
+            <p role="status" className="text-caption text-text-muted">
+              {several
+                ? t('Changes apply to {editedCount} photos.', { editedCount })
+                : t('Changes apply only to the open photo.')}
+            </p>
+          )}
         </div>
       ) : null}
 

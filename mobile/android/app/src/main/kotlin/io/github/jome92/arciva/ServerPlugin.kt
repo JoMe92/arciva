@@ -7,6 +7,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.download.Downloads
 import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 import javax.net.ssl.SSLException
@@ -51,6 +52,7 @@ class ServerPlugin : Plugin() {
         Server.save(context, null)
         BackupSchedule.update(context)
         Offline.leaveServer(context)
+        Downloads.endOthers(context, null)
         call.resolve()
         openAgain()
     }

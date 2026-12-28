@@ -229,7 +229,7 @@ describe('TopBar layout', () => {
   it('keeps the name of the project readable with large letters on a phone', () => {
     render(
       <ThemeProvider>
-        <TopBar {...baseProps} layout="mobile" />
+        <TopBar {...baseProps} view="grid" layout="mobile" />
       </ThemeProvider>
     )
     const name = screen.getByRole('button', { name: baseProps.projectName })

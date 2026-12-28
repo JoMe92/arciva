@@ -128,7 +128,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   })
 
   const { user } = useAuth()
-  const { checking, welcome } = useWelcome(user?.id, !archiveMode && apiProjects?.length === 0)
+  const { checking, welcome } = useWelcome(
+    user?.id,
+    // It asks where the photos come from, which only a server can fetch.
+    !archiveMode && canDo('server') && apiProjects?.length === 0
+  )
 
   useEffect(() => {
     if (!apiProjects) return
@@ -555,7 +559,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             <PlusIcon className="h-4 w-4" aria-hidden="true" />
             {say('New project')}
           </button>
-          {addItems.length ? (
+          {canDo('import') ? (
             <OverflowMenu
               label={say('More ways to begin')}
               trigger={{

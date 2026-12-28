@@ -24,6 +24,9 @@ import org.json.JSONObject
  */
 class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     private val context = bridge.context
+
+    /** Where this window shows the interface. */
+    private val page = ServerAddress.origin(bridge.localUrl)
     private val pictures = PhonePictures(context)
     private val shared = SharedPhotos(context)
     private val library = LibraryPictures(context)
@@ -44,7 +47,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         }
         if (origin == null) {
             // Only what is part of the app. Nobody hears of a phone that is used without a server.
-            return if (ServerAddress.staysHere(request.url.scheme, asked, path)) super.shouldInterceptRequest(view, request) else answer(504, "Gateway Timeout", NO_SERVER)
+            return if (ServerAddress.staysHere(request.url.scheme, asked, path, page)) super.shouldInterceptRequest(view, request) else answer(504, "Gateway Timeout", NO_SERVER)
         }
         if (asked != origin) {
             // Such as the pictures of a map.

@@ -40,7 +40,9 @@ beforeEach(() => {
     vi.stubGlobal(
       name,
       class {
-        constructor(url?: string) {
+        constructor(url?: string | URL) {
+          // The one for the pictures of the workspace only gets what the page has.
+          if (name === 'Worker' && !String(url).includes('modelWorker')) return
           outside.push(`${name} ${url ?? ''}`)
         }
       }
@@ -57,11 +59,7 @@ async function settled() {
   for (let quiet = 0; quiet < 5; quiet++) await act(() => new Promise((go) => setTimeout(go, 60)))
 }
 
-async function open(path: string) {
-  window.history.replaceState(null, '', path)
-  const { startLibrary, openLibrary } = await import('../../shared/library')
-  startLibrary()
-  await openLibrary('this-phone')
+async function addProject() {
   const { send } = await import('../../shared/api/send')
   const made = await send('/v1/projects', {
     method: 'POST',
@@ -73,6 +71,14 @@ async function open(path: string) {
     body: JSON.stringify({ asset_ids: [PHOTO] }),
   })
   expect(linked.ok).toBe(true)
+}
+
+async function open(path: string, { empty = false } = {}) {
+  window.history.replaceState(null, '', path)
+  const { startLibrary, openLibrary } = await import('../../shared/library')
+  startLibrary()
+  await openLibrary('this-phone')
+  if (!empty) await addProject()
   const { default: App } = await import('../App')
   render(
     <ThemeProvider>
@@ -110,6 +116,16 @@ const WITH_SERVER = [
 it.each(HERE)('asks nobody for anything on %s', async (path) => {
   await open(path)
   expect(screen.queryByText('This page needs a server')).toBeNull()
+  nothingAsked()
+})
+
+it('begins on the start page, and not with the welcome of a new account', async () => {
+  // No photos either, as on a new phone.
+  phone.remove()
+  phone = new FakePhone('')
+  await open('/', { empty: true })
+  expect(window.location.pathname).toBe('/')
+  expect(screen.getByText('No projects yet')).toBeInTheDocument()
   nothingAsked()
 })
 

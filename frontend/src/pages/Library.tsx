@@ -17,6 +17,7 @@ const NOTHING_FOUND = { message: t('There are no photos or videos in what you ch
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
+  const canImport = canDo('import')
   const { compact } = useCompactLayout()
   const queryClient = useQueryClient()
   const location = useLocation()
@@ -39,15 +40,13 @@ export default function Library() {
     setDropped(undefined)
   }
   // Phones have a gallery instead of folders, which needs no question first.
-  const askForFiles = canDo('import')
-    ? () => (isTouchDevice() ? fileInputRef.current?.click() : setImporting(true))
-    : undefined
+  const askForFiles = () => (isTouchDevice() ? fileInputRef.current?.click() : setImporting(true))
 
   return (
     <div
       className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]"
       onDragOver={(event) => {
-        if (!askForFiles || !event.dataTransfer.types.includes('Files')) return
+        if (!canImport || !event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
         setDragActive(true)
       }}
@@ -57,7 +56,7 @@ export default function Library() {
       onDrop={(event) => {
         event.preventDefault()
         setDragActive(false)
-        if (!askForFiles) return
+        if (!canImport) return
         const taken = takeDropped(event.dataTransfer)
         // Reading a folder can take a while, and not all of it may be wanted.
         if (taken.hasFolder) {
@@ -67,7 +66,7 @@ export default function Library() {
       }}
     >
       <AppHeader title={t('Library')}>
-        {askForFiles ? (
+        {canImport ? (
           <button
             type="button"
             onClick={askForFiles}
@@ -89,7 +88,7 @@ export default function Library() {
             key={(location.state as { alike?: string[] } | null)?.alike ? location.key : 'library'}
             mode="page"
             onPickingChanged={setPicking}
-            onImport={askForFiles}
+            onImport={canImport ? askForFiles : undefined}
           />
         </div>
         {dragActive ? (

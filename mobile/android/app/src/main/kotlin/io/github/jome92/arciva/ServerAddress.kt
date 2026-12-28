@@ -22,9 +22,11 @@ object ServerAddress {
     /**
      * Whether a request without a server is for the app itself: for a file of the interface, or for
      * something that the page has made, such as `blob:`. `origin` is null if the address is odd.
+     * `page` is where this window shows the interface. For a moment after the user has left a server,
+     * that is still its address, and the page may load more of its files. They come from the app.
      */
-    fun staysHere(scheme: String?, origin: String?, path: String) =
-        if (scheme?.lowercase() in setOf("http", "https", "ws", "wss", "ftp")) origin == Server.NONE && !ServerRequests.isForServer(path) else true
+    fun staysHere(scheme: String?, origin: String?, path: String, page: String? = Server.NONE) =
+        if (scheme?.lowercase() in setOf("http", "https", "ws", "wss", "ftp")) origin != null && origin == page && !ServerRequests.isForServer(path) else true
 
     /** Scheme, host and port, written the way the browser writes them. Null if it is no web address. */
     fun origin(url: String): String? {

@@ -61,4 +61,15 @@ class ServerAddressTest {
         )
         for (other in others) assertFalse(other, staysHere(other))
     }
+
+    @Test
+    fun `the page of a server that was left still gets files of the app, but nothing else`() {
+        val old = "https://photos.example.com"
+        assertTrue(ServerAddress.staysHere("https", old, "/assets/Library.js", old))
+        assertFalse(ServerAddress.staysHere("https", old, "/v1/projects", old))
+        assertFalse(ServerAddress.staysHere("https", "https://tiles.example.com", "/1.png", old))
+        assertFalse(ServerAddress.staysHere("https", old, "/assets/Library.js"))
+        // An odd address of a page that has none either.
+        assertFalse(ServerAddress.staysHere("https", null, "/", null))
+    }
 }

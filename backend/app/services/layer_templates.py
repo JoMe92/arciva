@@ -31,6 +31,8 @@ class TemplateLayer(NamedTuple):
     preset: str
     settings: schemas.PresetLayer
     need: Need
+    #: How soft a circle is, if nothing else was said.
+    feather: float | None = None
 
 
 class Template(NamedTuple):
@@ -64,7 +66,8 @@ def _built_in() -> list[Template]:
         for layer in entry["layers"]:
             settings = schemas.PresetLayer.model_validate(layer)
             need = _need_of(settings, own=False)
-            layers.append(TemplateLayer(layer["preset"], settings, need))
+            feather = layer.get("feather")
+            layers.append(TemplateLayer(layer["preset"], settings, need, feather))
         templates.append(Template(entry["name"], False, entry["next"], layers))
     return templates
 
@@ -107,13 +110,24 @@ def _all_but(parts: Mask) -> Mask:
     return turned
 
 
+def softened(template: Template, area: Mask) -> Mask:
+    """The circles of the assistant are as soft as those that a user draws."""
+    feather = next((x.feather for x in template.layers if x.feather is not None), None)
+    if feather is None:
+        return area
+    return [
+        {"feather": feather, **part} if part.get("type") == "radial" else part
+        for part in area
+    ]
+
+
 def layers_of(
     template: Template, names: list[str], place: Mask, there: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """New layers for a photo that has the layers `there`, the lowest first."""
     taken = {layer.get("name") or "" for layer in there}
     made = []
-    for number, (preset, settings, need) in enumerate(template.layers):
+    for number, (preset, settings, need, _) in enumerate(template.layers):
         wanted = names[number].strip() if number < len(names) else ""
         name = _free_name(wanted[:60] or settings.name, taken)
         taken.add(name)

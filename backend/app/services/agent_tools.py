@@ -1358,7 +1358,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             there = before.get("layers") or []
             if len(there) + len(template.layers) > schemas.MAX_LAYERS:
                 raise ToolError("This photo has no room for so many layers.")
-            mask = await mask_of(photo_id, area or [])
+            places = layer_templates.softened(template, area or [])
+            mask = await mask_of(photo_id, places)
             layers = layer_templates.layers_of(template, names or [], mask, there)
             wanted = {**before, "layers": [*there, *layers]}
             after = await api.save_adjustments(*place, wanted)
@@ -1368,8 +1369,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             step.label = done.format(shown, count(1))
             waiting = [
                 _quoted(layer["name"])
-                for layer, (_, _, need) in zip(layers, template.layers)
-                if need == "paint"
+                for layer, known in zip(layers, template.layers)
+                if known.need == "paint"
             ]
             answer: list[Any] = [f"{step.label}."]
             if waiting:
@@ -1388,8 +1389,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if mask:
                 shown_mask = next(
                     layer["mask"]
-                    for layer, (_, _, need) in zip(layers, template.layers)
-                    if need == "place"
+                    for layer, known in zip(layers, template.layers)
+                    if known.need == "place"
                 )
                 try:
                     answer += await mask_view(photo_id, shown_mask, None)

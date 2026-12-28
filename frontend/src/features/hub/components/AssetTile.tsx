@@ -49,10 +49,10 @@ const Photo: React.FC<{
   const picture = usePicture(thumb)
   const holdsBack = useHoldsBack()
   const unreadable = useUnreadable(thumb)
-  if (tile.primary.broken || unreadable)
+  if (tile.primary.broken || tile.primary.not_uploaded || unreadable)
     return (
       <div className={className}>
-        <BrokenPhoto />
+        <BrokenPhoto codes={tile.primary.not_uploaded ? ['NOT_UPLOADED'] : []} />
       </div>
     )
   if (thumb && picture !== 'load')
@@ -198,7 +198,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${primary.not_uploaded ? t(', not uploaded') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'

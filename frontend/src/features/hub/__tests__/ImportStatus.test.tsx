@@ -6,6 +6,7 @@ import {
   beginUploads,
   completeUpload,
   initUpload,
+  leaveUploads,
   putUpload,
   receivedBytes,
 } from '../../../shared/api/uploads'
@@ -15,13 +16,14 @@ import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportNotice from '../components/ImportNotice'
 import ImportStatus from '../components/ImportStatus'
 import ImportProgress from '../components/ImportProgress'
-import { forgetImport, setImportOwner, startImport } from '../importPhotos'
+import { forgetImport, isExpected, setImportOwner, startImport } from '../importPhotos'
 import { ProgressSlot } from '../progressSlot'
 
 vi.mock('../../../shared/api/uploads', () => ({
   beginUploads: vi.fn(),
   initDirectUpload: vi.fn(),
   initUpload: vi.fn(),
+  leaveUploads: vi.fn(),
   putUpload: vi.fn(),
   receivedBytes: vi.fn(),
   completeUpload: vi.fn(),
@@ -122,6 +124,28 @@ it('imports the other photos when one fails, and goes on with it afterwards', as
   expect(initUpload).toHaveBeenCalledTimes(5)
   // Only the rest is sent.
   expect(vi.mocked(putUpload).mock.lastCall?.[4]).toBe(3)
+})
+
+it('tells the server which photos no longer come when the page is closed', async () => {
+  vi.mocked(leaveUploads).mockReset().mockResolvedValue(undefined)
+  const sent: (() => void)[] = []
+  vi.mocked(putUpload).mockImplementation(
+    () => new Promise((resolve) => sent.push(() => resolve({ ok: true, bytes: 1 })))
+  )
+  show()
+  await start(['1.jpg', '2.jpg'])
+  await waitFor(() => expect(sent).toHaveLength(2))
+  expect(isExpected('2.jpg')).toBe(true)
+  await act(async () => sent[0]())
+  await waitFor(() => expect(completeUpload).toHaveBeenCalledTimes(1))
+  window.dispatchEvent(new Event('pagehide'))
+  expect(leaveUploads).toHaveBeenCalledExactlyOnceWith(['2.jpg'])
+
+  await act(async () => sent[1]())
+  await ring('2 photos imported')
+  window.dispatchEvent(new Event('pagehide'))
+  expect(leaveUploads).toHaveBeenCalledTimes(1)
+  expect(isExpected('2.jpg')).toBe(false)
 })
 
 const WAIT = { timeout: 5_000 }

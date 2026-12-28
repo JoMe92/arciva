@@ -23,6 +23,7 @@ from .folders import is_exported
 from .pairing import library_pairs, stacks_pairs
 from .photo_discard import suggested
 from .photo_suggestions import pick_limit, stars_of
+from .unfinished_uploads import given_up_since
 
 #: More than this is loaded faster from the start.
 MAX_CHANGES = 2000
@@ -215,11 +216,15 @@ async def find_changes(
             models.MetadataState,
             models.MetadataState.link_id == models.ProjectAsset.id,
         )
-        # Three questions, so that each finds an index. The rows of photos are large.
+        given_up = given_up_since(user_id, since)
+        if project_id:
+            given_up = given_up.where(models.Asset.id.in_(links))
+        # Four questions, so that each finds an index. The rows of photos are large.
         query = union(
             photos,
             links.where(models.ProjectAsset.updated_at >= since),
             states.where(models.MetadataState.updated_at >= since),
+            given_up,
         )
         rows = await db.scalars(
             query.limit(MAX_CHANGES + 1), execution_options={"include_deleted": True}

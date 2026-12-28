@@ -408,3 +408,17 @@ it('has keys for the mask only while a layer is chosen', () => {
   expect(page).toHaveBeenCalledTimes(1)
   window.removeEventListener('keydown', page)
 })
+
+it('never moves the lines of a tool sideways, also with the focus on a number', () => {
+  const [css] = Object.values(
+    import.meta.glob<string>('/src/design-system/components.css', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })
+  )
+  const rule = (selector: string) => css.split(`\n  ${selector} {`)[1].split('}')[0]
+  // What is only hidden can be scrolled by the focus.
+  expect(rule('.layer-controls')).toContain('overflow: clip')
+  expect(rule('.slider-line button:last-child')).toContain('margin-right: 0')
+})

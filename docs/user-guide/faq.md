@@ -20,6 +20,9 @@ Open the trash in the library and choose **Restore**. After 30 days, or **Delete
 **Arciva takes longer to start after an update.**
 This happens once if the update prepares the database for faster lists. With 300,000 photos, version 0.53.0 needs about 20 to 40 seconds for it on a Raspberry Pi 5. Your photos do not change.
 
+**A page says "No connection".**
+Your photos are not gone. They are on your server, and this device cannot reach it right now. What you have already opened stays in sight. The rest loads by itself as soon as the connection is back.
+
 ## Editing and export
 
 **My RAW photo looks different from the JPEG of the camera.**

@@ -830,6 +830,8 @@ const texts: Texts = {
     'Die Version konnte nicht gespeichert werden. {message}',
   'The version could not be deleted.': 'Die Version konnte nicht gelöscht werden.',
   'The versions could not be loaded.': 'Die Versionen konnten nicht geladen werden.',
+  'No connection. Your versions are here again as soon as it is back.':
+    'Keine Verbindung. Deine Versionen sind wieder hier, sobald sie zurück ist.',
   'Versions of this photo': 'Versionen dieses Fotos',
   'Save the edits as a version': 'Bearbeitung als Version speichern',
   'With the crop, for this photo in this project.':

@@ -580,8 +580,8 @@ export default function ImageHubBrowser({
     return (pages[0]?.total ?? 0) - leftOut
   }, [assetQuery.data, onlyHere, serverOnly, tiles])
   const totalLabel = !unanswered
-    ? // "0 photos" would be wrong as long as nobody knows.
-      assetQuery.isLoading && !onlyHere
+    ? // Nobody knows yet how many there are.
+      assetQuery.isPending && !onlyHere
       ? ''
       : countLabel(total)
     : meaning.pending
@@ -598,7 +598,10 @@ export default function ImageHubBrowser({
     !assetQuery.isFetching &&
     !total
   if (none && noneFor !== words) setNoneFor(words)
-  const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
+  // Also while they wait for the network. A list of no project is not asked for at all.
+  const loading =
+    (assetQuery.isPending && assetQuery.fetchStatus !== 'idle') ||
+    (tab === 'project' && projectQuery.isPending)
 
   const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
   // What is chosen stands in the title, and is known at once. Otherwise the photos decide,
@@ -1992,7 +1995,7 @@ export default function ImageHubBrowser({
               {tab === 'project' ? (
                 <ProjectList
                   projects={projects}
-                  isLoading={projectQuery.isLoading}
+                  isLoading={projectQuery.isPending}
                   error={projectQuery.error}
                   onRetry={() => void projectQuery.refetch()}
                   activeProjectId={activeProjectId}

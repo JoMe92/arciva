@@ -217,3 +217,14 @@ A page without content SHALL say what it is for and offer the first step, if the
 #### Scenario: Last photos deleted
 - **WHEN** a user moves all photos to the trash
 - **THEN** the empty library is shown and the deletion can still be undone
+
+### Requirement: Pages without a connection
+A page whose content waits for the network SHALL say that there is no connection, that nothing is lost, and that it loads by itself. It MUST NOT say that there is nothing, nor show a number of photos it does not know. Content that is already loaded SHALL stay.
+
+#### Scenario: Open a page for the first time without a connection
+- **WHEN** a user opens the library, the trash, the similar photos or the projects, and the browser has no connection
+- **THEN** the page says "No connection" instead of that it is empty
+
+#### Scenario: The connection is back
+- **WHEN** the browser has a connection again
+- **THEN** the page loads without a reload

@@ -141,6 +141,15 @@ describe('waiting', () => {
     })
   })
 
+  it('is not over while a question waits for the network (FB-18)', () => {
+    // `isLoading` is false then, and the page would say that there is nothing.
+    const used = places((text) => (text.match(/(\.|^\s*|, |\{ )isLoading\b(?!=)/gm) ?? []).length)
+    expect(used).toEqual({
+      // Only the name of a property, which gets `isPending`.
+      'features/hub/components/ProjectList.tsx': 2,
+    })
+  })
+
   it('has one part for filters that hide everything (FB-12)', () => {
     const own = places((text) => (text.match(/function NoResults\(/g) ?? []).length)
     expect(own).toEqual({ 'components/NoResults.tsx': 1 })

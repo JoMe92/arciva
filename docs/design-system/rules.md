@@ -211,6 +211,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-15 | A short fact is a `.badge`: plain on the page, `.badge--photo` on a photo, `.badge--ai` for a suggestion, `.badge--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
 | FB-16 | Content that could not be loaded says so in its place with `LoadFailed.tsx`: what is missing, and "Try again" | [Message](components.md#message) | `loadFailed.test.tsx` |
 | FB-17 | Work at one place, such as a part of a photo, says there what happens, with "Cancel". The place stays marked until the result is there, and the message does not cover it. It is said only once, not in a panel as well | [Progress](components.md#progress) | `PhotoToolOverlay.test.tsx`, `besidePlace.test.ts` |
+| FB-18 | What waits for the network is never shown as empty. In its place stands "No connection", and that it loads by itself later: `NoConnection.tsx`, which `Loading.tsx` shows by itself. What is already loaded stays in sight | [Progress](components.md#progress) | `noConnection.test.tsx`, `states.test.ts` |
 
 ## Sending and saving
 

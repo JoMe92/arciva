@@ -1559,36 +1559,48 @@ export default function ImageHubBrowser({
         <div
           className={`flex-wrap items-center gap-2 lg:gap-3 ${libraryEmpty ? 'hidden' : 'flex'}`}
         >
-          {summaryOnTop && picking ? (
-            // Narrow screens have no room for the source as well, which then stays as it is.
-            <p
-              className="flex h-[46px] items-center text-sm font-semibold sm:hidden"
-              aria-hidden="true"
+          {/* One row on a phone, however long the words are, so that "Select" keeps its place. */}
+          <div
+            className={`contents ${summaryOnTop ? 'max-sm:flex max-sm:w-full max-sm:items-center max-sm:gap-2' : ''}`}
+          >
+            {summaryOnTop && picking ? (
+              // Narrow screens have no room for the source as well, which then stays as it is.
+              <p
+                className="min-w-0 flex-1 truncate text-sm font-semibold leading-[46px] sm:hidden"
+                aria-hidden="true"
+              >
+                {pickedLabel}
+              </p>
+            ) : null}
+            <div
+              className={
+                summaryOnTop
+                  ? // The room at the edges is for the ring of the focus.
+                    `no-scrollbar max-sm:-m-1 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto max-sm:p-1 max-[380px]:[&_button]:px-2 ${picking ? 'max-lg:hidden' : ''}`
+                  : undefined
+              }
             >
-              {pickedLabel}
-            </p>
-          ) : null}
-          <div className={summaryOnTop && picking ? 'max-md:hidden' : undefined}>
-            <ViewSegments
-              label={t('Source')}
-              options={SOURCES}
-              value={tab}
-              onChange={(next) => {
-                setTab(next)
-                setSourceOpen(next !== 'all')
-              }}
-            />
+              <ViewSegments
+                label={t('Source')}
+                options={SOURCES}
+                value={tab}
+                onChange={(next) => {
+                  setTab(next)
+                  setSourceOpen(next !== 'all')
+                }}
+              />
+            </div>
+            {summaryOnTop && !(short && filtersOpen) ? (
+              <div className="max-sm:shrink-0 sm:order-last">{summary}</div>
+            ) : null}
           </div>
-          {summaryOnTop && !(short && filtersOpen) ? (
-            <div className="ml-auto sm:order-last sm:ml-0">{summary}</div>
-          ) : null}
           <input
             ref={searchRef}
             type="search"
             aria-label={t('Search photos')}
             title={mode === 'page' ? t('Search photos (/)') : undefined}
             // Too wide for the first row of a phone.
-            className="field field--search min-w-[120px] flex-1 max-sm:basis-3/5 lg:min-h-control-compact lg:py-1.5"
+            className="field field--search min-w-[120px] flex-1 max-sm:basis-1/2 lg:min-h-control-compact lg:py-1.5"
             placeholder={t('Search name, camera, May 2024…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -1604,12 +1616,20 @@ export default function ImageHubBrowser({
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
             className={`btn btn--secondary btn--compact max-lg:min-h-control ${
+              // The word is below the icon, as for the order, so that the search keeps its room.
+              compact
+                ? 'min-w-14 flex-col gap-0.5 rounded-item px-2 py-1 text-[0.6875rem] leading-none'
+                : ''
+            } ${
               filterCount ? 'border-primary bg-surface-muted' : filtersOpen ? 'border-text' : ''
             }`}
           >
-            <FilterIcon className="h-4 w-4" aria-hidden="true" />
+            <span className="flex items-center gap-1">
+              <FilterIcon className="h-4 w-4" aria-hidden="true" />
+              {compact && filterCount ? <span aria-hidden="true">{filterCount}</span> : null}
+            </span>
             {compact ? (
-              filterCount || null
+              t('Filters')
             ) : (
               <span>
                 {filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}

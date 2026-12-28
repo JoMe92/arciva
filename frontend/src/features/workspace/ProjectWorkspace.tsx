@@ -48,6 +48,7 @@ import {
   type LiveEdits,
 } from './components/LiveViews'
 import { memoEvents } from '../../shared/components/memoEvents'
+import { StripImage } from './components/Views'
 import {
   commonCulling,
   CullingBar as DrawnCullingBar,
@@ -4807,6 +4808,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <ExportDialog
           isOpen={exportDialogOpen}
           photos={actedOn}
+          pictureOf={(photoId) => {
+            const photo = photoById.get(photoId)
+            return photo ? <StripImage photo={photo} state={quickFixStateByPhoto[photoId]} /> : null
+          }}
           everything={actionCount === 0}
           incomplete={actionCount === 0 && !photosComplete}
           projectId={projectId ?? null}

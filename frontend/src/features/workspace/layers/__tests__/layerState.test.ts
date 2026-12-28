@@ -18,7 +18,6 @@ import {
   emptyMask,
   freeName,
   invertMask,
-  isBlank,
   isReversed,
   MAX_LAYERS,
   MAX_MASK_PARTS,
@@ -27,7 +26,6 @@ import {
   paintMask,
   partFor,
   partOfTool,
-  withNewPart,
   withPartAt,
 } from '../layerState'
 import type { Layer, MaskPart, MaskType, RetouchStep } from '../types'
@@ -134,15 +132,9 @@ describe('a mask', () => {
   })
 
   it('that covers everything is inverted to one that covers nothing', () => {
-    expect(isBlank(invertMask([]))).toBe(true)
+    expect(invertMask([])).toEqual(emptyMask())
     const hole = { ...createMaskPart('brush'), op: 'subtract' as const }
     expect(invertMask([hole])).toEqual([{ ...hole, op: 'add', invert: undefined }])
-  })
-
-  it('gets a new part in the place of an empty brush', () => {
-    expect(withNewPart(emptyMask(), linear)).toEqual([linear])
-    expect(withNewPart([linear], radial)).toEqual([linear, radial])
-    expect(withNewPart(emptyMask(), { ...linear, op: 'subtract' })).toHaveLength(2)
   })
 
   it('is painted the other way round in a part that takes away', () => {

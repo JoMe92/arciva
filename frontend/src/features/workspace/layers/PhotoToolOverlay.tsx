@@ -1,11 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react'
 import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource, QuickFixAdjustments } from '../worker/client'
-import { brushRadius, extendStroke, startStroke, strokePath, type BrushSettings } from './brush'
+import {
+  brushRadius,
+  extendStroke,
+  penStrength,
+  pressStroke,
+  startStroke,
+  strokePath,
+  type BrushSettings,
+} from './brush'
 import { shared, type Box } from './besidePlace'
 import { isDust, middleOf } from './dust'
 import { hintOf } from './hints'
-import { isReversed, partOfTool } from './layerState'
+import { createMaskPart, isReversed, partOfTool } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
 import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
@@ -44,7 +52,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = tool?.type === 'mask' ? partOfTool(layer?.mask, tool) : undefined
   const retouching =
-    tool !== null && !['mask', 'object', 'point', 'film', 'tone'].includes(tool.type)
+    tool !== null && !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -94,6 +102,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
           }}
         />
       ) : null}
+      {tool?.type === 'place' ? <PlaceArea {...props} shape={tool.shape} /> : null}
       {part?.type === 'image' ? (
         <Points {...{ map, width, height }} points={local.points} reversed={isReversed(part)} />
       ) : null}
@@ -493,6 +502,8 @@ function BrushArea({ width, height, map, local, viewer }: OverlayProps) {
   const masking = tool?.type === 'mask'
   const erase = masking && local.erase
 
+  /** A repair covers its place, however lightly it is painted. */
+  const penOf = (event: React.PointerEvent) => (masking ? penStrength(event) : null)
   const placeOf = (event: React.PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     return map.toPhoto((event.clientX - box.left) / width, (event.clientY - box.top) / height)
@@ -532,7 +543,8 @@ function BrushArea({ width, height, map, local, viewer }: OverlayProps) {
           if (local.limit) return
           event.currentTarget.setPointerCapture(event.pointerId)
           moveCursor(event)
-          const stroke = startStroke(brush, false, placeOf(event))
+          const strength = brush.opacity * (penOf(event) ?? 1)
+          const stroke = startStroke({ ...brush, opacity: strength }, false, placeOf(event))
           strokeRef.current = { id: event.pointerId, stroke, remove: erase }
           show(stroke, erase)
         }}
@@ -540,7 +552,14 @@ function BrushArea({ width, height, map, local, viewer }: OverlayProps) {
           moveCursor(event)
           const current = strokeRef.current
           if (current?.id !== event.pointerId) return
-          const next = extendStroke(current.stroke, placeOf(event), map)
+          const pressed = penOf(event)
+          const next = extendStroke(
+            pressed === null
+              ? current.stroke
+              : pressStroke(current.stroke, brush.opacity * pressed),
+            placeOf(event),
+            map
+          )
           if (next === current.stroke) return
           current.stroke = next
           show(next, current.remove)
@@ -597,6 +616,72 @@ function BrushArea({ width, height, map, local, viewer }: OverlayProps) {
         </svg>
       ) : null}
     </>
+  )
+}
+
+/** Draws a gradient or a circle with one movement. A tap puts one of the usual size there. */
+function PlaceArea({
+  width,
+  height,
+  map,
+  local,
+  shape,
+}: OverlayProps & { shape: 'linear' | 'radial' }) {
+  const startRef = useRef<{ id: number; from: Position } | null>(null)
+  const placeOf = (event: React.PointerEvent<HTMLElement>): Position => {
+    const box = event.currentTarget.getBoundingClientRect()
+    return map.toPhoto((event.clientX - box.left) / width, (event.clientY - box.top) / height)
+  }
+  const partTo = (from: Position, to: Position): MaskPart => {
+    const usual = createMaskPart(shape)
+    const [dx, dy] = [(to[0] - from[0]) * map.scale[0], (to[1] - from[1]) * map.scale[1]]
+    const length = Math.hypot(dx, dy)
+    if (usual.type === 'radial')
+      return { ...usual, center: from, radius: length < 0.02 ? usual.radius : [length, length] }
+    if (usual.type !== 'linear') return usual
+    return { ...usual, from, to: length < 0.02 ? [from[0], from[1] + 0.3] : to }
+  }
+  const stop = () => {
+    startRef.current = null
+    local.cancel()
+  }
+  return (
+    <button
+      type="button"
+      data-testid="place-area"
+      aria-label={
+        shape === 'linear' ? t('Put the gradient on the photo') : t('Put the circle on the photo')
+      }
+      className="absolute inset-0 cursor-crosshair touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        event.stopPropagation()
+        local.placePart(createMaskPart(shape), true)
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        // Two fingers zoom.
+        if (startRef.current) return stop()
+        if (event.pointerType === 'touch' && !event.isPrimary) return
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        startRef.current = { id: event.pointerId, from: placeOf(event) }
+      }}
+      onPointerMove={(event) => {
+        const start = startRef.current
+        if (start?.id === event.pointerId)
+          local.placePart(partTo(start.from, placeOf(event)), false)
+      }}
+      onPointerUp={(event) => {
+        const start = startRef.current
+        if (start?.id !== event.pointerId) return
+        startRef.current = null
+        local.placePart(partTo(start.from, placeOf(event)), true)
+      }}
+      onPointerCancel={(event) => {
+        if (startRef.current?.id === event.pointerId) stop()
+      }}
+    />
   )
 }
 

@@ -95,6 +95,7 @@ import {
 import PhotoWarnings from '../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
+import { useSteady } from '../../shared/hooks/useSteady'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
 import { lastVisit, rememberVisit } from './lastVisit'
@@ -3219,8 +3220,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : null,
     [currentAssetId, currentFilm, localUrl]
   )
-  const noticeOfDeleted = useCallback(
-    (message: string, step: unknown) =>
+  const noticeOfStep = useCallback(
+    (message: string, step?: unknown) =>
       setNotice({ message, step: step as HistoryItem<void> | undefined }),
     []
   )
@@ -3230,7 +3231,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     state: currentQuickFixState,
     onChange: applyQuickFixChange,
     onLive: handleLiveQuickFixChange,
-    onDeleted: noticeOfDeleted,
+    onNotice: noticeOfStep,
   })
   const editing = isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details'
   /** B, E and M belong to the mask of the chosen layer. */
@@ -3484,20 +3485,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     !rightPanelCollapsed &&
     !photoOnlyWanted
   const histogramAid = histogramInPanel ? 'panel' : 'histogram'
-  const histogramControls = {
-    histogram:
-      (aidsOffered || cropping) && aids.panel ? (
-        <HistogramBar
-          facts={photoFacts.find(({ label }) => label === t('Exposure'))?.value}
-          marked={aids.clipping}
-          onMark={() => toggleAid('clipping')}
-        />
-      ) : null,
-    histogramSwitch:
-      aidsOffered || cropping
-        ? { on: aids.histogram, disabled: cropping, onToggle: () => toggleAid('histogram') }
-        : undefined,
-  }
+  // The panel is not drawn again as long as nothing in it is new.
+  const histogramControls = useMemo(
+    () => ({
+      histogram:
+        (aidsOffered || cropping) && aids.panel ? (
+          <HistogramBar
+            facts={photoFacts.find(({ label }) => label === t('Exposure'))?.value}
+            marked={aids.clipping}
+            onMark={() => toggleAid('clipping')}
+          />
+        ) : null,
+      histogramSwitch:
+        aidsOffered || cropping
+          ? { on: aids.histogram, disabled: cropping, onToggle: () => toggleAid('histogram') }
+          : undefined,
+    }),
+    [aids, aidsOffered, cropping, photoFacts, toggleAid]
+  )
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
     view === 'grid' && selectedPhotoIds.size === 1
@@ -3505,7 +3510,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : currentAssetId
   const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
   const canCopyEdits = actionCount > 0 && groupsToCopy(copySource).length > 0
-  const copyEdits = () => {
+  const copyEdits = useSteady(() => {
     if (!canCopyEdits || !copySource) return
     const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
     setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
@@ -3517,7 +3522,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       '{n} painted layers were not copied.'
     )
     setNotice({ message: left ? `${t('Edits copied.')} ${without}` : t('Edits copied.') })
-  }
+  })
   // Part of the history, so that the back gesture leaves the comparison.
   const comparedIds = (location.state as { compare?: string[] } | null)?.compare
   const comparedPhotos = (comparedIds ?? []).flatMap(
@@ -3608,10 +3613,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : { message: t('The photos have these edits already.') }
     )
   }
-  const pasteEdits = () => {
+  const pasteEdits = useSteady(() => {
     if (canPasteEdits && copiedEdits)
       sayPasted(transferLook(copiedEdits.state, selectedPhotoIds, t('Paste edits')))
-  }
+  })
   const [pasting, setPasting] = useState<string[] | null>(null)
   const choosePaste =
     actionCount > 0 && copiedEdits && editable && !cropping

@@ -79,6 +79,27 @@ async def test_nothing_that_was_painted_or_found_is_saved(client):
 
 
 @pytest.mark.asyncio
+async def test_a_template_can_have_several_layers(client):
+    layer = {key: value for key, value in SKY.items() if key != "name"}
+    drawn = {"type": "image", "image": "0" * 64}
+    group = [
+        {**layer, "name": "Darken", "mask": [drawn, GRADIENT]},
+        {"name": "Lighten", "start": "brush"},
+    ]
+    preset = await _add(client, group=group)
+    assert [entry["name"] for entry in preset["group"]] == ["Darken", "Lighten"]
+    assert [part["type"] for part in preset["group"][0]["mask"]] == ["linear"]
+    assert "group" not in await _add(client, name="One layer")
+    # A new name leaves them as they are.
+    url = f"{PRESETS}/{preset['id']}"
+    renamed = (await client.patch(url, json={"name": "Light"})).json()
+    assert renamed == {**preset, "name": "Light"}
+    for wrong in (group[:1], group * 9):
+        refused = await client.post(PRESETS, json={**SKY, "name": "x", "group": wrong})
+        assert refused.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_templates_have_an_order(client):
     ids = [(await _add(client, name=name))["id"] for name in "abc"]
     moved = await client.patch(f"{PRESETS}/{ids[2]}", json={"position": 0})

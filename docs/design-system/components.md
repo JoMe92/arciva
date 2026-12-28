@@ -430,7 +430,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 `LayersTool.tsx`, pinned above the tools of the edit panel: a header with "New layer" (`NewLayer.tsx`), the list, and the photo as the foundation (`PhotoFoundation.tsx`, `.photo-foundation`). The tools for the mask (`MaskTools.tsx`) are the part "Mask" below, before "Light". On a phone they take the place of the list.
 
-- Its parts have a constant height: `.layer-list` with two rows, or three to four in a high window if there are more layers (`data-many`), their number in the header, `.layer-controls` with three lines for the tool and one for the layer, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves.
+- `.layer-list` is as high as its layers, up to two rows, or three to four in a high window if there are more (`data-many`). Their number is in the header. The other parts have a constant height: `.layer-controls` with three lines for the tool and one for the layer, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves while somebody works.
+- Templates (`LayerTemplates.tsx`) are tiles below the question of `NewLayer.tsx`. `.template-picture` shows the open photo with the effect where it usually applies. `SaveTemplate.tsx` makes one of a layer. `.tone-choice` is a `ViewSegments` over the whole width of the panel.
 - `.photo-hint` says on the photo what to do there. It takes no clicks and goes with the first step. With `.photo-hint__action`, it offers the one thing that helps, such as "Show" for a hidden layer.
 - `.tap-area` covers the photo while a tap chooses a place. With the keyboard, it shows a cross (`.tap-area__cross`) that the arrow keys move.
 - With very large text, the tools of a mask take a second row, a row of the list leaves out its picture and its handle, and the tiles of a choice stand in one column.

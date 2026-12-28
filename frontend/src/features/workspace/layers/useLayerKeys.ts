@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
+import { isTone } from './templates'
 import type { LocalEdits } from './useLocalEdits'
 import { t } from '../../../shared/i18n'
 
@@ -7,7 +8,7 @@ const SIZE_STEP = 0.05
 
 /**
  * Keys for the mask of the chosen layer: B brush, E eraser, held Alt changes between them,
- * M shows or hides the mask, [ and ] change the size. They come before those of the page, where B
+ * M shows or hides the mask, O changes between lightening and darkening, [ and ] change the size. They come before those of the page, where B
  * shows the photo without edits and E exports.
  */
 export function useLayerKeys({
@@ -48,7 +49,9 @@ export function useLayerKeys({
       } else if (!onLayer) done = false
       else if (key === 'b' && !event.repeat) local.startMask('brush', false)
       else if (key === 'e' && !event.repeat) local.startMask('brush', true)
-      else if (key === 'm' && !event.repeat) {
+      else if (key === 'o' && isTone(local.layer)) {
+        if (!event.repeat) local.swapTone()
+      } else if (key === 'm' && !event.repeat) {
         const shown = !local.showMask
         local.toggleMask(shown)
         onNotice(shown ? t('The mask is shown.') : t('The mask is hidden.'))

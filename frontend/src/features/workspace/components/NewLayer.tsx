@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import ActionList from '../../../components/ActionList'
 import { MAX_LAYERS, START_NAMES, type LayerStart } from '../layers/layerState'
+import type { LayerTemplate } from '../layers/templates'
 import { OverlayDialog } from './Common'
+import { LayerTemplates } from './LayerTemplates'
 import { LineIcon, PATHS, START_PATHS } from './maskIcons'
 import { t } from '../../../shared/i18n'
 
@@ -19,14 +21,18 @@ const CHOICES: { start: LayerStart; hint: string }[] = [
 /** The button for a new layer. It asks what is to be edited, and not which tool to take. */
 export function NewLayer({
   disabled,
-  full,
+  free,
   onChoose,
+  onTemplate,
 }: {
   disabled: boolean
-  /** The photo has as many layers as it can have. */
-  full: boolean
+  /** How many layers the photo can still have. */
+  free: number
   onChoose: (start: LayerStart) => void
+  /** Ready layers instead of an empty one. */
+  onTemplate: (template: LayerTemplate) => void
 }) {
+  const full = free <= 0
   const [button, setButton] = useState<DOMRect | null>(null)
   return (
     <>
@@ -60,6 +66,13 @@ export function NewLayer({
             onSelect={(start) => {
               setButton(null)
               onChoose(start as LayerStart)
+            }}
+          />
+          <LayerTemplates
+            free={free}
+            onChoose={(template) => {
+              setButton(null)
+              onTemplate(template)
             }}
           />
         </OverlayDialog>

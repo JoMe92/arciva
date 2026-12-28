@@ -23,8 +23,8 @@ Each part is a pull request of its own.
 - [ ] D.2 New menu, groups, more looks, looks after Develop
 
 ## E. Templates
-- [ ] E.1 Dodge & Burn
-- [ ] E.2 Templates that come with Arciva, and own ones
+- [x] E.1 Dodge & Burn
+- [x] E.2 Templates that come with Arciva, and own ones
 
 ## F. Perspective
 - [ ] F.1 Renderer: corners from lines, covered part

@@ -10,7 +10,9 @@ import { ChevronRightIcon } from './icons'
 import { LayerThumb } from './LayerThumb'
 import { LineIcon, PATHS } from './maskIcons'
 import { LayerMask } from './MaskTools'
+import { NameField } from './NameField'
 import { NewLayer } from './NewLayer'
+import { SaveTemplate } from './SaveTemplate'
 import { isGroupOpen, rememberGroup } from './openGroups'
 import { PhotoFoundation } from './PhotoFoundation'
 import { EyeIcon } from './QuickFixGroup'
@@ -43,6 +45,9 @@ export function LayersTool(props: LayersToolProps) {
   const [copyTo, setCopyTo] = useState<string | null>(null)
   const layer = state.layers.find(({ id }) => id === local.layer?.id)
   const target = state.layers.find(({ id }) => id === copyTo)
+  /** The layer that becomes a template. */
+  const [saving, setSaving] = useState<string | null>(null)
+  const templated = state.layers.find(({ id }) => id === saving)
   const shown = open || compact
   const finding = local.tool?.type === 'object'
   /**
@@ -51,6 +56,14 @@ export function LayersTool(props: LayersToolProps) {
    */
   const [listWanted, setListWanted] = useState(false)
   const toolsOnly = compact && !listWanted && Boolean(layer || finding)
+
+  const showTools = () => {
+    if (!open) {
+      setOpen(true)
+      rememberGroup('Layer stack', true)
+    }
+    setListWanted(false)
+  }
 
   return (
     // On a phone, the tool around it has the same name already.
@@ -100,13 +113,13 @@ export function LayersTool(props: LayersToolProps) {
         </span>
         <NewLayer
           disabled={disabled}
-          full={state.layers.length >= MAX_LAYERS}
+          free={MAX_LAYERS - state.layers.length}
+          onTemplate={(template) => {
+            showTools()
+            local.addTemplate(template)
+          }}
           onChoose={(start) => {
-            if (!open) {
-              setOpen(true)
-              rememberGroup('Layer stack', true)
-            }
-            setListWanted(false)
+            showTools()
             local.addLayer(start)
             if (start === 'whole') onWholePhoto?.()
           }}
@@ -130,6 +143,7 @@ export function LayersTool(props: LayersToolProps) {
                   local.selectLayer(id)
                 }}
                 onCopyMask={setCopyTo}
+                onSaveTemplate={setSaving}
               />
             ) : null}
             <PhotoFoundation chosen={!layer && !finding} onChoose={() => local.selectLayer(null)} />
@@ -158,6 +172,15 @@ export function LayersTool(props: LayersToolProps) {
           />
         </OverlayDialog>
       ) : null}
+      {templated ? (
+        <SaveTemplate
+          layer={templated}
+          layers={state.layers}
+          brushOf={local.brushOf}
+          onSaved={(name) => local.notify?.(t('“{name}” is under “New layer” now.', { name }))}
+          onClose={() => setSaving(null)}
+        />
+      ) : null}
       {local.failure && !local.failure.place ? (
         <p role="alert" className="text-xs text-danger">
           {local.failure.message}
@@ -175,10 +198,12 @@ function Stack({
   chosen,
   onChoose,
   onCopyMask,
+  onSaveTemplate,
 }: Pick<LayersToolProps, 'state' | 'local' | 'disabled'> & {
   chosen: Layer | null
   onChoose: (id: string) => void
   onCopyMask: (id: string) => void
+  onSaveTemplate: (id: string) => void
 }) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [drag, setDrag] = useState<{ id: string; by: number; height: number } | null>(null)
@@ -226,6 +251,11 @@ function Stack({
           },
         ]
       : []),
+    {
+      key: 'template',
+      label: t('Save as a template…'),
+      onSelect: () => onSaveTemplate(entry.id),
+    },
     {
       key: 'invert',
       label: t('Invert mask'),
@@ -295,6 +325,7 @@ function Stack({
             {renaming === entry.id ? (
               <NameField
                 name={name}
+                label={t('Name of the layer')}
                 onDone={(next) => {
                   setRenaming(null)
                   if (next && next !== entry.name)
@@ -385,33 +416,5 @@ function Stack({
         )
       })}
     </ul>
-  )
-}
-
-function NameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
-  const doneRef = useRef(false)
-  const finish = (value: string | null) => {
-    if (doneRef.current) return
-    doneRef.current = true
-    onDone(value?.trim().slice(0, 60) || null)
-  }
-  return (
-    <input
-      autoFocus
-      type="text"
-      defaultValue={name}
-      maxLength={60}
-      enterKeyHint="done"
-      aria-label={t('Name of the layer')}
-      onFocus={(event) => event.target.select()}
-      onBlur={(event) => finish(event.target.value)}
-      onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === 'Enter') finish(event.currentTarget.value)
-        else if (event.key === 'Escape') finish(null)
-        else return
-        event.stopPropagation()
-      }}
-      className="field mx-1 min-w-0 flex-1"
-    />
   )
 }

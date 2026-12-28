@@ -503,7 +503,8 @@ describe('Library', () => {
     const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])
     renderLibrary()
-    fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
     fireEvent.click(await tile('one'))
     const open = screen.getByRole('button', { name: 'Add to project' })
     open.focus()

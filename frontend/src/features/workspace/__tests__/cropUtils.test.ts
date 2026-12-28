@@ -287,6 +287,9 @@ describe('finishedSize', () => {
       { width: 3000, height: 1000 }
     )
     expect(finishedSize(size, { ...crop, aspectRatio: 1 })).toEqual({ width: 4000, height: 4000 })
+    // Whole pixels, as the renderer gives them.
+    const rect = { x: 0, y: 0, width: 1 / 3.1, height: 0.3331 }
+    expect(finishedSize(size, { ...crop, rect })).toEqual({ width: 1935, height: 1332 })
   })
 
   it('does not take the shape of a photo for its size', () => {

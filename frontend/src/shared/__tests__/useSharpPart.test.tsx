@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchPhotoPart } from '../api/assets'
 import { noteMobileData, resetMobileData } from '../mobileData'
-import { useSharpPart, withMargin } from '../hooks/useSharpPart'
+import { onPixels, useSharpPart, withMargin } from '../hooks/useSharpPart'
 
 vi.mock('../api/assets', () => ({ fetchPhotoPart: vi.fn() }))
 
@@ -13,6 +13,7 @@ const usual = {
   adjustments: null as object | null,
   visible: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 },
   photoWidth: 5000,
+  photoHeight: 3333,
   enabled: true,
 }
 const settle = () => act(() => vi.advanceTimersByTimeAsync(200))
@@ -49,6 +50,39 @@ describe('useSharpPart', () => {
     const corner = withMargin({ x: 0, y: 0.9, width: 0.2, height: 0.1 })
     expect(corner.x).toBe(0)
     expect(corner.y + corner.height).toBeCloseTo(1)
+  })
+
+  it('cuts parts between two pixels of the photo', () => {
+    const part = onPixels({ x: 0.3334, y: 0.1, width: 0.25, height: 0.95 }, 3840, 2560)
+    for (const value of [part.x * 3840, part.width * 3840, part.y * 2560])
+      expect(Math.abs(value - Math.round(value))).toBeLessThan(1e-6)
+    expect(part.x).toBeLessThanOrEqual(0.3334)
+    expect(part.x + part.width).toBeGreaterThanOrEqual(0.5834)
+    expect(part.y + part.height).toBeCloseTo(1)
+  })
+
+  it('has the pixels of 100 % itself, and no part of another zoom', async () => {
+    const real = { ...usual, fullWidth: 5000, photoWidth: 4900, photoHeight: 3266 }
+    const { rerender } = renderHook((props) => useSharpPart(props), { initialProps: real })
+    await settle()
+    rerender({ ...real, photoWidth: 5000, photoHeight: 3333 })
+    await settle()
+    expect(fetchPart).toHaveBeenCalledTimes(2)
+    expect(fetchPart.mock.calls[1][1]).toMatchObject({ photo_width: 5000 })
+    // Beyond that, the photo has no more of them.
+    rerender({ ...real, photoWidth: 9000, photoHeight: 6000 })
+    await settle()
+    expect(fetchPart).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes a preview that is a little too small only below 100 %', async () => {
+    const photo = { ...usual, fullWidth: 2200, photoWidth: 2150, photoHeight: 1433 }
+    const { rerender } = renderHook((props) => useSharpPart(props), { initialProps: photo })
+    await settle()
+    expect(fetchPart).not.toHaveBeenCalled()
+    rerender({ ...photo, photoWidth: 2200, photoHeight: 1466 })
+    await settle()
+    expect(fetchPart).toHaveBeenCalledTimes(1)
   })
 
   it('asks for nothing while the preview has enough pixels', async () => {

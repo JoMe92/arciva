@@ -240,6 +240,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | PHOTO-8 | Stars, pick, reject and colour label stand in this order everywhere | [Controls on photos](components.md#controls-on-photos) | Eye |
 | PHOTO-9 | An open photo looks and works the same wherever it was opened from | [Photos](patterns.md#photos) | Eye |
 | PHOTO-10 | In a strip of photos, at least two are in sight on each side of the open one, as far as there is room. The strip moves only as far as that needs, so that a click in it does not take the next photo away from under the pointer | [Photos](patterns.md#photos) | Eye |
+| PHOTO-11 | At 100 %, one pixel of the photo is exactly one pixel of the screen, also on a screen with 1.5 or 2 pixels per point | [Photos](patterns.md#photos) | `photoPixels.test.ts` |
 
 ## Mouse, finger and keys
 

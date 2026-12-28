@@ -123,7 +123,7 @@ The icon in a button never shrinks: with large text, the word gets less room and
 
 ## Segments
 
-`SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards). A choice between pictures, such as films and camera profiles, is a radio group of buttons with `chooseWithArrows` and `tabStops` from `choiceKeys.ts`: one stop for Tab, and the arrow keys choose (KEY-1).
+`SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards). With `wraps`, names that do not fit beside each other, as with large text, continue in a second line. A choice between pictures, such as films and camera profiles, is a radio group of buttons with `chooseWithArrows` and `tabStops` from `choiceKeys.ts`: one stop for Tab, and the arrow keys choose (KEY-1).
 
 - With `labelled`, its label stands above it like that of a field. Leave it out only where a title directly above says the same.
 - With `disabled`, nothing can be chosen while something runs. An option can be `disabled` on its own; a `.field-hint` below then says why.
@@ -452,7 +452,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Samples of grain
 
-`GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. The tile is `.choice-tile`, a `button` with `aria-pressed`, which also gives it the chosen look and the ring of the focus. Three of them stand beside each other in a panel of 320 px, so that the films and **Amount** are seen together. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. Until its sample is there, a tile has a quiet area of the same size: a photo without grain would look like **None** (FB-4). `placeForGrain` finds the calmest part with middle tones, because leaves hide grain. The sliders below keep their place also for **None**. `JudgeHint` says where grain is judged, and its button leads there. Its texts lie above each other, so its height never changes.
+`GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. The tile is `.choice-tile`, a `button` with `aria-pressed`, which also gives it the chosen look and the ring of the focus. Three of them stand beside each other in a panel of 320 px, so that the films and **Amount** are seen together. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. Until its sample is there, a tile has a quiet area of the same size: a photo without grain would look like **None** (FB-4). `placeForGrain` finds the calmest part with middle tones, because leaves hide grain. What is special about a film is explained below the tiles once it is chosen, because a phone cannot hover. The sliders below keep their place also for **None**. `JudgeHint` says where grain is judged, and its button leads there. Its texts lie above each other, so its height never changes.
 
 ## Assistant
 

@@ -309,11 +309,19 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 
 #### Scenario: Judge the grain
 - **WHEN** a user opens the grain while the whole photo is shown
-- **THEN** a hint says that grain is judged at 100 %, and a button beside it zooms there, and for the simple grain the hint says that it looks coarser in a smaller picture
+- **THEN** a hint says that grain is judged at 100 %, and a button beside it zooms there, and only for films the hint says that a smaller picture shows less of it
+
+#### Scenario: Kind of film that suits the photo
+- **WHEN** a user opens the grain of a photo that has none
+- **THEN** a black and white photo shows the films for black and white, and any other photo the kind of film used last
 
 #### Scenario: Another film while zoomed in
 - **WHEN** a user changes the grain of a film while the photo is shown at 100 %
 - **THEN** the server puts it on the visible part only, and does not render the whole photo again
+
+#### Scenario: Size and roughness while their slider moves
+- **WHEN** a user moves the slider for the size or the roughness of a film
+- **THEN** the photo follows in steps of 5 %, which need no new pattern each time, and has the exact value once the slider rests or is released
 
 #### Scenario: Each photo has its own pattern
 - **WHEN** the grain of a photo is copied to three others
@@ -332,8 +340,12 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 - **THEN** the photo gets the same film with this strength as its own grain
 
 #### Scenario: Amount of another film
-- **WHEN** a user chooses another film and has not changed the amount
+- **WHEN** a user chooses another film and has not changed the amount, also if the amount came from a look
 - **THEN** the photo gets the standard amount of this film, with which its grain can be seen at 100 %, and an amount that the user has changed stays
+
+#### Scenario: What a film is
+- **WHEN** a user chooses a film whose name needs an explanation, also on a phone
+- **THEN** the explanation is below the films, and nothing moves
 
 #### Scenario: No grain, and back
 - **WHEN** a user chooses "None"

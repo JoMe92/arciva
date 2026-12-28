@@ -411,11 +411,16 @@ export function finishedSize(
   crop: QuickFixCropState | undefined
 ): { width: number; height: number } | null {
   if (!size || Math.max(size.width, size.height) < LEAST_PIXELS) return null
+  // Rounded like the renderer does it, which counts with 32 bits.
+  const pixels = (value: number) => Math.max(1, Math.round(Math.fround(value)))
   if (crop?.rect)
-    return { width: size.width * crop.rect.width, height: size.height * crop.rect.height }
+    return {
+      width: pixels(size.width * Math.fround(crop.rect.width)),
+      height: pixels(size.height * Math.fround(crop.rect.height)),
+    }
   const ratio = crop?.aspectRatio
   if (!ratio) return size
   return size.width / size.height > ratio
-    ? { width: size.height * ratio, height: size.height }
-    : { width: size.width, height: size.width / ratio }
+    ? { width: pixels(size.height * Math.fround(ratio)), height: size.height }
+    : { width: size.width, height: pixels(size.width / Math.fround(ratio)) }
 }

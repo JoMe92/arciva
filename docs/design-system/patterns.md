@@ -33,7 +33,7 @@ Whoever presses a button looks at that spot, and often presses again there. So n
 - **What comes and goes** has its room all the time (a value that is only there after a change, a hint, the number of selected photos), floats above the page, or stands at the end of what it belongs to. Use `invisible`, not leaving it out.
 - **A button that changes its word**, such as "Export" and "Exporting…", keeps its width, or stands where nothing comes after it.
 - What somebody opens may push what is below it, because that is what they asked for. What is above it stays.
-- **News above the page** takes its height from the page (FB-9), so it would move everything. What can wait, such as a question or a new version, therefore comes with the next page. Only what changes what the user may do now, such as a lost connection, comes at once.
+- **News above the page** takes its height from the page (FB-9), so it would move everything. What can wait, such as a question or a new version, therefore comes with the next page. Only what changes what the user may do now, such as a lost connection, or is about the safety of the account, such as a new device, comes at once.
 
 ### Levels of a view
 

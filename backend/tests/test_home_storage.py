@@ -19,6 +19,7 @@ from io import BytesIO
 from pathlib import Path
 
 import httpx
+import numpy as np
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport
@@ -38,6 +39,7 @@ from backend.app.services import (
     home_words,
     identity,
     original_places,
+    photo_readings,
     signed_requests,
     sounds,
     trash,
@@ -66,6 +68,7 @@ from test_accounts import (  # noqa: F401
     browser,
     owner,
 )
+from raw_files import dng
 from test_image_pipeline import _export, _jpeg, add_photo  # noqa: F401
 from test_originals_location import drive  # noqa: F401
 
@@ -1805,6 +1808,39 @@ async def test_the_same_photo_is_not_imported_twice(home, at_once, TestSessionLo
     assert (day / "arciva-incoming/again" / name).read_bytes() == content
     # Nothing deletes this one.
     assert (home.folder / "arciva-twice/other" / name).is_file()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_old", [False, True])
+async def test_raw_files_from_home_with_the_same_picture_are_all_kept(
+    is_old, home, at_once, monkeypatch, TestSessionLocal
+):
+    read_photo = photo_readings.read_photo
+
+    def read_like_before(path):
+        reading = read_photo(path)
+        facts = {**reading.facts, "pixel_hash": "ab" * 32}
+        del facts["developed"]
+        return reading._replace(facts=facts)
+
+    if is_old:
+        monkeypatch.setattr(photo_readings, "read_photo", read_like_before)
+    await home.connect()
+    # Only the picture of the camera can be shown.
+    monkeypatch.setattr(photo_readings.RawReaderService, "develop", lambda *_: None)
+    name, picture = f"{uuid.uuid4().hex}.DNG", _picture()
+    scenes = [np.full((600, 900, 3), gray) for gray in (0.2, 0.4)]
+    contents = [dng(scene, preview=picture) for scene in scenes]
+    for number, content in enumerate(contents):
+        path = _copy_there(home, f"{number}/{name}", content)
+        await home.work_until(lambda: not path.exists())
+    assets = await _named(TestSessionLocal, name)
+    assert len(assets) == 2
+    assert {home.path(asset).read_bytes() for asset in assets} == set(contents)
+    # The same file is still recognised.
+    again = _copy_there(home, f"again/{name}", contents[0])
+    await home.work_until(lambda: not again.exists())
+    assert len(await _named(TestSessionLocal, name)) == 2
 
 
 @pytest.mark.asyncio

@@ -50,7 +50,7 @@ class ServerPlugin : Plugin() {
         BackupSettings(context).forgetImports()
         Server.save(context, null)
         BackupSchedule.update(context)
-        Offline.forgetAll(context)
+        Offline.leaveServer(context)
         call.resolve()
         openAgain()
     }

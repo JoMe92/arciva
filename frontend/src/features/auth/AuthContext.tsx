@@ -136,8 +136,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Without a session, this device is logged out already.
       if (error.status !== 401) throw error
     })
+    // The app for phones can end at any moment, and then it must not start with this account.
+    const forgotten = forgetAccount()
     await closeLibrary()
-    await forgetAccount()
+    await forgotten
     // Photos that were shared with Arciva, but not imported yet.
     await forgetSharedPhotos().catch(() => undefined)
     forgetImport()

@@ -23,14 +23,19 @@ import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupTransfer
+import io.github.jome92.arciva.backup.FileOrigin
 import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.KeepRunning
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
+import io.github.jome92.arciva.backup.SourceFile
+import io.github.jome92.arciva.card.MediaKinds
+import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.phone.PhonePictures
+import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -422,6 +427,84 @@ class AppTest {
         }
     }
 
+    /** As if another app had shared a photo while this account, or nobody, was known. */
+    private fun putShared(number: Int, known: String?) {
+        val key = "1766600000000-%04d.image.jpeg".format(number)
+        val folder = SharedPhotos.folder(context)
+        folder.begin(key).apply { mkdirs() }.resolve("$number.jpg").writeText("$number")
+        folder.keep(key, known) { null }
+    }
+
+    private fun sharedNow() = await("Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.map((p) => p.name).join())")
+
+    private fun use(account: String) = await("Capacitor.nativePromise('ArcivaOffline', 'use', {account: '$account'})")
+
+    @Test
+    fun sharedPhotosAreOnlyForTheirAccount() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        assertEquals("ok:1.jpg", sharedNow())
+        val picture = "fetch('/_phone/shared/1766600000000-0001.image.jpeg').then(r => r.status)"
+        assertEquals("ok:200", await(picture))
+
+        // The login ends on the server, and somebody else logs in.
+        signedIn = false
+        assertEquals("ok:401", await("fetch('/auth/me').then(r => r.status)"))
+        assertNull(Offline.known(context))
+        assertEquals("ok:", sharedNow())
+        use("other")
+        assertEquals("ok:", sharedNow())
+        assertEquals("ok:404", await(picture))
+        // It is still there for its own account.
+        use("me")
+        assertEquals("ok:1.jpg", sharedNow())
+
+        // After a logout, it is gone, and what comes now is for the next login.
+        await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
+        putShared(2, null)
+        assertEquals("ok:", sharedNow())
+        use("other")
+        assertEquals("ok:2.jpg", sharedNow())
+        use("me")
+        assertEquals("ok:", sharedNow())
+    }
+
+    @Test
+    fun anotherServerGetsNoSharedPhotos() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        run("Capacitor.nativePromise('ArcivaServer', 'disconnect', {}); 1")
+        waitFor("choice of the server", "location.host", "\"arciva.invalid\"")
+        assertNull(Offline.known(context))
+        assertFalse(File(context.noBackupFilesDir, "shared").walk().any(File::isFile))
+        assertFalse(File(context.filesDir, "answers").walk().any(File::isFile))
+    }
+
+    /** The app has ended right after the account had left, before anything was deleted. */
+    @Test
+    fun aLogoutThatBrokeOffIsFinishedAtTheNextStart() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        val answers = File(context.filesDir, "answers")
+        assertTrue(answers.walk().any(File::isFile))
+        // A folder that was only partly deleted, and a copy as an earlier version kept it.
+        File(answers, "gone-1/list/aa").apply { mkdirs() }.resolve("a").writeText("a")
+        File(context.noBackupFilesDir, "shared/1766600000000-0009.image.jpeg").apply { mkdirs() }.resolve("9.jpg").writeText("9")
+        Offline.owner!!.leave()
+
+        reachable = false
+        run("window.isOld = true")
+        open()
+        waitFor("login", "!window.isOld && !!document.querySelector('input[type=password]')")
+        val left = { listOf(answers, File(context.noBackupFilesDir, "shared")).flatMap { it.walk().filter(File::isFile) } }
+        val end = System.currentTimeMillis() + 20_000
+        while (left().isNotEmpty() && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertEquals(emptyList<File>(), left())
+        use("other")
+        assertEquals("ok:", sharedNow())
+        assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
+    }
+
     @Test
     fun hidesThePageUntilItIsUnlocked() {
         Server.save(context, origin)
@@ -697,6 +780,7 @@ class AppTest {
         val photo = ByteArray(700_000) { (it * 7).toByte() }
         File(folder, "DSCF1.RAF").writeBytes(photo)
         File(folder, "DSCF1.JPG").writeBytes(photo.copyOf(5_000))
+        File(folder, "DSCF2.CR3").writeBytes(photo.copyOf(6_000))
         File(folder, "INDEX.BDM").writeBytes(photo.copyOf(10))
         val tree = DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")
         val title = "Party ${System.currentTimeMillis()}"
@@ -712,15 +796,16 @@ class AppTest {
                 announced.clear()
                 arrived.clear()
                 val options = JSONObject().put("tree", "$tree").put("name", "Card").put("account", "me")
-                    .put("project", project).put("title", title).put("copy", copy).put("photos", 2)
+                    .put("project", project).put("title", title).put("copy", copy).put("photos", 3)
                 assertEquals("ok:$copy", await("Capacitor.nativePromise('ArcivaCard', 'start', $options).then(x => x.copy)"))
                 val end = System.currentTimeMillis() + 90_000
-                while (arrived.size < 2 && System.currentTimeMillis() < end) Thread.sleep(250)
+                while (arrived.size < 3 && System.currentTimeMillis() < end) Thread.sleep(250)
                 val state = await("Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => JSON.stringify(x))")
-                assertEquals("copy $copy: $state", 2, arrived.size)
-                assertEquals(setOf("DSCF1.RAF", "DSCF1.JPG"), announced.map { it.getString("filename") }.toSet())
+                assertEquals("copy $copy: $state", 3, arrived.size)
+                assertEquals(setOf("DSCF1.RAF", "DSCF1.JPG", "DSCF2.CR3"), announced.map { it.getString("filename") }.toSet())
                 assertArrayEquals(photo, arrived[1 + announced.indexOfFirst { it.getString("filename") == "DSCF1.RAF" }])
-                assertEquals(2, paths.count { it == "/v1/projects/$project/uploads/init" })
+                assertEquals(1, announced.map { it.getString("folder") }.toSet().size)
+                assertEquals(3, paths.count { it == "/v1/projects/$project/uploads/init" })
                 val finished = "Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => x.finished)"
                 while (await(finished) != "ok:true" && System.currentTimeMillis() < end) Thread.sleep(250)
                 assertEquals("ok:true", await(finished))
@@ -730,11 +815,272 @@ class AppTest {
             BackupSettings(context).forgetImports()
             BackupSettings(context).save("me", emptyList())
             BackupSchedule.update(context)
-            context.contentResolver.delete(
-                MediaStore.Files.getContentUri("external"),
-                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-                arrayOf("${BackupQueue.IMPORTS}/$title%"),
+            for (place in listOf(BackupQueue.IMPORTS, BackupQueue.IMPORTS_BESIDES)) {
+                context.contentResolver.delete(
+                    MediaStore.Files.getContentUri("external"),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf("$place/$title%"),
+                )
+            }
+        }
+    }
+
+    /**
+     * Cameras begin again with the same names, and RAW files without compression have the same size.
+     * What the app counts as copied must be on the phone, or the user erases the only photo.
+     */
+    @Test
+    fun copiesOtherPhotosWithTheSameNames() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val folder = File(TestCard.root(context), "DCIM/100CANON").apply { mkdirs() }
+        val names = listOf("IMG_1.CR3", "IMG_1.CR2", "IMG_1.JPG")
+        val title = "Cards ${System.currentTimeMillis()}"
+        val tree = DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")
+        val options = JSONObject().put("tree", "$tree").put("name", "Card").put("account", "me")
+            .put("project", "7").put("title", title).put("copy", true).put("photos", names.size)
+        fun put(card: Int) = names.forEachIndexed { index, name ->
+            File(folder, name).apply {
+                writeBytes(ByteArray(5_000) { (it * 7 + card * 50 + index).toByte() })
+                setLastModified(1_700_000_000_000 + card * 86_400_000L)
+            }
+        }
+        fun import() {
+            val start = "Capacitor.nativePromise('ArcivaCard', 'start', $options).then(x => x.copy)"
+            // The import before says that it has finished a moment before Android has ended its work.
+            val end = System.currentTimeMillis() + 60_000
+            var answer = await(start)
+            while (answer == "error:Another import is still running." && System.currentTimeMillis() < end) {
+                Thread.sleep(250)
+                answer = await(start)
+            }
+            assertEquals("ok:true", answer)
+            val finished = "Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => x.finished + ' ' + x.done + ' ' + x.failed.length)"
+            while (await(finished) != "ok:true 3 0" && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertEquals("ok:true 3 0", await(finished))
+        }
+        fun copies() = PhoneMedia(context).photos().filter { it.folder == "${BackupQueue.IMPORTS}/$title/DCIM/100CANON" }
+        fun bytes() = copies().map { photo -> photo.open().use { it.readBytes() }.toList() }.toSet()
+        fun wanted(card: Int) = names.indices.map { index -> List(5_000) { (it * 7 + card * 50 + index).toByte() } }.toSet()
+        try {
+            Server.save(context, origin)
+            openSignedIn()
+            put(1)
+            import()
+            assertEquals(wanted(1), bytes())
+            put(2)
+            import()
+            assertEquals(6, copies().size)
+            assertEquals(wanted(1) + wanted(2), bytes())
+            // Both cards once more bring nothing new.
+            import()
+            put(1)
+            import()
+            assertEquals(6, copies().size)
+            // Somebody deletes the copies before they are sent.
+            copies().forEach { assertEquals(1, context.contentResolver.delete(it.uri, null, null)) }
+            import()
+            assertEquals(wanted(1), bytes())
+        } finally {
+            TestCard.root(context).deleteRecursively()
+            BackupSettings(context).forgetImports()
+            BackupSchedule.update(context)
+            for (place in listOf(BackupQueue.IMPORTS, BackupQueue.IMPORTS_BESIDES)) {
+                context.contentResolver.delete(
+                    MediaStore.Files.getContentUri("external"),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf("$place/$title%"),
+                )
+            }
+        }
+    }
+
+    /** The import of a card, as the interface sees it. */
+    private inner class CardImports(private val title: String) {
+        private var project = 0
+        private val status = "Capacitor.nativePromise('ArcivaCard', 'status', {})" +
+            ".then(x => [x.finished, x.problem, x.done, x.failed.map(f => f.name + ' ' + f.reason)].join('|'))"
+
+        val folder get() = "${BackupQueue.IMPORTS}/$title $project"
+
+        /** Each has a project of its own, so that nothing of the one before counts. */
+        fun begin(copy: Boolean, tree: String) {
+            project++
+            val options = JSONObject().put("tree", tree).put("name", "Card").put("account", "me")
+                .put("title", "$title $project").put("copy", copy).put("photos", 3)
+            await("start", options)
+        }
+
+        fun tryAgain() = await("tryAgain", JSONObject())
+
+        private fun await(method: String, options: JSONObject) {
+            val end = System.currentTimeMillis() + 60_000
+            // The import before says that it has finished a moment before Android has ended its work.
+            var answer: String
+            do {
+                answer = await("Capacitor.nativePromise('ArcivaCard', '$method', $options).then(x => x.name)")
+            } while (answer == "error:Another import is still running." && System.currentTimeMillis() < end)
+            assertEquals("ok:Card", answer)
+        }
+
+        fun ends(what: String, expected: String) {
+            val end = System.currentTimeMillis() + 60_000
+            var last: String
+            do {
+                Thread.sleep(250)
+                last = await(status)
+            } while (last != "ok:$expected" && System.currentTimeMillis() < end)
+            assertEquals(what, "ok:$expected", last)
+        }
+
+        fun clear() {
+            TestCard.putIn()
+            TestCard.root(context).deleteRecursively()
+            BackupSettings(context).forgetImports()
+            BackupSchedule.update(context)
+            for (place in listOf(BackupQueue.IMPORTS, BackupQueue.IMPORTS_BESIDES)) {
+                context.contentResolver.delete(
+                    MediaStore.Files.getContentUri("external"),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf("$place/$title%"),
+                )
+            }
+        }
+    }
+
+    private val cardTree get() = "${DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")}"
+
+    /** With another `round`, they are other photos, or the app would know that they were sent already. */
+    private fun fillCard(round: Int = 0): List<ByteArray> {
+        val folder = File(TestCard.root(context), "DCIM").apply { mkdirs() }
+        return listOf("IMG_1.JPG", "IMG_2.CR3", "IMG_3.JPG").mapIndexed { index, name ->
+            ByteArray(300_000 + round) { (it * 7 + index).toByte() }.also { File(folder, name).writeBytes(it) }
+        }
+    }
+
+    private fun copiesIn(folder: String) = PhoneMedia(context).photos()
+        .filter { it.folder == "$folder/DCIM" }.map { photo -> photo.open().use { it.readBytes() }.toList() }
+
+    /** One word about the card, and not one about each file that is left. */
+    @Test
+    fun saysThatTheCardWasPulledOut() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val imports = CardImports("Pulled ${System.currentTimeMillis()}")
+        try {
+            openSignedIn()
+            var round = 0
+            // The backup sends copies at any time, so they come last.
+            for (copy in listOf(false, true)) for (inside in listOf(false, true)) {
+                val what = "copy $copy, inside a file $inside"
+                val photos = fillCard(++round).map { it.toList() }.toSet()
+                arrived.clear()
+                TestCard.pulledInside = inside
+                TestCard.pulledAt = "IMG_2.CR3"
+                imports.begin(copy, cardTree)
+                imports.ends(what, "true|card-gone|${if (copy) 1 else 0}|")
+                // Still without the card.
+                imports.tryAgain()
+                imports.ends("$what, without the card", "true|card-gone|${if (copy) 1 else 0}|")
+                TestCard.putIn()
+                imports.tryAgain()
+                imports.ends("$what, put in again", "true||3|")
+                val there = if (copy) copiesIn(imports.folder) else arrived.values.map { it.toList() }
+                assertEquals(what, 3, there.size)
+                assertEquals(what, photos, there.toSet())
+            }
+        } finally {
+            imports.clear()
+        }
+    }
+
+    @Test
+    fun goesOnWithoutAFileThatIsLost() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val imports = CardImports("Lost ${System.currentTimeMillis()}")
+        try {
+            openSignedIn()
+            fillCard()
+            for (copy in listOf(true, false)) {
+                TestCard.lost = "IMG_2.CR3"
+                imports.begin(copy, cardTree)
+                imports.ends("copy $copy", "true||3|IMG_2.CR3 The file cannot be read.")
+                TestCard.putIn()
+                imports.tryAgain()
+                imports.ends("copy $copy, once more", "true||3|")
+            }
+        } finally {
+            imports.clear()
+        }
+    }
+
+    /** The interface would say forever that the photos are imported. */
+    @Test
+    fun endsAfterAnErrorThatNobodyExpected() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val imports = CardImports("Error ${System.currentTimeMillis()}")
+        try {
+            openSignedIn()
+            for (copy in listOf(true, false)) {
+                // No folder has such an address.
+                imports.begin(copy, "content://${context.packageName}.testcard/nothing")
+                imports.ends("copy $copy", "true|unexpected|0|")
+            }
+        } finally {
+            imports.clear()
+        }
+    }
+
+    /**
+     * Android knows only some RAW formats, and accepts no others among the photos. Each copy keeps
+     * its name, also if there is a file with the same name already, and the backup finds it.
+     */
+    @Test
+    fun copiesEachRawFormat() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val title = "Formats ${System.currentTimeMillis()}"
+        val folder = "${BackupQueue.IMPORTS}/$title/100CANON"
+        val formats = ("3fr arw cr2 cr3 crw dcr dng erf fff iiq kdc mef mos mrw nef nrw orf ori pef raf raw rw2 rwl sr2 " +
+            "srf srw x3f jpg heic hif avif tif mov mp4 mts m2ts").uppercase().split(' ')
+        val copies = PhoneCopies(context) { false }
+        fun file(format: String, size: Int) = object : SourceFile {
+            override val key = "IMG_1.$format"
+            override val version = "$size"
+            override val name = key
+            override val type = MediaKinds.typeOf(name)!!
+            override val folder = "100CANON"
+            override val origin = FileOrigin.CARD
+            override val size = size.toLong()
+            override fun open() = ByteArray(size) { (it * 7).toByte() }.inputStream()
+        }
+        try {
+            for (format in formats) {
+                for (size in listOf(700, 900)) {
+                    val file = file(format, size)
+                    assertNull("$format $size", copies.find(file, folder))
+                    assertNotNull(format, copies.copy(file, folder, 1_700_000_000_000) {})
+                }
+                assertNotNull(format, copies.find(file(format, 700), folder))
+                assertNotNull(format, copies.find(file(format, 900), folder))
+            }
+            // Android looks into the files a little later.
+            Thread.sleep(3_000)
+            val found = PhoneMedia(context).photos().filter { it.folder == folder }
+            assertEquals(
+                formats.flatMap { listOf("IMG_1.$it", "IMG_1 (1).$it") }.sorted(),
+                found.map { it.name }.sorted(),
             )
+            for (photo in found) {
+                assertTrue("${photo.name} ${photo.type}", photo.type.startsWith("image/") || photo.type.startsWith("video/"))
+                val size = if ("(1)" in photo.name) 900 else 700
+                assertArrayEquals(photo.name, ByteArray(size) { (it * 7).toByte() }, photo.open().use { it.readBytes() })
+            }
+        } finally {
+            for (place in listOf(BackupQueue.IMPORTS, BackupQueue.IMPORTS_BESIDES)) {
+                context.contentResolver.delete(
+                    MediaStore.Files.getContentUri("external"),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf("$place/$title%"),
+                )
+            }
         }
     }
 
@@ -900,6 +1246,10 @@ class AppTest {
                 for (let i = 0; i < bytes.length; i += 300)
                     await call('append', {id, data: btoa(String.fromCharCode(...bytes.slice(i, i + 300)))})
                 await call('save', {ids: [id]})
+                // No photo for Android. It must not end the app, and arrives in the downloads.
+                const raw = await call('create', {name: '$name.CR3', type: 'image/x-canon-cr3'})
+                await call('append', {id: raw.id, data: btoa('raw')})
+                await call('save', {ids: [raw.id]})
                 return bytes.length
             })()""",
         )
@@ -913,6 +1263,9 @@ class AppTest {
                 assertEquals("Pictures/Arciva/", it.getString(1))
             }
         context.contentResolver.delete(images, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+        val downloads = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val raw = "${MediaStore.MediaColumns.DISPLAY_NAME} = ?"
+        assertEquals(1, context.contentResolver.delete(downloads, raw, arrayOf("$name.CR3")))
     }
 
     private companion object {

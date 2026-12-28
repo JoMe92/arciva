@@ -76,15 +76,17 @@ export function PageNotice({
             </div>
           ) : null}
         </div>
-        <button
-          type="button"
-          aria-label={closeLabel}
-          title={closeLabel}
-          onClick={onClose}
-          className="icon-button icon-button--plain sticky top-1 bg-surface"
-        >
-          <CloseIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
+        <div className="sticky top-1 bg-surface">
+          <button
+            type="button"
+            aria-label={closeLabel}
+            title={closeLabel}
+            onClick={onClose}
+            className="icon-button icon-button--plain"
+          >
+            <CloseIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </section>
   )

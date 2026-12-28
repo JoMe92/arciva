@@ -28,10 +28,10 @@ beforeAll(() => {
   Element.prototype.scrollTo = vi.fn() as typeof Element.prototype.scrollTo
 })
 // Each test starts long after the keys of the one before.
-let start = Date.now()
+let start = 0
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.setSystemTime((start += 60_000))
+  vi.advanceTimersByTime((start += 60_000))
 })
 afterEach(() => vi.useRealTimers())
 

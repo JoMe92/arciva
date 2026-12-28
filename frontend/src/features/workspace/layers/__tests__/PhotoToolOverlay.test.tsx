@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { createDefaultQuickFixState, createLayerLook } from '../../quickFixState'
 import type { PhotoMap } from '../photoMap'
@@ -242,5 +242,35 @@ describe('what to do on the photo', () => {
     unmount()
     show([{ ...image, op: 'subtract' }], { points })
     expect(screen.getByText('−')).toBeInTheDocument()
+  })
+  it('shows the brush while its size changes, as a finger has no cursor', () => {
+    const mask = [createMaskPart('brush')]
+    const layer = { id: 'l', name: 'l', enabled: true, opacity: 1, look: createLayerLook(), mask }
+    const at = (size: number) => (
+      <PhotoToolOverlay
+        map={map}
+        state={{ ...createDefaultQuickFixState(), layers: [layer] }}
+        width={400}
+        height={300}
+        adjustments={null}
+        source={{ url: '/photo', assetId: 'a' }}
+        local={
+          {
+            ...{ tool: { type: 'mask', part: 0 }, layer, part: mask[0], limit: null, works: [] },
+            brush: { size, softness: 0.5, opacity: 1 },
+          } as unknown as LocalEdits
+        }
+        viewer={{ left: 0, top: 0, right: 400, bottom: 300 }}
+        adjusting={false}
+      />
+    )
+    vi.useFakeTimers()
+    const { rerender } = render(at(0.5))
+    expect(screen.queryByTestId('brush-preview')).toBeNull()
+    rerender(at(0.6))
+    expect(screen.getByTestId('brush-preview')).toHaveStyle({ left: '200px', top: '150px' })
+    act(() => void vi.runAllTimers())
+    expect(screen.queryByTestId('brush-preview')).toBeNull()
+    vi.useRealTimers()
   })
 })

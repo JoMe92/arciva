@@ -152,8 +152,8 @@ const texts: Texts = {
   'Change only a part of the photo.': 'Ändere nur einen Teil des Fotos.',
   'Another area of this kind': 'Weiterer Bereich dieser Art',
   'Opacity of the layer': 'Deckkraft der Ebene',
-  'Each tap adds something, or takes away what is covered.':
-    'Jeder Tipp nimmt etwas dazu oder nimmt weg, was schon erfasst ist.',
+  'A tap adds, or takes away what is covered.':
+    'Tippen nimmt dazu oder nimmt weg, was erfasst ist.',
   'Without: {area}': 'Ohne: {area}',
   'Only where: {area}': 'Nur wo: {area}',
   'Choose the tool that takes away.': 'Wähle, womit du etwas wegnimmst.',

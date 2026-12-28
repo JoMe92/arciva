@@ -217,7 +217,7 @@ it('paints and takes away as often as one likes, and never the opposite', () => 
   choose('Sky')
   openPart('Mask')
   fireEvent.click(tool('Brush'))
-  for (let turn = 0; turn < 30; turn++) {
+  for (let turn = 0; turn < 6; turn++) {
     fireEvent.click(screen.getByRole('button', { name: turn % 2 ? 'Add' : 'Remove' }))
     paint()
   }

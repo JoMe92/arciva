@@ -90,21 +90,21 @@ function MaskTools(props: MaskToolsProps) {
       </div>
       {/* Longer words, as in German, need a second line in a narrow panel. */}
       <div className="flex flex-wrap items-center justify-between gap-1">
-        {active === 'image' ? (
-          <p className="mask-taps">
-            {t('Each tap adds something, or takes away what is covered.')}
-          </p>
-        ) : (
-          <ViewSegments
-            label={t('What the tools do')}
-            options={[
-              { value: 'add', label: t('Add') },
-              { value: 'remove', label: t('Remove') },
-            ]}
-            value={local.erase ? 'remove' : 'add'}
-            onChange={(value) => local.setRemoving(value === 'remove')}
-          />
-        )}
+        <div className="mask-does">
+          {/* It keeps its room for the sentence, so that nothing below moves. */}
+          <div style={active === 'image' ? { visibility: 'hidden' } : undefined}>
+            <ViewSegments
+              label={t('What the tools do')}
+              options={[
+                { value: 'add', label: t('Add') },
+                { value: 'remove', label: t('Remove') },
+              ]}
+              value={local.erase ? 'remove' : 'add'}
+              onChange={(value) => local.setRemoving(value === 'remove')}
+            />
+          </div>
+          {active === 'image' ? <p>{t('A tap adds, or takes away what is covered.')}</p> : null}
+        </div>
         <div className="flex flex-auto items-center justify-between gap-1">
           <button
             type="button"

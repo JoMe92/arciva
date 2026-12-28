@@ -145,6 +145,7 @@ const texts: Texts = {
   'Use adjustments of {name}': 'Bearbeitung aus {name} übernehmen',
   // features/workspace/components/LayerTemplates.tsx
   Templates: 'Vorlagen',
+  'From Arciva': 'Von Arciva',
   'Your templates': 'Deine Vorlagen',
   'Name of the template': 'Name der Vorlage',
   'Move forward': 'Nach vorn',
@@ -173,7 +174,8 @@ const texts: Texts = {
     'Das gefundene Objekt gehört zu diesem Foto und wird nicht gespeichert.',
   '“{name}” is under “New layer” now.': '„{name}“ ist jetzt unter „Neue Ebene“.',
   // features/workspace/layers/templates.ts
-  'Dodge & Burn': 'Abwedeln & Nachbelichten',
+  // With a place to break the word, as a tile on a phone is narrower than it.
+  'Dodge & Burn': 'Abwedeln & Nach\u00ADbelichten',
   'Lighten and darken with the brush': 'Mit dem Pinsel aufhellen und abdunkeln',
   'Paint softly. Every stroke adds a little.': 'Male sanft. Jeder Strich verstärkt ein wenig.',
   Lighten: 'Aufhellen',
@@ -253,7 +255,7 @@ const texts: Texts = {
   '{n} changes': '{n} Änderungen',
   'Whole photo': 'Ganzes Foto',
   'No more than {MAX_LAYERS} layers': 'Höchstens {MAX_LAYERS} Ebenen',
-  'Add layer': 'Ebene hinzufügen',
+  'Add layer “{name}”': 'Ebene „{name}“ hinzufügen',
   'Color of the mask': 'Farbe der Maske',
   'Copy mask from': 'Maske kopieren von',
   'Copy mask from…': 'Maske kopieren von…',

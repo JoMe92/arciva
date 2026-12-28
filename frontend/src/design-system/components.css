@@ -463,6 +463,10 @@
     transition: background-color var(--duration-fast);
   }
 
+  .action-row > span:last-child {
+    overflow-wrap: break-word;
+  }
+
   .action-row:hover {
     background-color: var(--surface-hover);
   }

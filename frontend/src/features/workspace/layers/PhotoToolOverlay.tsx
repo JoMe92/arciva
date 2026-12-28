@@ -26,7 +26,7 @@ import type {
   Stroke,
 } from './types'
 import { useToolFocus } from './toolFocus'
-import type { LocalEdits } from './useLocalEdits'
+import type { LocalEdits, PhotoTool } from './useLocalEdits'
 import { WorkOnPhoto } from './WorkOnPhoto'
 import { t } from '../../../shared/i18n'
 
@@ -107,7 +107,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
           }}
         />
       ) : null}
-      {tool?.type === 'place' ? <PlaceArea {...props} shape={tool.shape} /> : null}
+      {tool?.type === 'place' ? <PlaceArea {...props} {...tool} /> : null}
       {part?.type === 'image' ? (
         <Points {...{ map, width, height }} points={local.points} reversed={isReversed(part)} />
       ) : null}
@@ -644,14 +644,22 @@ function PlaceArea({
   map,
   local,
   shape,
-}: OverlayProps & { shape: 'linear' | 'radial' }) {
+  feather,
+}: OverlayProps & Extract<PhotoTool, { type: 'place' }>) {
+  const areaRef = useRef<HTMLButtonElement>(null)
+  useToolFocus(areaRef, shape)
+  /** Of the usual size, in the middle of the photo. */
+  const first = (): MaskPart => {
+    const part = createMaskPart(shape)
+    return part.type === 'radial' && feather !== undefined ? { ...part, feather } : part
+  }
   const startRef = useRef<{ id: number; from: Position } | null>(null)
   const placeOf = (event: React.PointerEvent<HTMLElement>): Position => {
     const box = event.currentTarget.getBoundingClientRect()
     return map.toPhoto((event.clientX - box.left) / width, (event.clientY - box.top) / height)
   }
   const partTo = (from: Position, to: Position): MaskPart => {
-    const usual = createMaskPart(shape)
+    const usual = first()
     const [dx, dy] = [(to[0] - from[0]) * map.scale[0], (to[1] - from[1]) * map.scale[1]]
     const length = Math.hypot(dx, dy)
     if (usual.type === 'radial')
@@ -665,6 +673,7 @@ function PlaceArea({
   }
   return (
     <button
+      ref={areaRef}
       type="button"
       data-testid="place-area"
       aria-label={
@@ -675,7 +684,7 @@ function PlaceArea({
         if (event.key !== 'Enter' && event.key !== ' ') return
         event.preventDefault()
         event.stopPropagation()
-        local.placePart(createMaskPart(shape), true)
+        local.placePart(first(), true)
       }}
       onPointerDown={(event) => {
         if (event.button !== 0) return

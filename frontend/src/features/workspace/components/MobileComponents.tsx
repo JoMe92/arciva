@@ -158,6 +158,7 @@ export function HiddenRejects({
 /** Grid header on compact screens: photo count and select mode. */
 export function MobileGridToolbar({
   count,
+  missing,
   complete = true,
   hiddenRejects = 0,
   onShowRejects,
@@ -171,6 +172,8 @@ export function MobileGridToolbar({
 }: {
   /** Null while a search has no answer. */
   count: number | null
+  /** Added to the number: photos whose file never arrived. */
+  missing: string
   /** False while more photos may come. */
   complete?: boolean
   /** Shown while nothing is being selected. */
@@ -191,14 +194,14 @@ export function MobileGridToolbar({
       : t('Tap photos to select')
     : count === null
       ? null
-      : !count && !complete
+      : !count && !missing && !complete
         ? t('Loading…')
-        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
+        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}${missing}`
   return (
     // With large letters, the buttons go to a line of their own.
     <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
       <span
-        className="whitespace-nowrap font-medium text-[var(--text-muted,#6B645B)]"
+        className={`min-w-0 font-medium text-[var(--text-muted,#6B645B)] ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
         aria-live="polite"
       >
         {label}

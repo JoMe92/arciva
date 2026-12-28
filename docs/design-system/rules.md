@@ -276,6 +276,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-15 | Resetting a tool sets its values back and never changes the mode the user chose, such as black and white | [A slider](interactions.md#a-slider) | `colorOrGray.test.ts`, Eye |
 | EDIT-16 | What is hidden does not act, or the panel says that it does. A control that cannot do what its name says is disabled, with the reason | [Order](interactions.md#order) | Eye |
 | EDIT-17 | A control shows what the photo has now, also if a look brought it. Moving it changes exactly that, and what the photo does not have gets no control | [A slider](interactions.md#a-slider) | `GrainFilms.test.tsx` |
+| EDIT-18 | With large text, a fixed bar never takes the room of the tools: at least two controls stay visible above it, or it scrolls along | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
+| EDIT-19 | A tool with "Done" gives the keyboard to what lies on the photo when it starts, and to the button that starts it again when it ends. It never takes it from another control | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
 
 ## Layers and masks
 

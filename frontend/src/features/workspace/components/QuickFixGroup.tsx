@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useRef, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ChevronRightIcon } from './icons'
 import { ResetIcon } from './QuickFixSlider'
-import { isGroupOpen, rememberGroup } from './openGroups'
+import { isGroupOpen, onShowGroup, rememberGroup } from './openGroups'
 import { holdHandlers } from '../../../shared/hold'
 import { showOpened } from '../../../shared/showOpened'
 import { t, inSentence } from '../../../shared/i18n'
@@ -127,6 +127,20 @@ export function QuickFixGroup({
   const shown = useContext(ShownGroupsContext)
   const toolActions = useContext(ToolActionsContext)(title)
   const section = useRef<HTMLElement>(null)
+  const titleRef = useRef<HTMLButtonElement>(null)
+  useEffect(
+    () =>
+      onShowGroup((wanted) => {
+        if (wanted !== name) return
+        setOpen(true)
+        // After its controls are there, or it could not scroll far enough.
+        requestAnimationFrame(() => {
+          titleRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+          titleRef.current?.focus({ preventScroll: true })
+        })
+      }),
+    [name]
+  )
   const toggle = () => {
     setOpen(!open)
     if (!open) showOpened(section.current)
@@ -142,10 +156,13 @@ export function QuickFixGroup({
       <section aria-label={title}>
         {hasButtons ? (
           // With large text, the buttons go below the name, which stays whole.
-          <div className="mb-1 flex min-h-11 flex-wrap items-center gap-x-2">
+          <div className="@container mb-1 flex min-h-11 flex-wrap items-center gap-x-2">
             <div className="min-w-0 flex-[1_1_7.5rem]">
               <h3 className="truncate text-sm font-semibold">{title}</h3>
-              {subtitle ? <p className="text-caption text-text-muted">{subtitle}</p> : null}
+              {subtitle ? (
+                // With large text, it would take the room of the controls.
+                <p className="hidden text-caption text-text-muted @min-[16rem]:block">{subtitle}</p>
+              ) : null}
             </div>
             <div className="ml-auto flex items-center gap-2">
               {action}
@@ -189,9 +206,10 @@ export function QuickFixGroup({
         <h3 className="flex flex-[1_1_7.5rem]">
           <button
             type="button"
+            ref={titleRef}
             onClick={toggle}
             aria-expanded={open}
-            className="flex flex-1 items-center gap-2 text-left"
+            className="flex flex-1 scroll-my-2 items-center gap-2 text-left"
           >
             <ChevronRightIcon
               className={`h-4 w-4 transition-transform duration-200 ${onLayer ? 'text-primary' : 'text-text-muted'} ${

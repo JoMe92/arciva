@@ -329,6 +329,31 @@ describe('TopBar layout', () => {
     expect(onQuickFix).toHaveBeenCalledWith('auto_white_balance')
   })
 
+  it('keeps "Auto" and "Compare" in their place while somebody crops', () => {
+    vi.stubGlobal('innerWidth', 1440)
+    const bar = (waiting: boolean) => (
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          view="detail"
+          selectedCount={2}
+          onQuickFix={vi.fn()}
+          onCompare={vi.fn()}
+          waiting={waiting}
+        />
+      </ThemeProvider>
+    )
+    const { rerender } = render(bar(false))
+    const names = () => screen.getAllByRole('button').map((button) => button.textContent)
+    const before = names()
+    expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeEnabled()
+    rerender(bar(true))
+    expect(names()).toEqual(before)
+    expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Compare/ })).toBeDisabled()
+    vi.unstubAllGlobals()
+  })
+
   it('offers undo in the mobile menu once there is something to undo', () => {
     const onUndo = vi.fn()
     const bar = (undo?: () => void) => (

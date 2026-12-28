@@ -1,3 +1,5 @@
+import { useEffect, useRef, type RefObject } from 'react'
+import { focusIfLost } from '../../../shared/focus'
 import { t } from '../../../shared/i18n'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import { formatPercent } from '../../../shared/format'
@@ -13,6 +15,16 @@ const MODES = [
   { mode: 'both', label: t('Both', undefined, 'directions') },
 ] as const
 
+/** The button that starts drawing gets the keyboard when it has ended, or the other one. */
+function useFocusAfter(active: boolean, start: RefObject<HTMLButtonElement | null>, other = start) {
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active)
+      focusIfLost(start.current?.disabled === false ? start.current : other.current)
+    wasActive.current = active
+  }, [active, other, start])
+}
+
 /**
  * Straightens a photo with lines that lie on it. Everything keeps its place, also before there are
  * lines, so that nothing moves under the finger.
@@ -23,6 +35,10 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
   const disabled = noPhoto || cropping
   const guides = useWholeEdits((whole) => whole.geometry.guides)
   const { active, mode, lines, full, searching } = tool
+  const changeRef = useRef<HTMLButtonElement>(null)
+  const modeRef = useRef<HTMLButtonElement>(null)
+  // Without lines, "Change lines" cannot be used. On a phone, the bar has the button.
+  useFocusAfter(active && !compact, changeRef, modeRef)
   const pressed = active || lines.length > 0
   const set = (change: { strength?: number; aspect?: number }) =>
     slideWhole((prev) =>
@@ -33,9 +49,10 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
   const small = 'btn btn--secondary btn--compact min-w-0 px-2'
   return (
     <div className="space-y-3">
-      <div role="group" aria-label={t('Straighten')} className="grid grid-cols-2 gap-2">
-        {MODES.map(({ mode: own, label }) => (
+      <div role="group" aria-label={t('Straighten')} className="button-pairs">
+        {MODES.map(({ mode: own, label }, index) => (
           <button
+            ref={index ? undefined : modeRef}
             key={own}
             type="button"
             aria-pressed={pressed && mode === own}
@@ -62,7 +79,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
       >
         {tool.message}
       </p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="button-pairs">
         <button
           type="button"
           disabled={disabled || full}
@@ -91,6 +108,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
         {/* On a phone, the bar has it. */}
         {compact ? null : (
           <button
+            ref={changeRef}
             type="button"
             disabled={disabled || !lines.length}
             onClick={tool.open}
@@ -132,13 +150,24 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
  * Ends drawing at the lower edge of the panel, where it stays in sight while the tools scroll.
  * On a phone it is there before, so that nothing moves when it starts.
  */
-export function LinesBar({ tool, disabled }: { tool: LineTool; disabled: boolean }) {
+export function LinesBar({
+  tool,
+  disabled,
+  fixed,
+}: {
+  tool: LineTool
+  disabled: boolean
+  /** With little room, it scrolls along with the tools instead of covering them. */
+  fixed: boolean
+}) {
   const { active, lines } = tool
+  const startRef = useRef<HTMLButtonElement>(null)
+  useFocusAfter(active, startRef)
   return (
     <div
       role="group"
       aria-label={t('Lines')}
-      className="wide-bar @container sticky bottom-0 z-10 flex-shrink-0 border-t border-border bg-surface px-3 py-2"
+      className={`wide-bar @container flex-shrink-0 border-t border-border bg-surface px-3 py-2 ${fixed ? 'sticky bottom-0 z-10' : ''}`}
     >
       <div className="flex items-center justify-between gap-1">
         {active ? (
@@ -155,10 +184,11 @@ export function LinesBar({ tool, disabled }: { tool: LineTool; disabled: boolean
           </>
         ) : (
           <button
+            ref={startRef}
             type="button"
             disabled={disabled}
             onClick={tool.open}
-            className="btn btn--secondary w-full"
+            className="btn btn--secondary w-full px-2"
           >
             {lines.length ? t('Change lines') : t('Draw lines')}
           </button>

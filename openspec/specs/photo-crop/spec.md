@@ -28,9 +28,21 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 - **WHEN** a user starts to crop on a wide screen
 - **THEN** the film strip and the ratings below the photo keep their room, and cannot be used until the crop ends
 
+#### Scenario: Header keeps its place
+- **WHEN** a user starts to crop on a wide screen
+- **THEN** "Auto" and "Compare" in the header stay where they are, and cannot be used until the crop ends
+
+#### Scenario: Only the keyboard
+- **WHEN** a user presses "Crop photo" with the keyboard, moves the frame with the arrow keys and presses "Done"
+- **THEN** the frame has the focus from the start, and "Change crop" has it at the end
+
 #### Scenario: Low screen
 - **WHEN** a user crops on a phone of 360×640 pixels, or on one that lies on its side
 - **THEN** "Cancel" and "Done" are in sight at the lower edge of the panel, while ratio and angle scroll above them
+
+#### Scenario: Large text
+- **WHEN** a user crops on a phone with text at 200 %
+- **THEN** the parts, the tools and the bar with "Cancel" and "Done" scroll together, the bar comes after the tools, and at least two controls can be seen
 
 #### Scenario: Panel without the edits
 - **WHEN** a user collapses the panel or shows the information while cropping on a wide screen
@@ -38,6 +50,11 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 
 ### Requirement: Keep an aspect ratio
 The frame SHALL keep a chosen aspect ratio until another one is chosen.
+
+#### Scenario: Scan of film
+- **WHEN** a user chooses a ratio for a developed scan that was cropped to its picture
+- **THEN** the frame is the largest of this shape inside of the picture, so that nothing of the holder shows
+- **AND** another ratio starts from the whole picture again, and only dragging the frame or "Reset" makes it larger
 
 #### Scenario: Portrait photo
 - **WHEN** a user chooses 4:3 for a portrait photo
@@ -93,6 +110,10 @@ A user SHALL be able to correct the perspective of a photo with two to four line
 - **WHEN** a user sets the strength to less or more than 100 %
 - **THEN** the lines lean a little in one or the other direction, and at 0 % the photo has its own perspective
 
+#### Scenario: Lines with only the keyboard
+- **WHEN** a user presses "Change lines" with the keyboard, and later "Done"
+- **THEN** the lines on the photo have the focus from the start, and "Change lines" has it at the end
+
 #### Scenario: Lines that contradict each other
 - **WHEN** no perspective makes all lines straight, or it would tear the photo apart
 - **THEN** a sentence says what is wrong with them, and the photo stays as it was
@@ -113,10 +134,19 @@ A user SHALL be able to correct the perspective of a photo with two to four line
 
 #### Scenario: Line beside another
 - **WHEN** a user draws a line that begins at the corner where another one ends
-- **THEN** a new line begins, unless the pointer is on the mark of that end
+- **THEN** a new line begins, and the other one stays as it is
+
+#### Scenario: Move a line
+- **WHEN** a user taps a line, or reaches its ends with the keyboard
+- **THEN** it is chosen, looks different from the others, and its ends can be dragged until another place is tapped or a new line is drawn
+- **AND** with four lines, every end can be dragged at once, as no new line can begin there
+
+#### Scenario: Leaning walls on a wide screen
+- **WHEN** a user opens the crop at 1440×900 pixels
+- **THEN** the title of "Geometry" is in sight, and "Leaning walls?" beside the angle leads there also where the screen is lower
 
 #### Scenario: Walls that run together
-- **WHEN** a user presses "Auto" of the crop, and the upright lines of the photo run together
+- **WHEN** a user presses "Auto" of the crop, and the upright lines of the photo run together, also steeply as in a view up a facade
 - **THEN** the message names the lines in "Geometry", which has them in its title also while it is closed
 
 ### Requirement: Crop follows the perspective

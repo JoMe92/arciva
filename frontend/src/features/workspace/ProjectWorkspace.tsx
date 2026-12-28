@@ -72,7 +72,13 @@ import {
   type WorkspaceFilterControls,
 } from './types'
 import { activeFilters } from './activeFilters'
-import { createCropDraft, cropFromDraft, type CropDraft, type MirrorAxis } from './cropUtils'
+import {
+  createCropDraft,
+  cropFromDraft,
+  withinPicture,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -3404,6 +3410,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const savedCrop = currentQuickFixState?.crop
   const savedGeometry = currentQuickFixState?.geometry
   const geometryLoaded = useGeometryReady()
+  const savedFilm = Boolean(currentQuickFixState?.film)
   /** The controls stay in the panel, also before the frame is on the photo. */
   const cropInPanel = useMemo(() => {
     if (!currentAssetId || !savedCrop) return undefined
@@ -3411,11 +3418,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       draft:
         cropping && cropDraft
           ? cropDraft
-          : createCropDraft(
-              currentAssetId,
-              savedCrop,
-              currentDetailAspectRatio,
-              geometryLoaded ? savedGeometry : undefined
+          : (savedFilm ? withinPicture : (draft: CropDraft) => draft)(
+              createCropDraft(
+                currentAssetId,
+                savedCrop,
+                currentDetailAspectRatio,
+                geometryLoaded ? savedGeometry : undefined
+              ),
+              savedCrop
             ),
       onChange: cropping ? setCropDraft : startCropWith,
       onCancel: cancelCrop,
@@ -3431,6 +3441,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     geometryLoaded,
     savedCrop,
     savedGeometry,
+    savedFilm,
     startCropWith,
   ])
 
@@ -3645,10 +3656,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       { pathname: location.pathname, search: location.search },
       { state: { workspace: compactNav, compare: ids }, replace }
     )
-  const compareSelected =
-    actionCount >= 2 && actionCount <= MAX_COMPARED && !cropping
+  const compareChosen =
+    actionCount >= 2 && actionCount <= MAX_COMPARED
       ? () => showComparison(selectedPhotos.map((photo) => photo.id))
       : undefined
+  const compareSelected = cropping ? undefined : compareChosen
   // Several selected photos, or all of them from the current one on. In the history as well.
   const slideshow = (location.state as { slideshow?: { ids: string[] | null } } | null)?.slideshow
   const slides = slideshow?.ids
@@ -4309,12 +4321,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             keepOnPhone={keepOnPhone}
             onPhonePhotos={backup?.rules && id ? () => setPhoneRuleOpen(true) : undefined}
             onOpenSettings={openGeneralSettings}
-            onQuickFix={cropping ? undefined : autoAdjustSelection}
+            waiting={cropping}
+            onQuickFix={autoAdjustSelection}
             onUndo={history.canUndo ? history.undo : undefined}
             onSlideshow={startSlideshow}
             analogTools={analogTools}
             onToggleAnalogTools={changeAnalogTools && toggleAnalogTools}
-            onDevelopFilm={analogTools && !cropping ? developSelection : undefined}
+            onDevelopFilm={analogTools ? developSelection : undefined}
             {...photoActions}
             actionsInBar={selectionBarShown}
             layout={isMobileLayout ? 'mobile' : 'desktop'}

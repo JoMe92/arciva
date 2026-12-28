@@ -62,7 +62,7 @@ The tools are in seven parts, in the order in which most photos are edited:
 | **Detail** | Detail & Denoise, Grain, Vignette |
 | **Retouch**, on a phone **Layers** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
-Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
+The first time, a RAW photo or a scan of film opens at **Develop**, any other photo at **Light**. After that, Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
 
 A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure**, **Color** and **Crop & Align** also have **Auto**, see [Automatic corrections](#automatic-corrections).
 
@@ -82,7 +82,7 @@ If you photograph a house from below, its walls lean towards each other. **Geome
 
 1. Choose **Vertical** for walls, **Horizontal** for edges that should be level, or **Both**.
 2. Draw a line on the photo along an edge, and a second one along another edge. From two lines on, the photo follows. You can use up to four.
-3. Drag the ends of a line to place it more exactly. A magnifier shows the place under your finger. The × in the middle of a line removes it.
+3. To place a line more exactly, tap it and drag its ends. With four lines, you can drag every end at once. A magnifier shows the place under your finger. The × in the middle of a line removes it.
 4. Press **Done** below the tools. **Change lines** brings them back at any time.
 
 - **Find lines** looks for clear edges by itself. If it finds none, it says so.

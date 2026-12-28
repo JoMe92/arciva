@@ -35,8 +35,13 @@ const texts: Texts = {
     'Das würde das Foto zu stark verzerren. Wähl weniger Stärke oder verschieb eine Linie.',
   'These lines lean too much to become straight. Move one of them.':
     'Diese Linien sind zu schräg, um gerade zu werden. Verschieb eine davon.',
-  'The photo follows the lines. Drag their ends to change them.':
-    'Das Foto folgt den Linien. Zieh an ihren Enden, um sie zu ändern.',
+  'The photo follows the lines. Tap a line to move its ends.':
+    'Das Foto folgt den Linien. Tippe eine Linie an, um ihre Enden zu bewegen.',
+  'Drag the ends of the chosen line, or draw another one.':
+    'Zieh an den Enden der gewählten Linie, oder zieh noch eine.',
+  'One more line, and the photo becomes straight. Tap a line to move its ends.':
+    'Noch eine Linie, dann wird das Foto gerade. Tippe eine Linie an, um ihre Enden zu bewegen.',
+  'Leaning walls?': 'Schiefe Wände?',
   'This photo is straightened with lines.': 'Dieses Foto ist mit Linien ausgerichtet.',
   'One more line, and the photo becomes straight.': 'Noch eine Linie, dann wird das Foto gerade.',
   'Choose what should become straight, then draw lines on the photo.':
@@ -107,6 +112,8 @@ const texts: Texts = {
   'Turn frame': 'Rahmen drehen',
   Angle: 'Winkel',
   Reset: 'Zurücksetzen',
+  'Lines on the photo. Tab goes to their ends, arrow keys move them.':
+    'Linien auf dem Foto. Tab geht zu ihren Enden, die Pfeiltasten verschieben sie.',
   // features/workspace/components/CropFrame.tsx
   'Crop frame. Arrow keys move it, Shift and arrow keys resize it.':
     'Zuschneiderahmen. Die Pfeiltasten verschieben ihn, mit Umschalt ändern sie seine Größe.',

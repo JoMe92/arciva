@@ -101,6 +101,18 @@
     transition-duration: var(--duration-fast);
   }
 
+  /* With large text, the words would squeeze it to a dot. */
+  .btn > svg {
+    flex-shrink: 0;
+  }
+
+  /* Buttons in pairs, below each other where the words would not fit beside each other. */
+  .button-pairs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.25rem, 50% - 0.3rem)), 1fr));
+    gap: 0.5rem;
+  }
+
   .btn--primary {
     background-color: var(--primary);
     color: var(--primary-contrast);
@@ -199,15 +211,22 @@
     transition: background-color var(--duration-fast);
   }
 
+  /* Shares spare room evenly. The grid would give it to the short words only. */
+  .tabs:has(> .tab--icon) {
+    display: flex;
+  }
+
   /* The word below its icon, for a bar with many parts. */
   .tab--icon {
     display: flex;
+    flex: 1 0 auto;
     min-height: var(--spacing-control);
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0.125rem;
-    padding-inline: 0.0625rem;
+    /* The gap between the tabs is enough beside the words. */
+    padding-inline: 0;
     font-size: var(--text-caption2);
     /* Lighter than other tabs, so that seven German words fit into the panel. */
     font-weight: 500;

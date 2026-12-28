@@ -4,10 +4,11 @@ import { t } from '../../../../shared/i18n'
 import { useFindFrame } from '../../film/FilmTool'
 import { CropControls } from '../CropControls'
 import { useEditPanel } from '../editContext'
+import { showGroup } from '../openGroups'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 export function CropGroup() {
-  const { disabled, cropping, onAuto, crop, onTurn, onMirror, compact } = useEditPanel()
+  const { disabled, cropping, onAuto, crop, onTurn, onMirror, compact, lines } = useEditPanel()
   // A scan has an edge around the picture, any other photo a horizon.
   const findFrame = useFindFrame()
   const auto = findFrame ?? (onAuto && (() => onAuto('auto_crop')))
@@ -22,10 +23,19 @@ export function CropGroup() {
       autoWaits={cropping}
     >
       {crop ? (
-        <CropControls key={crop.draft.assetId} {...crop} panel={{ disabled, narrow: compact }} />
+        <CropControls
+          key={crop.draft.assetId}
+          {...crop}
+          panel={{
+            disabled,
+            narrow: compact,
+            // On a phone, Geometry stands beside this tool.
+            onShowLines: lines && !compact ? () => showGroup('Geometry') : undefined,
+          }}
+        />
       ) : null}
       {onTurn ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="button-pairs mt-2">
           {([3, 1] as const).map((quarters) => (
             <button
               key={quarters}
@@ -42,7 +52,7 @@ export function CropGroup() {
         </div>
       ) : null}
       {onMirror ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="button-pairs mt-2">
           {(['horizontal', 'vertical'] as const).map((axis) => (
             <button
               key={axis}

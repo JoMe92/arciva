@@ -240,7 +240,8 @@ fn straight(image: &RgbImage) -> Straight {
     let certain = |found: &Lines| found.lead > 1.2 && found.clarity > 1.8 && found.share > 0.25;
     let converging = standing
         .as_ref()
-        .is_some_and(|found| certain(found) && found.convergence.abs() > 0.05);
+        .is_some_and(|found| certain(found) && found.convergence.abs() > 0.05)
+        || meet_above(&gray) > 0.24;
     let parallel = || {
         // Without anything upright, they are the waves of calm water, which run as they like.
         if weight(&level) < 0.1 * all || weight(&upright) < 0.02 * all {
@@ -341,6 +342,63 @@ fn edges(gray: &GrayImage) -> [Vec<Edge>; 2] {
         }
     }
     found
+}
+
+/// Which part of the edges points to one spot above the photo, from both sides, as the walls do
+/// if somebody looks up at them. They lean too much for `lines`.
+///
+/// Spots below the photo do not count: the furrows of a field and the edges of a road meet there.
+fn meet_above(gray: &GrayImage) -> f32 {
+    let (width, height) = (gray.width() as usize, gray.height() as usize);
+    let at = |x: usize, y: usize| gray.as_raw()[y * width + x] as f32;
+    let (across, down) = (width as f32 / 2.0, height as f32 / 2.0);
+    let mut edges = Vec::new();
+    for y in 1..height - 1 {
+        for x in 1..width - 1 {
+            let slope_x = at(x + 1, y - 1) + 2.0 * at(x + 1, y) + at(x + 1, y + 1)
+                - at(x - 1, y - 1)
+                - 2.0 * at(x - 1, y)
+                - at(x - 1, y + 1);
+            let slope_y = at(x - 1, y + 1) + 2.0 * at(x, y + 1) + at(x + 1, y + 1)
+                - at(x - 1, y - 1)
+                - 2.0 * at(x, y - 1)
+                - at(x + 1, y - 1);
+            let strength = slope_x.hypot(slope_y);
+            if strength >= 120.0 {
+                let place = (x as f32 - across, y as f32 - down);
+                let normal = (slope_x / strength, slope_y / strength);
+                edges.push((place, normal, strength.min(400.0)));
+            }
+        }
+    }
+    // A few edges point anywhere.
+    if edges.len() < 1000 {
+        return 0.0;
+    }
+    let all: f32 = edges.iter().map(|edge| edge.2).sum();
+    let half = across.max(down);
+    let mut best = 0f32;
+    for above in [0.7, 0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0, 2.4] {
+        for aside in -8..=8 {
+            let spot = (aside as f32 * 0.1 * half, -above * down);
+            let (mut on, mut left, mut right) = (0f32, 0f32, 0f32);
+            for &((x, y), normal, weight) in &edges {
+                let (to_x, to_y) = (spot.0 - x, spot.1 - y);
+                let distance = to_x.hypot(to_y).max(1.0);
+                if (to_x * normal.0 + to_y * normal.1).abs() >= SPREAD * distance {
+                    continue;
+                }
+                on += weight;
+                match to_x / to_y.abs().max(1.0) {
+                    lean if lean > 0.12 => left += weight,
+                    lean if lean < -0.12 => right += weight,
+                    _ => {}
+                }
+            }
+            best = best.max(on.min(4.0 * left.min(right)) / all);
+        }
+    }
+    best
 }
 
 /// Finds the angle at which most edges lie on common lines.
@@ -713,6 +771,24 @@ mod tests {
             let found = angle(&facade(-3.0, joints, 0.0)).unwrap();
             assert!((found - 3.0).abs() < 0.3, "{found}");
         }
+    }
+
+    /// Lines that all point to one spot, which is above the photo for `side` -1 and below for 1.
+    fn rays(side: f64) -> RgbImage {
+        drawn(|x, y| {
+            let lean = x.atan2(side * 240.0 - y).to_degrees() + 1000.0;
+            if lean % 5.0 < 2.0 {
+                70
+            } else {
+                190
+            }
+        })
+    }
+
+    #[test]
+    fn walls_seen_from_below_run_together_but_furrows_do_not() {
+        assert!(straight(&rays(-1.0)).converging);
+        assert!(!straight(&rays(1.0)).converging);
     }
 
     #[test]

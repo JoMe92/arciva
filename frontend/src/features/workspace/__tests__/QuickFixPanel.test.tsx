@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CropBar } from '../components/CropControls'
+import { CropFrame } from '../components/CropFrame'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createCropDraft } from '../cropUtils'
 import { createMaskPart } from '../layers/layerState'
@@ -102,6 +104,60 @@ describe('QuickFixPanel', () => {
     expect(screen.getByText(/as soon as it has it/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['RAW', false, 'Develop'],
+    ['JPEG', true, 'Develop'],
+    ['JPEG', false, 'Light'],
+  ] as const)(
+    'begins with the part that suits the first photo: %s, film %s',
+    (type, film, part) => {
+      const { unmount } = renderPanel(false, undefined, { photo: photo(type), film })
+      const selected = () => screen.getByRole('tab', { selected: true }).textContent?.trim()
+      expect(selected()).toBe(part)
+      openTab('Color')
+      unmount()
+      renderPanel(false, undefined, { photo: photo(type), film })
+      expect(selected()).toBe('Color')
+    }
+  )
+
+  it.each([true, false])('keeps the keyboard when cropping ends (compact: %s)', (compact) => {
+    const bar = (active: boolean) => (
+      <CropBar
+        draft={createCropDraft('a', createDefaultQuickFixState().crop, 1.5)}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onDone={vi.fn()}
+        active={active}
+        disabled={false}
+        cropped
+        fixed={!compact}
+      />
+    )
+    const { rerender } = render(bar(true))
+    screen.getByRole('button', { name: 'Done' }).focus()
+    rerender(bar(false))
+    expect(screen.getByRole('button', { name: 'Change crop' })).toHaveFocus()
+  })
+
+  it('gives the keyboard to the frame, but does not take it from a control', () => {
+    const frame = (
+      <CropFrame
+        width={300}
+        height={200}
+        draft={createCropDraft('a', createDefaultQuickFixState().crop, 1.5)}
+        onChange={vi.fn()}
+      />
+    )
+    const { unmount } = render(frame)
+    expect(screen.getByTestId('crop-frame')).toHaveFocus()
+    unmount()
+    render(<button type="button">1:1</button>)
+    screen.getByRole('button', { name: '1:1' }).focus()
+    render(frame)
+    expect(screen.getByRole('button', { name: '1:1' })).toHaveFocus()
+  })
+
   it.each([true, false])('has the versions beside the reset (compact: %s)', (compact) => {
     const versions = { projectId: 'p', photoId: 'a', onApply: vi.fn() }
     renderPanel(compact, undefined, { photo: photo('JPEG'), versions })
@@ -162,6 +218,39 @@ describe('QuickFixPanel', () => {
     expect(crop.onCancel).toHaveBeenCalled()
     fireEvent.click(bar.getByRole('button', { name: 'Done' }))
     expect(crop.onDone).toHaveBeenCalled()
+  })
+
+  it.each([
+    [290, 32, false],
+    [440, 32, false],
+    [440, 16, true],
+  ])('covers no tools with the bar on a phone: %s px, text %s px', (height, text, fixed) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    )
+    const size = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height)
+    document.documentElement.style.fontSize = `${text}px`
+    try {
+      const { container } = renderPanel(true)
+      openTab('Crop')
+      const tools = container.querySelector('#workspace-edit-tools')!
+      const bar = screen.getByRole('group', { name: 'Crop' })
+      expect(tools.contains(bar)).toBe(!fixed)
+      // Then the parts, the tools and the bar scroll together.
+      expect(tools.classList.contains('overflow-y-auto')).toBe(fixed)
+      expect(tools.parentElement!.classList.contains('overflow-y-auto')).toBe(!fixed)
+      expect(bar.classList.contains('sticky')).toBe(fixed)
+      const angle = screen.getByRole('slider', { name: 'Angle' })
+      expect(angle.compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    } finally {
+      document.documentElement.style.fontSize = ''
+      size.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it.each([true, false])('begins every part and photo at its top (compact: %s)', (compact) => {

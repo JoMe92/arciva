@@ -13,8 +13,52 @@ import {
   resizeFrame,
   turnFrame,
   visibleFrame,
+  withinPicture,
   type CropDraft,
 } from '../cropUtils'
+
+describe('a ratio on a developed scan', () => {
+  // The holder is black on all sides of the picture.
+  const picture = { x: 0.1, y: 0.05, width: 0.7, height: 0.85 }
+  const saved = { rotation: 1.2, aspectRatio: null, rect: picture }
+  const open = (crop: Parameters<typeof cropFromDraft>[0] | null, stored = saved) =>
+    withinPicture(
+      createCropDraft('scan', crop ? cropFromDraft(crop) : stored, 1.5),
+      crop ? cropFromDraft(crop) : stored
+    )
+  const beyond = (frame: CropRect) =>
+    Math.max(
+      picture.x - frame.x,
+      picture.y - frame.y,
+      frame.x + frame.width - picture.x - picture.width,
+      frame.y + frame.height - picture.y - picture.height
+    )
+
+  it.each(['5:4', '1:1', '2:1', 'original'] as const)('stays inside of the picture: %s', (id) => {
+    const wide = chooseRatio(open(null), id)
+    for (const next of [wide, turnFrame(wide)]) {
+      const frame = visibleFrame(next)
+      expect(beyond(frame)).toBeLessThan(1e-4)
+      // It fills the picture in one direction.
+      expect(Math.min(picture.width - frame.width, picture.height - frame.height)).toBeCloseTo(0, 4)
+    }
+  })
+
+  it('does not get smaller with every ratio, also after it was stored', () => {
+    const direct = visibleFrame(chooseRatio(open(null), '2:1'))
+    const upright = turnFrame(chooseRatio(open(null), '5:4'))
+    expect(visibleFrame(chooseRatio(turnFrame(upright), '2:1')).width).toBeCloseTo(direct.width, 4)
+    expect(visibleFrame(turnFrame(chooseRatio(open(upright), '2:1'))).width).toBeCloseTo(
+      direct.width,
+      4
+    )
+  })
+
+  it('takes what somebody has added by hand', () => {
+    const larger = { ...open(null), frame: { x: 0, y: 0, width: 0.9, height: 0.9 } }
+    expect(chooseRatio(larger, '1:1').frame.height).toBeCloseTo(0.9)
+  })
+})
 
 const NO_CROP = { rotation: 0, aspectRatio: null, rect: null }
 const draft = (changes: Partial<CropDraft> = {}, photoRatio = 1.5): CropDraft => ({

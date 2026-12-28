@@ -1,5 +1,5 @@
 import SwitchRow from '../../../components/SwitchRow'
-import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActiveGroupContext,
   ChangedGroupsContext,
@@ -36,6 +36,7 @@ import {
 import Tabs from '../../../components/Tabs'
 import { useShared } from '../../../shared/hooks/useShared'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
+import { useLowHeight } from '../../../shared/hooks/useLowHeight'
 import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
 import { MaskIcon, RetouchIcon } from '../../../shared/icons/EditPartIcons'
 import { EditPanelContext, type CropInPanel, type EditPanel } from './editContext'
@@ -63,6 +64,10 @@ import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
 const TOOLS_ID = 'workspace-edit-tools'
+
+/** In rem. Below, the parts, a fixed bar and two controls do not fit below each other. */
+const LOW_ON_PHONE = 18
+const LOW_ON_DESKTOP = 12
 
 type QuickFixPanelProps = {
   /** One tool at a time, chosen in a bar. For phones. */
@@ -179,10 +184,10 @@ function QuickFixPanelComponent({
   onPasteEdits,
 }: QuickFixPanelProps) {
   const quickFix = useMemo(() => quickFixState ?? createDefaultQuickFixState(), [quickFixState])
-  const [chosenTab, setTab] = useRemembered<ToolTab>(
+  const [chosenTab, setTab] = useRemembered<ToolTab | ''>(
     TAB_KEY,
     TOOL_TABS.map(({ value }) => value),
-    'light'
+    ''
   )
   const [chosenTools, setTools] = useState(lastTools)
   const toolsRef = useScrollEdges<HTMLDivElement>()
@@ -193,6 +198,9 @@ function QuickFixPanelComponent({
     setTab('develop')
   }
   const hasProfiles = photo?.type === 'RAW' && !photo.onPhone
+  // Until somebody chooses a part, the first photo decides. The next one does not change it.
+  const [firstTab, setFirstTab] = useState<ToolTab | null>(null)
+  if (!firstTab && photo) setFirstTab(hasProfiles || film ? 'develop' : 'light')
   // The tool stays chosen for the next RAW photo.
   const layerId = local?.layer?.id ?? null
   // The sliders act on the chosen layer. What concerns the whole photo is gray then, and is not
@@ -236,7 +244,7 @@ function QuickFixPanelComponent({
         tab === value && (!hasMask || isLayerTool(group) || (inCrop && value === 'crop'))
     )
   )
-  const usualTab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
+  const usualTab = tabs.find(({ value }) => value === (chosenTab || firstTab))?.value ?? 'light'
   const tab = inCrop ? 'crop' : usualTab
   const changeTab = (next: ToolTab | 'mask') => {
     // Whoever goes on is done, and one step brings the earlier crop back.
@@ -249,15 +257,32 @@ function QuickFixPanelComponent({
   const stacked = isStacked(tab)
   const tool = (tools.find(({ title }) => title === chosenTools[tab]) ?? tools[0]).title
   const panelRef = useRef<HTMLDivElement>(null)
+  const [scrollerRef, low] = useLowHeight<HTMLDivElement>(compact ? LOW_ON_PHONE : LOW_ON_DESKTOP)
+  const shownTab = useRef<string | null>(null)
   const photoId = photo?.id
+  // On a phone with large text, all of it scrolls. Whoever chooses another tool of the same part
+  // wants its controls, which begin below the parts.
+  const showToolRow = useCallback(() => {
+    const row = panelRef.current?.previousElementSibling
+    const sheet = panelRef.current?.parentElement
+    if (compact && sheet && row instanceof HTMLElement)
+      sheet.scrollTop = row.offsetTop - sheet.offsetTop
+  }, [compact])
   // What somebody reads next begins at the top, before the browser draws it.
   useLayoutEffect(() => {
-    if (panelRef.current) panelRef.current.scrollTop = 0
-  }, [tab, tool, photoId, showsMask])
+    const panel = panelRef.current
+    if (!panel) return
+    panel.scrollTop = 0
+    const shown = `${photoId} ${showsMask ? 'mask' : tab}`
+    if (shownTab.current === shown) showToolRow()
+    else if (compact && panel.parentElement) panel.parentElement.scrollTop = 0
+    shownTab.current = shown
+  }, [compact, tab, tool, photoId, showsMask, showToolRow])
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
     if (lines?.active && title !== tool) lines.close()
+    if (title === tool) showToolRow()
     rememberTool(tab, title)
     setTools(lastTools())
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
@@ -393,11 +418,30 @@ function QuickFixPanelComponent({
     onResetGroup: onPhotoGroupReset,
   }
 
+  const cropBar =
+    crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
+      <CropBar
+        {...crop}
+        active={inCrop}
+        fixed={!low}
+        disabled={controlsDisabled}
+        cropped={!isQuickFixGroupDefault(quickFix, 'crop')}
+      />
+    ) : null
+  const inGeometry = compact && tab === 'crop' && tool === t('Geometry') && !onLayer
+  const linesBar =
+    lines && !inCrop && (lines.active || inGeometry) ? (
+      <LinesBar tool={lines} disabled={controlsDisabled} fixed={!low} />
+    ) : null
+  const bar = linesBar ?? cropBar
+  // Without room, the bar comes right after the tools, and all of it scrolls.
+  const barInside = compact && low
+
   const panel = (
     <div
       ref={panelRef}
       id={TOOLS_ID}
-      className={`flex flex-1 flex-col overflow-y-auto overflow-x-hidden ${
+      className={`flex flex-col ${barInside ? 'flex-none' : 'flex-1 overflow-y-auto overflow-x-hidden'} ${
         compact ? 'min-h-0 gap-3 px-1 py-3' : 'min-h-60'
       }`}
     >
@@ -461,6 +505,7 @@ function QuickFixPanelComponent({
         }}
       />
 
+      {barInside ? bar : null}
       {compact && !onLayer ? <VersionsGroup /> : null}
       {compact && !onLayer ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-3 text-xs text-text-muted">
@@ -477,21 +522,6 @@ function QuickFixPanelComponent({
       ) : null}
     </div>
   )
-
-  const inGeometry = compact && tab === 'crop' && tool === t('Geometry') && !onLayer
-  const linesBar =
-    lines && !inCrop && (lines.active || inGeometry) ? (
-      <LinesBar tool={lines} disabled={controlsDisabled} />
-    ) : null
-  const cropBar =
-    crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
-      <CropBar
-        {...crop}
-        active={inCrop}
-        disabled={controlsDisabled}
-        cropped={!isQuickFixGroupDefault(quickFix, 'crop')}
-      />
-    ) : null
 
   const changedTools = quickFixState
     ? TOOLS.filter(({ group }) => group && changedOnes.split(' ').includes(group))
@@ -538,7 +568,10 @@ function QuickFixPanelComponent({
   if (!compact)
     return withContext(
       // With little height or large text, all of it scrolls, so that a tool always has room.
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+      <div
+        ref={scrollerRef}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden"
+      >
         <EditActions
           canUndo={canUndo}
           canRedo={canRedo}
@@ -564,12 +597,16 @@ function QuickFixPanelComponent({
         ) : null}
         <div className="flex-shrink-0 px-2 py-1.5">{tabBar}</div>
         {panel}
-        {linesBar ?? cropBar}
+        {bar}
       </div>
     )
 
   return withContext(
-    <div className="flex min-h-0 flex-1 flex-col">
+    // With large text, a fixed bar and the parts would leave no room for a tool: all of it scrolls.
+    <div
+      ref={scrollerRef}
+      className={`flex min-h-0 flex-1 flex-col ${barInside ? 'overflow-y-auto overflow-x-hidden' : ''}`}
+    >
       <div className="flex-shrink-0">{tabBar}</div>
       {/* Always there, so that the tools do not move when another part is chosen. With large text,
           the whole line scrolls: the tools would only get the rest beside the buttons. */}
@@ -611,7 +648,7 @@ function QuickFixPanelComponent({
       <ActiveGroupContext.Provider value={stacked ? null : tool}>
         {panel}
       </ActiveGroupContext.Provider>
-      {linesBar ?? cropBar}
+      {barInside ? null : bar}
     </div>
   )
 }

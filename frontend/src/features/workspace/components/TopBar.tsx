@@ -93,6 +93,7 @@ export function TopBar({
   onToggleAnalogTools,
   onDevelopFilm,
   onSlideshow,
+  waiting = false,
   photoPosition,
   actionsInBar = false,
   ...actions
@@ -143,6 +144,8 @@ export function TopBar({
   onDevelopFilm?: () => void
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
+  /** While somebody crops, the buttons that change photos keep their place and do nothing. */
+  waiting?: boolean
   /** Which photo is open, on compact screens. */
   photoPosition?: string
   /** The bar at the bottom has the actions on photos. */
@@ -278,7 +281,7 @@ export function TopBar({
             label: t('Auto'),
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
-            disabled: !canExport,
+            disabled: waiting || !canExport,
           },
         ]
       : []),
@@ -289,7 +292,7 @@ export function TopBar({
             label: t('Develop film scans'),
             icon: <FilmIcon className="h-5 w-5" />,
             onSelect: onDevelopFilm,
-            disabled: !canExport,
+            disabled: waiting || !canExport,
           },
         ]
       : []),
@@ -632,7 +635,7 @@ export function TopBar({
               ),
               className: pillClasses,
             }}
-            disabled={!canExport}
+            disabled={waiting || !canExport}
           />
         ) : null}
         <button

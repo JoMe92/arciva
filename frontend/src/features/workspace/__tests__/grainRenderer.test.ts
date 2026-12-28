@@ -102,6 +102,9 @@ it('prefers a bright sky to leaves, also if these are of middle brightness', () 
     }
   const part = { width: 0.1, height: 0.1 }
   expect(placeForGrain({ data, width, height } as ImageData, part).y).toBeLessThan(0.3)
+  // What lies around the part that is seen has to fit into the photo, too.
+  const photo = { data, width, height } as ImageData
+  expect(placeForGrain(photo, part, { width: 0.4, height: 0.4 }).y).toBeGreaterThan(0.19)
   // A part as large as the photo has only one place.
   expect(placeForGrain({ data, width, height } as ImageData, { width: 1, height: 1 })).toEqual({
     x: 0.5,

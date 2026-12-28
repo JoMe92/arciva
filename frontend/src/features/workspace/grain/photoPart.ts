@@ -15,8 +15,15 @@ const WEIGHT_OF_DETAIL = 8
 /** Pixels of the longer side in which a place is looked for. Smaller, leaves look like a sky. */
 const MEASURED = 1600
 
-/** The calmest place with middle brightness. `part` is the size of the part, from 0 to 1. */
-export function placeForGrain({ data, width, height }: ImageData, part: Size): Place {
+/**
+ * The calmest place with middle brightness. `part` is the size of what is seen, from 0 to 1, and
+ * `around` that of a larger part around it, which has to be inside of the photo as well.
+ */
+export function placeForGrain(
+  { data, width, height }: ImageData,
+  part: Size,
+  around: Size = part
+): Place {
   // A part covers two by two blocks, so that it can also lie between two others.
   const block = {
     width: Math.max(1, Math.floor((Math.min(1, part.width) * width) / 2)),
@@ -41,9 +48,15 @@ export function placeForGrain({ data, width, height }: ImageData, part: Size): P
     }
   }
   const pixels = block.width * block.height
+  // Half a pixel more, for what rounding leaves.
+  const fits = (at: number, share: number, pixels: number) =>
+    Math.abs(at - 0.5) <= (1 - Math.min(1, share)) / 2 + 0.5 / pixels
   let best = { x: 0.5, y: 0.5, distance: Infinity }
   for (let row = 0; row + 1 < rows; row++) {
     for (let column = 0; column + 1 < columns; column++) {
+      const x = ((column + 1) * block.width) / width
+      const y = ((row + 1) * block.height) / height
+      if (!fits(x, around.width, width) || !fits(y, around.height, height)) continue
       const first = row * columns + column
       const cells = [first, first + 1, first + columns, first + columns + 1]
       const tones = cells.map((cell) => brightness[cell] / pixels)
@@ -53,12 +66,7 @@ export function placeForGrain({ data, width, height }: ImageData, part: Size): P
         WEIGHT_OF_DETAIL * edges +
         Math.abs(mean - BEST_BRIGHTNESS) +
         (Math.max(...tones) - Math.min(...tones))
-      if (distance < best.distance)
-        best = {
-          x: ((column + 1) * block.width) / width,
-          y: ((row + 1) * block.height) / height,
-          distance,
-        }
+      if (distance < best.distance) best = { x, y, distance }
     }
   }
   return { x: best.x, y: best.y }
@@ -112,9 +120,13 @@ export async function partOfPreview(
     width: Math.max(1, Math.round(bitmap.width * scale)),
     height: Math.max(1, Math.round(bitmap.height * scale)),
   })
-  const place = placeForGrain(small, share)
-  const x = Math.round((place.x - share.width / 2) * photo.width)
-  const y = Math.round((place.y - share.height / 2) * photo.height)
+  // The tiles show the middle of the part, and most of them about half of it.
+  const seen = { width: share.width / 2, height: share.height / 2 }
+  const place = placeForGrain(small, seen, share)
+  const start = (at: number, part: number, whole: number) =>
+    Math.max(0, Math.min(whole - part, Math.round(at * whole - part / 2)))
+  const x = start(place.x, size.width, photo.width)
+  const y = start(place.y, size.height, photo.height)
   const image = draw(bitmap, size, {
     x: (x / photo.width) * bitmap.width,
     y: (y / photo.height) * bitmap.height,

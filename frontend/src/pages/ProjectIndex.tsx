@@ -31,6 +31,7 @@ import { useWelcome } from '../features/moving/welcome'
 import { useAuth } from '../features/auth/AuthContext'
 import StateHint from '../components/StateHint'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
+import NewTabIcon from '../shared/icons/NewTabIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useNewerAnswer } from '../shared/hooks/useNewerAnswer'
@@ -346,6 +347,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     {
       key: 'tab',
       label: say('Open in new tab'),
+      icon: <NewTabIcon className="h-5 w-5" />,
       onSelect: () => window.open(`/projects/${project.id}`, '_blank', 'noopener'),
     },
     {

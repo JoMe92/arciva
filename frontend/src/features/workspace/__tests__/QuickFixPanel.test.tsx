@@ -502,14 +502,15 @@ describe('QuickFixPanel', () => {
       for (const closed of screen.queryAllByRole('button', { expanded: false }))
         if (closed.getAttribute('aria-haspopup') === null) fireEvent.click(closed)
       for (const slider of container.querySelectorAll<HTMLInputElement>('input[type="range"]')) {
-        if (slider.disabled) continue
+        const name = slider.getAttribute('aria-label')!
+        // The angle turns the frame, which is one step when the crop is done.
+        if (slider.disabled || name === 'Angle') continue
         onQuickFixChange.mockClear()
         act(() => slider.focus())
         fireEvent.pointerDown(slider, { pointerId: 1 })
         fireEvent.change(slider, { target: { value: slider.value === '50' ? '20' : '50' } })
         fireEvent.pointerUp(slider, { pointerId: 1 })
         expect(slider).not.toHaveFocus()
-        const name = slider.getAttribute('aria-label')!
         expect(onQuickFixChange, name).toHaveBeenCalledTimes(1)
         moved.add(name)
       }

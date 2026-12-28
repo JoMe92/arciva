@@ -282,6 +282,19 @@ export function useLocalEdits({
     [forgetFailure, session]
   )
 
+  /** Leaves the chosen layer as it is. What was drawn is saved already. */
+  const endTool = useCallback(
+    () => setSession((prev) => (prev?.tool ? { ...prev, tool: null, showMask: false } : prev)),
+    []
+  )
+  // Otherwise it would be on again as soon as somebody comes back to its photo.
+  const openedPhoto = useRef(assetId)
+  useEffect(() => {
+    if (!assetId || openedPhoto.current === assetId) return
+    openedPhoto.current = assetId
+    endTool()
+  }, [assetId, endTool])
+
   const changeLayer = useCallback(
     (id: string, change: (layer: Layer) => Layer, description = t('Change layer')) =>
       onChange(
@@ -591,6 +604,7 @@ export function useLocalEdits({
       },
       /** One step back: ends what is being worked on, and otherwise the tool. */
       leave: () => (works.length ? cancel() : update({ tool: null })),
+      endTool,
       selectStep: (step: number | null) => update({ step }),
       addLayer,
       addTemplate,

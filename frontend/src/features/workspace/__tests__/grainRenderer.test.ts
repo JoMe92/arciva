@@ -3,8 +3,6 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { GRAIN_FILMS } from '../grain/films'
 import { placeForGrain } from '../grain/photoPart'
 
-/** Before 0.9, there are no films. These tests wait for it. */
-const knowsFilms = 'set_look_lut' in renderer.QuickFixRenderer.prototype
 const PACKAGE = 'node_modules/@JoMe92/quickfix-renderer'
 
 type Pixels = { data: Uint8Array; width: number; height: number }
@@ -23,7 +21,7 @@ const cut = ({ data, width }: Pixels, x: number, y: number, w: number, h: number
   return { data: part, width: w, height: h }
 }
 
-describe.skipIf(!knowsFilms)('the films of the renderer', () => {
+describe('the films of the renderer', () => {
   // The types of Node are not part of the web app.
   const { process } = globalThis as unknown as {
     process: {

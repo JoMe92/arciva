@@ -27,7 +27,7 @@ import {
 } from '../../quickFixState'
 import { fitCrop, framingForPhoto, withGeometry, withGuides, withoutGroup } from '../framing'
 import type { GuideLine, Guides } from '../geometry'
-import { knowsCorners, startRenderer } from './renderer'
+import { startRenderer } from './renderer'
 
 const RATIO = 1.5
 const LEANING: GuideLine[] = [
@@ -47,7 +47,7 @@ const guides = (change: Partial<Guides> = {}): Guides => ({
 })
 const start = createDefaultQuickFixState
 
-describe.runIf(knowsCorners)('a photo that is straightened with lines', () => {
+describe('a photo that is straightened with lines', () => {
   let renderer: QuickFixRenderer
   beforeAll(async () => {
     renderer = await startRenderer()

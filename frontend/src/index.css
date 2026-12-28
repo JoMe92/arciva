@@ -402,7 +402,13 @@ body {
 /* Shared sizing for touch and safe areas */
 .app-screen {
   height: calc(100vh - var(--notices-height, 0px));
-  height: calc(100dvh - var(--notices-height, 0px));
+  height: calc(100dvh - var(--notices-height, 0px) - var(--agent-below, 0px));
+}
+
+/* A page that scrolls as a whole. Its end stays above the assistant of a phone. */
+.app-page {
+  min-height: calc(100dvh - var(--notices-height, 0px));
+  padding-bottom: var(--agent-below, 0px);
 }
 
 /* News above the page keeps clear of the notch, so the page does not have to. */
@@ -506,66 +512,60 @@ body:has(.nav-rail) #root .safe-x {
   /* What the AI suggests, apart from everything the user decided. */
 }
 
-/* The chat covers a part of small screens. Others have room for both. */
-.agent-panel {
-  left: 0;
-  right: 0;
-  height: 60dvh;
-  max-height: calc(100dvh - 1rem);
-  border-top-width: 1px;
-  border-radius: 1.5rem 1.5rem 0 0;
+/* The chat and the page share the screen, and nothing of the page lies under the chat. On a
+   phone the page is above and the chat below, each with a half. Elsewhere they are side by
+   side. These two say how much the chat takes, for everything that has to keep clear of it. */
+body[data-agent='open'] {
+  --agent-below: 50dvh;
+  --agent-beside: 0px;
 }
 
 @media (min-width: 64rem) and (min-height: 500px) {
-  .agent-panel {
-    top: 0;
-    left: auto;
-    width: var(--agent-width, 380px);
-    height: auto;
-    max-height: none;
-    border-top-width: 0;
-    border-left-width: 1px;
-    border-radius: 0;
+  body[data-agent='open'] {
+    --agent-below: 0px;
+    --agent-beside: var(--agent-width, 380px);
   }
 }
 
 @media (max-height: 499px) {
-  .agent-panel {
-    left: auto;
-    width: min(420px, 60vw);
-    height: 100dvh;
-    max-height: none;
-    border-radius: 0;
+  body[data-agent='open'] {
+    --agent-below: 0px;
+    --agent-beside: 50vw;
   }
 }
 
-@media (min-width: 80rem) and (min-height: 500px) {
-  body[data-agent='open'] #root {
-    padding-right: var(--agent-width, 380px);
-  }
-
-  /* Bars above the page are in its middle, not in the middle of the screen. */
-  body[data-agent='open'] .beside-agent {
-    right: calc(var(--agent-width, 380px) + 1rem);
-  }
-
-  body[data-agent='open'] .agent-panel {
-    box-shadow: none;
-  }
-}
-
-/* After the sizes above, which it replaces on every screen. */
-.agent-panel[data-full] {
-  top: 0;
+.agent-panel {
   left: 0;
-  width: auto;
-  height: auto;
-  max-height: none;
-  border-width: 0;
-  border-radius: 0;
-  padding-top: var(--safe-top);
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
+  right: 0;
+  height: var(--agent-below);
+  border-top-width: 1px;
+}
+
+@media (min-width: 64rem) and (min-height: 500px), (max-height: 499px) {
+  .agent-panel {
+    top: 0;
+    left: auto;
+    width: var(--agent-beside);
+    height: auto;
+    border-top-width: 0;
+    border-left-width: 1px;
+  }
+}
+
+body[data-agent='open'] #root {
+  padding-right: var(--agent-beside);
+}
+
+/* Bars above the page are in its middle, not in the middle of the screen. */
+body[data-agent='open'] .beside-agent,
+body[data-agent='open'] .above-agent {
+  margin-bottom: var(--agent-below);
+}
+
+@media (min-width: 64rem) and (min-height: 500px), (max-height: 499px) {
+  body[data-agent='open'] .beside-agent {
+    right: calc(var(--agent-beside) + 1rem);
+  }
 }
 
 /* Lines stay short enough to read. */
@@ -574,54 +574,41 @@ body:has(.nav-rail) #root .safe-x {
   margin-inline: auto;
 }
 
-/* Views that fill the screen make room, so that the photo can be seen while asking. */
+/* Views that fill the screen make room too, so that the photo can be seen while asking. */
 body:has(.beside-assistant) .agent-panel {
   z-index: calc(var(--layer-popover) + 1);
 }
 
 body[data-agent='open'] .beside-assistant {
-  bottom: 60dvh;
+  right: var(--agent-beside);
+  bottom: var(--agent-below);
 }
 
+/* Half of a phone has no room for them. */
 body[data-agent='open'] .beside-assistant .viewer-actions {
   display: none;
 }
 
-@media (max-width: 63.99rem) and (min-height: 500px) {
-  body[data-agent='open'] .app-screen--photo {
-    height: 40dvh;
-    min-height: 0;
-  }
-}
-
 @media (min-width: 64rem) and (min-height: 500px) {
-  body[data-agent='open'] .beside-assistant {
-    right: var(--agent-width, 380px);
-    bottom: 0;
-  }
-
   body[data-agent='open'] .beside-assistant .viewer-actions {
     display: flex;
   }
 }
 
-@media (max-height: 499px) {
-  body[data-agent='open'] .beside-assistant {
-    right: min(420px, 60vw);
-    bottom: 0;
-  }
-}
-
-/* The chat stays beside a dialog, on a phone over it. Only a question before something is lost
+/* The chat stays beside a dialog, on a phone below it. Only a question before something is lost
    covers it. */
 body:has([data-assistant='beside']):not(:has([data-assistant='covered'])) .agent-panel {
   z-index: calc(var(--layer-dialog) + 1);
 }
 
-@media (min-width: 64rem) and (min-height: 500px) {
-  body[data-agent='open'] [data-assistant='beside'] {
-    right: var(--agent-width, 380px);
-  }
+body[data-agent='open'] [data-assistant='beside'] {
+  right: var(--agent-beside);
+  bottom: var(--agent-below);
+}
+
+/* Heights of a dialog are for the whole screen. */
+body[data-agent='open'] [data-assistant='beside'] > [role='dialog'] {
+  max-height: 100%;
 }
 
 .agent-questions {

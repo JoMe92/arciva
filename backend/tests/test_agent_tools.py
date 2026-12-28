@@ -889,6 +889,14 @@ async def test_finds_people_that_arciva_recognised(
             db.add(thing)
         await db.commit()
     try:
+        # The names go to another company, so the user has to allow it first.
+        assert (await client.get("/v1/recognition")).json()["tell_names"] is False
+        call = await chat()
+        assert "Anna" not in await call("people")
+        assert "Anna" not in await call("people", photo=call.n(photos[0].id))
+
+        body = {"things": True, "people": True, "tell_names": True}
+        assert (await client.put("/v1/recognition", json=body)).status_code == 200
         call = await chat()
         said = await call("people")
         assert "|Anna|person|2" in said and "|no name yet|person|1" in said
@@ -900,12 +908,12 @@ async def test_finds_people_that_arciva_recognised(
         with pytest.raises(Exception, match="Nobody is called"):
             await call("find_photos", who=["Ben"])
 
-        # Without the names, if the user wants that.
-        body = {"things": True, "people": True, "tell_names": False}
-        assert (await client.put("/v1/recognition", json=body)).status_code == 200
+        # And can take it back.
+        assert (
+            await client.put("/v1/recognition", json={**body, "tell_names": False})
+        ).status_code == 200
         call = await chat()
         assert "Anna" not in await call("people")
-        assert "Anna" not in await call("people", photo=call.n(photos[0].id))
     finally:
         async with TestSessionLocal() as db:
             await photo_scan.forget_all(db, USER)

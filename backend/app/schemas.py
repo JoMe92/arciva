@@ -600,21 +600,63 @@ class AgentAnswer(BaseModel):
     outcome: list[str] = Field(default_factory=list)
     # The page has to load its photos again when this number changes.
     changes: int = 0
-    undo: Literal["none", "possible", "done"] = "none"
+    # "expired": the answer is too old, and what was needed to take it back is gone.
+    undo: Literal["none", "possible", "done", "expired"] = "none"
     # Taking it back removes these new projects.
     new_projects: List[str] = Field(default_factory=list)
     # After it was taken back: changes that somebody has changed again since.
     kept: int = 0
+    # Too old to go on with or to take back: what that needs is gone.
+    old: bool = False
 
 
 class AgentTurnOut(AgentAnswer):
     id: UUID
+    chat_id: Optional[UUID] = None
     request: str
     created_at: UtcDatetime
 
 
 class AgentChat(BaseModel):
     turns: List[AgentTurnOut]
+    # Older requests of the chat that are not in the list.
+    earlier: int = 0
+
+
+class AgentChatOut(BaseModel):
+    id: UUID
+    title: str
+    # Where the list shows the chat. Its requests are about the page that is open.
+    project_id: Optional[UUID] = None
+    project_title: Optional[str] = None
+    archived: bool = False
+    created_at: UtcDatetime
+    # When the last request was asked.
+    updated_at: UtcDatetime
+
+
+class AgentWorking(BaseModel):
+    chat_id: UUID
+    turn_id: UUID
+
+
+class AgentChats(BaseModel):
+    chats: List[AgentChatOut]
+    # The request the assistant works on. An account has one at a time.
+    working: Optional[AgentWorking] = None
+
+
+class AgentChatChange(BaseModel):
+    """Only what is given changes. `project_id: null` takes the chat out of its project."""
+
+    title: Optional[str] = Field(None, min_length=1, max_length=120)
+    project_id: Optional[UUID] = None
+    archived: Optional[bool] = None
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _strip_title(cls, value: Any) -> Any:
+        return " ".join(value.split()) if isinstance(value, str) else value
 
 
 class AgentContext(BaseModel):
@@ -634,6 +676,9 @@ class AgentRequest(BaseModel):
     # Chosen by the page. If the answer to a request got lost, the page sends it again
     # with the same id, and nothing is done twice.
     id: Optional[UUID] = None
+    # Also chosen by the page: a chat begins with its first request. Without it, the
+    # request goes to the chat that was used last.
+    chat_id: Optional[UUID] = None
     text: str = Field(min_length=1, max_length=4000)
     context: AgentContext = Field(default_factory=AgentContext)
     pictures: List[UUID] = Field(default_factory=list, max_length=4)
@@ -2057,7 +2102,7 @@ class RecognitionState(BaseModel):
     done: int
     failed: int
     #: The assistant may learn the names.
-    tell_names: bool = True
+    tell_names: bool = False
     #: The graphics card of the server, if it is used.
     graphics: Optional[str] = None
 
@@ -2900,6 +2945,13 @@ class GalleryCreate(GalleryIn):
     # Without a project, photos have the edits of the project they were added to last.
     project_id: Optional[UUID] = None
     photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
+    #: The own gallery whose selection these finished photos are.
+    delivers_id: Optional[UUID] = None
+
+
+class GalleryPublishIn(BaseModel):
+    #: For visitors. Needed if `password_again`. Otherwise the one of before stays.
+    password: Optional[str] = Field(default=None, max_length=200)
 
 
 class GalleryFirstPhoto(BaseModel):
@@ -2920,6 +2972,8 @@ class GalleryOut(BaseModel):
     status: Literal["rendering", "ready", "failed"]
     error_message: Optional[str]
     has_password: bool
+    #: To put the gallery on the internet, the password has to be entered again.
+    password_again: bool = False
     # How often the gallery was opened, and when last.
     views: int
     last_viewed_at: Optional[UtcDatetime]
@@ -2937,6 +2991,8 @@ class GalleryOut(BaseModel):
     link: Optional[str] = None
     #: Whether visitors see the present state.
     published: bool = True
+    #: How many photos have arrived there, while a gallery is uploaded.
+    uploaded: Optional[int] = None
     publish_problem: Optional[str] = None
     text: str = ""
     sender: str = ""
@@ -2956,6 +3012,8 @@ class GalleryVisitorOut(BaseModel):
     sent_at: Optional[UtcDatetime]
     message: str
     chosen: int
+    #: From before the gallery was put on the internet. Cannot go on with the selection.
+    earlier: bool = False
 
 
 class GalleryPhotoOut(BaseModel):
@@ -2982,11 +3040,25 @@ class GalleryCommentOut(BaseModel):
     done: bool
     by_owner: bool
     name: Optional[str]
+    #: From before the gallery was put on the internet. Visitors do not see it there.
+    earlier: bool = False
+
+
+class GalleryDeliveryOut(BaseModel):
+    """The gallery with the finished photos of a selection."""
+
+    id: UUID
+    created_at: UtcDatetime
+    on_host: bool
+    #: Whether visitors can open it.
+    ready: bool
 
 
 class GalleryDetail(GalleryOut):
     #: None if the photos were not shared from a project, or it is gone.
     project_id: Optional[UUID]
+    #: The newest one, if the finished photos were delivered.
+    delivery: Optional[GalleryDeliveryOut] = None
     photos: List[GalleryPhotoOut]
     visitors: List[GalleryVisitorOut]
     comments: List[GalleryCommentOut]

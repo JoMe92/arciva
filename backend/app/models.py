@@ -1106,6 +1106,8 @@ class Gallery(Base):
     feedback_number: Mapped[Optional[int]] = mapped_column(Integer)
     #: The owner has not looked at it.
     feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: The gallery whose selection this one delivers, finished. It may be gone.
+    delivers_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
 
 
 class GalleryVisitor(Base):
@@ -1193,14 +1195,49 @@ class AnalysisStatus(str, enum.Enum):
     FAILED = "failed"
 
 
+class AgentChat(Base):
+    """A conversation with the assistant. Its requests are in `AgentTurn`."""
+
+    __tablename__ = "agent_chats"
+    __table_args__ = (Index("ix_agent_chats_user", "user_id", "updated_at"),)
+
+    #: Chosen by the page, so that a request that is sent again finds its chat.
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    #: From the first request, until the user gives it another one.
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: Where the list shows it. A request is about the page that is open, not this.
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    archived_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    #: When the last request was asked.
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
 class AgentTurn(Base):
-    """A request in the chat, and what the assistant did."""
+    """A request in a chat, and what the assistant did."""
 
     __tablename__ = "agent_turns"
+    __table_args__ = (Index("ix_agent_turns_chat", "chat_id", "created_at"),)
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: Only requests of earlier versions have none, until the next start. Tables from
+    #: then have no reference here, so the requests of a chat are deleted by name.
+    chat_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("agent_chats.id", ondelete="CASCADE"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)

@@ -21,6 +21,8 @@ export interface ModalShellProps {
    * its answer: it covers the assistant, which stays in reach beside every other dialog.
    */
   danger?: boolean
+  /** Belongs to the chat of the assistant, so it covers the chat instead of standing beside it. */
+  ofAssistant?: boolean
   /**
    * The dialog saves itself, or its answer is given already: it ends with "Done"
    * alone, after what `footerRight` has. Nothing is left that "Cancel" could take back.
@@ -53,6 +55,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   primaryLabel,
   primaryDisabled,
   danger = false,
+  ofAssistant = false,
   done = false,
   headerRight,
   nav,
@@ -64,9 +67,10 @@ const ModalShell: React.FC<ModalShellProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
 
-  const chatBeside = useAgentShown() && !danger
-  useReportDialog(title, danger, panelRef)
-  useDialogFocus(panelRef, danger)
+  const covers = danger || ofAssistant
+  const chatBeside = useAgentShown() && !covers
+  useReportDialog(title, covers, panelRef)
+  useDialogFocus(panelRef, covers)
 
   const renderFooterRight = () => {
     if (done) {
@@ -112,7 +116,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="dialog-backdrop z-[72]" data-assistant={danger ? 'covered' : 'beside'}>
+    <div className="dialog-backdrop z-[72]" data-assistant={covers ? 'covered' : 'beside'}>
       <div
         ref={panelRef}
         role="dialog"
@@ -133,7 +137,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           onClose={onClose}
           actions={headerRight}
           closeDisabled={closeDisabled}
-          assistant={!danger}
+          assistant={!covers}
           closeLabel={t('Close {title}', { title })}
         />
         {nav}

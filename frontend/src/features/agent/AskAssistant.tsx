@@ -1,6 +1,6 @@
 import { t } from '../../shared/i18n'
 import { useTopDialog } from '../../shared/openDialogs'
-import { SparkIcon } from '../ai/SparkIcon'
+import { AiMark } from '../ai/AiMark'
 import { askInAgent, useAgentReady } from './agentStore'
 import { withoutSecrets } from './whatIsOpen'
 
@@ -21,7 +21,7 @@ export default function AskAssistant({ about }: { about: string | null | undefin
   }
   return (
     <button type="button" onClick={ask} className="btn btn--plain btn--compact">
-      <SparkIcon className="h-4 w-4 text-ai" />
+      <AiMark className="h-4 w-4 text-ai" />
       {t('Ask the assistant')}
     </button>
   )

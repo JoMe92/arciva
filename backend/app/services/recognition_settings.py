@@ -19,8 +19,9 @@ class ScanSettings(NamedTuple):
     people: bool = False
     #: Why the photos wait, for the settings page.
     problem: str | None = None
-    #: The assistant may learn what people, animals and things are called.
-    tell_names: bool = True
+    #: The assistant may learn what people, animals and things are called. The names go
+    #: to another company with it, so only if the user has turned it on.
+    tell_names: bool = False
     #: In which way the faces were grouped, see `photo_scan.GROUPING`.
     grouping: int = 0
 

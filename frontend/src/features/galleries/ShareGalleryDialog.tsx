@@ -1,10 +1,9 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Field from '../../components/Field'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
-import SegmentedChoice from '../../components/SegmentedChoice'
+import OptionCards from '../../components/OptionCards'
 import {
   addToGallery,
   createGallery,
@@ -12,18 +11,50 @@ import {
   type Gallery,
   type GalleryOptions,
 } from '../../shared/api/galleries'
-import { fetchGalleryHost, GALLERY_HOST_KEY } from '../../shared/api/galleryHost'
-import { useAuth } from '../auth/AuthContext'
-import { GalleryState } from './GalleryState'
 import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
-import { GalleryLink, LinkReach } from './GalleryLink'
+import GalleryHostSettings from './GalleryHostSettings'
+import { onlyHere, serverHost, serverReach, useInternet } from './reach'
+import { SharedGalleryDialog } from './SharedGalleryDialog'
 import { LeftOutNote } from '../phone/PhoneNotes'
-import { rich, t } from '../../shared/i18n'
+import { fromServer, t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
 
 /** As many as the server accepts. */
 const MAX_PHOTOS = 500
-const POLL_MS = 1500
+
+type Purpose = 'select' | 'deliver' | 'show'
+
+const NOTHING = {
+  downloads: false,
+  full_size: false,
+  selection: false,
+  selection_limit: null,
+  stars: false,
+  comments_allowed: false,
+}
+/** What each purpose turns on. All of it can be changed below. */
+const PRESETS: Record<Purpose, typeof NOTHING> = {
+  select: { ...NOTHING, selection: true, comments_allowed: true },
+  deliver: { ...NOTHING, downloads: true, full_size: true },
+  show: NOTHING,
+}
+const PURPOSES: { value: Purpose; title: string; text: string }[] = [
+  {
+    value: 'select',
+    title: t('A client selects photos'),
+    text: t('Visitors mark their favourites, write comments, and send you the selection.'),
+  },
+  {
+    value: 'deliver',
+    title: t('Deliver finished photos'),
+    text: t('Visitors download the photos in full size.'),
+  },
+  {
+    value: 'show',
+    title: t('Only show photos'),
+    text: t('Visitors look at the photos, without a download button.'),
+  },
+]
 
 /** Makes a gallery of photos, and gives the link to it. */
 export function ShareGalleryDialog({
@@ -31,6 +62,7 @@ export function ShareGalleryDialog({
   leftOut = 0,
   projectId,
   title,
+  delivers,
   onClose,
 }: {
   photoIds: string[]
@@ -38,23 +70,33 @@ export function ShareGalleryDialog({
   leftOut?: number
   projectId: string | null
   title: string
+  /** The gallery whose selection these photos are, finished. */
+  delivers?: string
   onClose: () => void
 }) {
   const formId = useId()
+  const bodyRef = useRef<HTMLDivElement>(null)
   const queryClient = useQueryClient()
+  const [purpose, setPurpose] = useState<Purpose>(delivers ? 'deliver' : 'show')
   const [options, setOptions] = useState<GalleryOptions>(() => ({
     title,
-    downloads: false,
     expires_at: inDays(USUAL_DAYS),
-    selection: false,
-    selection_limit: null,
+    ...PRESETS[purpose],
   }))
-  const { user } = useAuth()
-  const host = useQuery({ queryKey: GALLERY_HOST_KEY, queryFn: fetchGalleryHost })
-  const connected = host.data?.connected ?? false
-  const [place, setPlace] = useState<'host' | 'here' | null>(null)
-  // Whoever has connected a gallery host wants to use it.
-  const onHost = connected && place !== 'here'
+  const { host, connected, isOwner } = useInternet()
+  const reach = serverReach()
+  const [chosenPlace, setPlace] = useState<'host' | 'here' | null>(null)
+  // Whoever has connected a gallery host wants to use it, and a link that only works on
+  // this computer helps nobody else.
+  const place = chosenPlace ?? (connected || (isOwner && reach === 'computer') ? 'host' : 'here')
+  const [asked, setAsked] = useState(false)
+  const settingUp = asked && !connected
+  const wasSettingUp = useRef(false)
+  useEffect(() => {
+    // The button that had the focus is gone.
+    if (settingUp !== wasSettingUp.current) bodyRef.current?.focus()
+    wasSettingUp.current = settingUp
+  }, [settingUp])
   /** The gallery that gets the photos, or empty for a new one. */
   const [existing, setExisting] = useState('')
   const create = useMutation({
@@ -65,68 +107,34 @@ export function ShareGalleryDialog({
       }
       return createGallery({
         ...options,
-        on_host: onHost,
+        on_host: place === 'host',
         title: options.title.trim(),
         project_id: projectId,
         photo_ids: photoIds,
+        delivers_id: delivers,
       })
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['galleries'] }),
   })
-  const created = create.data
-  const list = useQuery({
-    queryKey: ['galleries'],
-    queryFn: fetchGalleries,
-    refetchInterval: ({ state }) => {
-      const now = created && state.data?.find(({ id }) => id === created.id)
-      return now && (now.status === 'rendering' || (now.link && !now.published)) ? POLL_MS : false
-    },
-  })
-  const gallery = created && (list.data?.find(({ id }) => id === created.id) ?? created)
+  const list = useQuery({ queryKey: ['galleries'], queryFn: fetchGalleries })
   const count = countPhotos(photoIds.length)
 
-  if (gallery) {
-    return createPortal(
-      <ModalShell title={t('Gallery shared')} subtitle={gallery.title} onClose={onClose} done>
-        <div className="space-y-4">
-          <GalleryLink gallery={gallery} />
-          <LinkReach onHost={gallery.on_host} />
-          {gallery.status === 'rendering' ? (
-            <div>
-              <progress
-                aria-label={t('Finished photos')}
-                value={gallery.finished}
-                max={gallery.total}
-              />
-              <p className="field-hint">
-                {t('{finished} of {total} photos are ready. You can close this window.', {
-                  finished: gallery.finished,
-                  total: gallery.total,
-                })}
-              </p>
-            </div>
-          ) : (
-            <GalleryState gallery={gallery} />
-          )}
-          <Link to={`/galleries/${gallery.id}`} onClick={onClose} className="btn btn--secondary">
-            {t('Open the gallery')}
-          </Link>
-          <p className="field-hint">
-            {rich('You find all galleries in the library, under <0>Shared galleries</0>.', [
-              <strong />,
-            ])}
-          </p>
-        </div>
-      </ModalShell>,
-      document.body
-    )
-  }
+  if (create.data) return <SharedGalleryDialog gallery={create.data} onClose={onClose} />
 
   const tooMany = photoIds.length > MAX_PHOTOS
+  const before = delivers ? [] : (list.data ?? [])
+  const missingHost = !existing && place === 'host' && !connected
+  const hereTitle = {
+    computer: t('Only on this computer'),
+    network: t('In your own network'),
+    address: t('At the address of this server'),
+  }[reach]
+  const back = () => setAsked(false)
   return createPortal(
     <ModalShell
-      title={t('Share {count}', { count })}
-      onClose={onClose}
+      title={settingUp ? t('Set up galleries on the internet') : t('Share {count}', { count })}
+      // What was entered is still there, one step back.
+      onClose={settingUp ? back : onClose}
       formId={formId}
       primaryLabel={
         existing
@@ -143,85 +151,162 @@ export function ShareGalleryDialog({
         !photoIds.length ||
         (!existing && !options.title.trim()) ||
         // Until then, it is not known where the gallery can be.
-        host.isPending
+        host.isPending ||
+        missingHost
+      }
+      footerRight={
+        settingUp ? (
+          <button type="button" onClick={back} className="btn btn--secondary">
+            {t('Back to the gallery')}
+          </button>
+        ) : undefined
       }
     >
-      <form
-        id={formId}
-        onSubmit={(event) => {
-          event.preventDefault()
-          create.mutate(list.data?.find(({ id }) => id === existing))
-        }}
-        className="space-y-4"
-      >
-        <p className="text-body">
-          {t(
-            'Everybody with the link can see these photos, without an account. They see copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.'
-          )}
-        </p>
-        <LeftOutNote number={leftOut} />
-        {list.data?.length ? (
-          <Field label={t('Gallery')}>
-            {(field) => (
-              <select
-                value={existing}
-                onChange={({ target }) => setExisting(target.value)}
-                {...field}
-              >
-                <option value="">{t('New gallery')}</option>
-                {list.data.map(({ id, title: name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        ) : null}
-        {existing ? (
-          <p className="field-hint">
-            {t('Visitors see the photos with the link they have already.')}
-          </p>
-        ) : (
-          <>
-            {connected ? (
-              <SegmentedChoice
-                label={t('Where visitors find it')}
-                labelled
+      <div ref={bodyRef} tabIndex={-1} className="outline-none">
+        {settingUp ? <GalleryHostSettings /> : null}
+        {/* Only hidden, so that every field keeps what was entered. */}
+        <form
+          id={formId}
+          hidden={settingUp}
+          onSubmit={(event) => {
+            event.preventDefault()
+            create.mutate(before.find(({ id }) => id === existing))
+          }}
+          className="space-y-4"
+        >
+          <LeftOutNote number={leftOut} />
+          {before.length ? (
+            <Field label={t('Gallery')}>
+              {(field) => (
+                <select
+                  value={existing}
+                  onChange={({ target }) => setExisting(target.value)}
+                  {...field}
+                >
+                  <option value="">{t('New gallery')}</option>
+                  {before.map(({ id, title: name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          ) : null}
+          {existing ? (
+            <p className="field-hint">
+              {before.some((gallery) => gallery.id === existing && onlyHere(gallery))
+                ? t(
+                    'This gallery only opens on this computer. You can put it on the internet next.'
+                  )
+                : t('Visitors see the photos with the link they have already.')}
+            </p>
+          ) : (
+            <>
+              <OptionCards
+                legend={t('What is the gallery for?')}
+                name="gallery-purpose"
+                options={PURPOSES}
+                value={purpose}
+                onChange={(next) => {
+                  setPurpose(next)
+                  setOptions((now) => ({ ...now, ...PRESETS[next] }))
+                }}
+              />
+              {delivers ? (
+                <p className="field-hint">
+                  {t(
+                    'The photos have their edits of now, from the project they were added to last.'
+                  )}
+                </p>
+              ) : null}
+              <OptionCards
+                legend={t('Who should be able to open it?')}
                 name="gallery-place"
-                value={onHost ? 'host' : 'here'}
+                value={place}
                 onChange={setPlace}
                 options={[
-                  { value: 'host', label: t('On the internet') },
-                  { value: 'here', label: t('On this server') },
+                  {
+                    value: 'host',
+                    title: t('Everybody with the link, on the internet'),
+                    disabled: !connected && !isOwner,
+                    text: connected
+                      ? host.data?.problem
+                        ? `${fromServer(host.data.problem)} ${t('Arciva tries again by itself.')}`
+                        : t('Also while your Arciva is off. Your library stays at home.')
+                      : host.data?.setting_up
+                        ? t('It is being set up. This can take a few minutes.')
+                        : isOwner
+                          ? t(
+                              'Not set up yet. You do it once, and it costs about 15 cents a month without visitors.'
+                            )
+                          : t('Not set up. Only the owner of this server can do that.'),
+                    side:
+                      !connected && isOwner ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPlace('host')
+                            setAsked(true)
+                          }}
+                          className="btn btn--secondary"
+                        >
+                          {host.data?.setting_up ? t('Show the setup') : t('Set up now')}
+                        </button>
+                      ) : undefined,
+                  },
+                  {
+                    value: 'here',
+                    title: hereTitle,
+                    text:
+                      reach === 'computer'
+                        ? t('To try it out. Clients cannot open the link.')
+                        : reach === 'network'
+                          ? t(
+                              'For people who can reach {host}, such as at home or with Tailscale. Clients elsewhere cannot open the link.',
+                              { host: serverHost() }
+                            )
+                          : t('For everybody who can reach {host}.', { host: serverHost() }),
+                  },
                 ]}
               />
-            ) : user?.is_owner && host.data ? (
-              <p className="message">
-                {t(
-                  'For clients without access to your network, connect Arciva with Fly.io first: under Settings, Sharing.'
-                )}
+              {missingHost && !host.isPending ? (
+                <p className="message">
+                  {t(
+                    'To create the link, set up the internet above, or choose “{place}”. You can put the gallery on the internet later.',
+                    { place: hereTitle }
+                  )}
+                </p>
+              ) : null}
+              <GalleryFields
+                options={options}
+                onHost={place === 'host'}
+                photoIds={tooMany || !connected ? undefined : photoIds}
+                onChange={setOptions}
+              />
+              <p className="field-hint">
+                {options.downloads && options.full_size
+                  ? t(
+                      'Visitors need no account. They get copies with your edits, without place and camera data. Your originals and all other photos stay private.'
+                    )
+                  : t(
+                      'Visitors need no account. They get copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.'
+                    )}
               </p>
-            ) : null}
-            <GalleryFields
-              options={options}
-              onHost={onHost}
-              photoIds={tooMany ? undefined : photoIds}
-              onChange={setOptions}
-            />
-          </>
-        )}
-        {tooMany ? (
-          <p role="alert" className="message message--danger">
-            {t('A gallery can have up to {MAX_PHOTOS} photos. Select fewer.', { MAX_PHOTOS })}
-          </p>
-        ) : null}
-        {create.error ? (
-          <p role="alert" className="message message--danger">
-            {create.error.message}
-          </p>
-        ) : null}
-      </form>
+            </>
+          )}
+          {tooMany ? (
+            <p role="alert" className="message message--danger">
+              {t('A gallery can have up to {MAX_PHOTOS} photos. Select fewer.', { MAX_PHOTOS })}
+            </p>
+          ) : null}
+          {create.error ? (
+            <p role="alert" className="message message--danger">
+              {create.error.message}
+            </p>
+          ) : null}
+        </form>
+      </div>
     </ModalShell>,
     document.body
   )

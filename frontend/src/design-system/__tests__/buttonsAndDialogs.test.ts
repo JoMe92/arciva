@@ -31,6 +31,7 @@ const FILES = [
   'components/modals/ModalShell.tsx',
   'components/modals/ProjectFields.tsx',
   'components/modals/ProjectSettingsDialog.tsx',
+  'features/agent/AgentChats.tsx',
   'features/agent/AgentPanel.tsx',
   'features/ai/SearchSettings.tsx',
   'features/auth/NewDeviceNotice.tsx',
@@ -152,7 +153,8 @@ describe('buttons', () => {
 
   it('are never filled in a card or in a panel beside the page (BTN-1)', () => {
     const filled = [
-      'features/agent/AgentPanel.tsx',
+      'features/agent/AgentChats.tsx',
+  'features/agent/AgentPanel.tsx',
       'features/devices/HelpAnother.tsx',
       'features/devices/HelperCard.tsx',
       'features/devices/StorageCard.tsx',
@@ -240,7 +242,7 @@ describe('dialogs', () => {
       'features/creations/PageOverview.tsx',
       'features/devices/ConnectDialog.tsx',
       'features/galleries/GallerySelectionDialog.tsx',
-      'features/galleries/ShareGalleryDialog.tsx',
+      'features/galleries/SharedGalleryDialog.tsx',
       'features/hub/components/ImportQueueDialog.tsx',
       'features/things/ThingDialog.tsx',
       'features/workspace/PrintDialog.tsx',

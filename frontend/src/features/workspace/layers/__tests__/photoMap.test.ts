@@ -5,7 +5,7 @@ import {
   type QuickFixRenderer,
 } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 import type { Corners } from '../../perspective/geometry'
-import { knowsCorners, startRenderer } from '../../perspective/__tests__/renderer'
+import { startRenderer } from '../../perspective/__tests__/renderer'
 import { createDefaultQuickFixState, renderedPayload } from '../../quickFixState'
 import { createPhotoMap } from '../photoMap'
 
@@ -63,7 +63,7 @@ describe('createPhotoMap', () => {
     renderer = await startRenderer()
   })
 
-  it.each(Object.entries(knowsCorners ? { ...FRAMINGS, ...LINED } : FRAMINGS))(
+  it.each(Object.entries({ ...FRAMINGS, ...LINED }))(
     'finds places as the renderer does: %s',
     async (_, state) => {
       // Red and green say where a pixel comes from.

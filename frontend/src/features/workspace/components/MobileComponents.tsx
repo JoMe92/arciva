@@ -1,5 +1,5 @@
 import React from 'react'
-import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
+import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
 import { OverflowMenu } from '../../../components/OverflowMenu'
 import { SparkIcon } from '../../ai/SparkIcon'
@@ -195,7 +195,8 @@ export function MobileGridToolbar({
         ? t('Loading…')
         : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
   return (
-    <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
+    // With large letters, the buttons go to a line of their own.
+    <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[13px]">
       <span
         className="whitespace-nowrap font-medium text-[var(--text-muted,#6B645B)]"
         aria-live="polite"
@@ -208,7 +209,7 @@ export function MobileGridToolbar({
           </>
         ) : null}
       </span>
-      <div className="flex items-center">
+      <div className="ml-auto flex flex-wrap items-center justify-end">
         {onCompare ? (
           <button
             type="button"
@@ -235,8 +236,6 @@ export function MobileGridToolbar({
               onClick={onImport}
               className="btn btn--plain btn--compact min-h-control px-2"
             >
-              {/* Where there is little room, the word stays and the icon goes. */}
-              <ImportIcon className="h-4 w-4 max-[430px]:hidden" aria-hidden="true" />
               {t('Import', undefined, 'do it')}
             </button>
           </>

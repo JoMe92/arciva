@@ -271,6 +271,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-14 | A part of the edits begins at its top when it or the photo changes, and nothing moves while a tool starts, ends or gets other words | [Order](interactions.md#order) | `QuickFixPanel.test.tsx` |
 | EDIT-15 | Resetting a tool sets its values back and never changes the mode the user chose, such as black and white | [A slider](interactions.md#a-slider) | `colorOrGray.test.ts`, Eye |
 | EDIT-16 | What is hidden does not act, or the panel says that it does. A control that cannot do what its name says is disabled, with the reason | [Order](interactions.md#order) | Eye |
+| EDIT-17 | A control shows what the photo has now, also if a look brought it. Moving it changes exactly that, and what the photo does not have gets no control | [A slider](interactions.md#a-slider) | `GrainFilms.test.tsx` |
 
 ## Layers and masks
 

@@ -103,6 +103,8 @@ A tool always has room, also with text at 200 % (LAY-14): on a desktop, all of t
 - Every tool that sets values has two buttons beside its title: the eye shows the photo without this tool while it is held, and the other one resets it. Only its values go back: the choice between colour and black and white stays (EDIT-15). "Reset all" resets the photo. It is above the tools on a desktop, and at the end on a phone (EDIT-8).
 - With several photos chosen, a change goes to all of them, and the panel says so (SEL-6).
 
+A control shows what the photo has now, also if a look brought it (EDIT-17). If the grain of a look is there, **Amount** has its value, and moving it keeps the film. Where there is nothing to change, its place stays empty and says what to do first.
+
 ### Undo, copy, compare
 
 - `Ctrl+Z` takes back the last step, whatever it was: an edit, a rating, a stack. A notice says what was taken back, for an edit by the name of its tool, also on a layer. With Shift it comes again (EDIT-10, specification `keyboard-shortcuts`).

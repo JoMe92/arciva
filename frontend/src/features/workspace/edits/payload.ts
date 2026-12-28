@@ -12,6 +12,7 @@ import {
   splitToningFromPayload,
   splitToningToPayload,
 } from './color'
+import { withGrayGrain } from './blackWhite'
 import { hasQuickFixAdjustments } from './compare'
 import { cropFromPayload, cropToPayload, geometryFromPayload, geometryToPayload } from './crop'
 import { createDefaultQuickFixState } from './defaults'
@@ -82,7 +83,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null {
 /** The edits that the browser renders. The server develops the RAW file before. */
 export function renderedPayload(state: QuickFixState): any | null {
   return quickFixStateToPayload({
-    ...state,
+    ...withGrayGrain(state),
     profile: { id: null },
     calibration: { camera: null, neutral: null },
   })

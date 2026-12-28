@@ -46,7 +46,7 @@ Scans of negatives and slides have one more tool, **Film development**, in the p
 | **Color Grading** | A colour for the dark, the middle and the bright tones, and for all, each on a colour wheel. See [Color grading](#color-grading). |
 | **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
-| **Grain** | Film grain: amount, and fine, medium or coarse. |
+| **Grain** | The grain of a film. See [Film grain](#film-grain). |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
 
@@ -99,6 +99,29 @@ A layer has the same choice, for example to leave only one thing in colour.
 - **Nothing to mix?** With a camera profile such as ACROS or Monochrome, a RAW photo has no colours any more. Choose **Use a color profile**, and the mix works. A black and white negative has no colours at all, but you can tone it. The tools for colours are gray then, except **Temperature** and **Tint**, which can still colour the grays.
 - **A look such as Mono** comes after all tools of the photo and takes its colours, whatever you choose here. Toning has no effect then. **Remove the look** brings the colours back.
 - **Older photos** can have changed colours and black and white at the same time. They look as before. **Set colors aside** makes the mix work alone.
+
+## Film grain
+
+**Detail → Grain** gives a photo the grain of a film. Choose a kind of film first: **Black & White**, **Color negative**, **Slide** or **Cinema**. Each film is shown on a small part of your own photo at 100 %, in the way it looks after a tap. **None** takes the grain away. If you choose the same film again, it comes back with your settings, as long as Arciva stays open.
+
+The films under **Black & White** also suit a color photo: only their grain is used, and the colors stay. In a black and white photo, the grain of every film is gray.
+
+| Setting | What it does |
+| --- | --- |
+| **Amount** | How strong the grain is. Each film starts with an amount that suits it. Once you have changed it, other films keep yours. |
+| **Size** | How large it is, compared with that of the film. |
+| **Roughness** | From even to uneven, with clumps. Under **More**, like all below. |
+| **Film format** | 35 mm, medium or large. On a larger film, the same grain is smaller in the photo. |
+| **Color share** | From gray grain to grain in many colours. |
+| **Shadows**, **Midtones**, **Highlights** | How much grain these tones get. |
+
+- **Judge grain at 100 %.** The whole photo on the screen is much smaller than it really is, and shows only a little of a fine grain. **Show at 100%** zooms there.
+- The grain belongs to the photo and not to its size: the preview, the zoomed photo and the export show the same grain. If you crop a photo, its grain becomes larger, as with film.
+- Each photo has a pattern of its own. It keeps it when you paste the edits of another photo.
+- If the grain comes from a look, the tool says so and shows its film and strength. What you choose or change there takes its place, and **Use the grain of the look** brings it back.
+- **Simple** is the grain from before, fine, medium or coarse. Its size counts in pixels, so it looks coarser in the preview than in a large export. Photos that have it do not change.
+
+The names say what kind of film is meant. They follow no product, because none was measured.
 
 ## Change a single colour
 

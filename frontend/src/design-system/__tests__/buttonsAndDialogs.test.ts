@@ -85,7 +85,7 @@ const OWN: Record<string, [count: number, why: string]> = {
   'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
 
-const SHARED = /\b(btn|icon-button|chip|nav-link|color-swatch)\b/
+const SHARED = /\b(btn|icon-button|chip|nav-link|color-swatch|choice-tile)\b/
 
 /** Every opening tag of a button, also when an arrow function in it has a ">". */
 function buttons(text: string): string[] {

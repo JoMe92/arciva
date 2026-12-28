@@ -827,6 +827,51 @@ const texts: Texts = {
   'Add {n} photos to project…': '{n} Fotos zu Projekt hinzufügen…',
   'New project from this photo…': 'Neues Projekt aus diesem Foto…',
   'New project from {n} photos…': 'Neues Projekt aus {n} Fotos…',
+  // features/workspace/grain
+  'Fine 50': 'Fein 50',
+  'Classic 400': 'Klassisch 400',
+  'Modern 100': 'Modern 100',
+  'Modern 400': 'Modern 400',
+  'Pushed 1600': 'Gepusht 1600',
+  'Pushed 3200': 'Gepusht 3200',
+  'Portrait 160': 'Porträt 160',
+  'Portrait 400': 'Porträt 400',
+  'Everyday 200': 'Alltag 200',
+  'Low light 800': 'Nacht 800',
+  'Slide 50': 'Dia 50',
+  'Slide 100': 'Dia 100',
+  'Daylight 50': 'Tageslicht 50',
+  'Daylight 250': 'Tageslicht 250',
+  'Tungsten 500': 'Kunstlicht 500',
+  'Slide ¦ film': 'Dia',
+  'Simple ¦ grain': 'Einfach',
+  'None ¦ grain': 'Ohne',
+  'Kinds of film': 'Arten von Film',
+  'This photo has its own setting instead of the grain of the look “{name}”.':
+    'Dieses Foto hat eine eigene Einstellung statt der Körnung vom Look „{name}“.',
+  'The look “{name}” brings this grain: {grain}. What you choose or change here takes its place.':
+    'Der Look „{name}“ bringt diese Körnung mit: {grain}. Was du hier wählst oder änderst, ersetzt sie.',
+  'Use the grain of the look': 'Körnung des Looks verwenden',
+  Roughness: 'Rauheit',
+  'Film format': 'Filmformat',
+  'Medium ¦ film format': 'Mittel',
+  'Large ¦ film format': 'Groß',
+  'On a larger film, the same grain is smaller in the photo.':
+    'Auf größerem Film ist dieselbe Körnung im Foto feiner.',
+  'Color share': 'Farbanteil',
+  'Loading all pixels of the photo…': 'Alle Pixel des Fotos werden geladen…',
+  'Judge grain at {percent}. A smaller picture shows less of it.':
+    'Körnung bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
+  'This grain looks coarser in a smaller picture. Judge it at {percent}.':
+    'Diese Körnung wirkt in einem kleineren Bild gröber. Bei {percent} beurteilen.',
+  'An export in full size has this grain.': 'Ein Export in voller Größe hat diese Körnung.',
+  'Only the grain. The colors stay.': 'Nur die Körnung. Die Farben bleiben.',
+  'Choose a grain, then set its strength here.':
+    'Wähle eine Körnung. Hier stellst du dann ihre Stärke ein.',
+  'Exposed in little light and developed for longer, which makes the grain coarse.':
+    'Bei wenig Licht belichtet und länger entwickelt, darum ist das Korn grob.',
+  'Film for the warm light of lamps. Here only its grain counts, not its colors.':
+    'Film für das warme Licht von Lampen. Hier zählt nur seine Körnung, nicht seine Farben.',
 }
 
 export default texts

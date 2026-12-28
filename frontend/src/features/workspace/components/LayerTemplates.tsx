@@ -30,30 +30,29 @@ const BUILT_IN_LOOKS = new Map(
 /** The open photo with the effect where the template usually applies. */
 function TemplatePicture({ template, looks }: { template: LayerTemplate; looks: QuickFixState[] }) {
   const { photo, saved } = useEditPanel()
-  const src = photo?.thumbSrc
-  if (!photo || !src || !template.picture) return null
-  const preview = (look: QuickFixState, name: string) => (
-    <LookPreview
-      photoId={photo.id}
-      src={src}
-      name={`template:${template.key}:${name}`}
-      look={look}
-      film={saved.film}
-    />
+  const { film, profile, calibration } = saved
+  // On the photo as it was developed. The same objects for as long as nothing of it changes.
+  const states = useMemo(
+    () => looks.map((look) => ({ ...look, film, profile, calibration })),
+    [looks, film, profile, calibration]
+  )
+  if (!photo?.thumbSrc || !template.picture) return null
+  const preview = (state: QuickFixState, name: string) => (
+    <LookPreview photo={photo} name={`template:${template.key}:${name}`} state={state} />
   )
   if (template.picture === 'halves')
     return (
       <span className="template-picture">
-        {looks.map((look, at) => (
+        {states.map((state, at) => (
           <span key={at} className="template-picture__half">
-            {preview(look, String(at))}
+            {preview(state, String(at))}
           </span>
         ))}
       </span>
     )
   return (
     <span className="template-picture" data-where={template.picture}>
-      {preview(looks[looks.length - 1], 'whole')}
+      {preview(states[states.length - 1], 'whole')}
     </span>
   )
 }

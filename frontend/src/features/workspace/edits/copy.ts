@@ -5,6 +5,7 @@ import { combineLayers } from '../layers/layerState'
 import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
 import { colorsChangeGrays, showInBlackWhite, withMixOf } from './colorOrGray'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
+import { withOwnSeed } from './detail'
 import type { QuickFixGroupKey, QuickFixState } from './types'
 import { lookEqual, lookForPhoto } from './looks'
 import { deepEqual } from './values'
@@ -60,6 +61,8 @@ export function copyChangedGroups(
     )
     next.film = { ...target.film, ...Object.fromEntries(changes) }
   }
+  if (next.grain !== target.grain) next.grain = withOwnSeed(after.grain, target.grain)
+  if (next.look !== target.look) next.look = lookForPhoto(after.look, target)
   if (before.look && after.look && target.look) {
     // Only the strength was moved, and another photo may have another look.
     const { strength } = after.look
@@ -81,6 +84,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
   return cloneQuickFixState({
     ...look,
     profile,
+    grain: withOwnSeed(look.grain, framing.grain),
     look: lookForPhoto(look.look, framing),
     film: framing.film,
     calibration: framing.calibration,
@@ -154,6 +158,7 @@ export function copyGroups(
   const start = groups.has('blackWhite') ? withMixOf(target, source) : target
   const next: Record<string, unknown> = { ...start }
   for (const group of groups) if (group !== 'blackWhite') next[group] = source[group]
+  if (groups.has('grain')) next.grain = withOwnSeed(source.grain, target.grain)
   if (groups.has('look')) next.look = lookForPhoto(source.look, target)
   next.retouch = target.retouch
   if (groups.has('layers')) next.layers = combineLayers(source.layers, target.layers)

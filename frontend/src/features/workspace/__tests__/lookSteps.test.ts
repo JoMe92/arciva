@@ -178,6 +178,52 @@ describe('a look whose values the photo has already', () => {
     expect({ ...previewOf(own, saved), look: null }).toEqual(rest)
   })
 
+  it('knows the grain of the photo again, and keeps its pattern', () => {
+    const own = photo((state) => {
+      state.grain = { amount: 0.5, size: 'medium', profile: 'bw-classic-400', scale: 1.5, seed: 7 }
+    })
+    const saved = savedFrom(own)
+    expect(saved.adjustments.grain).not.toHaveProperty('seed')
+    const next = applyLook(own, saved, false)
+    expect(next.grain).toEqual(photo().grain)
+    expect(next.look?.adjustments.grain).toEqual({ ...own.grain })
+    expect(applyLook(next, saved, false)).toBe(next)
+    // Also with a look that has a pattern, and never with other grain.
+    const withSeed = look({ grain: { ...own.grain, seed: 9 } })
+    expect(applyLook(own, withSeed, false).look?.adjustments.grain).toMatchObject({ seed: 7 })
+    const larger = look({ grain: { ...own.grain, scale: 2 } })
+    expect(applyLook(own, larger, false).grain).toEqual(own.grain)
+    // Simple grain of older photos has no seed, and gets none.
+    const old = edited()
+    const step = applyLook(old, savedFrom(old), false).look?.adjustments.grain
+    expect((step as { seed?: number }).seed).toBeUndefined()
+  })
+
+  it('does not take grain that was switched off into a look', () => {
+    const own = photo((state) => {
+      state.exposure.exposure = 0.4
+      state.grain = { amount: 0, size: 'medium', seed: 7 }
+    })
+    expect(partsOf(own).map(({ key }) => key)).toEqual(['light'])
+    const next = applyLook(own, savedFrom(own), false)
+    expect(next.exposure).toEqual(photo().exposure)
+    expect(next.grain).toEqual(own.grain)
+  })
+
+  it('does not bring the grain of the look back that the photo has switched off', () => {
+    const grain = { amount: 0.4, size: 'medium', profile: 'bw-classic-400', seed: 3 }
+    const adjustments = { grain, vignette: { amount: 0.2 } }
+    const own = photo((state) => {
+      state.look = { id: 'l', name: 'Film', strength: 1, adjustments }
+      state.grain = { amount: 0, size: 'medium', seed: 7 }
+    })
+    const parts = new Set(['grain', 'vignette'])
+    expect(partsOf(own).map(({ key }) => key)).toEqual(['vignette'])
+    const saved = valuesOfParts(own, parts)
+    expect(saved.adjustments).toEqual({})
+    expect(Object.keys(saved.over!.adjustments)).toEqual(['vignette'])
+  })
+
   it('leaves the edits that are not part of the look', () => {
     const own = edited()
     const next = applyLook(own, savedFrom(own, new Set(['color'])), false)

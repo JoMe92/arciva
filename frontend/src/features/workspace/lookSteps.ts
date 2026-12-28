@@ -8,6 +8,7 @@ import {
   type QuickFixGroupKey,
   type QuickFixState,
 } from './quickFixState'
+import { isOwnGrain, withoutSeed } from './edits/detail'
 import {
   LAYER_OF_LOOK,
   lookEqual,
@@ -17,6 +18,7 @@ import {
   withoutStep,
   withOwnGrain,
   withProfileOfLook,
+  withSeedOf,
   type QuickFixLookState,
   type SavedValues,
 } from './edits/looks'
@@ -79,8 +81,8 @@ const contentOf = (layer: QuickFixState['layers'][number]) =>
 function withoutValuesOf(look: Look, own: QuickFixState, isRaw: boolean): QuickFixState | null {
   const plain = createDefaultQuickFixState()
   const wanted = quickFixStateFromApi(look.own ?? look.adjustments) ?? plain
-  const portable = ({ detail, ...state }: QuickFixState) =>
-    asSaved({ ...state, detail: { ...detail, ...NOISE } })
+  const portable = ({ detail, grain, ...state }: QuickFixState) =>
+    asSaved({ ...state, detail: { ...detail, ...NOISE }, grain: withoutSeed(grain) })
   const [theirs, mine] = [portable(wanted), portable(own)]
   const covered = GROUPS.filter(
     (group) => (isRaw || group !== 'profile') && !isQuickFixGroupDefault(theirs, group)
@@ -142,8 +144,8 @@ export function applyLook(own: QuickFixState, look: Look | null, isRaw: boolean)
   if (again && lookEqual(step, { ...again, profiles: undefined })) return own
   const rest = withoutValuesOf(look, own, isRaw)
   if (rest) {
-    // Grain of the photo itself keeps its pattern.
-    const kept = isQuickFixGroupDefault(own, 'grain') ? step : plainStep
+    // Grain of the photo itself keeps its pattern, also the one of older photos without a seed.
+    const kept = isQuickFixGroupDefault(own, 'grain') ? step : withSeedOf(plainStep, own.grain)
     return {
       ...rest,
       look: kept && { ...kept, strength: 1 },
@@ -190,14 +192,22 @@ function chosenValues(state: QuickFixState, parts: ReadonlySet<string>): SavedVa
   for (const { key, groups } of LOOK_PARTS)
     if (parts.has(key)) for (const group of groups) edits[group] = state[group]
   const chosen = edits as QuickFixState
-  return quickFixStateToPayload({ ...chosen, detail: { ...chosen.detail, ...NOISE } }) ?? {}
+  return (
+    quickFixStateToPayload({
+      ...chosen,
+      detail: { ...chosen.detail, ...NOISE },
+      // The pattern belongs to the photo. Grain that was switched off is no part of a look.
+      grain: withoutSeed(chosen.grain),
+    }) ?? {}
+  )
 }
 
 /** The parts that the edits of this photo have, with those of its look. */
 export const partsOf = (state: QuickFixState | null | undefined) => {
   if (!state || !(state.look || hasPortableLook(state))) return []
-  const own = { ...state, detail: { ...state.detail, ...NOISE } }
-  const inLook = valuesOfLook(state)
+  const own = { ...state, detail: { ...state.detail, ...NOISE }, grain: withoutSeed(state.grain) }
+  const inLook = { ...valuesOfLook(state) }
+  if (isOwnGrain(state.grain)) inLook.grain = own.grain
   return LOOK_PARTS.filter(({ groups }) =>
     groups.some(
       (group) => !isQuickFixGroupDefault(own, group) || !isQuickFixGroupDefault(inLook, group)
@@ -211,7 +221,9 @@ export type LookValues = { adjustments: SavedValues; over?: Omit<QuickFixLookSta
 /** The chosen parts, as a look is saved. The server makes a single look of both. */
 export function valuesOfParts(state: QuickFixState, parts: ReadonlySet<string>): LookValues {
   const own = chosenValues(state, parts)
-  const inLook = chosenValues(valuesOfLook(state), parts)
+  // Own grain hides that of the look, also if it was switched off.
+  const shown = isOwnGrain(state.grain) ? [...parts].filter((key) => key !== 'grain') : parts
+  const inLook = chosenValues(valuesOfLook(state), new Set(shown))
   if (!state.look || !Object.keys(inLook).length) return { adjustments: own }
   const { id, name, strength } = state.look
   return { adjustments: own, over: { id, name, strength, adjustments: inLook } }

@@ -138,15 +138,20 @@ export function lookForPhoto(
 const grainOf = (look: QuickFixLookState | null) =>
   look?.adjustments.grain as { seed?: number } | undefined
 
+/** The look with this pattern of grain, or without one of its own. */
+export function withSeedOf(look: QuickFixLookState, { seed }: { seed?: number }) {
+  const grain = grainOf(look)
+  if (!grain) return look
+  return { ...look, adjustments: { ...look.adjustments, grain: { ...grain, seed } } }
+}
+
 /** Each photo has its own pattern of grain. The same one on all of them would look like dirt. */
 export function withOwnGrain(
   look: QuickFixLookState | null,
   own: QuickFixLookState | null
 ): QuickFixLookState | null {
-  const grain = grainOf(look)
-  if (!look || !grain) return look
+  if (!look || !grainOf(look)) return look
   // One that came from the sliders of the photo may have none, and keeps its pattern.
   const before = grainOf(own)
-  const seed = before ? before.seed : crypto.getRandomValues(new Uint32Array(1))[0]
-  return { ...look, adjustments: { ...look.adjustments, grain: { ...grain, seed } } }
+  return withSeedOf(look, before ?? { seed: crypto.getRandomValues(new Uint32Array(1))[0] })
 }

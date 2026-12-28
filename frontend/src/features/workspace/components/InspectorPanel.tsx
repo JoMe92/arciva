@@ -25,6 +25,7 @@ import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
 import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import { useHeldHeight } from '../../../shared/hooks/useHeldHeight'
 import { t } from '../../../shared/i18n'
 
 const RIGHT_PANEL_ID = 'workspace-image-details-panel'
@@ -180,6 +181,9 @@ export function InspectorPanel({
   const liveQuickFixDraftRef = useRef<QuickFixState | null>(null)
   const lastPreviewBusyRef = useRef(quickFixControls?.previewBusy ?? false)
   const pendingTargetRef = useRef<RightPanelTarget | null>(null)
+  // While the arrow keys go through the photos, the panel only changes when details are there.
+  const keyDataArea = useHeldHeight<HTMLDivElement>(metadataLoading)
+  const metadataArea = useHeldHeight<HTMLDivElement>(metadataLoading)
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
@@ -358,44 +362,46 @@ export function InspectorPanel({
                   open={keyDataOpen}
                   onToggle={() => setKeyDataOpen((open) => !open)}
                 >
-                  {/* The rows that wait show it. A line of its own would move them. */}
-                  {metadataLoading ? (
-                    <p role="status" className="sr-only">
-                      {t('Loading details…')}
-                    </p>
-                  ) : null}
-                  <div className="mb-3 space-y-2 empty:hidden">
-                    {metadataError ? (
-                      <p role="alert" className="message message--danger">
-                        {metadataError}
+                  <div ref={keyDataArea} className="flow-root">
+                    {/* The rows that wait show it. A line of its own would move them. */}
+                    {metadataLoading ? (
+                      <p role="status" className="sr-only">
+                        {t('Loading details…')}
                       </p>
                     ) : null}
-                    {warnings}
-                  </div>
-                  {hasSelection && description ? (
-                    <Description key={description} text={description} />
-                  ) : null}
-                  {hasSelection ? (
-                    <>
-                      <KeyDataGrid rows={keyDataRows} />
-                      {onChangeFilmData ? (
-                        <button
-                          type="button"
-                          onClick={onChangeFilmData}
-                          className="btn btn--secondary btn--compact mt-3 w-full"
-                        >
-                          {selectionCount > 1
-                            ? t('Film data of {selectionCount} photos', { selectionCount })
-                            : t('Change film data')}
-                        </button>
+                    <div className="mb-3 space-y-2 empty:hidden">
+                      {metadataError ? (
+                        <p role="alert" className="message message--danger">
+                          {metadataError}
+                        </p>
                       ) : null}
-                      {about ? <div className="mt-3">{about}</div> : null}
-                    </>
-                  ) : (
-                    <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      {t('Select a photo from the gallery to inspect its details.')}
-                    </p>
-                  )}
+                      {warnings}
+                    </div>
+                    {hasSelection && description ? (
+                      <Description key={description} text={description} />
+                    ) : null}
+                    {hasSelection ? (
+                      <>
+                        <KeyDataGrid rows={keyDataRows} />
+                        {onChangeFilmData ? (
+                          <button
+                            type="button"
+                            onClick={onChangeFilmData}
+                            className="btn btn--secondary btn--compact mt-3 w-full"
+                          >
+                            {selectionCount > 1
+                              ? t('Film data of {selectionCount} photos', { selectionCount })
+                              : t('Change film data')}
+                          </button>
+                        ) : null}
+                        {about ? <div className="mt-3">{about}</div> : null}
+                      </>
+                    ) : (
+                      <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                        {t('Select a photo from the gallery to inspect its details.')}
+                      </p>
+                    )}
+                  </div>
                 </PanelSection>
                 {otherProjects.length ? (
                   <PanelSection
@@ -417,19 +423,21 @@ export function InspectorPanel({
                   open={metadataOpen}
                   onToggle={() => setMetadataOpen((open) => !open)}
                 >
-                  {hasSelection ? (
-                    metadataRows.length ? (
-                      <KeyDataGrid rows={metadataRows} />
+                  <div ref={metadataArea} className="flow-root">
+                    {hasSelection ? (
+                      metadataRows.length ? (
+                        <KeyDataGrid rows={metadataRows} />
+                      ) : (
+                        <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                          {metadataLoading ? '…' : t('The file has no other metadata.')}
+                        </p>
+                      )
                     ) : (
                       <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                        {metadataLoading ? '…' : t('The file has no other metadata.')}
+                        {t('Select a photo to review metadata.')}
                       </p>
-                    )
-                  ) : (
-                    <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      {t('Select a photo to review metadata.')}
-                    </p>
-                  )}
+                    )}
+                  </div>
                 </PanelSection>
               </div>
             ) : quickFixControls?.photo?.type === 'VIDEO' ? (

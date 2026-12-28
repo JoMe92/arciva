@@ -20,7 +20,14 @@ const facts = (metadata: Record<string, unknown> | null, taken_at?: string) =>
 
 it('keeps the rows of what every photo has while the details are on their way', () => {
   const waiting = buildPhotoFacts(undefined, photo, true).filter(({ value }) => value === '…')
-  expect(waiting.map(({ label }) => label)).toEqual(['Place', 'Dimensions', 'File size'])
+  expect(waiting.map(({ label }) => label)).toEqual([
+    'Place',
+    'Camera',
+    'Lens',
+    'Exposure',
+    'Dimensions',
+    'File size',
+  ])
   expect(buildPhotoFacts(undefined, photo).some(({ value }) => value === '…')).toBe(false)
 })
 
@@ -61,11 +68,11 @@ it('starts with the capture data', () => {
   )
 })
 
-it('leaves out what the file does not have', () => {
+it('keeps the rows of the camera for files without its data, so that nothing jumps', () => {
   const values = facts({ 'File:ColorModel': 'x' })
   expect(values['Capture date']).toBe('Unknown')
-  expect(values).not.toHaveProperty('Camera')
-  expect(values).not.toHaveProperty('Exposure')
+  expect(values).toMatchObject({ Camera: 'Unknown', Lens: 'Unknown', Exposure: 'Unknown' })
+  expect(values).not.toHaveProperty('Title')
 })
 
 it('reads long exposures and values of RAW files', () => {
@@ -114,7 +121,8 @@ it('knows more about film than the scanner', () => {
     Film: 'Tri-X · 35 mm',
     Roll: 'Roll 7 · Frame 0',
   })
-  expect(values).not.toHaveProperty('Lens')
+  // Not the one of the scanner.
+  expect(values.Lens).toBe('Unknown')
 })
 
 describe('typeLabel', () => {

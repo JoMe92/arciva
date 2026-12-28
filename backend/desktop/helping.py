@@ -134,7 +134,7 @@ class Helping:
             "name": known.name,
             "active": self.is_active,
             "with_computer": autostart.is_on(),
-            "graphics": choices.get("graphics") is True,
+            "graphics": choices.get("graphics") is not False,
             "paused": choices.get("paused") is True,
             "hours": choices.get("hours"),
             "graphics_state": status.get("graphics") if runs else None,
@@ -203,6 +203,8 @@ class Helping:
                 choices_of(self._folder).set("hours", hours["hours"])
             if graphics is not None:
                 choices_of(self._folder).set("graphics", graphics)
+                # Whoever turns it on again wants it to be tried again.
+                (self._folder / "graphics-crashes").unlink(missing_ok=True)
                 if self.is_active and active is not False:
                     # Only read at its start. What it has in work is given to others.
                     await self._stop()

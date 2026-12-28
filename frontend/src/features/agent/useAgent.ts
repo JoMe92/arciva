@@ -44,6 +44,7 @@ const PATHS = {
   archive: '/archive',
   trash: '/trash',
   similar: '/similar',
+  people: '/people',
 }
 
 /** The settings open over a dialog, or are led to a part. All else would close it. */

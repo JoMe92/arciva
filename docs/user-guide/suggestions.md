@@ -62,7 +62,13 @@ Arciva can find out what is in your photos, and in which others the same person,
 
 **Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
 
-**Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**. You can name them, hide those you do not care about, or let Arciva forget them.
+**Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**.
+
+**Correct a person.** Tap somebody there to see all photos. Below **Please check** is what Arciva only thinks, the least certain first. Select the wrong ones and choose **Not this person**, or **This is somebody else…** to say who it is. Faces that look like the wrong ones leave with them, and a message says how many. The date below a face opens the whole photo. You can also name, hide or forget somebody here.
+
+**Is this the same person?** If two groups look alike, the page asks. **Yes** makes them one, for example somebody with and without a beard. **Unknown faces** shows clear faces that belong to nobody: select those of one person and give them a name.
+
+**Does Arciva learn from this?** Yes, for your library. The models themselves stay as they are, but every new face is compared with the faces you confirmed, and with those you refused. A few confirmed photos from different sides and years help most.
 
 **Find by the look.** With **Find animals and things** on, [Search by meaning](#search-by-meaning) also works without the AI. **Photos that look like this**, below **In this photo**, shows photos with a similar scene, light and mood in the library, the closest first.
 
@@ -74,7 +80,7 @@ What it cannot do:
 - Recognise somebody from behind. On the same day, photos with the same clothes are shown as similar.
 - Look at videos.
 
-> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The assistant does not get the names. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
+> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The [assistant](#assistant) learns the names, so that you can ask it for "Anna by the lake", and with them Claude or ChatGPT. Turn off **Tell the assistant the names** if you do not want that. It never gets what Arciva knows about a face, and it does not recognise anybody by itself. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
 
 ## Switch on the AI
 
@@ -203,6 +209,7 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Try the style of a photographer | "Develop this photo in the style of Saul Leiter." There are 22 to choose from. For others, attach an example. |
 | Learn how Arciva works | "How do I crop a photo? Show me." It highlights what to press. |
 | Share photos with clients | "How do I connect Fly.io?" "How do I use the selection of my client?" |
+| Find people | "Find more photos of the person in this photo." "Show me Anna and Tom together." This needs [recognition](#people-and-things) to be on. |
 | Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
 
 For a part of a photo, the assistant selects the sky, a person, an animal or an object, draws around an area, paints with a brush or uses a gradient. It checks the edge of the mask before it answers. The result is a normal layer with a name, which you can change or remove under **Edit → Layers**.

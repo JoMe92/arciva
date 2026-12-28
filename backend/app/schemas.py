@@ -545,7 +545,9 @@ class AgentPlace(BaseModel):
     """Where to lead the user. A project or a photo has a page of its own."""
 
     page: Optional[
-        Literal["projects", "library", "archive", "trash", "similar", "settings"]
+        Literal[
+            "projects", "library", "people", "archive", "trash", "similar", "settings"
+        ]
     ] = None
     # The part of the settings, if it is about one.
     section: Optional[
@@ -2053,6 +2055,10 @@ class RecognitionState(BaseModel):
     waiting: int
     done: int
     failed: int
+    #: The assistant may learn the names.
+    tell_names: bool = True
+    #: The graphics card of the server, if it is used.
+    graphics: Optional[str] = None
 
 
 class RecognitionSwitch(BaseModel):
@@ -2060,6 +2066,8 @@ class RecognitionSwitch(BaseModel):
 
     things: bool
     people: bool
+    #: Empty: as before.
+    tell_names: Optional[bool] = None
 
 
 ThingBox = Tuple[float, float, float, float]
@@ -2141,8 +2149,52 @@ class ThingAnswers(BaseModel):
     different: List[UUID] = Field(default=[], max_length=500)
 
 
+class ThingPhoto(BaseModel):
+    thing_id: UUID
+    asset: HubAsset
+    #: The user said so. Otherwise it is a guess.
+    confirmed: bool
+
+
+class ThingPhotos(BaseModel):
+    """The photos of a person or thing, or of faces that belong to nobody."""
+
+    subject: Optional[SubjectRef]
+    kind: Literal["person", "animal", "thing"]
+    hidden: bool
+    total: int
+    confirmed: int
+    photos: List[ThingPhoto]
+    next_cursor: Optional[int]
+
+
+class AnswersTaken(BaseModel):
+    #: Others that were taken out, as they are closer to a refused one.
+    others: int
+
+
+class SubjectQuestion(BaseModel):
+    """Are these two the same person?"""
+
+    known: SubjectRef
+    other: SubjectRef
+    known_thing_id: UUID
+    other_thing_id: UUID
+
+
+class MergeSubject(BaseModel):
+    #: The one that becomes a part of this one.
+    other: UUID
+    #: What the user saw of both when saying so.
+    seen: List[UUID] = Field(default=[], max_length=10)
+
+
 class NameIn(BaseModel):
     name: SubjectName
+
+
+class NameThings(NameIn):
+    things: List[UUID] = Field(min_length=1, max_length=500)
 
 
 class SubjectOut(SubjectRef):

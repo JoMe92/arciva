@@ -288,3 +288,18 @@ The assistant SHALL have the rights of the account that asks and only the tools 
 #### Scenario: Another account
 - **WHEN** somebody asks for the chat of another account
 - **THEN** it does not exist for them
+
+### Requirement: People in the chat
+The assistant SHALL find photos of people, animals and things with what Arciva has recognised on the server, by name or by a photo that shows them. It SHALL NOT identify anybody from a picture itself.
+
+#### Scenario: More photos of a person
+- **WHEN** a user has a photo open and asks for other photos of the person in it
+- **THEN** the assistant shows those that Arciva found, and tells certain ones apart from similar ones
+
+#### Scenario: Two names
+- **WHEN** a user asks for photos with Anna and Tom
+- **THEN** only photos with both are found
+
+#### Scenario: Wrong photos
+- **WHEN** a user says that some of them show somebody else
+- **THEN** the assistant leads to the page on which this can be corrected

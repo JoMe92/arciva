@@ -85,6 +85,7 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | --- | --- | --- |
 | `ORIENTATION_MODEL_PATH` | `models/orientation.onnx` | The model that finds photos lying on their side. It is part of the image and of the desktop application. For development, get it with `pixi run fetch-orientation-model` (77 MB). |
 | `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB), and those that [recognise people and things](user-guide/suggestions.md#people-and-things) (about 740 MB, of which 290 MB find photos by words). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `edit_models.py` and `recognition_models.py` in `backend/app/services` list them. They need no backup. |
+| `USE_GRAPHICS_CARD` | `true` | Recognises people and things on the [graphics card](#graphics-card) of the server, if there is one that works. |
 | `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
 | `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model that looks at the photos. `claude-opus-5-6` describes them about equally well, at twice the price per token. |
@@ -98,6 +99,16 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | `AI_SERVICE_URL` | `https://api.tensorx.ai/v1` | Address of that service. |
 | `AI_EMBEDDING_MODEL` | `qwen/qwen3-embedding-8b` | Its model for embeddings. |
 | `AI_TEXT_MODEL` | `z-ai/glm-5.3-flash` | Its model that chooses the photos that fit. |
+
+#### Graphics card
+
+The worker looks for a graphics card that can be used with Direct3D 12, Vulkan or Metal, when the first photo waits. It tries the card in another process and compares it with the processor. If the card calculates something else, is slower, or crashes, the processor does the work. **Settings → AI** names the card that is used.
+
+- **Desktop application, or an installation without Docker:** nothing to set up. On Linux, the card needs a driver for Vulkan.
+- **Docker with an NVIDIA card:** install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), and give the worker the card with `gpus: all` and `NVIDIA_DRIVER_CAPABILITIES=all`. The driver comes from your system. This way was not tried yet.
+- **Docker with a card of AMD or Intel:** not possible, as the image has no driver for them. Connect the same computer as a [helper](helpers.md) with the desktop application.
+
+If the worker ended three times while the card was calculating, the card is not used any more. Delete `graphics-crashes` in the folder of `EDIT_MODELS_DIR` to try it again, for example after an update of the driver.
 
 ### Rarely needed
 

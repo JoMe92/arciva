@@ -179,6 +179,9 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
+| `GET /v1/subjects/{id}/photos`, `POST /v1/subjects/{id}/answers` | All photos of somebody, the least certain first, and which of them are right or wrong |
+| `GET /v1/subjects/unknown`, `PUT /v1/things/name` | Clear faces that belong to nobody, and one name for several |
+| `GET /v1/subjects/questions`, `POST /v1/subjects/{id}/merge` | Groups that may be the same person, and that they are |
 | `GET /v1/subjects`, `PATCH`, `DELETE /v1/subjects/{id}` | Everybody and everything with a name or in a group. The filters `things` (kinds) and `subjects` find the photos. |
 | `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
 | `GET /v1/image-hub/film-data` | What was entered for other photos on film, the most frequent first |

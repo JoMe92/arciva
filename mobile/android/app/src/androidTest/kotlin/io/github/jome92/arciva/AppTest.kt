@@ -33,6 +33,7 @@ import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.card.MediaKinds
 import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.phone.PhonePictures
 import io.github.jome92.arciva.share.SharedPhotos
@@ -105,6 +106,9 @@ class AppTest {
 
     private fun newKey(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
 
+    /** The cookies that came with each question to end the login. */
+    private val loggedOut = CopyOnWriteArrayList<String>()
+
     /** Answers like Arciva, and repeats what it got. */
     private val arciva = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
@@ -116,6 +120,11 @@ class AppTest {
                 "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
+                "/auth/logout" -> {
+                    loggedOut += request.getHeader("Cookie").orEmpty()
+                    signedIn = false
+                    json.setHeader("Set-Cookie", "session=; Max-Age=0; HttpOnly; SameSite=Lax; Path=/").setResponseCode(204)
+                }
                 "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
                 "/v1/uploads/check" -> {
                     val sums = JSONObject(request.body.readUtf8()).getJSONArray("checksums")
@@ -503,6 +512,67 @@ class AppTest {
         use("other")
         assertEquals("ok:", sharedNow())
         assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
+    }
+
+    /** The app ends right after the tap on "Log out", before the server has heard of it. */
+    @Test
+    fun aLogoutCountsFromTheTapOn() {
+        openSignedIn()
+        val leaving = { value: String -> await("Capacitor.nativePromise('ArcivaOffline', 'leaving', $value).then(x => x.leaving)") }
+        val status = { path: String -> await("fetch('$path').then(r => r.status)") }
+        val change = "Capacitor.nativePromise('ArcivaLibrary', 'run', {steps: [{sql: "
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST', body: '{}'}).then(r => r.status)"))
+        val scope = Library(context).scope()
+        assertTrue(
+            await("$change \"INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, 'unsent', 'stars')\", values: ['$scope']}]}).then(() => 1)").startsWith("ok:"),
+        )
+        val cookies = WebCookies(context, origin)
+
+        // Until the app ends, this page still sends the last changes.
+        assertEquals("ok:false", leaving("{value: true}"))
+        assertEquals("ok:200", status("/auth/me"))
+        assertEquals("session=secret", cookies.read())
+
+        reachable = false
+        run("window.isOld = true")
+        open()
+        waitFor("login without a connection", "!window.isOld && !!document.querySelector('input[type=password]')")
+        assertEquals("ok:true", leaving("{}"))
+        for (path in listOf("/auth/me", "/v1/projects")) assertEquals(path, "ok:401", status(path))
+        assertNull("The backup has a login", cookies.read())
+        assertNull(Offline.known(context))
+
+        // With a connection, the login ends on the server as well.
+        loggedOut.clear()
+        reachable = true
+        run("window.isOld = true")
+        open()
+        waitFor("login", "!window.isOld && !!document.querySelector('input[type=password]')")
+        val end = System.currentTimeMillis() + 60_000
+        while (leaving("{}") != "ok:false" && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertEquals("ok:false", leaving("{}"))
+        assertEquals(listOf("session=secret"), loggedOut.toList())
+        assertNull(cookies.read())
+
+        // What was not sent waits for the next login of the same account.
+        use("me")
+        assertEquals(
+            "ok:stars",
+            await("$change \"SELECT value FROM facts WHERE scope = ? AND name = 'unsent'\", values: ['$scope']}]}).then(a => a.results[0].rows[0].value)"),
+        )
+    }
+
+    /** The server has not ended the login, and the user has seen that. */
+    @Test
+    fun aLogoutThatFailedLeavesTheAccount() {
+        openSignedIn()
+        await("Capacitor.nativePromise('ArcivaOffline', 'leaving', {value: true})")
+        await("Capacitor.nativePromise('ArcivaOffline', 'leaving', {value: false})")
+        reachable = false
+        run("window.isOld = true")
+        open()
+        waitFor("page", "!window.isOld && location.origin === '$origin' && !!window.Capacitor")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
     }
 
     @Test

@@ -135,6 +135,8 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
 - The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
 - The app can end in the middle of a logout or while it leaves a server. So the account goes first, and the folders get another name before they are deleted (`Vanish.kt`). The next start deletes what is left, and all folders of other servers and accounts, see `putAway` in `Offline.kt`.
+- A logout counts from the tap on. The mark `leaving` is written first, then the last changes are sent, and then the server ends the login. If the app ends before that, the next start finds the mark: it shows nothing of the account, answers 401 to what needs a login, and gives the backup no cookie. The interface ends the login on the server as soon as there is a connection, at the latest before the next login, see `finishLogout` in `AuthContext.tsx`. If the server does not answer while the app is open, the mark goes again, and the account stays.
+- Android writes cookies only after some seconds. So the app has them written right after each login and logout.
 - A kept answer can be deleted between the look for it and its use. Then it counts as not kept. An exception in `shouldInterceptRequest` would end the app.
 
 ## Mobile data

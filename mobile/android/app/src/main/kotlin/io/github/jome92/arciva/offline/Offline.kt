@@ -31,6 +31,7 @@ object Offline {
         val app = context.applicationContext
         // Also if the app has ended while its server was left.
         if (origin == null) leaveServer(app)
+        endBrokenLogout(app)
         val left = putAway(app, origin)
         if (left.isNotEmpty()) Thread { left.forEach { it.deleteRecursively() } }.start()
         if (origin == null) return
@@ -39,7 +40,7 @@ object Offline {
         owner = known
         val data = PhoneData.of(app)
         server = OfflineServer(
-            origin, WebCookies(origin), known,
+            origin, WebCookies(app, origin), known,
             checkServer = { Server.check(app, origin) },
             // Lists count for the month, too, so the interface may not know yet that it is used up.
             mayCross = { data.look().state },
@@ -71,12 +72,53 @@ object Offline {
             folder(context).putAway { it.name in kept } + context.filesDir.putAway { true }
     }
 
+    /** The page that sends the last changes of a logout, and asks the server to end the login. */
+    @Volatile
+    private var isSending = false
+
+    /**
+     * Somebody has tapped on "Log out". The mark is written before anything else happens, because
+     * the app can end at any moment. The next start then shows nothing of the account.
+     */
+    fun beginLogout(context: Context) {
+        isSending = true
+        settings(context).edit(commit = true) { putBoolean(LEAVING, true) }
+    }
+
+    /** The server did not end the login, so the account stays. */
+    fun cancelLogout(context: Context) {
+        settings(context).edit(commit = true) { remove(LEAVING) }
+        isSending = false
+    }
+
+    /** The page has closed. What is left of its logout is for the next one, also if the backup still runs. */
+    fun pageIsGone() {
+        isSending = false
+    }
+
+    /**
+     * Whether the app has ended in the middle of a logout. The login may still be valid on the
+     * server, but nobody uses it here any more, except to end it.
+     */
+    fun isLoggingOut(context: Context) = !isSending && settings(context).getBoolean(LEAVING, false)
+
+    /** Before the folders are looked at: what is kept is for nobody any more. */
+    private fun endBrokenLogout(context: Context) {
+        isSending = false
+        if (!isLoggingOut(context)) return
+        settings(context).edit(commit = true) {
+            remove(ACCOUNT)
+            remove(ENDED)
+        }
+    }
+
     /** Somebody has logged out. */
     fun leave(context: Context) {
         val left = known(context) ?: keyOf(Server.saved(context), settings(context).getString(ENDED, null))
         server?.clear()
         SharedPhotos.folder(context).forgetAll(left)
         PhoneData.forgetPage(context)
+        cancelLogout(context)
     }
 
     /** The server is not chosen any more. The next start does what is left of this. */
@@ -86,6 +128,9 @@ object Offline {
         PhoneData.forgetPage(context)
         server = null
         owner = null
+        // Nobody can end this login any more. Without it, the same server asks for a new one.
+        if (settings(context).getBoolean(LEAVING, false)) WebCookies.forgetAll()
+        isSending = false
         settings(context).edit(commit = true) { clear() }
         SharedPhotos.folder(context).start(null, emptySet()).forEach { it.deleteRecursively() }
         folder(context).vanish()
@@ -93,6 +138,7 @@ object Offline {
 
     private const val ACCOUNT = "account"
     private const val ENDED = "ended"
+    private const val LEAVING = "leaving"
 
     private fun settings(context: Context) = context.getSharedPreferences("offline", Context.MODE_PRIVATE)
 

@@ -16,7 +16,13 @@ import { SESSION_ENDED } from '../../shared/api/request'
 import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
-import { forgetAccount, keepFor } from '../../shared/offline'
+import {
+  beginLogout,
+  cancelLogout,
+  forgetAccount,
+  isLogoutUnfinished,
+  keepFor,
+} from '../../shared/offline'
 import { closeLibrary, openLibrary, sendLibrary } from '../../shared/library'
 import { t } from '../../shared/i18n'
 
@@ -34,6 +40,35 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase()
+}
+
+const endSession = () =>
+  authApi.logout().catch((error: { status?: number }) => {
+    // Without a session, this device is logged out already.
+    if (error.status !== 401) throw error
+  })
+
+/** What the pages remember of the account. */
+function forgetTraces() {
+  forgetImport()
+  forgetVisits()
+  forgetRequests()
+}
+
+let finishing: Promise<void> | undefined
+
+/**
+ * The app for phones has ended in the middle of a logout, and shows nothing of the account since
+ * then. This also ends the session on the server. Without a connection it fails, and stays to do.
+ */
+function finishLogout(): Promise<void> {
+  finishing ??= (async () => {
+    if (!(await isLogoutUnfinished())) return
+    forgetTraces()
+    await endSession()
+    await forgetAccount()
+  })().finally(() => (finishing = undefined))
+  return finishing
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -64,6 +99,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       active = false
     }
+  }, [])
+
+  useEffect(() => {
+    const finish = () => void finishLogout().catch(() => undefined)
+    finish()
+    window.addEventListener('online', finish)
+    return () => window.removeEventListener('online', finish)
   }, [])
 
   // The app for phones starts with the account of last time. If the session is over,
@@ -105,6 +147,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleLogin = useCallback(
     async (email: string, password: string, code?: string) => {
+      // Otherwise the session of the account before would stay on the server for ever.
+      await finishLogout()
       const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
       await keepFor(nextUser.id)
       await openLibrary(nextUser.id, nextUser.email)
@@ -116,6 +160,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleSignup = useCallback(
     async (email: string, password: string, setupCode?: string) => {
+      await finishLogout()
       const nextUser = await authApi.signup({
         email: normalizeEmail(email),
         password,
@@ -130,21 +175,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   )
 
   const handleLogout = useCallback(async () => {
-    // What cannot be sent now stays on this device for the next login.
-    await Promise.race([sendNow().then(sendLibrary), new Promise((done) => setTimeout(done, 3000))])
-    await authApi.logout().catch((error: { status?: number }) => {
-      // Without a session, this device is logged out already.
-      if (error.status !== 401) throw error
-    })
+    await beginLogout()
+    try {
+      // What cannot be sent now stays on this device for the next login.
+      await Promise.race([
+        sendNow().then(sendLibrary),
+        new Promise((done) => setTimeout(done, 3000)),
+      ])
+      await endSession()
+    } catch (error) {
+      await cancelLogout()
+      throw error
+    }
     // The app for phones can end at any moment, and then it must not start with this account.
     const forgotten = forgetAccount()
     await closeLibrary()
     await forgotten
     // Photos that were shared with Arciva, but not imported yet.
     await forgetSharedPhotos().catch(() => undefined)
-    forgetImport()
-    forgetVisits()
-    forgetRequests()
+    forgetTraces()
     queryClient.clear()
     setUser(null)
   }, [queryClient])

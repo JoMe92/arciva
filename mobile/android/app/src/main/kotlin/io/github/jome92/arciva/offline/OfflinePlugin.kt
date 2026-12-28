@@ -7,6 +7,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardSettings
 import io.github.jome92.arciva.card.CardWorker
@@ -58,6 +59,7 @@ class OfflinePlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
+        Offline.pageIsGone()
         // Android may close a page only after the next one is there, which listens now.
         if (PhoneData.listener === onData) PhoneData.listener = {}
         if (Offline.onPicture === onPicture) Offline.onPicture = {}
@@ -228,9 +230,24 @@ class OfflinePlugin : Plugin() {
     /** Somebody has logged in. */
     @PluginMethod
     fun use(call: PluginCall) {
+        WebCookies.save()
         Offline.owner?.account = call.getString("account")
         lookWhoIsThere()
         call.resolve()
+    }
+
+    /**
+     * With `value`, whether somebody has just tapped on "Log out". Answers whether an earlier logout
+     * broke off, so that the login still has to be ended on the server.
+     */
+    @PluginMethod
+    fun leaving(call: PluginCall) {
+        when (call.getBoolean("value")) {
+            true -> Offline.beginLogout(context)
+            false -> Offline.cancelLogout(context)
+            null -> Unit
+        }
+        call.resolve(JSObject().put("leaving", Offline.isLoggingOut(context)))
     }
 
     /** Somebody has logged out. Whoever comes next does not find anything here. */
@@ -238,6 +255,8 @@ class OfflinePlugin : Plugin() {
     fun clear(call: PluginCall) {
         waiting.clear()
         held.clear()
+        // Before the mark of the logout goes.
+        WebCookies.save()
         Offline.leave(context)
         lookWhoIsThere()
         call.resolve()

@@ -4,6 +4,7 @@ import { getAsset } from '../../shared/api/assets'
 import { fetchPhotoPlaces, type PhotoPlacesChange, type Place } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import { joinTracks, readCoordinates, readGpx, type TrackPoint } from '../../shared/gpsTrack'
+import { townName } from '../../features/hub/photoMap'
 import SegmentedChoice from '../SegmentedChoice'
 import Loading from '../Loading'
 import ModalShell from './ModalShell'
@@ -112,7 +113,9 @@ function PlaceForm({
     () =>
       searching
         ? // The largest come first.
-          (towns.data ?? []).filter(([name]) => plain(name).startsWith(word)).slice(0, 5)
+          (towns.data ?? [])
+            .filter((town) => [town[0], town[4] ?? ''].some((name) => plain(name).startsWith(word)))
+            .slice(0, 5)
         : [],
     [searching, towns.data, word]
   )
@@ -203,14 +206,14 @@ function PlaceForm({
             </label>
             {found.length ? (
               <div role="group" aria-label={t('Towns')} className="flex flex-wrap gap-2">
-                {found.map(([name, latitude, longitude]) => (
+                {found.map((town) => (
                   <button
-                    key={`${name}${latitude}`}
+                    key={`${town[0]}${town[1]}`}
                     type="button"
                     className="btn btn--secondary btn--compact"
-                    onClick={() => choose({ latitude, longitude })}
+                    onClick={() => choose({ latitude: town[1], longitude: town[2] })}
                   >
-                    {name}
+                    {townName(town)}
                   </button>
                 ))}
               </div>

@@ -169,7 +169,7 @@ export default function Similar() {
           {can ? (
             <label className="flex items-center gap-2 text-[13px]">
               <span className="font-medium">{t('Phone photos')}</span>
-              <SourceSelect value={source} onChange={choose} className="field w-auto" />
+              <SourceSelect value={source} onChange={choose} className="field w-auto min-w-0" />
             </label>
           ) : null}
           {query.error ? (

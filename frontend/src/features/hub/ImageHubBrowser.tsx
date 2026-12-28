@@ -1594,7 +1594,7 @@ export default function ImageHubBrowser({
   const fieldClass = 'field field--compact lg:w-auto'
 
   const message = (content: React.ReactNode) => (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
+    <div className="flex h-full flex-col items-center justify-center-safe gap-3 overflow-auto p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
       {content}
     </div>
   )

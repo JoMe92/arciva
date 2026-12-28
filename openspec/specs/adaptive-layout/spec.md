@@ -210,6 +210,10 @@ A page without content SHALL say what it is for and offer the first step, if the
 - **WHEN** a user without photos opens the library
 - **THEN** the import is offered, and there are no search and filters
 
+#### Scenario: Empty page without enough room
+- **WHEN** a page without content is higher than the screen, such as the empty trash at 360 px with letters at 200 %
+- **THEN** it begins at the top with its whole picture, and the rest can be scrolled to
+
 #### Scenario: Last photos deleted
 - **WHEN** a user moves all photos to the trash
 - **THEN** the empty library is shown and the deletion can still be undone

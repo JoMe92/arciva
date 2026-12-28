@@ -82,6 +82,9 @@ class AppTest {
     private val announced = CopyOnWriteArrayList<JSONObject>()
     private val paths = CopyOnWriteArrayList<String>()
 
+    /** The cookies that came with the question who the server is. */
+    private val askedWith = CopyOnWriteArrayList<String>()
+
     /** The bytes of each upload, by the ID that this server gave the photo. */
     private val arrived = ConcurrentHashMap<Int, ByteArray>()
 
@@ -113,7 +116,10 @@ class AppTest {
             if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
             return when (request.path?.substringBefore('?')) {
                 "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
-                "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
+                "/health" -> {
+                    request.getHeader("Cookie")?.let { askedWith += it }
+                    json.setHeader("Set-Cookie", "session=foreign; HttpOnly; Path=/").setBody(health(request.requestUrl?.queryParameter("nonce")))
+                }
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
                 "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
@@ -330,6 +336,10 @@ class AppTest {
         key = null
         assertEquals("ok:502", await("fetch('/v1/echo').then(r => r.status)"))
         assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
+        // The question itself carries no login either, and its answer brings none.
+        assertTrue(paths.size >= 2)
+        assertEquals(emptyList<String>(), askedWith.toList())
+        assertEquals("session=secret", WebCookies(origin).read())
     }
 
     @Test

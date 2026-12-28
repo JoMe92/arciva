@@ -83,11 +83,11 @@ The grid of a project SHALL show every photo with its edits. While a slider move
 - **THEN** the thumbnails show the earlier edits again
 
 ### Requirement: Say what a change applies to
-While several photos are selected, the editing tools SHALL say how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+While several photos are selected, the editing tools SHALL say once how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
 
 #### Scenario: "Edit all" is off
 - **WHEN** three photos are selected and "Edit all" is off
-- **THEN** the tools say that changes apply only to the open photo, and "Reset all" removes only its edits
+- **THEN** the switch "Edit all 3 selected photos" is off, changes apply only to the open photo, and "Reset all" removes only its edits
 
 #### Scenario: Reset several photos
 - **WHEN** three photos are selected, "Edit all" is on and the user resets all edits

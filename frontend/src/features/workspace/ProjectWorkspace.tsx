@@ -12,11 +12,9 @@ import {
   assetPreviewUrl,
   getAsset,
   linkAssetsToProject,
-  listAssetProjects,
   type AssetListItem,
   type ProjectChanges,
   type AssetDetail,
-  type AssetProjectUsage,
   suggestAdjustments,
   analyzeFilm,
   turnPhotos,
@@ -35,17 +33,24 @@ import { byIdNow, followKey, followList, followSet, photoIdNow } from './photoId
 import { PhoneEditNote, RawNote } from '../phone/PhoneNotes'
 import { canDo, onPhotoId, onSync, type ServerAbility } from '../../shared/library'
 import { canEditOnPhone } from '../../shared/phone'
-import { TopBar } from './components/TopBar'
+import { TopBar as DrawnTopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import { Slideshow } from './components/Slideshow'
 import type { QuickFixAction } from './autoActions'
-import { Sidebar } from './components/Sidebar'
-import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
+import { Sidebar as DrawnSidebar } from './components/Sidebar'
+import { type InspectorTab } from './components/InspectorPanel'
 import { CropControls } from './components/CropControls'
-import { LiveDetailView, LiveGridView, type LiveEdits } from './components/LiveViews'
+import {
+  LiveDetailView,
+  LiveGridView,
+  PhotoPanel,
+  projectsOfPhoto,
+  type LiveEdits,
+} from './components/LiveViews'
+import { memoEvents } from '../../shared/components/memoEvents'
 import {
   commonCulling,
-  CullingBar,
+  CullingBar as DrawnCullingBar,
   HiddenRejects,
   MobileGridToolbar,
   MobileNav,
@@ -705,6 +710,11 @@ function WorkspaceContexts({
     </SuggestionsContext.Provider>
   )
 }
+
+// Every key and every answer of the server draws the project, and these mostly stay the same.
+const TopBar = memoEvents(DrawnTopBar)
+const Sidebar = memoEvents(DrawnSidebar)
+const CullingBar = memoEvents(DrawnCullingBar)
 
 /** Every project gets its own instance, so waiting changes never reach another project. */
 export default function ProjectWorkspacePage() {
@@ -2353,12 +2363,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     // Size, dimensions and camera are only known afterwards.
     refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
   })
-  const { data: assetProjects } = useQuery<AssetProjectUsage[]>({
-    queryKey: ['asset-projects', currentAssetId],
-    queryFn: () => listAssetProjects(currentAssetId as string),
-    enabled: Boolean(currentAssetId),
-    staleTime: 1000 * 60 * 5,
-  })
+  // Asked at once, but only the panel is drawn again with the answer.
+  useQuery({ ...projectsOfPhoto(currentAssetId), notifyOnChangeProps: [] })
   const photoFacts = useMemo(
     () =>
       currentPhoto
@@ -3438,13 +3444,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       createdAt: projectDetail.created_at ?? null,
     }
   }, [projectDetail, unsavedInfo, projectName, photos.length, photosComplete])
-  const otherProjects = useMemo(
-    () =>
-      (assetProjects ?? [])
-        .filter((project) => project.project_id !== projectId)
-        .map((project) => ({ id: project.project_id, name: project.name })),
-    [assetProjects, projectId]
-  )
   const metadataLoading = Boolean(currentAssetId) && assetDetailFetching
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null
@@ -3930,13 +3929,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? () => askForFilmData(selectedPhotos.length ? selectedPhotos : [currentPhoto])
       : undefined
   const renderMobileInspector = (tab: InspectorTab) => (
-    <InspectorPanel
+    <PhotoPanel
       collapsed={false}
       onCollapse={() => {}}
       onExpand={() => {}}
       hasSelection={Boolean(currentPhoto)}
       selectionCount={selectedPhotoIds.size}
-      otherProjects={otherProjects}
+      photoId={currentAssetId}
+      projectId={projectId}
       onUseAdjustments={applyAdjustmentsOf}
       onChangeDate={changeOpenDate}
       onChangePlace={changeOpenPlace}
@@ -4445,13 +4445,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             )}
 
             {photoOnly ? null : (
-              <InspectorPanel
+              <PhotoPanel
                 collapsed={rightPanelCollapsed}
                 onCollapse={() => setRightPanelCollapsed(true)}
                 onExpand={() => setRightPanelCollapsed(false)}
                 hasSelection={Boolean(currentPhoto)}
                 selectionCount={selectedPhotoIds.size}
-                otherProjects={otherProjects}
+                photoId={currentAssetId}
+                projectId={projectId}
                 onUseAdjustments={applyAdjustmentsOf}
                 onChangeDate={changeOpenDate}
                 onChangePlace={changeOpenPlace}

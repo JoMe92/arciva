@@ -1,6 +1,9 @@
 import { useCallback, useMemo, type ComponentProps } from 'react'
+import { queryOptions, useQuery } from '@tanstack/react-query'
+import { listAssetProjects } from '../../../shared/api/assets'
 import { useShared, type Shared } from '../../../shared/hooks/useShared'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
+import { InspectorPanel } from './InspectorPanel'
 import { DetailView, GridView } from './Views'
 
 /** The edits of the open photo while a slider moves. Null at rest. */
@@ -51,4 +54,33 @@ export function LiveGridView({
     [adjustmentsOf, moving]
   )
   return <GridView {...view} adjustmentsOf={adjustmentsNow} />
+}
+
+/** The projects that have a photo. */
+export const projectsOfPhoto = (photoId: string | null) =>
+  queryOptions({
+    queryKey: ['asset-projects', photoId],
+    queryFn: () => listAssetProjects(photoId as string),
+    enabled: Boolean(photoId),
+    staleTime: 1000 * 60 * 5,
+  })
+
+/** `InspectorPanel` with the other projects of the photo. */
+export function PhotoPanel({
+  photoId,
+  projectId,
+  ...panel
+}: Omit<ComponentProps<typeof InspectorPanel>, 'otherProjects'> & {
+  photoId: string | null
+  projectId: string | undefined
+}) {
+  const { data: projects } = useQuery(projectsOfPhoto(photoId))
+  const otherProjects = useMemo(
+    () =>
+      (projects ?? [])
+        .filter((project) => project.project_id !== projectId)
+        .map((project) => ({ id: project.project_id, name: project.name })),
+    [projects, projectId]
+  )
+  return <InspectorPanel {...panel} otherProjects={otherProjects} />
 }

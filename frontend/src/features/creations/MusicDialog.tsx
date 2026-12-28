@@ -1,3 +1,4 @@
+import { useLargeFiles } from '../../shared/hooks/useLargeFiles'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -146,18 +147,36 @@ export default function MusicDialog({
             })}
           </DeleteQuestion>
         ) : null}
-        {choice ? (
-          <audio
-            key={choice.id}
-            src={soundUrl(choice.id)}
-            controls
-            preload="none"
-            aria-label={t('Listen to {title}', { title: choice.title })}
-            className="w-full"
-          />
-        ) : null}
+        {choice ? <Listen key={choice.id} sound={choice} /> : null}
       </div>
     </ModalShell>,
     document.body
+  )
+}
+
+function Listen({ sound: { id, title } }: { sound: Sound }) {
+  const src = soundUrl(id)
+  const { held, asking, load, holdAgain } = useLargeFiles([src])
+  const label = t('Listen to {title}', { title })
+  if (held)
+    return (
+      <button
+        type="button"
+        disabled={asking}
+        onClick={() => void load()}
+        className="btn btn--secondary"
+      >
+        {label}
+      </button>
+    )
+  return (
+    <audio
+      src={src}
+      controls
+      preload="none"
+      aria-label={label}
+      onError={holdAgain}
+      className="w-full"
+    />
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  askForCard,
   CARD_KEY,
   closeCardImport,
   fetchCardImport,
@@ -9,7 +10,7 @@ import {
 } from '../../../shared/card'
 import { hasPlugin, isApple } from '../../../shared/native'
 import { countLabel } from '../utils'
-import { t } from '../../../shared/i18n'
+import { fromServer, t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
 
 const PROBLEMS: Record<string, string> = {
@@ -20,16 +21,56 @@ const PROBLEMS: Record<string, string> = {
   'other-account': t('This import belongs to another account. Log in with it and try again.'),
   'card-gone': t('The card or drive is not connected. Put it in again and go on.'),
   'no-space': t('The phone has not enough space left for the copies.'),
+  wifi: t('This phone is on mobile data. The photos wait for Wi-Fi and then go on by themselves.'),
+  month: t(
+    'The mobile data of this month is used up. The photos wait for Wi-Fi and then go on by themselves.'
+  ),
+  choice: t(
+    'You have chosen to use no mobile data. The photos wait for Wi-Fi and then go on by themselves.'
+  ),
+  unexpected: t('Something went wrong in the app. What has arrived stays. Try it again.'),
   'no-connection': t('The server does not answer. The import tries it again by itself.'),
 }
 
-function titleOf({ copy, done = 0, finished, problem }: Status) {
+/** Waits for Wi-Fi, or for the user to allow mobile data. */
+const HOLDS = ['wifi', 'month']
+const holdsFor = (problem: string | null | undefined) =>
+  HOLDS.includes(problem ?? '') || problem === 'choice'
+
+/** The app counts what it has looked at, so also what failed. */
+const arrivedOf = ({ done = 0, failed = [] }: Status) => Math.max(done - failed.length, 0)
+/** Also if the card had fewer files at the end than at the choice. */
+const missingOf = (status: Status) =>
+  Math.max((status.photos ?? 0) - arrivedOf(status), status.failed?.length ?? 0)
+
+function titleOf(status: Status) {
+  const { copy, finished, problem } = status
   if (finished && problem) return t('The import has stopped')
-  if (finished)
+  const [value, missing] = [countLabel(arrivedOf(status)), formatNumber(missingOf(status))]
+  if (finished && missingOf(status))
     return copy
-      ? t('{value} copied to this phone', { value: countLabel(done) })
-      : t('{value} imported', { value: countLabel(done) })
+      ? t('{value} copied to this phone, {missing} missing', { value, missing })
+      : t('{value} imported, {missing} missing', { value, missing })
+  if (finished)
+    return copy ? t('{value} copied to this phone', { value }) : t('{value} imported', { value })
+  if (holdsFor(problem)) return t('The import waits for Wi-Fi')
   return copy ? t('Copying the photos…') : t('Importing the photos…')
+}
+
+const NAMES = 5
+
+function listOf(names: string[]) {
+  const first = names.slice(0, NAMES).join(', ')
+  const more = names.length - NAMES
+  return more > 0
+    ? t('{names} and {value} more', { names: first, value: formatNumber(more) })
+    : first
+}
+
+function byReason(failed: { name: string; reason: string }[]) {
+  const found = new Map<string, string[]>()
+  for (const { name, reason } of failed) found.set(reason, [...(found.get(reason) ?? []), name])
+  return [...found]
 }
 
 /** How far the import of a memory card is. Only the app for phones has it. */
@@ -45,7 +86,13 @@ export default function CardStatus() {
     onSuccess: (status: Status) => queryClient.setQueryData(CARD_KEY, status),
   }
   const close = useMutation({ mutationFn: closeCardImport, ...save })
-  const retry = useMutation({ mutationFn: retryCardImport, ...save })
+  const retry = useMutation({
+    mutationFn: async ({ copy, bytesLeft = 0, totalBytes = 0 }: Status) => {
+      const answer = copy ? {} : await askForCard(bytesLeft || totalBytes)
+      return answer ? retryCardImport(answer) : fetchCardImport()
+    },
+    ...save,
+  })
 
   const running = Boolean(data?.name && !data.finished)
   const wasRunning = useRef(false)
@@ -67,13 +114,16 @@ export default function CardStatus() {
   const note = problem
     ? (PROBLEMS[problem] ?? problem)
     : finished
-      ? copy
-        ? isApple()
-          ? t(
-              'You can take the card out. The photos are sent with Wi-Fi while Arciva is open. Until then, they are in the app Files.'
-            )
-          : t('You can take the card out. The photos are sent with Wi-Fi.')
-        : null
+      ? missingOf(data)
+        ? // Somebody who empties the card now would lose them.
+          t('Do not erase the card yet. Some files are only there.')
+        : copy
+          ? isApple()
+            ? t(
+                'You can take the card out. The photos are sent with Wi-Fi while Arciva is open. Until then, they are in the app Files.'
+              )
+            : t('You can take the card out. The photos are sent with Wi-Fi.')
+          : null
       : copy
         ? isApple()
           ? t('Leave the card in, and Arciva open.')
@@ -81,7 +131,8 @@ export default function CardStatus() {
         : isApple()
           ? t('Leave the card in, and Arciva open.')
           : t('Leave the card in. The import goes on while you do something else.')
-  const canRetry = finished && (problem || failed.length)
+  const canAllow = !finished && HOLDS.includes(problem ?? '')
+  const canRetry = canAllow || (finished && (problem || missingOf(data)))
 
   return (
     <div
@@ -105,15 +156,22 @@ export default function CardStatus() {
         </p>
       )}
       {note ? <p className="text-caption text-text-muted">{note}</p> : null}
-      {failed.length ? (
-        <p className="mt-1 break-words text-caption text-danger">
-          {t('{value} failed: {name}. {reason}', {
-            value: countLabel(failed.length),
-            name: failed[0].name,
-            reason: failed[0].reason,
-          })}
+      {finished && copy && !problem && data.besides ? (
+        <p className="mt-1 text-caption text-text-muted">
+          {t(
+            'Only Arciva can see some of the RAW files. Do not remove the app before they are sent.'
+          )}
         </p>
       ) : null}
+      {byReason(failed).map(([reason, names]) => (
+        <p key={reason} className="mt-1 break-words text-caption text-danger">
+          {t('{value} failed: {name}. {reason}', {
+            value: countLabel(names.length),
+            name: listOf(names),
+            reason: fromServer(reason),
+          })}
+        </p>
+      ))}
       <div className="mt-2 flex justify-end gap-2">
         <button
           type="button"
@@ -128,9 +186,9 @@ export default function CardStatus() {
             type="button"
             className="btn btn--secondary btn--compact"
             disabled={retry.isPending}
-            onClick={() => retry.mutate()}
+            onClick={() => retry.mutate(data)}
           >
-            {t('Try again')}
+            {canAllow ? t('Use mobile data') : t('Try again')}
           </button>
         ) : null}
       </div>

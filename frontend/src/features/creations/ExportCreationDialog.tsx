@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import { exportCreation, type CreationFormat, type CreationSize } from '../../shared/api/creations'
-import { fetchExportedFile } from '../../shared/api/exports'
+import { fetchExportedFiles, type ExportedFile } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { canShare, prefersSharing } from '../../shared/share'
 import { t } from '../../shared/i18n'
@@ -93,7 +93,7 @@ export default function ExportCreationDialog({
         return
       }
       // Phones can do little with an archive, so they get each image on its own.
-      const made: File[] = []
+      const made: ExportedFile[] = []
       const parts =
         ONE_FILE.includes(format) || pages === 1 ? [undefined] : [...Array(pages).keys()]
       for (const index of parts) {
@@ -104,27 +104,24 @@ export default function ExportCreationDialog({
         )
         const page = index === undefined ? undefined : index + 1
         made.push(
-          await fetchExportedFile(
-            await exportCreation(
-              id,
-              { format, page, ...paper },
-              {
-                signal,
-                onProgress:
-                  format === 'MP4'
-                    ? ({ percent = 0 }) =>
-                        setProgress(
-                          t('Making the film, {percent}', { percent: formatPercent(percent / 100) })
-                        )
-                    : undefined,
-              }
-            ),
-            signal
+          await exportCreation(
+            id,
+            { format, page, ...paper },
+            {
+              signal,
+              onProgress:
+                format === 'MP4'
+                  ? ({ percent = 0 }) =>
+                      setProgress(
+                        t('Making the film, {percent}', { percent: formatPercent(percent / 100) })
+                      )
+                  : undefined,
+            }
           )
         )
       }
       // The share sheet only opens right after a tap, which was too long ago.
-      setFiles(made)
+      setFiles(await fetchExportedFiles(made, signal))
     } catch (reason) {
       if (signal.aborted) return
       setError(reason instanceof Error ? reason.message : t('Please try again.'))

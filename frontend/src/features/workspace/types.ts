@@ -22,7 +22,13 @@ export type Photo = {
   status: AssetStatus
   thumbSrc?: string | null
   gridSrcSet?: string | null
+  /** 1024 px. */
+  gridSrc?: string | null
   previewSrc?: string | null
+  /** `previewSrc` is a smaller picture, as the large one is not on this phone. */
+  reduced?: boolean
+  /** A tiny blurred picture (ThumbHash) for a phone that may not load one. */
+  placeholder?: string | null
   placeholderRatio: PlaceholderRatio
   /** Width / height of the original, if known. */
   aspectRatio?: number | null

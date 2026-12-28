@@ -12,10 +12,14 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
+import android.system.ErrnoException
+import android.system.Os
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import io.github.jome92.arciva.card.MediaKinds
 import io.github.jome92.arciva.library.Spot
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 
 /** A photo or film in the gallery of the phone. */
@@ -41,6 +45,24 @@ class PhonePhoto(
     override val origin = BackupQueue.originOf(folder)
     override val key = uri.toString()
     override val version = "$size-$modified"
+
+    /**
+     * Another one after each change of the file itself, also if an app sets back its date: Android
+     * writes down the time of the change on its own. Null if it cannot be opened.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun state(): String? = try {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use {
+            val file = Os.fstat(it.fileDescriptor)
+            "${file.st_ino} ${file.st_size} ${file.st_mtim} ${file.st_ctim}"
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    } catch (_: ErrnoException) {
+        null
+    }
 
     override fun open(): InputStream {
         // Android removes the place from what apps read, unless they ask for the original.
@@ -140,12 +162,12 @@ class PhoneMedia(context: Context) {
                 }
                 val turned = row.getInt(12) % 180 != 0
                 val album = row.getString(7) ?: "Phone"
-                val folder = if (withPath) row.getString(14)?.trim('/')?.ifEmpty { null } else album
+                val folder = if (withPath) row.getString(14)?.trim('/')?.ifEmpty { null }?.let(BackupQueue::folderOf) else album
                 photos += PhonePhoto(
                     context,
                     ContentUris.withAppendedId(collection, row.getLong(0)),
                     name = row.getString(2) ?: "photo",
-                    type = row.getString(3) ?: if (film) "video/mp4" else "image/jpeg",
+                    type = typeOf(row.getString(3), row.getString(2)) ?: if (film) "video/mp4" else "image/jpeg",
                     folder = folder,
                     size = row.getLong(4),
                     modified = row.getLong(5),
@@ -170,7 +192,7 @@ class PhoneMedia(context: Context) {
     private fun files(columns: Array<String>, only: String, order: String?, oneOfEach: List<String> = emptyList()): Cursor? {
         // Android does not know every RAW format as an image.
         val where = "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
-            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS}/%'" else "") +
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) COPIES else "") +
             ") AND ${MediaColumns.SIZE} > 0$only"
         val types = arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}")
         val all = MediaStore.Files.getContentUri("external")
@@ -206,6 +228,9 @@ class PhoneMedia(context: Context) {
     }
 
     companion object {
+        /** After the app has deleted photos. Android counts new and changed ones only. */
+        fun forget() = all.forget()
+
         /** With 50,000 photos, reading them takes 10 seconds, and the interface asks every few seconds. */
         private val all = Remembered<List<PhonePhoto>>()
 
@@ -217,6 +242,13 @@ class PhoneMedia(context: Context) {
         private const val BUCKET_NAME = "bucket_display_name"
 
         private const val IDS_AT_ONCE = 500
+
+        private const val COPIES = " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS}/%'" +
+            " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS_BESIDES}/%'"
+
+        /** Of a RAW file that it does not know, Android only says that it is a file. */
+        private fun typeOf(said: String?, name: String?) =
+            said?.takeIf { it.startsWith("image/") || it.startsWith("video/") } ?: name?.let(MediaKinds::typeOf) ?: said
 
         /** Without it, Android leaves the place out of a photo, and its checksum is another one. */
         fun mayReadPlaces(context: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||

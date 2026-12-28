@@ -592,11 +592,22 @@ describe('whose library it is', () => {
 
   it('keeps its IDs if it began without a server', async () => {
     phone.photo({ id: ONE, scope: '' })
+    phone.db.exec(
+      `INSERT INTO projects (id, scope, title, createdAt) VALUES ('${P}', '', 'Phone', 1)`
+    )
     const { ask, otherLibraries, takeOverLibrary } = await start()
     expect(await otherLibraries()).toMatchObject([{ scope: '', server: '', photos: 1 }])
     await takeOverLibrary('')
     expect((await ask(`/v1/assets/${ONE}`)).body).toMatchObject({ id: ONE, on_phone: true })
     expect(await otherLibraries()).toEqual([])
+  })
+
+  it('is not offered if it has nothing but photos, which nobody has to have put there', async () => {
+    phone.photo({ id: ONE, scope: '' })
+    const { otherLibraries, takeOverLibrary } = await start()
+    expect(await otherLibraries()).toEqual([])
+    await expect(takeOverLibrary('')).rejects.toThrow()
+    expect(phone.rows("SELECT id FROM photos WHERE scope = ''")).toHaveLength(1)
   })
 })
 

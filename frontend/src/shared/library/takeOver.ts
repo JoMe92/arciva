@@ -65,7 +65,9 @@ export async function otherLibraries(lib: Library, email?: string): Promise<Othe
   const copied = await copiedAt(lib)
   const offered: OtherLibrary[] = []
   for (const other of others) {
-    const at = copied.get(other.scope)
+    // Without a server, photos alone are nothing that somebody has made. An earlier version could
+    // write them there by mistake, just after the user had left a server.
+    const at = copied.get(other.scope) ?? (other.scope === '' ? 0 : undefined)
     if (at === undefined || (await hasNews(lib, other.scope, at))) offered.push(other)
   }
   return offered

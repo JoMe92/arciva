@@ -20,6 +20,12 @@ interface Cookies {
 /** Null if it is missing or empty. */
 internal fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
 
+/**
+ * A whole number of the interface, for example bytes. `getLong` of Capacitor only takes large ones,
+ * and says that a smaller one is missing.
+ */
+internal fun JSONObject.number(name: String): Long? = (opt(name) as? Number)?.toLong()
+
 /** The server answered, but not with what was asked for. */
 class ApiError(val status: Int, message: String) : IOException(message)
 
@@ -235,10 +241,14 @@ class ArcivaApi(
 /** A file of the device cannot be read. The connection is fine, so other files can go on. */
 class UnreadableFile(cause: Exception) : Exception(cause.message, cause)
 
+/**
+ * Only for opening a file or reading a part of it. If a card or a file has disappeared, Android
+ * answers with many kinds of exceptions, and an own mistake must not look like a damaged file.
+ */
 inline fun <T> readFile(read: () -> T): T = try {
     read()
 } catch (error: IOException) {
     throw UnreadableFile(error)
-} catch (error: SecurityException) {
+} catch (error: RuntimeException) {
     throw UnreadableFile(error)
 }

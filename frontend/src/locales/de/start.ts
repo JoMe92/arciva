@@ -99,6 +99,23 @@ const texts: Texts = {
   'Older than a year': 'Älter als ein Jahr',
   'Older than 3 months': 'Älter als 3 Monate',
   'Older than 30 days': 'Älter als 30 Tage',
+  'None of them': 'Keine davon',
+  'Also what I deleted in Arciva': 'Auch was ich in Arciva gelöscht habe',
+  'Of every age. Photos in the trash stay until you empty it, or Arciva does so after some time.':
+    'Egal wie alt. Fotos im Papierkorb bleiben, bis du ihn leerst oder Arciva es nach einiger Zeit tut.',
+  'Android does not ask about {value} of them, because it does not know this file as a photo, such as a RAW file. Afterwards, there is no copy any more.':
+    'Nach {value} davon fragt Android nicht, weil es diese Datei nicht als Foto kennt, etwa eine RAW-Datei. Danach gibt es keine Kopie mehr.',
+  'Android does not ask about {value} of them, because it does not know these files as photos, such as RAW files. Afterwards, there is no copy any more.':
+    'Nach {value} davon fragt Android nicht, weil es diese Dateien nicht als Fotos kennt, etwa RAW-Dateien. Danach gibt es keine Kopie mehr.',
+  'Asking your server about each photo…': 'Dein Server wird nach jedem Foto gefragt…',
+  '{value} of them is deleted in Arciva, and is gone for good afterwards.':
+    '{value} davon ist in Arciva gelöscht und danach endgültig weg.',
+  '{value} of them are deleted in Arciva, and are gone for good afterwards.':
+    '{value} davon sind in Arciva gelöscht und danach endgültig weg.',
+  '{value} stays, because it is still in the trash of Arciva.':
+    '{value} bleibt, weil es noch im Papierkorb von Arciva ist.',
+  '{value} stay, because they are still in the trash of Arciva.':
+    '{value} bleiben, weil sie noch im Papierkorb von Arciva sind.',
   '1 photo or video': '1 Foto oder Video',
   '{count} photos and videos': '{count} Fotos und Videos',
   'Deleting…': 'Wird gelöscht…',
@@ -112,14 +129,14 @@ const texts: Texts = {
   'There is nothing to delete.': 'Es gibt nichts zu löschen.',
   '{value} deleted from this phone.': '{value} von diesem Handy gelöscht.',
   'Nothing was deleted.': 'Es wurde nichts gelöscht.',
-  '{value} stays, because the server does not have it any more, or iOS does not allow it.':
-    '{value} bleibt, weil der Server es nicht mehr hat oder iOS es nicht erlaubt.',
-  '{value} stay, because the server does not have them any more, or iOS does not allow it.':
-    '{value} bleiben, weil der Server sie nicht mehr hat oder iOS es nicht erlaubt.',
-  '{value} stays, because the server does not have it any more, or Android does not allow it.':
-    '{value} bleibt, weil der Server es nicht mehr hat oder Android es nicht erlaubt.',
-  '{value} stay, because the server does not have them any more, or Android does not allow it.':
-    '{value} bleiben, weil der Server sie nicht mehr hat oder Android es nicht erlaubt.',
+  '{value} stays, because the server does not have exactly this file, or iOS does not allow it.':
+    '{value} bleibt, weil der Server genau diese Datei nicht hat oder iOS es nicht erlaubt.',
+  '{value} stay, because the server does not have exactly these files, or iOS does not allow it.':
+    '{value} bleiben, weil der Server genau diese Dateien nicht hat oder iOS es nicht erlaubt.',
+  '{value} stays, because the server does not have exactly this file, or Android does not allow it.':
+    '{value} bleibt, weil der Server genau diese Datei nicht hat oder Android es nicht erlaubt.',
+  '{value} stay, because the server does not have exactly these files, or Android does not allow it.':
+    '{value} bleiben, weil der Server genau diese Dateien nicht hat oder Android es nicht erlaubt.',
   // components/AnalogSettings.tsx
   'Show the tools for film': 'Werkzeuge für Film zeigen',
   'Develops scans of negatives and slides, and adds film and camera. Counts on all your devices. Developed photos stay as they are.':
@@ -173,6 +190,10 @@ const texts: Texts = {
     'Keine Verbindung. Deine Änderungen werden später gesendet.',
   'No connection. You see what is on this phone.':
     'Keine Verbindung. Du siehst, was auf diesem Handy ist.',
+  'Mobile data is off for Arciva. Your changes wait for Wi-Fi.':
+    'Mobile Daten sind für Arciva aus. Deine Änderungen warten auf WLAN.',
+  'Mobile data is off for Arciva. You see what is on this phone.':
+    'Mobile Daten sind für Arciva aus. Du siehst, was auf diesem Handy ist.',
   'Opens only with the server': 'Öffnet sich nur mit dem Server',
   // components/PlaceSign.tsx
   'opens only with the server': 'öffnet sich nur mit dem Server',

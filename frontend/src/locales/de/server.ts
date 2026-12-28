@@ -5,6 +5,14 @@ import type { Texts } from '../../shared/i18n'
  * Only what people can cause or see is here, not the answers to wrong programs.
  */
 const texts: Texts = {
+  // The app for phones itself, see ServerRequests.kt
+  'Arciva may not use mobile data.': 'Arciva darf keine mobilen Daten verwenden.',
+  'This would use mobile data, and nobody has allowed it.':
+    'Das würde mobile Daten verwenden, und niemand hat es erlaubt.',
+  // The app for phones as well, about a memory card, see CardWorker.kt and Sender.kt
+  'The file cannot be read.': 'Die Datei lässt sich nicht lesen.',
+  'This phone does not accept this kind of file. Import the card without copying it to the phone first.':
+    'Dieses Handy nimmt diese Art von Datei nicht an. Importiere die Karte, ohne sie vorher aufs Handy zu kopieren.',
   // Log in and accounts
   'Unknown device': 'Unbekanntes Gerät',
   'The owner of this server can add you.': 'Der Inhaber dieses Servers kann dich hinzufügen.',

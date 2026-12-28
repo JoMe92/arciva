@@ -1,3 +1,5 @@
+import { mayCost, withPermission } from '../mobileData'
+import { sizeOfFile } from './files'
 import { requireBase } from './base'
 import { errorFrom } from './request'
 import { send } from './send'
@@ -120,14 +122,28 @@ const PAUSE_MS = 200
 
 const printBody = ({ perPage, ...layout }: PrintLayout) => ({ ...layout, per_page: perPage })
 
-export async function fetchExportedFile(
-  { url, filename }: ExportedFile,
+export const fetchExportedFile = async (file: ExportedFile, signal?: AbortSignal): Promise<File> =>
+  (await fetchExportedFiles([file], signal))[0]
+
+/** Fetches all files of one export. If they cost mobile data, there is one question for all. */
+export async function fetchExportedFiles(
+  files: readonly ExportedFile[],
   signal?: AbortSignal
-): Promise<File> {
-  const res = await send(url, { credentials: 'include', signal })
-  if (!res.ok) throw await errorFrom(res)
-  const blob = await res.blob()
-  return new File([blob], filename, { type: blob.type })
+): Promise<File[]> {
+  const urls = files.map(({ url }) => url)
+  const sizes = mayCost() ? await Promise.all(urls.map(sizeOfFile)) : []
+  const bytes = sizes.reduce((sum, size) => (sum === null || size === null ? null : sum + size), 0)
+  const fetchAll = async () => {
+    const fetched: File[] = []
+    for (const { url, filename } of files) {
+      const res = await send(url, { credentials: 'include', signal })
+      if (!res.ok) throw await errorFrom(res)
+      const blob = await res.blob()
+      fetched.push(new File([blob], filename, { type: blob.type }))
+    }
+    return fetched
+  }
+  return withPermission(bytes, urls, fetchAll, signal)
 }
 
 export async function exportSelectedPhotos(
@@ -207,6 +223,8 @@ export async function exportAsImages(
 ): Promise<File[]> {
   const { photoIds } = payload
   const images: File[] = []
+  /** Files that cost mobile data. With all of them, the question knows the whole size. */
+  const waiting = new Map<number, ExportedFile>()
   const skipped: string[] = []
   let unreadable: UnreadableError | null = null
   const stop = new AbortController()
@@ -224,7 +242,8 @@ export async function exportAsImages(
           { ...payload, photoIds: [photoIds[index]], firstNumber: index + 1 },
           { signal: stop.signal }
         )
-        images[index] = await fetchExportedFile(exported, stop.signal)
+        if (mayCost()) waiting.set(index, exported)
+        else images[index] = await fetchExportedFile(exported, stop.signal)
       } catch (error) {
         if (!(error instanceof UnreadableError)) throw error
         unreadable = error
@@ -238,6 +257,10 @@ export async function exportAsImages(
   try {
     // The server renders one photo of each export; two at once use its processor best.
     await Promise.all([work(), work()])
+    if (waiting.size) {
+      const fetched = await fetchExportedFiles([...waiting.values()], stop.signal)
+      ;[...waiting.keys()].forEach((index, at) => (images[index] = fetched[at]))
+    }
   } finally {
     // After a failure, the other photo is of no use.
     abort()

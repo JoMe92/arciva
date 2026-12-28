@@ -154,18 +154,29 @@ export async function putUpload(
   token: string,
   onProgress?: (sent: number) => void,
   offset = 0,
-  finish = false
+  finish = false,
+  signal?: AbortSignal
 ): Promise<PutUploadResponse> {
   const place = placeOf(file)
   if (place) return takeFromWindow(assetId, file.size, place, token, onProgress, offset, finish)
-  if (!sendsInParts()) return putPart(assetId, file, token, onProgress, offset, finish)
+  if (!sendsInParts())
+    return putPart(assetId, file, token, onProgress, offset, finish, offset > 0, signal)
   let start = offset
   for (; start + PART_BYTES < file.size; start += PART_BYTES) {
     // Never without an offset: that would announce the whole file.
-    await putPart(assetId, file.slice(0, start + PART_BYTES), token, onProgress, start, false, true)
+    await putPart(
+      assetId,
+      file.slice(0, start + PART_BYTES),
+      token,
+      onProgress,
+      start,
+      false,
+      true,
+      signal
+    )
     onProgress?.(start + PART_BYTES)
   }
-  return putPart(assetId, file, token, onProgress, start, finish, true)
+  return putPart(assetId, file, token, onProgress, start, finish, true, signal)
 }
 
 /** Small enough to see how far a video is, and that a pause does not take long. */
@@ -206,8 +217,10 @@ function putPart(
   onProgress: ((sent: number) => void) | undefined,
   offset: number,
   finish: boolean,
-  isPart = offset > 0
+  isPart: boolean,
+  signal?: AbortSignal
 ): Promise<PutUploadResponse> {
+  if (signal?.aborted) return Promise.reject(new DOMException(t('Cancelled'), 'AbortError'))
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', requireBase(`/v1/uploads/${assetId}`))
@@ -221,6 +234,10 @@ function putPart(
     xhr.onerror = () => {
       reject(new Error(t('Network error while uploading file')))
     }
+    const stop = () => xhr.abort()
+    signal?.addEventListener('abort', stop)
+    xhr.onloadend = () => signal?.removeEventListener('abort', stop)
+    xhr.onabort = () => reject(new DOMException(t('Cancelled'), 'AbortError'))
 
     xhr.onload = async () => {
       const status = xhr.status

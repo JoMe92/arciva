@@ -144,5 +144,14 @@ class BackupQueueTest {
         assertEquals("permission", why(Network.FREE, "not-permitted", permitted = false))
         assertEquals("not-connected", why(Network.FREE, connected = false, permitted = false))
         assertNull(why(Network.NONE, waiting = 0))
+
+        fun month(left: Long?, smallest: Long, network: Network = Network.METERED, isForbidden: Boolean = false) =
+            Conditions(true, true, null, network, left, isForbidden).waitsFor(mobileData = true, waiting = 1, smallest)
+        assertNull(month(null, 5))
+        assertNull(month(9, 5))
+        assertEquals("month", month(5, 9))
+        assertEquals("month", month(0, 0))
+        assertNull(month(0, 5, Network.FREE))
+        assertEquals("wifi", month(0, 5, isForbidden = true))
     }
 }

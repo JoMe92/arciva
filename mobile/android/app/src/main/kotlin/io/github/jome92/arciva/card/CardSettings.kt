@@ -20,6 +20,10 @@ data class CardImport(
     /** Where on the phone. */
     val folder: String,
     val photos: Int,
+    /** The user has said yes to mobile data for this import. */
+    val mobileData: Boolean = false,
+    /** Knowing that it is more than what is left of the month. */
+    val pastLimit: Boolean = false,
 ) {
     companion object {
         /** A folder of its own for each import, so that the backup knows its project. */
@@ -46,18 +50,22 @@ class CardSettings(context: Context) {
                 getBoolean("copy"),
                 getString("folder"),
                 getInt("photos"),
+                optBoolean("mobileData"),
+                optBoolean("pastLimit"),
             )
         }
         set(value) = stored.edit(commit = true) {
             clear()
             if (value != null) {
-                val json = JSONObject()
-                    .put("tree", value.tree).put("name", value.name).put("account", value.account)
-                    .put("project", value.project).put("title", value.title).put("copy", value.copy)
-                    .put("folder", value.folder).put("photos", value.photos)
-                putString("import", json.toString())
+                putString("import", json(value))
             }
         }
+
+    private fun json(value: CardImport) = JSONObject()
+        .put("tree", value.tree).put("name", value.name).put("account", value.account)
+        .put("project", value.project).put("title", value.title).put("copy", value.copy)
+        .put("folder", value.folder).put("photos", value.photos)
+        .put("mobileData", value.mobileData).put("pastLimit", value.pastLimit).toString()
 
     var finished: Boolean
         get() = stored.getBoolean("finished", false)
@@ -70,6 +78,23 @@ class CardSettings(context: Context) {
     var done: Int
         get() = stored.getInt("done", 0)
         set(value) = stored.edit { putInt("done", value) }
+
+    /** How many copies only this app sees, and not after it was installed again. */
+    var besides: Int
+        get() = stored.getInt("besides", 0)
+        set(value) = stored.edit { putInt("besides", value) }
+
+    /** What was still to be sent at the last look, for the question about mobile data. */
+    var bytesLeft: Long
+        get() = stored.getLong("bytesLeft", 0)
+        set(value) = stored.edit { putLong("bytesLeft", value) }
+
+    /** What the user has answered to the question about mobile data. */
+    fun allow(mobileData: Boolean, pastLimit: Boolean) {
+        current?.let { card ->
+            stored.edit(commit = true) { putString("import", json(card.copy(mobileData = mobileData, pastLimit = pastLimit))) }
+        }
+    }
 
     val failures: JSONArray get() = JSONArray(stored.getString("failures", "[]"))
 

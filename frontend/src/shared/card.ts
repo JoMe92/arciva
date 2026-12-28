@@ -1,3 +1,4 @@
+import { askBefore } from './mobileData'
 import { callNative } from './native'
 
 /** A folder of a memory card or drive that the user has chosen. */
@@ -19,6 +20,12 @@ export type CardProblem =
   | 'no-space'
   | 'other-server'
   | 'no-connection'
+  /** An error of the app. */
+  | 'unexpected'
+  /** It would go on with mobile data that nobody has allowed. */
+  | 'wifi'
+  | 'month'
+  | 'choice'
   | (string & {})
 
 export type CardStatus = {
@@ -32,10 +39,14 @@ export type CardStatus = {
   finished?: boolean
   problem?: CardProblem | null
   failed?: { name: string; reason: string }[]
+  /** Copies that only Arciva sees, and not after it was installed again. Older apps have none. */
+  besides?: number
   /** The file at the moment, while the import runs. */
   sending?: string
   bytes?: number
   totalBytes?: number
+  /** What was still to be sent when it stopped. */
+  bytesLeft?: number
 }
 
 export type CardImport = Pick<Card, 'tree' | 'name' | 'photos'> & {
@@ -46,6 +57,15 @@ export type CardImport = Pick<Card, 'tree' | 'name' | 'photos'> & {
   /** The name of the folder on the phone. */
   folder?: string
   copy: boolean
+} & MobileDataAnswer
+
+/** Whether the import may use mobile data, and then also more than what is left of the month. */
+export type MobileDataAnswer = { mobileData?: boolean; pastLimit?: boolean }
+
+/** Null if the user does not want it now. */
+export async function askForCard(bytes: number): Promise<MobileDataAnswer | null> {
+  const answer = await askBefore(bytes)
+  return answer && { mobileData: answer.reason !== null, pastLimit: answer.reason === 'month' }
 }
 
 const call = <T = CardStatus>(method: string, options: object = {}) =>
@@ -59,5 +79,5 @@ export const chooseCard = async () => {
   return card?.tree ? card : null
 }
 export const startCardImport = (wanted: CardImport) => call('start', wanted)
-export const retryCardImport = () => call('tryAgain')
+export const retryCardImport = (answer: MobileDataAnswer = {}) => call('tryAgain', answer)
 export const closeCardImport = () => call('close')

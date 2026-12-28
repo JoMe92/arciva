@@ -24,6 +24,7 @@ import { profilePreviewUrl } from '../../../shared/api/profiles'
 import { finishedSize, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
+import BlurredPhoto from '../../../components/BlurredPhoto'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import { pictureFailed, useUnreadable } from '../../../shared/phonePictures'
 import PlaceSign, { placeText } from '../../../components/PlaceSign'
@@ -45,6 +46,7 @@ import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
 import type { DateName } from '../../../shared/dateScale'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
+import { useHoldsBack, usePicture, usePictureChance } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
@@ -327,19 +329,31 @@ function Thumb({
   const src = developed ?? file
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
+  const chance = usePictureChance(photo.thumbSrc)
+  const picture = usePicture(photo.thumbSrc)
+  const holdsBack = useHoldsBack()
   const unreadable = useUnreadable(photo.thumbSrc)
   if (isBroken(photo) || unreadable) return <BrokenPhoto />
+  if (picture !== 'load')
+    return (
+      <BlurredPhoto
+        placeholder={photo.placeholder}
+        signed={picture === 'missing'}
+        className="h-full w-full"
+      />
+    )
   // The scan would only flash until the photo is there.
   if (developed === undefined) return <PhotoArea ratio={image.ratio} />
-  if (!src || failed === src) return <PendingPhoto name={photo.name || t('Photo')} />
+  const attempt = `${src} ${chance}`
+  if (!src || failed === attempt) return <PendingPhoto name={photo.name || t('Photo')} />
   return (
     <GridPicture
       {...image}
       src={src}
-      srcSet={srcSet}
+      srcSet={holdsBack ? undefined : srcSet}
       onError={() => {
         loadedGridImages.delete(photo.id)
-        setFailed(src)
+        setFailed(attempt)
         void pictureFailed(src)
       }}
     />
@@ -1137,6 +1151,8 @@ export function DetailView({
   }
 
   const isRaw = cur?.type === 'RAW' && !cur.onPhone
+  // Zooming would load a part of the original.
+  const holdsBack = useHoldsBack()
   const sharpAdjustments = useMemo(() => {
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
@@ -1152,6 +1168,7 @@ export function DetailView({
       !cropModeActive &&
       !adjusting &&
       !cur?.onPhone &&
+      !holdsBack &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
   })

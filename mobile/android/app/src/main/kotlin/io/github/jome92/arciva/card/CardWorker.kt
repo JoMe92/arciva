@@ -4,7 +4,11 @@ import android.app.job.JobInfo
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -22,6 +26,10 @@ import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.Sender
 import io.github.jome92.arciva.backup.SourceFile
+import io.github.jome92.arciva.data.MobileData
+import io.github.jome92.arciva.data.NetworkGate
+import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.data.UploadCounter
 import java.io.IOException
 
 /** Imports a memory card or drive, as [CardSettings] says. */
@@ -36,15 +44,31 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     override fun doWork(): Result {
         val card = settings.current ?: return Result.success()
-        settings.clearFailures()
-        return keptRunning { import(card) }
+        return try {
+            settings.clearFailures()
+            keptRunning { import(card) }
+        } catch (error: Throwable) {
+            // Whoever has stopped it does not wait for an answer, and another import may have begun.
+            if (isStopped) throw error
+            // Otherwise the interface would say forever that the import goes on.
+            Log.e("ArcivaCard", "The import has stopped", error)
+            end("unexpected")
+        }
     }
 
     private fun import(card: CardImport): Result {
+        // Also counts what this sends while the app is closed.
+        val data = PhoneData.of(applicationContext)
+        val gate = NetworkGate({ data.whyNot(card.mobileData, card.pastLimit) }, SystemClock::elapsedRealtime)
         return try {
-            val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
-            val finished = if (card.copy) copy(card, files) else send(card, files)
-            if (finished) end(null) else Result.retry()
+            val files = filesOf(card)
+            if (card.copy) return if (copy(card, files)) end(null) else Result.retry()
+            when {
+                // Not even a question to the server.
+                !gate.isShut() && send(card, files, data, gate) -> end(null)
+                gate.reason != null -> waitForWifi(gate.reason)
+                else -> Result.retry()
+            }
         } catch (error: ApiError) {
             if (error.status == 401) return end("signed-out")
             settings.problem = error.message
@@ -60,10 +84,19 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             Result.retry()
         } catch (_: IOException) {
             settings.problem = "no-connection"
+            // A copy to the phone needs no network at all.
+            if (!card.copy && gate.isShutSoon(::pause)) return waitForWifi(gate.reason)
             Result.retry()
         } finally {
             progress = null
         }
+    }
+
+    private fun filesOf(card: CardImport) = try {
+        Card(applicationContext, Uri.parse(card.tree)).files(card.project)
+    } catch (_: IOException) {
+        // Not the connection to the server.
+        throw CardGone()
     }
 
     /** With a problem, the user has to do something and starts it again. */
@@ -73,42 +106,64 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         return Result.success()
     }
 
+    private fun pause(): Boolean {
+        SystemClock.sleep(1_000)
+        return !mustStop
+    }
+
+    /** What has arrived stays. The rest follows by itself, or as soon as the user allows it. */
+    private fun waitForWifi(reason: String?): Result {
+        settings.problem = reason
+        start(applicationContext, onlyFree = true)
+        return Result.success()
+    }
+
     private fun copy(card: CardImport, files: List<CardFile>): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw NoSpace()
         val log = BackupLog(BackupDatabase.of(applicationContext), "copies ${card.folder}")
-        val copies = PhoneCopies(applicationContext.contentResolver, ::mustStop)
+        val copies = PhoneCopies(applicationContext, ::mustStop)
         val count = Count(files)
         val backup = BackupSettings(applicationContext)
         // First, so that a photo is never copied without anybody knowing where it belongs.
         val isCard = Card.isRemovable(Uri.parse(card.tree))
         backup.addImport(card.account, card.folder, card.project, card.title, isCard)
-        val entries = log.entries()
+        val known = log.known()
+        settings.besides = files.count { copies.isBesides(it, card.folder) }
         for (file in files) {
             if (mustStop) return false
             val folder = listOfNotNull(card.folder, file.folder).joinToString("/")
-            val entry = entries[file.key]?.takeIf { it.version == file.version && it.state == Entry.DONE }
-            if (entry == null && !copies.has(file, folder)) {
+            val before = known[file.key]?.takeIf { it.version == file.version && it.done }
+            // The user may have deleted the copy since then. Then it is made again, also if the server
+            // has the photo: only the server could say so, and the card may be erased after this.
+            if (before?.assetId?.let(copies::isThere) != true) {
                 try {
-                    if (!copies.copy(file, folder, file.modified) { count.show(file, it) }) return false
+                    val place = copies.find(file, folder)
+                        ?: copies.copy(file, folder, file.modified) { count.show(file, it) }
+                        ?: return false
+                    log.keepCopy(file, place)
                 } catch (error: UnreadableFile) {
                     // One bad file, or somebody has pulled out the card.
                     if (!isThere(card)) throw CardGone()
-                    log.fail(file, "The file cannot be read.", tooLarge = false)
-                    settings.addFailure(file.name, "The file cannot be read.")
+                    log.fail(file, UNREADABLE, tooLarge = false)
+                    settings.addFailure(file.name, UNREADABLE)
+                    count.finish(file)
+                    continue
+                } catch (_: NotAccepted) {
+                    log.fail(file, NOT_ACCEPTED, tooLarge = false)
+                    settings.addFailure(file.name, NOT_ACCEPTED)
                     count.finish(file)
                     continue
                 } catch (_: IOException) {
                     throw NoSpace()
                 }
             }
-            log.keepDone(file)
             count.finish(file)
         }
         BackupSchedule.run(applicationContext, policy = ExistingWorkPolicy.APPEND_OR_REPLACE)
         return true
     }
 
-    private fun send(card: CardImport, files: List<CardFile>): Boolean {
+    private fun send(card: CardImport, files: List<CardFile>, data: MobileData, gate: NetworkGate): Boolean {
         val origin = Server.saved(applicationContext) ?: throw IOException()
         val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(applicationContext, origin) }
         if (api.account() != card.account) throw OtherAccount()
@@ -120,13 +175,18 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             entries[it.key]?.run { version == it.version && state == Entry.DONE } ?: false
         }
         done.forEach(count::finish)
-        val sender = Sender(api, log, ::mustStop, onFinished = { file, reason ->
+        settings.problem = null
+        val counter = UploadCounter(data::addUpload)
+        val sender = Sender(api, log, { mustStop || gate.isShut() }, onFinished = { file, reason ->
             if (reason != null) {
                 if (!isThere(card)) throw CardGone()
                 settings.addFailure(file.name, reason)
             }
             count.finish(file)
-        }) { file, sent -> count.show(file, sent) }
+        }) { file, sent ->
+            counter.note(file.key, sent)
+            count.show(file, sent)
+        }
         return sender.send(waiting.asSequence())
     }
 
@@ -151,6 +211,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             done++
             bytes += file.size
             settings.done = done
+            settings.bytesLeft = totalBytes - bytes
             progress = Progress(file.name, done, total, bytes, totalBytes)
         }
     }
@@ -161,17 +222,25 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     companion object {
         const val RUN = "card"
+        private const val UNREADABLE = "The file cannot be read."
+        private const val NOT_ACCEPTED =
+            "This phone does not accept this kind of file. Import the card without copying it to the phone first."
 
         @Volatile
         var progress: Progress? = null
             private set
 
-        /** A run that has already begun starts again, and goes on with what is left. */
-        fun start(context: Context) {
+        /**
+         * A run that has already begun starts again, and goes on with what is left. With `onlyFree`,
+         * as soon as there is a network that costs nothing.
+         */
+        fun start(context: Context, onlyFree: Boolean = false) {
+            val network = if (onlyFree) NetworkType.UNMETERED else NetworkType.NOT_REQUIRED
             WorkManager.getInstance(context).enqueueUniqueWork(
                 RUN,
                 ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<CardWorker>().build(),
+                OneTimeWorkRequestBuilder<CardWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build()).build(),
             )
         }
     }

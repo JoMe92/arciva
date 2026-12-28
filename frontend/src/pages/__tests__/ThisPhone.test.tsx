@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import ThisPhone from '../ThisPhone'
 import { askAboutPhoneAi } from '../../features/phone/aiQuestion'
-import type { BackupRule, BackupStatus } from '../../shared/backup'
+import { BACKUP_KEY, type BackupRule, type BackupStatus } from '../../shared/backup'
 import { ThemeProvider } from '../../shared/theme'
 
 vi.mock('../../features/auth/AuthContext', () => ({
@@ -77,12 +77,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const show = () =>
+const show = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
   render(
     <ThemeProvider>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <MemoryRouter>
           <ThisPhone />
         </MemoryRouter>
@@ -288,6 +286,31 @@ it('closes the dialog of a rule without waiting for the count of its photos', as
     'Camera, Screenshots'
   )
   expect(screen.getByRole('region', { name: 'Everyday' })).toHaveTextContent('No album')
+})
+
+it('ends the dialog of the first rule, also if the list has the rule before the answer', async () => {
+  vi.mocked(askAboutPhoneAi).mockClear()
+  status.rules = []
+  const client = new QueryClient()
+  show(client)
+  fireEvent.click(await screen.findByRole('button', { name: 'Set up the backup' }))
+  const answer = (app.Capacitor as { nativePromise: (...args: unknown[]) => unknown }).nativePromise
+  let finish = () => {}
+  Object.assign(app.Capacitor as object, {
+    nativePromise: async (plugin: string, method: string, options: object) => {
+      if (method === 'saveRule') await new Promise<void>((resolve) => (finish = resolve))
+      return answer(plugin, method, options)
+    },
+  })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Screenshots/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  // The page asks again and again, and the app has saved the rule already.
+  status = { ...status, rules: [rule()] }
+  await act(() => client.refetchQueries({ queryKey: BACKUP_KEY }))
+  expect(await screen.findByRole('region', { name: 'Everyday' })).toBeInTheDocument()
+  finish()
+  await waitFor(() => expect(askAboutPhoneAi).toHaveBeenCalledOnce())
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 
 const anotherAccount = () => {

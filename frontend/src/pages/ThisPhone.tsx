@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
 import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
+import MobileDataCard from '../features/phone/MobileDataCard'
 import OtherLogin from '../features/phone/OtherLogin'
 import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import StateSign from '../components/StateSign'
@@ -27,9 +28,20 @@ import LoadFailed from '../components/LoadFailed'
 
 const SHOWN = 20
 
-/** The rules of the backup, and how far each of them is. */
 function Rules({ status }: { status: BackupStatus }) {
   const [adding, setAdding] = useState(false)
+  // Beside the list and not in it: the list changes as soon as the first rule is there, which can
+  // be while the dialog still saves. A dialog that goes away then would never close.
+  return (
+    <>
+      <RuleList status={status} onAdd={() => setAdding(true)} />
+      {adding ? <RuleDialog status={status} onClose={() => setAdding(false)} /> : null}
+    </>
+  )
+}
+
+/** The rules of the backup, and how far each of them is. */
+function RuleList({ status, onAdd }: { status: BackupStatus; onAdd: () => void }) {
   const [freeing, setFreeing] = useState(false)
   const change = useBackupChange()
   const rules = status.rules ?? []
@@ -59,13 +71,12 @@ function Rules({ status }: { status: BackupStatus }) {
         <EmptyState
           icon={<PhoneIcon />}
           title={t('No backup yet')}
-          action={{ label: t('Set up the backup'), onSelect: () => setAdding(true) }}
+          action={{ label: t('Set up the backup'), onSelect: onAdd }}
         >
           {t(
             'Choose albums of this phone. New photos and videos then go to Arciva by themselves, also while the app is closed.'
           )}
         </EmptyState>
-        {adding ? <RuleDialog status={status} onClose={() => setAdding(false)} /> : null}
       </div>
     )
   return (
@@ -147,7 +158,7 @@ function Rules({ status }: { status: BackupStatus }) {
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn--secondary" onClick={() => setAdding(true)}>
+        <button type="button" className="btn btn--secondary" onClick={onAdd}>
           {t('Add rule')}
         </button>
         {status.done ? (
@@ -159,7 +170,6 @@ function Rules({ status }: { status: BackupStatus }) {
       <p className="field-hint">
         {t('Photos you delete in Arciva stay on the phone and are not sent again.')}
       </p>
-      {adding ? <RuleDialog status={status} onClose={() => setAdding(false)} /> : null}
       {freeing ? <FreeSpaceDialog onClose={() => setFreeing(false)} /> : null}
     </>
   )
@@ -185,6 +195,7 @@ export default function ThisPhone() {
           ) : data ? (
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
+              <MobileDataCard />
               <PhoneLeftovers />
               <SortOutLink />
               {libraryOpen ? <OtherLogin /> : null}

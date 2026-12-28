@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { hasPlugin } from './native'
-import { isConnected, keptOf, subscribeConnection } from './offline'
+import { isConnected, keptOf, pathOf, subscribeConnection } from './offline'
 
 /** Without a connection: whether something opens from this phone, or only with the server. */
 export type PhotoPlace = 'phone' | 'server'
@@ -39,9 +39,6 @@ subscribeConnection(() => {
 
 /** The app makes these from the photos of the phone. */
 const isOwn = (url: string) => url.includes('/_phone/')
-
-/** As the app keeps it, without the address of the server. */
-const pathOf = (url: string) => url.slice(Math.max(0, url.indexOf('/v1/')))
 
 async function askApp() {
   timer = undefined

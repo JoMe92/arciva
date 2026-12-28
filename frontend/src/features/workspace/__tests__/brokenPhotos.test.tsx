@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { DetailView, GridView } from '../components/Views'
 import type { Photo } from '../types'
+import { noteMobileData, resetMobileData, startMobileData } from '../../../shared/mobileData'
+import type { MobileDataStatus } from '../../../shared/offline'
 
 const photo = (id: string, values: Partial<Photo> = {}) =>
   ({
@@ -57,6 +59,39 @@ it('shows the placeholder for a picture that is gone, until there is another one
   expect(button.querySelector('img')).toBeNull()
   rerender(strip([photo('gone', { thumbSrc: '/gone.jpg?v=2' })]))
   expect(button.querySelector('img')).toHaveAttribute('src', '/gone.jpg?v=2')
+})
+
+it('tries a picture again that arrives later, or once there is Wi-Fi', () => {
+  const saving: MobileDataStatus = {
+    network: 'metered',
+    saver: false,
+    choice: 'lists',
+    limitBytes: 0,
+    state: 'saving',
+    reason: 'metered',
+    used: { total: 0, pictures: 0, uploads: 0 },
+    allowed: null,
+  }
+  const path = '/v1/later.jpg'
+  const picture = () => screen.getByRole('button', { name: 'View later.jpg' }).querySelector('img')
+  const app = window as Window & { Capacitor?: unknown }
+  app.Capacitor = { isNativePlatform: () => true, nativePromise: () => new Promise(() => {}) }
+  startMobileData()
+  render(strip([photo('later', { thumbSrc: path })]))
+  fireEvent.error(picture()!)
+  expect(picture()).toBeNull()
+  act(() => {
+    window.dispatchEvent(Object.assign(new Event('arciva:pictures'), { paths: [path] }))
+  })
+  expect(picture()).toHaveAttribute('src', path)
+
+  act(() => noteMobileData(saving))
+  if (picture()) fireEvent.error(picture()!)
+  expect(picture()).toBeNull()
+  act(() => noteMobileData({ ...saving, network: 'free', state: 'full', reason: null }))
+  expect(picture()).toHaveAttribute('src', path)
+  resetMobileData()
+  delete (window as Window & { Capacitor?: unknown }).Capacitor
 })
 
 it.each([false, true])('marks them in the grid (compact: %s)', (compact) => {

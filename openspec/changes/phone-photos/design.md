@@ -289,6 +289,8 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 
 If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects.
 
+A library without a server that has nothing but photos of the gallery is not offered: nobody has made anything in it. Up to version 0.54.0 the app could write such rows by mistake, as the page of a server lives on for a moment after the user has left it. The app now refuses what such a page still asks for.
+
 **The change of the address**, in this order: first everything is in the SQLite file and confirmed, then the address of the server is saved, then the page is loaded again. If the app ends in between, the next start finds the old state or the new one, never half of both.
 
 - **Settings of the interface** move along: every key in the storage of the page, except those that belong to an account and those that are caches. A new key has to be put in one of these groups, or a test fails.
@@ -356,7 +358,7 @@ A photo is in one of these places, and its tile says which:
 | On the server, picture on the phone | Picture | Look, rate, edit with the preview |
 | On the server, nothing on the phone | **Blurred colours and a cloud** | Rate, flag, move to a project or the trash |
 
-**The blurred tile.** Each photo gets a tiny picture that is part of the list (`assets.placeholder`). It is a ThumbHash: about 25 bytes, under the MIT licence, with Rust and JavaScript code of its author. It keeps the shape and colours of the photo, so the timeline keeps its form, and nobody takes a grey field for a missing photo. The placeholder is only in the pages of `/assets`, not in the compact list of all photos. A tap offers "Load this photo", with its size.
+**The blurred tile.** Each photo gets a tiny picture that is part of the list (`assets.placeholder`). It is a ThumbHash: about 25 bytes, under the MIT licence. The server makes it in Python with the smallest preview, and the interface shows it with the JavaScript code of its author. It keeps the shape and colours of the photo, so the timeline keeps its form, and nobody takes a grey field for a missing photo. The placeholder is only in the pages of `/assets`, not in the compact list of all photos. A tap offers "Load this photo", with its size.
 
 **What is on the phone.** Only the app knows which pictures it has kept. It gets a call that answers, for a list of photos, which sizes are here, and an event when that changes. A photo "has a picture" if the smallest size is here, and its tile asks for exactly that one.
 
@@ -368,6 +370,8 @@ A photo is in one of these places, and its tile says which:
 - "Only on this phone" is a filter: the photos that have a picture on this phone. The interface applies it with the answer of the app, not the server.
 - The list of projects says "320 photos · 40 on this phone".
 - For a while, mobile data can be allowed: "for 15 minutes" or "for this project". It still counts against the month.
+- **Large files need a permission in the app, too.** The interface asks, and the app refuses what nobody has allowed. So a place that forgets to ask fails closed, not open. A test lists all addresses with files.
+- **What began on Wi-Fi stays on Wi-Fi:** an upload by hand, the import of a card and a download wait when the network becomes metered, keep what they have, and go on later.
 - **Films:** in Saving, a film of the server is only played after a tap that names its size.
 
 ### Which size for what
@@ -549,9 +553,15 @@ Today "Free up space" keeps a photo on the phone if it is in the trash or delete
 New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva"**.
 
 - The server answers for each checksum `trashed` or `deleted`, which it can already do.
-- Photos in the trash are only offered once the trash was emptied, so that "Restore" never leaves a photo that exists nowhere.
+- The app reads each file once more right before, also those that the server still has. The checksum in the log is from the time of the backup, and some apps change a file without a new date. A changed file stays.
+- To read 1,000 files takes minutes. So right before Android asks, the app looks once more, without reading: at the time of the last change that Android itself keeps for each file, at the changes that wait, and at the server. What is not as it was stays.
+- **A gap remains:** the question of Android names files, not their contents. A file that another app changes while this question is on the screen goes with its change. No app can prevent that, as Android itself deletes the files after the answer.
+- Photos in the trash are only offered once the trash was emptied, by the user or by Arciva itself after its time, so that "Restore" never leaves a photo that exists nowhere.
 - Photos with changes of the phone are left out, as "Free up space" leaves every photo that has a waiting change.
-- The dialog says how many these are, and Android asks once more. It asks once for up to 2,000 photos.
+- The age that the user chooses counts only for photos that the server has. Those that were deleted go whatever their age: who has just sorted out has mostly young photos. With "None of them", only these go.
+- The dialog says how many these are, that they are nowhere any more afterwards, and Android asks once more. It asks once for up to 1,000 photos, as before.
+- **Android asks only about files that it knows as photos.** RAW files of a camera from a memory card are often none for it, and the app can delete those that it has copied itself. They wait for the answer about the others, and a no keeps them as well. If the last copy of such a file would go, the dialog of Arciva asks once more, with their number, and says that Android does not ask. The app keeps these files unless the interface says that the user has agreed to at least as many. After the answer, the app looks once more whether each of them is as before.
+- An app from before does not know this. The interface offers it only if the app says that it can.
 - Before Android 11 nothing is deleted from the phone, and the app says so.
 
 ## Data

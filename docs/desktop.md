@@ -45,6 +45,8 @@ Without the GitHub CLI, compare the checksum of the file with the one in `SHA256
 | macOS | `shasum -a 256 arciva-macos-arm64.zip` |
 | Linux | `sha256sum --check --ignore-missing SHA256SUMS` |
 
+The app for Android has a checksum file of its own, see [Install the app](user-guide/phone.md#install-the-app).
+
 ## Windows
 
 1. Run `arciva-windows-x64-setup.exe`. It needs no administrator.

@@ -51,16 +51,14 @@ data class Checksum(val sha256: String, val size: Long) {
         fun of(file: SourceFile, check: () -> Unit = {}): Checksum {
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
-            readFile {
-                file.open().use { stream ->
-                    val buffer = ByteArray(ArcivaApi.BUFFER)
-                    while (true) {
-                        check()
-                        val length = stream.read(buffer)
-                        if (length < 0) break
-                        digest.update(buffer, 0, length)
-                        size += length
-                    }
+            readFile { file.open() }.use { stream ->
+                val buffer = ByteArray(ArcivaApi.BUFFER)
+                while (true) {
+                    check()
+                    val length = readFile { stream.read(buffer) }
+                    if (length < 0) break
+                    digest.update(buffer, 0, length)
+                    size += length
                 }
             }
             return Checksum(digest.digest().joinToString("") { "%02x".format(it) }, size)
@@ -92,6 +90,8 @@ class Sender(
     private val wasLinked: (file: SourceFile) -> Boolean = { false },
     /** The server has the file, or the reason why it does not get it. */
     private val onFinished: (file: SourceFile, reason: String?) -> Unit = { _, _ -> },
+    /** Whether there is still room for this file. Otherwise it is left for another run. */
+    private val fits: (file: SourceFile) -> Boolean = { true },
     private val onProgress: (file: SourceFile, sent: Long) -> Unit = { _, _ -> },
 ) {
     private class Stopped : Exception()
@@ -127,9 +127,10 @@ class Sender(
                     checkStopped()
                     when {
                         // An import that somebody has asked for.
-                        file.asked -> attempt(file) { upload(file, checksum) }
+                        file.asked -> if (fits(file)) attempt(file) { upload(file, checksum) }
                         // The others are there, or the user has deleted them on purpose.
                         states[checksum.sha256]?.state != ArcivaApi.NEW -> finish(file, target(file))
+                        !fits(file) -> Unit
                         // The same photo in two albums.
                         file.rule != null && checksum.sha256 in sent -> attempt(file) { lookAgain(file, checksum) }
                         else -> attempt(file) {

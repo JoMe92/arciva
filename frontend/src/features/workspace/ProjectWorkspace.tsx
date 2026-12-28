@@ -171,6 +171,10 @@ import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import { arrangeStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
 import { useKeptProject } from './useKeptProject'
+import MissingPicture, { useBestPicture } from '../phone/MissingPicture'
+import SavingRow from '../phone/SavingRow'
+import { useAllowedProject } from '../phone/useAllowedProject'
+import { usePhotosHere } from '../phone/usePhotosHere'
 import { isConnected, subscribeConnection } from '../../shared/offline'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar, { type Notice } from '../../components/NoticeBar'
@@ -546,6 +550,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
   const gridSrcSet = buildGridSrcSet(item) ?? existing?.gridSrcSet ?? null
+  const gridSrc = withBase(item.grid_url) ?? existing?.gridSrc ?? null
   const previewSrc = assetPreviewUrl(item) ?? existing?.previewSrc ?? thumbSrc
   const aspect = detectAspect(item.width, item.height)
   const placeholderRatio = existing?.placeholderRatio ?? placeholderRatioForAspect(aspect)
@@ -583,7 +588,9 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     tag: colorLabel,
     thumbSrc,
     gridSrcSet,
+    gridSrc,
     previewSrc,
+    placeholder: item.placeholder ?? existing?.placeholder ?? null,
     placeholderRatio,
     aspectRatio:
       item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),
@@ -1550,6 +1557,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [searchParams, setSearchParams])
 
   const { reset: resetFinder } = finder
+  // Of the app for phones, not of the server.
+  const [onlyHere, setOnlyHere] = useState(false)
+  const photosHere = usePhotosHere(onlyHere)
+  useAllowedProject(id)
   const resetFilters = useCallback(() => {
     resetFinder()
     setMinStars(0)
@@ -1560,6 +1571,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setShowExports(true)
     setOnlyPicked(false)
     setHideRejected(true)
+    setOnlyHere(false)
     clearDateFilter()
   }, [clearDateFilter, resetFinder])
 
@@ -1596,7 +1608,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
       const colorOk = filterColor === 'Any' || p.tag === filterColor
-      return dateMatch && typeOk && ratingOk && pickOk && rejectOk && colorOk
+      const hereOk = !onlyHere || !photosHere || p.onPhone || photosHere.ids.has(p.id)
+      return dateMatch && typeOk && ratingOk && pickOk && rejectOk && colorOk && hereOk
     })
     if (!ranks) return shown
     const rank = (p: Photo) =>
@@ -1622,10 +1635,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     hideRejected,
     filterColor,
     stackPairsEnabled,
+    onlyHere,
+    photosHere,
   ])
   const visible = useMemo(
     () => arrangeStacks(filtered, stacks.byPhoto, stacks.open),
     [filtered, stacks.byPhoto, stacks.open]
+  )
+  const smallPictures = useMemo(
+    () => visible.flatMap(({ thumbSrc }) => (thumbSrc ? [thumbSrc] : [])),
+    [visible]
   )
   // The handle would end at the last photo that is loaded.
   const sortedByDate =
@@ -1861,7 +1880,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     resultCount: finder.meaning.unanswered ? null : visible.length,
     resultsSoFar: soFar,
   }
-  const currentFilters = activeFilters(filterControls)
+  const currentFilters = [
+    ...activeFilters(filterControls),
+    ...(onlyHere ? [{ label: t('Only on this phone'), onRemove: () => setOnlyHere(false) }] : []),
+  ]
   const filtersActive = currentFilters.length > 0
   // Closed stacks count as one photo, as in the grid.
   const unfilteredCount = useMemo(
@@ -2059,7 +2081,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const baseCurrentPhoto = visible[current] ?? null
   const currentAssetId = baseCurrentPhoto?.id ?? null
-  const detailItems: Photo[] = visible
+  // With mobile data, the open photo starts with the largest picture that is on this phone.
+  const wantedPicture = baseCurrentPhoto
+    ? developedPreview(baseCurrentPhoto, quickFixStateByPhoto[baseCurrentPhoto.id])
+    : null
+  const pictureSizes = {
+    thumb: baseCurrentPhoto?.thumbSrc,
+    grid: baseCurrentPhoto?.gridSrc,
+    preview: wantedPicture,
+    placeholder: baseCurrentPhoto?.placeholder,
+  }
+  const bestPicture = useBestPicture(pictureSizes)
+  const detailItems: Photo[] = useMemo(
+    () =>
+      bestPicture === wantedPicture
+        ? visible
+        : visible.map((photo, index) =>
+            index === current ? { ...photo, previewSrc: bestPicture, reduced: true } : photo
+          ),
+    [bestPicture, current, visible, wantedPicture]
+  )
   const currentPhoto = detailItems[current] ?? baseCurrentPhoto ?? null
 
   // Persisted adjustments of the open photo, or the slider state while dragging.
@@ -3671,6 +3712,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const localShown = editorShown && !cropping && !comparing
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
+      {photoOnly || cropping || !currentPhoto ? null : (
+        <MissingPicture
+          key={currentPhoto.id}
+          {...pictureSizes}
+          // Next to the button for the histogram, and above the histogram itself.
+          className={`absolute right-2 top-2 z-20 ${histogramInPanel ? 'left-2' : 'left-16'}`}
+        />
+      )}
       <DetailView
         items={detailItems}
         index={current}
@@ -3954,6 +4003,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     />
   )
 
+  const savingRow = (
+    <SavingRow
+      paths={smallPictures}
+      project={id}
+      onlyHere={onlyHere}
+      onOnlyHere={setOnlyHere}
+      className="mx-2 my-2"
+    />
+  )
   const photosWorkspaceContent =
     !hasAny && !photosComplete ? (
       photosMissing ? (
@@ -3986,20 +4044,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ) : finder.meaning.unanswered ? (
       <MeaningSearchState meaning={finder.meaning} />
     ) : visible.length === 0 ? (
-      <div className="flex h-full items-center justify-center overflow-auto p-6">
-        <NoResults
-          incomplete={!photosComplete}
-          onReset={resetFilters}
-          onSearchMeaning={
-            finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
-          }
-        />
+      <div className="flex h-full flex-col">
+        {savingRow}
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+          <NoResults
+            incomplete={!photosComplete}
+            onReset={resetFilters}
+            onSearchMeaning={
+              finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
+            }
+          />
+        </div>
       </div>
     ) : view === 'grid' ? (
-      <div className="relative h-full">
+      <div className="flex h-full flex-col">
+        {savingRow}
         <div
           key={finder.listKey}
-          className={`h-full overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
+          className={`min-h-0 flex-1 overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
         >
           <GridView
             items={visible}

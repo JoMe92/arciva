@@ -960,8 +960,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 if isinstance(stars_from, dict):
                     stars_from.pop("reason", None)
                 if isinstance(opinion, dict):
-                    stars = opinion["suggested_stars"]
-                    opinion = {"suggested_stars": stars, "reasons": NOT_TOLD}
+                    # Also the stars: they come from an AI that has seen the photo.
+                    opinion = NOT_TOLD
         wanted = ("Model", "LensModel", "FNumber", "ExposureTime", "ISO", "FocalLength")
         fields = {
             "name": found[0].get("original_filename"),

@@ -19,6 +19,8 @@ import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.data.MobileData
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryPlugin
 import io.github.jome92.arciva.lock.AppLock
 import io.github.jome92.arciva.lock.LockPlugin
@@ -49,8 +51,15 @@ class MainActivity : BridgeActivity() {
             .setAppendedUserAgentString("ArcivaApp")
             // The WebView does not always tell the page about the system bars, and the clock would
             // cover it. So the app sets them as `--safe-area-inset-top` and so on, see `index.css`.
+            // The plugin for cookies would add those of the page to each request of the whole app. The app
+            // does that itself, and only after it has checked the server.
             .setPluginsConfiguration(
-                JSONObject("""{"SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"}}"""),
+                JSONObject(
+                    """{
+                        "SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"},
+                        "CapacitorCookies": {"disabled": true}
+                    }""",
+                ),
             )
             .create()
         registerPlugins(PLUGINS)
@@ -58,12 +67,13 @@ class MainActivity : BridgeActivity() {
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return
         allowOnly(bridge, PLUGINS.mapNotNull { it.getAnnotation(CapacitorPlugin::class.java)?.name } + "SystemBars")
-        Offline.open(this, server) { connected ->
-            bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
-        }
+        // The plugin tells the page, together with what mobile data allows.
+        Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
-        bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
+        bridge.webView.setDownloadListener { url, _, disposition, type, length ->
+            download(url, disposition, type, length.takeIf { it > 0 })
+        }
         // While the app is open, Android lets a long backup run without a break.
         BackupSchedule.update(this)
         BackupSchedule.run(this)
@@ -106,13 +116,22 @@ class MainActivity : BridgeActivity() {
         if (page.canGoBack()) page.goBack() else moveTaskToBack(true)
     }
 
-    /** Files of the server, such as all originals at once. The system downloads them, also when the app is closed. */
-    private fun download(url: String, disposition: String?, type: String?) {
+    /**
+     * Files of the server, such as all originals at once. The system downloads them, also when the
+     * app is closed. All downloads come here, so here is the question about mobile data as well.
+     */
+    private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
         if (!URLUtil.isNetworkUrl(url)) return
+        val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes)
+        if (decision == MobileData.Download.ASK) {
+            val question = JSONObject().put("url", url).put("bytes", bytes ?: JSONObject.NULL)
+            return bridge.triggerWindowJSEvent("arciva:download", question.toString())
+        }
         val name = FilesPlugin.fileName(URLUtil.guessFileName(url, disposition, type))
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(decision == MobileData.Download.ANY_NETWORK)
         if (ServerAddress.origin(url) == Server.saved(this)) {
             CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
         }

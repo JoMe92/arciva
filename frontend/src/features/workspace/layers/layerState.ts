@@ -47,8 +47,8 @@ export function createMaskPart(type: Exclude<MaskType, 'image'>): MaskPart {
 }
 
 /** Painted or found in one photo, so that it fits no other. */
-export const isDrawn = (layer: Layer) =>
-  layer.mask.some((part) => part.type === 'brush' || part.type === 'image')
+export const isDrawnPart = ({ type }: MaskPart) => type === 'brush' || type === 'image'
+export const isDrawn = (layer: Layer) => layer.mask.some(isDrawnPart)
 
 /** Layers of another photo, or of a look, together with those that belong to this one. */
 export const combineLayers = (from: Layer[], own: Layer[]): Layer[] =>
@@ -91,22 +91,8 @@ export function placeLayer(layers: Layer[], id: string, to: number): Layer[] {
 /** A mask that covers nothing until something is painted. */
 export const emptyMask = (): MaskPart[] => [createMaskPart('brush')]
 
-/** Brush strokes that are still to come. */
-export const isBlank = (mask: MaskPart[]) =>
-  mask.length === 1 &&
-  mask[0].type === 'brush' &&
-  !mask[0].strokes.length &&
-  !mask[0].invert &&
-  (mask[0].op ?? 'add') === 'add'
-
-/** The mask with another part. The empty brush of a new layer makes room for it. */
-export function withNewPart(mask: MaskPart[], part: MaskPart): MaskPart[] {
-  const adds = (part.op ?? 'add') === 'add'
-  return adds && isBlank(mask) ? [part] : [...mask, part]
-}
-
-/** A brush on top that has painted nothing yet, and only waits. */
-const isUnused = (part: MaskPart | undefined) =>
+/** A brush that has painted nothing yet, and only waits. */
+export const isUnused = (part: MaskPart | undefined) =>
   part?.type === 'brush' && !part.strokes.length && !part.invert
 
 const takesAway = ({ op }: MaskPart) => op === 'subtract'

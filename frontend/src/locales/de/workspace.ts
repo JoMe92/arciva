@@ -144,6 +144,75 @@ const texts: Texts = {
   'Expand photo panel': 'Fotobereich ausklappen',
   Metadata: 'Metadaten',
   'Use adjustments of {name}': 'Bearbeitung aus {name} übernehmen',
+  // features/workspace/components/LayerTemplates.tsx
+  Templates: 'Vorlagen',
+  'From Arciva': 'Von Arciva',
+  'Your templates': 'Deine Vorlagen',
+  'Name of the template': 'Name der Vorlage',
+  'Move forward': 'Nach vorn',
+  'Move back': 'Nach hinten',
+  'No room for more layers': 'Kein Platz für weitere Ebenen',
+  'Delete the template': 'Vorlage löschen',
+  '“{name}” will be deleted for good. Layers that were made from it stay.':
+    '„{name}“ wird endgültig gelöscht. Ebenen, die daraus entstanden sind, bleiben.',
+  'Your templates could not be loaded.': 'Deine Vorlagen konnten nicht geladen werden.',
+  'You can save a layer as your own template in its menu ⋮.':
+    'Du kannst eine Ebene in ihrem Menü ⋮ als eigene Vorlage speichern.',
+  // features/workspace/components/SaveTemplate.tsx
+  'Save as a template': 'Als Vorlage speichern',
+  'Save as a template…': 'Als Vorlage speichern…',
+  'Save the template': 'Vorlage speichern',
+  'What to save': 'Was gespeichert wird',
+  'This layer': 'Diese Ebene',
+  'All {length} layers': 'Alle {length} Ebenen',
+  'Saved are the edits, the opacity, the kind of the mask and the brush.':
+    'Gespeichert werden Bearbeitung, Deckkraft, Art der Maske und Pinsel.',
+  'What you painted and the found objects belong to this photo and are not saved.':
+    'Was du gemalt hast und die gefundenen Objekte gehören zu diesem Foto und werden nicht gespeichert.',
+  'What you painted belongs to this photo and is not saved.':
+    'Was du gemalt hast, gehört zu diesem Foto und wird nicht gespeichert.',
+  'The found object belongs to this photo and is not saved.':
+    'Das gefundene Objekt gehört zu diesem Foto und wird nicht gespeichert.',
+  '“{name}” is under “New layer” now.': '„{name}“ ist jetzt unter „Neue Ebene“.',
+  // features/workspace/layers/templates.ts
+  // With places to break long words, as a tile on a phone is narrower than they are.
+  'Dodge & Burn': 'Abwedeln & Nach\u00ADbelichten',
+  'Lighten and darken with the brush': 'Mit dem Pinsel aufhellen und abdunkeln',
+  'Paint softly. Every stroke adds a little.': 'Male sanft. Jeder Strich verstärkt ein wenig.',
+  Lighten: 'Aufhellen',
+  Darken: 'Abdunkeln',
+  'Darken the sky': 'Himmel abdunkeln',
+  'With a gradient': 'Mit einem Verlauf',
+  'Drag from the top of the sky to where it ends.':
+    'Ziehe vom oberen Rand des Himmels bis dorthin, wo er endet.',
+  'Brighten a face': 'Gesicht aufhellen',
+  'With a circle': 'Mit einem Kreis',
+  'Drag from the middle of the face outwards.': 'Ziehe von der Mitte des Gesichts nach außen.',
+  'Softer skin': 'Haut weicher',
+  'With the brush': 'Mit dem Pinsel',
+  'Paint over the skin, and leave out eyes and lips.':
+    'Male über die Haut, aber nicht über Augen und Lippen.',
+  'Clearer eyes': 'Augen betonen',
+  'With a small brush': 'Mit einem kleinen Pinsel',
+  'Paint over the colored part of the eyes.': 'Male über den farbigen Teil der Augen.',
+  'Bring back highlights': 'Lichter zurück\u00ADholen',
+  'Only where it is bright': 'Nur wo es hell ist',
+  'Paint roughly over the bright places. The dark ones stay.':
+    'Male grob über die hellen Stellen. Die dunklen bleiben.',
+  'Mute the background': 'Hintergrund entsättigen',
+  'All but an object': 'Alles außer einem Objekt',
+  'Tap the object that keeps its colors.': 'Tippe auf das Objekt, das seine Farben behält.',
+  '{length} layers': '{length} Ebenen',
+  // features/workspace/layers/PhotoToolOverlay.tsx
+  'Drag over the photo. It is strongest where you begin.':
+    'Ziehe über das Foto. Wo du beginnst, ist die Wirkung am stärksten.',
+  'Drag from the middle of the place outwards.': 'Ziehe von der Mitte der Stelle nach außen.',
+  'Put the gradient on the photo': 'Verlauf auf das Foto legen',
+  'Put the circle on the photo': 'Kreis auf das Foto legen',
+  // features/workspace/components/MaskTools.tsx
+  'What the brush does with the light': 'Was der Pinsel mit dem Licht macht',
+  'Change between both (O)': 'Zwischen beiden wechseln (O)',
+  'Tones that change': 'Welche Töne sich ändern',
   // features/workspace/components/LayersTool.tsx
   'Back to the layers': 'Zurück zu den Ebenen',
   'All but the object': 'Alles außer dem Objekt',
@@ -187,7 +256,7 @@ const texts: Texts = {
   '{n} changes': '{n} Änderungen',
   'Whole photo': 'Ganzes Foto',
   'No more than {MAX_LAYERS} layers': 'Höchstens {MAX_LAYERS} Ebenen',
-  'Add layer': 'Ebene hinzufügen',
+  'Add layer “{name}”': 'Ebene „{name}“ hinzufügen',
   'Color of the mask': 'Farbe der Maske',
   'Copy mask from': 'Maske kopieren von',
   'Copy mask from…': 'Maske kopieren von…',

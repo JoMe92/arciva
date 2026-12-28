@@ -742,6 +742,8 @@ const texts: Texts = {
   'Hold Alt': 'Alt halten',
   'Change between adding and taking away': 'Zwischen Dazunehmen und Wegnehmen wechseln',
   'Show or hide the mask': 'Maske zeigen oder ausblenden',
+  'Dodge & Burn: change between lightening and darkening':
+    'Abwedeln & Nachbelichten: zwischen Aufhellen und Abdunkeln wechseln',
   'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',

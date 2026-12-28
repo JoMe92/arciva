@@ -56,3 +56,5 @@ The screenshots show a test library, not photos of users. The photos come from [
 The photo that shows the camera profiles is a [RAW file of a Fujifilm X-H2](https://raw.pixls.us/getfile.php/6001/nice/sample). Two others are beside it, from an [X-T30](https://raw.pixls.us/getfile.php/3069/nice/sample) and an [X100V](https://raw.pixls.us/getfile.php/3812/nice/sample). They come from [raw.pixls.us](https://raw.pixls.us/), also CC0.
 
 The photo that shows the looks is a RAW file of a Fujifilm X-T4 from [raw.pixls.us](https://raw.pixls.us/), also CC0.
+
+The pictures of the templates for layers show RAW files of a Nikon Z 6, a Fujifilm X-T4 and a Fujifilm X-T5, also CC0 from raw.pixls.us.

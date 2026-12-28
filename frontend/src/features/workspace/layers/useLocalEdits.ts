@@ -23,7 +23,6 @@ import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
 import { findObject, prepareFilling, prepareFinding } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
 import { findHealSource, renderColor, renderLayerMask, type PhotoSource } from '../worker/client'
-import type { BrushSettings } from './brush'
 import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust } from './dust'
 import {
   createMaskPart,
@@ -40,7 +39,6 @@ import {
   placeForPart,
   placeLayer,
   START_NAMES,
-  withNewPart,
   withPartAt,
   type LayerStart,
 } from './layerState'
@@ -48,8 +46,21 @@ import { useMaskDisplay } from './maskDisplay'
 import { isEmpty, isInside, storedMask, withObject } from './objectPlaces'
 import { toneIn, withCurvePoint, withLevelEnd, type PickedTone, type ToneTarget } from './pickTone'
 import { hslOf, stepsBefore } from './pointColor'
+import {
+  BURN,
+  DODGE,
+  isTone,
+  isToneLimit,
+  LAYER_TEMPLATES,
+  layersFrom,
+  withFirstPart,
+  withTones,
+  type LayerTemplate,
+  type Tones,
+} from './templates'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
+import { useBrushes } from './useBrushes'
 import { NothingFound, useEditWork, type Job } from './useEditWork'
 import { t } from '../../../shared/i18n'
 
@@ -59,7 +70,15 @@ export type PhotoTool =
   /** `draft` is a part that is only tried. It is not in the mask before it is used. */
   | { type: 'mask'; part: number; draft?: MaskPart }
   /** Chooses an object for a new layer, or for a new part of the chosen one. */
-  | { type: 'object'; op: MaskPart['op'] | null; background?: boolean }
+  | {
+      type: 'object'
+      op: MaskPart['op'] | null
+      background?: boolean
+      /** The layer is from a template and waits for it. */
+      first?: boolean
+    }
+  /** Draws the first part of a layer from a template, which applies nowhere until then. */
+  | { type: 'place'; shape: 'linear' | 'radial'; feather?: number }
   /** Takes a color for a new point color, or for the one at `index`. */
   | { type: 'point'; index: number | null }
   /** Takes the value of a scan of film that becomes black or white. */
@@ -100,7 +119,12 @@ type Session = {
   showMask: boolean
   /** The user does not want to see it until they ask for it again, not even while painting. */
   hideMask: boolean
+  /** The user has asked for it. Only then it covers what Dodge & Burn does. */
+  askMask?: boolean
 }
+
+/** What an undo says it takes back. */
+const added = (name: string) => t('Add layer “{name}”', { name })
 
 /** Gives back the step of the history, for a notice with "Undo". */
 type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
@@ -164,19 +188,18 @@ export function useLocalEdits({
   state,
   onChange,
   onLive,
-  onDeleted,
+  onNotice,
 }: {
   source: PhotoSource | null
   state: QuickFixState | null
   onChange: Change
   /** Shows a state that is not saved yet, or the saved one again. */
   onLive: (state: QuickFixState | null) => void
-  /** Something is gone, and `step` brings it back. */
-  onDeleted?: (message: string, step: unknown) => void
+  /** Says something. If a `step` was taken, the notice can take it back. */
+  onNotice?: (message: string, step?: unknown) => void
 }) {
   const assetId = source?.assetId ?? null
   const [stored, setSession] = useState<Session | null>(null)
-  const [brush, setBrush] = useState<BrushSettings>({ size: 0.55, softness: 0.5, opacity: 1 })
   const [erase, setErase] = useState(false)
   /** The other one of brush and eraser, as long as a key is held. */
   const [swapped, setSwapped] = useState(false)
@@ -206,6 +229,10 @@ export function useLocalEdits({
     session.tool?.type === 'mask' && !(layer && partOfTool(layer.mask, session.tool))
       ? null
       : session.tool
+  const { brush, firstBrush, brushOf, setBrush, offerBrush } = useBrushes(
+    layer?.preset,
+    tool?.type === 'mask' && erase !== swapped
+  )
 
   // What takes a while continues with the state of that time.
   const latest = useRef({ state })
@@ -275,7 +302,7 @@ export function useLocalEdits({
           hideMask: false,
         })
       const created = newLayer(start, start === 'whole' ? [] : [createMaskPart(start)], state)
-      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), t('Add layer'))
+      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), added(created.name))
       update({
         layerId: created.id,
         tool: start === 'whole' ? null : { type: 'mask', part: 0 },
@@ -284,6 +311,80 @@ export function useLocalEdits({
         hideMask: false,
       })
     }
+
+    /** Adds all layers of a template. They change nothing until the user goes on in the photo. */
+    const addTemplate = (template: LayerTemplate) => {
+      if (!state) return
+      const { layers } = state
+      const tones = template === LAYER_TEMPLATES[0]
+      // There is no use in a second pair.
+      const known = tones && layers.filter(({ preset }) => preset === DODGE).at(-1)
+      if (known) return paintTone(known)
+      if (layers.length + template.layers.length > MAX_LAYERS) return
+      const made = layersFrom(template, layers)
+      onChange((prev) => ({ ...prev, layers: [...prev.layers, ...made] }), added(template.name))
+      const { start, preset, feather } = template.layers.at(-1)!
+      for (const { preset, brush } of template.layers) if (brush) offerBrush(preset, brush)
+      const chosen = made.at(-1)!
+      setErase(false)
+      const part = chosen.mask[0]
+      const next: PhotoTool | null =
+        start === 'object' || start === 'background'
+          ? { type: 'object', op: 'add', background: start === 'background', first: true }
+          : (start === 'linear' || start === 'radial') && part?.type === 'brush'
+            ? { type: 'place', shape: start, feather }
+            : part
+              ? { type: 'mask', part: 0 }
+              : null
+      update({
+        layerId: chosen.id,
+        tool: next,
+        step: null,
+        showMask: next?.type === 'mask' && !isTone({ preset }),
+        hideMask: false,
+        askMask: false,
+      })
+    }
+
+    /** The brush for one half of Dodge & Burn. */
+    const paintTone = ({ id }: Layer) => {
+      setErase(false)
+      update({ layerId: id, tool: { type: 'mask', part: 0 }, step: null, showMask: true })
+    }
+
+    /** From lightening to darkening and back. A half that was deleted comes back. */
+    const swapTone = () => {
+      if (!state || !layer || !isTone(layer)) return
+      const wanted = layer.preset === DODGE ? BURN : DODGE
+      const from = state.layers.indexOf(layer)
+      const others = state.layers.filter(({ preset }) => preset === wanted)
+      const near = (entry: Layer) => Math.abs(state.layers.indexOf(entry) - from)
+      if (others.length) return paintTone(others.reduce((a, b) => (near(b) < near(a) ? b : a)))
+      if (state.layers.length >= MAX_LAYERS) return
+      const [made] = layersFrom(LAYER_TEMPLATES[0], state.layers).filter(
+        ({ preset }) => preset === wanted
+      )
+      made.mask = [...made.mask, ...layer.mask.filter(isToneLimit)]
+      onChange((prev) => {
+        const at = prev.layers.findIndex(({ id }) => id === layer.id) + (wanted === DODGE ? 1 : 0)
+        return { ...prev, layers: [...prev.layers.slice(0, at), made, ...prev.layers.slice(at)] }
+      }, added(made.name))
+      paintTone(made)
+    }
+
+    /** Limits both halves of Dodge & Burn to a part of the tones. */
+    const setTones = (tones: Tones) =>
+      onChange(
+        (prev) => ({
+          ...prev,
+          layers: prev.layers.map((entry) =>
+            isTone(entry) && entry.mask[0]?.type === 'brush'
+              ? { ...entry, mask: withTones(entry.mask, tones) }
+              : entry
+          ),
+        }),
+        t('Change mask')
+      )
 
     const draftOf = (type: Exclude<MaskType, 'image'>, op: MaskPart['op']): MaskPart => ({
       ...createMaskPart(type),
@@ -358,6 +459,13 @@ export function useLocalEdits({
         entry.id === layer?.id ? { ...entry, mask: withPartAt(entry.mask, index, part) } : entry
       ),
     })
+    /** The part that a layer from a template has waited for. */
+    const withFirst = (part: MaskPart) => (prev: QuickFixState) => ({
+      ...prev,
+      layers: prev.layers.map((entry) =>
+        entry.id === layer?.id ? { ...entry, mask: withFirstPart(entry.mask, part) } : entry
+      ),
+    })
     const chosenArea = tool?.type === 'mask' ? { at: tool.part, part: chosenPart } : undefined
     const withStep = (index: number, step: RetouchStep) => (prev: QuickFixState) => ({
       ...prev,
@@ -413,7 +521,11 @@ export function useLocalEdits({
       showMask:
         Boolean(layer?.mask.length) &&
         !session.hideMask &&
-        (display.view === 'always' || (display.view === 'painting' && session.showMask)),
+        (display.view === 'always' ||
+          (display.view === 'painting' &&
+            session.showMask &&
+            // It would hide the light that is being painted.
+            (Boolean(session.askMask) || !isTone(layer)))),
       display,
       setDisplay,
       /** The photo and its saved edits, for the small pictures of the masks. */
@@ -421,6 +533,8 @@ export function useLocalEdits({
       saved: state,
       paints,
       brush,
+      firstBrush,
+      brushOf,
       erase: erase !== swapped,
       setSwapped,
       working,
@@ -444,13 +558,17 @@ export function useLocalEdits({
       /** What the user asks for counts, whatever is chosen under "When to show the mask". */
       toggleMask: (show: boolean) => {
         if (show && display.view === 'never') setDisplay({ view: 'painting' })
-        update({ showMask: show, hideMask: !show })
+        update({ showMask: show, hideMask: !show, askMask: show })
       },
       selectLayer: (layerId: string | null) => {
         // Again on the photo: the object that was looked for is not wanted any more.
         if (layerId === session.layerId && tool?.type !== 'object') return
+        // The other half of Dodge & Burn, which is painted with the same brush.
+        const next = state?.layers.find(({ id }) => id === layerId)
+        if (next && isTone(next) && isTone(layer) && chosenPart?.type === 'brush')
+          return paintTone(next)
         setErase(false)
-        update({ layerId, tool: null, showMask: false, hideMask: false })
+        update({ layerId, tool: null, showMask: false, hideMask: false, askMask: false })
       },
       selectTool: (next: PhotoTool | null) => {
         if (next?.type === 'mask') setErase(partOfTool(layer?.mask, next)?.op === 'subtract')
@@ -465,14 +583,18 @@ export function useLocalEdits({
       leave: () => (works.length ? cancel() : update({ tool: null })),
       selectStep: (step: number | null) => update({ step }),
       addLayer,
+      addTemplate,
+      swapTone,
+      setTones,
       changeLayer,
+      notify: onNotice,
       removeLayer: (id: string) => {
         const name = state?.layers.find((entry) => entry.id === id)?.name || t('Layer')
         const step = onChange(
           (prev) => ({ ...prev, layers: prev.layers.filter((entry) => entry.id !== id) }),
           t('Delete layer')
         )
-        onDeleted?.(t('Layer “{name}” deleted.', { name }), step)
+        onNotice?.(t('Layer “{name}” deleted.', { name }), step)
         if (id === session.layerId) update({ layerId: null, tool: null, showMask: false })
       },
       duplicateLayer: (id: string) => {
@@ -511,6 +633,11 @@ export function useLocalEdits({
       startMask,
       /** Forgets a change that was only shown. */
       cancel: () => onLive(null),
+      /** Shows the first part of a layer from a template while it is drawn, and keeps it. */
+      placePart: (part: MaskPart, done: boolean) => {
+        change(withFirst(part), done, t('Change mask'))
+        if (done) update({ tool: { type: 'mask', part: 0 }, showMask: true })
+      },
       changePart: (index: number, part: MaskPart, done = true) => {
         // A slider has hidden it.
         if (!session.showMask) update({ showMask: true })
@@ -550,7 +677,7 @@ export function useLocalEdits({
           },
           t('Change mask')
         )
-        onDeleted?.(t('Part of the mask deleted.'), step)
+        onNotice?.(t('Part of the mask deleted.'), step)
         update({ tool: null, showMask: false })
       },
       /** Takes the color at a place for a part of the mask. */
@@ -629,7 +756,8 @@ export function useLocalEdits({
         if (!source || !state || working || !place.every(inPhoto)) return
         const chosen = tool?.type === 'mask' ? tool.part : null
         if (chosen === null ? tool?.type !== 'object' : chosenPart?.type !== 'image') return
-        const { op: wanted = null, background = false } = tool?.type === 'object' ? tool : {}
+        const asked = tool?.type === 'object' ? tool : null
+        const { op: wanted = null, background = false, first = false } = asked ?? {}
         const job: Job = async ({ signal, report }) => {
           const photo = await photoPixels(source.url, PREVIEW_EDGE, source.film)
           const maskOf = async (at: number | null) => {
@@ -686,6 +814,10 @@ export function useLocalEdits({
             quarters: 0,
             feather: 0,
             ...(background && { invert: true }),
+          }
+          if (first && layer) {
+            show({ tool: { type: 'mask', part: 0 } })
+            return withFirst(part)
           }
           if (op && layer && at !== undefined) {
             show({ tool: { type: 'mask', part: at } })
@@ -830,6 +962,7 @@ export function useLocalEdits({
   }, [
     assetId,
     brush,
+    brushOf,
     cancel,
     changeLayer,
     chosenPart,
@@ -840,15 +973,18 @@ export function useLocalEdits({
     failure,
     picked,
     faintShown,
+    firstBrush,
     forgetFailure,
     layer,
+    offerBrush,
     onChange,
-    onDeleted,
+    onNotice,
     onLive,
     outcome,
     paints,
     removeBy,
     session,
+    setBrush,
     setDisplay,
     source,
     state,

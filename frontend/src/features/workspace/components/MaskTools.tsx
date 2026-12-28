@@ -8,6 +8,7 @@ import { brushRadius } from '../layers/brush'
 import { hintOf } from '../layers/hints'
 import { MASK_NAMES, partFor, partOfTool, placeForPart, withPartAt } from '../layers/layerState'
 import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
+import { DODGE, firstFeatherOf, isTone, tonesOf, type Tones } from '../layers/templates'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixState } from '../quickFixState'
@@ -50,8 +51,17 @@ function MaskTools(props: MaskToolsProps) {
   const at = tool?.part ?? null
   // With the values of a slider that is moving.
   const part = tool ? partOfTool(layer.mask, tool) : undefined
-  const active = local.tool?.type === 'object' ? 'image' : part?.type
-  const sliders = part ? slidersOf(part, local, disabled, sliderEvents, changePart) : []
+  const active =
+    local.tool?.type === 'object'
+      ? 'image'
+      : local.tool?.type === 'place'
+        ? local.tool.shape
+        : part?.type
+  const all = part ? slidersOf(part, layer, local, disabled, sliderEvents, changePart) : []
+  const [size, edge, strength] = all
+  // Light is painted in many weak strokes, so their strength matters more than their edge.
+  const sliders =
+    part?.type !== 'brush' || !isTone(layer) ? all : compact ? [size, edge] : [size, strength, edge]
   const color = MASK_COLORS.find(({ value }) => value === local.display.color)!.rgb
 
   function changePart(change: Partial<MaskPart>) {
@@ -68,6 +78,7 @@ function MaskTools(props: MaskToolsProps) {
   const more = (close?: () => void) => <More {...{ layer, local, disabled, at }} onDone={close} />
   return (
     <div className="mask-tools space-y-1.5">
+      {isTone(layer) ? <ToneChoice {...{ layer, local, disabled, compact }} /> : null}
       <div role="group" aria-label={t('Mask tools')} className="flex flex-wrap justify-between">
         {TOOLS.map((type) => (
           <button
@@ -187,6 +198,52 @@ function MaskTools(props: MaskToolsProps) {
   )
 }
 
+const TONES: { value: Tones; label: string }[] = [
+  { value: 'all', label: t('All') },
+  { value: 'shadows', label: t('Shadows') },
+  { value: 'midtones', label: t('Midtones') },
+  { value: 'highlights', label: t('Highlights') },
+]
+
+/** Dodge & Burn: which half is painted, and in which tones of the photo it counts. */
+function ToneChoice({
+  layer,
+  local,
+  disabled,
+  compact,
+}: Pick<MaskToolsProps, 'layer' | 'local' | 'disabled' | 'compact'>) {
+  const tones = tonesOf(layer.mask)
+  return (
+    <>
+      <div className="tone-choice" title={t('Change between both (O)')}>
+        <ViewSegments
+          label={t('What the brush does with the light')}
+          options={[
+            { value: 'lighten', label: t('Lighten') },
+            { value: 'darken', label: t('Darken') },
+          ]}
+          value={layer.preset === DODGE ? 'lighten' : 'darken'}
+          onChange={(value) => {
+            if ((value === 'lighten') !== (layer.preset === DODGE)) local.swapTone()
+          }}
+        />
+      </div>
+      {/* On a phone, the other sliders are below what is seen at first. */}
+      {compact ? (
+        <SliderControl inline {...strengthOf(local, disabled || local.part?.type !== 'brush')} />
+      ) : null}
+      <div className="tone-choice">
+        <ViewSegments
+          label={t('Tones that change')}
+          options={TONES}
+          value={tones ?? ('' as Tones)}
+          onChange={local.setTones}
+        />
+      </div>
+    </>
+  )
+}
+
 /** What a tool without sliders of its own needs to be told, or what to do without a tool. */
 function Hint({
   layer,
@@ -236,10 +293,22 @@ function ObjectReach({ local, disabled }: Pick<MaskToolsProps, 'local' | 'disabl
   )
 }
 
+/** Adding and taking away have a strength of their own. */
+const strengthOf = (
+  { brush, firstBrush, setBrush }: LocalEdits,
+  disabled: boolean
+): SliderControlProps => ({
+  ...{ label: t('Strength'), min: 0, max: 1, disabled },
+  value: brush.opacity,
+  initial: firstBrush.opacity,
+  onChange: (opacity) => setBrush({ ...brush, opacity }),
+})
+
 /** The sliders of a part, at most three. */
 function slidersOf(
   part: MaskPart,
-  { brush, setBrush }: LocalEdits,
+  { preset }: Layer,
+  local: LocalEdits,
   disabled: boolean,
   sliderEvents: SliderEvents,
   change: (change: Partial<MaskPart>) => void
@@ -258,13 +327,14 @@ function slidersOf(
     ofPart(t('Soft edge'), feather, (next) => ({ feather: next }), initial)
   switch (part.type) {
     case 'brush': {
+      const { brush, firstBrush, setBrush } = local
       const common = { min: 0, max: 1, disabled }
       return [
         {
           ...common,
           label: t('Size'),
           value: brush.size,
-          initial: 0.55,
+          initial: firstBrush.size,
           format: (size) => formatPercent(2 * brushRadius(size), 1),
           onChange: (size) => setBrush({ ...brush, size }),
         },
@@ -272,20 +342,14 @@ function slidersOf(
           ...common,
           label: t('Soft edge'),
           value: brush.softness,
-          initial: 0.5,
+          initial: firstBrush.softness,
           onChange: (softness) => setBrush({ ...brush, softness }),
         },
-        {
-          ...common,
-          label: t('Strength'),
-          value: brush.opacity,
-          initial: 1,
-          onChange: (opacity) => setBrush({ ...brush, opacity }),
-        },
+        strengthOf(local, disabled),
       ]
     }
     case 'radial':
-      return [soft(part.feather, 0.5)]
+      return [soft(part.feather, firstFeatherOf(preset) ?? 0.5)]
     case 'luma':
       return [
         ofPart(t('From'), part.min, (min) => ({ min, max: Math.max(min, part.max) }), 0),

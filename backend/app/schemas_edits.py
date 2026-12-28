@@ -828,7 +828,7 @@ class PresetBrush(BaseModel):
     flow: Share = 1.0
 
 
-class LayerPresetSettings(BaseModel):
+class PresetLayerSettings(BaseModel):
     """What a new layer begins with. Parts of its mask that were painted or found belong
     to one photo and are left out."""
 
@@ -838,6 +838,17 @@ class LayerPresetSettings(BaseModel):
     start: PresetStart = "whole"
     mask: PresetMask = Field(default_factory=list)
     brush: Optional[PresetBrush] = None
+
+
+class PresetLayer(PresetLayerSettings):
+    name: SavedName
+
+
+class LayerPresetSettings(PresetLayerSettings):
+    #: Several layers instead of one, the lowest first. The values above are unused then.
+    group: Optional[
+        Annotated[List[PresetLayer], Field(min_length=2, max_length=MAX_LAYERS)]
+    ] = None
 
 
 class LayerPresetIn(LayerPresetSettings):

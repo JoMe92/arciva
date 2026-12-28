@@ -170,8 +170,8 @@ describe('work at the photo', () => {
 })
 
 describe('what to do on the photo', () => {
-  const show = (mask: MaskPart[], values: object = {}, enabled = true) => {
-    const layer = { id: 'l', name: 'l', enabled, opacity: 1, look: createLayerLook(), mask }
+  const show = (mask: MaskPart[], values: object = {}, enabled = true, preset = '') => {
+    const layer = { id: 'l', name: 'l', enabled, opacity: 1, look: createLayerLook(), mask, preset }
     const local = {
       tool: { type: 'mask', part: 0 },
       brush: { size: 0.5, softness: 0.5, opacity: 1 },
@@ -206,6 +206,15 @@ describe('what to do on the photo', () => {
     unmount()
     show([{ ...createMaskPart('linear'), from: [0.1, 0.1] } as MaskPart])
     expect(hint()).toBeNull()
+  })
+
+  it('is said in the words of a template, until the layer applies somewhere', () => {
+    const { unmount } = show([createMaskPart('brush')], {}, true, 'skin')
+    expect(hint()).toBe('Paint over the skin, and leave out eyes and lips.')
+    unmount()
+    const tool = { type: 'object', op: 'add', background: true, first: true }
+    show([createMaskPart('brush')], { tool, part: undefined }, true, 'background')
+    expect(hint()).toBe('Tap the object that keeps its colors.')
   })
 
   it('says what a tap does, but not while something is worked on', () => {
@@ -283,5 +292,84 @@ describe('what to do on the photo', () => {
     act(() => void vi.runAllTimers())
     expect(screen.queryByTestId('brush-preview')).toBeNull()
     vi.useRealTimers()
+  })
+})
+
+describe('the first thing on the photo', () => {
+  const open = (tool: unknown, mask: MaskPart[]) => {
+    const layer = { id: 'l', name: 'Sky', enabled: true, opacity: 1, look: createLayerLook(), mask }
+    const local = {
+      ...{ tool, layer, works: [], failure: null, outcome: null, erase: false, showMask: false },
+      brush: { size: 0.5, softness: 0.5, opacity: 0.4 },
+      placePart: vi.fn(),
+      part: (tool as { part?: number }).part === undefined ? undefined : mask[0],
+      limit: null,
+      paint: vi.fn(),
+      cancel: vi.fn(),
+    }
+    render(
+      <PhotoToolOverlay
+        {...{ map, state: { ...createDefaultQuickFixState(), layers: [layer] } }}
+        width={400}
+        height={400}
+        adjustments={null}
+        source={{ url: '/photo', assetId: 'a' }}
+        local={local as unknown as LocalEdits}
+        viewer={{ left: 0, top: 0, right: 400, bottom: 400 }}
+        adjusting={false}
+      />
+    )
+    return local
+  }
+  const at = (clientX: number, clientY: number, more = {}) => ({
+    ...{ clientX, clientY, pointerId: 1, button: 0, pointerType: 'mouse', isPrimary: true },
+    ...more,
+  })
+
+  it('draws a gradient with one movement, also with the keyboard', () => {
+    const local = open({ type: 'place', shape: 'linear' }, [createMaskPart('brush')])
+    expect(screen.getByTestId('tool-hint')).toHaveTextContent('strongest where you begin')
+    const area = screen.getByRole('button', { name: 'Put the gradient on the photo' })
+    fireEvent.pointerDown(area, at(200, 40))
+    fireEvent.pointerMove(area, at(200, 100))
+    expect(local.placePart).toHaveBeenLastCalledWith(
+      { type: 'linear', from: [0.5, 0.1], to: [0.5, 0.25] },
+      false
+    )
+    fireEvent.pointerUp(area, at(200, 200))
+    const done = { type: 'linear', from: [0.5, 0.1], to: [0.5, 0.5] }
+    expect(local.placePart).toHaveBeenLastCalledWith(done, true)
+    fireEvent.keyDown(area, { key: 'Enter' })
+    expect(local.placePart).toHaveBeenLastCalledWith(createMaskPart('linear'), true)
+  })
+
+  it('takes a tap for a circle of the usual size, and leaves two fingers to the zoom', () => {
+    const local = open({ type: 'place', shape: 'radial' }, [createMaskPart('brush')])
+    const area = screen.getByTestId('place-area')
+    fireEvent.pointerDown(area, at(100, 100))
+    fireEvent.pointerDown(area, at(300, 300, { pointerId: 2 }))
+    expect(local.cancel).toHaveBeenCalled()
+    fireEvent.pointerUp(area, at(100, 100))
+    expect(local.placePart).not.toHaveBeenCalled()
+    fireEvent.pointerDown(area, at(100, 200))
+    fireEvent.pointerUp(area, at(100, 200))
+    expect(local.placePart).toHaveBeenCalledWith(
+      { ...createMaskPart('radial'), center: [0.25, 0.5] },
+      true
+    )
+  })
+
+  it('paints as strong as a pen was pressed at most', () => {
+    const local = open({ type: 'mask', part: 0 }, [createMaskPart('brush')])
+    const area = screen.getByTestId('brush-area')
+    area.setPointerCapture = vi.fn()
+    const pen = (x: number, pressure: number) => at(x, 200, { pointerType: 'pen', pressure })
+    fireEvent.pointerDown(area, pen(40, 0.1))
+    const opacity = () => local.paint.mock.lastCall![0].opacity
+    expect(opacity()).toBeCloseTo(0.08)
+    fireEvent.pointerMove(area, pen(120, 0.25))
+    expect(opacity()).toBeCloseTo(0.2)
+    fireEvent.pointerMove(area, pen(200, 0.1))
+    expect(opacity()).toBeCloseTo(0.2)
   })
 })

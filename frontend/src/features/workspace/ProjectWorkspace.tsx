@@ -3250,8 +3250,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : null,
     [currentAssetId, currentFilm, localUrl]
   )
-  const noticeOfDeleted = useCallback(
-    (message: string, step: unknown) =>
+  const noticeOfStep = useCallback(
+    (message: string, step?: unknown) =>
       setNotice({ message, step: step as HistoryItem<void> | undefined }),
     []
   )
@@ -3261,7 +3261,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     state: currentQuickFixState,
     onChange: applyQuickFixChange,
     onLive: handleLiveQuickFixChange,
-    onDeleted: noticeOfDeleted,
+    onNotice: noticeOfStep,
   })
   const editing = isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details'
   /** B, E and M belong to the mask of the chosen layer. */

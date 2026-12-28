@@ -969,7 +969,8 @@
   @container (max-width: 13rem) {
     .layer-row .layer-row__handle,
     .layer-row .layer-thumb {
-      display: none;
+      /* Both are laid out with utilities, which come after this layer. */
+      display: none !important;
     }
 
     .layer-controls {

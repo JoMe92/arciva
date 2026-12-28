@@ -25,6 +25,7 @@ import ViewSegments from '../components/ViewSegments'
 import StateSign from '../components/StateSign'
 import { SelectMark } from '../components/SelectMark'
 import Tabs from '../components/Tabs'
+import { WorkFailed, WorkMessage } from '../components/WorkMessage'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import SwitchRow from '../components/SwitchRow'
 import ModalShell from '../components/modals/ModalShell'
@@ -657,6 +658,7 @@ function Sections() {
 }
 
 function Messages({ onNotice }: { onNotice: () => void }) {
+  const [since] = useState(() => Date.now() - 4000)
   return (
     <>
       <div className="grid gap-3 lg:grid-cols-2">
@@ -705,6 +707,23 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           >
             <p className="text-body text-text-muted">Nothing is imported yet.</p>
           </ProgressState>
+        </Case>
+        <Case when="Work at one place, which somebody waits for: beside that place">
+          <div className="flex flex-wrap gap-3 rounded-tile bg-[var(--accent)] p-3">
+            <WorkMessage title="Removing the object…" since={since} onCancel={nothing} />
+            <WorkMessage
+              title="Finding the object…"
+              since={since}
+              loaded={0.42}
+              waiting={1}
+              onCancel={nothing}
+            />
+            <WorkFailed
+              message="Removing did not work."
+              onRetry={nothing}
+              onClose={nothing}
+            />
+          </div>
         </Case>
         <Case when="A page or list loads: one sentence where the content will be">
           <Loading>Loading the galleries…</Loading>
@@ -940,7 +959,7 @@ export default function Gallery() {
         <Part title="Sections and lists" rules="LAY-15, LAY-16, NAV-7, BTN-11, FORM-12, LIST-6">
           <Sections />
         </Part>
-        <Part title="Messages and states" rules="FB-3 to FB-15, SEL-4, SEL-8">
+        <Part title="Messages and states" rules="FB-2 to FB-17, SEL-4, SEL-8">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
         <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4, FORM-14">

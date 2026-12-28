@@ -142,7 +142,7 @@ Buttons in the header that would change photos wait: they are disabled and keep 
 `LinesOnPhoto.tsx` and `PerspectiveControls.tsx`, in "Geometry". Lines along edges of a building that should be upright or level, two to four of them.
 
 - **Drawing:** a cross shows that a press draws. An upright line is drawn through, a level one is dashed, both white with a dark halo. A short press draws nothing, and a second finger zooms instead.
-- **Dragging an end:** the photo stands still and follows when the end is released. If it followed at once, the edge would run away from the finger. A round magnifier (132 px, 2.5 times) shows the place beside the finger, and a grid lies over the photo. The grid is also there while a slider for the perspective moves.
+- **Dragging an end:** the photo stands still and follows when the end is released, or when another photo is opened meanwhile. If it followed at once, the edge would run away from the finger. A round magnifier (132 px, 2.5 times) shows the place beside the finger, and a grid lies over the photo. The grid is also there while a slider for the perspective moves.
 - **Ends outside of the picture:** straightening can move an end out of sight. Its handle then stands where the line leaves the photo.
 - **What will be cut off** is dimmed, as while cropping. The crop itself follows by itself and leaves no empty corners.
 - **Without a pointer:** buttons in the panel add a line. An arrow key moves an end by 0.2 % of the photo, with Shift by 1 %. Delete removes the line, as does the cross in its middle.

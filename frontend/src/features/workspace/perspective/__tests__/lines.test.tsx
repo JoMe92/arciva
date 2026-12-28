@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
+import { StrictMode, useState } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LinesBar, PerspectiveControls } from '../../components/PerspectiveControls'
 import { EditPanelContext, type EditPanel } from '../../components/editContext'
@@ -373,6 +373,89 @@ describe('lines on the photo', () => {
     rerender(<Editor steps={vi.fn()} possible={false} />)
     rerender(<Editor steps={vi.fn()} />)
     expect(screen.queryByTestId('photo-lines')).toBeNull()
+  })
+})
+
+describe('another photo while a line is held', () => {
+  const edits = (state = createDefaultQuickFixState()) => ({ a: state, b: state })
+  type Edits = ReturnType<typeof edits>
+
+  /** Two photos with edits of their own, like in the workspace. */
+  function TwoPhotos({ photo, saved }: { photo: 'a' | 'b'; saved: (edits: Edits) => void }) {
+    const [all, setAll] = useState(edits)
+    const tool = useLineTool({
+      source: { url: `/${photo}`, assetId: photo },
+      state: all[photo],
+      ratio: 1.5,
+      possible: true,
+      onOpen: () => {},
+      onChange: (updater) => {
+        const next = { ...all, [photo]: updater(all[photo]) }
+        setAll(next)
+        saved(next)
+      },
+    })!
+    return (
+      <>
+        <button type="button" onClick={() => tool.addLine('vertical')}>
+          Add
+        </button>
+        {tool.active ? (
+          <LinesOnPhoto
+            key={photo}
+            tool={tool}
+            map={map}
+            width={600}
+            height={400}
+            crop={{ x: 0, y: 0, width: 1, height: 1 }}
+            image={null}
+          />
+        ) : null}
+      </>
+    )
+  }
+  const begin = () => {
+    const saved = vi.fn<(edits: Edits) => void>()
+    const at = (photo: 'a' | 'b') => (
+      <StrictMode>
+        <TwoPhotos photo={photo} saved={saved} />
+      </StrictMode>
+    )
+    const { rerender } = render(at('a'))
+    press('Add')
+    saved.mockClear()
+    return { saved, goOn: () => rerender(at('b')) }
+  }
+  const linesOf = (state: QuickFixState) => state.geometry.guides?.lines ?? []
+
+  it('saves the moved end for its own photo, once', () => {
+    const { saved, goOn } = begin()
+    // The line stands at 0.3 from 0.25 to 0.75.
+    drag(screen.getByRole('button', { name: 'Start of upright line 1' }), [180, 100], [240, 60])
+    expect(saved).not.toHaveBeenCalled()
+    goOn()
+    expect(saved).toHaveBeenCalledTimes(1)
+    const [{ a, b }] = saved.mock.lastCall!
+    expect(linesOf(a)[0].from[0]).toBeCloseTo(0.4, 2)
+    expect(linesOf(a)[0].from[1]).toBeCloseTo(0.15, 2)
+    expect(linesOf(a)[0].to).toEqual([0.3, 0.75])
+    expect(linesOf(b)).toEqual([])
+  })
+
+  it('keeps a new line that is long enough', () => {
+    const { saved, goOn } = begin()
+    drag(screen.getByTestId('line-area'), [450, 80], [456, 320])
+    goOn()
+    expect(saved).toHaveBeenCalledTimes(1)
+    expect(linesOf(saved.mock.lastCall![0].a)).toHaveLength(2)
+    expect(linesOf(saved.mock.lastCall![0].b)).toEqual([])
+  })
+
+  it('drops a line that is as short as a tap', () => {
+    const { saved, goOn } = begin()
+    drag(screen.getByTestId('line-area'), [450, 80], [452, 95])
+    goOn()
+    expect(saved).not.toHaveBeenCalled()
   })
 })
 

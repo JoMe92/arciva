@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { focusIfLost } from '../../../shared/focus'
 import { t } from '../../../shared/i18n'
 import type { PhotoMap } from '../layers/photoMap'
@@ -157,6 +157,11 @@ export function LinesOnPhoto({
   const [drawing, setDrawing] = useState<Drawing | null>(null)
   const drawingRef = useRef<Drawing | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
+  const movingRef = useRef<Moving | null>(null)
+  const move = (next: Moving | null) => {
+    movingRef.current = next
+    setMoving(next)
+  }
   const draw = (next: Drawing | null) => {
     drawingRef.current = next
     setDrawing(next)
@@ -171,6 +176,32 @@ export function LinesOnPhoto({
     if (mode === 'vertical' || mode === 'horizontal') return mode
     return Math.abs(to[1] - from[1]) >= Math.abs(to[0] - from[0]) ? 'vertical' : 'horizontal'
   }
+  /** False if it is only a tap. */
+  const keepLine = (line: Drawing) => {
+    const long = Math.hypot(line.to[0] - line.from[0], line.to[1] - line.from[1]) >= SHORTEST
+    if (long && !full)
+      tool.setLines([
+        ...lines,
+        { from: inPhoto(line.from), to: inPhoto(line.to), direction: directionOf(line) },
+      ])
+    return long
+  }
+  const keepEnd = ({ index, end, place }: Moving) =>
+    tool.setLines(
+      lines.map((line, other) => (other === index ? { ...line, [end]: place } : line)),
+      mode,
+      index
+    )
+  const keepHeld = useRef(() => {})
+  useLayoutEffect(() => {
+    keepHeld.current = () => {
+      if (movingRef.current) keepEnd(movingRef.current)
+      else if (drawingRef.current) keepLine(drawingRef.current)
+    }
+  })
+  // Another photo takes the lines away, and nobody would hear that they are let go. Here,
+  // `setLines` still saves for the photo they were drawn on.
+  useLayoutEffect(() => () => keepHeld.current(), [])
   const pixels = ([x, y]: Position): Position => [x * width, y * height]
 
   const shown = lines.map((line, index) => {
@@ -254,13 +285,7 @@ export function LinesOnPhoto({
           if (line?.id !== event.pointerId) return
           draw(null)
           const done = { ...line, to: placeOf(event) }
-          if (Math.hypot(done.to[0] - line.from[0], done.to[1] - line.from[1]) < SHORTEST)
-            return choose(lineAt(done.to))
-          if (full) return
-          tool.setLines([
-            ...lines,
-            { from: inPhoto(line.from), to: inPhoto(done.to), direction: directionOf(done) },
-          ])
+          if (!keepLine(done)) choose(lineAt(done.to))
         }}
         onPointerCancel={() => draw(null)}
       />
@@ -341,15 +366,9 @@ export function LinesOnPhoto({
                 onMove={(to, done) => {
                   const place = to.map(within) as Position
                   choose(index)
-                  if (!done) return setMoving({ index, end, place })
-                  setMoving(null)
-                  tool.setLines(
-                    lines.map((entry, other) =>
-                      other === index ? { ...entry, [end]: place } : entry
-                    ),
-                    mode,
-                    index
-                  )
+                  if (!done) return move({ index, end, place })
+                  move(null)
+                  keepEnd({ index, end, place })
                 }}
               />
             ))

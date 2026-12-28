@@ -188,7 +188,7 @@ class BackupPlugin : Plugin() {
     }
 
     /** Who uses the app now. Everything that the interface hears is for this account only. */
-    private val viewer get() = if (Server.saved(context) == null) RuleOwners.PHONE else Offline.owner?.account
+    private val viewer get() = Offline.viewer(context)
 
     private fun withRule(rules: List<Rule>, rule: Rule): List<Rule> {
         val media = PhoneMedia(context)
@@ -202,7 +202,7 @@ class BackupPlugin : Plugin() {
     private fun whoIsThere(): String {
         val origin = Server.saved(context) ?: throw Refused("No server is chosen.")
         return try {
-            ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account()
+            ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }.account()
         } catch (error: ApiError) {
             throw error
         } catch (error: IOException) {

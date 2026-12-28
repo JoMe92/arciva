@@ -1,12 +1,14 @@
 package io.github.jome92.arciva
 
 import android.content.Intent
+import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.download.Downloads
 import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 import javax.net.ssl.SSLException
@@ -14,6 +16,17 @@ import javax.net.ssl.SSLException
 /** Lets the interface choose the server. */
 @CapacitorPlugin(name = "ArcivaServer")
 class ServerPlugin : Plugin() {
+    /**
+     * Here and not in `MainActivity`: Capacitor loads the first page right after its plugins, and
+     * that page would sometimes come past `ServerRequests`.
+     */
+    override fun load() {
+        bridge.webViewClient = ServerRequests(bridge)
+        // Also for what does not come to `ServerRequests`. Only a new WebView holds back a WebSocket
+        // with it, so the page may not open one either, see `ServerRequests.ONLY_HERE`.
+        bridge.webView.settings.blockNetworkLoads = Server.saved(context) == null
+    }
+
     // Plugins are called on a thread of their own, so waiting for the network is fine.
     @PluginMethod
     fun connect(call: PluginCall) {
@@ -41,6 +54,18 @@ class ServerPlugin : Plugin() {
         )
     }
 
+    /** What the interface shows while there is no server: the library of this phone, or the form for the address. */
+    @PluginMethod
+    fun state(call: PluginCall) = call.resolve(JSObject().put("alone", Server.isAlone(context)))
+
+    /** From now on, the app works without a server. The page asks for `state` again. */
+    @PluginMethod
+    fun startAlone(call: PluginCall) {
+        if (Server.saved(context) != null) return call.reject("This app is connected with a server.")
+        Server.startAlone(context)
+        call.resolve()
+    }
+
     /** Back to choosing a server. Nothing on the server changes. */
     @PluginMethod
     fun disconnect(call: PluginCall) {
@@ -51,6 +76,7 @@ class ServerPlugin : Plugin() {
         Server.save(context, null)
         BackupSchedule.update(context)
         Offline.leaveServer(context)
+        Downloads.endOthers(context, null)
         call.resolve()
         openAgain()
     }

@@ -128,7 +128,7 @@ class LibraryPlugin : Plugin() {
      */
     private fun settle(scope: String, account: String) = asking.execute {
         val origin = Server.saved(context) ?: return@execute
-        val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
+        val api = ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }
         try {
             library.settle(scope, BackupLog.of(context, origin, account)) { checksums ->
                 api.check(checksums).also {

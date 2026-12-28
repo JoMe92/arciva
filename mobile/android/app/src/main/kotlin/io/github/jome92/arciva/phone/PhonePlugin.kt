@@ -191,7 +191,7 @@ class PhonePlugin : Plugin() {
         return try {
             val store = LibraryStore(LibraryDatabase.of(context))
             var changes = store.waiting()
-            val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
+            val api = ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }
             if (api.account() != account) return refuse("The backup belongs to another account.")
             val log = log(account)
             val space = SpaceOnPhone<PhonePhoto>(

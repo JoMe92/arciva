@@ -16,6 +16,19 @@ For those who build parts 1 to 3 at the same time. [design.md](design.md) says w
 
 `photo-source` stands for all of these. Without it, the interface shows neither the filter nor the actions, and the app does not mark photos from before.
 
+## Without a server
+
+The interface has the address `https://arciva.invalid` as long as there is no server. The plugin `ArcivaServer` says what it shows there:
+
+| Call | Answer |
+| --- | --- |
+| `state` | `{alone}`: true if the user has chosen to use Arciva on this phone. An app that is older does not know the call. Then, and with `false`, the interface asks for the address of a server |
+| `startAlone` | The user has chosen it. Refused while the app has a server |
+
+- With `alone`, `GET /auth/me` is answered by the local library with the user `this-phone`, who has no email. Nobody logs in or out. In the app, the rules and copies of this user have the owner `""`.
+- **Nothing leaves the phone.** `ServerRequests` answers 504 to everything that is not part of the app itself, whatever its address, and the WebView blocks the network. Older WebViews let a WebSocket out nevertheless, so each file of the app also carries a content security policy that only allows the app itself. The interface does not ask: `canDo()` is false for everything that needs a server, and pages that do say so. What is asked nevertheless gets 501 from the local library.
+- With a server, `state` is never asked, and nothing of this is seen.
+
 ## App to interface
 
 `ArcivaBackup.status` keeps all fields of today, so that nothing breaks: `enabled`, `mobileData`, `permitted`, `problem`, `completedAt`, `albums`, `photos`, `done`, `failed`, `running`, `sending`. They count all rules together, and `mobileData` is true if a rule allows it. New, all optional:

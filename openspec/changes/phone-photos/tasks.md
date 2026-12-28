@@ -80,18 +80,19 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 ## 5. Without a server
 - [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over
 - [x] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
-- [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library
+- [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library. The app makes the project "Phone photos", and one that nobody has touched does not count as own work when a server is connected (`hasNews`), with a test
 - [ ] 5.15 Screenshots by their album, without a server
 - [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
 - [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
 - [ ] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
+- [ ] 5.16 Photos that other apps share without a server belong to the phone. They never go by themselves to an account that logs in later, with a test. Before the button of 5.1
 - [ ] 5.13 Only selected photos allowed: show these, offer to allow all
-- [ ] 5.6 Everything that needs a server is hidden or says so
+- [x] 5.6 Everything that needs a server is hidden or says so. Tests open each page and count every request that wants to leave the phone
 - [ ] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow. Settings of the interface move along, with a test for new keys. The app is killed at each step of the change of address. A failed login leads back to the phone alone
-- [ ] 5.8 Logout asks what happens with the library of the phone
+- [ ] 5.8 Logout asks what happens with the library of the phone. The app still knows from before the connection that it was used without a server (`alone`), and would open the library of the phone at once after the server is left. That must not get around the answer: with "Keep locked", nothing of the account is shown there, with a test
 - [ ] 5.9 Save the edits as a file and read them again. Offered at the first edit and from time to time
-- [ ] 5.14 The interface without an account: the user "this phone", changes and imports without a login
-- [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account
+- [x] 5.14 The interface without an account: the user "this phone", changes and imports without a login
+- [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account. The next test of an update also has a cold start with a server, with and without a connection, because the rules for requests hold from the first page on now
 - [ ] 5.11 User guide: both ways to start, and what each can do
 
 ## 6. On the way
@@ -106,6 +107,8 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
 - [x] 6.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
 - [x] 6.9 Tests: change of the network during work, limit reached, older server, second account
+- [x] 6.14 Without HTTPS, the app loads files of the server itself and checks the server before each question. Takes over open downloads of older versions, and removes foreign cookies once
+- [ ] 6.15 Checked on the Redmi A3: a whole project with the app closed, interrupted and changed on the way, cancelled, logout, downloads from before the update, foreign cookies
 - [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android. Until then checked with a metered Wi-Fi
 
 ## 7. Kinds

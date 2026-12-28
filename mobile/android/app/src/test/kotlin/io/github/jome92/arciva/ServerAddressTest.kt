@@ -44,4 +44,32 @@ class ServerAddressTest {
             assertFalse(ServerRequests.isForServer(path))
         }
     }
+
+    @Test
+    fun `without a server, only files of the app are answered`() {
+        fun staysHere(url: String): Boolean {
+            val (scheme, rest) = url.split(':', limit = 2)
+            return ServerAddress.staysHere(scheme, ServerAddress.origin(url), "/" + rest.removePrefix("//").substringAfter('/', ""))
+        }
+        for (own in listOf("https://arciva.invalid/", "https://arciva.invalid/assets/index.js", "blob:https://arciva.invalid/1", "data:image/png,x")) {
+            assertTrue(own, staysHere(own))
+        }
+        val others = listOf(
+            "https://tiles.example.com/1/2/3.png", "http://192.168.1.4:8000/v1/projects", "http://arciva.invalid/", "https://arciva.invalid:8443/",
+            // Nothing that could be shown, and an address that only the browser understands.
+            "https://arciva.invalid/v1/projects", "https://me@arciva.invalid/", "https://a_b.example.com/", "wss://example.com/", "HTTPS://example.com/",
+        )
+        for (other in others) assertFalse(other, staysHere(other))
+    }
+
+    @Test
+    fun `the page of a server that was left still gets files of the app, but nothing else`() {
+        val old = "https://photos.example.com"
+        assertTrue(ServerAddress.staysHere("https", old, "/assets/Library.js", old))
+        assertFalse(ServerAddress.staysHere("https", old, "/v1/projects", old))
+        assertFalse(ServerAddress.staysHere("https", "https://tiles.example.com", "/1.png", old))
+        assertFalse(ServerAddress.staysHere("https", old, "/assets/Library.js"))
+        // An odd address of a page that has none either.
+        assertFalse(ServerAddress.staysHere("https", null, "/", null))
+    }
 }

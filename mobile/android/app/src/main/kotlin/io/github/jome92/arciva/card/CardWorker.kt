@@ -167,7 +167,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     private fun send(card: CardImport, files: List<CardFile>, data: MobileData, gate: NetworkGate): Boolean {
         val origin = Server.saved(applicationContext) ?: throw IOException()
-        val api = ArcivaApi(origin, WebCookies(origin)) {
+        val api = ArcivaApi(origin, WebCookies(applicationContext, origin)) {
             // While somebody uses the app, its interface asks the same server.
             Server.check(applicationContext, origin, mayLearn = isAppOpen || !UncheckedWifi.isUnchecked(applicationContext))
         }

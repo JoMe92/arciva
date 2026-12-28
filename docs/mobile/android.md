@@ -47,7 +47,7 @@ What a rule does with a file depends on what the server has of it:
 
 - **Projects:** the backup creates a project once for each server and account. If the server does not know it later, the user has deleted it. The photos then go into the library, and the status says `projectGone`. A file whose rule names another project waits again and is only put there.
 - **Networks:** a run of `WorkManager` keeps the network that it was planned with. So `backup` sends everything on networks that are not metered, and `backup-mobile` sends only files of rules with mobile data, on any network. If the network becomes metered, `backup` stops after the next part of the file and goes on later. Copies of cards follow the first rule.
-- **Wi-Fi without internet:** the usual condition "not metered" of Android also asks for a network in which Android has found the internet (`VALIDATED`). A server at home can be there without it, or behind a filter for names. So `WorkNetwork.FREE` is the same condition without the check, from Android 9 on. Before that, the system always checks it. `backup-mobile` keeps the check. Work that was planned with another condition gets the new one at the start of the app and stays the same work (`BackupSchedule.giveNetwork`). What runs then goes on.
+- **Wi-Fi without internet:** the usual condition "not metered" of Android also asks for a network in which Android has found the internet (`VALIDATED`). A server at home can be there without it, or behind a filter for names. So `WorkNetwork.FREE` is the same condition without the check, from Android 9 on. Before that, the system always checks it. `backup-mobile` keeps the check. A download follows the rule of the backup: it only begins there if the app knows the server. Work that was planned with another condition gets the new one at the start of the app and stays the same work (`BackupSchedule.giveNetwork`). What runs then goes on.
 - **Which server, without the check:** anybody can answer in such a Wi-Fi. So the backup only begins there if the server has a certificate, or if the app knows its key. The app keeps the key when it is connected with the server, or when the interface asks the server for the first time. A server without a key, from an older version, waits for a network that Android has checked. Neither photos nor the login are sent before the server has shown who it is.
 - **Mobile data instead:** with a SIM card, Android usually uses mobile data if it finds no internet in the Wi-Fi. The app does not hold on to the Wi-Fi then. `waitsFor` says `wifi-not-used`, and the interface tells the user to stay connected in the settings of Android. This is only tested with simulated networks, as the test phone has no SIM card.
 - **Start of the process:** if a new photo starts the process, WorkManager often plans all work anew and cancels the job of the photo. This happens after the app was swiped away, but also after Android ended it. So `ArcivaApplication` compares the newest change of the gallery with the one that the last complete run has seen, and plans a run if there is a newer one. It first waits until WorkManager is done. After **Force stop** in the settings of Android, nothing runs until somebody opens the app.
@@ -60,6 +60,7 @@ What a rule does with a file depends on what the server has of it:
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
 - The app adds the cookies to its own requests itself (`WebCookies.kt`), after it has checked the server. The plugin of Capacitor for cookies is off (`MainActivity.kt`), as it would add them to every request. It also removed cookies without an end each time the app was opened. Now they stay, such as the login of a proxy. Those of Arciva all have an end.
+- Without HTTPS, another device can leave cookies in the app. The first start after the update keeps only those of Arciva (`OldCookies.kt`). The same happens once after each start if the checked server answers 431, as it does if the cookies are too large. While Android has no WebView, such as during its update, the next start tries again.
 - **ID and marks of the phone:** if the server knows `phone-ids`, an upload brings the ID that the photo has in the local library, its stars, label and flag in the project of the upload, and whether edits follow. The answer names the ID that counts, and the library follows. An older server gives the ID as before.
 - Only the interface sends changes. While some wait, the notification says that the app has to be opened.
 - The backup deletes nothing on the phone.
@@ -96,6 +97,7 @@ The phone keeps photos, projects and changes itself, so that they can be rated a
 
 The other half is in `frontend/src/shared/library/`: it answers the requests of the interface for these photos, merges its lists with those of the server, and sends the changes after the upload. `index.ts` is all that the pages need of it. If a request of the server changes that is in `backend/tests/fixtures/phone_library.json`, a test asks for the same change there ([contract](../../openspec/changes/phone-photos/contract.md#answers-of-the-local-library)).
 
+- **Without a server**, the page asks `state` of `ServerPlugin.kt` whether the user works on this phone alone. No button leads there yet. The local library then answers as the user `this-phone`, and `canDo()` hides what needs a server: every new page, button, menu entry and link that needs a server has to ask it. `frontend/src/app/__tests__/withoutServer.test.tsx` opens every page, presses everything on the ones that work without a server, fills in the fields and chooses files. It fails if something asks for what only a server has, or links to a page of it. It does not see what needs a RAW file, a second photo or a gesture. `nothingLeavesAPhoneWithoutAServer` in `AppTest.kt` catches every request that wants to leave the app.
 - **New columns and tables:** add a step to `UPGRADES`, and never change an older one. Android 8 brings SQLite 3.18, so `ON CONFLICT … DO UPDATE`, `RETURNING` and window functions are missing there.
 - **Nothing half written:** every write is a transaction, and is on the disk before it is confirmed (WAL with `synchronous=FULL`). If the phone is full, the call fails with the code `full`, and the rows stay as they were. A file that SQLite cannot read is put aside as `library.db.broken-…` and not deleted. `status` counts such files in `broken`.
 - **Whose library:** `scope` is empty without a server, otherwise it is the public key of the server and the account. A server without a key is known by its address, until it has one. Then the libraries of all accounts of this address move to the key.
@@ -137,8 +139,10 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 - Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
-- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer to an earlier question sets no account, no cookie and is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
 - The app can end in the middle of a logout or while it leaves a server. So the account goes first, and the folders get another name before they are deleted (`Vanish.kt`). The next start deletes what is left, and all folders of other servers and accounts, see `putAway` in `Offline.kt`.
+- A logout counts from the tap on. The mark `leaving` is written first, then the last changes are sent, and then the server ends the login. If the app ends before that, the next start finds the mark: it shows nothing of the account, answers 401 to what needs a login, and gives the backup no cookie. The interface ends the login on the server as soon as there is a connection, at the latest before the next login, see `finishLogout` in `AuthContext.tsx`. If the server does not answer while the app is open, the mark goes again, and the account stays.
+- Android writes cookies only after some seconds. So the app has them written right after each login and logout.
 - A kept answer can be deleted between the look for it and its use. Then it counts as not kept. An exception in `shouldInterceptRequest` would end the app.
 
 ## Mobile data
@@ -157,6 +161,25 @@ On a metered network, the app is *saving*: lists and changes go through, and a p
 - **Large files** leave the phone only with a permission: the interface asks the user and calls `permit`, and `ServerRequests.kt` refuses everything else. A new address with files belongs into `backend/tests/fixtures/file_addresses.json` and, if it is large, into `Weight.kt`. Tests fail if one is missing.
 - **Downloads and cards** that began on Wi-Fi wait for the next one, unless the user has allowed mobile data for them.
 - **The interface** knows the state from `status().data` of the plugin `ArcivaOffline`, and which pictures are here from `has` and `photos`, see `frontend/src/shared/mobileData.ts`. In a browser and with an older app, everything is loaded as before.
+
+## Downloads
+
+With HTTPS, the system loads files of the server (`DownloadManager`), as in a browser. Without HTTPS, the app does it itself, so that it can check the server before each question. The system would start whenever it wants, for example in another network, and send the login to whatever has the address there. The code is in `mobile/android/…/download/`:
+
+| File | Task |
+| --- | --- |
+| `FileLoader.kt` | Loads a file and goes on where it was. Without Android, so that it can be tested |
+| `Download.kt` | The downloads that are not over yet |
+| `PartFile.kt` | The file in the folder for downloads. Other apps see it only when it is complete |
+| `DownloadWorker.kt` | Runs like a long backup, also while the app is closed, and shows how far it is |
+| `Downloads.kt` | Starts and ends them, and takes over those that older versions gave to the system |
+
+- **Going on:** the app asks for the rest with `Range` and `If-Range`. If the server has another version by now, it sends the whole file, and the app begins anew. A project that changes on the way is such a case. After five times, the download ends with a message.
+- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing. If the app has ended in the middle of the logout, the download gets no login any more, ends, and says so.
+- **Refused:** if the server says that there is no such file, the app does not ask again. If it cannot be reached, the app tries for six days, as Android removes incomplete files after a week.
+- **After the update** from a version before, the app ends what the system had not completed yet, and begins it anew on Wi-Fi. Android does not say which account began it. So it only does this if somebody is logged in, and the server refuses files of others. If nobody is, a notification says that the download has ended.
+- **When it is complete,** the app first notes that and then makes the file visible. If it ends between the two, the next run loads nothing again.
+- Without the permission for notifications, a download runs without a sign of it. The app asks for it at the first one.
 
 ## Memory cards and drives
 
@@ -233,3 +256,5 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ./gradlew lintDebug testDebugUnitTest
 ./gradlew connectedDebugAndroidTest   # needs a device or an emulator
 ```
+
+The tests of the whole app wait up to 3 minutes for a network that is not metered and that Android has checked, because Android begins no backup without one. Without such a network they fail, and do not count as skipped. After a failed test, the state of the network, the planned jobs and the log are in `app/build/outputs/connected_android_test_additional_output`, in CI in the artifact `reports`. See `CheckedNetwork.kt`.

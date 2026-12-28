@@ -323,7 +323,7 @@ const setPairs = (lib: Library, stacked: boolean): Step => ({
 async function deletedProject({ lib, ids: [id], ask }: Question): Promise<Response | null> {
   const row = await projectOf(lib, id)
   if (!row) return null
-  if (lib.alone || (await madeHere(lib, [id])).length) return cannot()
+  if (lib.alone || (await madeHere(lib, [id])).length) return cannot(lib.alone)
   const answer = await ask()
   if (answer.ok) await lib.write([goneStep(lib, id)])
   return answer
@@ -485,6 +485,8 @@ export function answerOf(lib: Library): Answer {
     const withPath = (to: string, query: string) => `${API_BASE}${to}${query ? `?${query}` : ''}`
     const toServer = askServer(lib)
     const ask = () => toServer(withPath(path, search), next)
+    // A picture of the phone, which the app itself has, also without a server.
+    if (path.startsWith('/_phone/')) return ask()
 
     for (const [methods, pattern, answer] of PATTERNS) {
       const found = methods.test(method) && pattern.exec(path)
@@ -518,9 +520,9 @@ export function answerOf(lib: Library): Answer {
         if (method !== 'GET') syncSoon(lib)
         return response
       }
-      return lib.alone ? cannot() : ask()
+      return lib.alone ? cannot(true) : ask()
     }
-    if (lib.alone) return method === 'GET' && path in ALONE ? reply(ALONE[path]) : cannot()
+    if (lib.alone) return method === 'GET' && path in ALONE ? reply(ALONE[path]) : cannot(true)
     return (await needsPhone(lib, `${path} ${text ?? ''}`)) ? cannot() : ask()
   }
 }

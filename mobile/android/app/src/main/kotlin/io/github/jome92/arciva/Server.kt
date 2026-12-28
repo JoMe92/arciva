@@ -19,6 +19,7 @@ object Server {
 
     private const val KEY = "origin"
     private const val IDENTITY = "identity"
+    private const val ALONE = "alone"
 
     /** How long an answer counts while the device stays in the same network. */
     private const val TRUSTED_MS = 10 * 60_000L
@@ -28,6 +29,11 @@ object Server {
     private fun settings(context: Context) = context.getSharedPreferences("server", Context.MODE_PRIVATE)
 
     fun saved(context: Context): String? = settings(context).getString(KEY, null)
+
+    /** Whether the user has decided to use the app without a server. */
+    fun isAlone(context: Context) = saved(context) == null && settings(context).getBoolean(ALONE, false)
+
+    fun startAlone(context: Context) = settings(context).edit(commit = true) { putBoolean(ALONE, true) }
 
     /** The public key of the server. Null if it has not shown one, such as an older version. */
     fun key(context: Context): String? = settings(context).getString(IDENTITY, null)

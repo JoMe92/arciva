@@ -12,11 +12,13 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { takeDropped, type Dropped } from '../shared/droppedFiles'
 import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
 import { t } from '../shared/i18n'
+import { canDo } from '../shared/library'
 
 const NOTHING_FOUND = { message: t('There are no photos or videos in what you chose.') }
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
+  const canImport = canDo('import')
   const { compact } = useCompactLayout()
   const small = useNarrowPage() || compact
   const queryClient = useQueryClient()
@@ -46,7 +48,7 @@ export default function Library() {
     <div
       className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]"
       onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes('Files')) return
+        if (!canImport || !event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
         setDragActive(true)
       }}
@@ -56,6 +58,7 @@ export default function Library() {
       onDrop={(event) => {
         event.preventDefault()
         setDragActive(false)
+        if (!canImport) return
         const taken = takeDropped(event.dataTransfer)
         // Reading a folder can take a while, and not all of it may be wanted.
         if (taken.hasFolder) {
@@ -65,16 +68,18 @@ export default function Library() {
       }}
     >
       <AppHeader title={t('Library')}>
-        <button
-          type="button"
-          onClick={askForFiles}
-          aria-label={t('Import photos')}
-          title={t('Import photos')}
-          className={small ? 'icon-button' : 'btn btn--primary btn--compact'}
-        >
-          <ImportIcon className={small ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
-          {small ? null : t('Import', undefined, 'do it')}
-        </button>
+        {canImport ? (
+          <button
+            type="button"
+            onClick={askForFiles}
+            aria-label={t('Import photos')}
+            title={t('Import photos')}
+            className={small ? 'icon-button' : 'btn btn--primary btn--compact'}
+          >
+            <ImportIcon className={small ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
+            {small ? null : t('Import', undefined, 'do it')}
+          </button>
+        ) : null}
       </AppHeader>
 
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
@@ -85,7 +90,7 @@ export default function Library() {
             key={(location.state as { alike?: string[] } | null)?.alike ? location.key : 'library'}
             mode="page"
             onPickingChanged={setPicking}
-            onImport={askForFiles}
+            onImport={canImport ? askForFiles : undefined}
           />
         </div>
         {dragActive ? (

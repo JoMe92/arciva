@@ -186,7 +186,7 @@ const SOURCES: { value: HubBrowserTab; label: string }[] = [
   { value: 'all', label: t('All') },
   { value: 'project', label: t('Projects') },
   { value: 'date', label: t('Dates') },
-  { value: 'folder', label: t('Folders') },
+  ...(canDo('search') ? [{ value: 'folder' as const, label: t('Folders') }] : []),
 ]
 
 const RATING_OPTIONS = [
@@ -479,7 +479,7 @@ export default function ImageHubBrowser({
   const { data: subjects } = useQuery({
     queryKey: SUBJECTS_KEY,
     queryFn: fetchSubjects,
-    enabled: filtersOpen || Boolean(filters.subjects?.length),
+    enabled: canDo('ai') && (filtersOpen || Boolean(filters.subjects?.length)),
   })
   // Words that are searched by their meaning, or by a photo, cannot be looked up again.
   const albumFilters = meaning.active || alike ? undefined : filtersPayload
@@ -487,6 +487,7 @@ export default function ImageHubBrowser({
   const { data: albums = [] } = useQuery({
     queryKey: ALBUMS_KEY,
     queryFn: fetchAlbums,
+    enabled: canDo('search'),
   })
   const activeAlbum = albumFilters
     ? albums.find((album) => sameFilters(album.filters, albumFilters))
@@ -872,7 +873,9 @@ export default function ImageHubBrowser({
     const count = adding?.length ?? 0
     setNotice({
       message: t('{count} added to {title}.', { count: countLabel(count), title: project.title }),
-      action: () => void takeOut(project, assetIds),
+      action: canDo('remove-from-project', ...(adding ?? []).map(({ primary }) => primary))
+        ? () => void takeOut(project, assetIds)
+        : undefined,
       second: { label: t('Open'), onSelect: () => navigate(`/projects/${project.id}`) },
     })
     setAdding(null)
@@ -1459,7 +1462,7 @@ export default function ImageHubBrowser({
   // With the filters: in their bar, or in the open panel. A phone has room for it only there.
   // The name is asked for in the same place.
   const saveAlbumButton =
-    !albumFilters || activeAlbum ? null : namingAlbum ? (
+    !albumFilters || activeAlbum || !canDo('search') ? null : namingAlbum ? (
       <AlbumNameForm albums={albums} filters={albumFilters} onClose={() => setNamingAlbum(false)} />
     ) : (
       <button
@@ -1616,7 +1619,7 @@ export default function ImageHubBrowser({
 
   // Nothing to search or filter.
   const libraryEmpty =
-    !!onImport &&
+    mode === 'page' &&
     tab === 'all' &&
     !filtersPayload &&
     !unanswered &&
@@ -1668,20 +1671,22 @@ export default function ImageHubBrowser({
               <div className="max-sm:shrink-0 sm:order-last">{summary}</div>
             ) : null}
           </div>
-          <input
-            ref={searchRef}
-            type="search"
-            aria-label={t('Search photos')}
-            title={mode === 'page' ? t('Search photos (/)') : undefined}
-            // Too wide for the first row of a phone.
-            className="field field--search min-w-[120px] flex-1 max-sm:basis-1/2 lg:min-h-control-compact lg:py-1.5"
-            placeholder={t('Search name, camera, May 2024…')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && meaning.available) meaning.ask()
-            }}
-          />
+          {canDo('search') ? (
+            <input
+              ref={searchRef}
+              type="search"
+              aria-label={t('Search photos')}
+              title={mode === 'page' ? t('Search photos (/)') : undefined}
+              // Too wide for the first row of a phone.
+              className="field field--search min-w-[120px] flex-1 max-sm:basis-1/2 lg:min-h-control-compact lg:py-1.5"
+              placeholder={t('Search name, camera, May 2024…')}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && meaning.available) meaning.ask()
+              }}
+            />
+          ) : null}
           {compact ? null : viewSwitch}
           {sortSelect}
           <button
@@ -1713,7 +1718,9 @@ export default function ImageHubBrowser({
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
-        {libraryEmpty || (compact && !filtersOpen && (short || !filtersPayload)) ? null : (
+        {libraryEmpty ||
+        !canDo('search') ||
+        (compact && !filtersOpen && (short || !filtersPayload)) ? null : (
           // On a phone, they would be a third row above the photos while nothing is filtered.
           <SmartAlbums
             albums={albums}
@@ -2198,8 +2205,8 @@ export default function ImageHubBrowser({
                   <EmptyState
                     icon={<LibraryIcon />}
                     title={t('No photos yet')}
-                    action={{ label: t('Import photos'), onSelect: onImport }}
-                    extra={<SwitchHint />}
+                    action={onImport && { label: t('Import photos'), onSelect: onImport }}
+                    extra={onImport && <SwitchHint />}
                   >
                     {t('All your photos will be here, whether or not they belong to a project.')}
                   </EmptyState>

@@ -80,7 +80,7 @@ class BackupWork(
     }
 
     private fun send(origin: String): End {
-        val api = ArcivaApi(origin, WebCookies(origin)) {
+        val api = ArcivaApi(origin, WebCookies(context, origin)) {
             Server.check(context, origin, mayLearn = !UncheckedWifi.isUnchecked(context))
         }
         val account = api.account()

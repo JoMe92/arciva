@@ -11,7 +11,8 @@ import { t } from '../../../shared/i18n'
 
 type ImportFromLibraryProps = {
   projectId: string
-  onBack: () => void
+  /** Without it, there is no other place to choose. */
+  onBack?: () => void
   onClose: () => void
   onAdded: () => void
 }
@@ -62,9 +63,11 @@ export default function ImportFromLibrary({
       closeDisabled={busy}
       wide
       footerLeft={
-        <button type="button" disabled={busy} onClick={onBack} className="btn btn--secondary">
-          {t('Back')}
-        </button>
+        onBack ? (
+          <button type="button" disabled={busy} onClick={onBack} className="btn btn--secondary">
+            {t('Back')}
+          </button>
+        ) : undefined
       }
       footerRight={
         <button

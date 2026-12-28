@@ -7,7 +7,6 @@ import android.graphics.Bitmap
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.CookieManager
@@ -17,6 +16,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
 import androidx.work.ExistingWorkPolicy
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
@@ -35,22 +37,30 @@ import io.github.jome92.arciva.backup.WorkNetwork
 import io.github.jome92.arciva.card.MediaKinds
 import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
+import java.io.IOException
 import java.net.CookieHandler
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
+import java.net.URL
 import java.security.KeyPair
-import java.security.KeyPairGenerator
 import java.security.MessageDigest
-import java.security.Signature
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -64,16 +74,21 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Rule as TestRule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AppTest {
+    @get:TestRule
+    val network = CheckedNetwork()
+
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
     private val server = MockWebServer()
@@ -93,6 +108,9 @@ class AppTest {
     @Volatile
     private var prolonged: String? = null
 
+    /** The next question who is logged in waits for this, and its answer brings a cookie. */
+    private val late = AtomicReference<CountDownLatch?>()
+
     /** The bytes of each upload, by the ID that this server gave the photo. */
     private val arrived = ConcurrentHashMap<Int, ByteArray>()
 
@@ -100,21 +118,12 @@ class AppTest {
     @Volatile
     private var key: KeyPair? = null
 
-    private fun health(nonce: String?): String {
-        val answer = JSONObject().put("ok", true)
-        key?.let { pair ->
-            val proof = Signature.getInstance("SHA256withECDSA").run {
-                initSign(pair.private)
-                update("arciva-identity-1\n$nonce".toByteArray())
-                sign()
-            }
-            answer.put("identity", Base64.getEncoder().encodeToString(pair.public.encoded))
-                .put("proof", Base64.getEncoder().encodeToString(proof))
-        }
-        return answer.toString()
-    }
+    private fun health(nonce: String?) = TestIdentity.health(key, nonce)
 
-    private fun newKey(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+    private fun newKey() = TestIdentity.newKey()
+
+    /** The cookies that came with each question to end the login. */
+    private val loggedOut = CopyOnWriteArrayList<String>()
 
     /** Answers like Arciva, and repeats what it got. */
     private val arciva = object : Dispatcher() {
@@ -123,14 +132,26 @@ class AppTest {
             request.path?.let { paths += it }
             prolonged?.takeIf { request.path in setOf("/auth/me", "/v1/projects") }?.let { json.setHeader("Set-Cookie", "session=$it; HttpOnly; Path=/") }
             if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+            if (request.path == "/auth/me") {
+                late.getAndSet(null)?.let {
+                    it.await(60, TimeUnit.SECONDS)
+                    return json.setHeader("Set-Cookie", "session=late; HttpOnly; Path=/").setBody("""{"id": "me", "email": "me@example.com"}""")
+                }
+            }
             return when (request.path?.substringBefore('?')) {
                 "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
                 "/health" -> {
                     request.getHeader("Cookie")?.let { askedWith += it }
                     json.setHeader("Set-Cookie", "session=foreign; HttpOnly; Path=/").setBody(health(request.requestUrl?.queryParameter("nonce")))
                 }
-                "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
+                // With an age, like the one of Arciva. Android forgets the others when the app ends.
+                "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; Max-Age=3600; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
+                "/auth/logout" -> {
+                    loggedOut += request.getHeader("Cookie").orEmpty()
+                    signedIn = false
+                    json.setHeader("Set-Cookie", "session=; Max-Age=0; HttpOnly; SameSite=Lax; Path=/").setResponseCode(204)
+                }
                 "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
                 "/v1/uploads/check" -> {
                     val sums = JSONObject(request.body.readUtf8()).getJSONArray("checksums")
@@ -162,6 +183,7 @@ class AppTest {
         server.dispatcher = arciva
         server.start()
         Server.save(context, null)
+        context.getSharedPreferences("server", Context.MODE_PRIVATE).edit().remove("alone").commit()
         CookieManager.getInstance().removeAllCookies(null)
     }
 
@@ -292,7 +314,7 @@ class AppTest {
         assertNull(Server.saved(context))
         photograph("connect")
         // The login of an earlier server at the same host.
-        WebCookies(origin).write("session=earlier; Max-Age=600; HttpOnly; Path=/")
+        WebCookies(context, origin).write("session=earlier; Max-Age=600; HttpOnly; Path=/")
 
         // As a user does it.
         run(
@@ -307,7 +329,7 @@ class AppTest {
         assertEquals(origin, Server.saved(context))
         assertTrue("$paths", paths.any { it.startsWith("/health") })
         assertEquals(emptyList<String>(), askedWith.toList())
-        assertEquals("session=earlier", WebCookies(origin).read())
+        assertEquals("session=earlier", WebCookies(context, origin).read())
         photograph("login")
     }
 
@@ -329,11 +351,7 @@ class AppTest {
 
     @Test
     fun showsWhatItKnowsWithoutAConnection() {
-        signedIn = true
-        Server.save(context, origin)
-        open()
-        waitFor("page of the server", "location.origin", "\"$origin\"")
-        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+        openSignedIn()
         val projects = "fetch('/v1/projects').then(r => r.json()).then(x => x[0].title)"
         assertEquals("ok:Summer", await(projects))
 
@@ -374,7 +392,7 @@ class AppTest {
         // The question itself carries no login either, and its answer brings none.
         assertTrue(paths.size >= 2)
         assertEquals(emptyList<String>(), askedWith.toList())
-        assertEquals("session=secret", WebCookies(origin).read())
+        assertEquals("session=secret", WebCookies(context, origin).read())
     }
 
     /** Asking who answers at an address takes no login along and brings none, also after a redirect. */
@@ -404,7 +422,7 @@ class AppTest {
             assertEquals(1, entrance.requestCount)
             assertTrue("$paths", paths.any { it.startsWith("/health") })
             assertEquals(emptyList<String>(), askedWith.toList())
-            assertEquals("session=secret", WebCookies(origin).read())
+            assertEquals("session=secret", WebCookies(context, origin).read())
         } finally {
             entrance.shutdown()
         }
@@ -430,15 +448,116 @@ class AppTest {
 
         prolonged = "second"
         assertEquals("ok:200", await("fetch('/v1/projects').then(r => r.status)"))
-        assertEquals("session=second", WebCookies(origin).read())
+        assertEquals("session=second", WebCookies(context, origin).read())
         prolonged = "third"
-        assertEquals("me", ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account())
-        assertEquals("session=third", WebCookies(origin).read())
+        assertEquals("me", ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }.account())
+        assertEquals("session=third", WebCookies(context, origin).read())
 
         val sent = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.filter { it.path in setOf("/auth/me", "/v1/projects") }
             .map { it.path to it.getHeader("Cookie") }.toList()
         assertEquals("$sent", setOf("/auth/me", "/v1/projects"), sent.map { it.first }.toSet())
         assertTrue("$sent", sent.all { it.second?.startsWith("session=") == true })
+    }
+
+    /**
+     * Notes every request that wants to leave the phone, of the page and of the code. They end at
+     * a proxy that only this app uses, so nothing of the system is among them. The server of the
+     * test has an address of the phone itself, and is asked past the proxy.
+     */
+    private inner class Outside : AutoCloseable {
+        val asked = CopyOnWriteArrayList<String>()
+        private val before = ProxySelector.getDefault()
+        private val proxy = MockWebServer()
+
+        init {
+            proxy.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    asked += request.requestLine
+                    return MockResponse().setResponseCode(502)
+                }
+            }
+            proxy.start()
+            ProxySelector.setDefault(object : ProxySelector() {
+                override fun select(uri: URI): List<Proxy> =
+                    listOf(if (uri.host == "127.0.0.1") Proxy.NO_PROXY else Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxy.port)))
+                override fun connectFailed(uri: URI, address: SocketAddress, error: IOException) = Unit
+            })
+            assertTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE))
+            val changed = CountDownLatch(1)
+            // As the first test, this also starts the WebView, which only the main thread can.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                ProxyController.getInstance().setProxyOverride(
+                    ProxyConfig.Builder().addProxyRule("127.0.0.1:${proxy.port}").build(),
+                    Runnable::run,
+                    changed::countDown,
+                )
+            }
+            assertTrue(changed.await(20, TimeUnit.SECONDS))
+        }
+
+        override fun close() {
+            val changed = CountDownLatch(1)
+            ProxyController.getInstance().clearProxyOverride(Runnable::run, changed::countDown)
+            changed.await(20, TimeUnit.SECONDS)
+            ProxySelector.setDefault(before)
+            proxy.shutdown()
+        }
+    }
+
+    /**
+     * Asks for something of these addresses in each way that a page has. Each way has a name of
+     * its own under `page.example`, because a proxy only hears the name of an https address.
+     */
+    private fun askFor(vararg hosts: String) {
+        for (host in hosts) {
+            run(
+                """(() => {
+                    const at = (way) => '$host/x'.replace('page.example', way + '.page.example');
+                    new Image().src = at('picture');
+                    fetch(at('fetch'), {mode: 'no-cors'}).catch(() => 0);
+                    navigator.sendBeacon(at('beacon'), 'x');
+                    const frame = document.createElement('iframe');
+                    frame.src = at('frame');
+                    document.body.append(frame);
+                    try { new WebSocket(at('socket').replace('http', 'ws')) } catch { }
+                })()""",
+            )
+        }
+    }
+
+    @Test
+    fun nothingLeavesAPhoneWithoutAServer() = Outside().use { outside ->
+        // With a server, every way out is seen. Otherwise an empty list would say nothing. Only a
+        // frame is missing here, because the page may never have one, see `build.gradle.kts`.
+        openSignedIn()
+        askFor("http://page.example")
+        runCatching { (URL("http://code.example/").openConnection() as HttpURLConnection).responseCode }
+        for (host in listOf("picture", "fetch", "beacon", "socket").map { "$it.page.example" } + "code.example") {
+            val end = System.currentTimeMillis() + 60_000
+            while (outside.asked.none { host in it } && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertTrue("$host is not among ${outside.asked}", outside.asked.any { host in it })
+        }
+
+        Server.save(context, null)
+        Server.startAlone(context)
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
+        outside.asked.clear()
+        paths.clear()
+        // The first page is loaded while the app still starts.
+        askFor("https://page.example", "http://page.example", origin)
+        Thread.sleep(3_000)
+        for (path in listOf("/", "/library", "/this-phone", "/map")) {
+            // What still runs in the page before gets no answer any more, and "/" is already open.
+            run("window.isBefore = true; location.assign('$path')")
+            waitFor("page $path", "!window.isBefore && location.pathname === '$path' && !!document.querySelector('header')")
+            askFor("https://page.example", "http://page.example", origin)
+            assertEquals("ok:504", await("fetch('/v1/projects').then(r => r.status)"))
+            Thread.sleep(3_000)
+        }
+        assertEquals(emptyList<String>(), outside.asked.toList())
+        assertEquals(emptyList<String>(), paths.toList())
     }
 
     @Test
@@ -616,6 +735,95 @@ class AppTest {
         assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
     }
 
+    /** A page that was opened again has a new `OfflineServer`, while the old one still waits. */
+    @Test
+    fun aLogoutCountsForWhatAnEarlierPageHasAsked() {
+        openSignedIn()
+        val old = Offline.server!!
+        val release = CountDownLatch(1)
+        late.set(release)
+        val status = CompletableFuture.supplyAsync { old.answer("/auth/me")!!.status }
+        val end = System.currentTimeMillis() + 20_000
+        while (late.get() != null && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertNull("nobody has asked", late.get())
+
+        run("window.isOld = true")
+        open()
+        waitFor("page opened again", "!window.isOld && location.origin === '$origin'")
+        assertNotSame(old, Offline.server)
+        signedIn = false
+        await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
+        assertNull(Offline.known(context))
+        release.countDown()
+        assertEquals(200, status.get(20, TimeUnit.SECONDS))
+
+        assertNull(Offline.known(context))
+        assertNull(Offline.owner!!.account)
+        assertFalse(CookieManager.getInstance().getCookie(origin).orEmpty().contains("late"))
+        assertFalse(File(context.filesDir, "answers").walk().any(File::isFile))
+    }
+
+    /** The app ends right after the tap on "Log out", before the server has heard of it. */
+    @Test
+    fun aLogoutCountsFromTheTapOn() {
+        openSignedIn()
+        val leaving = { value: String -> await("Capacitor.nativePromise('ArcivaOffline', 'leaving', $value).then(x => x.leaving)") }
+        val status = { path: String -> await("fetch('$path').then(r => r.status)") }
+        val change = "Capacitor.nativePromise('ArcivaLibrary', 'run', {steps: [{sql: "
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST', body: '{}'}).then(r => r.status)"))
+        val scope = Library(context).scope()
+        assertTrue(
+            await("$change \"INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, 'unsent', 'stars')\", values: ['$scope']}]}).then(() => 1)").startsWith("ok:"),
+        )
+        val cookies = WebCookies(context, origin)
+
+        // Until the app ends, this page still sends the last changes.
+        assertEquals("ok:false", leaving("{value: true}"))
+        assertEquals("ok:200", status("/auth/me"))
+        assertEquals("session=secret", cookies.read())
+
+        reachable = false
+        run("window.isOld = true")
+        open()
+        waitFor("login without a connection", "!window.isOld && !!document.querySelector('input[type=password]')")
+        assertEquals("ok:true", leaving("{}"))
+        for (path in listOf("/auth/me", "/v1/projects")) assertEquals(path, "ok:401", status(path))
+        assertNull("The backup has a login", cookies.read())
+        assertNull(Offline.known(context))
+
+        // With a connection, the login ends on the server as well.
+        loggedOut.clear()
+        reachable = true
+        run("window.isOld = true")
+        open()
+        waitFor("login", "!window.isOld && !!document.querySelector('input[type=password]')")
+        val end = System.currentTimeMillis() + 60_000
+        while (leaving("{}") != "ok:false" && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertEquals("ok:false", leaving("{}"))
+        assertEquals(listOf("session=secret"), loggedOut.toList())
+        assertNull(cookies.read())
+
+        // What was not sent waits for the next login of the same account.
+        use("me")
+        assertEquals(
+            "ok:stars",
+            await("$change \"SELECT value FROM facts WHERE scope = ? AND name = 'unsent'\", values: ['$scope']}]}).then(a => a.results[0].rows[0].value)"),
+        )
+    }
+
+    /** The server has not ended the login, and the user has seen that. */
+    @Test
+    fun aLogoutThatFailedLeavesTheAccount() {
+        openSignedIn()
+        await("Capacitor.nativePromise('ArcivaOffline', 'leaving', {value: true})")
+        await("Capacitor.nativePromise('ArcivaOffline', 'leaving', {value: false})")
+        reachable = false
+        run("window.isOld = true")
+        open()
+        waitFor("page", "!window.isOld && location.origin === '$origin' && !!window.Capacitor")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+    }
+
     @Test
     fun hidesThePageUntilItIsUnlocked() {
         Server.save(context, origin)
@@ -648,10 +856,6 @@ class AppTest {
         }
         return shown
     }
-
-    private fun shell(command: String): String =
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .reader().use { it.readText() }
 
     @Test
     fun backsUpAPhotoAsTheCameraMadeIt() {
@@ -815,8 +1019,8 @@ class AppTest {
         val seen = CopyOnWriteArrayList<RecordedRequest>()
         val settings = BackupSettings(context)
         Server.save(context, origin, Base64.getEncoder().encodeToString(newKey().public.encoded))
-        WebCookies(origin).write("session=secret; HttpOnly; Path=/; Max-Age=3600")
-        assertNotNull(WebCookies(origin).read())
+        WebCookies(context, origin).write("session=secret; HttpOnly; Path=/; Max-Age=3600")
+        assertNotNull(WebCookies(context, origin).read())
         try {
             settings.connect("me", listOf(Rule("first", null, null, null, mobileData = false, from = null)))
             for ((name, answer) in pages) {

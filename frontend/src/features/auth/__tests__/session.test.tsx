@@ -45,7 +45,7 @@ function Page() {
       <button onClick={() => void logout().catch(alert)}>Log out</button>
     </>
   ) : (
-    <button onClick={() => void login('', '')}>Log in</button>
+    <button onClick={() => void login('', '').catch(alert)}>Log in</button>
   )
 }
 
@@ -162,5 +162,122 @@ describe('an app that starts with the account of last time', () => {
     expect(await screen.findByText('other@example.com')).toBeTruthy()
     expect(clear).toHaveBeenCalled()
     clear.mockRestore()
+  })
+})
+
+describe('a logout in the app for phones', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  let steps: string[] = []
+  /** `unfinished`: the app has ended in the middle of an earlier logout. */
+  const phone = (logout: () => Response | Promise<Response>, unfinished = false) => {
+    steps = []
+    vi.stubGlobal('Capacitor', {
+      isNativePlatform: () => true,
+      plugins: ['ArcivaOffline'],
+      addListener: () => undefined,
+      nativePromise: async (_: string, method: string, options?: { value?: boolean }) => {
+        if (method === 'leaving' && options?.value === undefined) return { leaving: unfinished }
+        if (method === 'clear') unfinished = false
+        if (['leaving', 'clear', 'use'].includes(method))
+          steps.push([method, options?.value].filter((part) => part !== undefined).join(' '))
+        return {}
+      },
+    })
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('/auth/logout')) {
+        steps.push('server')
+        return logout()
+      }
+      if (url.endsWith('/auth/login')) steps.push('login')
+      return url.endsWith('/auth/me') && unfinished
+        ? Response.json({ detail: 'Nobody is logged in.' }, { status: 401 })
+        : Response.json({ id: '1', email: 'me@example.com' })
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthProvider>
+          <Page />
+        </AuthProvider>
+      </QueryClientProvider>
+    )
+  }
+  const done = () => new Response(null, { status: 204 })
+  const noConnection = () => Promise.reject(new TypeError('Failed to fetch'))
+
+  it('is noted before anything else happens', async () => {
+    phone(done)
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText('Log in')).toBeTruthy()
+    expect(steps).toEqual(['leaving true', 'server', 'clear'])
+  })
+
+  // With another account, the app would keep everything for that one from then on.
+  it.each(['1', '2'])('is not undone by an answer from before it, for %s', async (id) => {
+    phone(done)
+    await screen.findByText('me@example.com')
+    // The phone has shown the account of last time, and asks the server who is there now.
+    let answer = (_: Response) => {}
+    const now = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
+    vi.stubGlobal('fetch', async (url: string) => (url.endsWith('/auth/me') ? now() : done()))
+    act(() => void window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: '/auth/me' })))
+    await waitFor(() => expect(now).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText('Log in')).toBeTruthy()
+    await act(async () => answer(Response.json({ id, email: 'me@example.com' })))
+    await act(() => new Promise((settled) => setTimeout(settled, 50)))
+    expect(screen.getByText('Log in')).toBeTruthy()
+    expect(steps).toEqual(['leaving true', 'clear'])
+  })
+
+  it('is taken back if the server does not end the session', async () => {
+    alert.mockClear()
+    phone(noConnection)
+    fireEvent.click(await screen.findByRole('button', { name: 'Log out' }))
+    await waitFor(() => expect(alert).toHaveBeenCalled())
+    expect(steps).toEqual(['leaving true', 'server', 'leaving false'])
+    expect(screen.getByText('me@example.com')).toBeTruthy()
+  })
+
+  it('is finished at the next start, as soon as there is a connection', async () => {
+    let answer: () => Response | Promise<Response> = noConnection
+    phone(() => answer(), true)
+    expect(await screen.findByText('Log in')).toBeTruthy()
+    await waitFor(() => expect(steps).toEqual(['server']))
+    answer = done
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(steps).toEqual(['server', 'server', 'clear']))
+  })
+
+  it('is finished before the next login', async () => {
+    let answer: () => Response | Promise<Response> = noConnection
+    phone(() => answer(), true)
+    await waitFor(() => expect(steps).toEqual(['server']))
+    answer = done
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in' }))
+    expect(await screen.findByText('me@example.com')).toBeTruthy()
+    expect(steps).toEqual(['server', 'server', 'clear', 'login', 'use'])
+  })
+
+  it('stops the login while the server cannot finish it, and says why', async () => {
+    alert.mockClear()
+    const failed = () => Response.json({ detail: 'Out of order' }, { status: 500 })
+    let answer: () => Response | Promise<Response> = failed
+    phone(() => answer(), true)
+    await waitFor(() => expect(steps).toEqual(['server']))
+    fireEvent.click(await screen.findByRole('button', { name: 'Log in' }))
+    await waitFor(() => expect(alert).toHaveBeenCalledTimes(1))
+    const error = alert.mock.calls[0][0] as Error & { status?: number }
+    expect(error.message).toMatch(/the last logout on this phone is not finished.*Out of order/)
+    expect(error.status).toBeUndefined()
+    expect(steps).toEqual(['server', 'server'])
+
+    answer = done
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }))
+    expect(await screen.findByText('me@example.com')).toBeTruthy()
+    expect(steps).toEqual(['server', 'server', 'server', 'clear', 'login', 'use'])
   })
 })

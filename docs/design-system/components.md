@@ -137,7 +137,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 - With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel on a phone. Either all tabs of a bar have one, or none.
 - Tabs stay at the same place when another one is chosen. In a sheet, which stands at the bottom, they would move with its height: there, `OverlayDialog` gets `steady` and has its full height at once.
-- A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone uses it as well.
+- A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone and the pages of the library use it as well.
 
 ## Chip
 

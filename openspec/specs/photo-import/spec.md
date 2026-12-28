@@ -289,6 +289,7 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** a user closes the page while announced photos have not arrived, or nobody has sent such a photo for ten minutes
 - **THEN** its place in the project says "Not uploaded" and what to do, instead of "Processing", and does not count as on its way
 - **AND** the place can be moved to the trash
+- **AND** the number of photos of the project leaves it out, on its card, in the lists and in the project
 
 #### Scenario: The same file fills its place
 - **WHEN** a file is imported whose place says "Not uploaded"
@@ -440,7 +441,7 @@ A device SHALL be able to ask with the SHA-256 checksums of its files which of t
 #### Scenario: Two copies of a file at the same moment
 - **WHEN** two copies of a file that the library has arrive at the same moment
 - **THEN** both uploads end without an error, and the project has the photo once
-- **AND** the list and the card of the project always say the same number of photos
+- **AND** the card of the project counts it once
 
 #### Scenario: The same files again
 - **WHEN** a device asks for the files of an event that were imported from another device

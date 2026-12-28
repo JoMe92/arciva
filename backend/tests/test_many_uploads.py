@@ -268,7 +268,7 @@ async def test_a_photo_that_is_known_is_never_listed_twice(client, begin, put, q
     assert await shown() == ([first], [first], 1)
 
 
-async def _numbers(client, project: str) -> set[int]:
+async def _counted(client, project: str) -> set[int]:
     """How many photos a project has, wherever that is said."""
     cards = {one["id"]: one for one in (await client.get("/v1/projects")).json()}
     hub = (await client.get("/v1/image-hub/projects")).json()["projects"]
@@ -276,8 +276,13 @@ async def _numbers(client, project: str) -> set[int]:
         cards[project]["asset_count"],
         (await client.get(f"/v1/projects/{project}")).json()["asset_count"],
         *(one["asset_count"] for one in hub if one["project_id"] == project),
-        len((await client.get(f"/v1/projects/{project}/assets")).json()),
     }
+
+
+async def _numbers(client, project: str) -> set[int]:
+    """Also in the list, which has the same number if all photos were uploaded."""
+    photos = (await client.get(f"/v1/projects/{project}/assets")).json()
+    return {len(photos), *await _counted(client, project)}
 
 
 @pytest.mark.asyncio

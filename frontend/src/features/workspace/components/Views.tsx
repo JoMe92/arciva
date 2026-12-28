@@ -1240,7 +1240,7 @@ export function DetailView({
         ) : cur ? (
           <>
             <div
-              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--photo-ground)]'} ${cropModeActive ? 'p-6' : compact || photoOnly ? '' : 'p-4'}`}
+              className={`absolute inset-0 ${photoOnly ? 'bg-black' : 'bg-[var(--photo-ground)]'} ${compact || photoOnly ? (cropModeActive ? 'p-6' : '') : 'p-4'}`}
             >
               <div
                 ref={viewerRef}

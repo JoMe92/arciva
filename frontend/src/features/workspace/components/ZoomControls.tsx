@@ -54,6 +54,7 @@ export function ZoomControls({
     realZoom === closeZoom
       ? t('Show at {percent}', { percent: formatPercent(1) })
       : t('Look closely')
+  const shown = realZoom ? formatPercent(zoom / realZoom) : zoomed ? `${fixed(zoom, 1)}×` : t('Fit')
   const percent = (value: number) => `${value * 100}%`
   return (
     <div className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
@@ -100,12 +101,12 @@ export function ZoomControls({
         </button>
         <button
           type="button"
-          aria-label={zoomed ? t('Fit the photo') : closeName}
+          aria-label={`${shown}, ${zoomed ? t('Fit the photo') : closeName}`}
           title={zoomed ? t('Fit the photo (Z)') : t('{action} (Z)', { action: closeName })}
           onClick={() => onZoom(zoomed ? minZoom : closeZoom)}
           className={`${button} min-w-14 tabular-nums`}
         >
-          {realZoom ? formatPercent(zoom / realZoom) : zoomed ? `${fixed(zoom, 1)}×` : t('Fit')}
+          {shown}
         </button>
         <button
           type="button"

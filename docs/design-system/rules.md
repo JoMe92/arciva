@@ -324,6 +324,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | KEY-7 | Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-8 | Text has a contrast of 4.5 to 1; icons, marks and the focus ring 3 to 1 | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
+| KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
+| KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 
 ## Wording
 

@@ -210,13 +210,21 @@ export const isBroken = ({
   status === 'MISSING_SOURCE' ||
   Boolean(metadataWarnings?.includes('DERIVATIVES_FAILED'))
 
+const NOT_UPLOADED = 'NOT_UPLOADED'
+
+/** Its import was left before the file arrived, and nobody sends it any more. */
+export const isNotUploaded = ({ metadataWarnings }: Partial<Pick<Photo, 'metadataWarnings'>>) =>
+  Boolean(metadataWarnings?.includes(NOT_UPLOADED))
+
 /** What is wrong with the photo in a few words, or null. */
 export const problemOf = (photo: Parameters<typeof isBroken>[0]) =>
   isBroken(photo)
     ? t('could not be processed')
-    : photo.metadataWarnings?.includes('INCOMPLETE_FILE')
-      ? t('file is incomplete')
-      : null
+    : isNotUploaded(photo)
+      ? t('not uploaded')
+      : photo.metadataWarnings?.includes('INCOMPLETE_FILE')
+        ? t('file is incomplete')
+        : null
 
 /** Why nothing can be shown of a photo. The first one that fits is the most exact. */
 const REASONS: [RegExp, string][] = [
@@ -232,6 +240,12 @@ const REASONS: [RegExp, string][] = [
     /^TOO_LARGE/,
     t(
       'The picture has more pixels than this server accepts. The file is not damaged. Whoever runs the server can raise the limit.'
+    ),
+  ],
+  [
+    /^NOT_UPLOADED/,
+    t(
+      'The import ended before this photo arrived. Import the file again to fill this place, or move it to the trash.'
     ),
   ],
   [/^MISSING_ORIGINAL/, t('The original file is missing.')],
@@ -257,7 +271,7 @@ const WARNINGS: [RegExp, string][] = [
 export function describeWarnings(codes: string[], broken = false): string[] {
   const has = (code: RegExp) => codes.some((warning) => code.test(warning))
   return [
-    ...(broken ? [reasonOf(codes)] : []),
+    ...(broken || codes.includes(NOT_UPLOADED) ? [reasonOf(codes)] : []),
     ...WARNINGS.filter(([code]) => has(code)).map(([, text]) => text),
   ]
 }

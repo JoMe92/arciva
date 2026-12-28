@@ -789,6 +789,10 @@ class UploadInitIn(BaseModel):
     edits_follow: bool = False
 
 
+class UploadsLeft(BaseModel):
+    asset_ids: list[UUID] = Field(max_length=200)
+
+
 class PhonePhoto(BaseModel):
     asset_id: UUID
     sha256: Sha256
@@ -1921,6 +1925,8 @@ class HubAsset(BaseModel):
     exported: bool = False
     # The file could not be read, so there is no picture of it.
     broken: bool = False
+    # The import was left before the file arrived. Only the trash can have such photos.
+    not_uploaded: bool = False
     width: Optional[int]
     height: Optional[int]
     camera_model: Optional[str] = None

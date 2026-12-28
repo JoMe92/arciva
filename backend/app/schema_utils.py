@@ -34,6 +34,7 @@ ADDED_COLUMNS = {
         "analog_tools",
     ),
     "helpers": ("hardware_address", "wakes", "woken_at"),
+    "uploads": ("arriving_until",),
     "user_sessions": ("device", "ip_address", "new_device"),
     "galleries": (
         "password_hash",

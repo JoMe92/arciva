@@ -8,6 +8,9 @@ Rejected photos are hidden at first: switch off **Hide rejects** in the filters.
 **A photo stays in "processing".**
 Large RAW files take a while, mainly during a big import. If the project says that photos are not being processed, or if nothing changes, ask whoever runs the server to check the [worker](../self-hosting.md#problems).
 
+**A photo says "Not uploaded".**
+Arciva was closed during the import, before this photo arrived. Import the same file again: it fills the empty place, and nothing is stored twice. Or move the place to the trash. After a day, Arciva takes it away by itself. Your file is still where you imported it from.
+
 **I imported photos, but there are fewer than before.**
 Exact duplicates are stored once, and files that are not photos are left out.
 

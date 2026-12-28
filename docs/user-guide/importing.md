@@ -32,6 +32,8 @@ Press the ring in the header, then **Show queue**. You see:
 
 **Pause** holds the import until you press **Go on**, for example while you need the connection for something else. **Stop import** leaves out the photos that still wait. What arrived stays, and if you import the folder again later, nothing is stored twice.
 
+If you close Arciva during an import, a few photos that did not arrive keep an empty place that says **Not uploaded**. Import the same files or the whole folder again: they fill their places. You can also move such a place to the trash.
+
 If the server does not answer for a while, the import waits and goes on by itself. If its disk or your account is full, the import first sends what still fits. Then it pauses and says so. Make space and press **Go on**.
 
 If your login ends during an import, log in again and press **Go on**. If somebody else logs in instead, the photos that wait are left out.

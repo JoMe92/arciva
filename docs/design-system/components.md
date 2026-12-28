@@ -404,7 +404,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Look:** in `LooksTool.tsx`. The photo with the look, its name below, and a line in `--primary` around the chosen one. A tap applies it. The first tile is always "None", which takes it away. The user's own looks have their menu in the top right corner, on `bg-photo-control`, so that it can be seen on every photo. Its name has up to two lines. Until the picture is there, its place is an empty area in `--surface-muted`, never the photo without the look. Pictures in sight come first. A look that was deleted has "Only in this photo" below its name. Groups stand above as chips in one row, the strength below, with the name of the look.
 - **Photo that is not on this phone:** `BlurredPhoto.tsx` shows its colors, blurred, with a cloud. Only the app for phones uses it, while mobile data is saved. It is no error, so never use the sign of `BrokenPhoto.tsx` for it.
 - **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
-- **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
+- **Photo that could not be read, or was not uploaded:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
 - **Card:** recipe `rounded-card border border-border bg-surface p-4`. No shadow, no card in a card.
 
 ## Lists and data

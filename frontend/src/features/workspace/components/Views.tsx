@@ -57,7 +57,7 @@ import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { useHoldsBack, usePicture, usePictureChance } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
-import { isBroken, problemOf, typeLabel } from '../photoFacts'
+import { isBroken, isNotUploaded, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import { useMayDrawEdits } from '../../../shared/hooks/useFastScroll'
@@ -313,10 +313,16 @@ function BrokenBadge({ photo }: { photo: Photo }) {
   return (
     <span className="pointer-events-none absolute left-1 top-1 flex">
       <Badge
-        label={t('Error')}
+        label={isNotUploaded(photo) ? t('Missing') : t('Error')}
         tone="danger"
         icon="!"
-        ariaLabel={isBroken(photo) ? t('Could not be processed') : t('File is incomplete')}
+        ariaLabel={
+          isBroken(photo)
+            ? t('Could not be processed')
+            : isNotUploaded(photo)
+              ? t('Not uploaded')
+              : t('File is incomplete')
+        }
       />
     </span>
   )
@@ -346,7 +352,8 @@ const Thumb = memo(function Thumb({
   const picture = usePicture(photo.thumbSrc)
   const holdsBack = useHoldsBack()
   const unreadable = useUnreadable(photo.thumbSrc)
-  if (isBroken(photo) || unreadable) return <BrokenPhoto />
+  if (isBroken(photo) || isNotUploaded(photo) || unreadable)
+    return <BrokenPhoto codes={photo.metadataWarnings} />
   if (picture !== 'load')
     return (
       <BlurredPhoto
@@ -1485,7 +1492,8 @@ export function DetailView({
       )
     }
 
-    if (isBroken(cur)) return <BrokenPhoto large codes={cur.metadataWarnings} />
+    if (isBroken(cur) || isNotUploaded(cur))
+      return <BrokenPhoto large codes={cur.metadataWarnings} />
 
     return (
       <div className="pointer-events-none">
@@ -1897,6 +1905,13 @@ export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
         tone: 'danger',
         icon: '!',
         ariaLabel: t('Photo {problem}', { problem }),
+      }
+    if (isNotUploaded(p))
+      return {
+        label: t('Not uploaded'),
+        tone: 'danger',
+        icon: '!',
+        ariaLabel: t('Not uploaded'),
       }
     switch (p.status) {
       case 'READY':

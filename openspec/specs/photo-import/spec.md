@@ -422,6 +422,11 @@ The API and the worker SHALL NOT start with a native image module that was built
 ### Requirement: Send only what is missing
 A device SHALL be able to ask with the SHA-256 checksums of its files which of them the account already has. The answer SHALL tell new, present, trashed and deleted files apart. A file whose upload broke off, or whose original is lost, SHALL count as new. Nothing SHALL be told about the files of other accounts, also not by the checksum of a new photo.
 
+#### Scenario: Two copies of a file at the same moment
+- **WHEN** two copies of a file that the library has arrive at the same moment
+- **THEN** both uploads end without an error, and the project has the photo once
+- **AND** the list and the card of the project always say the same number of photos
+
 #### Scenario: The same files again
 - **WHEN** a device asks for the files of an event that were imported from another device
 - **THEN** all of them are present, with the photo each one belongs to

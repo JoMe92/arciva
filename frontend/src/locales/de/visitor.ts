@@ -71,7 +71,6 @@ const texts: Texts = {
   '{n} photo · more are being added': '{n} Foto · weitere kommen noch',
   '{n} photos · more are being added': '{n} Fotos · weitere kommen noch',
   'available until {date}': 'verfügbar bis {date}',
-  'Download all photos': 'Alle Fotos herunterladen',
   'Which photos': 'Welche Fotos',
   'Nothing selected yet. Tap the circle on a photo.':
     'Noch nichts ausgewählt. Tippe auf den Kreis an einem Foto.',
@@ -153,5 +152,19 @@ const texts: Texts = {
   '{n} photo is no longer selected.': '{n} Foto ist nicht mehr ausgewählt.',
   '{n} photos are no longer selected.': '{n} Fotos sind nicht mehr ausgewählt.',
   Undo: 'Rückgängig',
+  'Download all ({what})': 'Alle herunterladen ({what})',
+  'Download selected ({what})': 'Ausgewählte herunterladen ({what})',
+  'Several photos come as one ZIP file. You find it in the app Files, under Downloads. Tap it there to unpack it.':
+    'Mehrere Fotos kommen als eine ZIP-Datei. Du findest sie in der App „Dateien“ unter „Downloads“. Tippe sie dort an, um sie zu entpacken.',
+  'Several photos come as one ZIP file. You find it in the app for files, under Downloads. Tap it there to unpack it.':
+    'Mehrere Fotos kommen als eine ZIP-Datei. Du findest sie in der App für Dateien unter „Downloads“. Tippe sie dort an, um sie zu entpacken.',
+  'For a single photo, open it and tap Download.':
+    'Für ein einzelnes Foto öffne es und tippe auf „Herunterladen“.',
+  'Your photos are ready': 'Deine Fotos sind fertig',
+  'Download all at once, or select only some of them.':
+    'Lade alle auf einmal herunter, oder wähle einzelne aus.',
+  'You can also download the photos, above. That sends nothing.':
+    'Oben kannst du die Fotos auch herunterladen. Damit sendest du nichts.',
+  'Available until {date}.': 'Verfügbar bis {date}.',
 }
 export default texts

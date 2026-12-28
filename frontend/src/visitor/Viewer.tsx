@@ -11,7 +11,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { CommentIcon, DownloadIcon } from '../shared/icons/FeedbackIcons'
 import { count, t } from '../shared/i18n'
 import { trapTab } from '../shared/trapTab'
-import { photoUrl, type Gallery, type Photo, type Shape, type ShapeKind } from './api'
+import { canSelect, photoUrl, type Gallery, type Photo, type Shape, type ShapeKind } from './api'
 import { Shapes, type Placed } from './Shapes'
 import { Stars } from './Stars'
 import { Comments, Composer } from './Talk'
@@ -111,8 +111,8 @@ export function Viewer({
     } else if (writing) return trapTab(event, dialogRef.current)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key === 'ArrowLeft') step(-1)
-    else if (event.key === ' ' && event.target === dialogRef.current && gallery.selection) {
-      if (!locked && !event.repeat) toggle()
+    else if (event.key === ' ' && event.target === dialogRef.current) {
+      if (canSelect(gallery) && !event.repeat) toggle()
     } else return trapTab(event, dialogRef.current)
     event.preventDefault()
   }
@@ -132,7 +132,7 @@ export function Viewer({
   const canTalk = gallery.comments_allowed
   const showsPanel = !compact || talking
   const chooseButton = (dark: boolean) =>
-    gallery.selection ? (
+    gallery.selection || canSelect(gallery) ? (
       <button
         type="button"
         aria-pressed={photo.chosen}
@@ -287,7 +287,7 @@ export function Viewer({
                 <CloseIcon className="h-5 w-5" aria-hidden="true" />
               </button>
             </header>
-          ) : gallery.selection || gallery.stars ? (
+          ) : gallery.selection || gallery.stars || canSelect(gallery) ? (
             <div className="space-y-2 border-b border-border p-4">
               <div className="grid">{chooseButton(false)}</div>
               <div className="flex justify-center text-primary">{stars}</div>

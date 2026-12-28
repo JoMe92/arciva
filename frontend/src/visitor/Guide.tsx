@@ -1,13 +1,20 @@
 import type { ReactNode } from 'react'
 import { CloseIcon } from '../features/workspace/components/icons'
 import { count, rich, t } from '../shared/i18n'
-import type { Gallery } from './api'
+import { formatDate } from '../shared/format'
+import { canDownload, type Gallery } from './api'
 
 /** What the owner expects of a visitor, most important first. Null: only to look. */
-export type Purpose = 'selection' | 'feedback' | null
+export type Purpose = 'selection' | 'feedback' | 'downloads' | null
 
 export const purposeOf = (gallery: Gallery): Purpose =>
-  gallery.selection ? 'selection' : gallery.comments_allowed || gallery.stars ? 'feedback' : null
+  gallery.selection
+    ? 'selection'
+    : gallery.comments_allowed || gallery.stars
+      ? 'feedback'
+      : canDownload(gallery)
+        ? 'downloads'
+        : null
 
 export const sendLabel = (sender?: string) =>
   sender ? t('Send selection to {sender}', { sender }) : t('Send selection to the photographer')
@@ -46,7 +53,7 @@ export function Guide({ gallery, onClose }: { gallery: Gallery; onClose: () => v
         ? t('Everything arrives at {sender} at once. You do not have to send anything.', { sender })
         : t('Everything arrives at once. You do not have to send anything.')
     )
-  }
+  } else title = t('Your photos are ready')
   return (
     <section
       aria-labelledby="guide-title"
@@ -66,11 +73,23 @@ export function Guide({ gallery, onClose }: { gallery: Gallery; onClose: () => v
           <CloseIcon className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
-      <ol className="list-decimal space-y-1 pl-5 text-body">
-        {steps.filter(Boolean).map((step, index) => (
-          <li key={index}>{step}</li>
-        ))}
-      </ol>
+      {steps.length ? (
+        <ol className="list-decimal space-y-1 pl-5 text-body">
+          {steps.filter(Boolean).map((step, index) => (
+            <li key={index}>{step}</li>
+          ))}
+        </ol>
+      ) : null}
+      {canDownload(gallery) ? (
+        <p className={`text-body ${steps.length ? 'mt-3' : ''}`}>
+          {purpose === 'downloads'
+            ? t('Download all at once, or select only some of them.')
+            : t('You can also download the photos, above. That sends nothing.')}
+          {gallery.ends_at
+            ? ` ${t('Available until {date}.', { date: formatDate(gallery.ends_at) })}`
+            : null}
+        </p>
+      ) : null}
     </section>
   )
 }

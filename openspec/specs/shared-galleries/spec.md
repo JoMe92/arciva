@@ -171,6 +171,17 @@ Visitors SHALL be able to select photos by tapping anywhere on them, to select a
 - **WHEN** a visitor clears the selection of all shown photos
 - **THEN** one tap brings it back
 
+### Requirement: Downloads for visitors
+If the owner offers downloads, visitors SHALL be able to download a photo, all photos, or only the selected ones, several as one ZIP file. The page SHALL say how many photos and how many bytes this is, SHALL keep downloading apart from sending, and SHALL say on a phone where the file goes. Selecting for a download SHALL need no name and SHALL tell the owner nothing, if no selection is asked for.
+
+#### Scenario: Some of the photos
+- **WHEN** a visitor selects three photos and downloads the selected ones
+- **THEN** the ZIP file has these three, and nothing is sent to the owner
+
+#### Scenario: Not offered
+- **WHEN** the owner offers no downloads
+- **THEN** no address of the gallery gives a photo as download or a ZIP file, also not for single numbers
+
 ### Requirement: Stars and comments of visitors
 If the owner allows it, visitors SHALL be able to give stars, to comment on photos and on the gallery, and to mark a place on a photo. The owner SHALL be able to answer, to close and to delete comments. Texts SHALL be shown as text only. Nothing of it SHALL change the marks of the owner.
 

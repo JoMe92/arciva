@@ -110,6 +110,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Around a photo there is nothing bright or colourful, and nothing covers it without need.
 - "Only the photo" (F) hides all controls. Arrow keys, or a swipe on a phone, go to the next one.
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
+- A photo that stands there without its edits says so after 1 s, at its lower edge (`EditsComing.tsx`).
 - In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, always the nearest photo next, and nothing that has left the grid. [What a tile shows until then](components.md#progress)
 - Zoom follows the finger or the pointer.
 - At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11), also on a screen with 1.5 or 2 pixels per point. A photo that is a pixel too wide, or starts between two pixels, is drawn anew by the browser and loses its finest detail, grain first. `photoPixels.ts` puts size and place on whole pixels.

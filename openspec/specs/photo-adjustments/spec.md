@@ -6,11 +6,16 @@ Feedback while a photo is adjusted, so that it follows the controls without a no
 ## Requirements
 
 ### Requirement: Immediate feedback
-While a slider moves, the photo SHALL follow with a smaller render. The full render SHALL replace it when the slider rests or is released.
+While a slider moves, the photo SHALL follow with a smaller render. The full render SHALL replace it when the slider rests or is released. The first picture of a photo with edits SHALL be a smaller render as well, from its thumbnail if that has the same colors, and the full one SHALL follow by itself. If the photo stands there without its edits for longer than 1 s, the interface SHALL say that they are coming.
 
 #### Scenario: Drag a slider
 - **WHEN** a user drags a slider of a large photo
 - **THEN** the photo is rendered with at most 960 px on the long edge
+
+#### Scenario: Reload with an edited photo
+- **WHEN** a user reloads the page while a photo with many edits is open
+- **THEN** a small picture with the edits comes first, and the full one replaces it at the same position and size
+- **AND** until then, a quiet word says that the edits are coming
 
 #### Scenario: First move
 - **WHEN** a user opens the sliders of a photo without edits

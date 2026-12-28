@@ -35,6 +35,7 @@ import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
+import { EditsComing } from './EditsComing'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
 import { LargePhoto } from './LargePhoto'
@@ -1333,6 +1334,8 @@ export function DetailView({
       id: cur.id,
       preview_url: developedSrc,
       thumb_url: cur.thumbSrc,
+      // Profiles are developed by the server, which has no small file of them yet.
+      small_url: developedSrc === (cur.previewSrc ?? null) ? cur.thumbSrc : null,
     }
   }, [cur, developedSrc])
 
@@ -1560,6 +1563,7 @@ export function DetailView({
     enabled:
       !cropModeActive &&
       !adjusting &&
+      !rendered?.draft &&
       !cur?.onPhone &&
       !holdsBack &&
       zoomValue > 1 &&
@@ -1786,6 +1790,9 @@ export function DetailView({
                 compact={compact}
                 withButton={!(compact && editing)}
               />
+            ) : null}
+            {workerAsset && quickFixPayload && !newest && !renderError && !unreadable ? (
+              <EditsComing key={cur.id} />
             ) : null}
             {/* It would lie on the ends of lines. The wheel and the keys still zoom. */}
             {compact || cropModeActive || linesActive || !onZoomChange ? null : (

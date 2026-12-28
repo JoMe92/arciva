@@ -124,6 +124,8 @@ const texts: Texts = {
   'Reject (X)': 'Aussortieren (X)',
   'Color label': 'Farbmarkierung',
   '{tag} label': 'Farbmarkierung {tag}',
+  // features/workspace/components/EditsComing.tsx
+  'Your edits will show in a moment…': 'Deine Bearbeitung ist gleich zu sehen…',
   // features/workspace/components/ImportDialog.tsx
   'Keep Arciva open until all photos are imported.':
     'Lass Arciva geöffnet, bis alle Fotos importiert sind.',

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadPhoto, renderPhoto } from './client'
 import { pauseFor } from '../passing'
+import { renderThumb } from './useThumbRender'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 
 type WorkerAsset = {
   id: string
   preview_url?: string | null
   thumb_url?: string | null
+  /** A small file with the same colors, which is here already. */
+  small_url?: string | null
 }
 
 type RenderRequest = {
@@ -26,13 +29,16 @@ export type RenderedPreview = {
   image: ImageData
   /** What it shows, which is behind the newest edits while a slider moves. */
   adjustments: QuickFixAdjustments
+  /** Smaller, and the whole one follows. */
+  draft: boolean
 }
 
 /**
  * Renders Quick Fix adjustments in the WASM worker.
  *
  * Only the newest request matters: while one render is running, later requests
- * replace each other, so dragging a slider never builds up a queue. Photos
+ * replace each other, so dragging a slider never builds up a queue. The first
+ * picture of a photo is a small one, which is there much sooner. Photos
  * without adjustments are not sent to the worker, unless `editing` says that
  * adjustments are likely to follow.
  */
@@ -48,6 +54,8 @@ export function useQuickFixRenderer(
 
   const pendingRef = useRef<RenderRequest | null>(null)
   const runningRef = useRef(false)
+  /** The photo that has a picture already. */
+  const drawnRef = useRef<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   const assetId = asset?.id ?? null
@@ -81,18 +89,24 @@ export function useQuickFixRenderer(
       while (pendingRef.current && !signal.aborted) {
         const request = pendingRef.current
         pendingRef.current = null
+        const { id: assetId, small_url } = request.asset
+        const first = !request.draft && drawnRef.current !== assetId
+        const small = first || request.draft
         try {
-          const image = await renderPhoto(
-            { url: request.url, assetId: request.asset.id },
-            request.adjustments,
-            signal,
-            request.draft
-          )
+          const image =
+            first && small_url
+              ? // Without it, the whole one is the first.
+                await renderThumb(assetId, small_url, request.adjustments, signal).catch(() => null)
+              : await renderPhoto({ url: request.url, assetId }, request.adjustments, signal, small)
           if (signal.aborted) return
+          drawnRef.current = assetId
+          if (first) pendingRef.current ??= request
+          if (!image) continue
           setRendered({
-            assetId: request.asset.id,
+            assetId,
             image,
             adjustments: request.adjustments,
+            draft: small,
           })
           setError(null)
         } catch (err) {

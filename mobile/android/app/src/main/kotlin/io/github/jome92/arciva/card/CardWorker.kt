@@ -165,7 +165,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     private fun send(card: CardImport, files: List<CardFile>, data: MobileData, gate: NetworkGate): Boolean {
         val origin = Server.saved(applicationContext) ?: throw IOException()
-        val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(applicationContext, origin) }
+        val api = ArcivaApi(origin, WebCookies(applicationContext, origin)) { Server.check(applicationContext, origin) }
         if (api.account() != card.account) throw OtherAccount()
         if (card.project != null && card.title != null) api.createProject(card.project, card.title)
         val log = BackupLog(BackupDatabase.of(applicationContext), "$origin ${card.account} card")

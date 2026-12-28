@@ -192,6 +192,12 @@ def _write_with_exiftool(
     return True
 
 
+def _is_there(path: Path) -> bool:
+    """Not after a photo was deleted for good while its rating waited for exiftool.
+    A file beside it would stay forever then, as nobody knows of it."""
+    return path.exists() or placeholder(path).exists()
+
+
 def _write_annotations_sync(
     path: Path,
     state: models.MetadataState | None,
@@ -209,6 +215,8 @@ def _write_annotations_sync(
     if not arguments:
         return
     sidecar = sidecar_path(path)
+    if not _is_there(path):
+        return
     if beside and not path.exists() and not sidecar.exists():
         # The photo is not here, so there is nothing to begin with.
         empty = models.MetadataState(rating=0)
@@ -220,7 +228,7 @@ def _write_annotations_sync(
     elif _write_with_exiftool(path, arguments, sidecar=sidecar):
         return
     # Without exiftool. An existing file may say more than this one would.
-    if state and not sidecar.exists():
+    if state and _is_there(path) and not sidecar.exists():
         sidecar.write_text(_render_sidecar_xml(state), encoding="utf-8")
 
 
@@ -273,6 +281,9 @@ class _Later:
                 logger.exception("annotations: asset=%s not written", asset.id)
 
     async def finish(self) -> None:
+        # If the writing was stopped, the others still wait. Otherwise the next import
+        # would write them, even if it has no rating of its own.
+        self.add(())
         if self._task is None or self._task.done():
             return
         await asyncio.wait([self._task], timeout=self.STOP_SECONDS)

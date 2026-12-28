@@ -376,6 +376,39 @@ async def test_only_the_last_rating_is_written(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_ratings_that_were_left_behind_are_written(monkeypatch):
+    written, begun = [], asyncio.Event()
+
+    async def write(asset, *_):
+        written.append(asset.original_filename)
+        if not begun.is_set():
+            begun.set()
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(annotations, "write_photo_metadata", write)
+    later = annotations._Later()
+    names = ("a.jpg", "b.jpg", "c.jpg")
+    photos = [models.Asset(id=uuid4(), original_filename=name) for name in names]
+    later.add((photo, models.MetadataState(rating=1)) for photo in photos)
+    await begun.wait()
+    # As the end of an event loop does.
+    later._task.cancel()
+    await asyncio.wait([later._task])
+    # Otherwise the next import would write them, whoever they belong to.
+    await later.finish()
+    assert written == list(names)
+
+
+@pytest.mark.parametrize("name", ["photo.raf", "photo.arw", "photo.jpg"])
+@pytest.mark.parametrize("beside", [False, True])
+def test_a_photo_deleted_meanwhile_leaves_nothing(tmp_path, name, beside):
+    # Deleted for good after its rating was given, and before exiftool had its turn.
+    state = models.MetadataState(rating=4)
+    annotations._write_annotations_sync(tmp_path / name, state, beside=beside)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.asyncio
 async def test_rating_given_during_the_import_reaches_the_file(
     client, add_photo, worker, load  # noqa: F811
 ):

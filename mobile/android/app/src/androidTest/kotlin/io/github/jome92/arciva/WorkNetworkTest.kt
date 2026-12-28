@@ -46,6 +46,8 @@ class WorkNetworkTest {
         for (name in listOf(BackupSchedule.RUN, CardWorker.RUN, SAMPLE)) work.cancelUniqueWork(name).result.get()
         jobs.cancel(JOB)
         Server.save(context, null)
+        // Imports of other tests would wait for a server that does not exist. So a run has nothing to do.
+        context.getSharedPreferences("backup", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     private fun begins(network: WorkNetwork) = KeepRunning.during(context, JOB, network) { true }
@@ -71,7 +73,7 @@ class WorkNetworkTest {
         val sample = OneTimeWorkRequestBuilder<BackupWorker>().setConstraints(WorkNetwork.FREE.constraints())
             .setInitialDelay(1, TimeUnit.HOURS).build()
         work.enqueueUniqueWork(SAMPLE, ExistingWorkPolicy.REPLACE, sample).result.get()
-        val planned = { jobs.forNamespace(WORK_MANAGER).allPendingJobs.find { sample.stringId in it.extras.toString() } }
+        val planned = { jobs.forNamespace(WORK_MANAGER).allPendingJobs.find { it.extras.getString("EXTRA_WORK_SPEC_ID") == sample.stringId } }
         val end = System.currentTimeMillis() + 10_000
         while (planned() == null && System.currentTimeMillis() < end) Thread.sleep(100)
         assertEquals(expected, capabilities(planned()!!.requiredNetwork!!))
@@ -127,7 +129,7 @@ class WorkNetworkTest {
     private fun waitForState(id: UUID, state: WorkInfo.State) {
         val end = System.currentTimeMillis() + 30_000
         while (infoOf(id).state != state && System.currentTimeMillis() < end) Thread.sleep(100)
-        assertEquals(state, infoOf(id).state)
+        assertEquals("${infoOf(id)}", state, infoOf(id).state)
     }
 
     @Test
@@ -146,7 +148,8 @@ class WorkNetworkTest {
             waiting.forEach { waitForState(it, WorkInfo.State.SUCCEEDED) }
             BackupSchedule.giveNetwork(context)
             assertEquals(before.map { it + 1 }, waiting.map { infoOf(it).generation })
-            assertEquals(waiting.take(1), work.getWorkInfosForUniqueWork(BackupSchedule.RUN).get().map { it.id })
+            val all = work.getWorkInfosForUniqueWork(BackupSchedule.RUN).get()
+            assertEquals("$all", waiting.take(1), all.map { it.id })
         }
     }
 

@@ -28,6 +28,7 @@ public class TestVpn extends VpnService {
                         .addAllowedApplication("io.github.jome92.arciva")
                         .setMetered(false)
                         .establish();
+                if (tunnel == null) throw new IllegalStateException("Android has refused the VPN");
             }
         } catch (IOException | android.content.pm.PackageManager.NameNotFoundException error) {
             throw new IllegalStateException(error);

@@ -10,7 +10,8 @@ let last: { id: string; at: number; from: number } | null = null
  * key, so that a single one is as fast as ever. Everybody who asks about a photo gets the same end.
  */
 export function pauseFor(photoId: string): number {
-  const now = Date.now()
+  // Unlike the time of day, it never goes back. Otherwise a photo would wait for as long.
+  const now = performance.now()
   if (last?.id !== photoId) {
     const passing = last !== null && now - last.at < PASSING_MS
     last = { id: photoId, at: now, from: passing ? now + STAY_MS : now }

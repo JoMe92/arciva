@@ -71,7 +71,7 @@ While something is removed, healed or copied, an object is found, or dust is sea
 
 #### Scenario: Cancel
 - **WHEN** a user presses "Cancel" or Escape while something is worked on
-- **THEN** the device or the server stops the work, the photo stays as it was, and a late result is not used
+- **THEN** the device or the server stops the work, the photo stays as it was, a late result is not used, and the photo has the focus
 
 #### Scenario: Another photo
 - **WHEN** a user opens another photo while something is worked on

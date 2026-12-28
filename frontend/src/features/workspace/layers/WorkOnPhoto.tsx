@@ -125,6 +125,15 @@ export function WorkOnPhoto({
   // The gray around the photo is only used if the message would lie on the place otherwise.
   const at =
     onPhoto && !covers(size, onPhoto, box) ? onPhoto : place && besidePlace(size, box, viewer)
+  // More than the height beside the panel can still be scrolled to.
+  const height = viewer.bottom - viewer.top - 16
+  const isTight = size.height >= height
+  /** The button is about to disappear, and the next key would begin at the top of the page. */
+  const thenPhoto = (action: () => void) => () => {
+    const message = messageRef.current
+    if (message?.contains(document.activeElement)) message.parentElement?.focus()
+    action()
+  }
   const ended =
     outcome === 'done'
       ? t('Done.')
@@ -158,8 +167,8 @@ export function WorkOnPhoto({
         <div
           ref={messageRef}
           data-testid="work-message"
-          className="absolute z-(--layer-raised) w-max cursor-auto"
-          style={{ ...at, maxWidth: viewer.right - viewer.left - 16 }}
+          className={`absolute z-(--layer-raised) w-max cursor-auto ${isTight ? 'overflow-y-auto' : ''}`}
+          style={{ ...at, maxWidth: viewer.right - viewer.left - 16, maxHeight: height }}
           // Neither paints nor moves the photo.
           onPointerDown={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
@@ -171,13 +180,13 @@ export function WorkOnPhoto({
               since={current.since}
               loaded={current.loaded}
               waiting={works.length - 1}
-              onCancel={cancelWork}
+              onCancel={thenPhoto(cancelWork)}
             />
           ) : failed ? (
             <WorkFailed
               message={failed.message}
-              onRetry={failed.again ?? undefined}
-              onClose={forgetFailure}
+              onRetry={failed.again ? thenPhoto(failed.again) : undefined}
+              onClose={thenPhoto(forgetFailure)}
             />
           ) : null}
         </div>

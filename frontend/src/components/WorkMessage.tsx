@@ -21,7 +21,7 @@ const CARD =
  * With large letters, a phone has little room beside the place: less space and smaller words, and
  * buttons only go below them if that does not help.
  */
-const INSIDE = 'p-3 @max-[14rem]:p-2'
+const INSIDE = 'p-3 @max-[14rem]:px-2 @max-[14rem]:py-1'
 const ROW = 'flex flex-wrap items-center gap-x-3 gap-y-1 @max-[14rem]:gap-x-2'
 
 /**
@@ -100,7 +100,11 @@ export function WorkFailed({
     // Wide and low, as a photo on a phone has little height beside the place.
     <div role="alert" className={`${CARD} w-96`}>
       <div className={`${INSIDE} ${ROW} @max-[24rem]:gap-x-2`}>
-        <WarningIcon className="h-5 w-5 flex-none text-danger" aria-hidden="true" />
+        {/* On a phone with large letters, its room is needed for the words and the button. */}
+        <WarningIcon
+          className="h-5 w-5 flex-none text-danger @max-[14rem]:hidden"
+          aria-hidden="true"
+        />
         <p className="min-w-0 flex-1 basis-20 text-body font-semibold @max-[14rem]:basis-16 @max-[14rem]:text-footnote">
           {message}
         </p>
@@ -108,7 +112,7 @@ export function WorkFailed({
           <button
             type="button"
             onClick={onRetry}
-            className="btn btn--secondary btn--compact @max-[14rem]:order-1"
+            className="btn btn--secondary btn--compact @max-[14rem]:order-1 @max-[14rem]:min-h-[44px]"
           >
             {t('Try again')}
           </button>

@@ -101,6 +101,8 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
 - [x] 6.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
 - [x] 6.9 Tests: change of the network during work, limit reached, older server, second account
+- [x] 6.14 Without HTTPS, the app loads files of the server itself and checks the server before each question. Takes over open downloads of older versions, and removes foreign cookies once
+- [ ] 6.15 Checked on the Redmi A3: a whole project with the app closed, interrupted and changed on the way, cancelled, logout, downloads from before the update, foreign cookies
 - [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android. Until then checked with a metered Wi-Fi
 
 ## 7. Kinds

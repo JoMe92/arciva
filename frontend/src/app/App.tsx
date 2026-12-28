@@ -29,6 +29,7 @@ import { lazyFile } from '../components/lazyFile'
 import PageWaits from './PageWaits'
 import { pages } from './pages'
 import { createQueryClient } from './queryClient'
+import { needsServer } from '../shared/native'
 
 const ProjectIndex = lazyFile(pages.projects, PageWaits)
 const ProjectWorkspace = lazyFile(pages.workspace, PageWaits)
@@ -52,6 +53,10 @@ const FilmProfile = lazyFile(pages.filmProfile, PageWaits)
 const CreationEditor = lazyFile(pages.creationEditor, PageWaits)
 
 const NotFound = lazyFile(pages.notFound, PageWaits)
+const OnlyWithServer = lazyFile(pages.onlyWithServer, PageWaits)
+
+/** Without a server, the menus do not lead there, but an old address may. */
+const withServer = (page: React.ReactElement) => (needsServer() ? <OnlyWithServer /> : page)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
@@ -71,23 +76,23 @@ const AppRoutes: React.FC = () => (
           <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />
           <Route path="/projects/:id" element={<ProjectWorkspace />} />
           <Route path="/library" element={<Library />} />
-          <Route path="/share" element={<Share />} />
-          <Route path="/trash" element={<Trash />} />
+          <Route path="/share" element={withServer(<Share />)} />
+          <Route path="/trash" element={withServer(<Trash />)} />
           <Route path="/this-phone" element={<ThisPhone />} />
-          <Route path="/similar" element={<Similar />} />
-          <Route path="/sort-out" element={<SortOut />} />
-          <Route path="/people" element={<People />} />
-          <Route path="/people/:subjectId" element={<Person />} />
-          <Route path="/where-else/:thingId" element={<WhereElse />} />
-          <Route path="/map" element={<PhotoMap />} />
-          <Route path="/switch" element={<Switch />} />
-          <Route path="/devices" element={<Devices />} />
-          <Route path="/galleries" element={<Galleries />} />
-          <Route path="/galleries/:id" element={<GalleryPage />} />
-          <Route path="/creations" element={<Creations />} />
-          <Route path="/creations/:id" element={<CreationEditor />} />
-          <Route path="/color-profiles" element={<ColorProfiles />} />
-          <Route path="/color-profiles/film/:id" element={<FilmProfile />} />
+          <Route path="/similar" element={withServer(<Similar />)} />
+          <Route path="/sort-out" element={withServer(<SortOut />)} />
+          <Route path="/people" element={withServer(<People />)} />
+          <Route path="/people/:subjectId" element={withServer(<Person />)} />
+          <Route path="/where-else/:thingId" element={withServer(<WhereElse />)} />
+          <Route path="/map" element={withServer(<PhotoMap />)} />
+          <Route path="/switch" element={withServer(<Switch />)} />
+          <Route path="/devices" element={withServer(<Devices />)} />
+          <Route path="/galleries" element={withServer(<Galleries />)} />
+          <Route path="/galleries/:id" element={withServer(<GalleryPage />)} />
+          <Route path="/creations" element={withServer(<Creations />)} />
+          <Route path="/creations/:id" element={withServer(<CreationEditor />)} />
+          <Route path="/color-profiles" element={withServer(<ColorProfiles />)} />
+          <Route path="/color-profiles/film/:id" element={withServer(<FilmProfile />)} />
           <Route path="/hub" element={<Navigate to="/library" replace />} />
           {/* fallback */}
           <Route path="*" element={<NotFound />} />

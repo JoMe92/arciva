@@ -72,7 +72,6 @@ class MainActivity : BridgeActivity() {
         // The plugin tells the page, together with what mobile data allows.
         Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
-        bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, length ->
             download(url, disposition, type, length.takeIf { it > 0 })
         }
@@ -124,7 +123,7 @@ class MainActivity : BridgeActivity() {
      * Without HTTPS, the app does it itself: the system would not ask who the server is.
      */
     private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
-        if (!URLUtil.isNetworkUrl(url)) return
+        if (!URLUtil.isNetworkUrl(url) || Server.saved(this) == null) return
         val isOwn = ServerAddress.origin(url) == Server.saved(this) && url.startsWith("http:", ignoreCase = true)
         val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes, isOwn)
         if (decision == MobileData.Download.ASK) {

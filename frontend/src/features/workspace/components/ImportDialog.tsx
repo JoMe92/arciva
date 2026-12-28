@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ActionList, { type ListedAction } from '../../../components/ActionList'
 import ModalShell from '../../../components/modals/ModalShell'
+import { canDo } from '../../../shared/library'
 import {
   canReadFolders,
   folderOf,
@@ -233,7 +234,8 @@ export default function ImportDialog({
   onFiles,
   onAdded,
 }: ImportDialogProps) {
-  const [fromLibrary, setFromLibrary] = useState(false)
+  // Without a server, it is the only place where photos come from.
+  const [fromLibrary, setFromLibrary] = useState(!canDo('import'))
   const { data: backup } = useBackup(Boolean(projectId))
   // An app that knows rules has a queue for picked files. Before, the app had to stay open.
   const byBackup = Boolean(projectId && backup?.rules)
@@ -366,7 +368,7 @@ export default function ImportDialog({
     return (
       <ImportFromLibrary
         projectId={projectId}
-        onBack={() => setFromLibrary(false)}
+        onBack={canDo('import') ? () => setFromLibrary(false) : undefined}
         onClose={onClose}
         onAdded={() => onAdded?.()}
       />

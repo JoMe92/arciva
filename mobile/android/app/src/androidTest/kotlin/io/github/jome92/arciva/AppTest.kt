@@ -17,6 +17,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
+import androidx.webkit.WebViewFeature
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
@@ -38,7 +41,15 @@ import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
+import java.io.IOException
 import java.net.CookieHandler
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
+import java.net.URL
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
@@ -184,6 +195,7 @@ class AppTest {
         server.dispatcher = arciva
         server.start()
         Server.save(context, null)
+        context.getSharedPreferences("server", Context.MODE_PRIVATE).edit().remove("alone").commit()
         CookieManager.getInstance().removeAllCookies(null)
     }
 
@@ -457,6 +469,107 @@ class AppTest {
             .map { it.path to it.getHeader("Cookie") }.toList()
         assertEquals("$sent", setOf("/auth/me", "/v1/projects"), sent.map { it.first }.toSet())
         assertTrue("$sent", sent.all { it.second?.startsWith("session=") == true })
+    }
+
+    /**
+     * Notes every request that wants to leave the phone, of the page and of the code. They end at
+     * a proxy that only this app uses, so nothing of the system is among them. The server of the
+     * test has an address of the phone itself, and is asked past the proxy.
+     */
+    private inner class Outside : AutoCloseable {
+        val asked = CopyOnWriteArrayList<String>()
+        private val before = ProxySelector.getDefault()
+        private val proxy = MockWebServer()
+
+        init {
+            proxy.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    asked += request.requestLine
+                    return MockResponse().setResponseCode(502)
+                }
+            }
+            proxy.start()
+            ProxySelector.setDefault(object : ProxySelector() {
+                override fun select(uri: URI): List<Proxy> =
+                    listOf(if (uri.host == "127.0.0.1") Proxy.NO_PROXY else Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", proxy.port)))
+                override fun connectFailed(uri: URI, address: SocketAddress, error: IOException) = Unit
+            })
+            assertTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE))
+            val changed = CountDownLatch(1)
+            // As the first test, this also starts the WebView, which only the main thread can.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                ProxyController.getInstance().setProxyOverride(
+                    ProxyConfig.Builder().addProxyRule("127.0.0.1:${proxy.port}").build(),
+                    Runnable::run,
+                    changed::countDown,
+                )
+            }
+            assertTrue(changed.await(20, TimeUnit.SECONDS))
+        }
+
+        override fun close() {
+            val changed = CountDownLatch(1)
+            ProxyController.getInstance().clearProxyOverride(Runnable::run, changed::countDown)
+            changed.await(20, TimeUnit.SECONDS)
+            ProxySelector.setDefault(before)
+            proxy.shutdown()
+        }
+    }
+
+    /**
+     * Asks for something of these addresses in each way that a page has. Each way has a name of
+     * its own under `page.example`, because a proxy only hears the name of an https address.
+     */
+    private fun askFor(vararg hosts: String) {
+        for (host in hosts) {
+            run(
+                """(() => {
+                    const at = (way) => '$host/x'.replace('page.example', way + '.page.example');
+                    new Image().src = at('picture');
+                    fetch(at('fetch'), {mode: 'no-cors'}).catch(() => 0);
+                    navigator.sendBeacon(at('beacon'), 'x');
+                    const frame = document.createElement('iframe');
+                    frame.src = at('frame');
+                    document.body.append(frame);
+                    try { new WebSocket(at('socket').replace('http', 'ws')) } catch { }
+                })()""",
+            )
+        }
+    }
+
+    @Test
+    fun nothingLeavesAPhoneWithoutAServer() = Outside().use { outside ->
+        // With a server, every way out is seen. Otherwise an empty list would say nothing. Only a
+        // frame is missing here, because the page may never have one, see `build.gradle.kts`.
+        openSignedIn()
+        askFor("http://page.example")
+        runCatching { (URL("http://code.example/").openConnection() as HttpURLConnection).responseCode }
+        for (host in listOf("picture", "fetch", "beacon", "socket").map { "$it.page.example" } + "code.example") {
+            val end = System.currentTimeMillis() + 60_000
+            while (outside.asked.none { host in it } && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertTrue("$host is not among ${outside.asked}", outside.asked.any { host in it })
+        }
+
+        Server.save(context, null)
+        Server.startAlone(context)
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
+        outside.asked.clear()
+        paths.clear()
+        // The first page is loaded while the app still starts.
+        askFor("https://page.example", "http://page.example", origin)
+        Thread.sleep(3_000)
+        for (path in listOf("/", "/library", "/this-phone", "/map")) {
+            // What still runs in the page before gets no answer any more, and "/" is already open.
+            run("window.isBefore = true; location.assign('$path')")
+            waitFor("page $path", "!window.isBefore && location.pathname === '$path' && !!document.querySelector('header')")
+            askFor("https://page.example", "http://page.example", origin)
+            assertEquals("ok:504", await("fetch('/v1/projects').then(r => r.status)"))
+            Thread.sleep(3_000)
+        }
+        assertEquals(emptyList<String>(), outside.asked.toList())
+        assertEquals(emptyList<String>(), paths.toList())
     }
 
     @Test

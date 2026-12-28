@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
@@ -20,6 +21,12 @@ object Offline {
     @Volatile
     var owner: Owner? = null
         private set
+
+    /**
+     * Who uses the app now. Without a server, all of it belongs to the phone. Null if there is a
+     * server and nobody is logged in.
+     */
+    fun viewer(context: Context): String? = if (Server.saved(context) == null) RuleOwners.PHONE else owner?.account
 
     /** Told about pictures that are on this phone now. */
     @Volatile

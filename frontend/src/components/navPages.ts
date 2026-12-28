@@ -7,6 +7,7 @@ import PeopleIcon from '../shared/icons/PeopleIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { t } from '../shared/i18n'
+import { canDo } from '../shared/library'
 
 type Page = {
   to: string
@@ -32,6 +33,9 @@ export const LIBRARY_PAGES: Page[] = [
   { to: '/trash', label: t('Trash'), Icon: TrashIcon },
 ]
 
+/** Of a phone without a server, only the first page of each place: the photos and the projects. */
+const offered = (pages: Page[]) => (canDo('server') ? pages : pages.slice(0, 1))
+
 /** The places of the main navigation that have pages below them. */
 const PLACES = [
   { place: '/', name: t('Projects'), back: t('Back to the projects'), pages: PROJECT_PAGES },
@@ -43,7 +47,7 @@ export const pagesAround = (pathname: string) => {
   const first = pathname.replace(/^(\/[^/]+)\/.*/, '$1')
   for (const place of PLACES) {
     const here = place.pages.find(({ to, also }) => to === first || also?.includes(first))
-    if (here) return { ...place, here }
+    if (here) return { ...place, pages: offered(place.pages), here }
   }
   return undefined
 }

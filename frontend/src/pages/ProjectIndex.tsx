@@ -130,7 +130,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   })
 
   const { user } = useAuth()
-  const { checking, welcome } = useWelcome(user?.id, !archiveMode && apiProjects?.length === 0)
+  const { checking, welcome } = useWelcome(
+    user?.id,
+    // It asks where the photos come from, which only a server can fetch.
+    !archiveMode && canDo('server') && apiProjects?.length === 0
+  )
 
   useEffect(() => {
     if (!apiProjects) return
@@ -364,7 +368,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       icon: <ArchiveIcon className="h-5 w-5" />,
       onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
     },
-    ...(project.source === 'api'
+    ...(project.source === 'api' && canDo('server')
       ? [
           {
             key: 'backup',
@@ -492,17 +496,21 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               }
               action={{ label: say('Create project'), onSelect: openCreateModal }}
               secondAction={
-                baseProjects.length
+                baseProjects.length || !canDo('import')
                   ? undefined
                   : { label: say('Import photos'), onSelect: choosePhotos }
               }
-              extra={baseProjects.length ? undefined : <SwitchHint />}
+              extra={baseProjects.length || !canDo('import') ? undefined : <SwitchHint />}
             >
               {baseProjects.length
                 ? null
-                : say(
-                    'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
-                  )}
+                : canDo('import')
+                  ? say(
+                      'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                    )
+                  : say(
+                      'A project holds the photos of a trip, a client or a day, with their edits.'
+                    )}
             </EmptyState>
           )}
         </div>
@@ -514,19 +522,21 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const narrow = useNarrowPage()
   const nothingToFilter = Boolean(apiProjects) && !filtered.length && !activeFilters.length
   const small = isMobileLayout || narrow
-  const addItems: MenuItem[] = [
-    {
-      key: 'import',
-      label: say('Import photos'),
-      icon: <ImportIcon className="h-5 w-5" />,
-      onSelect: choosePhotos,
-    },
-    {
-      key: 'restore',
-      label: say('Restore a backup…'),
-      onSelect: () => setRestoring(true),
-    },
-  ]
+  const addItems: MenuItem[] = !canDo('import')
+    ? []
+    : [
+        {
+          key: 'import',
+          label: say('Import photos'),
+          icon: <ImportIcon className="h-5 w-5" />,
+          onSelect: choosePhotos,
+        },
+        {
+          key: 'restore',
+          label: say('Restore a backup…'),
+          onSelect: () => setRestoring(true),
+        },
+      ]
   const header = (
     <AppHeader title={title}>
       {archiveMode ? null : small ? (
@@ -559,14 +569,16 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             <PlusIcon className="h-4 w-4" aria-hidden="true" />
             {say('New project')}
           </button>
-          <OverflowMenu
-            label={say('More ways to begin')}
-            trigger={{
-              className: 'icon-button',
-              content: <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />,
-            }}
-            items={addItems}
-          />
+          {canDo('import') ? (
+            <OverflowMenu
+              label={say('More ways to begin')}
+              trigger={{
+                className: 'icon-button',
+                content: <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />,
+              }}
+              items={addItems}
+            />
+          ) : null}
         </div>
       )}
     </AppHeader>

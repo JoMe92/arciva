@@ -188,7 +188,7 @@ class BackupPlugin : Plugin() {
     }
 
     /** Who uses the app now. Everything that the interface hears is for this account only. */
-    private val viewer get() = if (Server.saved(context) == null) RuleOwners.PHONE else Offline.owner?.account
+    private val viewer get() = Offline.viewer(context)
 
     private fun withRule(rules: List<Rule>, rule: Rule): List<Rule> {
         val media = PhoneMedia(context)

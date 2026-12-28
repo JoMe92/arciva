@@ -263,6 +263,8 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 | Lock of the app | Kinds and suggested deletions, except screenshots by their album |
 
 - **No account.** The library belongs to the phone. The lock of the app protects it. The interface shows only the login without a user today, keeps no changes and imports nothing. So the local library answers as the user "this phone". On the side of the app, the pictures of the gallery, the list of its photos, the log, copies of memory cards and shared photos lose their tie to an account in the same way.
+- **Nothing leaves the phone** is a rule of the app, not only of the interface: without a server, the app lets no request out, also not to other addresses such as those of a map. A test on a device catches every request that wants to leave, and one of the interface opens each page and fails with the first question for a server.
+- **Pages of a server** are not in the menus. Whoever has their address reads that the page needs a server.
 - **RAW files** show the picture that the camera put inside them, and say that a server develops them. Tried on the Redmi A3 with Android 15 and eight free DNG files of phones (task 5.2):
 
   | Phone | What Android gives |

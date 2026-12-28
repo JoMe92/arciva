@@ -852,6 +852,8 @@ const texts: Texts = {
   'Move without snapping to lines': 'Verschieben, ohne an Linien einzurasten',
   'Shift + drag a corner': 'Umschalt + Ecke ziehen',
   'Keep the proportions': 'Seitenverhältnis beibehalten',
+  'This needs a server. You use Arciva only on this phone.':
+    'Das braucht einen Server. Du nutzt Arciva nur auf diesem Handy.',
   'This needs your server. Only this phone has the photo so far.':
     'Dafür brauchst du deinen Server. Bisher hat nur dieses Handy das Foto.',
   'Undo, with Shift redo': 'Rückgängig machen, mit Umschalt wiederholen',

@@ -204,7 +204,7 @@ function ProjectSettingsContent({
             </div>
           </Section>
         ) : null}
-        {project.source === 'api' ? (
+        {project.source === 'api' && canDo('server') ? (
           <Section
             title={t('Backup')}
             hint={t(

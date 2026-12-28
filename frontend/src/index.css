@@ -318,7 +318,7 @@ body {
 }
 
 /* Leaves the navigation at the bottom free. */
-@media (max-width: 1023px), (max-height: 499px) {
+@media (max-width: 63.99rem), (max-height: 499px) {
   .install-hint {
     bottom: calc(5rem + var(--safe-bottom));
   }
@@ -389,7 +389,7 @@ body {
 /* Phones in landscape: the same height as in useCompactLayout. */
 @custom-variant short (@media (max-height: 499px));
 
-@media (max-width: 600px) {
+@media (max-width: 37.5rem) {
   .install-hint {
     left: 1rem;
     right: 1rem;
@@ -410,7 +410,7 @@ body {
 }
 
 /* Several would leave no room for the page of a phone. The next one follows. */
-@media (max-width: 639px), (max-height: 499px) {
+@media (max-width: 39.99rem), (max-height: 499px) {
   .page-notices > :not(:first-child) {
     display: none;
   }
@@ -466,7 +466,7 @@ body:has(.nav-rail) #root .safe-x {
   border-radius: 1.5rem 1.5rem 0 0;
 }
 
-@media (min-width: 1024px) and (min-height: 500px) {
+@media (min-width: 64rem) and (min-height: 500px) {
   .agent-panel {
     top: 0;
     left: auto;
@@ -489,7 +489,7 @@ body:has(.nav-rail) #root .safe-x {
   }
 }
 
-@media (min-width: 1280px) and (min-height: 500px) {
+@media (min-width: 80rem) and (min-height: 500px) {
   body[data-agent='open'] #root {
     padding-right: var(--agent-width, 380px);
   }
@@ -537,14 +537,14 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
   display: none;
 }
 
-@media (max-width: 1023px) and (min-height: 500px) {
+@media (max-width: 63.99rem) and (min-height: 500px) {
   body[data-agent='open'] .app-screen--photo {
     height: 40dvh;
     min-height: 0;
   }
 }
 
-@media (min-width: 1024px) and (min-height: 500px) {
+@media (min-width: 64rem) and (min-height: 500px) {
   body[data-agent='open'] .beside-assistant {
     right: var(--agent-width, 380px);
     bottom: 0;
@@ -680,7 +680,7 @@ body:has([data-assistant='beside']):not(:has([data-assistant='covered'])) .agent
   background: var(--surface, #ffffff);
 }
 
-@media (max-width: 1023px), (max-height: 499px) {
+@media (max-width: 63.99rem), (max-height: 499px) {
   .dialog-backdrop {
     align-items: flex-end;
     padding: 0;

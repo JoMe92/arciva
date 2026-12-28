@@ -1377,7 +1377,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     f" {', '.join(waiting)} changes nothing until the user paints, which "
                     "you cannot do. So do not say that the photo is changed there. Tell "
                     "the user to open “Edit” and “Layers”, choose this layer in the list, "
-                    "press “Brush” and then paint. What the template says about it: "
+                    "press “Brush” and then paint. On a large screen, “Brush” is under "
+                    "“Mask”. What the template says about it: "
                     f"{template.next}"
                 )
             if len(waiting) == len(layers):

@@ -24,8 +24,8 @@ it('changes names only after the guide was read', () => {
   expect(readTheGuide([{ label: 'Looked at the guide: import' }])).toBe(true)
   // A layer that the user has to paint, with what to press for it.
   expect(readTheGuide([{ label: 'Prepared “Haut” in 1 photo' }])).toBe(true)
-  expect(withNames('Öffne “Edit” und “Layers”, wähle “Haut” und dann “Brush”.')).toBe(
-    'Öffne “Bearbeiten” und “Ebenen”, wähle “Haut” und dann “Pinsel”.'
+  expect(withNames('Öffne “Edit” und “Layers”, wähle “Haut”, “Mask” und “Brush”.')).toBe(
+    'Öffne “Bearbeiten” und “Ebenen”, wähle “Haut”, “Maske” und “Pinsel”.'
   )
   expect(readTheGuide([{ label: 'Shows you: import' }])).toBe(true)
   expect(readTheGuide([{ label: 'Looked at your library' }])).toBe(false)

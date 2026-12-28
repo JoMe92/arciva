@@ -213,10 +213,18 @@ impl FinishedPhoto {
     }
 
     /// The part `(x, y, width, height)`, given as fractions of the photo, as a JPEG in
-    /// which the whole photo would be `photo_width` wide.
-    fn region(&self, py: Python<'_>, part: [f64; 4], photo_width: u32) -> PyResult<Py<PyBytes>> {
-        let jpeg =
-            guarded(py, || self.0.region(part, photo_width)).map_err(PyValueError::new_err)?;
+    /// which the whole photo would be `photo_width` wide. `grain` is for a photo that was
+    /// finished without its film grain, as JSON.
+    #[pyo3(signature = (part, photo_width, grain=None))]
+    fn region(
+        &self,
+        py: Python<'_>,
+        part: [f64; 4],
+        photo_width: u32,
+        grain: Option<String>,
+    ) -> PyResult<Py<PyBytes>> {
+        let jpeg = guarded(py, || self.0.region(part, photo_width, grain.as_deref()))
+            .map_err(PyValueError::new_err)?;
         Ok(PyBytes::new(py, &jpeg).unbind())
     }
 }

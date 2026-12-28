@@ -295,23 +295,52 @@ const texts: Texts = {
   'Update Arciva on the server to save templates for layers.':
     'Aktualisiere Arciva auf dem Server, um Vorlagen für Ebenen zu speichern.',
 
+  // features/workspace/components/LookDialog.tsx
+  'Save look': 'Look speichern',
+  'Name and group': 'Name und Gruppe',
+  'Update “{name}”': '„{name}“ aktualisieren',
+  Update: 'Aktualisieren',
+  'There is a look with this name. It will be replaced.':
+    'Es gibt schon einen Look mit diesem Namen. Er wird ersetzt.',
+  Group: 'Gruppe',
+  'What belongs to it': 'Was dazugehört',
+  'The edits of this photo, and the values of its look “{name}” for all tools that you did not change.':
+    'Die Bearbeitung dieses Fotos, und bei allen unveränderten Werkzeugen die Werte seines Looks „{name}“.',
+  'The edits of this photo. Its crop, layers and retouching stay with it.':
+    'Die Bearbeitung dieses Fotos. Zuschnitt, Ebenen und Retusche bleiben beim Foto.',
+  'Photos that have this look already stay as they are.':
+    'Fotos, die diesen Look schon haben, bleiben unverändert.',
+  'The look could not be saved. {message}': 'Der Look konnte nicht gespeichert werden. {message}',
   // features/workspace/components/LooksTool.tsx
-  'The look could not be saved.': 'Der Look konnte nicht gespeichert werden.',
+  Look: 'Look',
+  'All ¦ looks': 'Alle',
+  'Own ¦ looks': 'Eigene',
+  'None ¦ look': 'Ohne',
+  'Groups of looks': 'Gruppen von Looks',
+  '+ Save…': '+ Speichern…',
+  'Edit the photo first, then save its edits as a look.':
+    'Bearbeite zuerst das Foto und speichere dann die Bearbeitung als Look.',
+  'Change name and group…': 'Name und Gruppe ändern…',
+  'Update with this photo…': 'Mit diesem Foto aktualisieren…',
+  'Takes over the edits of the open photo': 'Übernimmt die Bearbeitung des offenen Fotos',
+  '“{name}” is saved.': '„{name}“ ist gespeichert.',
+  '“{name}” will be deleted for good. Photos that have it stay as they are.':
+    '„{name}“ wird endgültig gelöscht. Fotos mit diesem Look bleiben unverändert.',
+  'You have no looks of your own yet. Edit a photo, then save its edits as a look.':
+    'Du hast noch keine eigenen Looks. Bearbeite ein Foto und speichere die Bearbeitung als Look.',
   'The look could not be deleted.': 'Der Look konnte nicht gelöscht werden.',
   'Your looks could not be loaded.': 'Deine Looks konnten nicht geladen werden.',
-  'Your looks': 'Deine Looks',
   'Delete {name} for good': '{name} endgültig löschen',
   '“{name}” will be deleted for good.': '„{name}“ wird endgültig gelöscht.',
-  'Built-in looks': 'Mitgelieferte Looks',
-  'Built in': 'Mitgeliefert',
-  'Looks by the assistant': 'Looks vom Assistenten',
-  'By the assistant': 'Vom Assistenten',
-  'Match a picture': 'Wie ein anderes Bild',
+  'Look from the assistant': 'Look vom Assistenten',
+  'Look from the assistant…': 'Look vom Assistenten…',
+  'Like another picture…': 'Wie ein anderes Bild…',
+  'Attach the picture to the message': 'Hänge das Bild an die Nachricht an',
+  'In the style of…': 'Im Stil von…',
+  'Write the name of a photographer': 'Schreibe den Namen einer Fotografin oder eines Fotografen',
   'Give this photo the look of the picture I attach':
     'Gib diesem Foto den Look des Bildes, das ich anhänge',
-  'Photographer…': 'Im Stil von…',
   'Develop this photo in the style of': 'Entwickle dieses Foto im Stil von',
-  'Save the edits of this photo as a look': 'Bearbeitung dieses Fotos als Look speichern',
   // features/workspace/components/MobileComponents.tsx
   'Export ¦ short': 'Export',
   Use: 'Übernehmen',
@@ -434,6 +463,16 @@ const texts: Texts = {
   Vignette: 'Vignette',
   Geometry: 'Geometrie',
   Versions: 'Versionen',
+  Develop: 'Entwickeln',
+  'Your server can develop this photo as soon as it has it.':
+    'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
+  'This photo is finished. Only a scan of film needs to be developed.':
+    'Dieses Foto ist fertig. Nur der Scan eines Films muss entwickelt werden.',
+  'This photo is finished. There is nothing to develop.':
+    'Dieses Foto ist fertig. Hier gibt es nichts zu entwickeln.',
+  'No tilted horizon was found.': 'Es wurde kein schiefer Horizont gefunden.',
+  'Your crop stays. Reset it to let Arciva straighten the photo.':
+    'Dein Zuschnitt bleibt. Setze ihn zurück, damit Arciva das Foto begradigen kann.',
   'Select a photo to start adjusting it.': 'Wähle ein Foto aus, um es zu bearbeiten.',
   'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)',
   'Redo (Ctrl+Shift+Z)': 'Wiederholen (Strg+Umschalt+Z)',
@@ -728,6 +767,52 @@ const texts: Texts = {
   'Add {n} photos to project…': '{n} Fotos zu Projekt hinzufügen…',
   'New project from this photo…': 'Neues Projekt aus diesem Foto…',
   'New project from {n} photos…': 'Neues Projekt aus {n} Fotos…',
+  // features/workspace/grain
+  'Fine 50': 'Fein 50',
+  'Classic 400': 'Klassisch 400',
+  'Modern 100': 'Modern 100',
+  'Modern 400': 'Modern 400',
+  'Pushed 1600': 'Gepusht 1600',
+  'Pushed 3200': 'Gepusht 3200',
+  'Portrait 160': 'Porträt 160',
+  'Portrait 400': 'Porträt 400',
+  'Everyday 200': 'Alltag 200',
+  'Low light 800': 'Nacht 800',
+  'Slide 50': 'Dia 50',
+  'Slide 100': 'Dia 100',
+  'Daylight 50': 'Tageslicht 50',
+  'Daylight 250': 'Tageslicht 250',
+  'Tungsten 500': 'Kunstlicht 500',
+  'Color negative': 'Farbnegativ',
+  'Slide ¦ film': 'Dia',
+  'Simple ¦ grain': 'Einfach',
+  'None ¦ grain': 'Ohne',
+  'Kinds of film': 'Arten von Film',
+  'This photo has its own setting instead of the grain of the look “{name}”.':
+    'Dieses Foto hat eine eigene Einstellung statt der Körnung vom Look „{name}“.',
+  'The look “{name}” brings this grain: {grain}. What you choose or change here takes its place.':
+    'Der Look „{name}“ bringt diese Körnung mit: {grain}. Was du hier wählst oder änderst, ersetzt sie.',
+  'Use the grain of the look': 'Körnung des Looks verwenden',
+  Roughness: 'Rauheit',
+  'Film format': 'Filmformat',
+  'Medium ¦ film format': 'Mittel',
+  'Large ¦ film format': 'Groß',
+  'On a larger film, the same grain is smaller in the photo.':
+    'Auf größerem Film ist dieselbe Körnung im Foto feiner.',
+  'Color share': 'Farbanteil',
+  'Loading all pixels of the photo…': 'Alle Pixel des Fotos werden geladen…',
+  'Judge grain at {percent}. A smaller picture shows less of it.':
+    'Körnung bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
+  'This grain looks coarser in a smaller picture. Judge it at {percent}.':
+    'Diese Körnung wirkt in einem kleineren Bild gröber. Bei {percent} beurteilen.',
+  'An export in full size has this grain.': 'Ein Export in voller Größe hat diese Körnung.',
+  'Only the grain. The colors stay.': 'Nur die Körnung. Die Farben bleiben.',
+  'Choose a grain, then set its strength here.':
+    'Wähle eine Körnung. Hier stellst du dann ihre Stärke ein.',
+  'Exposed in little light and developed for longer, which makes the grain coarse.':
+    'Bei wenig Licht belichtet und länger entwickelt, darum ist das Korn grob.',
+  'Film for the warm light of lamps. Here only its grain counts, not its colors.':
+    'Film für das warme Licht von Lampen. Hier zählt nur seine Körnung, nicht seine Farben.',
 }
 
 export default texts

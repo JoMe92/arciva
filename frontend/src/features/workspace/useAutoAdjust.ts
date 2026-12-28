@@ -2,7 +2,11 @@ import { useCallback, useRef, type RefObject } from 'react'
 import { countLabel } from '../hub/utils'
 import type { SuggestedAdjustments } from '../../shared/api/assets'
 import { correctedParts, withSuggestion, type QuickFixAction } from './autoActions'
-import { createDefaultQuickFixState, type QuickFixState } from './quickFixState'
+import {
+  createDefaultQuickFixState,
+  isQuickFixGroupDefault,
+  type QuickFixState,
+} from './quickFixState'
 import { t } from '../../shared/i18n'
 import { formatNumber } from '../../shared/format'
 
@@ -90,10 +94,17 @@ export function useAutoAdjust({
         const which = one ? t('The photo') : countLabel(missed)
         notify({ message: t('{which} could not be analysed.{reason}', { which, reason }) })
       } else if (!count) {
+        const cropped = ids.some(
+          (id) => statesRef.current[id] && !isQuickFixGroupDefault(statesRef.current[id], 'crop')
+        )
         notify({
-          message: one
-            ? t('There is nothing to correct in this photo.')
-            : t('There is nothing to correct in these photos.'),
+          message: !one
+            ? t('There is nothing to correct in these photos.')
+            : action !== 'auto_crop'
+              ? t('There is nothing to correct in this photo.')
+              : cropped
+                ? t('Your crop stays. Reset it to let Arciva straighten the photo.')
+                : t('No tilted horizon was found.'),
         })
       } else if (!one) {
         const rest = ids.length - count - missed

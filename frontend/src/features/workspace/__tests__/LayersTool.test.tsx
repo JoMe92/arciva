@@ -65,7 +65,6 @@ function Page({ layers, compact }: { layers: Layer[]; compact?: boolean }) {
       compact={compact}
       hasSelection
       selectionCount={1}
-      onStartCrop={vi.fn()}
       cropping={false}
       local={edits}
       quickFixState={saved}

@@ -1358,7 +1358,27 @@
       0 0 0 4px var(--primary);
   }
 
-  :is(.btn, .field, .chip, .switch, .color-swatch):focus-visible {
+  /* A choice that shows what it does as a picture, with its name below. */
+  .choice-tile {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-tile);
+    background-color: var(--surface);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .choice-tile[aria-pressed='true'] {
+    border-color: var(--primary);
+    background-color: var(--surface-muted);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+
+  :is(.btn, .field, .chip, .switch, .color-swatch, .choice-tile):focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
@@ -1368,7 +1388,7 @@
     outline-offset: -4px;
   }
 
-  :is(.btn, .field, .chip, .switch, .color-swatch):disabled {
+  :is(.btn, .field, .chip, .switch, .color-swatch, .choice-tile):disabled {
     cursor: not-allowed;
     opacity: 0.5;
   }

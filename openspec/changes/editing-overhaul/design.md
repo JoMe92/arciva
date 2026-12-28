@@ -69,6 +69,11 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 - `null` or a missing `look` in a request are different, see below.
 - A camera profile cannot be mixed in. A look with one sets it in Develop, and says so.
 - Looks that were saved so far are applied as a step without being converted. Photos that got a look earlier keep their sliders.
+- Older looks can have layers for the whole photo or with a gradient. These cannot be part of a step: they are added to the layers of the photo with `preset: "look"`, always at full strength, and leave together with the look.
+- A photo whose edits already have all values of the look, together with the look it has, gives them to the step: these sliders go back to neutral and the strength is 100 %. Otherwise they would count twice. This does not happen if a single value differs.
+- The noise reduction and the removal of colored fringes of older looks are left out: they belong to the photo that the look was made from.
+- If a look has grain, the interface gives the copy in the photo a `seed`, as it does for the grain of the photo.
+- `category` of a look is `color`, `bw` or `film`, or the name of a group of the user. An empty one is sorted by its values: black and white, otherwise color.
 
 ### Older pages
 

@@ -36,6 +36,8 @@ type QuickFixGroupProps = {
   defaultOpen?: boolean
   /** A layer cannot have it. */
   wholePhotoOnly?: boolean
+  /** Its controls are in use. */
+  alwaysOpen?: boolean
 }
 
 function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
@@ -106,8 +108,10 @@ export function QuickFixGroup({
   onAuto,
   defaultOpen,
   wholePhotoOnly = false,
+  alwaysOpen = false,
 }: QuickFixGroupProps) {
-  const [open, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
+  const [chosenOpen, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
+  const open = chosenOpen || alwaysOpen
   const activeGroup = useContext(ActiveGroupContext)
   const changed = useContext(ChangedGroupsContext).includes(title)
   const onLayer = useContext(OnLayerContext)

@@ -19,8 +19,8 @@ Each part is a pull request of its own.
 - [ ] C.1 Four wheels at once, with keys
 
 ## D. Looks
-- [ ] D.1 Renderer: look as a step
-- [ ] D.2 New menu, groups, more looks, looks after Develop
+- [x] D.1 Renderer: look as a step
+- [x] D.2 New menu, groups, more looks, looks after Develop
 
 ## E. Templates
 - [x] E.1 Dodge & Burn
@@ -31,8 +31,8 @@ Each part is a pull request of its own.
 - [ ] F.2 Lines on the photo, "Auto", crop without empty corners
 
 ## G. Grain
-- [ ] G.1 Renderer: profiles, size by the picture
-- [ ] G.2 Library of profiles
+- [x] G.1 Renderer: profiles, size by the picture
+- [x] G.2 Library of profiles
 
 ## Whole application
 - [ ] H.1 Rules in the design system

@@ -20,9 +20,8 @@ import {
 } from '../quickFixState'
 import { EditActions, UndoIcon } from './EditActions'
 import {
-  groupsOf,
   isLayerTool,
-  isToolChanged,
+  isStacked,
   lastTools,
   NOT_HIDDEN,
   rememberTool,
@@ -34,12 +33,15 @@ import {
 import Tabs from '../../../components/Tabs'
 import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
-import { EditPanelContext, type EditPanel } from './editContext'
+import { MaskIcon, RetouchIcon } from '../../../shared/icons/EditPartIcons'
+import { EditPanelContext, type CropInPanel, type EditPanel } from './editContext'
 import { useLiveEdits } from './useLiveEdits'
 import { HistogramIcon } from './PhotoTonesPanel'
 import type { VersionsOf } from './VersionsTool'
 import type { ProfilePhoto } from './ProfileTool'
 import { LayersOfPhoto, MaskOfLayer } from './tools/LayersGroup'
+import { VersionsButton, VersionsGroup } from './tools/VersionsGroup'
+import { DevelopPart } from './parts/DevelopPart'
 import { LightPart } from './parts/LightPart'
 import { ColorPart } from './parts/ColorPart'
 import { CropPart } from './parts/CropPart'
@@ -49,6 +51,7 @@ import { LocalPart } from './parts/LocalPart'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
+import type { Look } from '../lookSteps'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
@@ -67,7 +70,8 @@ type QuickFixPanelProps = {
   film?: boolean
   /** Counts how often the user asked for it with its key. See `openFilmTool`. */
   filmAsked?: number
-  onStartCrop: () => void
+  /** The controls for the crop. */
+  crop?: CropInPanel
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
@@ -84,8 +88,8 @@ type QuickFixPanelProps = {
   editedCount?: number
   /** Whether any of them has edits. Without it, only the open photo counts. */
   canReset?: boolean
-  /** Replaces all edits but crop and geometry. Without it, looks are not offered. */
-  onApplyLook?: (look: QuickFixState) => void
+  /** Null takes the look away. Without it, looks are not offered. */
+  onApplyLook?: (look: Look | null) => void
   /** Reads a color chart in the open photo. Without it, this is not offered. */
   onUseChart?: () => void
   /** Whose versions to offer. Without it, there are none. */
@@ -116,7 +120,7 @@ function QuickFixPanelComponent({
   note,
   film = false,
   filmAsked = 0,
-  onStartCrop,
+  crop,
   onTurn,
   onMirror,
   onAuto: onAutoPhoto,
@@ -152,12 +156,12 @@ function QuickFixPanelComponent({
     'light'
   )
   const [chosenTools, setTools] = useState(lastTools)
+  const toolsRef = useScrollEdges<HTMLDivElement>()
   // An open panel goes to the tool. A panel that opens now reads it from its memory.
   const [seenAsked, setSeenAsked] = useState(filmAsked)
   if (filmAsked !== seenAsked) {
     setSeenAsked(filmAsked)
-    setTab('light')
-    setTools(lastTools())
+    setTab('develop')
   }
   const hasProfiles = photo?.type === 'RAW' && !photo.onPhone
   // The tool stays chosen for the next RAW photo.
@@ -180,34 +184,41 @@ function QuickFixPanelComponent({
     setSeenMaskTool(maskTool)
     if (maskTool) setMaskWanted(true)
   }
-  const showsMask = hasMask && maskWanted
   const offered = TOOLS.filter(
     ({ title, group }) =>
       (group !== 'splitToning' || splitToned) &&
-      (group !== 'profile' || hasProfiles) &&
+      ((group !== 'profile' && group !== 'calibration') || hasProfiles) &&
       (group !== 'film' || film) &&
       (title !== t('Looks') || onApplyLook) &&
-      (title !== t('Versions') || versions) &&
       (local || (group !== 'layers' && group !== 'retouch')) &&
       // On a wide screen, the layers are above the tools.
       (compact || group !== 'layers') &&
       (!compact || !onLayer || isLayerTool(group))
   )
+  // Its controls must not disappear while the frame is on the photo.
+  const inCrop = Boolean(crop && cropping)
+  const showsMask = hasMask && maskWanted && !inCrop
   const tabs = TOOL_TABS.filter(({ value }) =>
     // Parts without anything for a layer are not offered while one is chosen.
-    offered.some(({ tab, group }) => tab === value && (!hasMask || isLayerTool(group)))
+    offered.some(
+      ({ tab, group }) =>
+        tab === value && (!hasMask || isLayerTool(group) || (inCrop && value === 'crop'))
+    )
   )
-  const tab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
+  const usualTab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
+  const tab = inCrop ? 'crop' : usualTab
+  const changeTab = (next: ToolTab | 'mask') => {
+    // Whoever goes on is done, and one step brings the earlier crop back.
+    if (inCrop && next !== 'crop') crop?.onDone()
+    setMaskWanted(next === 'mask')
+    if (next !== 'mask') setTab(next)
+  }
   const tools = offered.filter((tool) => tool.tab === tab)
-  // On a phone, digital photos do not begin with the tool for film, although it is the first.
-  const tool = (
-    tools.find(({ title }) => title === chosenTools[tab]) ??
-    tools.find(({ group }) => group !== 'film') ??
-    tools[0]
-  ).title
-  const toolsRef = useScrollEdges<HTMLDivElement>()
+  const stacked = isStacked(tab)
+  const tool = (tools.find(({ title }) => title === chosenTools[tab]) ?? tools[0]).title
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
+    if (inCrop && title !== tool) crop?.onDone()
     rememberTool(tab, title)
     setTools(lastTools())
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
@@ -231,18 +242,14 @@ function QuickFixPanelComponent({
   })
   const displayedState = useMemo(() => focusLayer(wholeState, layerId), [layerId, wholeState])
   const withoutTool = (state: QuickFixState, group: QuickFixGroupKey) =>
-    unfocusLayer(
-      state,
-      layerId,
-      groupsOf(group).reduce(resetQuickFixGroup, focusLayer(state, layerId))
-    )
+    unfocusLayer(state, layerId, resetQuickFixGroup(focusLayer(state, layerId), group))
   const actionsOf = (title: string): ToolActions => {
     const group = TOOLS.find((known) => known.title === title)?.group
     if (!group || group === 'layers' || controlsDisabled || cropping) return {}
     return {
       onReset: () => {
         if (onLayer) change((prev) => withoutTool(prev, group))
-        else for (const key of groupsOf(group)) onPhotoGroupReset(key)
+        else onPhotoGroupReset(group)
       },
       // The photo itself does not change, only what is shown of it.
       onHide:
@@ -326,7 +333,7 @@ function QuickFixPanelComponent({
     slideWhole,
     change,
     onAuto,
-    onStartCrop,
+    crop,
     onTurn,
     onMirror,
     onApplyLook,
@@ -383,6 +390,7 @@ function QuickFixPanelComponent({
       {/* All of them stay here, and those that are not chosen show nothing: so they keep what was
           chosen in them. */}
       {showsMask ? <MaskOfLayer /> : null}
+      <DevelopPart />
       <LightPart />
       <ColorPart />
       <CropPart />
@@ -390,6 +398,7 @@ function QuickFixPanelComponent({
       <LooksPart />
       <LocalPart />
 
+      {compact && !onLayer ? <VersionsGroup /> : null}
       {compact && !onLayer ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-3 text-xs text-text-muted">
           <span className="min-w-0 flex-1">{resetHint}</span>
@@ -407,7 +416,7 @@ function QuickFixPanelComponent({
   )
 
   const changedTools = TOOLS.filter(
-    ({ group }) => group && quickFixState && isToolChanged(displayedState, group)
+    ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
   )
   const changedTitles = changedTools.map(({ title }) => title)
   const tabBar = (
@@ -415,23 +424,20 @@ function QuickFixPanelComponent({
       label={t('Parts of the edits')}
       panelId={TOOLS_ID}
       tabs={[
-        ...(hasMask ? [{ value: 'mask' as const, label: t('Mask') }] : []),
+        ...(hasMask ? [{ value: 'mask' as const, label: t('Mask'), icon: MaskIcon }] : []),
         ...tabs.map(({ value, label, icon }) => ({
           value,
           // The layers are not in it on a wide screen, so it has only one tool.
-          label: value === 'local' && !compact ? t('Retouch') : label,
-          // A phone has the width of the bar for all of them, but not for long words.
-          ...(compact && { icon }),
+          ...(value === 'local' && !compact
+            ? { label: t('Retouch'), icon: RetouchIcon }
+            : { label, icon }),
           changed: changedTools.some(
             (changed) => changed.tab === value && offered.includes(changed)
           ),
         })),
       ]}
       value={showsMask ? 'mask' : tab}
-      onChange={(next) => {
-        setMaskWanted(next === 'mask')
-        if (next !== 'mask') setTab(next)
-      }}
+      onChange={changeTab}
     />
   )
   const withContext = (children: React.ReactNode) => (
@@ -458,6 +464,7 @@ function QuickFixPanelComponent({
           onRedo={onRedo}
           onCopy={onCopyEdits}
           onPaste={onPasteEdits}
+          versions={<VersionsButton />}
           reset={{
             label: resetLabel,
             hint: resetHint,
@@ -472,7 +479,7 @@ function QuickFixPanelComponent({
             <LayersOfPhoto onWholePhoto={() => setMaskWanted(false)} />
           </div>
         ) : null}
-        <div className="flex-shrink-0 px-3 py-1.5">{tabBar}</div>
+        <div className="flex-shrink-0 px-2 py-1.5">{tabBar}</div>
         {panel}
       </div>
     )
@@ -482,7 +489,7 @@ function QuickFixPanelComponent({
       <div className="flex-shrink-0">{tabBar}</div>
       {/* Always there, so that the tools do not move when another part is chosen. */}
       <div className="flex flex-shrink-0 items-center border-b border-border">
-        {tools.length > 1 ? (
+        {tools.length > 1 && !stacked ? (
           <div
             ref={toolsRef}
             role="group"
@@ -516,7 +523,9 @@ function QuickFixPanelComponent({
         ) : null}
         {historyButtons}
       </div>
-      <ActiveGroupContext.Provider value={tool}>{panel}</ActiveGroupContext.Provider>
+      <ActiveGroupContext.Provider value={stacked ? null : tool}>
+        {panel}
+      </ActiveGroupContext.Provider>
     </div>
   )
 }

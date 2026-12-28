@@ -23,6 +23,7 @@ import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb
 import { profilePreviewUrl } from '../../../shared/api/profiles'
 import { finishedSize, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
+import { tellPhotoZoom } from '../photoZoom'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BlurredPhoto from '../../../components/BlurredPhoto'
 import BrokenPhoto from '../../../components/BrokenPhoto'
@@ -1057,6 +1058,22 @@ export function DetailView({
   }, [aidsShown, cur, editing, shownPixels])
   useEffect(() => () => tellShownPixels(null), [])
 
+  const [loadsSharp, setLoadsSharp] = useState(false)
+  const canZoom = Boolean(cur && onZoomChange && realZoom) && !cropModeActive
+  const showsPixels = realZoom !== null && zoomValue > realZoom * 0.98
+  useEffect(() => {
+    tellPhotoZoom(
+      canZoom && realZoom
+        ? {
+            showsPixels,
+            loading: loadsSharp,
+            show: (pixels) => zoomTo(pixels ? realZoom : minZoom),
+          }
+        : null
+    )
+  }, [canZoom, loadsSharp, minZoom, realZoom, showsPixels, zoomTo])
+  useEffect(() => () => tellPhotoZoom(null), [])
+
   const unreadable = useUnreadable(cur?.thumbSrc)
   const detailImage = useMemo(() => {
     if (!cur) return null
@@ -1171,6 +1188,7 @@ export function DetailView({
       !holdsBack &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
+    onLoading: setLoadsSharp,
   })
 
   useEffect(() => {

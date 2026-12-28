@@ -77,7 +77,7 @@ export type Layer = {
   look: LayerLook
   /** Without any part, the layer changes the whole photo. */
   mask: MaskPart[]
-  /** The template it was made from. */
+  /** What it was made from: a template, or the look of the photo. */
   preset?: string
 }
 

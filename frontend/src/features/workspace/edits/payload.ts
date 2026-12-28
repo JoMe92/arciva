@@ -12,6 +12,7 @@ import {
   splitToningFromPayload,
   splitToningToPayload,
 } from './color'
+import { withGrayGrain } from './blackWhite'
 import { hasQuickFixAdjustments } from './compare'
 import { cropFromPayload, cropToPayload, geometryFromPayload, geometryToPayload } from './crop'
 import { createDefaultQuickFixState } from './defaults'
@@ -39,7 +40,7 @@ import {
   levelsFromPayload,
   levelsToPayload,
 } from './light'
-import { lutFromPayload, lutToPayload } from './looks'
+import { lookFromPayload, lookToPayload, lutFromPayload, lutToPayload } from './looks'
 import type { QuickFixState } from './types'
 import { sanitizeNumber } from './values'
 
@@ -51,6 +52,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null {
     ...filmToPayload(state.film),
     ...developmentOf(state),
     ...lutToPayload(state.lut),
+    ...lookToPayload(state.look),
     ...cropToPayload(state.crop),
     ...exposureToPayload(state.exposure),
     ...colorToPayload(state.color),
@@ -81,7 +83,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null {
 /** The edits that the browser renders. The server develops the RAW file before. */
 export function renderedPayload(state: QuickFixState): any | null {
   return quickFixStateToPayload({
-    ...state,
+    ...withGrayGrain(state),
     profile: { id: null },
     calibration: { camera: null, neutral: null },
   })
@@ -97,6 +99,7 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   next.profile = profileFromPayload(p)
   next.calibration = calibrationFromPayload(p)
   next.lut = lutFromPayload(p.lut)
+  next.look = lookFromPayload(p.look)
   if (p.crop) next.crop = cropFromPayload(p.crop)
   if (p.exposure) next.exposure = exposureFromPayload(p.exposure)
   if (p.color) next.color = colorFromPayload(p.color)

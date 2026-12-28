@@ -1,12 +1,4 @@
-import {
-  areQuickFixStatesEqual,
-  createDefaultQuickFixState,
-  withFraming,
-  type CurvePoint,
-  type QuickFixState,
-} from './quickFixState'
-
-export const LEAST_STRENGTH = 0.1
+import { createDefaultQuickFixState, type CurvePoint, type QuickFixState } from './quickFixState'
 
 /** The share of the way from `from` to `to`. */
 const between = (from: number, to: number, share: number) =>
@@ -26,7 +18,7 @@ function weaker<T extends object>(look: T, plain: T, share: number, kept: (keyof
   ) as T
 }
 
-/** The same look with only a part of its effect. */
+/** Values for the sliders that come close to a look with this strength. */
 export function atStrength(look: QuickFixState, share: number): QuickFixState {
   if (share >= 1) return look
   const plain = createDefaultQuickFixState()
@@ -69,34 +61,7 @@ export function atStrength(look: QuickFixState, share: number): QuickFixState {
       'sharpenThreshold',
       'sharpenMasking',
     ]),
-    grain: weaker(look.grain, plain.grain, share),
+    grain: { ...look.grain, amount: between(plain.grain.amount, look.grain.amount, share) },
     vignette: weaker(look.vignette, plain.vignette, share, ['midpoint', 'roundness', 'feather']),
   }
-}
-
-type Leaf = [weak: number, full: number, now: number]
-
-/** The first number that depends on the strength, in the half look, the look and the photo. */
-function firstDifference(half: unknown, full: unknown, now: unknown): Leaf | null {
-  if (typeof half === 'number' && typeof full === 'number' && typeof now === 'number')
-    return Math.abs(half - full) > 5e-3 ? [half, full, now] : null
-  if (!half || !full || !now || typeof half !== 'object') return null
-  for (const key of Object.keys(half)) {
-    const [a, b, c] = [half, full, now].map((part) => (part as Record<string, unknown>)[key])
-    const found = firstDifference(a, b, c)
-    if (found) return found
-  }
-  return null
-}
-
-/** How strong a photo has this look, or null if its edits are different ones. */
-export function strengthOf(look: QuickFixState, state: QuickFixState): number | null {
-  const matches = (share: number) =>
-    areQuickFixStatesEqual(state, withFraming(atStrength(look, share), state))
-  if (matches(1)) return 1
-  const leaf = firstDifference(atStrength(look, 0.5), look, state)
-  if (!leaf) return null
-  const [half, full, now] = leaf
-  const share = Math.round(100 * (1 - (full - now) / (2 * (full - half)))) / 100
-  return share >= LEAST_STRENGTH && share < 1 && matches(share) ? share : null
 }

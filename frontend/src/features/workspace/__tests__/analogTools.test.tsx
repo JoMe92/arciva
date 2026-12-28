@@ -79,21 +79,25 @@ it('shows nothing about film to those who do not use it', async () => {
   user.analog_tools = false
   quickFix = { exposure: { exposure: 1 } }
   await edit()
+  fireEvent.click(screen.getByRole('tab', { name: 'Develop' }))
+  expect(screen.getByText(/There is nothing to develop/)).toBeInTheDocument()
   expect(film()).toBeNull()
   fireEvent.keyDown(window, { key: 'n' })
   expect(film()).toBeNull()
   expect(screen.queryByRole('button', { name: /film/i })).toBeNull()
 })
 
-it('is the first tool for those who do, and opens with N', async () => {
+it('is under Develop for those who do, and opens with N', async () => {
   user.analog_tools = true
   quickFix = { exposure: { exposure: 1 } }
   await edit()
+  fireEvent.click(screen.getByRole('tab', { name: 'Develop' }))
+  expect(screen.getByText(/Only a scan of film/)).toBeInTheDocument()
   expect(film()).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.click(screen.getByRole('tab', { name: /^Light/ }))
   fireEvent.keyDown(window, { key: 'n' })
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
-  const [first] = screen.getAllByRole('button', { name: /^(Film development|Exposure|Looks)/ })
-  expect(first).toBe(film())
+  expect(screen.queryByRole('slider', { name: 'Exposure' })).toBeNull()
 })
 
 it('is found with N from every part of the tools and from the info', async () => {
@@ -121,6 +125,7 @@ it('stays with photos that were developed', async () => {
   user.analog_tools = false
   quickFix = { film: { kind: 'bw', black: [0.8, 0.8, 0.8], white: [0.2, 0.2, 0.2] } }
   await edit()
+  fireEvent.click(screen.getByRole('tab', { name: /^Develop/ }))
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
   expect(screen.getByRole('button', { name: 'Back to the scan' })).toBeInTheDocument()
 })

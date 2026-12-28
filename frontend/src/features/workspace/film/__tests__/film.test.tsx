@@ -15,8 +15,8 @@ import {
 import {
   FilmTool,
   FilmToolContext,
-  FindFrameButton,
   openFilmTool,
+  useFindFrame,
   type FilmToolProps,
 } from '../FilmTool'
 import { profilesFor, startFilm, withProfile } from '../profiles'
@@ -142,10 +142,15 @@ const toolProps = (changes: Partial<FilmToolProps> = {}): FilmToolProps => ({
   asked: 0,
   ...changes,
 })
+/** Stands for the tool that crops. */
+function FindFrame() {
+  const find = useFindFrame()
+  return find ? <button onClick={find}>Auto</button> : null
+}
 const tool = (props: FilmToolProps | null) => (
   <FilmToolContext.Provider value={props}>
     <FilmTool />
-    <FindFrameButton />
+    <FindFrame />
   </FilmToolContext.Provider>
 )
 const group = () => screen.getByRole('button', { name: /^Film development/ })
@@ -158,7 +163,7 @@ describe('FilmTool', () => {
     const props = toolProps({ selectionCount: 3 })
     const { unmount } = render(tool(props))
     expect(group()).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('button', { name: 'Find frame' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Auto' })).toBeNull()
 
     fireEvent.click(group())
     fireEvent.click(screen.getByRole('radio', { name: 'B&W' }))
@@ -198,7 +203,7 @@ describe('FilmTool', () => {
   it('finds the frame of a developed scan', () => {
     const props = toolProps({ state: developed() })
     render(tool(props))
-    fireEvent.click(button('Find frame'))
+    fireEvent.click(button('Auto'))
     expect(props.onDevelop).toHaveBeenCalledWith('color', 'frame')
   })
 
@@ -207,22 +212,20 @@ describe('FilmTool', () => {
     const state = developed()
     const props = toolProps({ state })
     const { rerender } = render(tool(props))
-    expect(screen.queryByRole('slider')).toBeNull()
-    fireEvent.click(button('Adjust print and film base'))
-    const slider = screen.getByRole('slider', { name: 'Brightness' })
+    const slider = screen.getByRole('slider', { name: 'Room in the highlights' })
     fireEvent.change(slider, { target: { value: '50' } })
     expect(props.onLive).toHaveBeenLastCalledWith(
-      expect.objectContaining({ film: expect.objectContaining({ brightness: 0.5 }) })
+      expect.objectContaining({ film: expect.objectContaining({ whites: 0.5 }) })
     )
     expect(props.onChange).not.toHaveBeenCalled()
     act(() => void vi.advanceTimersByTime(1000))
     const [update] = vi.mocked(props.onChange).mock.calls[0]
-    expect(update(state).film).toMatchObject({ brightness: 0.5, temperature: 0.2 })
+    expect(update(state).film).toMatchObject({ whites: 0.5, temperature: 0.2 })
     expect(props.onLive).toHaveBeenLastCalledWith(null)
 
     // Moving on to the next photo does not lose the change, or give it to that photo.
     fireEvent.change(slider, { target: { value: '20' } })
-    const next = toolProps({ state: developed({ brightness: -0.3 }) })
+    const next = toolProps({ state: developed({ whites: -0.3 }) })
     rerender(tool(next))
     expect(slider).toHaveValue('-30')
     act(() => void vi.advanceTimersByTime(1000))
@@ -231,11 +234,54 @@ describe('FilmTool', () => {
     vi.useRealTimers()
   })
 
-  it('has no color tools for black and white film', () => {
+  it('always shows how to pick black and white, and stops when it is closed', () => {
+    const props = toolProps({ state: developed() })
+    const { rerender, unmount } = render(tool(props))
+    fireEvent.click(button('Pick black'))
+    expect(props.local.selectTool).toHaveBeenCalledWith({ type: 'film', end: 'black' })
+    const local = { ...props.local, tool: { type: 'film', end: 'black' } } as LocalEdits
+    rerender(tool({ ...props, local }))
+    expect(button('Pick black')).toHaveAttribute('aria-pressed', 'true')
+    unmount()
+    expect(props.local.selectTool).toHaveBeenLastCalledWith(null)
+  })
+
+  it('says whether a roll or the chosen photos get the development', () => {
+    const props = toolProps({ state: developed(), others: 5, forSelection: false })
+    const { rerender } = render(tool(props))
+    fireEvent.click(button('Use for the whole roll (5 others)'))
+    expect(props.onUseForOthers).toHaveBeenCalled()
+    rerender(tool({ ...props, forSelection: true, selectionCount: 6 }))
+    expect(button('Use this development for 5 others')).toBeInTheDocument()
+  })
+
+  it('leaves brightness and colors to the other parts, and keeps those of old photos', () => {
     const { rerender } = render(tool(toolProps({ state: developed() })))
-    fireEvent.click(button('Adjust print and film base'))
-    expect(screen.getByRole('slider', { name: 'Temperature' })).toBeInTheDocument()
-    rerender(tool(toolProps({ state: developed({ kind: 'bw' }) })))
-    expect(screen.queryByRole('slider', { name: 'Temperature' })).toBeNull()
+    const sliders = screen.getAllByRole('slider').map((slider) => slider.getAttribute('aria-label'))
+    expect(sliders).toEqual(['Room in the shadows', 'Room in the highlights'])
+    expect(screen.queryByRole('button', { name: 'Remove them' })).toBeNull()
+
+    const state = developed({ contrast: 0.4, saturation: 1.3 })
+    // They are still stored, and still in the photo.
+    expect(quickFixStateFromApi(quickFixStateToPayload(state))?.film).toEqual(state.film)
+    const props = toolProps({ state })
+    rerender(tool(props))
+    fireEvent.click(button('Remove them'))
+    const [update] = vi.mocked(props.onChange).mock.calls[0]
+    expect(update(state).film).toEqual({ ...state.film, contrast: 0, saturation: 1 })
+  })
+
+  it('offers known films first, and print styles behind one line', () => {
+    const props = toolProps({ state: developed() })
+    render(tool(props))
+    expect(screen.queryByRole('radio', { name: 'Cinema' })).toBeNull()
+    // The line says which of them the photo has.
+    expect(button('Print style Lab print')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('radio', { name: 'Tri-X 400' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: /Gold 200/ }))
+    const [update] = vi.mocked(props.onChange).mock.calls[0]
+    expect(update(props.state!).film).toMatchObject({ profile: 'film-gold-200', temperature: 0.2 })
+    fireEvent.click(button('Print style Lab print'))
+    expect(screen.getByRole('radio', { name: 'Cinema' })).toBeInTheDocument()
   })
 })

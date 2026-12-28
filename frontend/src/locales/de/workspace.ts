@@ -213,7 +213,6 @@ const texts: Texts = {
   'Change between both (O)': 'Zwischen beiden wechseln (O)',
   'Tones that change': 'Welche Töne sich ändern',
   // features/workspace/components/LayersTool.tsx
-  'Back to the layers': 'Zurück zu den Ebenen',
   'All but the object': 'Alles außer dem Objekt',
   'Areas of the mask': 'Bereiche der Maske',
   'Bright or dark places': 'Helle oder dunkle Stellen',

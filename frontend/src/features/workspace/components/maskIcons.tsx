@@ -46,7 +46,7 @@ export const START_PATHS: Record<LayerStart, string> = {
 }
 
 /** For the bar with the parts of the edits. */
-export const LayersIcon = (props: SVGProps<SVGSVGElement>) => (
+const partIcon = (path: string) => (props: SVGProps<SVGSVGElement>) => (
   <svg
     viewBox="0 0 24 24"
     fill="none"
@@ -57,6 +57,10 @@ export const LayersIcon = (props: SVGProps<SVGSVGElement>) => (
     aria-hidden="true"
     {...props}
   >
-    <path d={PATHS.layer} />
+    <path d={path} />
   </svg>
 )
+
+export const LayersIcon = partIcon(PATHS.layer)
+/** A part of the photo that is chosen, inside its frame. */
+export const MaskIcon = partIcon('M4 5h16v14H4zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z')

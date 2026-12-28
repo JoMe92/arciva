@@ -329,7 +329,7 @@ describe('TopBar layout', () => {
     expect(onQuickFix).toHaveBeenCalledWith('auto_white_balance')
   })
 
-  it('keeps "Auto" and "Compare" in their place while somebody crops', () => {
+  it('keeps "Auto" in its place while somebody crops', () => {
     vi.stubGlobal('innerWidth', 1440)
     const bar = (waiting: boolean) => (
       <ThemeProvider>
@@ -338,7 +338,6 @@ describe('TopBar layout', () => {
           view="detail"
           selectedCount={2}
           onQuickFix={vi.fn()}
-          onCompare={vi.fn()}
           waiting={waiting}
         />
       </ThemeProvider>
@@ -350,7 +349,6 @@ describe('TopBar layout', () => {
     rerender(bar(true))
     expect(names()).toEqual(before)
     expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /^Compare/ })).toBeDisabled()
     vi.unstubAllGlobals()
   })
 

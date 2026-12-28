@@ -862,6 +862,14 @@
     height: var(--spacing-control-compact);
   }
 
+  /* With large letters, the text of a notice needs the room more than its cross does. */
+  @media (max-width: 18rem) {
+    .page-notices .icon-button {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
   /* With large letters, all buttons of a header on a phone still fit on 360 px. */
   .phone-bar .icon-button {
     width: min(2.75rem, max(44px, 14vw));

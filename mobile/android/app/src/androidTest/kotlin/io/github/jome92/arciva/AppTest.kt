@@ -118,7 +118,8 @@ class AppTest {
             return when (request.path?.substringBefore('?')) {
                 "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
                 "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
-                "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
+                // With an age, like the one of Arciva. Capacitor forgets the others when a page closes.
+                "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; Max-Age=3600; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
                 "/auth/logout" -> {
                     loggedOut += request.getHeader("Cookie").orEmpty()

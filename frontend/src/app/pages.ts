@@ -28,6 +28,7 @@ export const pages = {
   filmProfile: () => import('../pages/FilmProfile'),
   creationEditor: () => import('../pages/CreationEditor'),
   notFound: () => import('../pages/NotFound'),
+  onlyWithServer: () => import('../pages/OnlyWithServer'),
 }
 
 /** Requests what the opened page needs at once, instead of one thing after the other. */

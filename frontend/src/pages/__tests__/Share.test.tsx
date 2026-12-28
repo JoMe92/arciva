@@ -2,7 +2,7 @@ import React from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import Share from '../Share'
 import { forgetSharedPhotos, loadSharedPhotos } from '../../features/hub/sharedPhotos'
 import { createProject, listProjects, type ProjectApiResponse } from '../../shared/api/projects'
@@ -35,6 +35,7 @@ const show = () =>
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={['/share']}>
+          <Link to="/share">Share more</Link>
           <Routes>
             <Route path="/share" element={<Share />} />
             <Route path="/library" element={<p>Library page</p>} />
@@ -53,6 +54,7 @@ describe('Share', () => {
     vi.mocked(loadSharedPhotos).mockResolvedValue({
       photos: [shared('1.jpg'), shared('2.jpg')],
       missing: 0,
+      lost: 0,
     })
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Old', true)])
     vi.mocked(createProject).mockResolvedValue(project('Baltic'))
@@ -65,6 +67,20 @@ describe('Share', () => {
     expect(initUpload).toHaveBeenCalledTimes(2)
     expect(forgetSharedPhotos).toHaveBeenCalledWith(['1.jpg', '2.jpg'])
     expect(screen.queryByText('Old')).toBeNull()
+  })
+
+  it('still says what was lost when more is shared while it is open', async () => {
+    cleanup()
+    vi.mocked(loadSharedPhotos).mockResolvedValueOnce({ photos: [], missing: 0, lost: 2 })
+    show()
+    await screen.findByText(/^2 photos could not be read/)
+    fireEvent.click(screen.getByRole('link', { name: 'Share more' }))
+    await screen.findByText('Import 2 photos')
+    expect(screen.getByText(/^2 photos could not be read/)).toBeInTheDocument()
+
+    vi.mocked(loadSharedPhotos).mockResolvedValueOnce({ photos: [], missing: 0, lost: 1 })
+    fireEvent.click(screen.getByRole('link', { name: 'Share more' }))
+    await screen.findByText(/^3 photos could not be read/)
   })
 
   it('imports into a new project', async () => {
@@ -96,7 +112,7 @@ describe('Share', () => {
 
   it('says what the page is for when nothing was shared', async () => {
     cleanup()
-    vi.mocked(loadSharedPhotos).mockResolvedValue({ photos: [], missing: 0 })
+    vi.mocked(loadSharedPhotos).mockResolvedValue({ photos: [], missing: 0, lost: 0 })
     show()
     expect(await screen.findByRole('heading', { name: 'No shared photos' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'To the library' }))

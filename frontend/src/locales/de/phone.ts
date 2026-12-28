@@ -278,6 +278,10 @@ const texts: Texts = {
   'This phone is on mobile data.': 'Dieses Handy ist im Mobilfunk.',
   'Pictures are not loaded with mobile data.': 'Bilder werden mit mobilen Daten nicht geladen.',
 
+  // pages/ThisPhone.tsx
+  'You use Arciva without a server. Nothing leaves this phone, and there is no backup: your ratings, projects and edits are only here.':
+    'Du nutzt Arciva ohne Server. Nichts verlässt dieses Handy, und es gibt keine Sicherung: Deine Bewertungen, Projekte und Bearbeitungen sind nur hier.',
+
   // features/workspace/components/TopBar.tsx
   'Keep small on this phone, to look at': 'Klein auf diesem Handy behalten, zum Ansehen',
 

@@ -110,4 +110,6 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
+    // Capacitor brings the same version.
+    androidTestImplementation("androidx.webkit:webkit:1.17.1")
 }

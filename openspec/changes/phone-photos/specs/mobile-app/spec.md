@@ -46,6 +46,33 @@ New photos SHALL be sent while the app is closed, whether the user has swiped it
 - **WHEN** a user stops the app in the settings of Android
 - **THEN** nothing is sent until somebody opens it
 
+### Requirement: Wi-Fi without internet
+From Android 9 on, the backup SHALL also begin in a network that is not metered and in which Android finds no internet, if the app can recognise the server by its certificate or its key. The rules for metered networks MUST NOT change. Neither a photo nor the login MUST be sent before the server has shown who it is.
+
+#### Scenario: Server at home without internet
+- **WHEN** the phone is in the Wi-Fi of the server, Android finds no internet there, and the user has connected the app with the server
+- **THEN** new photos are sent, also while the app is closed
+
+#### Scenario: Metered network
+- **WHEN** Android finds no internet in a metered network, and the rule does not allow mobile data
+- **THEN** the photos wait
+
+#### Scenario: A login page answers
+- **WHEN** something else answers at the address of the server, for example the login page of a hotel
+- **THEN** it gets neither a photo nor the login
+
+#### Scenario: The server cannot show who it is
+- **WHEN** the server has no certificate, the app does not know its key, and Android finds no internet
+- **THEN** the backup waits in the background, and the app says why
+
+#### Scenario: Reason in the app
+- **WHEN** photos wait because of a Wi-Fi in which Android finds no internet
+- **THEN** the app says so and what the user can do, and it says nothing of it if no photo waits
+
+#### Scenario: Update of the app
+- **WHEN** a backup or an import was planned by a version before
+- **THEN** it follows this rule after the next start of the app, once, and nothing that runs or waits is lost
+
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
 
@@ -122,6 +149,29 @@ On a metered network, the app SHALL send changes and ask for lists, and SHALL lo
 #### Scenario: Wi-Fi
 - **WHEN** the phone reaches a network that is not metered
 - **THEN** the missing pictures of what is shown are loaded without a new start
+
+### Requirement: Files of a server without HTTPS
+The app for Android SHALL send the login only to a server that it has checked, also for downloads, and also when a download starts or goes on later or in another network. It SHALL go on with a part only if the server confirms that it is still the same file, and otherwise begin anew. Other apps SHALL see a file only when it is complete. A download SHALL end with the login that began it. Cookies that another device has left SHALL NOT keep the user from logging in.
+
+#### Scenario: The download waits for Wi-Fi
+- **WHEN** a download waits for Wi-Fi, and in the next Wi-Fi another device has the address of the server
+- **THEN** that device gets neither the login nor a question for the file, and the download waits for the right server
+
+#### Scenario: The file changes on the way
+- **WHEN** a download of a whole project is interrupted, and the project changes before it goes on
+- **THEN** the app loads it from the beginning, and never puts two versions together
+
+#### Scenario: Another account
+- **WHEN** a user logs out during a download, or somebody else logs in
+- **THEN** the download ends, and no part of it stays on the phone
+
+#### Scenario: Downloads from before the update
+- **WHEN** a version before has given a download to Android, and it is not complete
+- **THEN** the app ends it there and begins it anew once, if somebody is logged in. If nobody is, it says that the download has ended
+
+#### Scenario: The app ends when a file is complete
+- **WHEN** the app ends just after the last byte
+- **THEN** the next run loads nothing again, and there is one file
 
 ### Requirement: Photos without a picture on the phone
 A photo that is on the server and has no picture on the phone SHALL stay at its place, shown as a blurred tile with a sign, and SHALL NOT look like a photo that failed. The app SHALL say above the photos how many these are and how much data loading them needs, and SHALL offer to load them and to show only what is on the phone.

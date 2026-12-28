@@ -138,6 +138,8 @@ Rule
 - `backup` on networks that are not metered, for everything.
 - `backup-mobile` on any network, only for files of rules with mobile data. It is planned again whenever such a file is added.
 - "Metered" is not the same as mobile: a Wi-Fi network can be metered, and the rules follow what Android says. On the screen and in this text, "Wi-Fi" stands for a network that is not metered and "mobile data" for a metered one, as Android reports them.
+- "Not metered" does not ask whether Android has found the internet there: a server at home can be reached without it. Then the server must be one that the app can recognise, by its certificate or its key. Everything else about the condition is that of Android, so a VPN counts as before. Before Android 9, the check cannot be left out.
+- With a SIM card, Android usually leaves a Wi-Fi without internet for mobile data. The app does not hold on to the Wi-Fi, as that would concern all its requests, and only says what the user can do.
 - If the network changes during a file, the upload stops at the next part and continues later. That exists.
 - What rules send with mobile data is counted for the month (see [On the way](#on-the-way)).
 
@@ -162,7 +164,7 @@ Rule
 The backup moves out of the settings to a page "This phone", reachable from the start page. Per rule:
 
 - backed up, waiting, failed, and the size of what waits,
-- why it waits: for Wi-Fi, for the server, for the permission, for another account, for the limit of the month, not connected,
+- why it waits: for Wi-Fi, because Android finds no internet in the Wi-Fi, for the server, for the permission, for another account, for the limit of the month, not connected,
 - when the last photo arrived, and what is sent now,
 - the photos that failed, with the reason and "Try again",
 - what the rule leaves out because of `from`,
@@ -263,6 +265,8 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 | Lock of the app | Kinds and suggested deletions, except screenshots by their album |
 
 - **No account.** The library belongs to the phone. The lock of the app protects it. The interface shows only the login without a user today, keeps no changes and imports nothing. So the local library answers as the user "this phone". On the side of the app, the pictures of the gallery, the list of its photos, the log, copies of memory cards and shared photos lose their tie to an account in the same way.
+- **Nothing leaves the phone** is a rule of the app, not only of the interface: without a server, the app lets no request out, also not to other addresses such as those of a map. A test on a device catches every request that wants to leave, and one of the interface opens each page and fails with the first question for a server.
+- **Pages of a server** are not in the menus. Whoever has their address reads that the page needs a server.
 - **RAW files** show the picture that the camera put inside them, and say that a server develops them. Tried on the Redmi A3 with Android 15 and eight free DNG files of phones (task 5.2):
 
   | Phone | What Android gives |

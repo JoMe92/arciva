@@ -21,7 +21,7 @@ import { countPhotos as photos } from '../shared/countPhotos'
 import { formatBytes, formatPercent } from '../shared/format'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
-import { useLibraryOpen } from '../shared/library'
+import { canDo, useLibraryOpen } from '../shared/library'
 import { hasPlugin } from '../shared/native'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
@@ -175,6 +175,20 @@ function RuleList({ status, onAdd }: { status: BackupStatus; onAdd: () => void }
   )
 }
 
+/** Without a server, nothing is backed up, and nothing can cost mobile data. */
+function OnlyHere() {
+  return (
+    <>
+      <EmptyState icon={<PhoneIcon />} title={t('Only on this phone')}>
+        {t(
+          'You use Arciva without a server. Nothing leaves this phone, and there is no backup: your ratings, projects and edits are only here.'
+        )}
+      </EmptyState>
+      <PhoneLeftovers />
+    </>
+  )
+}
+
 /** What the app does with the photos of this phone. */
 export default function ThisPhone() {
   const { compact } = useCompactLayout()
@@ -192,6 +206,8 @@ export default function ThisPhone() {
                 {t('The app for phones shows the backup of its photos here.')}
               </EmptyState>
             </div>
+          ) : !canDo('server') ? (
+            <OnlyHere />
           ) : data ? (
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}

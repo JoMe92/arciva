@@ -1554,7 +1554,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const { data: suggestions = NO_SUGGESTIONS } = useQuery({
     queryKey: ['ai-suggestions', id],
     queryFn: () => getSuggestions(id as string),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && canDo('ai'),
     staleTime: 60_000,
   })
   const displayPhotos: Photo[] = useMemo(() => {
@@ -4188,13 +4188,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ratio: aspectRatio ?? undefined,
     }))
   // In the panel of the project, where no photo is meant unless several are selected.
-  const drafts = projectId ? (
-    <ProjectDrafts
-      projectId={projectId}
-      selectedCount={actionCount > 1 ? actionCount : 0}
-      onNew={() => setComposing(actionCount > 1 ? forDraft(selectedPhotos) : [])}
-    />
-  ) : null
+  const drafts =
+    projectId && canDo('creations') ? (
+      <ProjectDrafts
+        projectId={projectId}
+        selectedCount={actionCount > 1 ? actionCount : 0}
+        onNew={() => setComposing(actionCount > 1 ? forDraft(selectedPhotos) : [])}
+      />
+    ) : null
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
     shownCount: photosComplete ? visible.length : undefined,
@@ -4428,11 +4429,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   ? t('Back to all photos')
                   : t('Back to photos')
             }
-            onLogout={() => {
-              logout().catch(({ message }: Error) =>
-                setNotice({ message: t('Could not log out. {message}', { message }), failed: true })
-              )
-            }}
+            onLogout={
+              canDo('server')
+                ? () => {
+                    logout().catch(({ message }: Error) =>
+                      setNotice({
+                        message: t('Could not log out. {message}', { message }),
+                        failed: true,
+                      })
+                    )
+                  }
+                : undefined
+            }
           />
         )}
         {developing && developing.all > 1 ? (

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { t } from './i18n'
-import { hasPlugin } from './native'
+import { hasPlugin, needsServer } from './native'
 import {
   endPermit,
   loadPictures,
@@ -268,7 +268,8 @@ export function onMobileData(listener: () => void) {
 
 /** Listens to the app. Called once, before the first page. */
 export function startMobileData() {
-  if (!hasPlugin('ArcivaOffline')) return
+  // Without a server, nothing crosses the network, so nothing is held back either.
+  if (!hasPlugin('ArcivaOffline') || needsServer()) return
   window.addEventListener('arciva:data', (event) =>
     noteMobileData((event as Event & { data?: MobileDataStatus }).data)
   )

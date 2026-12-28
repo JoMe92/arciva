@@ -27,6 +27,9 @@ export type WaitsFor =
   | 'other-server'
   | 'month'
   | 'not-connected'
+  | 'no-internet'
+  | 'unknown-server'
+  | 'wifi-not-used'
   | (string & {})
 
 /** Which albums go into which project. See openspec/changes/phone-photos/contract.md. */

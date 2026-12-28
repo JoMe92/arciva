@@ -18,5 +18,10 @@ export const refusal = (status: number, detail: string) => reply({ detail }, sta
 /** The status for what the server does and the phone does not. */
 export const ONLY_ON_SERVER = 501
 
-export const cannot = () =>
-  refusal(ONLY_ON_SERVER, t('This needs your server. Only this phone has the photo so far.'))
+export const cannot = (alone = false) =>
+  refusal(
+    ONLY_ON_SERVER,
+    alone
+      ? t('This needs a server. You use Arciva only on this phone.')
+      : t('This needs your server. Only this phone has the photo so far.')
+  )

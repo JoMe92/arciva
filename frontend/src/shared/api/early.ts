@@ -24,6 +24,20 @@ const offer = (path: string, question: Question) =>
 /** They may belong to somebody else. */
 export const forgetEarlyAnswers = () => answers.clear()
 
+let logouts = 0
+
+/** After a logout, no question from before it may bring back what the server said then. */
+export function endEarlyQuestions() {
+  logouts += 1
+  forgetEarlyAnswers()
+}
+
+/** Asks whether somebody has logged out since. */
+export function watchLogouts() {
+  const before = logouts
+  return () => logouts !== before
+}
+
 /** Requests data before the page that needs it is ready. Other answers are asked for again. */
 export function requestEarly(path: string, isAnswer = (response: Response) => response.ok) {
   offer(path, ask(path, isAnswer))
@@ -35,10 +49,11 @@ export function requestEarly(path: string, isAnswer = (response: Response) => re
  */
 export function requestKept(path: string, isAnswer = (response: Response) => response.ok) {
   if (!isNative()) return requestEarly(path, isAnswer)
+  const isOver = watchLogouts()
   const first = ask(path, isAnswer, { [KEPT]: 'first' })
   offer(path, first)
   void first.answer.then(async (kept) => {
-    if (!kept || !isKept(kept)) return
+    if (!kept || !isKept(kept) || isOver()) return
     // Copied now, because the page reads the answer itself.
     const old = kept.clone()
     const second = ask(path, isAnswer)
@@ -47,6 +62,7 @@ export function requestKept(path: string, isAnswer = (response: Response) => res
     if (!fresh || isKept(fresh)) return
     const shown = answers.get(path)?.answer !== first.answer
     if (shown && fresh.ok && (await fresh.clone().text()) === (await old.text())) return
+    if (isOver()) return
     offer(path, second)
     if (shown) window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: path }))
   })

@@ -3,7 +3,11 @@ import type { Texts } from '../../shared/i18n'
 const texts: Texts = {
   // features/workspace/components/PerspectiveControls.tsx
   'Both ¦ directions': 'Beides',
-  'Auto: find lines': 'Auto: Linien suchen',
+  'Find lines': 'Linien finden',
+  Lines: 'Linien',
+  'Draw lines': 'Linien zeichnen',
+  '“Proportions” makes the photo wider or taller again if straightening has squashed it.':
+    '„Proportionen“ macht das Foto wieder breiter oder höher, wenn das Aufrichten es gestaucht hat.',
   '+ Upright line': '+ Senkrechte',
   '+ Level line': '+ Waagerechte',
   'Remove lines': 'Linien entfernen',
@@ -11,9 +15,14 @@ const texts: Texts = {
   Proportions: 'Proportionen',
   // features/workspace/components/tools/GeometryGroup.tsx
   'By hand': 'Von Hand',
+  'Straighten buildings with lines': 'Gebäude mit Linien aufrichten',
   // features/workspace/perspective
   Perspective: 'Perspektive',
   'Looking for lines…': 'Linien werden gesucht…',
+  'The lines replace the angle of the crop and the sliders “By hand”: these are at 0 now. What you change from here comes on top.':
+    'Die Linien ersetzen den Winkel des Zuschnitts und die Regler „Von Hand“: Diese stehen jetzt auf 0. Was du ab hier änderst, kommt dazu.',
+  'The photo follows the four lines, more are not possible. Drag their ends.':
+    'Das Foto folgt den vier Linien, mehr sind nicht möglich. Zieh an ihren Enden.',
   'No clear lines found. Draw them along edges yourself.':
     'Keine deutlichen Linien gefunden. Zieh sie selbst an Kanten entlang.',
   'One line is too short. Pull its ends further apart.':
@@ -410,6 +419,10 @@ const texts: Texts = {
   'Is this a scan of film? Turn on “Analog photography” to develop it. The switch is also in the menu ⋮.':
     'Ist das ein Scan von Film? Schalte „Analoge Fotografie“ ein, um ihn zu entwickeln. Der Schalter ist auch im Menü ⋮.',
   'Turn on Analog photography': 'Analoge Fotografie einschalten',
+  '“Geometry” makes them upright with lines.': '„Geometrie“ richtet sie mit Linien auf.',
+  'The photo is not tilted, but its walls run together. {hint}':
+    'Das Foto ist nicht schief, aber seine Wände laufen zusammen. {hint}',
+  'Its walls run together.': 'Seine Wände laufen zusammen.',
   'Arciva found no clear lines that are tilted. The photo stays as it is.':
     'Arciva hat keine deutlichen schiefen Linien gefunden. Das Foto bleibt, wie es ist.',
   'Straightened by {angle}.': 'Um {angle} begradigt.',

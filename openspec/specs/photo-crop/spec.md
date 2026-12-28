@@ -95,8 +95,25 @@ A user SHALL be able to correct the perspective of a photo with two to four line
 - **AND** it advises less strength only if that helps
 
 #### Scenario: Find lines
-- **WHEN** a user presses "Auto" for the perspective
+- **WHEN** a user presses "Find lines"
 - **THEN** clear edges of buildings become lines that can be changed, or a sentence says that there are none
+
+#### Scenario: Photo that was tilted before
+- **WHEN** lines take effect on a photo with an angle, or with a perspective by hand
+- **THEN** the angle and the sliders "Vertical" and "Horizontal" go to 0 in the same step, the lines are straight, and the panel says it
+- **AND** an angle or a slider that is changed afterwards counts on top
+
+#### Scenario: End drawing
+- **WHEN** a user draws lines, on any device
+- **THEN** "Remove lines" and "Done" are in sight at the lower edge of the panel
+
+#### Scenario: Line beside another
+- **WHEN** a user draws a line that begins at the corner where another one ends
+- **THEN** a new line begins, unless the pointer is on the mark of that end
+
+#### Scenario: Walls that run together
+- **WHEN** a user presses "Auto" of the crop, and the upright lines of the photo run together
+- **THEN** the message names the lines in "Geometry", which has them in its title also while it is closed
 
 ### Requirement: Crop follows the perspective
 When a user changes the perspective, the crop SHALL become only as small as needed to leave no empty corners, also with an angle, a mirrored and a turned photo. It SHALL grow back when the perspective needs less.
@@ -116,6 +133,7 @@ When a user changes the perspective, the crop SHALL become only as small as need
 #### Scenario: Several photos
 - **WHEN** a perspective is copied to photos of another shape
 - **THEN** the same lines are straightened in each of them, and each keeps as much of its own crop as possible
+- **AND** an own angle goes to 0 where the lines take effect
 
 ### Requirement: Mirror photos
 A user SHALL be able to mirror a photo left to right and top to bottom. The photo SHALL show the same part as before, mirrored, with its angle, perspective, masks and repairs. The original file MUST NOT change.

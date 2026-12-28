@@ -3666,6 +3666,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           setPasting(Array.from(selectedPhotoIds))
         }
       : undefined
+  // Only a crop or a perspective was copied. Every photo has its own, so this asks first.
+  const paste = canPasteEdits ? pasteEdits : choosePaste
   const pasteChosen = (groups: ReadonlySet<QuickFixGroupKey>) => {
     if (!copiedEdits || !pasting) return
     const { state, ratio } = copiedEdits
@@ -3709,7 +3711,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const sharedPhotos = actionCount > 1 ? selectedPhotos : visible
   useEditShortcuts({
     onCopy: copyEdits,
-    onPaste: pasteEdits,
+    onPaste: paste,
     onPasteChosen: choosePaste,
     onRemove: removeChosen && (() => removeChosen('project')),
     onCompare: comparable ? setComparing : undefined,
@@ -3996,7 +3998,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         ...quickFixControls,
         ...histogramControls,
         onCopyEdits: canCopyEdits ? copyEdits : undefined,
-        onPasteEdits: canPasteEdits ? pasteEdits : undefined,
+        onPasteEdits: paste,
       }}
       onChangeFilmData={changeOpenFilmData}
       activeTab={tab}
@@ -4036,7 +4038,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             )
         : undefined,
     onCopyEdits: canCopyEdits ? copyEdits : undefined,
-    onPasteEdits: canPasteEdits ? pasteEdits : undefined,
+    onPasteEdits: paste,
     onPasteChosen: choosePaste,
     onToProject: acting ? askForProject : undefined,
     onRemove: removeChosen,
@@ -4512,7 +4514,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   ...quickFixControls,
                   ...histogramControls,
                   onCopyEdits: canCopyEdits ? copyEdits : undefined,
-                  onPasteEdits: canPasteEdits ? pasteEdits : undefined,
+                  onPasteEdits: paste,
                 }}
                 onChangeFilmData={changeOpenFilmData}
                 activeTab={activeInspectorTab}
@@ -4535,7 +4537,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onPhotoOnly: photoShown ? () => setPhotoOnly((only) => !only) : undefined,
               photoOnly: photoOnlyWanted,
               onCopyEdits: canCopyEdits ? copyEdits : undefined,
-              onPasteEdits: canPasteEdits && !onlyVideos ? pasteEdits : undefined,
+              onPasteEdits: onlyVideos ? undefined : paste,
               onPasteChosen: onlyVideos ? undefined : choosePaste,
               onTurn: onlyVideos ? undefined : turnChosen,
               onCompare: compareSelected,

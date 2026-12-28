@@ -1,7 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PerspectiveControls } from '../../components/PerspectiveControls'
+import { LinesBar, PerspectiveControls } from '../../components/PerspectiveControls'
 import { EditPanelContext, type EditPanel } from '../../components/editContext'
 import { createDefaultQuickFixState, type QuickFixState } from '../../quickFixState'
 import { findGuides } from '../../worker/client'
@@ -49,11 +49,13 @@ const map = createPhotoMap(crop, geometry, 1.5)
 function Editor({
   steps,
   possible = true,
+  start = createDefaultQuickFixState,
 }: {
   steps: (state: QuickFixState) => void
   possible?: boolean
+  start?: () => QuickFixState
 }) {
-  const [state, setState] = useState(createDefaultQuickFixState)
+  const [state, setState] = useState(start)
   const tool = useLineTool({
     source,
     state,
@@ -76,6 +78,7 @@ function Editor({
   return (
     <EditPanelContext.Provider value={panel}>
       <PerspectiveControls tool={tool} />
+      {tool.active ? <LinesBar tool={tool} disabled={false} /> : null}
       {tool.active ? (
         <LinesOnPhoto
           tool={tool}
@@ -236,7 +239,7 @@ describe('lines on the photo', () => {
     const steps = vi.fn()
     render(<Editor steps={steps} />)
     vi.mocked(findGuides).mockResolvedValueOnce(null)
-    press('Auto: find lines')
+    press('Find lines')
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('No clear lines found')
     )
@@ -247,16 +250,64 @@ describe('lines on the photo', () => {
       direction: 'vertical',
     }))
     vi.mocked(findGuides).mockResolvedValueOnce({ mode: 'auto', lines, strength: 1, aspect: 0 })
-    press('Auto: find lines')
+    press('Find lines')
     await waitFor(() => expect(steps).toHaveBeenCalledTimes(1))
     expect(steps.mock.lastCall![0].geometry).toMatchObject({
       corners: CORNERS,
       guides: { mode: 'auto', lines },
     })
-    expect(screen.getByRole('button', { name: 'Auto: find lines' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Find lines' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )
+  })
+
+  it('say that they replace the angle and the sliders, in one step', async () => {
+    const steps = vi.fn()
+    const tilted = () => {
+      const state = createDefaultQuickFixState()
+      state.crop.rotation = -3.9
+      state.geometry.vertical = -0.3
+      return state
+    }
+    render(<Editor steps={steps} start={tilted} />)
+    const lines: GuideLine[] = [0.2, 0.8].map((x) => ({
+      from: [x, 0.1],
+      to: [x, 0.9],
+      direction: 'vertical',
+    }))
+    vi.mocked(findGuides).mockResolvedValueOnce({ mode: 'auto', lines, strength: 1, aspect: 0 })
+    press('Find lines')
+    await waitFor(() => expect(steps).toHaveBeenCalledTimes(1))
+    const state = steps.mock.lastCall![0] as QuickFixState
+    expect([state.crop.rotation, state.geometry.vertical]).toEqual([0, 0])
+    expect(screen.getByRole('status')).toHaveTextContent('at 0 now')
+  })
+
+  it('leave room for the next line at the corner where one ends', () => {
+    render(<Editor steps={vi.fn()} />)
+    press('Both')
+    const area = screen.getByTestId('line-area')
+    drag(area, [120, 40], [90, 360])()
+    drag(area, [400, 40], [420, 360])()
+    const size = (name: string) => screen.getByRole('button', { name }).style.width
+    expect(size('Start of upright line 1')).toBe('28px')
+    expect(size('Start of upright line 2')).toBe('44px')
+    // A tap makes the ends of the other line easy to take.
+    drag(area, [125, 45], [125, 45])()
+    expect(size('Start of upright line 1')).toBe('44px')
+    expect(screen.getAllByRole('button', { name: /^Remove upright line/ })).toHaveLength(2)
+  })
+
+  it('can be added in the other direction, and then both count', () => {
+    const steps = vi.fn()
+    render(<Editor steps={steps} />)
+    press('Vertical')
+    press('+ Upright line')
+    press('+ Level line')
+    const { guides } = (steps.mock.lastCall![0] as QuickFixState).geometry
+    expect(guides!.mode).toBe('both')
+    expect(guides!.lines.map(({ direction }) => direction)).toEqual(['vertical', 'horizontal'])
   })
 
   it('end when something else is done on the photo', () => {

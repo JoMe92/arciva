@@ -153,6 +153,8 @@ export function LinesOnPhoto({
   const [drawing, setDrawing] = useState<Drawing | null>(null)
   const drawingRef = useRef<Drawing | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
+  /** The line that was drawn or touched last. */
+  const [used, setUsed] = useState<number | null>(null)
   const draw = (next: Drawing | null) => {
     drawingRef.current = next
     setDrawing(next)
@@ -227,7 +229,17 @@ export function LinesOnPhoto({
           if (line?.id !== event.pointerId) return
           draw(null)
           const done = { ...line, to: placeOf(event) }
-          if (Math.hypot(done.to[0] - line.from[0], done.to[1] - line.from[1]) < SHORTEST) return
+          if (Math.hypot(done.to[0] - line.from[0], done.to[1] - line.from[1]) < SHORTEST) {
+            // A tap on an end makes it easy to take.
+            const near = shown.find(({ part }) =>
+              part?.some((end) => {
+                const [x, y] = pixels(end)
+                return Math.hypot(x - done.to[0], y - done.to[1]) < TOUCH / 2
+              })
+            )
+            return setUsed(near?.index ?? null)
+          }
+          setUsed(lines.length)
           tool.setLines([
             ...lines,
             { from: inPhoto(line.from), to: inPhoto(done.to), direction: directionOf(done) },
@@ -294,6 +306,8 @@ export function LinesOnPhoto({
                 at={map.toPhoto(...part[side])}
                 frame={frame}
                 step={ARROW_STEP}
+                // Large ends would catch the next line if it begins at the same corner.
+                size={full || used === index ? TOUCH : 28}
                 label={
                   line.direction === 'vertical'
                     ? side
@@ -306,6 +320,7 @@ export function LinesOnPhoto({
                 onRemove={() => tool.removeLine(index)}
                 onMove={(to, done) => {
                   const place = to.map(within) as Position
+                  setUsed(index)
                   if (!done) return setMoving({ index, end, place })
                   setMoving(null)
                   tool.setLines(

@@ -23,7 +23,12 @@ export function GeometryGroup() {
   const common = { disabled: disabled || cropping, ...sliderEvents }
 
   return (
-    <QuickFixGroup name="Geometry" title={t('Geometry')} wholePhotoOnly>
+    <QuickFixGroup
+      name="Geometry"
+      title={t('Geometry')}
+      subtitle={lines ? t('Straighten buildings with lines') : undefined}
+      wholePhotoOnly
+    >
       <div className="space-y-4">
         {lines ? (
           <>

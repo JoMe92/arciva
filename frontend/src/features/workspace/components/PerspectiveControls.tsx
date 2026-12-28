@@ -47,13 +47,11 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
         <button
           type="button"
           aria-pressed={pressed && mode === 'auto'}
-          aria-label={t('Auto: find lines')}
-          title={t('Auto: find lines')}
           disabled={disabled || searching}
           onClick={() => void tool.auto()}
           className={`${small} ${pressed && mode === 'auto' ? 'border-text bg-surface-muted' : ''}`}
         >
-          {t('Auto')}
+          {t('Find lines')}
         </button>
       </div>
       <p
@@ -65,7 +63,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          disabled={disabled || full || mode === 'horizontal'}
+          disabled={disabled || full}
           onClick={() => tool.addLine('vertical')}
           className={small}
         >
@@ -73,27 +71,28 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
         </button>
         <button
           type="button"
-          disabled={disabled || full || mode === 'vertical'}
+          disabled={disabled || full}
           onClick={() => tool.addLine('horizontal')}
           className={small}
         >
           {t('+ Level line')}
         </button>
+        {/* While drawing, both are in the bar at the lower edge. They keep their place. */}
         <button
           type="button"
           disabled={disabled || !lines.length}
           onClick={tool.removeAll}
-          className="btn btn--plain btn--compact min-w-0 px-2"
+          className={`btn btn--plain btn--compact min-w-0 px-2 ${active ? 'invisible' : ''}`}
         >
           {t('Remove lines')}
         </button>
         <button
           type="button"
-          disabled={disabled || (!active && !lines.length)}
-          onClick={active ? tool.close : tool.open}
-          className={active ? 'btn btn--primary btn--compact min-w-0 px-2' : small}
+          disabled={disabled || !lines.length}
+          onClick={tool.open}
+          className={`${small} ${active ? 'invisible' : ''}`}
         >
-          {active ? t('Done') : t('Change lines')}
+          {t('Change lines')}
         </button>
       </div>
       <SliderControl
@@ -117,6 +116,49 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
         {...sliderEvents}
         disabled={disabled || lines.length < 2}
       />
+      <p className="field-hint">
+        {t('“Proportions” makes the photo wider or taller again if straightening has squashed it.')}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Ends drawing at the lower edge of the panel, where it stays in sight while the tools scroll.
+ * On a phone it is there before, so that nothing moves when it starts.
+ */
+export function LinesBar({ tool, disabled }: { tool: LineTool; disabled: boolean }) {
+  const { active, lines } = tool
+  return (
+    <div
+      role="group"
+      aria-label={t('Lines')}
+      className="wide-bar sticky bottom-0 z-10 flex flex-shrink-0 items-center justify-between gap-1 border-t border-border bg-surface px-3 py-2"
+    >
+      {active ? (
+        <>
+          <button
+            type="button"
+            disabled={disabled || !lines.length}
+            onClick={tool.removeAll}
+            className="btn btn--secondary min-w-0 px-4"
+          >
+            {t('Remove lines')}
+          </button>
+          <button type="button" onClick={tool.close} className="btn btn--primary px-4">
+            {t('Done')}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={tool.open}
+          className="btn btn--secondary w-full"
+        >
+          {lines.length ? t('Change lines') : t('Draw lines')}
+        </button>
+      )}
     </div>
   )
 }

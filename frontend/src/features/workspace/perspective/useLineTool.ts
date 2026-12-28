@@ -3,7 +3,7 @@ import { useBack } from '../../../shared/back'
 import { t } from '../../../shared/i18n'
 import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
 import { findGuides, type PhotoSource } from '../worker/client'
-import { countingLines, withGuides } from './framing'
+import { countingLines, tiltedByHand, withGuides } from './framing'
 import {
   cornersOf,
   useGeometryReady,
@@ -68,6 +68,8 @@ export function useLineTool({
     open: boolean
     searching?: boolean
     nothing?: boolean
+    /** The angle and the sliders went to 0, as the lines took effect. */
+    replaced?: boolean
   }>({ assetId: null, mode: 'both', open: false })
   const search = useRef<AbortController | null>(null)
   // The answer belongs to the photo that was open then.
@@ -89,6 +91,7 @@ export function useLineTool({
     [ratio, ready, saved]
   )
   const lines = useMemo(() => countingLines({ mode, lines: saved?.lines ?? [] }), [mode, saved])
+  const tilted = Boolean(state && tiltedByHand(state))
   useBack(active, () => setSession((prev) => ({ ...prev, open: false })))
 
   // The same object as long as nothing changed, as the whole panel depends on it.
@@ -99,20 +102,27 @@ export function useLineTool({
       setSession((prev) => ({
         ...(prev.assetId === assetId ? prev : { mode, open: false }),
         nothing: false,
+        replaced: false,
         ...change,
         assetId,
       }))
-    const save = (update: (guides: Guides) => Guides | null) =>
-      latest.current.onChange(
-        (prev) => withGuides(prev, update(prev.geometry.guides ?? { ...NEW_GUIDES, mode }), ratio),
-        t('Perspective')
-      )
-    const setLines = (next: GuideLine[]) => {
-      show({ mode })
+    const save = (update: (guides: Guides) => Guides | null, anew?: boolean) => {
+      const change = (prev: QuickFixState) =>
+        withGuides(prev, update(prev.geometry.guides ?? { ...NEW_GUIDES, mode }), ratio, anew)
+      const { state: before } = latest.current
+      if (before && tiltedByHand(before) && !tiltedByHand(change(before))) show({ replaced: true })
+      latest.current.onChange(change, t('Perspective'))
+    }
+    const setLines = (next: GuideLine[], nextMode = mode) => {
+      show({ mode: nextMode })
       // Those that do not count now make room for new ones, the oldest first.
       const others = (saved?.lines ?? []).filter((line) => !lines.includes(line))
       const room = MAX_LINES - next.length
-      save((guides) => ({ ...guides, lines: [...(room > 0 ? others.slice(-room) : []), ...next] }))
+      save((guides) => ({
+        ...guides,
+        mode: nextMode,
+        lines: [...(room > 0 ? others.slice(-room) : []), ...next],
+      }))
     }
     const open = () => {
       latest.current.onOpen()
@@ -122,6 +132,12 @@ export function useLineTool({
       if (own?.searching) return t('Looking for lines…')
       if (own?.nothing) return t('No clear lines found. Draw them along edges yourself.')
       if (problem && problem !== 'tooFewLines') return PROBLEMS[problem]
+      if (lines.length > 1 && own?.replaced && !tilted)
+        return t(
+          'The lines replace the angle of the crop and the sliders “By hand”: these are at 0 now. What you change from here comes on top.'
+        )
+      if (lines.length >= MAX_LINES && active)
+        return t('The photo follows the four lines, more are not possible. Drag their ends.')
       if (lines.length > 1)
         return active
           ? t('The photo follows the lines. Drag their ends to change them.')
@@ -149,7 +165,10 @@ export function useLineTool({
       /** For those who cannot draw. */
       addLine: (direction: GuideLine['direction']) => {
         if (!active) open()
-        setLines([...lines, newLine(lines, direction)])
+        // With only the other direction, the new line would not count.
+        const other = direction === 'vertical' ? 'horizontal' : 'vertical'
+        const all = mode === other ? (saved?.lines ?? []).slice(-MAX_LINES + 1) : lines
+        setLines([...all, newLine(all, direction)], mode === other ? 'both' : mode)
       },
       removeLine: (index: number) => setLines(lines.filter((_, other) => other !== index)),
       removeAll: () => {
@@ -182,18 +201,10 @@ export function useLineTool({
         show({ searching: false, nothing: !found })
         if (!found) return
         const { lines: edges } = found
-        latest.current.onChange(
-          (prev) =>
-            withGuides(
-              prev,
-              { ...NEW_GUIDES, ...prev.geometry.guides, mode: 'auto', lines: edges },
-              ratio
-            ),
-          t('Perspective')
-        )
+        save((guides) => ({ ...guides, mode: 'auto', lines: edges }), true)
       },
     }
-  }, [active, assetId, lines, mode, own, problem, ratio, ready, saved, source])
+  }, [active, assetId, lines, mode, own, problem, ratio, ready, saved, source, tilted])
 }
 
 export type LineTool = NonNullable<ReturnType<typeof useLineTool>>

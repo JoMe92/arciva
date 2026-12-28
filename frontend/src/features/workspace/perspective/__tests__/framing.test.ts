@@ -7,6 +7,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   createCropDraft,
   cropFromDraft,
+  fitFrame,
+  FULL_FRAME,
   moveFrame,
   resizeFrame,
   turnFrame,
@@ -79,6 +81,48 @@ describe.runIf(knowsCorners)('a photo that is straightened with lines', () => {
       const axis = direction === 'vertical' ? 0 : 1
       expect(Math.abs(a[axis] - b[axis])).toBeLessThan(1e-3)
     }
+  })
+
+  it('replaces the angle and the sliders, and adds what is changed afterwards', () => {
+    // As "Auto" of the crop leaves it: an angle, and the largest frame without empty corners.
+    const tilted = start()
+    tilted.crop = { ...tilted.crop, rotation: -4 }
+    tilted.crop = fitCrop(tilted.crop, tilted.geometry, RATIO)
+    tilted.crop.rect = fitFrame(FULL_FRAME, 4, RATIO)
+    tilted.geometry = { ...tilted.geometry, vertical: -0.3, horizontal: 0.24, distortionK1: 0.1 }
+    const lens = withGeometry(start(), { ...start().geometry, distortionK1: 0.1 }, RATIO)
+
+    // One line alone changes nothing yet.
+    const one = withGuides(tilted, guides({ lines: [LEANING[0]] }), RATIO)
+    expect(one.crop.rotation).toBe(-4)
+    const state = withGuides(one, guides(), RATIO)
+    expect(state.crop.rotation).toBe(0)
+    expect(state.geometry).toMatchObject({ vertical: 0, horizontal: 0, distortionK1: 0.1 })
+    // The photo is as if nobody had tilted it before.
+    expect(state).toEqual(withGuides(lens, guides(), RATIO))
+
+    const later = { ...state, geometry: { ...state.geometry, vertical: 0.1 } }
+    later.crop = { ...later.crop, rotation: 1 }
+    const stronger = withGuides(later, guides({ strength: 1.1 }), RATIO)
+    expect([stronger.crop.rotation, stronger.geometry.vertical]).toEqual([1, 0.1])
+    // Lines that were looked for again start again.
+    expect(withGuides(later, guides(), RATIO, true).crop.rotation).toBe(0)
+  })
+
+  it('keeps an own frame when the angle goes to 0', () => {
+    const own = start()
+    own.crop = { ...own.crop, rotation: 3, rect: { x: 0.4, y: 0.4, width: 0.2, height: 0.2 } }
+    expect(withGuides(own, guides(), RATIO).crop).toEqual({ ...own.crop, rotation: 0 })
+  })
+
+  it('does not tilt a photo with an angle that gets the lines of another one', () => {
+    const source = withGuides(start(), guides(), RATIO)
+    const own = start()
+    own.crop = { ...own.crop, rotation: 5 }
+    const take = { crop: false, geometry: true }
+    expect(framingForPhoto(own, source, take, RATIO, RATIO).crop.rotation).toBe(0)
+    const straight = { ...own, geometry: source.geometry }
+    expect(framingForPhoto(straight, source, take, RATIO, RATIO).crop.rotation).toBe(5)
   })
 
   it.each([

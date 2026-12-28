@@ -318,6 +318,10 @@ On a wide screen, undo, redo, copy, paste, the versions and reset all edits SHAL
 - **WHEN** a user copies the edits of a photo, selects three others and presses V
 - **THEN** a message says that three photos got them and offers to undo it
 
+#### Scenario: Only a crop was copied
+- **WHEN** a user copies the edits of a photo that has only a crop or a perspective, and pastes them
+- **THEN** the app asks which edits to paste, with these chosen, as every photo has its own crop
+
 ### Requirement: Reset a single value
 A changed value SHALL be highlighted and offer a reset that leaves all other values as they are. The reset can be undone.
 

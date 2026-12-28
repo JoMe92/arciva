@@ -1,4 +1,4 @@
-import { cropForPhoto, toStoredRect, visibleRect } from '../cropUtils'
+import { cropForPhoto, fitFrame, FULL_FRAME, toStoredRect, visibleRect } from '../cropUtils'
 import type { QuickFixCropState, QuickFixGeometryState } from '../edits/crop'
 import { resetQuickFixGroup } from '../edits/compare'
 import { DEFAULT_STATE } from '../edits/defaults'
@@ -70,12 +70,49 @@ export const countingLines = ({ mode, lines }: Pick<Guides, 'mode' | 'lines'>) =
     ? lines.filter(({ direction }) => direction === mode)
     : lines
 
-/** Makes the lines straight. If they cannot be, the photo stays as it is. */
-export function withGuides(
-  state: QuickFixState,
-  guides: Guides | null,
+/** Whether the photo has an angle or a perspective by hand, which would come on top of lines. */
+export const tiltedByHand = ({ crop, geometry }: Pick<QuickFixState, 'crop' | 'geometry'>) =>
+  Boolean(crop.rotation || geometry.vertical || geometry.horizontal)
+
+/**
+ * Takes away what lines do better. Both together would tilt the photo again, to the other side.
+ * What somebody changes afterwards counts on top of the lines.
+ */
+function withoutTilt<T extends Pick<QuickFixState, 'crop' | 'geometry'>>(
+  state: T,
   ratio: number
+): T {
+  if (!tiltedByHand(state)) return state
+  const wanted = wantedCrop(state.crop, state.geometry, ratio)
+  // Nobody chose the frame that only kept the empty corners of the angle out.
+  const largest = fitFrame(FULL_FRAME, 0 - wanted.rotation, ratio)
+  const { rect } = wanted
+  const chosen =
+    !rect ||
+    wanted.aspectRatio ||
+    !wanted.rotation ||
+    (['x', 'y', 'width', 'height'] as const).some(
+      (name) => Math.abs(largest[name] - rect[name]) > 0.005
+    )
+  return {
+    ...state,
+    crop: { ...wanted, rotation: 0, rect: chosen ? rect : null },
+    geometry: { ...state.geometry, vertical: 0, horizontal: 0 },
+  }
+}
+
+/**
+ * Makes the lines straight. If they cannot be, the photo stays as it is. `anew` is for lines that
+ * take effect now, in place of what was set by hand.
+ */
+export function withGuides(
+  before: QuickFixState,
+  guides: Guides | null,
+  ratio: number,
+  anew = !before.geometry.corners
 ): QuickFixState {
+  const takesEffect = anew && guides && cornersOf(guides, ratio).corners
+  const state = takesEffect ? withoutTilt(before, ratio) : before
   const { geometry } = state
   if (!guides?.lines.length)
     return withGeometry(state, { ...geometry, corners: null, guides: null }, ratio)
@@ -125,7 +162,10 @@ export function framingForPhoto(
   }
   if (!toRatio) return { crop, geometry }
   if (take.geometry) {
-    const wanted = take.crop ? crop : wantedCrop(crop, before, toRatio)
+    // Its own angle was for its own perspective.
+    const replaced = geometry.corners && !before.corners
+    const base = replaced ? withoutTilt({ crop, geometry: before }, toRatio).crop : crop
+    const wanted = take.crop ? crop : wantedCrop(base, before, toRatio)
     return { geometry, crop: fitCrop(wanted, geometry, toRatio) }
   }
   return { geometry, crop: geometry.corners ? fitCrop(crop, geometry, toRatio) : crop }

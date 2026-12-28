@@ -124,6 +124,21 @@ describe('useAutoAdjust', () => {
     expect(again.notify.mock.lastCall![0].message).toBe('The crop fits already.')
   })
 
+  it('names the lines when the walls of a building run together', async () => {
+    const lean = { ...FINE, converging: true }
+    const { run, notify } = setup({ a: lean, b: { ...lean, crop: DARK.crop } })
+    await run(['a'], 'auto_crop')
+    expect(notify.mock.lastCall![0].message).toBe(
+      'The photo is not tilted, but its walls run together. “Geometry” makes them upright with lines.'
+    )
+    await run(['b'], 'auto_crop')
+    expect(notify.mock.lastCall![0].message).toBe(
+      'Straightened by 2°. Its walls run together. “Geometry” makes them upright with lines.'
+    )
+    await run(['b'], 'all')
+    expect(notify.mock.lastCall![0].message).not.toMatch(/Geometry/)
+  })
+
   it('counts the photos of a selection and asks for them in parts', async () => {
     const ids = Array.from({ length: 30 }, (_, index) => `p${index}`)
     const answer = Object.fromEntries(ids.map((id, index) => [id, index ? DARK : FINE]))

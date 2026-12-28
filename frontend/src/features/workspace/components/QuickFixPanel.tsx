@@ -18,6 +18,7 @@ import {
   unfocusLayer,
 } from '../quickFixState'
 import { CropBar } from './CropControls'
+import { LinesBar } from './PerspectiveControls'
 import { EditActions, UndoIcon } from './EditActions'
 import {
   isLayerTool,
@@ -422,6 +423,11 @@ function QuickFixPanelComponent({
     </div>
   )
 
+  const inGeometry = compact && tab === 'crop' && tool === t('Geometry') && !onLayer
+  const linesBar =
+    lines && !inCrop && (lines.active || inGeometry) ? (
+      <LinesBar tool={lines} disabled={controlsDisabled} />
+    ) : null
   const cropBar =
     crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
       <CropBar
@@ -492,7 +498,7 @@ function QuickFixPanelComponent({
         ) : null}
         <div className="flex-shrink-0 px-2 py-2">{tabBar}</div>
         {panel}
-        {cropBar}
+        {linesBar ?? cropBar}
       </div>
     )
 
@@ -539,7 +545,7 @@ function QuickFixPanelComponent({
       <ActiveGroupContext.Provider value={stacked ? null : tool}>
         {panel}
       </ActiveGroupContext.Provider>
-      {cropBar}
+      {linesBar ?? cropBar}
     </div>
   )
 }

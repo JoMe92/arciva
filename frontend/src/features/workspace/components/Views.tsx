@@ -1465,7 +1465,8 @@ export function DetailView({
                 withButton={!(compact && editing)}
               />
             ) : null}
-            {compact || cropModeActive || !onZoomChange ? null : (
+            {/* It would lie on the ends of lines. The wheel and the keys still zoom. */}
+            {compact || cropModeActive || linesActive || !onZoomChange ? null : (
               <ZoomControls
                 zoom={zoomValue}
                 minZoom={minZoom}

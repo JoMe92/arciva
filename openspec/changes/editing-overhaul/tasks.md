@@ -32,7 +32,7 @@ Each part is a pull request of its own.
 
 ## G. Grain
 - [x] G.1 Renderer: profiles, size by the picture
-- [ ] G.2 Library of profiles
+- [x] G.2 Library of profiles
 
 ## Whole application
 - [x] H.1 Rules in the design system

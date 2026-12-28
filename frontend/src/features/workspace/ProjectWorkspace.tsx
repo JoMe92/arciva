@@ -42,7 +42,7 @@ import type { QuickFixAction } from './autoActions'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
 import { CropControls } from './components/CropControls'
-import { GridView, DetailView } from './components/Views'
+import { GridView, DetailView, StripImage } from './components/Views'
 import {
   commonCulling,
   CullingBar,
@@ -4658,6 +4658,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <ExportDialog
           isOpen={exportDialogOpen}
           photos={actedOn}
+          pictureOf={(photoId) => {
+            const photo = photoById.get(photoId)
+            return photo ? <StripImage photo={photo} state={quickFixStateByPhoto[photoId]} /> : null
+          }}
           everything={actionCount === 0}
           incomplete={actionCount === 0 && !photosComplete}
           projectId={projectId ?? null}

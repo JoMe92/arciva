@@ -11,7 +11,7 @@ import MeaningSearchState from '../ai/MeaningSearchState'
 import { useAnalogTools } from '../auth/useAnalogTools'
 import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { acceptRatings, takeBackRatings } from '../../shared/api/ai'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -113,6 +113,7 @@ import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
 import { useBack } from '../../shared/back'
 import { useShortcuts } from '../../shared/hooks/useShortcuts'
+import { useSteady } from '../../shared/hooks/useSteady'
 import {
   CalendarIcon,
   CheckIcon,
@@ -251,15 +252,22 @@ type ImageHubBrowserProps = {
 }
 
 /** A tile of a long list, which loads the rest of its photo once it is on the screen. */
-function LoadedTile({
+const LoadedTile = memo(function LoadedTile({
   tile,
   projectId,
   notAtHome,
+  onPress,
+  onPick,
+  onMenu,
   ...props
-}: React.ComponentProps<typeof AssetTile> & {
+}: Omit<React.ComponentProps<typeof AssetTile>, 'onClick' | 'onSelect' | 'onContextMenu'> & {
   projectId?: string
   /** One set for all tiles, as each one would ask the server for it again. */
   notAtHome?: ReadonlySet<string>
+  onPress: (tile: HubTile, event: React.MouseEvent) => void
+  /** Left out if a photo cannot be selected with the circle. */
+  onPick?: (tile: HubTile, event: React.MouseEvent) => void
+  onMenu: (tile: HubTile, event: React.MouseEvent) => void
 }) {
   const known = useKnownTile(tile, { projectId, passing: !useMayLoad() })
   const goesHome = [tile.primary, tile.secondary].some(
@@ -270,8 +278,18 @@ function LoadedTile({
   // Films are never kept, and without its details, a photo cannot be shown.
   const file = type === 'VIDEO' || missed ? null : (preview_url ?? undefined)
   const place = usePhotoPlace(tile.phone || broken ? undefined : file)
-  return <AssetTile {...props} tile={known} goesHome={goesHome} place={place} />
-}
+  return (
+    <AssetTile
+      {...props}
+      tile={known}
+      goesHome={goesHome}
+      place={place}
+      onClick={(event) => onPress(tile, event)}
+      onSelect={onPick && ((event) => onPick(tile, event))}
+      onContextMenu={(event) => onMenu(tile, event)}
+    />
+  )
+})
 
 /** What another page wants to see here. */
 type AskedPhotos = {
@@ -1215,6 +1233,17 @@ export default function ImageHubBrowser({
     }
     setMenu({ place, tiles: picked?.has(tile.id) ? pickedTiles : [knownTile(tile)] })
   }
+
+  // Always the same functions, so that only the tiles that changed draw again.
+  const pressTile = useSteady((tile: HubTile, event: React.MouseEvent) => {
+    if (tile.phone) setPhonePhoto(tile.phone)
+    // Ctrl and Shift select in every grid, without a button before.
+    else if (mode === 'select' || picked || event.ctrlKey || event.metaKey || event.shiftKey)
+      pick(tile, event.shiftKey)
+    else showPhoto(tile)
+  })
+  const pickTile = useSteady((tile: HubTile, event: React.MouseEvent) => pick(tile, event.shiftKey))
+  const menuOfTile = useSteady(openTileMenu)
   const menuItems = (list: HubTile[]): MenuItem[] => {
     const [tile] = list
     const onlyVideos = list.every(({ primary }) => primary.type === 'VIDEO')
@@ -2121,25 +2150,11 @@ export default function ImageHubBrowser({
                       disabled={
                         mode === 'select' && !photosNotInProject(tile, currentProjectId).length
                       }
-                      onClick={(event) => {
-                        if (tile.phone) setPhonePhoto(tile.phone)
-                        // Ctrl and Shift select in every grid, without a button before.
-                        else if (
-                          mode === 'select' ||
-                          picked ||
-                          event.ctrlKey ||
-                          event.metaKey ||
-                          event.shiftKey
-                        )
-                          pick(tile, event.shiftKey)
-                        else showPhoto(tile)
-                      }}
-                      onSelect={
-                        mode === 'page' && !picked && !compact && !tile.phone
-                          ? (event) => pick(tile, event.shiftKey)
-                          : undefined
+                      onPress={pressTile}
+                      onPick={
+                        mode === 'page' && !picked && !compact && !tile.phone ? pickTile : undefined
                       }
-                      onContextMenu={(event) => openTileMenu(tile, event)}
+                      onMenu={menuOfTile}
                     />
                   )}
                   onScrollMetrics={handleScrollMetrics}

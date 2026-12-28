@@ -68,6 +68,17 @@ vi.mock('../../shared/api/settings', () => ({
   getImageHubSettings: vi.fn(async () => ({ metadata_inheritance: 'ask' })),
 }))
 
+const drawnTile = vi.hoisted(() => vi.fn())
+vi.mock('../../features/hub/components/AssetTile', async (original) => {
+  const { default: Tile } =
+    await original<typeof import('../../features/hub/components/AssetTile')>()
+  return {
+    default: (props: React.ComponentProps<typeof Tile>) => {
+      drawnTile(props.tile.id)
+      return <Tile {...props} />
+    },
+  }
+})
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
 }))
@@ -148,6 +159,18 @@ describe('Library', () => {
     expect(await tile('two')).toBeInTheDocument()
     expect(screen.getByText('240 photos')).toBeInTheDocument()
     expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
+  })
+
+  it('draws no photo again while somebody types, and only the one that is chosen', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('one'), { ctrlKey: true })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument())
+    drawnTile.mockClear()
+    fireEvent.click(await tile('two'))
+    expect(new Set(drawnTile.mock.calls.flat()).size).toBe(1)
+    drawnTile.mockClear()
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'a' } })
+    expect(drawnTile).not.toHaveBeenCalled()
   })
 
   it('replaces the photos that the phone has kept as soon as there are newer ones', async () => {

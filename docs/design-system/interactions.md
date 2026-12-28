@@ -2,7 +2,7 @@
 
 What a click, a tap, a drag and a key do. The same movement of the hand does the same thing wherever it is made: that is what makes an app feel like one app.
 
-The rules of this page have the numbers INPUT-1 to INPUT-9, EDIT-1 to EDIT-12 and LAYER-1 to LAYER-12 in [Rules](rules.md#mouse-finger-and-keys). Many of them repeat a [specification](../../openspec/specs), which is named and comes first. All keys are in the [list for users](../user-guide/shortcuts.md) and in the app behind `?`.
+The rules of this page have the numbers INPUT-1 to INPUT-9, EDIT-1 to EDIT-12 and LAYER-1 to LAYER-13 in [Rules](rules.md#mouse-finger-and-keys). Many of them repeat a [specification](../../openspec/specs), which is named and comes first. All keys are in the [list for users](../user-guide/shortcuts.md) and in the app behind `?`.
 
 ## Three ways in
 
@@ -142,14 +142,13 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 │ ◉ Face                       100 %  ⋮│   the list scrolls in itself
 │ ▓▓▓ Photo                            │   the photo in color, always last
 │ ▓▓▓ RAW · Arciva Standard  5 changes │
+├──────────────────────────────────────┤
+│ [Mask] Light  Color  Detail          │   one of them has the rest of the panel
 │ Brush Object Gradient Circle  …      │   tools with an icon and a word
 │ [Add|Remove]    ● Show mask    More  │
 │ Size       ━━━━●━━━━            12 % │   three lines for the chosen tool,
 │ Soft edge  ━━●━━━━━━            50 % │   the last one for the layer
 │ Opacity    ━━━━━━━━●           100 % │
-├──────────────────────────────────────┤
-│ Exposure  ━━━━━●━━━━━          +0.35 │   the tools that work on a layer
-│ …                                    │
 └──────────────────────────────────────┘
 ```
 
@@ -157,6 +156,7 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **The list** has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity. A click on the name chooses the layer, a click on "Photo" the whole photo (LAYER-2).
 - **The photo is the foundation.** It is no layer, so it looks different: a real picture in color, a stronger area, how it was developed and how many tools have changed it. It has no handle, no eye and no menu (LAYER-9).
 - **A new layer begins with a question,** "What do you want to edit?", and not with the name of a tool. Each answer has a short explanation (LAYER-10).
+- **Room for the sliders.** Beside a photo, the mask is a part of its own before "Light", so only the list is always in sight, and most of the panel is left to what the user does now. Taking a tool for the mask opens it, and the brush stays ready in the other parts (LAYER-13).
 - **Nothing moves.** The list, the tools and what they can have the same height with every layer, tool and mask. What does not fit is under "More" (LAYER-11).
 - **What to do on the photo** is said on the photo, until it has been done once (LAYER-12).
 - **What the sliders change** is always said: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer, such as the crop or the grain, is not offered there (LAYER-3).

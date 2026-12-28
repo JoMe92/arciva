@@ -177,8 +177,6 @@ const texts: Texts = {
   'What the tools do': 'Was die Werkzeuge tun',
   'When to show the mask': 'Wann die Maske zu sehen ist',
   'Without a mask': 'Ohne Maske',
-  'You are editing the whole photo. Choose a layer to edit only a part of it.':
-    'Du bearbeitest das ganze Foto. Wähle eine Ebene, um nur einen Teil davon zu bearbeiten.',
   'Color negative': 'Farbnegativ',
   'B&W negative': 'S/W-Negativ',
   Slide: 'Dia',
@@ -215,6 +213,8 @@ const texts: Texts = {
   'Delete {name}': '{name} löschen',
   Brush: 'Pinsel',
   'Mask tools': 'Maskenwerkzeuge',
+  // features/workspace/components/tools/LayersGroup.tsx
+  Mask: 'Maske',
   Paint: 'Malen',
   'Size of the object': 'Größe des Objekts',
   'Chosen color': 'Gewählte Farbe',

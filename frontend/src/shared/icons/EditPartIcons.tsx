@@ -39,6 +39,8 @@ export const DetailIcon = icon(
 export const LooksIcon = icon(
   'M3.5 4.5h17v15h-17zM12 4.5v15M12 9.5l5-5M12 14.5l8.5-8.5M12.5 19l8-8M17 19.5l3.5-3.5'
 )
+/** A photo with one part of it. */
+export const MaskIcon = icon('M3.5 4.5h17v15h-17zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z')
 /** A plaster. */
 export const RetouchIcon = icon(
   'M4.6 13.4l8.8-8.8a4.2 4.2 0 0 1 6 6l-8.8 8.8a4.2 4.2 0 0 1-6-6ZM8.8 9.2l6 6M10.5 12h.01M13.5 12h.01M12 10.5h.01M12 13.5h.01'

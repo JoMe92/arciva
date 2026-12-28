@@ -277,7 +277,7 @@ class SplitToningSettings(BaseModel):
 
 
 class ColorsAside(BaseModel):
-    """What waits while the photo is in color, or in black and white. It changes nothing."""
+    """What waits while the photo is on the other side. It changes nothing."""
 
     saturation: Amount = 0.0
     vibrance: Amount = 0.0

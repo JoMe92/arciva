@@ -1,8 +1,8 @@
 import { FILM_PROFILES } from '../film/profiles'
 import type { FilmKind } from '../film/types'
-import type { QuickFixState } from '../quickFixState'
+import { isQuickFixGroupDefault, type QuickFixState } from '../quickFixState'
 import { useEditPanel } from './editContext'
-import { isToolChanged, TOOLS } from './editTools'
+import { TOOLS } from './editTools'
 import { LookPreview } from './LookPreview'
 import { profileTitle, type ProfilePhoto } from './ProfileTool'
 import { count, t } from '../../../shared/i18n'
@@ -26,8 +26,8 @@ function developmentOf(photo: ProfilePhoto | null, { film, profile }: QuickFixSt
 /** How many tools have changed the photo. The first half of the line says the development. */
 function countChanges(state: QuickFixState): number {
   const groups = new Set(TOOLS.flatMap(({ group }) => group ?? []))
-  for (const other of ['film', 'profile', 'layers'] as const) groups.delete(other)
-  return [...groups].filter((group) => isToolChanged(state, group)).length
+  for (const other of ['film', 'profile', 'calibration', 'layers'] as const) groups.delete(other)
+  return [...groups].filter((group) => !isQuickFixGroupDefault(state, group)).length
 }
 
 /**

@@ -35,12 +35,13 @@ import {
 import Tabs from '../../../components/Tabs'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
+import { MaskIcon } from '../../../shared/icons/EditPartIcons'
 import { EditPanelContext, type CropInPanel, type EditPanel } from './editContext'
 import { useLiveEdits } from './useLiveEdits'
 import { HistogramIcon } from './PhotoTonesPanel'
 import type { VersionsOf } from './VersionsTool'
 import type { ProfilePhoto } from './ProfileTool'
-import { LayersOfPhoto } from './tools/LayersGroup'
+import { LayersOfPhoto, MaskOfLayer } from './tools/LayersGroup'
 import { VersionsButton, VersionsGroup } from './tools/VersionsGroup'
 import { DevelopPart } from './parts/DevelopPart'
 import { LightPart } from './parts/LightPart'
@@ -172,6 +173,19 @@ function QuickFixPanelComponent({
   // Color grading does the same and more. Photos that were toned with it can still change it.
   const splitToned = !isQuickFixGroupDefault(focusLayer(quickFix, layerId), 'splitToning')
   const mode = focusLayer(quickFix, layerId).blackWhite.enabled ? 'gray' : 'color'
+  // A phone has the mask with the layers. Beside a photo, it is a part before the others: so the
+  // sliders of the layer have as much room as those of the photo.
+  const lookingFor = local?.tool?.type === 'object'
+  const hasMask = !compact && (onLayer || lookingFor)
+  const [maskWanted, setMaskWanted] = useState(false)
+  const maskTool =
+    local?.tool?.type === 'mask' || local?.tool?.type === 'object' ? local.tool : null
+  const [seenMaskTool, setSeenMaskTool] = useState(maskTool)
+  // Whoever takes a tool for the mask, also with a key, wants to see what it can.
+  if (maskTool !== seenMaskTool) {
+    setSeenMaskTool(maskTool)
+    if (maskTool) setMaskWanted(true)
+  }
   const offered = TOOLS.filter(
     ({ title, group, only }) =>
       (!only || only === mode) &&
@@ -184,15 +198,23 @@ function QuickFixPanelComponent({
       (compact || group !== 'layers') &&
       (!compact || !onLayer || isLayerTool(group))
   )
-  const tabs = TOOL_TABS.filter(({ value }) => offered.some((tool) => tool.tab === value))
-  const usualTab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
   // Its controls must not disappear while the frame is on the photo.
   const inCrop = Boolean(crop && cropping)
+  const showsMask = hasMask && maskWanted && !inCrop
+  const tabs = TOOL_TABS.filter(({ value }) =>
+    // Parts without anything for a layer are not offered while one is chosen.
+    offered.some(
+      ({ tab, group }) =>
+        tab === value && (!hasMask || isLayerTool(group) || (inCrop && value === 'crop'))
+    )
+  )
+  const usualTab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
   const tab = inCrop ? 'crop' : usualTab
-  const changeTab = (next: ToolTab) => {
+  const changeTab = (next: ToolTab | 'mask') => {
     // Whoever goes on is done, and one step brings the earlier crop back.
     if (inCrop && next !== 'crop') crop?.onDone()
-    setTab(next)
+    setMaskWanted(next === 'mask')
+    if (next !== 'mask') setTab(next)
   }
   const tools = offered.filter((tool) => tool.tab === tab)
   const stacked = isStacked(tab)
@@ -202,7 +224,7 @@ function QuickFixPanelComponent({
   // What somebody reads next begins at the top, before the browser draws it.
   useLayoutEffect(() => {
     if (panelRef.current) panelRef.current.scrollTop = 0
-  }, [tab, tool, photoId])
+  }, [tab, tool, photoId, showsMask])
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
@@ -385,6 +407,7 @@ function QuickFixPanelComponent({
 
       {/* All of them stay here, and those that are not chosen show nothing: so they keep what was
           chosen in them. */}
+      {showsMask ? <MaskOfLayer /> : null}
       <DevelopPart />
       <LightPart />
       <ColorPart />
@@ -432,13 +455,18 @@ function QuickFixPanelComponent({
     <Tabs
       label={t('Parts of the edits')}
       panelId={TOOLS_ID}
-      tabs={tabs.map(({ value, label, icon }) => ({
-        value,
-        label,
-        icon,
-        changed: changedTools.some((changed) => changed.tab === value && offered.includes(changed)),
-      }))}
-      value={tab}
+      tabs={[
+        ...(hasMask ? [{ value: 'mask' as const, label: t('Mask'), icon: MaskIcon }] : []),
+        ...tabs.map(({ value, label, icon }) => ({
+          value,
+          label,
+          icon,
+          changed: changedTools.some(
+            (changed) => changed.tab === value && offered.includes(changed)
+          ),
+        })),
+      ]}
+      value={showsMask ? 'mask' : tab}
       onChange={changeTab}
     />
   )
@@ -447,7 +475,7 @@ function QuickFixPanelComponent({
       <ToolActionsContext.Provider value={actionsOf}>
         <ChangedGroupsContext.Provider value={changedTitles}>
           <OnLayerContext.Provider value={onLayer}>
-            <ShownGroupsContext.Provider value={tools.map(({ title }) => title)}>
+            <ShownGroupsContext.Provider value={showsMask ? [] : tools.map(({ title }) => title)}>
               {children}
             </ShownGroupsContext.Provider>
           </OnLayerContext.Provider>
@@ -477,11 +505,11 @@ function QuickFixPanelComponent({
         {histogram}
         {local && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
-          <div className="max-h-[65%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">
-            <LayersOfPhoto />
+          <div className="max-h-[65%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-1.5">
+            <LayersOfPhoto onWholePhoto={() => setMaskWanted(false)} />
           </div>
         ) : null}
-        <div className="flex-shrink-0 px-2 py-2">{tabBar}</div>
+        <div className="flex-shrink-0 px-2 py-1.5">{tabBar}</div>
         {panel}
         {cropBar}
       </div>

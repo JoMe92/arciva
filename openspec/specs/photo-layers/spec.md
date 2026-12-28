@@ -19,7 +19,8 @@ The editor SHALL let users add up to 16 layers to a photo, name, reorder, hide a
 #### Scenario: What is not local
 - **WHEN** a layer is chosen
 - **THEN** profile, looks, crop, lookup table, retouch, versions, grain, vignette and geometry cannot be used, and noise reduction is not offered
-- **AND** beside a wide photo they stay in their place in gray and say that they are only for the whole photo, while the bar of a phone, which has no room for them, leaves them out
+- **AND** parts of the tools without anything for a layer are not offered then
+- **AND** beside a wide photo, single tools of the other parts stay in their place in gray and say that they are only for the whole photo, while the bar of a phone, which has no room for them, leaves them out
 
 ### Requirement: The stack of layers
 On a wide screen, the layers SHALL be above the tools and SHALL stay in sight while the tools scroll, so that nobody changes the whole photo by mistake. Each layer SHALL show whether it is visible, a small picture of its mask, its name, and whether it changes anything. Below all layers SHALL be the photo itself, with a picture in color, how it was developed and how many tools have changed it, and without a way to move, hide or delete it. Layers SHALL be sorted by dragging, with the arrow keys and in the menu of the layer.
@@ -33,6 +34,12 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **WHEN** a user chooses another layer, the photo, another tool or another mask
 - **THEN** the list, the tools of the mask and everything below them stay in their place
 - **AND** what a tool can beyond two controls is offered under "More"
+
+#### Scenario: Room for the sliders
+- **WHEN** a layer is chosen beside a wide photo
+- **THEN** its mask is a part of the tools, before light, color and detail, and the user changes between them with one press while the list stays in sight
+- **AND** at 1440 × 900 at least 45 % of the panel for editing is left to the chosen part
+- **AND** taking a tool for the mask, also with a key, shows the part for the mask, and a brush stays ready while the sliders of the layer are used
 
 #### Scenario: Phone
 - **WHEN** a user chooses a layer on a phone, which has no room for all of it

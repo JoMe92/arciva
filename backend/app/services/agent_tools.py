@@ -1067,8 +1067,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         vignette: float | None = None,
         advanced: dict[str, Any] | None = None,
     ) -> Any:
-        """Develop photos with sliders. Everything not given stays as it is. For a single
-        photo the answer has the finished picture, so no other look is needed.
+        """Develop photos with sliders. What is not given stays. For a single photo the
+        answer shows the result, so no other look is needed.
 
         exposure: -4 to 4 stops, 0.3 is a bit brighter. contrast: 0.2 to 2, neutral 1.
         Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0

@@ -428,9 +428,9 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Stack of layers
 
-`LayersTool.tsx`, pinned above the tools of the edit panel: a header with "New layer" (`NewLayer.tsx`), the list, the photo as the foundation (`PhotoFoundation.tsx`, `.photo-foundation`), and the tools for the mask (`MaskTools.tsx`).
+`LayersTool.tsx`, pinned above the tools of the edit panel: a header with "New layer" (`NewLayer.tsx`), the list, and the photo as the foundation (`PhotoFoundation.tsx`, `.photo-foundation`). The tools for the mask (`MaskTools.tsx`) are the part "Mask" below, before "Light". On a phone they take the place of the list.
 
-- Its parts have a constant height: `.layer-list`, `.layer-controls` with three lines, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves.
+- Its parts have a constant height: `.layer-list` with two rows, their number in the header, `.layer-controls` with three lines, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves.
 - `.photo-hint` says on the photo what to do there. It takes no clicks and goes with the first step.
 - A click only chooses. What brings the user back to the whole photo is a row of its own.
 - The eye of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.
@@ -448,7 +448,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
 - `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
-- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead, with a line for the data of the camera that also keeps its room without them.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead (`.histogram-bar`): curves with the numbers below, and beside them in a window of at most 900 px in height. A line for the data of the camera keeps its room without them.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.

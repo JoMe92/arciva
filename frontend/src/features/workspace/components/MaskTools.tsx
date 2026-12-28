@@ -9,6 +9,7 @@ import { MASK_NAMES, MAX_MASK_PARTS, partFor } from '../layers/layerState'
 import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import type { QuickFixState } from '../quickFixState'
 import { LineIcon, MASK_PATHS, PATHS } from './maskIcons'
 import { SliderControl, type SliderControlProps, type SliderEvents } from './QuickFixSlider'
 import { t } from '../../../shared/i18n'
@@ -32,7 +33,7 @@ type MaskToolsProps = {
  * nothing below moves: a line of tools, a line for how they work, and three lines for what the
  * chosen one can. Everything else is under "More".
  */
-export function MaskTools(props: MaskToolsProps) {
+function MaskTools(props: MaskToolsProps) {
   const { layer, local, disabled, compact, onSlide, sliderEvents } = props
   const [moreShown, setMoreShown] = useState(false)
   const moreRef = useRef<HTMLDivElement>(null)
@@ -86,7 +87,8 @@ export function MaskTools(props: MaskToolsProps) {
           </button>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-1">
+      {/* Longer words, as in German, need a second line in a narrow panel. */}
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <ViewSegments
           label={t('What the tools do')}
           options={[
@@ -96,44 +98,46 @@ export function MaskTools(props: MaskToolsProps) {
           value={local.erase ? 'remove' : 'add'}
           onChange={(value) => local.setRemoving(value === 'remove')}
         />
-        <button
-          type="button"
-          disabled={!layer.mask.length}
-          aria-pressed={local.showMask}
-          aria-keyshortcuts="M"
-          title={t('Covers the photo in a color where the layer applies (M)')}
-          onClick={() => local.toggleMask(!local.showMask)}
-          className="btn btn--plain btn--compact px-2 aria-pressed:bg-surface-muted"
-        >
-          <span
-            aria-hidden="true"
-            className="h-3 w-3 flex-shrink-0 rounded-full border-2"
-            style={{
-              borderColor: `rgb(${color.join(' ')})`,
-              background: local.showMask ? `rgb(${color.join(' ')})` : undefined,
-            }}
-          />
-          {t('Show mask')}
-        </button>
-        {compact ? (
+        <div className="flex flex-auto items-center justify-between gap-1">
           <button
             type="button"
-            aria-expanded={moreShown}
-            onClick={() => setMoreShown(!moreShown)}
-            className="btn btn--plain btn--compact px-2 aria-expanded:bg-surface-muted"
+            disabled={!layer.mask.length}
+            aria-pressed={local.showMask}
+            aria-keyshortcuts="M"
+            title={t('Covers the photo in a color where the layer applies (M)')}
+            onClick={() => local.toggleMask(!local.showMask)}
+            className="btn btn--plain btn--compact px-2 aria-pressed:bg-surface-muted"
           >
-            {t('More')}
+            <span
+              aria-hidden="true"
+              className="h-3 w-3 flex-shrink-0 rounded-full border-2"
+              style={{
+                borderColor: `rgb(${color.join(' ')})`,
+                background: local.showMask ? `rgb(${color.join(' ')})` : undefined,
+              }}
+            />
+            {t('Show mask')}
           </button>
-        ) : (
-          <Popover
-            label={t('More for the mask')}
-            name={t('More for the mask')}
-            button={t('More')}
-            className="btn btn--plain btn--compact px-2"
-          >
-            {more}
-          </Popover>
-        )}
+          {compact ? (
+            <button
+              type="button"
+              aria-expanded={moreShown}
+              onClick={() => setMoreShown(!moreShown)}
+              className="btn btn--plain btn--compact px-2 aria-expanded:bg-surface-muted"
+            >
+              {t('More')}
+            </button>
+          ) : (
+            <Popover
+              label={t('More for the mask')}
+              name={t('More for the mask')}
+              button={t('More')}
+              className="btn btn--plain btn--compact px-2"
+            >
+              {more}
+            </Popover>
+          )}
+        </div>
       </div>
       <div className="layer-controls">
         {part?.type === 'image' ? <ObjectReach {...{ local, disabled }} /> : null}
@@ -450,25 +454,51 @@ function NewArea({
   )
 }
 
+/** The tools for the mask of the chosen layer, or for the object that becomes a new one. */
+export function LayerMask({
+  state,
+  local,
+  onSlide,
+  ...rest
+}: Omit<MaskToolsProps, 'layer' | 'onSlide'> & {
+  /** With the values of a slider that is moving. */
+  state: QuickFixState
+  onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
+}) {
+  const layer = state.layers.find(({ id }) => id === local.layer?.id)
+  if (!layer) return <FindObject local={local} />
+  return (
+    <MaskTools
+      key={layer.id}
+      {...{ layer, local }}
+      {...rest}
+      onSlide={(change) =>
+        onSlide((prev) => ({
+          ...prev,
+          layers: prev.layers.map((entry) => (entry.id === layer.id ? change(entry) : entry)),
+        }))
+      }
+    />
+  )
+}
+
 /** In the place of the tools as long as there is no layer to use them on. */
-export function NoMaskTools({ local }: { local: LocalEdits }): React.ReactNode {
-  const finding = local.tool?.type === 'object' ? local.tool : null
+function FindObject({ local }: { local: LocalEdits }) {
+  if (local.tool?.type !== 'object') return null
   return (
     <div className="layer-tools-placeholder">
       <p className="text-footnote text-text-muted">
-        {!finding
-          ? t('You are editing the whole photo. Choose a layer to edit only a part of it.')
-          : local.working
-            ? t('Finding the object…')
-            : finding.background
-              ? t('Tap the object. Everything around it gets edited.')
-              : t('Tap the object that you want to edit.')}
+        {local.working
+          ? t('Finding the object…')
+          : local.tool.background
+            ? t('Tap the object. Everything around it gets edited.')
+            : t('Tap the object that you want to edit.')}
       </p>
-      {finding && !local.working ? (
+      {local.working ? null : (
         <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
           {t('Cancel')}
         </button>
-      ) : null}
+      )}
     </div>
   )
 }

@@ -3580,16 +3580,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const projectOverview = useMemo(() => {
     if (!projectDetail) return null
     const info = { ...projectDetail, ...unsavedInfo }
+    const uploaded = photos.filter((photo) => !isNotUploaded(photo)).length
     return {
       title: projectName,
       description: info.note ?? '',
       client: info.client ?? '',
       tags: Array.isArray(info.tags) ? info.tags : [],
       // The project was loaded before photos were imported or removed.
-      assetCount: photosComplete ? photos.length : (projectDetail.asset_count ?? photos.length),
+      assetCount: photosComplete ? uploaded : (projectDetail.asset_count ?? uploaded),
       createdAt: projectDetail.created_at ?? null,
     }
-  }, [projectDetail, unsavedInfo, projectName, photos.length, photosComplete])
+  }, [projectDetail, unsavedInfo, projectName, photos, photosComplete])
   const metadataLoading = Boolean(currentAssetId) && assetDetailFetching && !currentAssetDetail
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null

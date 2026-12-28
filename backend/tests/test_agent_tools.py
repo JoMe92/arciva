@@ -206,6 +206,25 @@ async def test_undo_keeps_a_project_with_other_photos(
 
 
 @pytest.mark.asyncio
+async def test_undo_keeps_a_project_with_a_photo_that_was_not_uploaded(
+    chat, client, add_photo  # noqa: F811
+):
+    """The project counts no photo, but the user has begun to import one into it."""
+    ours = str((await add_photo(_photo((823, 500)))).id)
+    call = await chat()
+    wanted = [{"project": "Ours", "photos": call.n(ours)}]
+    await call("sort_into_projects", projects=wanted)
+    made = call.turn.answer.open.project_id
+    file = {"filename": "a.jpg", "size_bytes": 9, "mime": "image/jpeg"}
+    begun = await client.post(f"/v1/projects/{made}/uploads/init", json=file)
+    waiting = begun.json()["asset_id"]
+    await client.post("/v1/uploads/left", json={"asset_ids": [waiting]})
+    assert (await call.undo()).kept == 1
+    assert await photos_in(client, made) == {waiting}
+    assert (await client.get(f"/v1/projects/{made}")).json()["asset_count"] == 0
+
+
+@pytest.mark.asyncio
 async def test_lists_photos_in_few_words(
     chat, client, add_photo, TestSessionLocal  # noqa: F811
 ):

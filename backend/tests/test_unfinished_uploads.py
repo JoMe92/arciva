@@ -11,7 +11,7 @@ from backend.app import models
 from backend.app.services import trash, unfinished_uploads
 from backend.app.storage import PosixStorage
 
-from test_many_uploads import _info, _photo, begin, put, queued  # noqa: F401
+from test_many_uploads import _counted, _info, _photo, begin, put, queued  # noqa: F401
 from test_phone_ids import second_account  # noqa: F401
 
 LONG_AGO = timedelta(minutes=11)
@@ -293,3 +293,49 @@ async def test_other_accounts_are_left_alone(
             )
             assert owners.one() != other
     assert await listed() == {id_: ["NOT_UPLOADED"]}
+
+
+@pytest.mark.asyncio
+async def test_the_number_of_photos_leaves_it_out(
+    client,
+    begin,  # noqa: F811
+    put,  # noqa: F811
+    queued,  # noqa: F811
+    project,
+    listed,
+    leave,
+    second_account,  # noqa: F811
+):
+    data, left_data = _photo(), _photo()
+    here, left, coming = await _announce(
+        begin, project, _info(data), _info(left_data), _info(_photo())
+    )
+    await put(here, data)
+    # Photos on their way count, as somebody waits for them.
+    assert await _counted(client, project) == {3}
+    with second_account():
+        # Another account cannot change the number ...
+        await leave(left["asset_id"])
+        theirs = await client.post("/v1/projects", json={"title": "Theirs"})
+        theirs = theirs.json()["id"]
+        [other] = await _announce(begin, theirs, _info(left_data))
+        await leave(other["asset_id"])
+        assert await _counted(client, theirs) == {0}
+    assert await _counted(client, project) == {3}
+
+    await leave(left["asset_id"])
+    assert await _counted(client, project) == {2}
+    with second_account():
+        # ... nor see its projects.
+        assert (await client.get(f"/v1/projects/{project}")).status_code == 404
+    # Its place is still shown, and open pages compare their list with this number.
+    assert len(await listed()) == 3
+    changes = await client.get(
+        f"/v1/projects/{project}/assets/changes",
+        params={"since": datetime.now(timezone.utc).isoformat()},
+    )
+    assert changes.json()["total"] == 3
+
+    [again] = await _announce(begin, project, _info(left_data))
+    assert again["asset_id"] == left["asset_id"]
+    assert await _counted(client, project) == {3}

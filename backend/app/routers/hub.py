@@ -27,7 +27,7 @@ from ..services import (
     subjects,
     upright,
 )
-from ..services.assets import PhotoOrder, by_bytes, not_a_stand_in
+from ..services.assets import PhotoOrder, by_bytes, only_uploaded
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -88,7 +88,7 @@ async def list_hub_projects(
             models.Project.title,
             func.max(models.ProjectAsset.added_at).label("last_linked"),
             func.count(models.ProjectAsset.asset_id)
-            .filter(not_a_stand_in(models.ProjectAsset.asset_id))
+            .filter(await only_uploaded(db, current_user.id))
             .label("asset_count"),
         )
         .join(

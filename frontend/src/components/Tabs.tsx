@@ -8,6 +8,14 @@ export type Tab<T extends string> = {
   changed?: boolean
 }
 
+/**
+ * After a mouse or a finger, the arrow keys belong to the photos again. Whoever comes with the Tab
+ * key keeps them for the tabs. A dialog keeps the focus inside.
+ */
+function leaveTab({ currentTarget }: React.MouseEvent<HTMLElement>) {
+  if (!currentTarget.closest('[role="dialog"]')) currentTarget.blur()
+}
+
 /** The arrow keys go from tab to tab, which only one press of Tab reaches together. */
 function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
@@ -20,14 +28,6 @@ function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
   const next = tabs[(at + step + tabs.length) % tabs.length]
   next.focus()
   next.click()
-}
-
-/**
- * After a mouse or a finger, the arrow keys belong to the photos again. Whoever comes with the Tab
- * key keeps them for the tabs. A dialog keeps the focus inside.
- */
-function leaveTab({ currentTarget }: React.MouseEvent<HTMLElement>) {
-  if (!currentTarget.closest('[role="dialog"]')) currentTarget.blur()
 }
 
 /** Parts of a panel, one of which is shown. At most six, with one word each. */

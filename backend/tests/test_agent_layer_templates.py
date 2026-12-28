@@ -149,8 +149,12 @@ async def test_prepares_what_the_user_paints(opened, name, made, next_step):
     # Not a word of a change, and no picture that would cost and show nothing new.
     assert said.startswith("Prepared “") and "Applied" not in said
     assert "changes nothing until the user paints" in said and next_step in said
-    assert "“Edit” and “Layers”" in said and "press “Brush”" in said
-    assert "“Brush” is under “Mask”" in said
+    assert "“Edit” and “Layers”" in said
+    # Only these two have their brush as soon as they are chosen.
+    at_once = name == "Dodge & Burn"
+    assert ("turns the brush on" in said) == at_once
+    assert ("press “Brush”" in said) != at_once
+    assert ("“Brush” is under “Mask”" in said) != at_once
     assert "The result" not in said
     layers = (await edits())["layers"][1:]
     assert [layer["name"] for layer in layers] == made

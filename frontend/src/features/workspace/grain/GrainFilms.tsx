@@ -3,7 +3,7 @@ import Disclosure from '../../../components/Disclosure'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
-import { useEditPanel } from '../components/editContext'
+import { useEditPanel, useWholeEdits } from '../components/editContext'
 import { SliderControl } from '../components/QuickFixSlider'
 import { isBlackWhite } from '../edits/blackWhite'
 import {
@@ -82,13 +82,15 @@ function OneOf({ shown, children }: { shown: number; children: ReactNode[] }) {
 
 /** Chooses a film whose grain the photo gets, and changes this grain. */
 export function GrainFilms() {
-  const { saved, photo, disabled, change, whole, slideWhole, sliderEvents } = useEditPanel()
+  const { saved, photo, disabled, change, slideWhole, sliderEvents } = useEditPanel()
   const common = { disabled, ...sliderEvents }
   const photoId = photo?.id ?? ''
   const ofLook = grainOfLook(saved)
   const isOwn = isOwnGrain(saved.grain)
   // What the photo has now, also from a look (EDIT-17).
-  const now = grainNow(whole)
+  const grain = useWholeEdits((whole) => whole.grain)
+  const look = useWholeEdits((whole) => whole.look)
+  const now = grainNow({ grain, look })
   const kept = grainNow(saved)
 
   const [chosen, setChosen] = useState<Group | null>(null)

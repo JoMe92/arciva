@@ -1,6 +1,7 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createShared } from '../../../../shared/hooks/useShared'
 import { LinesBar, PerspectiveControls } from '../../components/PerspectiveControls'
 import { EditPanelContext, type EditPanel } from '../../components/editContext'
 import { createDefaultQuickFixState, type QuickFixState } from '../../quickFixState'
@@ -11,6 +12,8 @@ import { useLineTool } from '../useLineTool'
 import { createPhotoMap } from '../../layers/photoMap'
 
 vi.mock('../../worker/client', () => ({ findGuides: vi.fn() }))
+
+const NOTHING_MOVES = createShared<QuickFixState | null>(null)
 
 const CORNERS = [
   [0.05, 0],
@@ -69,7 +72,8 @@ function Editor({
     },
   })!
   const panel = {
-    whole: state,
+    live: NOTHING_MOVES,
+    saved: state,
     disabled: false,
     cropping: false,
     sliderEvents: {},

@@ -4,7 +4,7 @@ import { formatPercent } from '../../../shared/format'
 import { withGuides } from '../perspective/framing'
 import type { LineTool } from '../perspective/useLineTool'
 import { BarButton } from './BarButton'
-import { useEditPanel } from './editContext'
+import { useEditPanel, useWholeEdits } from './editContext'
 import { SliderControl } from './QuickFixSlider'
 
 const MODES = [
@@ -18,10 +18,10 @@ const MODES = [
  * lines, so that nothing moves under the finger.
  */
 export function PerspectiveControls({ tool }: { tool: LineTool }) {
-  const { whole, slideWhole, sliderEvents, disabled: noPhoto, cropping, compact } = useEditPanel()
+  const { slideWhole, sliderEvents, disabled: noPhoto, cropping, compact } = useEditPanel()
   // The frame belongs to the perspective that the photo had when cropping began.
   const disabled = noPhoto || cropping
-  const guides = whole.geometry.guides
+  const guides = useWholeEdits((whole) => whole.geometry.guides)
   const { active, mode, lines, full, searching } = tool
   const pressed = active || lines.length > 0
   const set = (change: { strength?: number; aspect?: number }) =>

@@ -1,37 +1,18 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-  type ComponentProps,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-} from 'react'
+import { useCallback, useMemo, type ComponentProps } from 'react'
+import { queryOptions, useQuery } from '@tanstack/react-query'
+import { listAssetProjects } from '../../../shared/api/assets'
+import { useShared, type Shared } from '../../../shared/hooks/useShared'
+import { waitFor } from '../passing'
 import { createDefaultQuickFixState, geometryEqual, type QuickFixState } from '../quickFixState'
+import { InspectorPanel } from './InspectorPanel'
 import { DetailView, GridView } from './Views'
 
-/**
- * The edits while a slider moves. They change with every step, and only the photos show them. So
- * they are here and not in the workspace, which would draw all of its panels again each time.
- */
-type LiveEdits = { assetId: string | null; state: QuickFixState } | null
+/** The edits of the open photo while a slider moves. Null at rest. */
+export type LiveEdits = Shared<{ assetId: string | null; state: QuickFixState } | null>
 
-const LiveContext = createContext<LiveEdits>(null)
-const SetLiveContext = createContext<Dispatch<SetStateAction<LiveEdits>>>(() => {})
-
-export function LiveEditsProvider({ children }: { children: ReactNode }) {
-  const [live, setLive] = useState<LiveEdits>(null)
-  return (
-    <SetLiveContext.Provider value={setLive}>
-      <LiveContext.Provider value={live}>{children}</LiveContext.Provider>
-    </SetLiveContext.Provider>
-  )
-}
-
-/** Always the same function, so it does not draw a component again. */
-export const useSetLiveEdits = () => useContext(SetLiveContext)
+/** Only what uses this draws with every movement, and not the whole project around it. */
+const useMovingEdits = (live: LiveEdits, assetId: string | null) =>
+  useShared(live, (moving) => (assetId && moving?.assetId === assetId ? moving.state : null))
 
 const NO_EDITS = createDefaultQuickFixState()
 
@@ -39,6 +20,7 @@ type LiveDetailViewProps = Omit<
   ComponentProps<typeof DetailView>,
   'quickFixState' | 'adjusting' | 'gridShown'
 > & {
+  live: LiveEdits
   assetId: string | null
   /** The edits as they are saved. */
   saved: QuickFixState | null
@@ -50,22 +32,22 @@ type LiveDetailViewProps = Omit<
 
 /** The open photo, which follows a slider at once. */
 export function LiveDetailView({
+  live,
   assetId,
   saved,
   shown,
   uncropped,
-  ...props
+  ...view
 }: LiveDetailViewProps) {
-  const live = useContext(LiveContext)
-  const moving = live?.assetId === assetId ? (live?.state ?? null) : null
-  const edits = assetId ? (moving ?? shown) : null
+  const moving = useMovingEdits(live, assetId)
+  const edits = moving ?? shown
   const state = useMemo(
     () => (uncropped && edits ? { ...edits, crop: NO_EDITS.crop } : edits),
     [edits, uncropped]
   )
   return (
     <DetailView
-      {...props}
+      {...view}
       quickFixState={state}
       adjusting={Boolean(moving)}
       // A slider changes the perspective right now, so straight lines help.
@@ -75,16 +57,16 @@ export function LiveDetailView({
 }
 
 type LiveGridViewProps = Omit<ComponentProps<typeof GridView>, 'adjustmentsOf'> & {
+  live: LiveEdits
   assetId: string | null
   savedOf: (photoId: string) => QuickFixState | null
   /** The edits of another photo that changes with the open one. */
-  togetherWith: (photoId: string, live: QuickFixState) => QuickFixState | null
+  togetherWith: (photoId: string, moving: QuickFixState) => QuickFixState | null
 }
 
 /** A slider that is moved changes all photos it will apply to. */
-export function LiveGridView({ assetId, savedOf, togetherWith, ...props }: LiveGridViewProps) {
-  const live = useContext(LiveContext)
-  const moving = assetId && live?.assetId === assetId ? live.state : null
+export function LiveGridView({ live, assetId, savedOf, togetherWith, ...view }: LiveGridViewProps) {
+  const moving = useMovingEdits(live, assetId)
   const adjustmentsOf = useCallback(
     (id: string) => {
       if (!moving) return savedOf(id)
@@ -92,5 +74,37 @@ export function LiveGridView({ assetId, savedOf, togetherWith, ...props }: LiveG
     },
     [assetId, moving, savedOf, togetherWith]
   )
-  return <GridView {...props} adjustmentsOf={adjustmentsOf} />
+  return <GridView {...view} adjustmentsOf={adjustmentsOf} />
+}
+
+/** The projects that have a photo. */
+export const projectsOfPhoto = (photoId: string | null) =>
+  queryOptions({
+    queryKey: ['asset-projects', photoId],
+    queryFn: async ({ signal }) => {
+      await waitFor(photoId as string, signal)
+      return listAssetProjects(photoId as string, signal)
+    },
+    enabled: Boolean(photoId),
+    staleTime: 1000 * 60 * 5,
+  })
+
+/** `InspectorPanel` with the other projects of the photo. */
+export function PhotoPanel({
+  photoId,
+  projectId,
+  ...panel
+}: Omit<ComponentProps<typeof InspectorPanel>, 'otherProjects'> & {
+  photoId: string | null
+  projectId: string | undefined
+}) {
+  const { data: projects } = useQuery(projectsOfPhoto(photoId))
+  const otherProjects = useMemo(
+    () =>
+      (projects ?? [])
+        .filter((project) => project.project_id !== projectId)
+        .map((project) => ({ id: project.project_id, name: project.name })),
+    [projects, projectId]
+  )
+  return <InspectorPanel {...panel} otherProjects={otherProjects} />
 }

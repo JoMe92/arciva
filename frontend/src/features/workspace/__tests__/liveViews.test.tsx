@@ -1,12 +1,8 @@
 import { act, render, screen } from '@testing-library/react'
-import { useEffect, type ComponentProps } from 'react'
+import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  LiveDetailView,
-  LiveEditsProvider,
-  LiveGridView,
-  useSetLiveEdits,
-} from '../components/LiveViews'
+import { createShared } from '../../../shared/hooks/useShared'
+import { LiveDetailView, LiveGridView, type LiveEdits } from '../components/LiveViews'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
 
 const detail = vi.fn()
@@ -30,20 +26,18 @@ const saved = withExposure(0.1)
 const live = withExposure(0.7)
 const other = withExposure(0.3)
 const drawn = vi.fn()
-let setLive: ReturnType<typeof useSetLiveEdits>
+let edits: LiveEdits
+const setLive = (next: ReturnType<LiveEdits['get']>) => edits.set(next)
 
 /** Stands for the workspace, with all of its panels. */
 function Workspace(props: { uncropped?: boolean }) {
-  const set = useSetLiveEdits()
-  useEffect(() => {
-    setLive = set
-  }, [set])
   drawn()
   return (
     <>
       <p>panels</p>
       <LiveDetailView
         {...({ items: [], index: 0 } as unknown as ComponentProps<typeof LiveDetailView>)}
+        live={edits}
         assetId="open"
         saved={saved}
         shown={saved}
@@ -51,6 +45,7 @@ function Workspace(props: { uncropped?: boolean }) {
       />
       <LiveGridView
         {...({ items: [], size: 1 } as unknown as ComponentProps<typeof LiveGridView>)}
+        live={edits}
         assetId="open"
         savedOf={(id) => (id === 'open' ? saved : other)}
         togetherWith={(id, state) => (id === 'together' ? state : other)}
@@ -58,12 +53,10 @@ function Workspace(props: { uncropped?: boolean }) {
     </>
   )
 }
-const start = (props = {}) =>
-  render(
-    <LiveEditsProvider>
-      <Workspace {...props} />
-    </LiveEditsProvider>
-  )
+const start = (props = {}) => {
+  edits = createShared<ReturnType<LiveEdits['get']>>(null)
+  return render(<Workspace {...props} />)
+}
 const shown = () => detail.mock.lastCall![0]
 const tile = (id: string) => grid.mock.lastCall![0].adjustmentsOf(id)
 

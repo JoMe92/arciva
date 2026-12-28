@@ -34,6 +34,7 @@ import {
   type ToolTab,
 } from './editTools'
 import Tabs from '../../../components/Tabs'
+import { useShared } from '../../../shared/hooks/useShared'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
 import { MaskIcon, RetouchIcon } from '../../../shared/icons/EditPartIcons'
@@ -124,6 +125,16 @@ type QuickFixPanelProps = {
   /** Undefined if there is nothing to copy or to paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
+}
+
+const MIXED = ' (mixed)'
+
+/** The groups that differ from a photo without edits, as one text that is easy to compare. */
+function changesIn(whole: QuickFixState, layerId: string | null): string {
+  const state = focusLayer(whole, layerId)
+  const groups = new Set(TOOLS.map(({ group }) => group))
+  const changed = [...groups].filter((group) => group && !isQuickFixGroupDefault(state, group))
+  return changed.join(' ') + (hasMix(state.blackWhite) ? MIXED : '')
 }
 
 function QuickFixPanelComponent({
@@ -255,12 +266,7 @@ function QuickFixPanelComponent({
   const controlsDisabled = !hasSelection || !quickFixState
   const disableMessage = !hasSelection ? t('Select a photo to start adjusting it.') : null
   const hasAdjustments = canReset ?? (quickFixState ? hasQuickFixAdjustments(quickFixState) : false)
-  const {
-    whole: wholeState,
-    change,
-    slideWhole,
-    sliderEvents,
-  } = useLiveEdits({
+  const { live, change, slideWhole, sliderEvents } = useLiveEdits({
     stored: quickFixState,
     saved: quickFix,
     disabled: controlsDisabled,
@@ -268,7 +274,9 @@ function QuickFixPanelComponent({
     onLiveStateChange,
     onAdjustingChange,
   })
-  const displayedState = useMemo(() => focusLayer(wholeState, layerId), [layerId, wholeState])
+  // Not the values themselves, so that the panel is not drawn while a slider moves.
+  const changedOnes = useShared(live, (draft) => changesIn(draft ?? quickFix, layerId))
+  const painted = useShared(live, (draft) => (draft ?? quickFix).layers.some(isDrawn))
   const withoutTool = (state: QuickFixState, group: QuickFixGroupKey) =>
     unfocusLayer(state, layerId, withoutGroup(focusLayer(state, layerId), group, photoRatio))
   const actionsOf = (title: string): ToolActions => {
@@ -284,7 +292,10 @@ function QuickFixPanelComponent({
     return {
       onReset: () => {
         if (onLayer)
-          change((prev) => withoutTool(prev, group), describeReset(group, displayedState))
+          change(
+            (prev) => withoutTool(prev, group),
+            describeReset(group, focusLayer(live.get() ?? quickFix, layerId))
+          )
         else onPhotoGroupReset(group)
       },
       // The photo itself does not change, only what is shown of it.
@@ -354,8 +365,8 @@ function QuickFixPanelComponent({
 
   const editPanel: EditPanel = {
     compact,
-    state: displayedState,
-    whole: wholeState,
+    live,
+    layerId,
     saved: quickFix,
     stored: quickFixState,
     disabled: controlsDisabled,
@@ -472,13 +483,12 @@ function QuickFixPanelComponent({
       />
     ) : null
 
-  const changedTools = TOOLS.filter(
-    ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
-  )
+  const changedTools = quickFixState
+    ? TOOLS.filter(({ group }) => group && changedOnes.split(' ').includes(group))
+    : []
   // Black and white itself is a choice and no value of the mix, so there is nothing to reset.
-  const isMixed = hasMix(displayedState.blackWhite)
   const changedTitles = changedTools
-    .filter(({ group }) => group !== 'blackWhite' || isMixed)
+    .filter(({ group }) => group !== 'blackWhite' || changedOnes.endsWith(MIXED))
     .map(({ title }) => title)
   const tabBar = (
     <Tabs
@@ -525,7 +535,7 @@ function QuickFixPanelComponent({
           onUndo={onUndo}
           onRedo={onRedo}
           onCopy={onCopyEdits}
-          painted={displayedState.layers.some(isDrawn)}
+          painted={painted}
           onPaste={onPasteEdits}
           versions={<VersionsButton />}
           reset={{

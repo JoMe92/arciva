@@ -40,6 +40,15 @@ export function areQuickFixStatesEqual(
   )
 }
 
+/** `next` with the very objects of `before` where nothing changed, so that only the rest is drawn. */
+export function keepSame(before: QuickFixState, next: QuickFixState): QuickFixState {
+  const same = Object.entries(next).map(([group, value]) => {
+    const old = before[group as keyof QuickFixState]
+    return [group, deepEqual(old, value) ? old : value]
+  })
+  return Object.fromEntries(same) as QuickFixState
+}
+
 export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGroupKey): boolean {
   switch (group) {
     case 'film':

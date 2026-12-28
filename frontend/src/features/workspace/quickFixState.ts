@@ -64,6 +64,7 @@ export {
   isQuickFixGroupDefault,
   hasQuickFixAdjustments,
   resetQuickFixGroup,
+  keepSame,
 } from './edits/compare'
 export {
   mirrorEdits,

@@ -12,11 +12,9 @@ import {
   assetPreviewUrl,
   getAsset,
   linkAssetsToProject,
-  listAssetProjects,
   type AssetListItem,
   type ProjectChanges,
   type AssetDetail,
-  type AssetProjectUsage,
   suggestAdjustments,
   analyzeFilm,
   turnPhotos,
@@ -35,22 +33,24 @@ import { byIdNow, followKey, followList, followSet, photoIdNow } from './photoId
 import { PhoneEditNote, RawNote } from '../phone/PhoneNotes'
 import { canDo, onPhotoId, onSync, type ServerAbility } from '../../shared/library'
 import { canEditOnPhone } from '../../shared/phone'
-import { TopBar } from './components/TopBar'
+import { TopBar as DrawnTopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import { Slideshow } from './components/Slideshow'
 import type { QuickFixAction } from './autoActions'
-import { Sidebar } from './components/Sidebar'
-import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
+import { Sidebar as DrawnSidebar } from './components/Sidebar'
+import { type InspectorTab } from './components/InspectorPanel'
 import { CropControls } from './components/CropControls'
 import {
   LiveDetailView,
-  LiveEditsProvider,
   LiveGridView,
-  useSetLiveEdits,
+  PhotoPanel,
+  projectsOfPhoto,
+  type LiveEdits,
 } from './components/LiveViews'
+import { memoEvents } from '../../shared/components/memoEvents'
 import {
   commonCulling,
-  CullingBar,
+  CullingBar as DrawnCullingBar,
   HiddenRejects,
   MobileGridToolbar,
   MobileNav,
@@ -98,6 +98,7 @@ import { applyLook, onlySetsProfile, setsProfile, type Look } from './lookSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
+import { createShared } from '../../shared/hooks/useShared'
 import { useSteady } from '../../shared/hooks/useSteady'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
@@ -711,14 +712,15 @@ function WorkspaceContexts({
   )
 }
 
+// Every key and every answer of the server draws the project, and these mostly stay the same.
+const TopBar = memoEvents(DrawnTopBar)
+const Sidebar = memoEvents(DrawnSidebar)
+const CullingBar = memoEvents(DrawnCullingBar)
+
 /** Every project gets its own instance, so waiting changes never reach another project. */
 export default function ProjectWorkspacePage() {
   const { id } = useParams()
-  return (
-    <LiveEditsProvider key={id}>
-      <ProjectWorkspace id={id} />
-    </LiveEditsProvider>
-  )
+  return <ProjectWorkspace key={id} id={id} />
 }
 
 /** 422 is the answer to an address that cannot be one of a project. */
@@ -957,6 +959,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ),
   }
 
+  // Changes with every movement of a slider, so it must not be a state of the whole project.
+  const [liveQuickFix] = useState(() => createShared<ReturnType<LiveEdits['get']>>(null))
+
   // While true, the open photo is shown without its edits.
   const [comparing, setComparing] = useState(false)
   /** Before and after side by side. Stays on for the next photos. */
@@ -967,12 +972,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ratio?: number | null
   } | null>(null)
 
-  const setLiveEdits = useSetLiveEdits()
   const handleLiveQuickFixChange = useCallback(
-    (state: QuickFixState | null) => {
-      setLiveEdits(state ? { assetId: currentPhotoIdRef.current, state } : null)
-    },
-    [setLiveEdits]
+    (state: QuickFixState | null) =>
+      liveQuickFix.set(state ? { assetId: currentPhotoIdRef.current, state } : null),
+    [liveQuickFix]
   )
 
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(() => new Set<string>())
@@ -2324,7 +2327,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       latestQuickFixRef.current = followKey(latestQuickFixRef.current, from, to)
       setQuickFixStateByPhoto((states) => followKey(states, from, to))
-      setLiveEdits((live) => (live?.assetId === from ? { ...live, assetId: to } : live))
+      const live = liveQuickFix.get()
+      if (live?.assetId === from) liveQuickFix.set({ ...live, assetId: to })
       setCropDraft((draft) => (draft?.assetId === from ? { ...draft, assetId: to } : draft))
       const detail = queryClient.getQueryData<AssetDetail>(['asset-detail', from, id])
       if (detail) {
@@ -2336,7 +2340,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         )
       }
     },
-    [id, queryClient, setLiveEdits]
+    [id, liveQuickFix, queryClient]
   )
   useEffect(() => onPhotoId(followPhotoId), [followPhotoId])
   // The changes of the phone have arrived, and the server knows more about the photos.
@@ -2372,15 +2376,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     // Size, dimensions and camera are only known afterwards.
     refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
   })
-  const { data: assetProjects } = useQuery<AssetProjectUsage[]>({
-    queryKey: ['asset-projects', currentAssetId],
-    queryFn: async ({ signal }) => {
-      await waitFor(currentAssetId as string, signal)
-      return listAssetProjects(currentAssetId as string, signal)
-    },
-    enabled: Boolean(currentAssetId),
-    staleTime: 1000 * 60 * 5,
-  })
+  // Asked at once, but only the panel is drawn again with the answer.
+  useQuery({ ...projectsOfPhoto(currentAssetId), notifyOnChangeProps: [] })
   const photoFacts = useMemo(
     () =>
       currentPhoto
@@ -3547,13 +3544,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       createdAt: projectDetail.created_at ?? null,
     }
   }, [projectDetail, unsavedInfo, projectName, photos.length, photosComplete])
-  const otherProjects = useMemo(
-    () =>
-      (assetProjects ?? [])
-        .filter((project) => project.project_id !== projectId)
-        .map((project) => ({ id: project.project_id, name: project.name })),
-    [assetProjects, projectId]
-  )
   const metadataLoading = Boolean(currentAssetId) && assetDetailFetching && !currentAssetDetail
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null
@@ -3889,6 +3879,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         />
       )}
       <LiveDetailView
+        live={liveQuickFix}
         items={detailItems}
         index={current}
         setIndex={setCurrent}
@@ -4051,13 +4042,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? () => askForFilmData(selectedPhotos.length ? selectedPhotos : [currentPhoto])
       : undefined
   const renderMobileInspector = (tab: InspectorTab) => (
-    <InspectorPanel
+    <PhotoPanel
       collapsed={false}
       onCollapse={() => {}}
       onExpand={() => {}}
       hasSelection={Boolean(currentPhoto)}
       selectionCount={selectedPhotoIds.size}
-      otherProjects={otherProjects}
+      photoId={currentAssetId}
+      projectId={projectId}
       onUseAdjustments={applyAdjustmentsOf}
       onChangeDate={changeOpenDate}
       onChangePlace={changeOpenPlace}
@@ -4245,6 +4237,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           className={`min-h-0 flex-1 overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
         >
           <LiveGridView
+            live={liveQuickFix}
             items={visible}
             place={gridPlaceRef}
             handle={gridRef}
@@ -4582,13 +4575,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             )}
 
             {photoOnly ? null : (
-              <InspectorPanel
+              <PhotoPanel
                 collapsed={rightPanelCollapsed}
                 onCollapse={() => setRightPanelCollapsed(true)}
                 onExpand={() => setRightPanelCollapsed(false)}
                 hasSelection={Boolean(currentPhoto)}
                 selectionCount={selectedPhotoIds.size}
-                otherProjects={otherProjects}
+                photoId={currentAssetId}
+                projectId={projectId}
                 onUseAdjustments={applyAdjustmentsOf}
                 onChangeDate={changeOpenDate}
                 onChangePlace={changeOpenPlace}

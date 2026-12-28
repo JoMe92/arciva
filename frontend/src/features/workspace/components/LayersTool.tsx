@@ -22,7 +22,7 @@ import { t } from '../../../shared/i18n'
 
 type LayersToolProps = {
   /** With the values of a slider that is moving. */
-  state: QuickFixState
+  state: Pick<QuickFixState, 'layers'>
   local: LocalEdits
   disabled: boolean
   /** The tool bar of a phone has the title already, and nothing else is on the screen. */

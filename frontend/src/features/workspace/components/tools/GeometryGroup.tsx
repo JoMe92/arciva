@@ -1,22 +1,14 @@
 import { t } from '../../../../shared/i18n'
 import { withGeometry } from '../../perspective/framing'
 import type { QuickFixGeometryState } from '../../quickFixState'
-import { useEditPanel } from '../editContext'
+import { useEditPanel, useShownGroup } from '../editContext'
 import { PerspectiveControls } from '../PerspectiveControls'
 import { QuickFixGroup } from '../QuickFixGroup'
 import { SliderControl } from '../QuickFixSlider'
 
 export function GeometryGroup() {
-  const {
-    state: edits,
-    slide,
-    disabled,
-    cropping,
-    sliderEvents,
-    lines,
-    photoRatio,
-  } = useEditPanel()
-  const state = edits.geometry
+  const { slide, disabled, cropping, sliderEvents, lines, photoRatio } = useEditPanel()
+  const state = useShownGroup('geometry')
   // The crop keeps out of the corners that a new perspective leaves empty.
   const set = (values: Partial<QuickFixGeometryState>) =>
     slide((prev) => withGeometry(prev, { ...prev.geometry, ...values }, photoRatio))

@@ -58,7 +58,7 @@ export function RetouchTool({
   sliderEvents,
   onReset,
 }: {
-  state: QuickFixState
+  state: Pick<QuickFixState, 'retouch'>
   local: LocalEdits
   disabled: boolean
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void

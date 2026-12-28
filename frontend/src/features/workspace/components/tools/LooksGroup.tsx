@@ -1,15 +1,16 @@
 import { useRef, useState } from 'react'
 import { formatPercent } from '../../../../shared/format'
 import { t } from '../../../../shared/i18n'
-import { useEditPanel } from '../editContext'
+import { useEditPanel, useWholeEdits } from '../editContext'
 import { LooksTool } from '../LooksTool'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 export function LooksGroup() {
-  const { stored, saved, whole, photo, disabled, sliderEvents, slideWhole, onApplyLook, onNotify } =
+  const { stored, saved, photo, disabled, sliderEvents, slideWhole, onApplyLook, onNotify } =
     useEditPanel()
   const [isFarAway, setFarAway] = useState(false)
   const toolRef = useRef<HTMLDivElement | null>(null)
+  const whole = useWholeEdits((edits) => edits)
   if (!onApplyLook) return null
 
   const look = whole.look

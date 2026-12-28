@@ -63,6 +63,7 @@ import { GridPicture, PhotoArea } from '../../../shared/components/GridPicture'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
+import { useSteady } from '../../../shared/hooks/useSteady'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
 import {
   openSuggestion,
@@ -606,6 +607,289 @@ function RenderedImage({
 
 type Point = { x: number; y: number }
 
+/** A photo of the strip. Going through the photos changes only two of them. */
+const StripPhoto = memo(function StripPhoto({
+  photo: p,
+  edits,
+  index,
+  size,
+  open,
+  selected,
+  compact,
+  onPress,
+  onMenu,
+}: {
+  photo: Photo
+  edits?: QuickFixState | null
+  index: number
+  size: number
+  /** It is shown large. */
+  open: boolean
+  /** Undefined where photos cannot be selected. */
+  selected?: boolean
+  compact: boolean
+  onPress: (index: number, event: React.MouseEvent) => void
+  onMenu: (index: number, event: React.MouseEvent) => void
+}) {
+  return (
+    <div
+      className="flex shrink-0 flex-col items-stretch text-[11px] leading-tight"
+      style={{ width: size }}
+    >
+      <button
+        data-thumb-index={index}
+        onContextMenu={(event) => onMenu(index, event)}
+        onClick={(event) => onPress(index, event)}
+        aria-current={open ? 'true' : undefined}
+        aria-pressed={selected}
+        className={`relative overflow-hidden rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+          open ? 'border-text shadow-[0_0_0_1px_var(--text)]' : 'border-border'
+        } ${selected ? SELECTED_FRAME : ''}`}
+        style={{ width: size, height: size }}
+        aria-label={[
+          t('View {name}', { name: p.name }),
+          p.stack && t('stack of {count} photos', { count: p.stack.count }),
+          problemOf(p),
+        ]
+          .filter(Boolean)
+          .join(', ')}
+      >
+        <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+          <StripImage photo={p} state={edits} />
+        </div>
+        {problemOf(p) ? <BrokenBadge photo={p} /> : null}
+        {selected ? (
+          <span className="absolute bottom-1 right-1">
+            <SelectMark selected />
+          </span>
+        ) : null}
+        {/* Too small for a button of its own: the menu and Shift + S open it. */}
+        {p.stack ? (
+          <span className="absolute right-1 top-1 flex">
+            <StackBadge stack={p.stack} />
+          </span>
+        ) : null}
+      </button>
+      {compact ? null : (
+        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
+          {p.rating ? (
+            <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
+              <StarIcon filled className="h-3 w-3" />
+              {p.rating}
+            </span>
+          ) : null}
+          <PhotoSuggestion photo={p} />
+          <PhotoDiscard photo={p} />
+          {p.tag !== 'None' ? (
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: COLOR_MAP[p.tag] }}
+              title={colorName(p.tag)}
+            />
+          ) : null}
+          {p.picked ? <span className="text-success-text">{t('Pick')}</span> : null}
+          {p.rejected ? <span className="text-[var(--danger,#C73A37)]">{t('Reject')}</span> : null}
+        </div>
+      )}
+    </div>
+  )
+})
+
+/** All photos below the open one. A slider that moves does not draw it. */
+const FilmStrip = memo(function FilmStrip({
+  items,
+  index,
+  setIndex,
+  selectedIds,
+  onSelect,
+  onMenu,
+  paginatorRef,
+  compact,
+  savedStateOf,
+  resting,
+}: {
+  items: Photo[]
+  index: number
+  setIndex: (n: number) => void
+  selectedIds?: Set<string>
+  onSelect?: (idx: number, options?: GridSelectOptions) => void
+  onMenu: (idx: number, event: React.MouseEvent) => void
+  paginatorRef?: React.Ref<HTMLDivElement>
+  compact: boolean
+  /**
+   * The edits that it shows. It follows when a slider is released: while one moves, the open photo
+   * has the renderer for itself.
+   */
+  savedStateOf?: (photoId: string) => QuickFixState | null
+  /** While somebody crops, it only keeps its room, so that the photo does not move. */
+  resting: boolean
+}) {
+  const canPrev = index > 0
+  const canNext = index < items.length - 1
+  const THUMB = compact ? 56 : 88
+  const stripPadding = compact ? 4 : 12
+  const stripStride = THUMB + stripPadding
+  const itemsLength = items.length
+  const indexRef = useRef(index)
+  const itemsLengthRef = useRef(itemsLength)
+
+  useEffect(() => {
+    indexRef.current = index
+  }, [index])
+
+  useEffect(() => {
+    itemsLengthRef.current = itemsLength
+  }, [itemsLength])
+
+  const stripNodeRef = useRef<HTMLDivElement | null>(null)
+  const [stripEl, setStripEl] = useState<HTMLDivElement | null>(null)
+  const setStripRef = useCallback((node: HTMLDivElement | null) => {
+    stripNodeRef.current = node
+    setStripEl(node)
+  }, [])
+
+  const strip = useVisibleRange(stripEl, {
+    count: itemsLength,
+    stride: stripStride,
+    offset: stripPadding,
+    horizontal: true,
+  })
+
+  const ensureThumbVisible = useCallback(
+    (behavior: ScrollBehavior = 'smooth') => {
+      const container = stripNodeRef.current
+      const total = itemsLengthRef.current
+      if (!container || !total) return
+      const targetIndex = indexRef.current
+      // The image itself may not exist yet, but its place is known.
+      const place = targetIndex * stripStride - container.scrollLeft
+      // Who goes through the photos wants to see what comes next, on both sides.
+      const ahead = Math.max(
+        0,
+        Math.min(2 * stripStride, (container.clientWidth - THUMB) / 2 - stripPadding)
+      )
+      const left = place - ahead
+      const right = place + ahead + THUMB + 2 * stripPadding - container.clientWidth
+      const distance = left < 0 ? left : right > 0 ? right : 0
+      if (!distance) return
+      container.scrollTo({
+        left: container.scrollLeft + distance,
+        behavior: Math.abs(distance) > 2 * container.clientWidth ? 'auto' : behavior,
+      })
+    },
+    [THUMB, stripPadding, stripStride]
+  )
+  useEffect(() => {
+    ensureThumbVisible('smooth')
+  }, [index, ensureThumbVisible])
+
+  const prevItemsLengthRef = useRef(itemsLength)
+  useEffect(() => {
+    if (prevItemsLengthRef.current !== itemsLength) {
+      prevItemsLengthRef.current = itemsLength
+      ensureThumbVisible('auto')
+    }
+  }, [itemsLength, ensureThumbVisible])
+
+  useEffect(() => {
+    const node = stripEl
+    if (!node) return
+    ensureThumbVisible('auto')
+    if (typeof ResizeObserver === 'undefined') {
+      const handleResize = () => ensureThumbVisible('auto')
+      window.addEventListener('resize', handleResize)
+      return () => window.removeEventListener('resize', handleResize)
+    }
+    const observer = new ResizeObserver(() => ensureThumbVisible('auto'))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [stripEl, ensureThumbVisible])
+
+  const press = useSteady((i: number, { shiftKey, metaKey, ctrlKey }: React.MouseEvent) => {
+    if (onSelect) onSelect(i, { shiftKey, metaKey, ctrlKey })
+    else setIndex(i)
+  })
+
+  return (
+    <div
+      inert={resting}
+      className={`group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${resting ? 'opacity-40' : ''}`}
+    >
+      {items.length > 0 ? (
+        <div
+          ref={paginatorRef}
+          tabIndex={-1}
+          role="group"
+          aria-label={t('Image paginator')}
+          className="pointer-events-none absolute inset-y-0 left-0 right-0 z-10 flex items-center justify-between px-4 opacity-0 transition-opacity duration-150 focus:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+        >
+          <button
+            type="button"
+            aria-label={t('Previous photo')}
+            title={t('Previous photo')}
+            onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
+            disabled={!canPrev}
+            className="icon-button pointer-events-auto shadow-lg"
+          >
+            <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={t('Next photo')}
+            title={t('Next photo')}
+            onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
+            disabled={!canNext}
+            className="icon-button pointer-events-auto shadow-lg"
+          >
+            <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
+      <div
+        ref={setStripRef}
+        className={compact ? 'no-scrollbar overflow-x-auto p-1' : 'thumb-strip min-w-0'}
+      >
+        {items.length === 0 ? (
+          <div className="h-full grid place-items-center">
+            <RawPlaceholderFrame
+              ratio="3x2"
+              className="w-[220px] h-[132px] rounded-lg border border-[var(--border,#E1D3B9)]"
+              title={t('Placeholder image')}
+            />
+          </div>
+        ) : (
+          <div
+            className={`flex items-end ${compact ? 'gap-1' : 'gap-3'}`}
+            style={{
+              width: itemsLength * stripStride + (compact ? 0 : 12),
+              paddingLeft: strip.start * stripStride,
+            }}
+          >
+            {items.slice(strip.start, strip.end).map((p, offset) => {
+              const i = strip.start + offset
+              return (
+                <StripPhoto
+                  key={p.id}
+                  photo={p}
+                  edits={savedStateOf?.(p.id)}
+                  index={i}
+                  size={THUMB}
+                  open={i === index}
+                  // On a phone, the selection only follows the photo that is shown.
+                  selected={compact || !onSelect ? undefined : Boolean(selectedIds?.has(p.id))}
+                  compact={compact}
+                  onPress={press}
+                  onMenu={onMenu}
+                />
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+})
+
 export function DetailView({
   items,
   index,
@@ -688,13 +972,15 @@ export function DetailView({
   onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
+  // The strip is only drawn again for what it shows.
+  const selectInStrip = useSteady((idx: number, options?: GridSelectOptions) =>
+    onSelect?.(idx, options)
+  )
+  const openMenu = useSteady((idx: number, event: React.MouseEvent) => onMenu?.(idx, event))
   const cur = items[index]
   const cropModeActive = Boolean(cropDraft)
   const canPrev = index > 0
   const canNext = index < items.length - 1
-  const THUMB = compact ? 56 : 88
-  const stripPadding = compact ? 4 : 12
-  const stripStride = THUMB + stripPadding
   const itemsLength = items.length
   const indexRef = useRef(index)
   const itemsLengthRef = useRef(itemsLength)
@@ -707,47 +993,9 @@ export function DetailView({
     itemsLengthRef.current = itemsLength
   }, [itemsLength])
 
-  const stripNodeRef = useRef<HTMLDivElement | null>(null)
-  const [stripEl, setStripEl] = useState<HTMLDivElement | null>(null)
-  const setStripRef = useCallback((node: HTMLDivElement | null) => {
-    stripNodeRef.current = node
-    setStripEl(node)
-  }, [])
-
-  const strip = useVisibleRange(stripEl, {
-    count: itemsLength,
-    stride: stripStride,
-    offset: stripPadding,
-    horizontal: true,
-  })
-
   const rootClass = ['grid', 'h-full', 'w-full', 'min-h-0', 'min-w-0', className]
     .filter(Boolean)
     .join(' ')
-  const ensureThumbVisible = useCallback(
-    (behavior: ScrollBehavior = 'smooth') => {
-      const container = stripNodeRef.current
-      const total = itemsLengthRef.current
-      if (!container || !total) return
-      const targetIndex = indexRef.current
-      // The image itself may not exist yet, but its place is known.
-      const place = targetIndex * stripStride - container.scrollLeft
-      // Who goes through the photos wants to see what comes next, on both sides.
-      const ahead = Math.max(
-        0,
-        Math.min(2 * stripStride, (container.clientWidth - THUMB) / 2 - stripPadding)
-      )
-      const left = place - ahead
-      const right = place + ahead + THUMB + 2 * stripPadding - container.clientWidth
-      const distance = left < 0 ? left : right > 0 ? right : 0
-      if (!distance) return
-      container.scrollTo({
-        left: container.scrollLeft + distance,
-        behavior: Math.abs(distance) > 2 * container.clientWidth ? 'auto' : behavior,
-      })
-    },
-    [THUMB, stripPadding, stripStride]
-  )
   const viewerRef = useRef<HTMLDivElement | null>(null)
   const dragStateRef = useRef<{ pointerId: number | null; lastX: number; lastY: number } | null>(
     null
@@ -1287,32 +1535,6 @@ export function DetailView({
     onLoading: setLoadsSharp,
   })
 
-  useEffect(() => {
-    ensureThumbVisible('smooth')
-  }, [index, ensureThumbVisible])
-
-  const prevItemsLengthRef = useRef(itemsLength)
-  useEffect(() => {
-    if (prevItemsLengthRef.current !== itemsLength) {
-      prevItemsLengthRef.current = itemsLength
-      ensureThumbVisible('auto')
-    }
-  }, [itemsLength, ensureThumbVisible])
-
-  useEffect(() => {
-    const node = stripEl
-    if (!node) return
-    ensureThumbVisible('auto')
-    if (typeof ResizeObserver === 'undefined') {
-      const handleResize = () => ensureThumbVisible('auto')
-      window.addEventListener('resize', handleResize)
-      return () => window.removeEventListener('resize', handleResize)
-    }
-    const observer = new ResizeObserver(() => ensureThumbVisible('auto'))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [stripEl, ensureThumbVisible])
-
   const gridTemplateRows = showFilmstrip ? 'minmax(0,1fr) auto' : 'minmax(0,1fr)'
 
   return (
@@ -1572,147 +1794,18 @@ export function DetailView({
       </div>
 
       {showFilmstrip ? (
-        <div
-          // While somebody crops, it only keeps its room, so that the photo does not move.
-          inert={cropModeActive}
-          className={`group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${cropModeActive ? 'opacity-40' : ''}`}
-        >
-          {items.length > 0 ? (
-            <div
-              ref={paginatorRef}
-              tabIndex={-1}
-              role="group"
-              aria-label={t('Image paginator')}
-              className="pointer-events-none absolute inset-y-0 left-0 right-0 z-10 flex items-center justify-between px-4 opacity-0 transition-opacity duration-150 focus:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-            >
-              <button
-                type="button"
-                aria-label={t('Previous photo')}
-                title={t('Previous photo')}
-                onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
-                disabled={!canPrev}
-                className="icon-button pointer-events-auto shadow-lg"
-              >
-                <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                aria-label={t('Next photo')}
-                title={t('Next photo')}
-                onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
-                disabled={!canNext}
-                className="icon-button pointer-events-auto shadow-lg"
-              >
-                <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-          <div
-            ref={setStripRef}
-            className={compact ? 'no-scrollbar overflow-x-auto p-1' : 'thumb-strip min-w-0'}
-          >
-            {items.length === 0 ? (
-              <div className="h-full grid place-items-center">
-                <RawPlaceholderFrame
-                  ratio="3x2"
-                  className="w-[220px] h-[132px] rounded-lg border border-[var(--border,#E1D3B9)]"
-                  title={t('Placeholder image')}
-                />
-              </div>
-            ) : (
-              <div
-                className={`flex items-end ${compact ? 'gap-1' : 'gap-3'}`}
-                style={{
-                  width: itemsLength * stripStride + (compact ? 0 : 12),
-                  paddingLeft: strip.start * stripStride,
-                }}
-              >
-                {items.slice(strip.start, strip.end).map((p, offset) => {
-                  const i = strip.start + offset
-                  // On a phone, the selection only follows the photo that is shown.
-                  const selected = !compact && Boolean(selectedIds?.has(p.id))
-                  return (
-                    <div
-                      key={p.id}
-                      className="flex shrink-0 flex-col items-stretch text-[11px] leading-tight"
-                      style={{ width: THUMB }}
-                    >
-                      <button
-                        data-thumb-index={i}
-                        onContextMenu={(event) => onMenu?.(i, event)}
-                        onClick={(event) => {
-                          if (onSelect) {
-                            onSelect(i, {
-                              shiftKey: event.shiftKey,
-                              metaKey: event.metaKey,
-                              ctrlKey: event.ctrlKey,
-                            })
-                          } else {
-                            setIndex(i)
-                          }
-                        }}
-                        aria-current={i === index ? 'true' : undefined}
-                        aria-pressed={onSelect && !compact ? selected : undefined}
-                        className={`relative overflow-hidden rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
-                          i === index
-                            ? 'border-text shadow-[0_0_0_1px_var(--text)]'
-                            : 'border-border'
-                        } ${selected ? SELECTED_FRAME : ''}`}
-                        style={{ width: THUMB, height: THUMB }}
-                        aria-label={[
-                          t('View {name}', { name: p.name }),
-                          p.stack && t('stack of {count} photos', { count: p.stack.count }),
-                          problemOf(p),
-                        ]
-                          .filter(Boolean)
-                          .join(', ')}
-                      >
-                        <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
-                          <StripImage photo={p} state={savedStateOf?.(p.id)} />
-                        </div>
-                        {problemOf(p) ? <BrokenBadge photo={p} /> : null}
-                        {selected ? (
-                          <span className="absolute bottom-1 right-1">
-                            <SelectMark selected />
-                          </span>
-                        ) : null}
-                        {/* Too small for a button of its own: the menu and Shift + S open it. */}
-                        {p.stack ? (
-                          <span className="absolute right-1 top-1 flex">
-                            <StackBadge stack={p.stack} />
-                          </span>
-                        ) : null}
-                      </button>
-                      {compact ? null : (
-                        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
-                          {p.rating ? (
-                            <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
-                              <StarIcon filled className="h-3 w-3" />
-                              {p.rating}
-                            </span>
-                          ) : null}
-                          <PhotoSuggestion photo={p} />
-                          <PhotoDiscard photo={p} />
-                          {p.tag !== 'None' ? (
-                            <span
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: COLOR_MAP[p.tag] }}
-                              title={colorName(p.tag)}
-                            />
-                          ) : null}
-                          {p.picked ? <span className="text-success-text">{t('Pick')}</span> : null}
-                          {p.rejected ? (
-                            <span className="text-[var(--danger,#C73A37)]">{t('Reject')}</span>
-                          ) : null}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+        <FilmStrip
+          items={items}
+          index={index}
+          setIndex={setIndex}
+          selectedIds={compact ? undefined : selectedIds}
+          onSelect={onSelect && selectInStrip}
+          onMenu={openMenu}
+          paginatorRef={paginatorRef}
+          compact={compact}
+          savedStateOf={savedStateOf}
+          resting={cropModeActive}
+        />
       ) : null}
     </div>
   )

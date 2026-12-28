@@ -1,10 +1,11 @@
 """Saved looks, and what a photo with a look over its own edits becomes as one of them.
 
-A look is one step, so the look that a photo has already must become part of the new one.
-The renderer first takes the photo's own values and then those of the look. In a single
-step it has one order for all of them: light and color, clarity, a table, sharpness. So the
-own values stay as they are, and the colors of the look below become a lookup table that
-comes after them. Only its clarity, which cannot be part of a table, moves before it.
+A look is one step, so the look that a photo has already must become part of the new
+one. The renderer first takes the photo's own values and then those of the look. In a
+single step it has one order for all of them: light and color, clarity, a table,
+sharpness. So the own values stay as they are, and the colors of the look below become
+a lookup table that comes after them. Only its clarity, which cannot be part of a
+table, moves before it.
 """
 
 from __future__ import annotations

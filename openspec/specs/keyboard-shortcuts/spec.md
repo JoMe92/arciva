@@ -56,11 +56,19 @@ In the grid and the list of the library, the arrow keys SHALL move the focus fro
 - **THEN** the library says that the rest is still loading, and selects neither photos nor the text of the page
 
 ### Requirement: Sliders do not keep the keyboard
-After a slider was moved with mouse or finger, the keys SHALL belong to the photos again. A slider reached with the Tab key SHALL keep the arrow keys.
+After a slider was moved with mouse or finger, the keys SHALL belong to the photos again. A slider reached with the Tab key SHALL keep the arrow keys. The same SHALL count for the tabs of a panel. The Tab key SHALL NOT go into a panel that is closed.
 
 #### Scenario: Next photo after an edit
 - **WHEN** a user moves the exposure with the mouse and then presses the right arrow key
 - **THEN** the next photo opens and the exposure does not change
+
+#### Scenario: Arrow keys after a click on a tab
+- **WHEN** a user clicks "Edit" beside an open photo and then presses the right arrow key
+- **THEN** the next photo opens, and "Edit" stays chosen
+
+#### Scenario: Closed panels
+- **WHEN** both panels of a project are closed and a user goes through the page with the Tab key
+- **THEN** only controls that can be seen get the focus
 
 ### Requirement: Next photo after rating
 If the user switched it on, giving one photo stars, a label, a pick or a rejection SHALL go on to the next photo. Taking a mark away SHALL NOT. The device SHALL remember the setting. Shift with `1` to `5` SHALL go on once, whatever the setting is.

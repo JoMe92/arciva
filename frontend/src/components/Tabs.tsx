@@ -22,6 +22,14 @@ function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
   next.click()
 }
 
+/**
+ * After a mouse or a finger, the arrow keys belong to the photos again. Whoever comes with the Tab
+ * key keeps them for the tabs. A dialog keeps the focus inside.
+ */
+function leaveTab({ currentTarget }: React.MouseEvent<HTMLElement>) {
+  if (!currentTarget.closest('[role="dialog"]')) currentTarget.blur()
+}
+
 /** Parts of a panel, one of which is shown. At most six, with one word each. */
 export default function Tabs<T extends string>({
   label,
@@ -58,6 +66,7 @@ export default function Tabs<T extends string>({
           key={tab.value}
           type="button"
           role="tab"
+          onMouseUp={leaveTab}
           id={`tab-${tab.value}`}
           aria-selected={tab.value === value}
           aria-controls={panelId}

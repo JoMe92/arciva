@@ -28,7 +28,20 @@ const dates: DateTreeYearNode[] = [
 
 function show(selectedDateKey: string | null = null) {
   const onSelectDate = vi.fn()
-  render(
+  render(sidebar({ selectedDateKey, onSelectDate }))
+  return onSelectDate
+}
+
+function sidebar({
+  selectedDateKey = null,
+  onSelectDate = vi.fn(),
+  collapsed = false,
+}: {
+  selectedDateKey?: string | null
+  onSelectDate?: () => void
+  collapsed?: boolean
+}) {
+  return (
     <Sidebar
       dateTree={dates}
       projectOverview={null}
@@ -37,12 +50,11 @@ function show(selectedDateKey: string | null = null) {
       onOpenImport={vi.fn()}
       onSelectDate={onSelectDate}
       selectedDateKey={selectedDateKey}
-      collapsed={false}
+      collapsed={collapsed}
       onCollapse={vi.fn()}
       onExpand={vi.fn()}
     />
   )
-  return onSelectDate
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -73,4 +85,16 @@ it('shows what is chosen, and what it consists of', () => {
   // Closing it stays possible.
   fireEvent.click(button('Days of August'))
   expect(screen.queryByRole('button', { name: /^2026-08-02/ })).toBeNull()
+})
+
+it('cannot be reached with the Tab key while it is closed', () => {
+  const { container, rerender } = render(sidebar({}))
+  const body = container.querySelector('[data-panel="body"]')
+  expect(body).not.toHaveAttribute('inert')
+  button('Collapse sidebar').focus()
+
+  rerender(sidebar({ collapsed: true }))
+  expect(body).toHaveAttribute('inert')
+  // Whoever closed it with the keyboard goes on where it can be opened again.
+  expect(button('Expand Project Overview panel')).toHaveFocus()
 })

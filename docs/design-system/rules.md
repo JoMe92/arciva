@@ -295,7 +295,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| KEY-1 | Everything works with the keyboard, in the order in which it is seen | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-1 | Everything works with the keyboard, in the order in which it is seen. What is closed or hidden is `inert`, so that nobody gets lost in it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-2 | Escape closes the top level only. Arrow keys move in menus, tabs and grids. Enter confirms | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-3 | The focus is always visible, as the ring in `--focus`. It is never removed without a replacement | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `rules.test.ts` |
 | KEY-4 | The elements of HTML come before `role`. A `div` with `onClick` is not a button | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |

@@ -61,7 +61,8 @@ export type OutboxState = {
   savedAt: number | null
 }
 export type OutboxEvent =
-  | { type: 'saved'; projectId: string; items: AssetListItem[] }
+  /** `assetIds` were saved as well, but the server did not say what they are like now. */
+  | { type: 'saved'; projectId: string; items: AssetListItem[]; assetIds?: string[] }
   | { type: 'refused'; projectId: string; assetIds: string[]; reason: string }
   /** Another device changed them as well. The edits that lost are among their versions. */
   | { type: 'merged'; projectId: string; assetIds: string[] }
@@ -545,22 +546,26 @@ async function sendLate(list: Entry[]) {
   const device = isNative() ? t('Phone') : t('Browser')
   const answer = await sendDeviceChanges(device, [...photos.values()], { signal })
   settle(list)
-  const results = new Map<string, { merged: string[]; gone: string[]; incomplete: string[] }>()
+  type Results = { merged: string[]; gone: string[]; incomplete: string[]; saved: string[] }
+  const results = new Map<string, Results>()
   for (const { project_id, asset_id, result, version } of answer) {
-    const project = results.get(project_id) ?? { merged: [], gone: [], incomplete: [] }
+    const project = results.get(project_id) ?? { merged: [], gone: [], incomplete: [], saved: [] }
     results.set(project_id, project)
     if (result === 'gone') project.gone.push(asset_id)
     else if (result === 'images_missing') project.incomplete.push(asset_id)
-    else if (version) project.merged.push(asset_id)
+    else {
+      project.saved.push(asset_id)
+      if (version) project.merged.push(asset_id)
+    }
   }
-  for (const [projectId, { merged, gone, incomplete }] of results) {
+  for (const [projectId, { merged, gone, incomplete, saved }] of results) {
     const refused = (assetIds: string[], reason: string) =>
       assetIds.length && tell({ type: 'refused', projectId, assetIds, reason })
     refused(gone, t('The photo is no longer in this project.'))
     refused(incomplete, t('A file of these edits is missing.'))
     if (merged.length) tell({ type: 'merged', projectId, assetIds: merged })
     // Its photos come with the next question for changes.
-    tell({ type: 'saved', projectId, items: [] })
+    tell({ type: 'saved', projectId, items: [], assetIds: saved })
   }
   expectChanges()
 }

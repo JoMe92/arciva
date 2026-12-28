@@ -1,5 +1,6 @@
 package io.github.jome92.arciva.offline
 
+import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Cookies
 import io.github.jome92.arciva.data.State
 import io.github.jome92.arciva.sayWhoAsks
@@ -174,6 +175,7 @@ class OfflineServer(
             connection.instanceFollowRedirects = false
             cookies.read()?.let { connection.setRequestProperty("Cookie", it) }
             val status = connection.responseCode
+            if (status == ArcivaApi.TOO_LARGE && cookies.refused()) return ask(path, account, quick)
             connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }
                 .values.flatten().forEach(cookies::write)
             // The login page of a hotel, for example. It is not the server.

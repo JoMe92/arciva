@@ -106,6 +106,8 @@ export type AssetDetail = {
   kind?: string | null
   /** From the phone. The list of the project may know newer edits. */
   kept?: boolean
+  /** When the page asked, on the clock of `performance`. It may have saved edits since. */
+  askedAt?: number
   /** Only the phone has it, see `shared/library`. The server never says this. */
   on_phone?: boolean
 }

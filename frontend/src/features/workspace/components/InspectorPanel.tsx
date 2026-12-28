@@ -46,6 +46,8 @@ type QuickFixControlsProps = {
   note?: React.ReactNode
   /** Whether to offer the development of film. */
   film?: boolean
+  /** Whether the photo is known to be a scan of film. */
+  scan?: boolean
   onUseAnalogTools?: () => void
   /** Counts how often the user asked for it with its key. */
   filmAsked?: number
@@ -444,6 +446,7 @@ export function InspectorPanel({
                 photo={quickFixControls?.photo}
                 note={quickFixControls?.note}
                 film={quickFixControls?.film}
+                scan={quickFixControls?.scan}
                 onUseAnalogTools={quickFixControls?.onUseAnalogTools}
                 filmAsked={quickFixControls?.filmAsked}
                 crop={quickFixControls?.crop}

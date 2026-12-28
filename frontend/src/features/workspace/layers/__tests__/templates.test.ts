@@ -6,7 +6,7 @@ import {
   renderedPayload,
 } from '../../quickFixState'
 import { brushRadius, brushSize, penStrength, pressStroke } from '../brush'
-import { createMaskPart, partFor } from '../layerState'
+import { createMaskPart, MAX_STROKES, paintMask } from '../layerState'
 import {
   isWaiting,
   LAYER_TEMPLATES,
@@ -52,10 +52,23 @@ it('limits the light to some of the tones, and keeps what was painted', () => {
     expect(tonesOf(mask)).toBe(tones)
     expect(mask[0]).toBe(painted[0])
     // The brush and the eraser go on in it.
-    expect(partFor(mask, 'brush', false)).toEqual({ at: 0 })
-    expect(partFor(mask, 'brush', true)).toEqual({ at: 0 })
+    for (const remove of [false, true]) {
+      const next = paintMask(mask, stroke, remove)!
+      expect(next).toMatchObject({ at: 0, mask: { length: mask.length } })
+      expect(tonesOf(next.mask)).toBe(tones)
+    }
   }
   expect(tonesOf([...painted, createMaskPart('linear')])).toBeNull()
+})
+
+it('keeps all strokes when one area is full', () => {
+  let mask: MaskPart[] = withTones([{ type: 'brush', strokes: [] }], 'shadows')
+  for (let count = 0; count < MAX_STROKES + 2; count++) mask = paintMask(mask, stroke, false)!.mask
+  expect(mask).toHaveLength(3)
+  expect(tonesOf(mask)).toBe('shadows')
+  const changed = withTones(mask, 'highlights')
+  expect(tonesOf(changed)).toBe('highlights')
+  expect(changed.slice(0, 2)).toEqual(mask.slice(0, 2))
 })
 
 it('puts what was found or drawn where the layer waits for it', () => {

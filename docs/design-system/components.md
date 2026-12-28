@@ -135,6 +135,9 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 
 Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
+- With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel on a phone. Either all tabs of a bar have one, or none.
+- A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone uses it as well.
+
 ## Chip
 
 `.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. In a filter, a rating is a row of chips and a color a row of `.color-swatch`; in the bar of the library, which has no room for them, both are a `select`. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
@@ -396,9 +399,11 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 `LayersTool.tsx`, pinned above the tools of the edit panel: a header with "New layer" (`NewLayer.tsx`), the list, and the photo as the foundation (`PhotoFoundation.tsx`, `.photo-foundation`). The tools for the mask (`MaskTools.tsx`) are the part "Mask" below, before "Light". On a phone they take the place of the list.
 
-- Its parts have a constant height: `.layer-list` with two rows, their number in the header, `.layer-controls` with three lines, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves.
+- Its parts have a constant height: `.layer-list` with two rows, or three to four in a high window if there are more layers (`data-many`), their number in the header, `.layer-controls` with three lines for the tool and one for the layer, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves.
 - Templates (`LayerTemplates.tsx`) are tiles below the question of `NewLayer.tsx`. `.template-picture` shows the open photo with the effect where it usually applies. `SaveTemplate.tsx` makes one of a layer. `.tone-choice` is a `ViewSegments` over the whole width of the panel.
-- `.photo-hint` says on the photo what to do there. It takes no clicks and goes with the first step.
+- `.photo-hint` says on the photo what to do there. It takes no clicks and goes with the first step. With `.photo-hint__action`, it offers the one thing that helps, such as "Show" for a hidden layer.
+- `.tap-area` covers the photo while a tap chooses a place. With the keyboard, it shows a cross (`.tap-area__cross`) that the arrow keys move.
+- With very large text, the tools of a mask take a second row, a row of the list leaves out its picture and its handle, and the tiles of a choice stand in one column.
 - A click only chooses. What brings the user back to the whole photo is a row of its own.
 - The eye of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.
 - A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.

@@ -81,22 +81,27 @@ const TONE_RANGES: Record<Exclude<Tones, 'all'>, LumaMask> = {
   highlights: range(0.7, 1, 0.25),
 }
 
+/** Limits the light that was painted to a part of the tones. */
+export const isToneLimit = (part: MaskPart): part is LumaMask =>
+  part.type === 'luma' && part.op === 'intersect' && !part.invert
+
 /** Null if the user has made another limit. */
 export function tonesOf(mask: MaskPart[]): Tones | null {
-  if (mask.length === 1) return 'all'
-  const [, part, ...rest] = mask
-  if (rest.length || part?.type !== 'luma' || part.op !== 'intersect' || part.invert) return null
+  // Many strokes fill more than one brush area.
+  const [limit, ...rest] = mask.filter(({ type }) => type !== 'brush')
+  if (!limit) return 'all'
+  if (rest.length || limit !== mask.at(-1) || !isToneLimit(limit)) return null
   const same = (tones: LumaMask) =>
-    tones.min === part.min && tones.max === part.max && tones.feather === part.feather
+    tones.min === limit.min && tones.max === limit.max && tones.feather === limit.feather
   return (
     (Object.keys(TONE_RANGES) as Exclude<Tones, 'all'>[]).find((key) => same(TONE_RANGES[key])) ??
     null
   )
 }
 
-/** Keeps what was painted. */
+/** Keeps what was painted, and every other area. */
 export const withTones = (mask: MaskPart[], tones: Tones): MaskPart[] => [
-  mask[0],
+  ...mask.filter((part) => !isToneLimit(part)),
   ...(tones === 'all' ? [] : [only(TONE_RANGES[tones])]),
 ]
 

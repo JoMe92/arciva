@@ -191,11 +191,7 @@ export function HistogramBar({
   const { open, tones } = useShownTones()
   if (!open) return null
   return (
-    <div
-      role="group"
-      aria-label={t('Brightness of the photo')}
-      className="histogram-bar"
-    >
+    <div role="group" aria-label={t('Brightness of the photo')} className="histogram-bar">
       <ToneCurves tones={tones} className="histogram-bar__curves" />
       <div className="histogram-bar__values">
         <LostParts tones={tones} />

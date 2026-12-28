@@ -57,7 +57,7 @@ describe('QuickFixPanel', () => {
       'Crop',
       'Detail',
       'Looks',
-      compact ? 'Local' : 'Retouch',
+      compact ? 'Layers' : 'Retouch',
     ])
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()
   })

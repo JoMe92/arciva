@@ -1,3 +1,4 @@
+import type { SVGProps } from 'react'
 import type { LayerStart } from '../layers/layerState'
 import type { MaskType } from '../layers/types'
 
@@ -43,3 +44,19 @@ export const START_PATHS: Record<LayerStart, string> = {
     'M4 4h16v16H4zM8.5 20c0-3 1.5-5 3.5-5s3.5 2 3.5 5M12 8a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM4 9l4-5M4 14l3-3.5M17 4l-1 1.5M20 7l-3 4M20 13l-3 3.5',
   whole: 'M4 5h16v14H4zM4 16l4.5-5 4 4.5 2.5-2.5 5 5M15.5 8.5h.01',
 }
+
+/** For the bar with the parts of the edits. */
+export const LayersIcon = (props: SVGProps<SVGSVGElement>) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    {...props}
+  >
+    <path d={PATHS.layer} />
+  </svg>
+)

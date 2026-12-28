@@ -12,8 +12,7 @@ export function hslOf([r, g, b]: [number, number, number]) {
   const delta = max - min
   const luminance = (max + min) / 2
   if (!delta) return { hue: 0, saturation: 0, luminance }
-  const sector =
-    max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4
+  const sector = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4
   return {
     hue: ((sector + 6) % 6) * 60,
     saturation: delta / (1 - Math.abs(2 * luminance - 1)),

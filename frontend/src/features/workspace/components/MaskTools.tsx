@@ -5,9 +5,10 @@ import SwitchRow from '../../../components/SwitchRow'
 import ViewSegments from '../../../components/ViewSegments'
 import { formatPercent } from '../../../shared/format'
 import { brushRadius } from '../layers/brush'
-import { MASK_NAMES, MAX_MASK_PARTS, partFor } from '../layers/layerState'
+import { hintOf } from '../layers/hints'
+import { MASK_NAMES, partFor, partOfTool, placeForPart, withPartAt } from '../layers/layerState'
 import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
-import { DODGE, isTone, isWaiting, nextStepOf, tonesOf, type Tones } from '../layers/templates'
+import { DODGE, isTone, tonesOf, type Tones } from '../layers/templates'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixState } from '../quickFixState'
@@ -31,8 +32,8 @@ type MaskToolsProps = {
 
 /**
  * What makes the mask of the chosen layer. All of it has the same height with every tool, so that
- * nothing below moves: a line of tools, a line for how they work, and three lines for what the
- * chosen one can. Everything else is under "More".
+ * nothing below moves: a line of tools, a line for how they work, three lines for what the chosen
+ * one can, and apart from them the opacity of the layer. Everything else is under "More".
  */
 function MaskTools(props: MaskToolsProps) {
   const { layer, local, disabled, compact, onSlide, sliderEvents } = props
@@ -46,51 +47,41 @@ function MaskTools(props: MaskToolsProps) {
     if (moreShown && more && panel)
       panel.scrollTop += more.getBoundingClientRect().top - panel.getBoundingClientRect().top
   }, [moreShown])
-  const at = local.tool?.type === 'mask' ? local.tool.part : null
-  const part = at === null ? undefined : layer.mask[at]
+  const tool = local.tool?.type === 'mask' ? local.tool : null
+  const at = tool?.part ?? null
+  // With the values of a slider that is moving.
+  const part = tool ? partOfTool(layer.mask, tool) : undefined
   const active = local.tool?.type === 'object' ? 'image' : part?.type
   const all = part ? slidersOf(part, local, disabled, sliderEvents, changePart) : []
   // Light is painted in many weak strokes, so their strength matters more than their edge.
   const sliders = part?.type === 'brush' && isTone(layer) ? [all[0], all[2], all[1]] : all
-  // The chosen color has the place of the second one.
-  const inSight = part?.type === 'color' ? 1 : 2
   const color = MASK_COLORS.find(({ value }) => value === local.display.color)!.rgb
 
-  /** What a template is good for, in one line. */
-  const next = nextStepOf(layer.preset)
-
   function changePart(change: Partial<MaskPart>) {
-    onSlide((prev) => ({
-      ...prev,
-      mask: prev.mask.map((entry, index) =>
-        index === at ? ({ ...entry, ...change } as MaskPart) : entry
-      ),
-    }))
+    if (!tool || !part) return
+    // Without a color, its range says nothing yet.
+    if (part === tool.draft && part.type === 'color')
+      return local.changeDraft({ ...part, ...change } as MaskPart)
+    onSlide((prev) => {
+      const next = { ...(partOfTool(prev.mask, tool) ?? part), ...change } as MaskPart
+      return { ...prev, mask: withPartAt(prev.mask, tool.part, next) }
+    })
   }
   // It would lie on the photo, which most of what is chosen in it needs next.
-  const more = (close?: () => void) => (
-    <More
-      {...{ layer, local, disabled, part, at }}
-      sliders={sliders.slice(inSight)}
-      onDone={close}
-    />
-  )
+  const more = (close?: () => void) => <More {...{ layer, local, disabled, at }} onDone={close} />
   return (
-    <div className="space-y-1.5">
-      {next ? (
-        <p
-          className={`text-caption ${isWaiting(layer.mask) ? 'font-semibold' : 'text-text-muted'}`}
-        >
-          {next}
-        </p>
-      ) : null}
+    <div className="mask-tools space-y-1.5">
       {isTone(layer) ? <ToneChoice {...{ layer, local }} /> : null}
-      <div role="group" aria-label={t('Mask tools')} className="flex justify-between">
+      <div role="group" aria-label={t('Mask tools')} className="flex flex-wrap justify-between">
         {TOOLS.map((type) => (
           <button
             key={type}
             type="button"
-            disabled={disabled || !partFor(layer.mask, type, local.erase)}
+            // The brush says on the photo what is in its way.
+            disabled={
+              disabled ||
+              (type !== 'brush' && !partFor(layer.mask, type, type !== 'image' && local.erase))
+            }
             aria-pressed={active === type}
             aria-keyshortcuts={type === 'brush' ? 'B' : undefined}
             onClick={() => (active === type ? local.selectTool(null) : local.startMask(type))}
@@ -103,15 +94,21 @@ function MaskTools(props: MaskToolsProps) {
       </div>
       {/* Longer words, as in German, need a second line in a narrow panel. */}
       <div className="flex flex-wrap items-center justify-between gap-1">
-        <ViewSegments
-          label={t('What the tools do')}
-          options={[
-            { value: 'add', label: t('Add') },
-            { value: 'remove', label: t('Remove') },
-          ]}
-          value={local.erase ? 'remove' : 'add'}
-          onChange={(value) => local.setRemoving(value === 'remove')}
-        />
+        <div className="mask-does">
+          {/* It keeps its room for the sentence, so that nothing below moves. */}
+          <div style={active === 'image' ? { visibility: 'hidden' } : undefined}>
+            <ViewSegments
+              label={t('What the tools do')}
+              options={[
+                { value: 'add', label: t('Add') },
+                { value: 'remove', label: t('Remove') },
+              ]}
+              value={local.erase ? 'remove' : 'add'}
+              onChange={(value) => local.setRemoving(value === 'remove')}
+            />
+          </div>
+          {active === 'image' ? <p>{t('A tap adds, or takes away what is covered.')}</p> : null}
+        </div>
         <div className="flex flex-auto items-center justify-between gap-1">
           <button
             type="button"
@@ -155,12 +152,12 @@ function MaskTools(props: MaskToolsProps) {
       </div>
       <div className="layer-controls">
         {part?.type === 'image' ? <ObjectReach {...{ local, disabled }} /> : null}
-        {sliders.slice(0, inSight).map((slider) => (
+        {sliders.map((slider) => (
           <SliderControl key={slider.label} inline {...slider} />
         ))}
         {part?.type === 'color' ? (
           <span className="slider-line">
-            {t('Chosen color')}
+            <span className="whitespace-nowrap">{t('Chosen color')}</span>
             <span
               className="h-4 w-10 rounded border border-border-strong"
               style={{
@@ -173,7 +170,7 @@ function MaskTools(props: MaskToolsProps) {
         <div className="layer-controls__last">
           <SliderControl
             inline
-            label={t('Opacity')}
+            label={t('Opacity of the layer')}
             value={layer.opacity}
             min={0}
             max={1}
@@ -196,7 +193,7 @@ function MaskTools(props: MaskToolsProps) {
 const TONES: { value: Tones; label: string }[] = [
   { value: 'all', label: t('All') },
   { value: 'shadows', label: t('Shadows') },
-  { value: 'midtones', label: t('Middle') },
+  { value: 'midtones', label: t('Midtones') },
   { value: 'highlights', label: t('Highlights') },
 ]
 
@@ -237,13 +234,9 @@ function Hint({
   part,
 }: Pick<MaskToolsProps, 'layer' | 'local'> & { part: MaskPart | undefined }) {
   const text = (() => {
-    if (local.tool?.type === 'object')
-      return local.erase
-        ? t('Tap the object that is to be taken away.')
-        : t('Tap the object that is to be added.')
+    // The photo says it already.
+    if (local.tool?.type === 'object' || hintOf(local)) return null
     switch (part?.type) {
-      case 'image':
-        return local.reach ? null : t('Tap beside the object to add, and on it to take away.')
       case 'linear':
         return t('Drag the handles on the photo. The first one marks full strength.')
       case 'radial':
@@ -264,31 +257,26 @@ function Hint({
 function ObjectReach({ local, disabled }: Pick<MaskToolsProps, 'local' | 'disabled'>) {
   if (!local.reach) return null
   return (
-    <>
-      <div role="group" aria-label={t('Size of the object')} className="grid grid-cols-2 gap-2">
-        {(['part', 'whole'] as const).map((reach) => (
-          <button
-            key={reach}
-            type="button"
-            disabled={disabled || local.working}
-            aria-pressed={local.reach === reach}
-            onClick={() => local.setReach(reach)}
-            className={`${BUTTON} px-2 aria-pressed:border-text aria-pressed:bg-surface-muted`}
-          >
-            <span className="truncate">
-              {reach === 'part' ? t('Only this part') : t('The whole object')}
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="truncate text-caption text-text-muted">
-        {t('Tap beside the object to add, and on it to take away.')}
-      </p>
-    </>
+    <div role="group" aria-label={t('Size of the object')} className="grid grid-cols-2 gap-2">
+      {(['part', 'whole'] as const).map((reach) => (
+        <button
+          key={reach}
+          type="button"
+          disabled={disabled || local.working}
+          aria-pressed={local.reach === reach}
+          onClick={() => local.setReach(reach)}
+          className={`${BUTTON} px-2 aria-pressed:border-text aria-pressed:bg-surface-muted`}
+        >
+          <span className="truncate">
+            {reach === 'part' ? t('Only this part') : t('The whole object')}
+          </span>
+        </button>
+      ))}
+    </div>
   )
 }
 
-/** The sliders of a part. The first ones are always in sight, the others under "More". */
+/** The sliders of a part, at most three. */
 function slidersOf(
   part: MaskPart,
   { brush, setBrush }: LocalEdits,
@@ -354,38 +342,58 @@ function slidersOf(
   }
 }
 
-const signOf = (op: MaskPart['op'], first: boolean) =>
-  op === 'subtract' ? '− ' : op === 'intersect' && !first ? '∩ ' : ''
+/** What an area does to those before it, in words. */
+function nameOf({ type, op, invert }: MaskPart, first: boolean) {
+  const area = MASK_NAMES[type]
+  const name =
+    op === 'subtract'
+      ? t('Without: {area}', { area })
+      : op === 'intersect' && !first
+        ? t('Only where: {area}', { area })
+        : area
+  return invert ? `${name} ${t('(inverted)')}` : name
+}
 
 /** What is needed now and then: the areas one by one, and how the mask is shown. */
 function More({
   layer,
   local,
   disabled,
-  part,
   at,
-  sliders,
   onDone,
 }: Pick<MaskToolsProps, 'layer' | 'local' | 'disabled'> & {
-  part: MaskPart | undefined
   at: number | null
-  sliders: SliderControlProps[]
   onDone?: () => void
 }) {
   const { mask } = layer
+  // One that is only tried is not in the mask.
+  const known = at === null ? undefined : mask[at]
+  const part = known?.type === local.part?.type ? known : undefined
   return (
     <div className="space-y-4">
       {part && at !== null ? (
         <section aria-label={MASK_NAMES[part.type]}>
-          {sliders.map((slider) => (
-            <SliderControl key={slider.label} {...slider} />
-          ))}
           <SwitchRow
             label={t('Invert this area')}
             checked={part.invert ?? false}
             disabled={disabled}
             onChange={(invert) => local.changePart(at, { ...part, invert })}
           />
+          {/* The tool itself goes on with this one. The brush needs no other, and an object gets
+              it by itself. */}
+          {part.type !== 'brush' && part.type !== 'image' && placeForPart(mask) ? (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                local.addPart(part.type, part.op)
+                onDone?.()
+              }}
+              className={`${BUTTON} w-full`}
+            >
+              <span className="truncate">{t('Another area of this kind')}</span>
+            </button>
+          ) : null}
         </section>
       ) : null}
       {mask.length ? (
@@ -408,9 +416,7 @@ function More({
                     }}
                     className="min-h-9 min-w-0 flex-1 truncate px-3 text-left text-xs font-semibold pointer-coarse:min-h-11"
                   >
-                    {signOf(entry.op, !index)}
-                    {name}
-                    {entry.invert ? ` ${t('(inverted)')}` : ''}
+                    {nameOf(entry, !index)}
                   </button>
                   <span className="wide-bar">
                     <button
@@ -430,25 +436,15 @@ function More({
           </ul>
         </section>
       ) : null}
-      {mask.length && mask.length < MAX_MASK_PARTS ? (
-        <>
-          <NewArea
-            label={local.erase ? t('Take away another area') : t('Add another area')}
-            disabled={disabled}
-            onChoose={(type) => {
-              local.addPart(type, local.erase ? 'subtract' : 'add')
-              onDone?.()
-            }}
-          />
-          <NewArea
-            label={t('Only where another area is as well')}
-            disabled={disabled}
-            onChoose={(type) => {
-              local.addPart(type, 'intersect')
-              onDone?.()
-            }}
-          />
-        </>
+      {mask.length && placeForPart(mask) ? (
+        <NewArea
+          label={t('Only where another area is as well')}
+          disabled={disabled}
+          onChoose={(type) => {
+            local.addPart(type, 'intersect')
+            onDone?.()
+          }}
+        />
       ) : null}
       <SegmentedChoice
         labelled

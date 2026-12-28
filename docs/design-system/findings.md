@@ -41,7 +41,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D76 | Medium | With a slider reached by Tab, the keys for ratings do nothing, but Delete still takes the photo out of the project. Escape in the field of a value ends the tool that is on, and the value is saved | INPUT-7, EDIT-4, EDIT-6 · [Keys](interactions.md#keys) |
 | D78 | Low | "Looks" and "Layers" have no "Reset". The eye only shows a photo without a tool while it is held; only "Black & white" can stay switched off | EDIT-8 · [A slider](interactions.md#a-slider) |
 | D79 | Medium | While a tool is on, the arrow keys go to the next photo and end it. A tool stays on when its section is closed, and Escape then ends something that is not in sight. The marks of repairs are 28 and 18 px | EDIT-9, INPUT-6, INPUT-9 · [Tools on the photo](interactions.md#tools-on-the-photo) |
-| D80 | Medium | On a phone, the layers are in the last part, "Local". The brush has no key for its soft edge | LAYER-1, LAYER-4, LAYER-5 · [Layers and masks](interactions.md#layers-and-masks) |
+| D80 | Medium | On a phone, the layers are in the last part, "Layers". The brush has no key for its soft edge | LAYER-1, LAYER-5 · [Layers and masks](interactions.md#layers-and-masks) |
 | D81 | Low | The list of keys behind `?` and the user guide differ: some keys are only in the guide, and the keys for a new project, for lines and for handles are in neither | KEY-5 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) |
 | D166 | High | In the desktop application, closing the window ends a running import without asking. A browser asks | DLG-4 · [Dialogs](patterns.md#dialogs) |
 

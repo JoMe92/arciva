@@ -694,14 +694,14 @@
     height: min(2.75rem, max(44px, 14vw));
   }
 
-  .phone-bar .btn {
-    min-height: min(2.75rem, max(44px, 14vw));
-  }
-
-  /* `rem` is the size of the letters here: a phone with large ones. The label still says it. */
+  /*
+   * `rem` is the size of the letters here: a phone with large ones. The title and the buttons
+   * need the room more than the logo and the number of an import, which its label still says.
+   */
   @media (max-width: 17rem) {
+    .phone-bar .stone-trail-logo,
     .phone-bar .progress-text {
-      display: none;
+      display: none !important;
     }
   }
 

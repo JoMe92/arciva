@@ -1,3 +1,4 @@
+import json
 import uuid
 from io import BytesIO
 
@@ -5,9 +6,10 @@ import arciva_imaging
 import numpy as np
 import pytest
 from PIL import Image
+from pydantic import ValidationError
 
 from backend.app import models, schemas
-from backend.app.services import lookup_tables
+from backend.app.services import lookup_tables, looks
 from backend.app.storage import PosixStorage
 
 from test_project_backup import second_account  # noqa: F401
@@ -137,6 +139,9 @@ EVENING = {
         ({**LIGHT, **COLORS}, EVENING, 0.7, 1.0),
         ({}, EVENING, 0.5, 1.0),
         (COLORS, {"blackWhite": {"enabled": True, "red": 0.4}}, 0.8, 1.0),
+        # Without any other value, black and white still takes the colors away.
+        (LIGHT, {"blackWhite": {"enabled": True}}, 0.6, 1.0),
+        (COLORS, {"blackWhite": {"enabled": True}}, 1, 1.0),
         ({**LIGHT, "vignette": {"amount": -0.5}}, {"vignette": {"amount": 0.5}}, 1, 0),
         ({}, {"vignette": {"amount": -0.6}}, 0.5, 0.05),
         # Clarity cannot be in the table and comes earlier. Noise is its hardest case:
@@ -160,6 +165,19 @@ async def test_a_look_over_another_one_is_what_the_photo_shows(
     for name in set(own) - {"clarity"}:
         assert saved["adjustments"][name] == saved["own"][name]
     await client.delete(f"/v1/looks/{saved['id']}")
+
+
+@pytest.mark.parametrize("name", sorted(looks.STEP_VALUES))
+def test_only_values_without_an_effect_are_left_out(tmp_path, name):
+    try:
+        step = schemas.LookStepAdjustments.model_validate({name: {}})
+    except ValidationError:
+        pytest.skip("has no values of its own")
+    used = {name: json.loads(step.model_dump_json(include={name}))[name]}
+    if not looks.full(used):
+        change = np.abs(_shown(used, tmp_path) - _shown({}, tmp_path))
+        # One step is only rounding.
+        assert change.max() <= 1
 
 
 @pytest.mark.asyncio

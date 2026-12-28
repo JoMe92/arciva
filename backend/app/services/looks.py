@@ -48,6 +48,13 @@ TABLE_BYTES = 52**3 * 12
 STEP_VALUES = frozenset(schemas.LookStepAdjustments.model_fields)
 
 
+def _idle(name: str, value: BaseModel) -> bool:
+    if name == "blackWhite":
+        # Takes the colors away also without any other value.
+        return not value.enabled
+    return name != "lut" and value == type(value)()
+
+
 def full(values: Values) -> Values:
     """The values that change something, with all that are missing."""
     known = {k: v for k, v in values.items() if k in STEP_VALUES and v}
@@ -56,8 +63,7 @@ def full(values: Values) -> Values:
     for name in known:
         value = getattr(step, name)
         if isinstance(value, BaseModel):
-            idle = name != "lut" and value == type(value)()
-            value = None if idle else value.model_dump(exclude={"seed"})
+            value = None if _idle(name, value) else value.model_dump(exclude={"seed"})
         if value:
             found[name] = value
     return found

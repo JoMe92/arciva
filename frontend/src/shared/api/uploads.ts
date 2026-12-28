@@ -35,6 +35,8 @@ export type PutUploadResponse = {
   bytes: number
   /** Only if the upload is finished with it, see `CompleteUploadResponse`. */
   status?: string
+  /** The photo that has the file already, if the upload was merged into it. */
+  assetId?: string
 }
 
 /** Either an upload to go on with, a photo that is already there, or why it cannot be sent. */
@@ -194,19 +196,22 @@ async function takeFromWindow(
 ): Promise<PutUploadResponse> {
   for (let start = offset; ; start += COPIED_BYTES) {
     const last = start + COPIED_BYTES >= size
-    const answer = await request<PutUploadResponse>(`/v1/uploads/${assetId}/from-window`, {
-      method: 'POST',
-      headers: { 'X-Upload-Token': token },
-      body: JSON.stringify({
-        ...place,
-        offset: start,
-        // The rest without a limit, so that the server sees a file that has grown.
-        length: last ? undefined : COPIED_BYTES,
-        finish: finish && last,
-      }),
-    })
+    const { asset_id, ...answer } = await request<PutUploadResponse & { asset_id?: string }>(
+      `/v1/uploads/${assetId}/from-window`,
+      {
+        method: 'POST',
+        headers: { 'X-Upload-Token': token },
+        body: JSON.stringify({
+          ...place,
+          offset: start,
+          // The rest without a limit, so that the server sees a file that has grown.
+          length: last ? undefined : COPIED_BYTES,
+          finish: finish && last,
+        }),
+      }
+    )
     onProgress?.(answer.bytes)
-    if (last) return answer
+    if (last) return { ...answer, assetId: asset_id }
   }
 }
 
@@ -252,6 +257,7 @@ function putPart(
           ok: Boolean(payload.ok),
           bytes: Number(payload.bytes) || file.size,
           status: payload.status,
+          assetId: payload.asset_id,
         })
       } catch {
         resolve({ ok: true, bytes: file.size })

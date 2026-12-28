@@ -194,6 +194,23 @@ it('says which photos the library already had', async () => {
   expect(details.getByText('1 more was already in your library')).toBeInTheDocument()
 })
 
+it.each([true, false])(
+  'counts two copies of a new file as one photo (finished with the file: %s)',
+  async (atOnce) => {
+    // The first one still waits for the worker, so the answer is not "DUPLICATE".
+    const merged = { status: 'QUEUED', assetId: '1.jpg' }
+    if (atOnce) {
+      vi.mocked(putUpload)
+        .mockResolvedValueOnce({ ok: true, bytes: 1, status: 'QUEUED' })
+        .mockResolvedValueOnce({ ok: true, bytes: 1, ...merged })
+    } else vi.mocked(completeUpload).mockImplementation(async () => merged)
+    show()
+    await start(['1.jpg', 'copy of 1.jpg'])
+    const details = await openRing('1 photo imported')
+    expect(details.getByText('1 more was already in your library')).toBeInTheDocument()
+  }
+)
+
 it('does not call photos imported that were already here', async () => {
   vi.mocked(completeUpload).mockResolvedValue({ status: 'DUPLICATE', assetId: 'old' })
   show()

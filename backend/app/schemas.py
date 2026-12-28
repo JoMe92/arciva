@@ -2056,7 +2056,7 @@ class RecognitionState(BaseModel):
     done: int
     failed: int
     #: The assistant may learn the names.
-    tell_names: bool = True
+    tell_names: bool = False
     #: The graphics card of the server, if it is used.
     graphics: Optional[str] = None
 

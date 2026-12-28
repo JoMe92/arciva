@@ -157,14 +157,14 @@ The user SHALL be able to mark a thing that was not found, and to use it like al
 - **THEN** other photos of it can be found
 
 ### Requirement: Names stay in the library
-Names of people and things and their vectors SHALL NOT be in exports, shared galleries, project backups or logs. Vectors SHALL NOT be in requests to an AI. Names SHALL only be in what the assistant is told, and only while the user allows it; this is allowed until the user turns it off in the settings, where the page says to whom the names go. Deleting a photo for good SHALL delete what was found in it, unless its other file stays.
+Names of people and things and their vectors SHALL NOT be in exports, shared galleries, project backups or logs. Vectors SHALL NOT be in requests to an AI. Names SHALL only be in what the assistant is told, and only while the user allows it; this is off until the user turns it on in the settings, where the page says to whom the names go. Deleting a photo for good SHALL delete what was found in it, unless its other file stays.
 
 #### Scenario: Shared gallery
 - **WHEN** a user shares a photo of a named person
 - **THEN** visitors do not see the name
 
 #### Scenario: Assistant without names
-- **WHEN** a user has turned off that the assistant learns the names
+- **WHEN** a user has not turned on that the assistant learns the names
 - **THEN** it can still find other photos of somebody in a photo, and only learns that the person has a name
 
 ### Requirement: Graphics card

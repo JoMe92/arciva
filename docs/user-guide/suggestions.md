@@ -80,7 +80,7 @@ What it cannot do:
 - Recognise somebody from behind. On the same day, photos with the same clothes are shown as similar.
 - Look at videos.
 
-> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The [assistant](#assistant) learns the names, so that you can ask it for "Anna by the lake", and with them Claude or ChatGPT. Turn off **Tell the assistant the names** if you do not want that. It never gets what Arciva knows about a face, and it does not recognise anybody by itself. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
+> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The [assistant](#assistant) does not learn the names at first. Turn on **Tell the assistant the names** if you want to ask it for "Anna by the lake". Then the names also go to Claude or ChatGPT. It never gets what Arciva knows about a face, and it does not recognise anybody by itself. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
 
 ## Switch on the AI
 

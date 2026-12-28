@@ -212,8 +212,20 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **THEN** it is gone from the timeline and from its projects
 
 #### Scenario: Removed from Arciva
-- **WHEN** a user removes a photo in the app
-- **THEN** it stays in the gallery, unless the user chooses to delete it there as well
+- **WHEN** a user without a server removes a photo in the app
+- **THEN** it leaves the library and its projects, stays in the gallery, and can be brought back with its stars and edits
+
+#### Scenario: Deleted from the phone as well
+- **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
+- **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again
+
+#### Scenario: The user says no to Android
+- **WHEN** the user does not agree when Android asks
+- **THEN** the photo stays in the gallery and in Arciva
+
+#### Scenario: Removed before the first login
+- **WHEN** an account takes over a library from which photos were removed, and turns the backup on
+- **THEN** no removed photo is sent or shown, until the user brings it back
 
 #### Scenario: Only some photos allowed
 - **WHEN** a user without a server allows only selected photos

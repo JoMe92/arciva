@@ -180,6 +180,25 @@ export async function lookAtGallery(
   return all
 }
 
+export type OddState = 'gone' | 'trashed' | 'deleted' | 'removed'
+
+/**
+ * Without a server: takes photos out of the library and its projects, or back into them. Their
+ * files stay in the gallery. Stars and edits stay here, so nothing is lost by it.
+ */
+export async function setRemoved(lib: Library, ids: readonly string[], removed: boolean) {
+  const [from, to] = removed ? ['here', 'removed'] : ['removed', 'here']
+  await lib.write(
+    parts(ids).map((part) => ({
+      sql: `UPDATE photos SET state = ? WHERE scope = ? AND state = ? AND onServer = 0
+            AND id IN (${places(part)})`,
+      values: [to, lib.scope, from, ...part],
+    }))
+  )
+  lib.held.clear()
+  lib.note(ids)
+}
+
 export type OddPhoto = {
   id: string
   name: string | null
@@ -189,10 +208,7 @@ export type OddPhoto = {
 }
 
 /** Photos that are gone from the gallery, or that the server has in its trash or has deleted. */
-export async function photosInState(
-  lib: Library,
-  state: 'gone' | 'trashed' | 'deleted'
-): Promise<OddPhoto[]> {
+export async function photosInState(lib: Library, state: OddState): Promise<OddPhoto[]> {
   const rows = await lib.allRows<Omit<OddPhoto, 'changed'> & { changed: number }>(
     `SELECT id, name, taken, EXISTS (SELECT 1 FROM changes WHERE changes.photo = photos.id
        AND changes.scope = photos.scope AND changes.kind <> 'link') AS changed

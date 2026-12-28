@@ -27,11 +27,15 @@ import io.github.jome92.arciva.backup.Conditions
 import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.backup.Checksum
 import io.github.jome92.arciva.backup.networkOf
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryDatabase
+import io.github.jome92.arciva.library.LibraryEvents
 import io.github.jome92.arciva.library.LibraryStore
+import io.github.jome92.arciva.library.PlaceRow
+import io.github.jome92.arciva.library.Spot
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.pageThread
 import io.github.jome92.arciva.whileOpen
@@ -41,24 +45,21 @@ import java.util.concurrent.TimeUnit
 /** The photos of the phone in the interface: those that wait for the backup, and those that can go. */
 @CapacitorPlugin(name = "ArcivaPhone")
 class PhonePlugin : Plugin() {
-    private class Waiting(val call: PluginCall, val deletion: Deletion<PhonePhoto>, val answer: JSObject)
-
     private val settings by lazy { BackupSettings(context) }
 
     /** Of its own, as the server is asked about all photos. */
     private val asking = pageThread()
     private lateinit var question: ActivityResultLauncher<IntentSenderRequest>
 
+    /** Goes on with the answer of the user to the question of Android. */
     @Volatile
-    private var waiting: Waiting? = null
+    private var waiting: ((allowed: Boolean) -> Unit)? = null
 
     override fun handleOnDestroy() = asking.shutdown()
 
     override fun load() {
         question = bridge.registerForActivityResult(StartIntentSenderForResult()) { result ->
-            waiting?.let {
-                asking.execute { end(it.call, it.deletion, it.answer, allowed = result.resultCode == Activity.RESULT_OK) }
-            }
+            waiting?.let { goOn -> asking.execute { goOn(result.resultCode == Activity.RESULT_OK) } }
             waiting = null
         }
     }
@@ -163,8 +164,52 @@ class PhonePlugin : Plugin() {
         val deletion = Deletion(found, ::isKnown, call.getInt("unasked") ?: 0, space::isAsBefore) { deleteOwn(it.uri) }
         if (deletion.asked.isEmpty()) return@execute end(call, deletion, answer, allowed = true)
         val request = MediaStore.createDeleteRequest(context.contentResolver, deletion.asked.map(PhonePhoto::uri))
-        waiting = Waiting(call, deletion, answer)
+        waiting = { allowed -> end(call, deletion, answer, allowed) }
         whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
+    }
+
+    /** Whether the phone has a trash that `trash` can use. The page only knows an invented version of Android. */
+    @PluginMethod
+    fun hasTrash(call: PluginCall) = call.resolve(JSObject().put("possible", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R))
+
+    /**
+     * Without a server: moves the files of these photos into the trash of the phone. Android asks the
+     * user. `photos` are those that went, and `kept` those that Android does not know as photos, or
+     * whose file is another one than the user has seen.
+     */
+    @PluginMethod
+    fun trash(call: PluginCall) = asking.execute {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Server.saved(context) != null) {
+            return@execute call.reject("This does not work on this phone.")
+        }
+        if (waiting != null) return@execute call.reject("Android is still asking about other photos.")
+        try {
+            val ids = call.getArray("photos")?.toList<String>().orEmpty().distinct()
+            val store = LibraryStore(LibraryDatabase.of(context))
+            val files = ids.associateWith { filesOf(store, it) }.filterValues { it.isNotEmpty() }
+            val answer = JSObject().put("kept", ids.size - files.size)
+            fun end(allowed: Boolean) {
+                if (allowed) {
+                    store.markGone(RuleOwners.PHONE, files.keys)
+                    PhoneMedia.forget()
+                    LibraryEvents.changed()
+                }
+                call.resolve(answer.put("photos", JSArray(if (allowed) files.keys else emptySet<String>())).put("cancelled", !allowed))
+            }
+            if (files.isEmpty()) return@execute end(allowed = true)
+            val request = MediaStore.createTrashRequest(context.contentResolver, files.values.flatten().map(PhonePhoto::uri), true)
+            waiting = ::end
+            whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
+        } catch (error: RuntimeException) {
+            call.reject("The photos cannot be deleted from this phone.", error)
+        }
+    }
+
+    /** All files of a photo. None if one of them cannot go, or was changed since the library has seen it. */
+    private fun filesOf(store: LibraryStore, photo: String): List<PhonePhoto> {
+        val places = store.placesOf(RuleOwners.PHONE, photo).associateBy(PlaceRow::spot)
+        val there = PhoneMedia(context).read(places.keys.map(Spot::mediaId)).orEmpty().filter { it.spot in places }
+        return if (there.all { isKnown(it) && it.version == places[it.spot]?.version }) there else emptyList()
     }
 
     /**

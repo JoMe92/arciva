@@ -14,6 +14,8 @@ import {
   type WaitingFor,
 } from '../../shared/library'
 import { count, t } from '../../shared/i18n'
+import { needsServer } from '../../shared/native'
+import BringBackDialog from './BringBackDialog'
 import OtherLibraryDialog from './OtherLibraryDialog'
 import ReplacedDialog from './ReplacedDialog'
 import { useLibraryAction, usePhoneLeftovers, usePhoneQuestions } from './usePhoneLibrary'
@@ -195,6 +197,7 @@ export default function PhoneLeftovers() {
   const { data: questions } = usePhoneQuestions()
   const [dropping, setDropping] = useState<Dropped | null>(null)
   const [settling, setSettling] = useState(false)
+  const [bringing, setBringing] = useState(false)
   const [library, setLibrary] = useState<OtherLibrary | null>(null)
   const look = useLibraryAction(lookAtGallery)
   const replaced = questions?.replaced ?? []
@@ -203,7 +206,7 @@ export default function PhoneLeftovers() {
     const asked = new Set(questions?.replaced.map(({ id }) => id))
     return (data?.waiting ?? []).filter(({ photo, reason }) => REASONS[reason] && !asked.has(photo))
   }, [data, questions])
-  const { gone = [], trashed = [], deleted = [] } = data ?? {}
+  const { gone = [], trashed = [], deleted = [], removed = [] } = data ?? {}
   const dropButton = (photos: OddPhoto[]) =>
     changedOf(photos).length ? (
       <button
@@ -260,14 +263,39 @@ export default function PhoneLeftovers() {
         }
       >
         <p>
-          {count(
-            gone.length,
-            '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.',
-            '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.'
-          )}
+          {needsServer()
+            ? count(
+                gone.length,
+                '{n} photo is not in the gallery any more. If it comes back, Arciva still knows its stars and edits.',
+                '{n} photos are not in the gallery any more. If they come back, Arciva still knows their stars and edits.'
+              )
+            : count(
+                gone.length,
+                '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.',
+                '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.'
+              )}
         </p>
         <ChangedOnes photos={gone} />
         <Names names={namesOf(gone)} />
+      </Card>
+    ) : null,
+    removed.length ? (
+      <Card
+        key="removed"
+        title={t('Removed from Arciva')}
+        actions={
+          <button type="button" className="btn btn--secondary" onClick={() => setBringing(true)}>
+            {t('Bring back…')}
+          </button>
+        }
+      >
+        <p>
+          {count(
+            removed.length,
+            'You have removed {n} photo from Arciva. It is still in the gallery of this phone, and Arciva keeps its stars and edits.',
+            'You have removed {n} photos from Arciva. They are still in the gallery of this phone, and Arciva keeps their stars and edits.'
+          )}
+        </p>
       </Card>
     ) : null,
     trashed.length ? (
@@ -340,6 +368,9 @@ export default function PhoneLeftovers() {
       {dropping ? <DropDialog photos={dropping} onClose={() => setDropping(null)} /> : null}
       {settling && replaced.length ? (
         <ReplacedDialog photos={replaced} onClose={() => setSettling(false)} />
+      ) : null}
+      {bringing && removed.length ? (
+        <BringBackDialog photos={removed} onClose={() => setBringing(false)} />
       ) : null}
       {library ? <OtherLibraryDialog library={library} onClose={() => setLibrary(null)} /> : null}
     </>

@@ -32,6 +32,8 @@ export type WaitingFor =
   | 'deleted'
   /** The file is gone from the gallery, and the server never got it. */
   | 'gone'
+  /** The user has removed it from Arciva. */
+  | 'removed'
   /** The server does not accept it. */
   | 'refused'
   /** It is sent with the next connection. */
@@ -678,7 +680,10 @@ export async function waitingChanges(lib: Library): Promise<WaitingChange[]> {
     marks: /marks/.test(kinds),
     edits: /edits|version/.test(kinds),
     reason:
-      state === 'trashed' || state === 'deleted' || (state === 'gone' && !onServer)
+      state === 'trashed' ||
+      state === 'deleted' ||
+      state === 'removed' ||
+      (state === 'gone' && !onServer)
         ? (state as WaitingFor)
         : gone
           ? 'project-gone'

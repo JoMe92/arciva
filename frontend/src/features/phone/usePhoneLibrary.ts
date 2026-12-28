@@ -8,6 +8,7 @@ import {
   useLibraryOpen,
   waitingChanges,
 } from '../../shared/library'
+import { needsServer } from '../../shared/native'
 
 const KEY = 'phone-library'
 
@@ -30,10 +31,12 @@ export function usePhoneLeftovers() {
   return useQuery({
     queryKey: [KEY, 'leftovers'],
     queryFn: async () => ({
-      waiting: await waitingChanges(),
+      // Without a server, they wait for nothing.
+      waiting: needsServer() ? [] : await waitingChanges(),
       gone: await photosInState('gone'),
       trashed: await photosInState('trashed'),
       deleted: await photosInState('deleted'),
+      removed: await photosInState('removed'),
     }),
     enabled: useLibraryOpen(),
     refetchInterval: 10_000,

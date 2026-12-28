@@ -35,6 +35,7 @@ class LibraryRowsTest {
         assertEquals(listOf("a", PhotoRow.HERE, "b.jpg", "r", true), merged.run { listOf(id, state, name, rule, onServer) })
         // What the server said counts for the content.
         assertEquals(PhotoRow.TRASHED, PhotoRow.merge(photo("a", PhotoRow.TRASHED), photo("b")).state)
+        assertEquals(PhotoRow.REMOVED, PhotoRow.merge(photo("a"), photo("b", PhotoRow.REMOVED)).state)
         // The file has its old content again.
         val back = PhotoRow.merge(photo("a", PhotoRow.OLD).copy(replacedBy = "c"), photo("b"))
         assertEquals(PhotoRow.HERE to null, back.state to back.replacedBy)

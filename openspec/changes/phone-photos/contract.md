@@ -83,6 +83,13 @@ Without a server, the status also has `copies: [{id, project, title}]`, the fold
 
 The others answer with the new status, except `pick`. `ArcivaPhone.photos` gives each photo two more optional fields: `rule` and `waitsFor`.
 
+Without a server, two calls of `ArcivaPhone` delete photos from the phone:
+
+| Call | Sent | Answer |
+| --- | --- | --- |
+| `hasTrash` | | `{possible}`, true from Android 11 |
+| `trash` | `{photos}`, up to 500 IDs of the library | `{photos, kept, cancelled}`. Android asks the user. `photos` are those that are now in its trash, and `gone` in the library. `kept` says how many could not go. With a server, it is refused |
+
 ## Part 4: the local library
 
 ### Server, feature `phone-ids`
@@ -112,7 +119,7 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | Table | Columns |
 | --- | --- |
 | `facts` | `scope`, `name`, `value`. Primary key: the first two |
-| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1) |
+| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `removed`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1) |
 | `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`. Primary key: `volume`, `mediaId`. A photo can have several |
 | `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |
 | `inProjects` | `project`, `photo`, `rating`, `label`, `flag`, `editsJson`, `addedAt`, `updatedAt`. Primary key: the first two |

@@ -1,7 +1,7 @@
 import { callNative, hasPlugin } from '../../shared/native'
 import { linkAssetsToProject } from '../../shared/api/assets'
 import { fromServer } from '../../shared/i18n'
-import { lookAtGallery, putIntoPhoneProject } from '../../shared/library'
+import { lookAtGallery, putIntoPhoneProject, setRemoved } from '../../shared/library'
 import { loadFile } from '../../shared/api/files'
 
 /** The same name as in `public/share-target.js`. */
@@ -88,6 +88,8 @@ export async function keepSharedPhotos(
   })
   const ids = found.filter((id) => id !== null)
   if (ids.length) {
+    // Whoever shares one that was removed from Arciva before wants it back.
+    await setRemoved(ids, false)
     if (projectId) await linkAssetsToProject(projectId, { assetIds: ids })
     else await putIntoPhoneProject(ids)
   }

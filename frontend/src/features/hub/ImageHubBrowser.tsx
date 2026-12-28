@@ -162,7 +162,14 @@ import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { usePhotoKind } from '../../shared/hooks/usePhotoKind'
 import PhotoKindDialog from '../../components/modals/PhotoKindDialog'
 import { PhoneIcon } from '../../shared/icons/PhoneIcon'
-import { canDo, onPhotoId, useLibraryOpen, type ServerAbility } from '../../shared/library'
+import {
+  canDo,
+  onPhotoId,
+  setRemoved,
+  useLibraryOpen,
+  type ServerAbility,
+} from '../../shared/library'
+import RemoveDialog, { type Removal } from '../phone/RemoveDialog'
 import SourceSelect, { sourceLabelOf } from '../../components/SourceSelect'
 import LoadFailed from '../../components/LoadFailed'
 
@@ -889,9 +896,33 @@ export default function ImageHubBrowser({
     if (neighbour) showPhoto(neighbour, true)
     else navigate(-1)
   }
+  // Without a server, there is no trash of Arciva, and a dialog asks where they are removed from.
+  const alone = needsServer()
+  const [removing, setRemoving] = useState<HubTile[] | null>(null)
+  const removeTiles = (list: HubTile[]) => (alone ? setRemoving(list) : void trashTiles(list))
   const trashOpenPhoto = () => {
+    if (alone) return setRemoving([tiles[openIndex]])
     leaveOpenPhoto()
     void trashTiles([tiles[openIndex]])
+  }
+  const bringBack = async (ids: string[]) => {
+    try {
+      await setRemoved(ids, false)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({
+        message: t('Could not restore the photos. {reason}', { reason }).trim(),
+        failed: true,
+      })
+    }
+    refreshAll(ids)
+  }
+  const hasRemoved = ({ ids, fromPhone, message }: Removal) => {
+    if (openIndex >= 0 && tiles[openIndex].assetIds.some((id) => ids.includes(id))) leaveOpenPhoto()
+    setRemoving(null)
+    setPicked(null)
+    // Only the gallery app can take them out of the trash of the phone.
+    setNotice({ message, action: fromPhone ? undefined : () => void bringBack(ids) })
   }
 
   const turnBatch = useCallback(
@@ -1196,10 +1227,10 @@ export default function ImageHubBrowser({
       : []),
     {
       key: 'trash',
-      label: t('Move to trash'),
-      shortLabel: t('Trash'),
+      label: alone ? t('Remove…') : t('Move to trash'),
+      shortLabel: alone ? t('Remove…') : t('Trash'),
       icon: <TrashIcon className="h-5 w-5" />,
-      onSelect: () => void trashTiles(list),
+      onSelect: () => removeTiles(list),
       danger: true,
     },
   ]
@@ -1216,7 +1247,7 @@ export default function ImageHubBrowser({
   const actionsFor = (list: HubTile[]) => {
     const photos = photosOf(list)
     return allActionsFor(list)
-      .filter(({ key }) => offers(key, photos))
+      .filter(({ key }) => offers(key, photos) || (alone && key === 'trash'))
       .map((action) => ({ ...action, onSelect: ifNotTooMany(list, action.onSelect) }))
   }
   const pickedOnPhone = useMemo(
@@ -1377,8 +1408,8 @@ export default function ImageHubBrowser({
         ? (quarters) => ifNotTooMany(pickedTiles, () => turnTiles(pickedTiles, quarters))()
         : undefined,
     onRemove:
-      pickedTiles.length && !pickedOnPhone
-        ? ifNotTooMany(pickedTiles, () => void trashTiles(pickedTiles))
+      pickedTiles.length && (alone || !pickedOnPhone)
+        ? ifNotTooMany(pickedTiles, () => removeTiles(pickedTiles))
         : undefined,
     onExport:
       pickedTiles.length && !pickedOnPhone
@@ -2246,6 +2277,13 @@ export default function ImageHubBrowser({
             onDelete={trashOpenPhoto}
             onKeep={canDiscard ? keepOpenPhoto : undefined}
             onClose={() => navigate(-1)}
+          />
+        ) : null}
+        {removing ? (
+          <RemoveDialog
+            ids={removing.flatMap((tile) => tile.assetIds)}
+            onRemoved={hasRemoved}
+            onClose={() => setRemoving(null)}
           />
         ) : null}
         {phonePhoto ? (

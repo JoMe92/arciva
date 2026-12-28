@@ -32,6 +32,12 @@ data class PhotoRow(
         /** Deleted for good on the server. */
         const val DELETED = "deleted"
 
+        /**
+         * The user has removed it from Arciva without a server. The file stays in the gallery, and
+         * stars and edits stay here in case the photo comes back. No backup sends it.
+         */
+        const val REMOVED = "removed"
+
         /** The file has another content now, which is the photo `replacedBy`. */
         const val OLD = "old"
 
@@ -40,7 +46,7 @@ data class PhotoRow(
             // What is in the gallery describes it best. What the server said counts for the content.
             val best = if (kept.state != HERE && other.state == HERE) other else kept
             val next = if (best === kept) other else kept
-            val state = listOf(TRASHED, DELETED, HERE, GONE, OLD).first { it == kept.state || it == other.state }
+            val state = listOf(TRASHED, DELETED, REMOVED, HERE, GONE, OLD).first { it == kept.state || it == other.state }
             return best.copy(
                 id = kept.id,
                 state = state,

@@ -168,7 +168,9 @@ async function photo({ lib, ids: [id], query, ask }: Question): Promise<Response
   const project = query.get('project_id')
   const link = project ? await linkOf(lib, project, id) : undefined
   if (lib.alone || !row.onServer)
-    return row.state === 'gone' ? refusal(404, 'asset not found') : reply(detail(row, link))
+    return row.state === 'gone' || row.state === 'removed'
+      ? refusal(404, 'asset not found')
+      : reply(detail(row, link))
   const answer = await ask()
   if (!answer.ok || !link || !project) return answer
   const known = (await answer.json()) as AssetDetail

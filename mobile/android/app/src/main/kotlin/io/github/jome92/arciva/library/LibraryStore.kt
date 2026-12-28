@@ -151,6 +151,16 @@ class LibraryStore(private val database: LibraryDatabase) {
         scope, photo, make = ::placeOf,
     )
 
+    /** Files of photos that the user has removed from Arciva. */
+    fun removed(scope: String): Set<Spot> = all(
+        "SELECT volume, mediaId FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.REMOVED}'", scope,
+    ) { Spot(it.getString(0), it.getLong(1)) }.toSet()
+
+    /** Their files have just gone into the trash of the phone. If one comes back, so does its photo. */
+    fun markGone(scope: String, ids: Collection<String>) = writing.run {
+        inTransaction { ids.forEach { id -> photo(scope, id)?.let { save(it.copy(state = PhotoRow.GONE)) } } }
+    }
+
     fun photoAt(scope: String, spot: Spot): String? = first(
         "SELECT p.id FROM places l JOIN photos p ON p.id = l.photo WHERE p.scope = ? AND l.volume = ? AND l.mediaId = ? AND p.state = 'here'",
         scope, spot.volume, "${spot.mediaId}",
@@ -371,7 +381,11 @@ class LibraryStore(private val database: LibraryDatabase) {
                 val renamed = said.assetId?.let { rename(scope, said.id, it) }
                 val now = photo(scope, renamed?.to ?: said.id)
                 // Only the gallery knows whether a file is gone, and which ones are old.
-                val state = if (now?.state == PhotoRow.GONE || now?.state == PhotoRow.OLD) now.state else said.state
+                val state = when (now?.state) {
+                    PhotoRow.GONE, PhotoRow.OLD -> now.state
+                    PhotoRow.REMOVED -> if (said.onServer) said.state else now.state
+                    else -> said.state
+                }
                 val next = now?.copy(onServer = said.onServer, state = state, sha256 = now.sha256 ?: said.sha256)
                 if (next != null && next != now) {
                     save(next)

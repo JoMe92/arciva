@@ -272,7 +272,7 @@ class BackupPlugin : Plugin() {
         val account = settings.account ?: return 0
         val log = log(account)
         val files = BackupFiles(context, settings)
-        val queue = files.queue(files.photos(), settings.rules, Server.saved(context), account)
+        val queue = files.queue(files.photos(account), settings.rules, Server.saved(context), account)
         return BackupCount.of(queue.files.filter { it.rule == rule.id }, log.entries(), log).waitingBytes
     }
 

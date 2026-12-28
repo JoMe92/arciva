@@ -216,6 +216,13 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
       values: [to, to, to, from],
     },
     {
+      // The gallery may have brought them here again.
+      sql: `UPDATE photos SET state = 'removed' WHERE scope = ? AND state = 'here' AND onServer = 0
+            AND id IN (SELECT f.value FROM facts f JOIN photos old ON f.name = 'take.photo/' || old.id
+              WHERE f.scope = ? AND old.scope = ? AND old.state = 'removed')`,
+      values: [to, to, from],
+    },
+    {
       // A file has one place. If the other library is opened again, it finds its files again.
       sql: `UPDATE places SET photo = ${mapped('photo', 'photo')}
             WHERE photo IN (SELECT id FROM photos WHERE scope = ?)`,

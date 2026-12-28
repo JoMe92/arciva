@@ -95,13 +95,13 @@ class BackupWork(
         fun queue(): List<Queued> {
             // Before the photos, so that one that comes in between counts as new.
             gallery = files.media.newest()
-            return files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+            return files.queue(files.photos(account), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
         }
         if (rules.isNotEmpty() && settings.doubted.isNotEmpty()) {
             BackupRun.doubt(log, settings.doubted)
             settings.trust()
         }
-        if (rules.isNotEmpty() && !(log.marked && log.seen)) BackupRun.mark(api, log, files.photos())
+        if (rules.isNotEmpty() && !(log.marked && log.seen)) BackupRun.mark(api, log, files.photos(account))
         library?.let { askAgain(api, it, log) }
         // What was sent since the last look, for the numbers of the month.
         val counter = UploadCounter(data::addUpload)

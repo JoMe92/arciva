@@ -532,6 +532,20 @@ class LibraryTest {
     }
 
     @Test
+    fun knowsTheFilesOfPhotosThatTheUserHasRemoved() {
+        photo("removed", state = PhotoRow.REMOVED)
+        photo("here")
+        photo("foreign", scope = "server me", state = PhotoRow.REMOVED)
+        for ((number, id) in listOf("removed", "removed", "here", "foreign").withIndex()) place(id, number + 1L)
+        assertEquals(setOf(1L, 2L), store.removed("").map { it.mediaId }.toSet())
+        // Now they are in the trash of the phone. The ones of others stay as they are.
+        store.markGone("", listOf("removed", "foreign", "unknown"))
+        assertTrue(store.removed("").isEmpty())
+        assertEquals("gone", one("SELECT state FROM photos WHERE id = 'removed'"))
+        assertEquals("removed", one("SELECT state FROM photos WHERE id = 'foreign'"))
+    }
+
+    @Test
     fun rowsAboutSomeFilesAreAllThatTheseCanChange() {
         for ((number, id) in listOf("there", "other", "content").withIndex()) {
             photo(id, sha256 = "sum-$id")

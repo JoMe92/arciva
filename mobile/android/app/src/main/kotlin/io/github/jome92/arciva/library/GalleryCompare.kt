@@ -273,10 +273,10 @@ class GalleryCompare(
             val item = best[photo.id]
             val now = when {
                 item != null -> photo.seenAs(item)
-                photo.state == PhotoRow.HERE && mayBeGone(photo) -> photo.copy(state = PhotoRow.GONE)
+                (photo.state == PhotoRow.HERE || photo.state == PhotoRow.REMOVED) && mayBeGone(photo) -> photo.copy(state = PhotoRow.GONE)
                 else -> photo
             }
-            if (now.state == PhotoRow.GONE && photo.state == PhotoRow.HERE) gone++
+            if (now.state == PhotoRow.GONE && photo.state != PhotoRow.GONE) gone++
             if (now.state == PhotoRow.HERE && photo.state == PhotoRow.GONE) back++
             if (now != original[photo.id]) changed += now
         }

@@ -405,7 +405,7 @@ body {
 
 /* News above the page keeps clear of the notch, so the page does not have to. */
 .page-notices:not(:empty) {
-  /* With large letters, one message would fill a phone. The rest of it can be scrolled to. */
+  /* With large letters, one message would fill a phone. Its text scrolls, its answers stay. */
   max-height: 45dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -417,6 +417,14 @@ body {
 @media (max-width: 639px), (max-height: 499px) {
   .page-notices > :not(:first-child) {
     display: none;
+  }
+}
+
+/* So narrow for its letters that the answers are below each other: they leave the text its room. */
+@media (max-width: 18rem) {
+  .page-notices .btn {
+    min-height: 44px;
+    padding-block: 0;
   }
 }
 

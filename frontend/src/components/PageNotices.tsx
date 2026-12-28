@@ -71,7 +71,7 @@ export function PageNotice({
           </div>
           {/* If the text is too long for the area, only the text scrolls. */}
           {actions ? (
-            <div className="sticky bottom-0 -my-1 flex flex-wrap gap-2 bg-surface py-1">
+            <div className="sticky bottom-0 -my-1 flex flex-wrap gap-2 bg-surface py-1 max-sm:w-full">
               {actions}
             </div>
           ) : null}

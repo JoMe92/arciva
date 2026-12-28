@@ -99,12 +99,13 @@ class WorkNetworkTest {
         TestWifi.shell("appops set $tests ACTIVATE_VPN allow")
         try {
             // An app may only start something of another one while somebody sees it.
-            TestWifi.shell("am start -W -n $tests/io.github.jome92.arciva.TestVpnSwitch")
+            val began = TestWifi.shell("am start -W -n $tests/io.github.jome92.arciva.TestVpnSwitch")
             try {
                 TestWifi.waitUntil("a VPN", seconds = 20, isSo = ::isVpn)
             } catch (error: AssertionError) {
                 // It runs in a process of its own, so its errors are only there.
-                throw AssertionError(TestWifi.shell("logcat -d -t 200 -s AndroidRuntime:E Vpn:V VpnService:V ActivityTaskManager:I"), error)
+                val log = TestWifi.shell("logcat -d -s AndroidRuntime:E Vpn:V VpnService:V TestVpn:V ActivityTaskManager:I ActivityManager:W")
+                throw AssertionError("$began\n${log.takeLast(4_000)}", error)
             }
             assertEquals(true, begins(WorkNetwork.FREE_CHECKED))
             assertEquals(true, begins(WorkNetwork.FREE))

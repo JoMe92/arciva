@@ -1,6 +1,9 @@
 // Part of the service worker: takes photos that other apps share with Arciva.
-// They wait in a cache until the page /share has imported them.
+// They wait in a cache until the page /share has imported them. Each says whose it is, as the
+// page has noted it, see `src/features/hub/sharedPhotos.ts`.
 const store = async (request) => {
+  const note = await (await caches.open('arciva-shared-owner')).match('/shared-photos-owner')
+  const owner = note && (await note.text())
   const photos = (await request.formData()).getAll('photos')
   const cache = await caches.open('arciva-shared')
   const now = Date.now()
@@ -12,6 +15,7 @@ const store = async (request) => {
           headers: {
             'Content-Type': photo.type || 'application/octet-stream',
             'X-File-Name': encodeURIComponent(photo.name || 'photo.jpg'),
+            ...(owner ? { 'X-Owner': owner } : {}),
           },
         })
       )

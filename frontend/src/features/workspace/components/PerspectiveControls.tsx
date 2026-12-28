@@ -1,7 +1,9 @@
 import { t } from '../../../shared/i18n'
+import TrashIcon from '../../../shared/icons/TrashIcon'
 import { formatPercent } from '../../../shared/format'
 import { withGuides } from '../perspective/framing'
 import type { LineTool } from '../perspective/useLineTool'
+import { BarButton } from './BarButton'
 import { useEditPanel } from './editContext'
 import { SliderControl } from './QuickFixSlider'
 
@@ -136,32 +138,32 @@ export function LinesBar({ tool, disabled }: { tool: LineTool; disabled: boolean
     <div
       role="group"
       aria-label={t('Lines')}
-      className="wide-bar sticky bottom-0 z-10 flex flex-shrink-0 items-center justify-between gap-1 border-t border-border bg-surface px-3 py-2"
+      className="wide-bar @container sticky bottom-0 z-10 flex-shrink-0 border-t border-border bg-surface px-3 py-2"
     >
-      {active ? (
-        <>
+      <div className="flex items-center justify-between gap-1">
+        {active ? (
+          <>
+            <BarButton
+              label={t('Remove lines')}
+              icon={<TrashIcon className="h-5 w-5" />}
+              onClick={tool.removeAll}
+              disabled={disabled || !lines.length}
+            />
+            <button type="button" onClick={tool.close} className="btn btn--primary px-4">
+              {t('Done')}
+            </button>
+          </>
+        ) : (
           <button
             type="button"
-            disabled={disabled || !lines.length}
-            onClick={tool.removeAll}
-            className="btn btn--secondary min-w-0 shrink px-4"
+            disabled={disabled}
+            onClick={tool.open}
+            className="btn btn--secondary w-full"
           >
-            <span className="truncate">{t('Remove lines')}</span>
+            {lines.length ? t('Change lines') : t('Draw lines')}
           </button>
-          <button type="button" onClick={tool.close} className="btn btn--primary px-4">
-            {t('Done')}
-          </button>
-        </>
-      ) : (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={tool.open}
-          className="btn btn--secondary w-full"
-        >
-          {lines.length ? t('Change lines') : t('Draw lines')}
-        </button>
-      )}
+        )}
+      </div>
     </div>
   )
 }

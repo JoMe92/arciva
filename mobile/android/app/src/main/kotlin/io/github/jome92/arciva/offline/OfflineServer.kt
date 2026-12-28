@@ -190,7 +190,10 @@ class OfflineServer(
             connection.instanceFollowRedirects = false
             cookies.read()?.let { connection.setRequestProperty("Cookie", it) }
             val status = connection.responseCode
-            if (status == ArcivaApi.TOO_LARGE && owner.logouts == asker.logouts && cookies.refused()) return ask(path, asker, quick)
+            // It reads the login and sets it again. Nobody may log out and in between the two.
+            val isWorthATry = status == ArcivaApi.TOO_LARGE &&
+                synchronized(owner.lock) { owner.logouts == asker.logouts && cookies.refused() }
+            if (isWorthATry) return ask(path, asker, quick)
             // After a logout, this would bring back the old login, or replace a new one.
             synchronized(owner.lock) {
                 if (owner.logouts == asker.logouts) {

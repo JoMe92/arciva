@@ -240,7 +240,7 @@ fn straight(image: &RgbImage) -> Straight {
     let certain = |found: &Lines| found.lead > 1.2 && found.clarity > 1.8 && found.share > 0.25;
     let converging = standing
         .as_ref()
-        .is_some_and(|found| certain(found) && found.convergence.abs() > 0.1);
+        .is_some_and(|found| certain(found) && found.convergence.abs() > 0.05);
     let parallel = || {
         // Without anything upright, they are the waves of calm water, which run as they like.
         if weight(&level) < 0.1 * all || weight(&upright) < 0.02 * all {

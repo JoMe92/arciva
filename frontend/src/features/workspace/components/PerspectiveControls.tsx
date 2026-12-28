@@ -16,7 +16,7 @@ const MODES = [
  * lines, so that nothing moves under the finger.
  */
 export function PerspectiveControls({ tool }: { tool: LineTool }) {
-  const { whole, slideWhole, sliderEvents, disabled: noPhoto, cropping } = useEditPanel()
+  const { whole, slideWhole, sliderEvents, disabled: noPhoto, cropping, compact } = useEditPanel()
   // The frame belongs to the perspective that the photo had when cropping began.
   const disabled = noPhoto || cropping
   const guides = whole.geometry.guides
@@ -86,14 +86,17 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
         >
           {t('Remove lines')}
         </button>
-        <button
-          type="button"
-          disabled={disabled || !lines.length}
-          onClick={tool.open}
-          className={`${small} ${active ? 'invisible' : ''}`}
-        >
-          {t('Change lines')}
-        </button>
+        {/* On a phone, the bar has it. */}
+        {compact ? null : (
+          <button
+            type="button"
+            disabled={disabled || !lines.length}
+            onClick={tool.open}
+            className={`${small} ${active ? 'invisible' : ''}`}
+          >
+            {t('Change lines')}
+          </button>
+        )}
       </div>
       <SliderControl
         label={t('Strength')}

@@ -49,6 +49,7 @@ from . import (
     agent_orders,
     ai_consent,
     camera_profiles,
+    film_profiles,
     knowledge,
     layer_templates,
     look_match,
@@ -1100,12 +1101,19 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         1}, texture {amount: -1 to 1, below 0 smooths skin}, pointColors [{hue,
         saturation, luminance of the color, hueRange, hueShift, saturationShift,
         luminanceShift: -1 to 1, uniformity}], defringe {purple, green: 0 to 1}, grain
-        {amount: 0 to 1, size: fine|medium|coarse}, denoise {luminance, color: 0 to 1},
+        as below, denoise {luminance, color: 0 to 1},
         vignette {amount: below 0 darkens, midpoint, roundness, feather}, sharpen
         {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
         k2}, look {strength}.
+        grain {amount: 0 to 1, profile: the grain of a kind of film, bw- for black and
+        white, neg- for color negatives, slide- or cine-, such as bw-classic-400 or
+        cine-super8; a wrong one lists all}. Only with it: scale 0.5 to 2, format of the
+        film small|medium|large, a larger one looks finer, roughness, color, shadows,
+        midtones, highlights: 0 to 1. A gray photo needs color 0, edits in black and
+        white do that themselves. Without profile, a simple grain has size
+        fine|medium|coarse, which does nothing with one.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
@@ -1451,6 +1459,57 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             "doing": "Correcting {}",
             "asking": "Correct {}?",
             "done": "Corrected {}",
+        }
+        return await developed(*await develop(photos, project, action, words))
+
+    @tool
+    async def develop_film(
+        photos: _Photos | None = None,
+        film: str | None = None,
+        kind: film_profiles.Kind | None = None,
+        project: str | None = None,
+    ) -> Any:
+        """Develop scans of film: turns negatives into photos and crops them to the
+        picture, with values measured for each. Never for photos of a digital camera,
+        which would become negatives. film: a known film such as Kodak Gold 200, or a
+        print style such as Lab print. Developed scans only change to it. kind: only if
+        the user says what it is, or it was taken for the wrong one. Without photos:
+        lists all films."""
+        if not photos:
+            async with turn.step("Looked at the films"):
+                return "\n".join(
+                    f"{entry.name} | {', '.join(entry.kinds)} | {entry.description}"
+                    for entry in film_profiles.PROFILES.values()
+                )
+        profile = None
+        if film:
+            found = film_profiles.named(film)
+            if len(found) != 1:
+                known = found or list(film_profiles.PROFILES.values())
+                names = ", ".join(entry.name for entry in known)
+                said = "Several fit" if found else "There is no such film. Known"
+                raise ToolError(f"{said}: {names}")
+            profile = found[0]
+            if kind and kind not in profile.kinds:
+                kinds = " or ".join(profile.kinds)
+                raise ToolError(f"{profile.name} is only for the kind {kinds}.")
+        action = {
+            "kind": "film",
+            "kinds": [kind] if kind else list(profile.kinds) if profile else [],
+            "profile": profile.id if profile else None,
+        }
+        done = "Developed {}"
+        if profile:
+            # A list gets translated, and the name of a film does not need that.
+            done += (
+                f" as {_quoted(profile.name)}"
+                if profile.is_stock
+                else (f": {profile.name}")
+            )
+        words = {
+            "doing": "Developing {}",
+            "asking": "Develop {} as film?",
+            "done": done,
         }
         return await developed(*await develop(photos, project, action, words))
 

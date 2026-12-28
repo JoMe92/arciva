@@ -360,8 +360,8 @@ const texts: Texts = {
   Cameras: 'Kameras',
   'How your cameras and films see colors, and your lookup tables.':
     'Wie deine Kameras und Filme Farben sehen, und deine Farbtabellen.',
-  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Color, Profile.':
-    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos. Du wendest sie in einem Projekt unter Bearbeiten, Farbe, Profil an.',
+  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Develop, Calibration.':
+    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos. Du wendest sie in einem Projekt unter Bearbeiten, Entwickeln, Kalibrierung an.',
   'Take a RAW photo of a ColorChecker Classic in the light you work in, import it, and choose “Calibrate a camera”.':
     'Mach ein RAW-Foto von einem ColorChecker Classic in dem Licht, in dem du arbeitest, importiere es und wähle „Kamera kalibrieren“.',
   'Calibrate a camera…': 'Kamera kalibrieren…',
@@ -375,8 +375,8 @@ const texts: Texts = {
   'Take the same color chart with your camera and on film. Arciva calculates what the film does to the colors.':
     'Fotografiere dieselbe Farbtafel mit deiner Kamera und auf Film. Arciva berechnet, wie der Film die Farben verändert.',
   'Lookup tables': 'Farbtabellen (LUT)',
-  'LUTs for all photos, applied after the other colors in Edit, Lookup Table.':
-    'LUTs für alle Fotos. Du findest sie unter Bearbeiten, Farbtabelle (LUT). Sie wirken nach den anderen Farben.',
+  'LUTs for all photos, applied after the other colors in Edit, Looks, Lookup Table.':
+    'LUTs für alle Fotos. Du findest sie unter Bearbeiten, Looks, Farbtabelle (LUT). Sie wirken nach den anderen Farben.',
   'Import .cube, .3dl or HaldCLUT files, or make one of a film profile or of the edits of a photo.':
     'Importiere Dateien im Format .cube, .3dl oder HaldCLUT, oder erstelle eine Farbtabelle aus einem Filmprofil oder aus den Bearbeitungen eines Fotos.',
   'Import files…': 'Dateien importieren…',
@@ -495,8 +495,8 @@ const texts: Texts = {
     'Fünf Belichtungen auf Film: −3, −1,5, 0, +1 und +2 Blenden. Das normal belichtete RAW-Foto kann für alle dasselbe sein.',
   'Scan all pictures with the same settings, without automatic corrections.':
     'Scanne alle Bilder mit denselben Einstellungen, ohne automatische Korrekturen.',
-  'Develop a scan of a negative first: in a project, under Edit, Film development. Other edits of the photos are not used.':
-    'Entwickle den Scan eines Negativs zuerst: in einem Projekt unter Bearbeiten, Filmentwicklung. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
+  'Develop a scan of a negative first: in a project, under Edit, Develop, Film development. Other edits of the photos are not used.':
+    'Entwickle den Scan eines Negativs zuerst: in einem Projekt unter Bearbeiten, Entwickeln, Filmentwicklung. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
   'Could not save the profile. {saveError}':
     'Das Profil konnte nicht gespeichert werden. {saveError}',
   '2. Result': '2. Ergebnis',
@@ -504,10 +504,10 @@ const texts: Texts = {
     'Das Profil wird berechnet, sobald es für eine Belichtung beide Fotos gibt.',
   'Calculating the profile…': 'Profil wird berechnet…',
   '3. Use it': '3. Verwenden',
-  '<0>RAW photos:</0> open one in a project and choose “{name}” in Edit, Profile.':
-    '<0>RAW-Fotos:</0> Öffne eines in einem Projekt und wähle „{name}“ unter Bearbeiten, Profil.',
-  '<0>All photos:</0> make a lookup table, and choose it in Edit, Lookup Table.':
-    '<0>Alle Fotos:</0> Erstelle eine Farbtabelle und wähle sie unter Bearbeiten, Farbtabelle (LUT).',
+  '<0>RAW photos:</0> open one in a project and choose “{name}” in Edit, Develop, Camera profile.':
+    '<0>RAW-Fotos:</0> Öffne eines in einem Projekt und wähle „{name}“ unter Bearbeiten, Entwickeln, Kameraprofil.',
+  '<0>All photos:</0> make a lookup table, and choose it in Edit, Looks, Lookup Table.':
+    '<0>Alle Fotos:</0> Erstelle eine Farbtabelle und wähle sie unter Bearbeiten, Looks, Farbtabelle (LUT).',
   'Making the table…': 'Farbtabelle wird erstellt…',
   'Make a lookup table': 'Farbtabelle erstellen',
   // pages/Galleries.tsx

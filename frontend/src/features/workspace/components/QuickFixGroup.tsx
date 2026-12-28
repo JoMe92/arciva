@@ -149,10 +149,13 @@ export function QuickFixGroup({
     return (
       <section aria-label={title}>
         {hasButtons ? (
-          <div className="mb-1 flex min-h-11 items-center gap-2">
+          <div className="@container mb-1 flex min-h-11 items-center gap-2">
             <div className="min-w-0 flex-1">
               <h3 className="truncate text-sm font-semibold">{title}</h3>
-              {subtitle ? <p className="text-caption text-text-muted">{subtitle}</p> : null}
+              {subtitle ? (
+                // With large text, it would take the room of the controls.
+                <p className="hidden text-caption text-text-muted @min-[16rem]:block">{subtitle}</p>
+              ) : null}
             </div>
             <ToolButtons title={title} changed={changed} />
             {onAuto ? (

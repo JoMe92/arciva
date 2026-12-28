@@ -6,14 +6,14 @@ Each part is a pull request of its own.
 
 ## A. Order
 - [ ] A.1 Develop as its own part, and the bar with a symbol and a word
-- [ ] A.2 Color or Black & White first
+- [x] A.2 Color or Black & White first
 - [ ] A.3 One "Auto" for the crop
 - [x] A.4 Waiting at the place that is worked on, with "Cancel"
 
 ## B. Layers
-- [ ] B.1 New layer with a labelled choice, the photo as the foundation
-- [ ] B.2 Tools with words, constant height, no list of parts as a level of its own
-- [ ] B.3 Objects: tapping adds or takes away
+- [x] B.1 New layer with a labelled choice, the photo as the foundation
+- [x] B.2 Tools with words, constant height, no list of parts as a level of its own
+- [x] B.3 Objects: tapping adds or takes away
 
 ## C. Color wheels
 - [x] C.1 Four wheels at once, with keys
@@ -23,8 +23,8 @@ Each part is a pull request of its own.
 - [x] D.2 New menu, groups, more looks, looks after Develop
 
 ## E. Templates
-- [ ] E.1 Dodge & Burn
-- [ ] E.2 Templates that come with Arciva, and own ones
+- [x] E.1 Dodge & Burn
+- [x] E.2 Templates that come with Arciva, and own ones
 
 ## F. Perspective
 - [x] F.1 Renderer: corners from lines, covered part
@@ -35,5 +35,5 @@ Each part is a pull request of its own.
 - [ ] G.2 Library of profiles
 
 ## Whole application
-- [ ] H.1 Rules in the design system
-- [ ] H.2 The other views checked against them
+- [x] H.1 Rules in the design system
+- [x] H.2 The other views checked against them

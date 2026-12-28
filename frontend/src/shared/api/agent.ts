@@ -71,6 +71,10 @@ export type AgentContext = {
   project_id?: string
   photo_id?: string
   selected?: string[]
+  /** The dialog over the page, its part, and the failure it shows. Never what is in its fields. */
+  dialog?: string
+  part?: string
+  failure?: string
 }
 
 const path = '/v1/agent/turns'

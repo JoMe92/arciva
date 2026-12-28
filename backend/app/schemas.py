@@ -462,7 +462,9 @@ class AgentPlace(BaseModel):
         Literal["projects", "library", "archive", "trash", "similar", "settings"]
     ] = None
     # The part of the settings, if it is about one.
-    section: Optional[Literal["general", "account", "ai", "photos", "server"]] = None
+    section: Optional[
+        Literal["general", "account", "ai", "photos", "sharing", "server"]
+    ] = None
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     # What to press there, one after the other. Each entry has the names a control has
@@ -532,6 +534,11 @@ class AgentContext(BaseModel):
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     selected: List[UUID] = Field(default_factory=list, max_length=200_000)
+    # The dialog over the page, the part of it, and the failure it shows, in the words
+    # of the page. Never what is in its fields: that could be a password or a token.
+    dialog: Optional[str] = Field(default=None, max_length=200)
+    part: Optional[str] = Field(default=None, max_length=100)
+    failure: Optional[str] = Field(default=None, max_length=1000)
 
 
 class AgentRequest(BaseModel):

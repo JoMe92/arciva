@@ -1,5 +1,6 @@
 import React from 'react'
 import { CloseIcon } from '../features/workspace/components/icons'
+import { DialogAgentButton } from '../features/agent/OpenAgentButton'
 import { t } from '../shared/i18n'
 
 type DialogHeaderProps = {
@@ -9,6 +10,8 @@ type DialogHeaderProps = {
   actions?: React.ReactNode
   closeLabel?: string
   closeDisabled?: boolean
+  /** The assistant can be asked about this dialog. */
+  assistant?: boolean
   className?: string
 }
 
@@ -23,6 +26,7 @@ export function DialogHeader({
   actions,
   closeLabel = t('Close dialog'),
   closeDisabled = false,
+  assistant = false,
   className = '',
 }: DialogHeaderProps) {
   return (
@@ -45,6 +49,7 @@ export function DialogHeader({
       </div>
       <div className="flex flex-shrink-0 items-center gap-3">
         {actions}
+        {assistant ? <DialogAgentButton /> : null}
         <button
           type="button"
           onClick={onClose}

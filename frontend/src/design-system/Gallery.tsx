@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import ActionList from '../components/ActionList'
 import ActiveFilters from '../components/ActiveFilters'
@@ -6,6 +6,7 @@ import Disclosure from '../components/Disclosure'
 import DeleteQuestion from '../components/DeleteQuestion'
 import EmptyState from '../components/EmptyState'
 import Field from '../components/Field'
+import CopyButton from '../components/CopyButton'
 import HelpLink from '../components/HelpLink'
 import List, { ListRow } from '../components/List'
 import Loading from '../components/Loading'
@@ -664,6 +665,9 @@ function Messages({ onNotice }: { onNotice: () => void }) {
         <p className="message message--warning">The disk is almost full.</p>
         <p className="message message--danger">The photo could not be saved.</p>
       </div>
+      <Case when="A command for a terminal">
+        <Command />
+      </Case>
       <Case when="Content that could not be loaded">
         <LoadFailed onRetry={() => {}}>
           Could not load the photos. The server does not answer.
@@ -856,6 +860,19 @@ function Photos() {
 }
 
 /** Every element of the design system, drawn by the code of the application. */
+function Command() {
+  const shown = useRef<HTMLElement>(null)
+  const text = 'fly tokens create org --org personal --expiry 1h'
+  return (
+    <div className="space-y-2">
+      <pre className="command">
+        <code ref={shown}>{text}</code>
+      </pre>
+      <CopyButton text={text} shown={shown} label="Copy command" />
+    </div>
+  )
+}
+
 export default function Gallery() {
   const { preference, setPreference } = useTheme()
   const [dialog, setDialog] = useState<'modal' | 'overlay' | 'done' | null>(null)

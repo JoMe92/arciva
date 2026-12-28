@@ -1,18 +1,22 @@
 import { Suspense, lazy, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { isTyping } from '../../shared/keyboard'
+import { topDialog } from '../../shared/openDialogs'
 import SettingsDialog from '../../components/modals/SettingsDialog'
 import { SparkIcon } from '../ai/SparkIcon'
 import { useAi } from '../ai/useAi'
 import {
   isAgentOpen,
   setAgentOpen,
+  setAgentReady,
   setAgentSettings,
   setPointAt,
-  useAgentNews,
   useAgentOpen,
   useAgentSettings,
+  useOtherSettings,
   usePointAt,
 } from './agentStore'
+import OpenAgentButton from './OpenAgentButton'
 import Pointer from './Pointer'
 import { useFollowAgent } from './useAgent'
 import { t } from '../../shared/i18n'
@@ -22,25 +26,37 @@ const AgentPanel = lazy(() => import('./AgentPanel'))
 /** The chat beside every page, as soon as somebody opens it. */
 export default function Agent() {
   const settings = useAgentSettings()
+  const others = useOtherSettings()
   return (
     <>
       {useAi().data?.enabled ? <EnabledAgent /> : null}
-      {settings ? (
-        <SettingsDialog section={settings.section} onClose={() => setAgentSettings(false)} />
-      ) : null}
+      {/* At the end of the page, so that it lies over another dialog, which stays as it is. */}
+      {settings && !others
+        ? createPortal(
+            <SettingsDialog byAssistant onClose={() => setAgentSettings(false)} />,
+            document.body
+          )
+        : null}
     </>
   )
 }
 
-/** A opens and closes the chat, also over a photo that fills the screen. */
+/** A view over the page that has no room for the chat, such as the preview of a film. */
+const ALONE =
+  '[aria-modal="true"]:not(.agent-panel, .beside-assistant, [data-assistant="beside"] > *)'
+
+/** Whether something wants an answer first, or could not be seen together with the chat. */
+const isBlocked = () =>
+  // In a menu, a letter finds an entry.
+  Boolean(topDialog()?.question || document.querySelector(`[role="menu"], ${ALONE}`))
+
+/** A opens and closes the chat, also over a photo that fills the screen, and beside a dialog. */
 function useAgentKey() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'a' || event.repeat) return
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-      // A dialog wants an answer first, and in a menu a letter finds an entry.
-      if (isTyping(event.target)) return
-      if (document.querySelector('.dialog-backdrop, [role="menu"]')) return
+      if (isTyping(event.target) || isBlocked()) return
       event.preventDefault()
       event.stopPropagation()
       setAgentOpen(!isAgentOpen())
@@ -56,6 +72,10 @@ function EnabledAgent() {
   const steps = usePointAt()
   useFollowAgent(open)
   useAgentKey()
+  useEffect(() => {
+    setAgentReady(true)
+    return () => setAgentReady(false)
+  }, [])
   return (
     <Suspense fallback={null}>
       {open ? <AgentPanel /> : null}
@@ -63,8 +83,6 @@ function EnabledAgent() {
     </Suspense>
   )
 }
-
-const NEWS = { working: t('Assistant, working'), finished: t('Assistant, finished') }
 
 /** Opens the chat, or the settings if the AI functions are installed but not switched on. */
 export function AgentButton({
@@ -76,9 +94,6 @@ export function AgentButton({
   /** On top of a photo instead of the page. */
   onPhoto?: boolean
 }) {
-  const open = useAgentOpen()
-  const news = useAgentNews()
-  const label = !open && news ? NEWS[news] : t('Assistant')
   const ai = useAi().data
   if (!ai?.enabled) {
     if (!ai?.installed || onPhoto) return null
@@ -95,33 +110,5 @@ export function AgentButton({
       </button>
     )
   }
-  return (
-    <button
-      type="button"
-      onClick={() => setAgentOpen(!open)}
-      aria-expanded={open}
-      aria-label={label}
-      title={`${label} (A)`}
-      className={
-        onPhoto
-          ? `btn btn--photo relative ${compact ? 'w-control px-0' : ''}`
-          : compact
-            ? 'icon-button relative text-[var(--ai,#2C5B58)]'
-            : `relative inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium text-[var(--ai,#2C5B58)] hover:border-[var(--ai,#2C5B58)] ${
-                open ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border,#E1D3B9)]'
-              }`
-      }
-    >
-      <SparkIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
-      {compact ? null : t('Assistant')}
-      {!open && news ? (
-        <span
-          aria-hidden="true"
-          className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[var(--ai,#2C5B58)] ring-2 ring-[var(--surface,#FFFFFF)] lg:-right-0.5 lg:-top-0.5 ${
-            news === 'working' ? 'agent-thinking' : ''
-          }`}
-        />
-      ) : null}
-    </button>
-  )
+  return <OpenAgentButton compact={compact} onPhoto={onPhoto} />
 }

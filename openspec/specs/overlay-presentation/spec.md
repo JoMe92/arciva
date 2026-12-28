@@ -35,11 +35,19 @@ Fixed bars and sheets SHALL keep their controls outside device safe-area insets.
 - **THEN** the bottom navigation adds that inset below its buttons
 
 ### Requirement: Keyboard in dialogs
-A dialog SHALL take the focus when it opens, keep it inside, close with Escape unless it is busy, and return the focus afterwards.
+A dialog SHALL take the focus when it opens, keep it inside, close with Escape unless it is busy, and return the focus afterwards. If the assistant is open beside a dialog, Tab SHALL lead from one to the other and to nothing else, and Escape SHALL close only the one that has the focus. A dialog SHALL NOT take the focus from somebody who writes in the assistant. A question before something is lost SHALL keep the focus for itself.
 
 #### Scenario: Close with Escape
 - **WHEN** a dialog is open and a user presses Escape
 - **THEN** it closes and the button that opened it has the focus
+
+#### Scenario: Escape beside the assistant
+- **WHEN** the assistant is open beside the settings, and a user presses Escape in the field for the request
+- **THEN** the assistant closes, the settings stay open, and the focus is in them
+
+#### Scenario: Tab beside the assistant
+- **WHEN** the last control of a dialog has the focus, the assistant is beside it, and a user presses Tab
+- **THEN** the first control of the assistant has the focus
 
 ### Requirement: Messages can be read in peace
 A message about what just happened SHALL stay long enough to use its action, SHALL wait while the pointer or the focus is on it, and SHALL have a button to close it. A failure SHALL stay until it is closed.

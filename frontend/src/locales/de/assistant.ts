@@ -1,12 +1,26 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
-  // features/agent/Agent.tsx
+  // features/agent/OpenAgentButton.tsx
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
+  // features/agent/AskAssistant.tsx
+  'Arciva says: “{problem}” What does this mean, and what can I do?':
+    'Arciva meldet: „{problem}“ Was bedeutet das, und was kann ich tun?',
+  // features/agent/AnswerText.tsx
+  // features/agent/AgentPhotos.tsx
+  'To open the photos, close “{dialog}” first.':
+    'Um die Fotos zu öffnen, schließe zuerst „{dialog}“.',
+  // components/CopyButton.tsx
+  'The text is selected. Copy it from here.': 'Der Text ist markiert. Kopiere ihn von hier.',
   // features/agent/AgentPanel.tsx
+  'What can I do here, and what should I choose?':
+    'Was kann ich hier machen, und was soll ich wählen?',
+  'How do I show photos to a client?': 'Wie zeige ich Fotos einem Kunden?',
+  'Questions about this dialog': 'Fragen zu diesem Dialog',
+  'To go there, close “{dialog}” first.': 'Um dorthin zu gehen, schließe zuerst „{dialog}“.',
   'Start a new chat?': 'Neuen Chat beginnen?',
   'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.':
     'Diese Unterhaltung wird gelöscht, und mit ihr die Knöpfe, die Änderungen des Assistenten rückgängig machen. Die Änderungen bleiben.',

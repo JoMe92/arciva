@@ -16,6 +16,7 @@ import {
 } from '../../shared/api/galleryHost'
 import { fromServer, rich, t } from '../../shared/i18n'
 import LoadFailed from '../../components/LoadFailed'
+import AskAssistant from '../agent/AskAssistant'
 
 const STEPS = {
   app: t('Reserving the address…'),
@@ -77,6 +78,7 @@ export default function GalleryHostSettings() {
               {t('Choose “On the internet” when you share photos.')}
             </p>
           )}
+          <AskAssistant about={data.setup_error ?? data.problem} />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => setRenewing(true)} className="btn btn--secondary">
               {t('Update or connect again')}
@@ -225,6 +227,7 @@ function FlyForm({
           {failure}
         </p>
       ) : null}
+      <AskAssistant about={failure} />
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel ? (
           <button type="button" onClick={onCancel} className="btn btn--plain">
@@ -301,6 +304,7 @@ function OwnForm({
           {connect.error.message}
         </p>
       ) : null}
+      <AskAssistant about={connect.error?.message} />
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel ? (
           <button type="button" onClick={onCancel} className="btn btn--plain">

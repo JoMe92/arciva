@@ -11,6 +11,7 @@ import {
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
 import LoadFailed from '../../../components/LoadFailed'
+import { useNoConnection } from '../../../shared/hooks/useNoConnection'
 
 export type VersionsOf = {
   projectId: string
@@ -32,12 +33,14 @@ export function VersionsTool({
   const queryKey = ['edit-versions', projectId, photoId]
   const {
     data: versions = [],
+    isPending,
     isError,
     refetch,
   } = useQuery({
     queryKey,
     queryFn: () => fetchVersions(projectId, photoId),
   })
+  const noConnection = useNoConnection()
   const refresh = () => queryClient.invalidateQueries({ queryKey })
   const save = useMutation({
     mutationFn: (version: { name: string; adjustments: Record<string, unknown> }) =>
@@ -63,6 +66,11 @@ export function VersionsTool({
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
+      {isPending && noConnection ? (
+        <p role="status" className="field-hint">
+          {t('No connection. Your versions are here again as soon as it is back.')}
+        </p>
+      ) : null}
       {versions.length ? (
         <ul aria-label={t('Versions of this photo')} className="space-y-2">
           {versions.map((version) => {

@@ -47,6 +47,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | wait for work of unknown length | A word with "…", or `.progress-unknown`: [Progress](#progress) |
 | wait for a page or a list | Grey shapes of the content, or `Loading.tsx`: [Progress](#progress) |
 | know that content could not be loaded | `LoadFailed.tsx`: [Message](#message) |
+| know that content waits for the network | `NoConnection.tsx`, which `Loading.tsx` shows by itself: [Progress](#progress) |
 | know what an empty page is for | `EmptyState.tsx`: [Empty page](#empty-page) |
 | get photos back that the filters hide | `NoResults.tsx`: [Empty page](#empty-page) |
 
@@ -309,6 +310,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **A question that Arciva does not ask itself**, such as that of the browser before it hands over a folder: say beforehand that it comes and why, and show the same view until it is answered, with **Cancel**. See `ReadingFiles.tsx`.
 - **Work that fills an empty page or dialog:** `ProgressState.tsx`, for both kinds. From top to bottom: icon, what happens (`text-headline`), the bar, the numbers in one line below it (`text-caption`), what comes next (`text-body`), and at most one button. `ImportProgress.tsx` and `ReadingFiles.tsx` use it.
 - **A page or list that loads:** `Loading.tsx`, one sentence that names what is loading: "Loading the galleries…". It is muted and in the middle of the free room, also in a dialog.
+- **Without a connection:** a question to the server waits for the network. That is neither "loading" nor "empty", and it must never look as if the photos were gone. `Loading.tsx` then shows `NoConnection.tsx` by itself: "No connection", and that nothing is lost and it loads by itself later. A page with grey shapes asks `useNoConnection` and shows it in their place. What is already loaded stays in sight. Only `isPending` of a question tells whether there is an answer: `isLoading` is also false while it waits for the network, so it is not used for this.
 - **Content that arrives:** where its shape is known, grey shapes of the same size, instead of the sentence, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **A photo in a grid:** `GridPicture.tsx`, with `.photo-place` until the photo can be painted: a quiet area in the shape of the photo, or of the whole tile if the photo fills it. No shimmer: hundreds of tiles would move at once. What comes from the cache appears at once, everything else fades in. A photo whose picture does not exist yet shows `PendingPhoto.tsx` instead.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".

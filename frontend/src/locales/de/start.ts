@@ -262,6 +262,9 @@ const texts: Texts = {
   'Got it': 'Verstanden',
   // components/RawPlaceholder.tsx
   'Placeholder image': 'Platzhalterbild',
+  // components/NoConnection.tsx
+  'Nothing is lost. This loads by itself as soon as the connection is back.':
+    'Es ist nichts verloren. Sobald die Verbindung wieder da ist, wird das hier von selbst geladen.',
   // components/SaveStatus.tsx
   '{waiting} not saved yet': '{waiting} noch nicht gespeichert',
   'No connection': 'Keine Verbindung',

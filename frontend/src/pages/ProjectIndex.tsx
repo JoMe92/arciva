@@ -26,6 +26,8 @@ import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
 import ActiveFilters, { type ActiveFilter } from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
+import NoConnection from '../components/NoConnection'
+import { useNoConnection } from '../shared/hooks/useNoConnection'
 import SwitchHint from '../features/moving/SwitchHint'
 import { useWelcome } from '../features/moving/welcome'
 import { useAuth } from '../features/auth/AuthContext'
@@ -115,7 +117,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
 
   const {
     data: apiProjects,
-    isLoading: loadingProjects,
     isError: projectsError,
     error: projectsErrorObj,
     refetch: loadAgain,
@@ -450,7 +451,8 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     [deleteMutation, deleteTarget]
   )
 
-  const showLoadingSkeleton = loadingProjects && !apiProjects
+  const noConnection = useNoConnection()
+  const showLoadingSkeleton = !apiProjects && !projectsError
   const title = archiveMode ? say('Archive') : say('Projects')
   const headerCopy = archiveMode
     ? say('Archived projects are hidden from the start page. Their photos stay in the library.')
@@ -644,7 +646,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             navigate('/library')
           }}
         />
-        {showLoadingSkeleton ? (
+        {showLoadingSkeleton && noConnection ? (
+          <NoConnection />
+        ) : showLoadingSkeleton ? (
           <div className={TILE_GRID}>
             {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
               <ProjectTileSkeleton key={index} />

@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- the rule could not read this file before the import moved out */
 import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { developedPreview, TOKENS } from './utils'
 import {
   fetchPhotoOrder,
@@ -222,6 +222,8 @@ import {
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
+import NoConnection from '../../components/NoConnection'
+import { useNoConnection } from '../../shared/hooks/useNoConnection'
 import WarningIcon from '../../shared/icons/WarningIcon'
 import type { RequestError } from '../../shared/api/request'
 import ImportProgress from '../hub/components/ImportProgress'
@@ -1039,6 +1041,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     photosCompleteRef.current = photosComplete
   }, [photosComplete])
   const [photosMissing, setPhotosMissing] = useState(false)
+  const noConnection = useNoConnection()
 
   /** Takes over the adjustments of a list, so that photos do not flicker when opened. */
   const showEdits = useCallback(
@@ -2066,7 +2069,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (!photosMissing) return
     const timer = window.setInterval(() => refreshAssets(), 10000)
-    return () => window.clearInterval(timer)
+    const stop = onlineManager.subscribe((online) => {
+      if (online) void refreshAssets()
+    })
+    return () => {
+      window.clearInterval(timer)
+      stop()
+    }
   }, [photosMissing, refreshAssets])
 
   // Import Sheet
@@ -4014,7 +4023,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const photosWorkspaceContent =
     !hasAny && !photosComplete ? (
-      photosMissing ? (
+      noConnection ? (
+        <div className="flex h-full overflow-auto">
+          <NoConnection />
+        </div>
+      ) : photosMissing ? (
         <div className="flex h-full items-center justify-center overflow-auto p-6">
           <LoadFailed onRetry={refreshAssets} className="max-w-xl">
             {t('The photos could not be loaded.')}{' '}

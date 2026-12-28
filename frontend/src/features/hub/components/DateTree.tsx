@@ -8,6 +8,7 @@ import {
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { localizedMonthLabel } from '../../workspace/utils'
 import { formatCount, formatDate, formatMonthYear } from '../../../shared/format'
+import { useNoConnection } from '../../../shared/hooks/useNoConnection'
 import { t } from '../../../shared/i18n'
 import LoadFailed from '../../../components/LoadFailed'
 
@@ -69,7 +70,7 @@ function DateList({
   const { filtersPayload, selection, onSelect } = props
   const {
     data: buckets,
-    isLoading,
+    isPending,
     isFetching,
     error,
     refetch,
@@ -86,13 +87,14 @@ function DateList({
       return page.buckets ?? []
     },
   })
+  const noConnection = useNoConnection()
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const note = 'px-9 py-2 text-caption text-text-muted'
 
-  if (isLoading)
+  if (isPending)
     return (
       <p role="status" className={note}>
-        {t('Loading dates…')}
+        {noConnection ? t('No connection') : t('Loading dates…')}
       </p>
     )
   if (error)

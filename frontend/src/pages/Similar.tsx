@@ -176,7 +176,7 @@ export default function Similar() {
             <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not compare the photos. {message}', { message: query.error.message })}
             </LoadFailed>
-          ) : query.isLoading ? (
+          ) : query.isPending ? (
             <Loading>{t('Comparing your photos…')}</Loading>
           ) : groups.length ? (
             <>

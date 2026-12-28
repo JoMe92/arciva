@@ -29,12 +29,15 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener)
 }
 
+const withoutCount = (data: MobileDataStatus) => JSON.stringify({ ...data, used: null })
+
 /** After an answer of the app, which always has the whole state. */
 export function noteMobileData(next: MobileDataStatus | undefined) {
   if (!next) return
+  const isNews = !status || withoutCount(status) !== withoutCount(next)
   status = next
   tell()
-  tellChange()
+  if (isNews) tellChange()
 }
 /** The network has changed, or the user has allowed something. */
 export const tellChange = () => changes.forEach((listener) => listener())

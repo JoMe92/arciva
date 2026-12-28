@@ -2315,7 +2315,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       latestQuickFixRef.current = followKey(latestQuickFixRef.current, from, to)
       setQuickFixStateByPhoto((states) => followKey(states, from, to))
-      setLiveQuickFix((live) => (live?.assetId === from ? { ...live, assetId: to } : live))
+      setLiveEdits((live) => (live?.assetId === from ? { ...live, assetId: to } : live))
       setCropDraft((draft) => (draft?.assetId === from ? { ...draft, assetId: to } : draft))
       const detail = queryClient.getQueryData<AssetDetail>(['asset-detail', from, id])
       if (detail) {
@@ -2327,7 +2327,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         )
       }
     },
-    [id, queryClient]
+    [id, queryClient, setLiveEdits]
   )
   useEffect(() => onPhotoId(followPhotoId), [followPhotoId])
   // The changes of the phone have arrived, and the server knows more about the photos.

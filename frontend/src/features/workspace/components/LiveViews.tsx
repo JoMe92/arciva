@@ -5,7 +5,9 @@ import {
   useMemo,
   useState,
   type ComponentProps,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from 'react'
 import { createDefaultQuickFixState, geometryEqual, type QuickFixState } from '../quickFixState'
 import { DetailView, GridView } from './Views'
@@ -17,7 +19,7 @@ import { DetailView, GridView } from './Views'
 type LiveEdits = { assetId: string | null; state: QuickFixState } | null
 
 const LiveContext = createContext<LiveEdits>(null)
-const SetLiveContext = createContext<(live: LiveEdits) => void>(() => {})
+const SetLiveContext = createContext<Dispatch<SetStateAction<LiveEdits>>>(() => {})
 
 export function LiveEditsProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<LiveEdits>(null)

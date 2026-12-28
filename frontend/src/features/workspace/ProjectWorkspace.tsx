@@ -2371,14 +2371,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const photoFacts = useMemo(
     () =>
       currentPhoto
-        ? buildPhotoFacts(currentAssetDetail, {
-            name: currentPhoto.name,
-            type: currentPhoto.displayType ?? currentPhoto.type,
-            capturedAt: currentPhoto.capturedAt,
-            importedAt: currentPhoto.uploadedAt ?? currentPhoto.date,
-          })
+        ? buildPhotoFacts(
+            currentAssetDetail,
+            {
+              name: currentPhoto.name,
+              type: currentPhoto.displayType ?? currentPhoto.type,
+              capturedAt: currentPhoto.capturedAt,
+              importedAt: currentPhoto.uploadedAt ?? currentPhoto.date,
+            },
+            assetDetailFetching
+          )
         : [],
-    [currentAssetDetail, currentPhoto]
+    [currentAssetDetail, currentPhoto, assetDetailFetching]
   )
   const metadataRows = useMemo(
     () => buildMetadataRows(currentAssetDetail?.metadata),
@@ -3528,7 +3532,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         .map((project) => ({ id: project.project_id, name: project.name })),
     [assetProjects, projectId]
   )
-  const metadataLoading = Boolean(currentAssetId) && assetDetailFetching
+  const metadataLoading = Boolean(currentAssetId) && assetDetailFetching && !currentAssetDetail
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null
     if (assetDetailError instanceof Error) return assetDetailError.message

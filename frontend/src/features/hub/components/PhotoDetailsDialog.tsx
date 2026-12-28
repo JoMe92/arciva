@@ -35,17 +35,21 @@ export default function PhotoDetailsDialog({
   analogTools,
   onClose,
 }: PhotoDetailsDialogProps) {
-  const { data, error, refetch } = useQuery({
+  const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['asset-detail', photo.asset_id],
     queryFn: () => getAsset(photo.asset_id),
     refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
   })
-  const facts = buildPhotoFacts(data, {
-    name: photo.original_filename,
-    type: photo.type,
-    capturedAt: captureTime(photo.taken_at),
-    importedAt: photo.created_at,
-  })
+  const facts = buildPhotoFacts(
+    data,
+    {
+      name: photo.original_filename,
+      type: photo.type,
+      capturedAt: captureTime(photo.taken_at),
+      importedAt: photo.created_at,
+    },
+    isFetching
+  )
   const canChange = canDo('details', photo)
   const rows = buildMetadataRows(data?.metadata)
 

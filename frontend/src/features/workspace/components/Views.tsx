@@ -303,7 +303,7 @@ function BrokenBadge({ photo }: { photo: Photo }) {
   return (
     <span className="pointer-events-none absolute left-1 top-1 flex">
       <Badge
-        label={t('Error')}
+        label={isNotUploaded(photo) ? t('Missing') : t('Error')}
         tone="danger"
         icon="!"
         ariaLabel={

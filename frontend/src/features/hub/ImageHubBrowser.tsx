@@ -1588,16 +1588,20 @@ export default function ImageHubBrowser({
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
             className={`btn btn--secondary btn--compact max-lg:min-h-control ${
+              // The word is below the icon, as for the order, so that the search keeps its room.
+              compact
+                ? 'min-w-14 flex-col gap-0.5 rounded-item px-2 py-0 text-[11px] leading-none'
+                : ''
+            } ${
               filterCount ? 'border-primary bg-surface-muted' : filtersOpen ? 'border-text' : ''
             }`}
           >
-            <FilterIcon className="h-4 w-4" aria-hidden="true" />
+            <span className="flex items-center gap-1">
+              <FilterIcon className="h-4 w-4" aria-hidden="true" />
+              {compact && filterCount ? <span aria-hidden="true">{filterCount}</span> : null}
+            </span>
             {compact ? (
-              // The word stays when a filter is chosen, and the number is below it.
-              <span className="flex flex-col items-center gap-0.5 text-[11px] leading-none">
-                {t('Filters')}
-                {filterCount ? <span aria-hidden="true">{filterCount}</span> : null}
-              </span>
+              t('Filters')
             ) : (
               <span>
                 {filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}

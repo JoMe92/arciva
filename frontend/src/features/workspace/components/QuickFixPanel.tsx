@@ -89,6 +89,8 @@ type QuickFixPanelProps = {
   canReset?: boolean
   /** Null takes the look away. Without it, looks are not offered. */
   onApplyLook?: (look: Look | null) => void
+  /** Says something at the lower edge of the page, where it moves nothing. */
+  onNotify?: (message: string) => void
   /** Reads a color chart in the open photo. Without it, this is not offered. */
   onUseChart?: () => void
   /** Whose versions to offer. Without it, there are none. */
@@ -132,6 +134,7 @@ function QuickFixPanelComponent({
   editedCount = 1,
   canReset,
   onApplyLook,
+  onNotify,
   onUseChart,
   versions,
   previewBusy,
@@ -315,6 +318,7 @@ function QuickFixPanelComponent({
     onTurn,
     onMirror,
     onApplyLook,
+    onNotify,
     onUseChart,
     onResetGroup: onPhotoGroupReset,
   }

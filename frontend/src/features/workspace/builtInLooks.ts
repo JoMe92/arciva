@@ -96,11 +96,11 @@ export const BUILT_IN_LOOKS: Look[] = [
     state.colorGrading.highlights = wheel(42, 0.2)
   }),
   look('film-portrait', t('Portrait film'), 'film', (state) => {
-    state.curves.master = curve([0, 0.025], [0.25, 0.25], [0.5, 0.53], [0.75, 0.78], [1, 0.98])
-    state.color.temperature = 0.08
-    state.color.saturation = -0.12
-    state.colorGrading.shadows = wheel(190, 0.08)
-    state.colorGrading.highlights = wheel(45, 0.1)
+    state.curves.master = curve([0, 0.05], [0.25, 0.27], [0.5, 0.555], [0.75, 0.79], [1, 0.965])
+    state.color.temperature = 0.1
+    state.color.saturation = -0.18
+    state.colorGrading.shadows = wheel(185, 0.18)
+    state.colorGrading.highlights = wheel(38, 0.2)
     state.grain = { ...state.grain, amount: 0.1, size: 'fine' }
   }),
   look('film-slide', t('Slide film', undefined, 'look'), 'film', (state) => {
@@ -127,3 +127,16 @@ export const BUILT_IN_LOOKS: Look[] = [
     state.grain = { ...state.grain, amount: 0.12 }
   }),
 ]
+
+/** In all languages, because the language of the application can change. */
+const TAKEN = new Set(
+  [
+    ...['Vivid', 'Warm', 'Cool', 'Golden light', 'Cinema', 'Pastel', 'Mono', 'Strong', 'Soft'],
+    ...['Dark sky', 'Sepia', 'Portrait film', 'Slide film', 'Faded', 'Instant picture'],
+    ...['Kräftig', 'Kühl', 'Goldenes Licht', 'Kino', 'Pastell', 'Hart', 'Weich'],
+    ...['Dunkler Himmel', 'Porträtfilm', 'Diafilm', 'Verblasst', 'Sofortbild'],
+  ].map((name) => name.toLowerCase())
+)
+
+/** Two tiles with the same name could not be told apart. */
+export const isBuiltInName = (name: string) => TAKEN.has(name.trim().toLowerCase())

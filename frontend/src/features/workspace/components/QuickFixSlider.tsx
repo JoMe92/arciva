@@ -202,8 +202,10 @@ export function SliderControl({
   return (
     <div>
       <div className="flex h-8 items-center justify-between text-xs">
-        <span className="font-medium text-[var(--text,#1F1E1B)]">{label}</span>
-        <span className="flex h-full items-center">
+        <span className="min-w-0 truncate font-medium text-[var(--text,#1F1E1B)]" title={label}>
+          {label}
+        </span>
+        <span className="flex h-full flex-none items-center">
           {changed ? (
             <button
               type="button"

@@ -54,6 +54,7 @@ export type EditPanel = {
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
   onApplyLook?: (look: Look | null) => void
+  onNotify?: (message: string) => void
   onUseChart?: () => void
   /** Resets a group of the photo. */
   onResetGroup: (group: QuickFixGroupKey) => void

@@ -25,6 +25,7 @@ function renderTool(edit?: (state: QuickFixState) => void) {
   const first = createDefaultQuickFixState()
   edit?.(first)
   const onApply = vi.fn()
+  const onNotify = vi.fn()
   let now = first
   function Tool() {
     const [state, setState] = useState(first)
@@ -39,6 +40,7 @@ function renderTool(edit?: (state: QuickFixState) => void) {
           onApply(look)
           setState(applyLook(state, look, false))
         }}
+        onNotify={onNotify}
         onSlide={setState}
       />
     )
@@ -50,7 +52,7 @@ function renderTool(edit?: (state: QuickFixState) => void) {
       <Tool />
     </QueryClientProvider>
   )
-  return { onApply, state: () => now }
+  return { onApply, onNotify, state: () => now }
 }
 const look = (name: string) => screen.getByRole('button', { name })
 const openMenu = async () => {
@@ -81,12 +83,16 @@ describe('LooksTool', () => {
     expect(state().exposure.exposure).toBe(0.5)
   })
 
-  it('has a strength in its place, which works once there is a look', async () => {
+  it('has a strength with the name of the look, once there is one', async () => {
     const { state } = renderTool()
     await screen.findByRole('button', { name: 'Evening' })
-    expect(screen.getByRole('slider', { name: 'Strength' })).toBeDisabled()
+    // It keeps its place, but there is nothing to set yet.
+    const bar = screen.getByLabelText('Strength').closest('.panel-bar')
+    expect(bar).toHaveClass('invisible')
     fireEvent.click(look('Evening'))
-    fireEvent.change(screen.getByRole('slider', { name: 'Strength' }), { target: { value: 40 } })
+    expect(bar).not.toHaveClass('invisible')
+    const slider = screen.getByRole('slider', { name: 'Strength: Evening' })
+    fireEvent.change(slider, { target: { value: 40 } })
     expect(state().look?.strength).toBeCloseTo(0.4)
     expect(look('Evening')).toHaveAttribute('aria-pressed', 'true')
   })
@@ -115,14 +121,12 @@ describe('LooksTool', () => {
     renderTool((edit) => {
       edit.look = { id: 'gone', name: 'Old one', strength: 1, adjustments: {} }
     })
-    expect(await screen.findByRole('button', { name: 'Old one' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
+    const tile = await screen.findByRole('button', { name: 'Old one Only in this photo' })
+    expect(tile).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('saves the chosen parts under a name and in a group', async () => {
-    renderTool((edit) => {
+    const { onNotify } = renderTool((edit) => {
       edit.exposure.exposure = 0.5
       edit.vignette.amount = -0.2
       edit.crop.rotation = 5
@@ -139,7 +143,7 @@ describe('LooksTool', () => {
     const sent = vi.mocked(saveLook).mock.calls[0][0]
     expect(sent).toMatchObject({ name: 'Evening', category: 'film' })
     expect(Object.keys(sent.adjustments)).toEqual(['exposure'])
-    expect(await screen.findByRole('status')).toHaveTextContent('“Evening” is saved.')
+    await waitFor(() => expect(onNotify).toHaveBeenCalledWith('“Evening” is saved.'))
   })
 
   it('does not offer saving for a photo that is only cropped', async () => {
@@ -184,5 +188,59 @@ describe('LooksTool', () => {
     expect(deleteLook).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Delete Evening for good' }))
     await waitFor(() => expect(vi.mocked(deleteLook).mock.calls[0][0]).toBe('l1'))
+  })
+
+  it('gives the focus to the next look after deleting', async () => {
+    const late = { ...evening, id: 'l2', name: 'Late' }
+    vi.mocked(fetchLooks).mockResolvedValue([evening, late])
+    vi.mocked(deleteLook).mockImplementation(async () => {
+      vi.mocked(fetchLooks).mockResolvedValue([late])
+    })
+    renderTool()
+    await openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Evening for good' }))
+    await waitFor(() => expect(look('Late')).toHaveFocus())
+    expect(screen.queryByRole('button', { name: 'Evening' })).not.toBeInTheDocument()
+  })
+
+  it('saves in a new group, but not under the name of a look of Arciva', async () => {
+    renderTool((edit) => (edit.exposure.exposure = 0.5))
+    await screen.findByRole('button', { name: 'Evening' })
+    fireEvent.click(look('+ Save…'))
+    const name = screen.getByRole('textbox', { name: 'Name' })
+    const save = screen.getByRole('button', { name: 'Save' })
+    fireEvent.change(name, { target: { value: 'kräftig' } })
+    expect(save).toBeDisabled()
+    expect(screen.getByText(/Arciva has a look with this name itself/)).toBeVisible()
+    fireEvent.change(name, { target: { value: 'Norway' } })
+    expect(save).toBeEnabled()
+    const group = screen.getByRole('combobox', { name: 'Group' })
+    fireEvent.change(group, { target: { value: ' new ' } })
+    expect(save).toBeDisabled()
+    const field = screen.getByRole('textbox', { name: 'Name of the group' })
+    fireEvent.change(field, { target: { value: ' Travel ' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(saveLook).toHaveBeenCalled())
+    expect(vi.mocked(saveLook).mock.calls[0][0]).toMatchObject({
+      name: 'Norway',
+      category: 'Travel',
+    })
+  })
+
+  it('sends the look of the photo along, and says what can differ', async () => {
+    renderTool((edit) => {
+      edit.exposure.exposure = 0.5
+      const adjustments = { clarity: { amount: 0.3 } }
+      edit.look = { id: 'l1', name: 'Evening', strength: 0.7, adjustments }
+    })
+    await openMenu()
+    fireEvent.click(screen.getByRole('menuitem', { name: /Update with this photo/ }))
+    expect(screen.getByText(/Fine details can look slightly different/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(updateLook).toHaveBeenCalled())
+    const [, changes] = vi.mocked(updateLook).mock.calls[0]
+    expect(Object.keys(changes.adjustments ?? {})).toEqual(['exposure'])
+    expect(changes.over).toMatchObject({ strength: 0.7, adjustments: { clarity: {} } })
   })
 })

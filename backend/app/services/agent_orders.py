@@ -203,13 +203,30 @@ def _with_style(style: Adjustments, adjustments: Adjustments) -> Adjustments:
     layers += filter(schemas.is_drawn, adjustments.get("layers", []))
     if layers:
         copied["layers"] = layers[-schemas.MAX_LAYERS :]
+    before = _profile_below(adjustments)
     if not any(name in copied for name in PROFILES):
-        copied |= {k: v for k, v in adjustments.items() if k in PROFILES}
+        copied |= before
+    if (copied.get("look") or {}).get("profiles"):
+        copied["look"]["profiles"]["before"] = before
     return {**copied, **framing}
 
 
 #: Marks layers that came with a look, as `lookSteps.ts` does.
 LAYER_OF_LOOK = "look"
+
+
+def _profile(values: Adjustments) -> Adjustments:
+    return {k: v for k, v in values.items() if k in PROFILES and v}
+
+
+def _profile_below(adjustments: Adjustments) -> Adjustments:
+    """The camera profile without the look: the one before it, unless somebody chose
+    another one since. The same as `profileBelow` in `edits/looks.ts`."""
+    now = _profile(adjustments)
+    profiles = (adjustments.get("look") or {}).get("profiles")
+    if not profiles or _profile(profiles.get("set") or {}) != now:
+        return now
+    return _profile(profiles.get("before") or {})
 
 
 def _without_values_of(
@@ -247,6 +264,7 @@ def _without_values_of(
 def _with_look(look: dict[str, Any], adjustments: Adjustments) -> Adjustments:
     """Puts a saved look over the photo, as the interface does in `lookSteps.ts`."""
     values = look["adjustments"]
+    before = _profile_below(adjustments)
     step = {k: v for k, v in values.items() if k in STEP_VALUES}
     # Of a look over another one, only a part came from the sliders of a photo.
     own_values = look.get("own")
@@ -272,14 +290,15 @@ def _with_look(look: dict[str, Any], adjustments: Adjustments) -> Adjustments:
     ]
     if layers:
         adjustments["layers"] = layers[-schemas.MAX_LAYERS :]
-    profile = {k: v for k, v in values.items() if k in PROFILES}
-    if profile:
-        # It develops the photo and cannot be mixed in.
-        for name in PROFILES:
-            adjustments.pop(name, None)
-        adjustments |= profile
     name = {"id": look["id"], "name": look["name"]}
-    return {**adjustments, "look": {**name, "strength": 1.0, "adjustments": step}}
+    step = {**name, "strength": 1.0, "adjustments": step}
+    # It develops the photo and cannot be mixed in.
+    profile = _profile(values) or before
+    if profile != before:
+        step["profiles"] = {"set": profile, "before": before}
+    for key in PROFILES:
+        adjustments.pop(key, None)
+    return {**adjustments, **profile, "look": step}
 
 
 def _corrected(

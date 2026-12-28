@@ -72,5 +72,6 @@ export {
   withoutLook,
   hasLook,
   hasPortableLook,
+  describeChange,
 } from './edits/copy'
 export { quickFixStateToPayload, renderedPayload, quickFixStateFromApi } from './edits/payload'

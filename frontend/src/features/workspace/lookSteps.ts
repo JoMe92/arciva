@@ -11,17 +11,27 @@ import {
 import {
   LAYER_OF_LOOK,
   lookEqual,
+  profileBelow,
   stepValues,
   withoutLayersOfLook,
+  withoutStep,
   withOwnGrain,
+  withProfileOfLook,
+  type QuickFixLookState,
   type SavedValues,
 } from './edits/looks'
 import { isDrawn, MAX_LAYERS, newId } from './layers/layerState'
-import { atStrength } from './lookStrength'
 import { t } from '../../shared/i18n'
 
 /** A saved or a built-in look, which photos can get. */
-export type Look = { id: string; name: string; category: string; adjustments: SavedValues }
+export type Look = {
+  id: string
+  name: string
+  category: string
+  adjustments: SavedValues
+  /** The part that was in the sliders of its photo, if that had a look as well. */
+  own?: SavedValues | null
+}
 
 /** Groups that are shown under these names. Others have the name that the user gave them. */
 export const LOOK_CATEGORIES: { value: string; label: string }[] = [
@@ -52,27 +62,29 @@ const contentOf = (layer: QuickFixState['layers'][number]) =>
 
 /**
  * Whoever saves the edits of a photo as a look and then taps it has its values in the sliders
- * already, and would get them twice. If all values of the look are still those of the photo, this
- * is the photo without them, so that the look can take their place. Otherwise it is null.
+ * already, and would get them twice. If all values that came from sliders are still those of the
+ * photo, this is the photo without them, so that the look can take their place. Otherwise it is
+ * null. What a look had from another look was never in the sliders.
  */
-function withoutValuesOf(
-  whole: QuickFixState,
-  own: QuickFixState,
-  isRaw: boolean
-): QuickFixState | null {
+function withoutValuesOf(look: Look, own: QuickFixState, isRaw: boolean): QuickFixState | null {
   const plain = createDefaultQuickFixState()
-  const wanted = { ...whole, detail: { ...whole.detail, ...NOISE } }
-  const covered = LOOK_PARTS.flatMap(({ groups }) => groups).filter(
-    (group) => (isRaw || group !== 'profile') && !isQuickFixGroupDefault(wanted, group)
+  const wanted = quickFixStateFromApi(look.own ?? look.adjustments) ?? plain
+  const portable = ({ detail, ...state }: QuickFixState) =>
+    asSaved({ ...state, detail: { ...detail, ...NOISE } })
+  const [theirs, mine] = [portable(wanted), portable(own)]
+  const covered = GROUPS.filter(
+    (group) => (isRaw || group !== 'profile') && !isQuickFixGroupDefault(theirs, group)
   )
+  const added = wanted.layers.filter((layer) => !isDrawn(layer))
+  if (!covered.length && !added.length) return null
   const only = (state: QuickFixState) =>
     Object.assign(
       createDefaultQuickFixState(),
       Object.fromEntries(covered.map((group) => [group, state[group]]))
     )
-  if (!areQuickFixStatesEqual(only(asSaved(wanted)), only(asSaved(editsForLook(own))))) return null
+  if (!areQuickFixStatesEqual(only(theirs), only(mine))) return null
   const layers = [...withoutLayersOfLook(own.layers)]
-  for (const layer of whole.layers.filter((layer) => !isDrawn(layer))) {
+  for (const layer of added) {
     const at = layers.findIndex((other) => contentOf(other) === contentOf(layer))
     if (at < 0) return null
     layers.splice(at, 1)
@@ -101,8 +113,7 @@ function withoutValuesOf(
  * values of the look already: then these move into the look, and the photo stays the same.
  */
 export function applyLook(own: QuickFixState, look: Look | null, isRaw: boolean): QuickFixState {
-  const layers = withoutLayersOfLook(own.layers)
-  if (!look) return { ...own, look: null, layers }
+  if (!look) return withoutStep(own)
   const again = own.look?.id === look.id ? own.look : null
   const whole = quickFixStateFromApi(look.adjustments) ?? createDefaultQuickFixState()
   // Older looks can have layers for the whole photo or with a gradient.
@@ -117,8 +128,8 @@ export function applyLook(own: QuickFixState, look: Look | null, isRaw: boolean)
   const strength = again?.strength ?? 1
   const plainStep = { id, name, strength, adjustments: stepValues(look.adjustments) }
   const step = withOwnGrain(plainStep, own.look)
-  if (again && lookEqual(step, again)) return own
-  const rest = withoutValuesOf(whole, own, isRaw)
+  if (again && lookEqual(step, { ...again, profiles: undefined })) return own
+  const rest = withoutValuesOf(look, own, isRaw)
   if (rest) {
     // Grain of the photo itself keeps its pattern.
     const kept = isQuickFixGroupDefault(own, 'grain') ? step : plainStep
@@ -128,11 +139,13 @@ export function applyLook(own: QuickFixState, look: Look | null, isRaw: boolean)
       layers: [...added, ...rest.layers].slice(-MAX_LAYERS),
     }
   }
+  const before = profileBelow(own)
+  const profile = isRaw && setsProfile(look) ? whole.profile : before
   return {
     ...own,
-    profile: isRaw && setsProfile(look) ? whole.profile : own.profile,
-    look: step,
-    layers: [...added, ...layers].slice(-MAX_LAYERS),
+    profile,
+    look: withProfileOfLook(step, profile, before),
+    layers: [...added, ...withoutLayersOfLook(own.layers)].slice(-MAX_LAYERS),
   }
 }
 
@@ -153,45 +166,64 @@ export const LOOK_PARTS: { key: string; label: string; groups: QuickFixGroupKey[
   { key: 'vignette', label: t('Vignette'), groups: ['vignette'] },
 ]
 
-/**
- * The edits of a photo that a look can keep. If the photo has a look itself, its values fill the
- * tools that the user did not touch, as strong as they are now.
- */
-export function editsForLook(state: QuickFixState): QuickFixState {
-  const plain = createDefaultQuickFixState()
-  const strength = state.look?.strength ?? 1
-  const used = state.look && quickFixStateFromApi(state.look.adjustments)
-  const below = used ? atStrength(used, strength) : plain
-  const next: Record<string, unknown> = { ...plain }
-  for (const group of LOOK_PARTS.flatMap(({ groups }) => groups))
-    next[group] = (isQuickFixGroupDefault(state, group) ? below : state)[group]
-  const edits = next as QuickFixState
-  const { lut } = edits
-  return {
-    ...edits,
-    detail: { ...edits.detail, ...NOISE },
-    // `atStrength` leaves the table as it is.
-    lut: lut && lut === below.lut ? { ...lut, intensity: lut.intensity * strength } : lut,
-  }
+const GROUPS = LOOK_PARTS.flatMap(({ groups }) => groups)
+
+/** The look of the photo as sliders, or a photo without edits. */
+const valuesOfLook = ({ look }: QuickFixState) =>
+  (look && look.strength > 0 && quickFixStateFromApi(look.adjustments)) ||
+  createDefaultQuickFixState()
+
+/** Only the groups of these parts, as they are saved. */
+function chosenValues(state: QuickFixState, parts: ReadonlySet<string>): SavedValues {
+  const edits: Record<string, unknown> = createDefaultQuickFixState()
+  for (const { key, groups } of LOOK_PARTS)
+    if (parts.has(key)) for (const group of groups) edits[group] = state[group]
+  const chosen = edits as QuickFixState
+  return quickFixStateToPayload({ ...chosen, detail: { ...chosen.detail, ...NOISE } }) ?? {}
 }
 
-/** The parts that the edits of this photo have. */
+/** The parts that the edits of this photo have, with those of its look. */
 export const partsOf = (state: QuickFixState | null | undefined) => {
   if (!state || !(state.look || hasPortableLook(state))) return []
-  const edits = editsForLook(state)
+  const own = { ...state, detail: { ...state.detail, ...NOISE } }
+  const inLook = valuesOfLook(state)
   return LOOK_PARTS.filter(({ groups }) =>
-    groups.some((group) => !isQuickFixGroupDefault(edits, group))
+    groups.some(
+      (group) => !isQuickFixGroupDefault(own, group) || !isQuickFixGroupDefault(inLook, group)
+    )
   )
 }
 
-/** The chosen parts, as a look is saved. */
-export function valuesOfParts(state: QuickFixState, parts: ReadonlySet<string>): SavedValues {
-  const edits: Record<string, unknown> = { ...createDefaultQuickFixState() }
-  const from = editsForLook(state)
-  for (const { key, groups } of LOOK_PARTS)
-    if (parts.has(key)) for (const group of groups) edits[group] = from[group]
-  return quickFixStateToPayload(edits as QuickFixState) ?? {}
+/** What the server saves: the own edits, and the look of the photo over them. */
+export type LookValues = { adjustments: SavedValues; over?: Omit<QuickFixLookState, 'profiles'> }
+
+/** The chosen parts, as a look is saved. The server makes a single look of both. */
+export function valuesOfParts(state: QuickFixState, parts: ReadonlySet<string>): LookValues {
+  const own = chosenValues(state, parts)
+  const inLook = chosenValues(valuesOfLook(state), parts)
+  if (!state.look || !Object.keys(inLook).length) return { adjustments: own }
+  const { id, name, strength } = state.look
+  return { adjustments: own, over: { id, name, strength, adjustments: inLook } }
 }
+
+/**
+ * Whether the saved look can differ from the photo in fine details: the sharpness and clarity of a
+ * look are calculated after its colors, and in a single step before them.
+ */
+export function mixesDetails(state: QuickFixState, parts: ReadonlySet<string>): boolean {
+  const { adjustments, over } = valuesOfParts(state, parts)
+  const { detail } = valuesOfLook(state)
+  return Boolean(
+    over &&
+    parts.has('detail') &&
+    (detail.clarity || detail.texture || detail.dehaze || detail.sharpenAmount) &&
+    (over.strength < 1 || Object.keys(adjustments).length)
+  )
+}
+
+/** Whether these edits turn the photo black and white, itself or with its look. */
+export const isBlackAndWhite = (state: QuickFixState) =>
+  state.blackWhite.enabled || valuesOfLook(state).blackWhite.enabled
 
 /** What the small picture of a look shows: the photo after a tap, with the look at full strength. */
 export function previewOf(own: QuickFixState, look: Look | null): QuickFixState {

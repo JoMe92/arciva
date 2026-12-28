@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { BUILT_IN_LOOKS } from '../builtInLooks'
+import { BUILT_IN_LOOKS, isBuiltInName } from '../builtInLooks'
+import develop from '../../../locales/de/develop'
 import {
   applyLook,
   categoryOf,
-  editsForLook,
+  isBlackAndWhite,
+  mixesDetails,
   LOOK_CATEGORIES,
   partsOf,
   previewOf,
@@ -15,6 +17,7 @@ import {
   copyChangedGroups,
   copyGroups,
   createDefaultQuickFixState,
+  describeChange,
   groupsToCopy,
   hasLook,
   quickFixStateFromApi,
@@ -155,7 +158,8 @@ describe('a look whose values the photo has already', () => {
       state.crop.rotation = 3
     })
   const all = new Set(['light', 'color', 'detail', 'grain', 'tones', 'lut'])
-  const savedFrom = (state: QuickFixState, parts = all) => look(valuesOfParts(state, parts), 'new')
+  const savedFrom = (state: QuickFixState, parts = all) =>
+    look(valuesOfParts(state, parts).adjustments, 'new')
 
   it('takes them over from the sliders, instead of adding them again', () => {
     const own = edited()
@@ -192,21 +196,29 @@ describe('a look whose values the photo has already', () => {
     expect(applyLook(edited(), profiled, false).exposure).toEqual(photo().exposure)
   })
 
-  it('counts the look that the photo has as well', () => {
+  it('only counts the part of a look over another one that came from the sliders', () => {
     const own = applyLook(
       photo((state) => (state.exposure.exposure = 0.4)),
       warm,
       false
     )
     own.look!.strength = 0.5
-    const saved = savedFrom(own)
+    const { adjustments, over } = valuesOfParts(own, all)
+    expect(adjustments).toEqual(quickFixStateToPayload(photo((s) => (s.exposure.exposure = 0.4))))
+    expect(over).toMatchObject({ id: 'l1', strength: 0.5, adjustments: { color: {} } })
+    // The server answers with both in one.
+    const lut = { externalId: TABLE, name: 'Evening', intensity: 1 }
+    const saved = { ...look({ ...adjustments, lut }, 'new'), own: adjustments }
     const next = applyLook(own, saved, false)
     expect(next.exposure).toEqual(photo().exposure)
     expect(next.look).toMatchObject({ id: 'new', strength: 1, ...stepOf(saved) })
-    // The same after "Update with this photo".
+    // The same after "Update with this photo", and if the photo has no look any more.
     const updated = applyLook(own, { ...saved, id: warm.id }, false)
     expect(updated.exposure).toEqual(photo().exposure)
     expect(updated.look?.strength).toBe(1)
+    expect(applyLook({ ...own, look: null }, saved, false).exposure).toEqual(photo().exposure)
+    // Nothing came from the sliders, so they stay.
+    expect(applyLook(own, { ...saved, own: {} }, false).exposure).toEqual(own.exposure)
   })
 
   it('takes over the layers of an older look too', () => {
@@ -235,15 +247,16 @@ describe('what a saved look has', () => {
       edit.crop.rotation = 5
     })
     expect(partsOf(state).map(({ key }) => key)).toEqual(['light', 'vignette'])
-    expect(Object.keys(valuesOfParts(state, new Set(['light'])))).toEqual(['exposure'])
+    expect(Object.keys(valuesOfParts(state, new Set(['light'])).adjustments)).toEqual(['exposure'])
     expect(partsOf(photo((edit) => (edit.crop.rotation = 5)))).toEqual([])
     expect(partsOf(photo((edit) => (edit.detail.denoiseColor = 1)))).toEqual([])
   })
 
-  it('has the values of the look of the photo below its own', () => {
+  it('is what was changed and the look over it, each with the chosen parts', () => {
     const used = look({
       color: { temperature: 0.4 },
       clarity: { amount: 0.4 },
+      blackWhite: { enabled: true },
       lut: { externalId: TABLE, name: 'Film', intensity: 0.8 },
     })
     const state = applyLook(
@@ -252,11 +265,70 @@ describe('what a saved look has', () => {
       false
     )
     state.look!.strength = 0.5
-    const edits = editsForLook(state)
-    expect(edits.color.temperature).toBe(-0.2)
-    expect(edits.detail.clarity).toBeCloseTo(0.2)
-    expect(edits.lut?.intensity).toBeCloseTo(0.4)
-    expect(edits.look).toBeNull()
+    expect(isBlackAndWhite(state)).toBe(true)
+    expect(partsOf(state).map(({ key }) => key)).toEqual(['color', 'blackWhite', 'lut', 'detail'])
+    const { adjustments, over } = valuesOfParts(state, new Set(['color', 'lut']))
+    expect(Object.keys(adjustments)).toEqual(['color'])
+    expect(over?.strength).toBe(0.5)
+    expect(Object.keys(over!.adjustments).sort()).toEqual(['color', 'lut'])
+    // Only clarity and sharpness cannot be put together exactly.
+    expect(mixesDetails(state, new Set(['color', 'lut']))).toBe(false)
+    expect(mixesDetails(state, new Set(['color', 'detail']))).toBe(true)
+    const alone = applyLook(photo(), used, false)
+    expect(mixesDetails(alone, new Set(['color', 'detail']))).toBe(false)
+    // A look without strength does not count.
+    state.look!.strength = 0
+    expect(partsOf(state).map(({ key }) => key)).toEqual(['color'])
+    expect(valuesOfParts(state, new Set(['color'])).over).toBeUndefined()
+  })
+})
+
+describe('the camera profile of a look', () => {
+  const profiled = (profile: string, id = profile) =>
+    look({ profile, clarity: { amount: 0.1 } }, id)
+  const own = () => photo((state) => (state.profile = { id: 'acros' }))
+
+  it('leaves with the look, and the one before it comes back', () => {
+    const first = applyLook(own(), profiled('velvia'), true)
+    expect(first.profile).toEqual({ id: 'velvia' })
+    const saved = quickFixStateFromApi(quickFixStateToPayload(first))!
+    expect(applyLook(saved, null, true)).toEqual(own())
+    expect(resetQuickFixGroup(saved, 'look')).toEqual(own())
+    // Also after a second look with a profile, and with one that has none.
+    const second = applyLook(saved, profiled('provia'), true)
+    expect(second.profile).toEqual({ id: 'provia' })
+    expect(applyLook(second, null, true)).toEqual(own())
+    expect(applyLook(second, warm, true).profile).toEqual({ id: 'acros' })
+    expect(applyLook(first, profiled('velvia'), true)).toBe(first)
+  })
+
+  it('stays if the user chose another one since', () => {
+    const chosen = { ...applyLook(own(), profiled('velvia'), true), profile: { id: 'classic' } }
+    expect(applyLook(chosen, null, true).profile).toEqual({ id: 'classic' })
+    expect(applyLook(chosen, warm, true).profile).toEqual({ id: 'classic' })
+  })
+
+  it('brings back that of the other photo after copying', () => {
+    const copied = withFraming(applyLook(own(), profiled('velvia'), true), photo())
+    expect(copied.profile).toEqual({ id: 'velvia' })
+    expect(applyLook(copied, null, true).profile).toEqual({ id: null })
+  })
+})
+
+describe('the name of a step', () => {
+  it('is that of the only tool that changed', () => {
+    const before = applyLook(photo(), warm, false)
+    const weaker = { ...before, look: { ...before.look!, strength: 0.3 } }
+    expect(describeChange(before, weaker)).toBe('Strength of “Evening”')
+    expect(
+      describeChange(
+        photo(),
+        photo((state) => (state.exposure.exposure = 1))
+      )
+    ).toBe('Exposure')
+    expect(describeChange(photo(), before)).toBe('Look')
+    before.exposure.exposure = 1
+    expect(describeChange(photo(), before)).toBe('Quick Fix Adjustment')
   })
 })
 
@@ -269,6 +341,15 @@ describe('built-in looks', () => {
     expect(BUILT_IN_LOOKS.map(({ id }) => id)).toEqual(
       expect.arrayContaining(['vivid', 'warm', 'faded', 'mono'])
     )
+  })
+
+  it('keep their names for themselves, in each language', () => {
+    for (const { name } of BUILT_IN_LOOKS) {
+      expect(isBuiltInName(` ${name.toUpperCase()} `), name).toBe(true)
+      const german = develop[`${name} ¦ look`] ?? develop[name]
+      expect(isBuiltInName(german), german).toBe(true)
+    }
+    expect(isBuiltInName('Evening')).toBe(false)
   })
 
   it('are really black and white in their group', () => {

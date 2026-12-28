@@ -229,8 +229,14 @@ const texts: Texts = {
     'Es gibt schon einen Look mit diesem Namen. Er wird ersetzt.',
   Group: 'Gruppe',
   'What belongs to it': 'Was dazugehört',
-  'The edits of this photo, and the values of its look “{name}” for all tools that you did not change.':
-    'Die Bearbeitung dieses Fotos, und bei allen unveränderten Werkzeugen die Werte seines Looks „{name}“.',
+  'The edits of this photo together with its look “{name}”, as you see them now. Its crop, layers and retouching stay with it.':
+    'Die Bearbeitung dieses Fotos zusammen mit seinem Look „{name}“, so wie du es gerade siehst. Zuschnitt, Ebenen und Retusche bleiben beim Foto.',
+  'Fine details can look slightly different, because “{name}” also changes sharpness or clarity.':
+    'Feine Details können etwas anders aussehen, weil „{name}“ auch Schärfe oder Klarheit ändert.',
+  'Arciva has a look with this name itself. Choose another one.':
+    'Arciva hat selbst einen Look mit diesem Namen. Wähle einen anderen.',
+  'New group…': 'Neue Gruppe…',
+  'Name of the group': 'Name der Gruppe',
   'The edits of this photo. Its crop, layers and retouching stay with it.':
     'Die Bearbeitung dieses Fotos. Zuschnitt, Ebenen und Retusche bleiben beim Foto.',
   'Photos that have this look already stay as they are.':
@@ -242,6 +248,8 @@ const texts: Texts = {
   'Own ¦ looks': 'Eigene',
   'None ¦ look': 'Ohne',
   'Groups of looks': 'Gruppen von Looks',
+  'Only in this photo': 'Nur in diesem Foto',
+  'Strength: {name}': 'Stärke: {name}',
   '+ Save…': '+ Speichern…',
   'Edit the photo first, then save its edits as a look.':
     'Bearbeite zuerst das Foto und speichere dann die Bearbeitung als Look.',

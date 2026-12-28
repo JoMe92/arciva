@@ -746,7 +746,7 @@ def test_a_look_over_a_photo():
         },
     }
     before = {
-        "ownProfile": {"name": "Old"},
+        "ownProfile": {"name": "Old", "look": {"curve": [i / 14 for i in range(15)]}},
         "exposure": {"exposure": 0.5},
         "layers": [layer("Sky"), layer("Before", preset="look")],
     }
@@ -762,6 +762,26 @@ def test_a_look_over_a_photo():
     schemas.QuickFixAdjustments.model_validate({**after, "ownProfile": None})
     again = agent_orders._edited(action, after, None)
     assert again["look"] == after["look"] and len(again["layers"]) == 2
+
+
+def test_the_profile_of_a_look_leaves_with_it():
+    def put(photo: dict, adjustments: dict) -> dict:
+        look = {"id": "1", "name": "Mine", "adjustments": adjustments}
+        return agent_orders._edited({"kind": "look", "look": look}, photo, None)
+
+    color = {"color": {"temperature": 0.2}}
+    before = {"ownProfile": {"name": "Old"}}
+    first = put(before, {**color, "profile": "velvia"})
+    assert first["profile"] == "velvia" and "ownProfile" not in first
+    # Another look with a profile still knows the one of the photo.
+    second = put(first, {**color, "profile": "provia"})
+    assert second["profile"] == "provia"
+    plain = put(second, color)
+    assert plain["ownProfile"] == before["ownProfile"] and "profile" not in plain
+    assert "profiles" not in plain["look"]
+    # Somebody chose this one after the look.
+    chosen = put({**second, "profile": "acros"}, color)
+    assert chosen["profile"] == "acros"
 
 
 def test_a_look_does_not_count_twice():

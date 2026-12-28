@@ -152,6 +152,45 @@ describe('useThumbRender', () => {
     expect(result.current).toMatchObject({ drawn: '/turn?2:0.1' })
   })
 
+  it('shows no picture of other edits or photos if it has to be exact', async () => {
+    const { result, rerender } = renderHook(
+      ({ exposure, url }) => useThumbRender('tile', url, edits(exposure), true, { exact: true }),
+      { initialProps: { exposure: 0.1, url: '/tile' } }
+    )
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    expect(result.current).toMatchObject({ drawn: '/tile:0.1' })
+    for (const next of [
+      { exposure: 0.2, url: '/tile' },
+      { exposure: 0.2, url: '/other' },
+    ]) {
+      rerender(next)
+      expect(result.current).toBeNull()
+      const count = renders.length
+      await waitFor(() => expect(renders.length).toBeGreaterThan(count - 1))
+      await waitFor(() => expect(renders.at(-1)?.exposure).toBe(0.2))
+      await renders.at(-1)!.finish()
+    }
+    await waitFor(() => expect(result.current).toMatchObject({ drawn: '/other:0.2' }))
+  })
+
+  it('renders the tiles on the screen before the others', async () => {
+    const tile = (id: string, first: boolean) =>
+      renderHook((inSight: boolean) => useThumbRender(id, '/same', edits(0.1), true, { inSight }), {
+        initialProps: first,
+      })
+    tile('a', false)
+    const b = tile('b', false)
+    tile('c', true)
+    // Scrolled there while the pictures are waiting.
+    b.rerender(true)
+    for (const [index, id] of ['b', 'c', 'a'].entries()) {
+      await waitFor(() => expect(renders).toHaveLength(index + 1))
+      expect(renders[index].assetId).toBe(id)
+      await renders[index].finish()
+    }
+  })
+
   it('keeps the files of many small photos, but only some of large ones', async () => {
     const render = async (id: string, exposure: number) => {
       const before = renders.length

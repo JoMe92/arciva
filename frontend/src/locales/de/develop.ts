@@ -186,7 +186,9 @@ const texts: Texts = {
   'Adjustments of “{name}” applied.': 'Bearbeitung aus „{name}“ übernommen.',
   'The adjustments of “{name}” could not be loaded.':
     'Die Bearbeitung aus „{name}“ konnte nicht geladen werden.',
-  'Apply look': 'Look anwenden',
+  'Look “{name}”': 'Look „{name}“',
+  'Strength of “{name}”': 'Stärke von „{name}“',
+  'Strength of the table': 'Stärke der Tabelle',
   'Remove look': 'Look entfernen',
   '“{name}” also set the camera profile in “Develop”.':
     '„{name}“ hat auch das Kameraprofil in „Entwickeln“ gesetzt.',

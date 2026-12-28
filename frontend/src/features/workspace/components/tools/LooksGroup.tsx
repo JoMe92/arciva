@@ -4,7 +4,7 @@ import { LooksTool } from '../LooksTool'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 export function LooksGroup() {
-  const { stored, saved, whole, photo, disabled, sliderEvents, slideWhole, onApplyLook } =
+  const { stored, saved, whole, photo, disabled, sliderEvents, slideWhole, onApplyLook, onNotify } =
     useEditPanel()
   if (!onApplyLook) return null
 
@@ -16,6 +16,7 @@ export function LooksGroup() {
         disabled={disabled}
         photo={photo}
         onApply={onApplyLook}
+        onNotify={onNotify}
         onSlide={slideWhole}
         sliderEvents={sliderEvents}
       />

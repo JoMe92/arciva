@@ -135,7 +135,7 @@ export function TableTool({
       )}
       {lut ? (
         <SliderControl
-          label={t('Strength')}
+          label={t('Strength of the table')}
           value={lut.intensity}
           min={0}
           max={1}

@@ -4,7 +4,7 @@ import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from '.
 import { detailEqual, grainEqual, vignetteEqual } from './detail'
 import { curvesEqual, exposureEqual } from './light'
 import type { QuickFixGroupKey, QuickFixState } from './types'
-import { lookEqual, withoutLayersOfLook } from './looks'
+import { lookEqual, withoutStep } from './looks'
 import { deepEqual } from './values'
 
 /** Whether edits are the same, and whether there are any. */
@@ -115,6 +115,6 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
 }
 
 export function resetQuickFixGroup(state: QuickFixState, group: QuickFixGroupKey): QuickFixState {
-  const next = { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
-  return group === 'look' ? { ...next, layers: withoutLayersOfLook(next.layers) } : next
+  if (group === 'look') return withoutStep(cloneQuickFixState(state))
+  return { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
 }

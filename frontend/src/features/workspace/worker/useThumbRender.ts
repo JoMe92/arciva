@@ -10,6 +10,8 @@ type Job = {
   adjustments: QuickFixAdjustments
   /** The longest side of a smaller picture, which is ready sooner. */
   edge?: number
+  /** It is on the screen, so it comes before the others. */
+  inSight: boolean
   signal: AbortSignal
   done: (thumb: Thumb) => void
 }
@@ -92,7 +94,8 @@ async function work() {
   if (running) return
   running = true
   for (;;) {
-    const next = [...waiting].find(([, job]) => sources.get(sourceOf(job)))
+    const ready = [...waiting].filter(([, job]) => sources.get(sourceOf(job)))
+    const next = ready.find(([, job]) => job.inSight) ?? ready[0]
     if (!next) break
     const [tile, job] = next
     waiting.delete(tile)
@@ -119,14 +122,19 @@ async function work() {
 /**
  * The thumbnail at `url` with its edits, or null as long as there is none. While newer
  * edits are rendered, the previous picture stays. Unless it `mayRender`, it only gives
- * what is there already. With `edge`, it is a smaller picture.
+ * what is there already. With `edge`, it is a smaller picture. `exact` shows no picture of
+ * other edits or of another photo in the meantime.
  */
 export function useThumbRender(
   assetId: string,
   url: string | null,
   adjustments: QuickFixAdjustments | null,
   mayRender = true,
-  edge?: number
+  {
+    edge,
+    inSight = true,
+    exact = false,
+  }: { edge?: number; inSight?: boolean; exact?: boolean } = {}
 ): ImageData | null {
   const [thumb, setThumb] = useState(() => {
     const known = finished.get(assetId)
@@ -134,6 +142,12 @@ export function useThumbRender(
   })
   const tileRef = useRef({})
   const signalRef = useRef<AbortSignal | null>(null)
+  const inSightRef = useRef(inSight)
+  useEffect(() => {
+    inSightRef.current = inSight
+    const job = waiting.get(tileRef.current)
+    if (job) job.inSight = inSight
+  }, [inSight])
 
   useEffect(() => {
     const tile = tileRef.current
@@ -165,6 +179,7 @@ export function useThumbRender(
       key,
       adjustments: JSON.parse(key) as QuickFixAdjustments,
       edge,
+      inSight: inSightRef.current,
       signal,
       done: setThumb,
     }
@@ -174,5 +189,6 @@ export function useThumbRender(
     else void loadSource(source)
   }, [assetId, edge, key, mayRender, url])
 
-  return key && thumb ? thumb.image : null
+  if (!key || !thumb || (exact && (thumb.key !== key || thumb.url !== url))) return null
+  return thumb.image
 }

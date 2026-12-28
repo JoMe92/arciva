@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import LoadFailed from '../../../components/LoadFailed'
 import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
+import PanelBar from '../../../components/PanelBar'
 import { deleteLook, fetchLooks, type Look as SavedLook } from '../../../shared/api/looks'
 import { formatPercent } from '../../../shared/format'
+import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
 import { t } from '../../../shared/i18n'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import { askInAgent } from '../../agent/agentStore'
@@ -27,6 +29,7 @@ export function LooksTool({
   disabled,
   photo,
   onApply,
+  onNotify,
   onSlide,
   sliderEvents,
 }: {
@@ -39,6 +42,8 @@ export function LooksTool({
   photo?: { id: string; type?: string; thumbSrc?: string | null } | null
   /** Null takes the look away. */
   onApply: (look: Look | null) => void
+  /** Says something without moving the looks. */
+  onNotify?: (message: string) => void
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
   sliderEvents?: SliderEvents
 }) {
@@ -46,12 +51,24 @@ export function LooksTool({
   const [group, setGroup] = useState(lastGroup)
   const [task, setTask] = useState<LookTask | null>(null)
   const [deleting, setDeleting] = useState<SavedLook | null>(null)
-  const [said, setSaid] = useState<string | null>(null)
-  const { data, isError, refetch } = useQuery({ queryKey: LOOKS_KEY, queryFn: fetchLooks })
+  /** The tile beside one that was deleted, which gets the focus. */
+  const [focused, setFocused] = useState<string | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const groupsRef = useScrollEdges<HTMLDivElement>()
+  const { data, isError, isPending, failureCount, refetch } = useQuery({
+    queryKey: LOOKS_KEY,
+    queryFn: fetchLooks,
+  })
+  // The own looks come first, so the others would move when they arrive.
+  const isWaiting = isPending && !failureCount
   const own = useMemo(() => data ?? [], [data])
   const remove = useMutation({
     mutationFn: deleteLook,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: LOOKS_KEY }),
+    onSuccess: (_, id) => {
+      const at = shown.findIndex((look) => look.id === id)
+      setFocused((shown[at + 1] ?? shown[at - 1])?.id ?? '')
+      return queryClient.invalidateQueries({ queryKey: LOOKS_KEY })
+    },
     onSettled: () => setDeleting(null),
   })
   const assistant = useAi().data?.enabled
@@ -79,11 +96,21 @@ export function LooksTool({
   ]
   const chosen = groups.some(({ value }) => value === group) ? group : 'all'
   const isOwn = (look: Look) => own.includes(look as SavedLook)
+  /** The photo keeps its values, but no other photo can get it. */
+  const isGone = (look: Look) => Boolean(data) && !isOwn(look) && !BUILT_IN_LOOKS.includes(look)
   const shown = looks.filter((look) => {
     if (chosen === 'all') return true
     if (chosen === 'own') return isOwn(look)
     return categoryOf(look) === chosen.replace(/^own:/, '')
   })
+
+  useEffect(() => {
+    if (focused === null || deleting) return
+    const tiles = rootRef.current?.querySelectorAll<HTMLElement>('[data-look]') ?? []
+    ;[...tiles].find(({ dataset }) => dataset.look === focused)?.focus()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the focus was given away
+    setFocused(null)
+  }, [deleting, focused])
 
   // They show the photo with its own edits below the look, and do not follow its strength.
   const below = (saved === undefined ? state : saved) ?? createDefaultQuickFixState()
@@ -103,14 +130,12 @@ export function LooksTool({
       <div key={id} className="relative min-w-0">
         <button
           type="button"
+          data-look={id}
           disabled={disabled}
           aria-pressed={active}
           title={name}
-          onClick={() => {
-            setSaid(null)
-            onApply(look)
-          }}
-          className={`flex w-full min-w-0 flex-col overflow-hidden rounded-tile border text-left text-footnote font-semibold disabled:opacity-60 ${
+          onClick={() => onApply(look)}
+          className={`flex h-full w-full min-w-0 flex-col overflow-hidden rounded-tile border text-left text-footnote font-semibold disabled:opacity-60 ${
             active
               ? 'border-primary bg-surface-muted ring-1 ring-primary'
               : 'border-border bg-surface'
@@ -124,8 +149,13 @@ export function LooksTool({
               state={tiles.get(id) ?? createDefaultQuickFixState()}
             />
           ) : null}
-          <span className="flex min-h-8 w-full items-center px-2 pointer-coarse:min-h-control">
-            <span className="truncate">{name}</span>
+          <span className="flex min-h-8 w-full flex-1 flex-col justify-center px-2 py-px leading-tight pointer-coarse:min-h-control">
+            <span className="line-clamp-2 break-words hyphens-auto">{name}</span>{' '}
+            {look && isGone(look) ? (
+              <span className="font-normal text-caption text-text-muted">
+                {t('Only in this photo')}
+              </span>
+            ) : null}
           </span>
         </button>
         {look && isOwn(look) ? (
@@ -171,31 +201,36 @@ export function LooksTool({
 
   const canSave = partsOf(state).length > 0
   return (
-    <div className="space-y-3 text-text">
-      <div role="group" aria-label={t('Groups of looks')} className="flex flex-wrap gap-1.5">
-        {groups.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={chosen === value}
-            onClick={() => {
-              lastGroup = value
-              setGroup(value)
-            }}
-            className="chip"
-          >
-            {label}
-          </button>
-        ))}
+    <div ref={rootRef} className="space-y-2 text-text">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <div
+          ref={groupsRef}
+          role="group"
+          aria-label={t('Groups of looks')}
+          className="scrolls-on -my-1 flex min-w-0 flex-1 basis-32 gap-1.5 overflow-x-auto py-1"
+        >
+          {groups.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={chosen === value}
+              onClick={(event) => {
+                lastGroup = value
+                setGroup(value)
+                event.currentTarget.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+              }}
+              className="chip flex-none"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           disabled={disabled || !canSave}
           title={canSave ? undefined : t('Edit the photo first, then save its edits as a look.')}
-          onClick={() => {
-            setSaid(null)
-            setTask({ kind: 'new' })
-          }}
-          className="btn btn--secondary btn--compact ml-auto"
+          onClick={() => setTask({ kind: 'new' })}
+          className="btn btn--secondary btn--compact flex-none"
         >
           {t('+ Save…')}
         </button>
@@ -214,11 +249,6 @@ export function LooksTool({
           })}
         </DeleteQuestion>
       ) : null}
-      {said ? (
-        <p role="status" className="message">
-          {said}
-        </p>
-      ) : null}
       {remove.isError ? (
         <p role="alert" className="message message--danger">
           {t('The look could not be deleted.')}
@@ -230,36 +260,21 @@ export function LooksTool({
 
       <div role="group" aria-label={t('Looks')} className="grid grid-cols-3 gap-2">
         {tile(null)}
-        {shown.map(tile)}
+        {isWaiting
+          ? Array.from({ length: 8 }, (_, index) => (
+              <span
+                key={index}
+                className="min-h-24 rounded-tile border border-border bg-surface-muted"
+                aria-hidden="true"
+              />
+            ))
+          : shown.map(tile)}
       </div>
       {chosen === 'own' && data && !own.length ? (
         <p className="text-footnote text-text-muted">
           {t('You have no looks of your own yet. Edit a photo, then save its edits as a look.')}
         </p>
       ) : null}
-
-      {/* Stays in sight below a long list, and in its place without a look. It covers the
-          padding of the panel on a phone, where pictures would show below it. */}
-      <div className="sticky -bottom-3 z-10 -mx-1 bg-surface px-1 pb-4 pt-2">
-        <SliderControl
-          label={t('Strength')}
-          value={used?.strength ?? 1}
-          min={0}
-          max={1}
-          initial={1}
-          steps={100}
-          format={(value) => formatPercent(value)}
-          disabled={disabled || !used}
-          onChange={(value) =>
-            onSlide((prev) =>
-              prev.look
-                ? { ...prev, look: { ...prev.look, strength: Math.round(100 * value) / 100 } }
-                : prev
-            )
-          }
-          {...sliderEvents}
-        />
-      </div>
 
       {assistant ? (
         <OverflowMenu
@@ -286,6 +301,27 @@ export function LooksTool({
         />
       ) : null}
 
+      <PanelBar shown={Boolean(used)}>
+        <SliderControl
+          label={used?.name ? t('Strength: {name}', { name: used.name }) : t('Strength')}
+          value={used?.strength ?? 1}
+          min={0}
+          max={1}
+          initial={1}
+          steps={100}
+          format={(value) => formatPercent(value)}
+          disabled={disabled || !used}
+          onChange={(value) =>
+            onSlide((prev) =>
+              prev.look
+                ? { ...prev, look: { ...prev.look, strength: Math.round(100 * value) / 100 } }
+                : prev
+            )
+          }
+          {...sliderEvents}
+        />
+      </PanelBar>
+
       {task ? (
         <LookDialog
           task={task}
@@ -294,7 +330,7 @@ export function LooksTool({
           categories={others}
           onClose={() => setTask(null)}
           onDone={({ name }) => {
-            setSaid(t('“{name}” is saved.', { name }))
+            onNotify?.(t('“{name}” is saved.', { name }))
             void queryClient.invalidateQueries({ queryKey: LOOKS_KEY })
           }}
         />

@@ -91,6 +91,7 @@ import {
   copyChangedGroups,
   resetQuickFixGroup,
   type QuickFixGroupKey,
+  describeChange,
 } from './quickFixState'
 import { applyLook, setsProfile, type Look } from './lookSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
@@ -2624,7 +2625,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
-      description = t('Quick Fix Adjustment'),
+      description?: string,
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
@@ -2649,7 +2650,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!changed) return
 
       const step = {
-        description,
+        description: description ?? describeChange(before, after),
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
       }
@@ -2871,7 +2872,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const isRaw = (id: string) => photoById.get(id)?.type === 'RAW'
       const { changed, step } = transferEdits(
         new Set(ids),
-        look ? t('Apply look') : t('Remove look'),
+        look ? t('Look “{name}”', { name: look.name }) : t('Remove look'),
         (own, id) => applyLook(own, look, isRaw(id))
       )
       if (changed && look && setsProfile(look) && ids.some(isRaw))
@@ -3386,6 +3387,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedCount,
       canReset: editedHaveEdits,
       onApplyLook: handleApplyLook,
+      onNotify: notifyMessage,
       onUseChart: readChart,
       versions,
       previewBusy: false,
@@ -3410,6 +3412,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       filmAsked,
       filmOffered,
       handleApplyLook,
+      notifyMessage,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,

@@ -5,7 +5,7 @@ import { combineLayers } from '../layers/layerState'
 import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixGroupKey, QuickFixState } from './types'
-import { lookEqual, withOwnGrain } from './looks'
+import { lookEqual, lookForPhoto } from './looks'
 import { deepEqual } from './values'
 
 /** Edits that go to another photo, or to the other side of this one. */
@@ -69,7 +69,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
   return cloneQuickFixState({
     ...look,
     profile,
-    look: withOwnGrain(look.look, framing.look),
+    look: lookForPhoto(look.look, framing),
     film: framing.film,
     calibration: framing.calibration,
     crop: framing.crop,
@@ -110,6 +110,17 @@ export function groupsToCopy(state: QuickFixState | null | undefined) {
   return COPIED_GROUPS.filter(({ group }) => !isQuickFixGroupDefault({ ...state, layers }, group))
 }
 
+/** What a step changed, for the notice after it was taken back. */
+export function describeChange(before: QuickFixState, after: QuickFixState): string {
+  const changed = COPIED_GROUPS.filter(({ group }) =>
+    group === 'look' ? !lookEqual(before.look, after.look) : !deepEqual(before[group], after[group])
+  )
+  if (changed.length !== 1) return t('Quick Fix Adjustment')
+  const [{ group, title }] = changed
+  if (group !== 'look' || !after.look || before.look?.id !== after.look.id) return title
+  return t('Strength of “{name}”', { name: after.look.name || t('Look') })
+}
+
 /** Replaces the chosen groups of `target`. The caller fits the crop to the photo. */
 export function copyGroups(
   source: QuickFixState,
@@ -118,7 +129,7 @@ export function copyGroups(
 ): QuickFixState {
   const next: Record<string, unknown> = { ...target }
   for (const group of groups) next[group] = source[group]
-  if (groups.has('look')) next.look = withOwnGrain(source.look, target.look)
+  if (groups.has('look')) next.look = lookForPhoto(source.look, target)
   next.retouch = target.retouch
   if (groups.has('layers')) next.layers = combineLayers(source.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)

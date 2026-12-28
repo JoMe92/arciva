@@ -639,6 +639,21 @@ class LookStepAdjustments(LayerAdjustments):
     vignette: Optional[VignetteSettings] = None
 
 
+class CameraProfile(BaseModel):
+    """As in `Development`. Without both, it is the standard one."""
+
+    profile: Optional[str] = Field(default=None, max_length=80)
+    ownProfile: Optional[OwnProfile] = None
+
+
+class ProfilesOfLook(BaseModel):
+    """A look with a camera profile sets that of the photo, which it cannot mix in."""
+
+    set: CameraProfile = Field(default_factory=CameraProfile)
+    #: Comes back when the look leaves, unless the user chose another one since.
+    before: CameraProfile = Field(default_factory=CameraProfile)
+
+
 class LookStep(BaseModel):
     """A look over the user's own light and color, below the layers.
 
@@ -651,6 +666,7 @@ class LookStep(BaseModel):
     name: Optional[ProfileName] = None
     strength: Share = 1.0
     adjustments: LookStepAdjustments = Field(default_factory=LookStepAdjustments)
+    profiles: Optional[ProfilesOfLook] = None
 
 
 class QuickFixAdjustments(Development):
@@ -729,9 +745,11 @@ Category = Annotated[str, StringConstraints(strip_whitespace=True, max_length=40
 
 class _ValuesOfLook(BaseModel):
     adjustments: Optional[LookAdjustments] = None
-    #: The look that the photo has over these adjustments. It becomes part of the new one.
+    #: The look that the photo has over these adjustments. It becomes part of the new
+    #: one.
     over: Optional[LookStep] = None
-    #: As in `LookOut`, to bring back a look that was deleted. Without meaning with `over`.
+    #: As in `LookOut`, to bring back a look that was deleted. Without meaning with
+    #: `over`.
     own: Optional[LookAdjustments] = None
 
     @model_validator(mode="after")

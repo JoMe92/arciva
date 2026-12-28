@@ -1,5 +1,7 @@
 import { t } from '../../../shared/i18n'
-import { sanitizeNumber } from './values'
+import { profileFromPayload, type QuickFixProfileState } from './develop'
+import type { QuickFixState } from './types'
+import { deepEqual, sanitizeNumber } from './values'
 
 /** What a look brings along besides the values of the sliders: a table. */
 
@@ -29,6 +31,8 @@ export type QuickFixLookState = {
   /** From 0 to 1. */
   strength: number
   adjustments: SavedValues
+  /** The camera profile that it set in "Develop", and the one before it, as they are saved. */
+  profiles?: { set: SavedValues; before: SavedValues }
 }
 
 /** The values that a look can mix with the photo before it. */
@@ -64,6 +68,9 @@ export const lookFromPayload = (payload: any): QuickFixLookState | null =>
         name: typeof payload.name === 'string' ? payload.name : '',
         strength: sanitizeNumber(payload.strength, 1),
         adjustments: payload.adjustments ?? {},
+        ...(payload.profiles && {
+          profiles: { set: payload.profiles.set ?? {}, before: payload.profiles.before ?? {} },
+        }),
       }
     : null
 
@@ -88,6 +95,45 @@ export const withoutLayersOfLook = <T extends { preset?: string }>(layers: T[]):
   layers.some(({ preset }) => preset === LAYER_OF_LOOK)
     ? layers.filter(({ preset }) => preset !== LAYER_OF_LOOK)
     : layers
+
+const savedProfile = ({ id, own }: QuickFixProfileState): SavedValues =>
+  own ? { ownProfile: own } : id ? { profile: id } : {}
+
+/** The camera profile without the look: the one before it, unless the user chose another since. */
+export function profileBelow({ look, profile }: Pick<QuickFixState, 'look' | 'profile'>) {
+  const { profiles } = look ?? {}
+  if (!profiles || !deepEqual(profileFromPayload(profiles.set), profile)) return profile
+  return profileFromPayload(profiles.before)
+}
+
+/** The photo without its look and all that came with it. */
+export const withoutStep = (state: QuickFixState): QuickFixState => ({
+  ...state,
+  look: null,
+  profile: profileBelow(state),
+  layers: withoutLayersOfLook(state.layers),
+})
+
+/** Notes the profile that a look sets, so that it can leave with the look. */
+export function withProfileOfLook(
+  look: QuickFixLookState | null,
+  set: QuickFixProfileState,
+  before: QuickFixProfileState
+): QuickFixLookState | null {
+  if (!look || deepEqual(set, before)) return look
+  return { ...look, profiles: { set: savedProfile(set), before: savedProfile(before) } }
+}
+
+/** The look of another photo for this one, with its own grain and the profile it had before. */
+export function lookForPhoto(
+  look: QuickFixLookState | null,
+  photo: Pick<QuickFixState, 'look' | 'profile'>
+): QuickFixLookState | null {
+  const next = withOwnGrain(look, photo.look)
+  if (!next?.profiles) return next
+  const { set } = next.profiles
+  return { ...next, profiles: { set, before: savedProfile(profileBelow(photo)) } }
+}
 
 const grainOf = (look: QuickFixLookState | null) =>
   look?.adjustments.grain as { seed?: number } | undefined

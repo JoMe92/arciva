@@ -125,7 +125,7 @@ The assistant SHALL be able to list the templates for layers, those of Arciva an
 - **THEN** the photo has no new layer, and the answer does not claim a change
 
 ### Requirement: Film and grain
-The assistant SHALL be able to develop scans of film with values measured for each scan, as a known film or a print style, and to list these. The films SHALL be the same as in the interface. A scan that is developed already SHALL only change its film and keep its other values and its crop, unless the film is of another kind, which SHALL be measured again. The assistant SHALL NOT develop photos of a digital camera as film. It SHALL be able to choose the grain of each kind of film and all its values. Grain that a look brought SHALL become that of the photo when it is changed, and SHALL stay away when it is taken away. Photos SHALL NOT share the same pattern of grain.
+The assistant SHALL be able to develop scans of film with values measured for each scan, as a known film or a print style, and to list these. The films SHALL be the same as in the interface. A scan that is developed already SHALL only change its film and keep its other values and its crop, unless the film is of another kind, which SHALL be measured again. A photo that is probably no scan SHALL stay as it is until the user says that it shows film, and the answer SHALL say so: a RAW photo with a camera, any photo with a lens in its data, and one without the base of a negative. This MUST NOT hold up the scans among the same photos. It SHALL NOT apply to a photo that is developed already or has film data. It SHALL be able to choose the grain of each kind of film and all its values. Grain that a look brought SHALL become that of the photo when it is changed, and SHALL stay away when it is taken away. Photos SHALL NOT share the same pattern of grain.
 
 #### Scenario: Roll of negatives
 - **WHEN** a user asks to develop scans of negatives like Kodak Gold 200
@@ -134,6 +134,10 @@ The assistant SHALL be able to develop scans of film with values measured for ea
 #### Scenario: Another film
 - **WHEN** a user then asks for Kodak Portra 400
 - **THEN** only the film changes, and brightness and crop stay
+
+#### Scenario: Digital photo
+- **WHEN** a user asks to develop scans, and a photo of a digital camera is among them
+- **THEN** the scans are developed, that photo stays, and the assistant asks whether it shows film
 
 #### Scenario: Unknown film
 - **WHEN** a user asks for a film that Arciva does not have

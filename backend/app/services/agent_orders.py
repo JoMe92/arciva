@@ -37,6 +37,7 @@ from ..db import belongs_to
 from ..storage import PosixStorage
 from . import edit_images, film_profiles, look_match, quick_fixes, suggestions
 from .metadata_states import new_state
+from .pairing import is_raw
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +94,8 @@ class State(StrEnum):
     CHANGED = "changed"
     #: Had these values already.
     SAME = "same"
+    #: Should be developed as film, but is probably no scan. See `_no_scan`.
+    NO_SCAN = "no_scan"
     #: Cannot be changed, for example without a preview or a project.
     REFUSED = "refused"
     UNDONE = "undone"
@@ -366,6 +369,17 @@ def _fits(action: dict[str, Any], adjustments: Adjustments) -> bool:
     return bool(film and (not action["kinds"] or film["kind"] in action["kinds"]))
 
 
+def _no_scan(asset: models.Asset, found: dict[str, Any] | None = None) -> bool:
+    """Whether this is probably a photo of a digital camera, which film development
+    would turn into a negative. Slides look the same, so only the user knows."""
+    if asset.film:
+        return False
+    # Scanners write their name as well, but have no lens.
+    if asset.lens or (asset.camera and is_raw(asset)):
+        return True
+    return bool(found and found["kind"] == "slide")
+
+
 def _developed(
     action: dict[str, Any], adjustments: Adjustments, found: dict[str, Any] | None
 ) -> Adjustments | None:
@@ -478,7 +492,9 @@ async def _measure(
         return await suggestions.suggest(wanted, PosixStorage.from_env(), films)
     if action["kind"] == "film":
         scans = [assets[id_] for id_, own in known.items() if not _fits(action, own)]
-        return await _analysed(scans, action["kinds"])
+        sure = action["is_film"]
+        trusted = {scan.id for scan in scans if sure or known[scan.id].get("film")}
+        return await _analysed(scans, action["kinds"], trusted)
     look, found = _unpack_look(action["look"]), {}
     for photo, own in known.items():
         basis = _basis(own)
@@ -492,15 +508,31 @@ async def _measure(
 
 
 async def _analysed(
-    scans: list[models.Asset], kinds: list[film_profiles.Kind]
+    scans: list[models.Asset],
+    kinds: list[film_profiles.Kind],
+    trusted: Collection[UUID],
 ) -> dict[UUID, dict[str, Any]]:
+    """`trusted` are film for sure. The others get `no_scan` if they look otherwise."""
     storage = PosixStorage.from_env()
-    only = kinds[0] if len(kinds) == 1 else None
-    found = await suggestions.analyse_film(scans, storage, only)
+    no_scan = {
+        scan.id: {"no_scan": True}
+        for scan in scans
+        if scan.id not in trusted and _no_scan(scan)
+    }
+    scans = [scan for scan in scans if scan.id not in no_scan]
+    # Only without a kind does the analysis tell whether there is the base of a film.
+    found = await suggestions.analyse_film(scans, storage)
+    for scan in scans:
+        if scan.id not in trusted and _no_scan(scan, found.get(scan.id)):
+            no_scan[scan.id] = {"no_scan": True}
+    found |= no_scan
     others = [
         scan
         for scan in scans
-        if kinds and scan.id in found and found[scan.id]["kind"] not in kinds
+        if kinds
+        and scan.id in found
+        and scan.id not in no_scan
+        and found[scan.id]["kind"] not in kinds
     ]
     if others:
         found |= await suggestions.analyse_film(others, storage, kinds[0])
@@ -779,14 +811,15 @@ async def _work_on_batch(
         for row in batch:
             link, state = links.get((row.asset_id, row.project_id), (None, None))
             result = State.REFUSED
-            if link is not None:
+            measured = found.get(row.asset_id)
+            if link is not None and measured and measured.get("no_scan"):
+                result = State.NO_SCAN
+            elif link is not None:
                 if state is None:
                     state = new_state(link)
                     db.add(state)
                 try:
-                    wanted = _edited(
-                        order.action, _quick_fix(state), found.get(row.asset_id)
-                    )
+                    wanted = _edited(order.action, _quick_fix(state), measured)
                     if wanted is not None:
                         result = _save(storage, row, state, wanted)
                 except _Later:

@@ -290,8 +290,12 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 - **THEN** the photo gets the same film with this strength as its own grain
 
 #### Scenario: Amount of another film
-- **WHEN** a user chooses another film and has not changed the amount
+- **WHEN** a user chooses another film and has not changed the amount, also if the amount came from a look
 - **THEN** the photo gets the standard amount of this film, with which its grain can be seen at 100 %, and an amount that the user has changed stays
+
+#### Scenario: What a film is
+- **WHEN** a user chooses a film whose name needs an explanation, also on a phone
+- **THEN** the explanation is below the films, and nothing moves
 
 #### Scenario: No grain, and back
 - **WHEN** a user chooses "None"

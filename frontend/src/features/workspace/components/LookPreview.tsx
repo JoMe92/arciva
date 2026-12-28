@@ -40,7 +40,7 @@ export const LookPreview = memo(function LookPreview({
     canvas.getContext('2d')?.putImageData(image, 0, 0)
   }, [image])
   return (
-    <span className="relative block aspect-[4/3] w-full bg-surface-placeholder" aria-hidden="true">
+    <span className="relative block aspect-[4/3] w-full bg-surface-muted" aria-hidden="true">
       <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
       {image ? (
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-cover" />

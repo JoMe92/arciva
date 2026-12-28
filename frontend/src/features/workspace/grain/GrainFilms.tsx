@@ -55,7 +55,7 @@ function Sample({ image }: { image: ImageData | null }) {
   }, [image])
   return (
     <span
-      className="flex aspect-[3/2] w-full items-center justify-center overflow-hidden bg-surface-placeholder"
+      className="flex aspect-[3/2] w-full items-center justify-center overflow-hidden bg-surface-muted"
       aria-hidden="true"
     >
       {image ? <canvas ref={canvasRef} className="max-w-none shrink-0" /> : null}
@@ -90,6 +90,7 @@ export function GrainFilms() {
   // What the photo has now, also from a look (EDIT-17).
   const now = grainNow(whole)
   const kept = grainNow(saved)
+  const amountOfLook = ofLook ? grainNow({ ...saved, grain: GRAIN_DEFAULTS }).amount : 0
 
   const [chosen, setChosen] = useState<Group | null>(null)
   /** The simple grain is at 0 because of its slider, which has to stay for that. */
@@ -112,15 +113,21 @@ export function GrainFilms() {
     const from = kept.amount > 0 || kept.profile ? kept : (before ?? kept)
     // As long as nobody changed the amount, the next film has its own.
     const set = [from.amount, before?.amount].find(Boolean)
-    const changed = set !== undefined && Math.abs(set - startAmountOf(from)) > 1e-3
-    const amountOr = (standard: number) => (changed ? set : standard)
+    const differs = (standard: number) => set !== undefined && Math.abs(set - standard) > 1e-3
+    // That of the look was not chosen by the user either.
+    const changed = differs(startAmountOf(from)) && !(amountOfLook && !differs(amountOfLook))
+    const amountOr = (standard: number) => (changed && set ? set : standard)
     const seed = from.seed ?? kept.seed
     if (group === 'simple')
       return SIMPLE_SIZES.map(({ value, label }) => ({
         id: value as string,
         name: label,
         note: undefined,
-        grain: { amount: amountOr(START_AMOUNT), size: value, seed } as QuickFixGrainState,
+        grain: {
+          amount: !from.profile && from.size === value && set ? set : amountOr(START_AMOUNT),
+          size: value,
+          seed,
+        } as QuickFixGrainState,
       }))
     // Each film has colors of its own.
     const { color: _color, ...rest } = from
@@ -131,7 +138,7 @@ export function GrainFilms() {
         note,
         grain:
           id === from.profile
-            ? { ...from, amount: amountOr(amount), seed }
+            ? { ...from, amount: set ?? amount, seed }
             : {
                 ...rest,
                 amount: amountOr(amount),
@@ -141,7 +148,7 @@ export function GrainFilms() {
               },
       })
     )
-  }, [group, kept, photoId, grayPart])
+  }, [group, kept, photoId, grayPart, amountOfLook])
   const samples = useGrainSamples(
     part,
     Object.fromEntries(
@@ -199,6 +206,12 @@ export function GrainFilms() {
     ...now,
     ...(grayEdits && { color: 0 }),
   }
+  const note = choices.find(({ id }) => id === now.profile)?.note
+  const colorsStay = group === 'blackWhite' && !grayEdits && !grayPart
+  const notes = [
+    ...(colorsStay ? [t('Only the grain. The colors stay.')] : []),
+    ...new Set(choices.flatMap(({ note }) => note ?? [])),
+  ]
   const share = (
     key: 'roughness' | 'color' | 'shadows' | 'midtones' | 'highlights',
     label: string
@@ -256,10 +269,6 @@ export function GrainFilms() {
         </div>
       ) : null}
 
-      {group === 'blackWhite' && !grayEdits && !grayPart ? (
-        <p className="text-footnote text-text-muted">{t('Only the grain. The colors stay.')}</p>
-      ) : null}
-
       <div
         role="group"
         aria-label={t('Grain')}
@@ -278,6 +287,13 @@ export function GrainFilms() {
         )}
       </div>
 
+      {/* A phone cannot hover over a tile. The room is kept, so that choosing moves nothing. */}
+      {notes.length ? (
+        <p className="text-footnote text-text-muted">
+          <OneOf shown={note ? notes.indexOf(note) : colorsStay ? 0 : -1}>{notes}</OneOf>
+        </p>
+      ) : null}
+
       <div className="grid">
         {hasGrain ? null : (
           <p className="col-start-1 row-start-1 text-footnote text-text-muted">
@@ -294,9 +310,7 @@ export function GrainFilms() {
             value={now.amount}
             min={0}
             max={1}
-            initial={
-              ofLook ? grainNow({ ...saved, grain: GRAIN_DEFAULTS }).amount : startAmountOf(now)
-            }
+            initial={amountOfLook || startAmountOf(now)}
             onChange={(amount) => {
               if (isSimple) setAtZero(true)
               set({ amount })
@@ -322,6 +336,7 @@ export function GrainFilms() {
                     <SegmentedChoice
                       label={t('Film format')}
                       labelled
+                      wraps
                       name="grain-format"
                       options={[
                         { value: 'small', label: t('35 mm') },
@@ -346,20 +361,20 @@ export function GrainFilms() {
           ) : null}
         </div>
       </div>
-      <JudgeHint simple={group === 'simple'} />
+      <JudgeHint simple={group === 'simple'} hasGrain={hasGrain} />
     </div>
   )
 }
 
 /** Fine grain cannot be seen in a photo that is smaller than it really is. */
-function JudgeHint({ simple }: { simple: boolean }) {
+function JudgeHint({ simple, hasGrain }: { simple: boolean; hasGrain: boolean }) {
   const zoom = usePhotoZoom()
   const percent = formatPercent(1)
   const show = t('Show at {percent}', { percent })
   return (
-    <div className="flex min-h-control items-center gap-2">
-      <div role="status" className="min-w-0 flex-1 text-footnote text-text-muted">
-        <OneOf shown={!zoom?.showsPixels ? 0 : zoom.loading ? 1 : 2}>
+    <div className="flex min-h-control flex-wrap items-center gap-2">
+      <div role="status" className="min-w-[7rem] flex-1 text-footnote text-text-muted">
+        <OneOf shown={!zoom?.showsPixels ? 0 : zoom.loading ? 1 : hasGrain ? 2 : 3}>
           {[
             simple
               ? t('This grain looks coarser in a smaller picture. Judge it at {percent}.', {
@@ -368,6 +383,7 @@ function JudgeHint({ simple }: { simple: boolean }) {
               : t('Judge grain at {percent}. A smaller picture shows less of it.', { percent }),
             t('Loading all pixels of the photo…'),
             t('An export in full size has this grain.'),
+            t('This photo has no grain.'),
           ]}
         </OneOf>
       </div>

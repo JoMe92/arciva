@@ -13,6 +13,8 @@ type SegmentedChoiceProps<T extends string> = {
   disabled?: boolean
   /** On a photo or the dark ground around it, with the colours of `.btn--photo`. */
   onPhoto?: boolean
+  /** For more than three names: they go on below when the text is large. */
+  wraps?: boolean
   onChange: (value: T) => void
 }
 
@@ -38,6 +40,7 @@ export default function SegmentedChoice<T extends string>({
   value: chosen,
   disabled = false,
   onPhoto = false,
+  wraps = false,
   onChange,
 }: SegmentedChoiceProps<T>) {
   const id = useId()
@@ -48,12 +51,16 @@ export default function SegmentedChoice<T extends string>({
       aria-label={labelled ? undefined : label}
       aria-labelledby={labelled ? id : undefined}
       aria-disabled={disabled || undefined}
-      className={`${look.group} rounded-full`}
+      className={
+        wraps
+          ? 'flex max-w-sm flex-wrap rounded-[1.75rem] border border-border bg-surface-subtle p-1'
+          : `${look.group} rounded-full`
+      }
     >
       {options.map(({ value, label: text, disabled: off = false, changed }) => (
         <label
           key={value}
-          className={`flex h-control cursor-pointer items-center justify-center rounded-full text-center text-body leading-tight has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${look.choice}`}
+          className={`relative flex ${wraps ? 'min-h-control min-w-control flex-auto px-2' : 'h-control'} cursor-pointer items-center justify-center rounded-full text-center text-body leading-tight has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${look.choice}`}
         >
           <input
             type="radio"

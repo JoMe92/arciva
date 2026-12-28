@@ -728,6 +728,7 @@ const texts: Texts = {
   'This grain looks coarser in a smaller picture. Judge it at {percent}.':
     'Diese Körnung wirkt in einem kleineren Bild gröber. Bei {percent} beurteilen.',
   'An export in full size has this grain.': 'Ein Export in voller Größe hat diese Körnung.',
+  'This photo has no grain.': 'Dieses Foto hat keine Körnung.',
   'Only the grain. The colors stay.': 'Nur die Körnung. Die Farben bleiben.',
   'Choose a grain, then set its strength here.':
     'Wähle eine Körnung. Hier stellst du dann ihre Stärke ein.',

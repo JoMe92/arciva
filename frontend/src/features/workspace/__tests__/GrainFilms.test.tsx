@@ -95,8 +95,9 @@ describe('the library of grain', () => {
     expect(pressed()).toEqual(['Portrait 400'])
 
     // Nobody has changed the amount, so each film has the one that suits it.
-    expect(drawn.grains.at(-1)!['neg-portrait-160']).toMatchObject({ amount: 0.55 })
-    expect(drawn.grains.at(-1)!['neg-lowlight-800']).toMatchObject({ amount: 0.4 })
+    expect(drawn.grains.at(-1)!['neg-everyday-200']).toMatchObject({ amount: 0.55 })
+    expect(drawn.grains.at(-1)!['neg-portrait-160']).toMatchObject({ amount: 0.5 })
+    expect(drawn.grains.at(-1)!['neg-lowlight-800']).toMatchObject({ amount: 0.5 })
 
     // After that, the next film keeps strength, size and pattern, and has colors of its own.
     state = { ...state, grain: { ...state.grain, amount: 0.2, scale: 1.5, color: 0.9 } }
@@ -179,6 +180,28 @@ describe('the library of grain', () => {
     expect(amount()!.value).toBe('20')
   })
 
+  it('does not take the strength of a look for a wish of the user', () => {
+    const update = open(undefined, { ...LOOK, strength: 0.5 })
+    expect(drawn.grains.at(-1)!['cine-super8']).toMatchObject({ amount: 0.2 })
+    press('Super 16')
+    expect(state.grain).toMatchObject({ profile: 'cine-super16', amount: 0.4 })
+    update()
+    slideTo(70)
+    update()
+    press('Daylight 50')
+    expect(state.grain).toMatchObject({ profile: 'cine-50d', amount: 0.7 })
+  })
+
+  it('explains a film below the tiles once it is chosen', () => {
+    const update = open()
+    press('Cinema')
+    const seen = () => screen.getByText(/warm light of lamps/).getAttribute('aria-hidden')
+    expect(seen()).toBe('true')
+    press('Tungsten 500')
+    update()
+    expect(seen()).toBeNull()
+  })
+
   it('has no strength to set without grain', () => {
     const update = open()
     press('Black & White')
@@ -186,7 +209,7 @@ describe('the library of grain', () => {
     expect(screen.getByText('Choose a grain, then set its strength here.')).toBeTruthy()
     press('Fine 50')
     update()
-    expect(amount()!.value).toBe('60')
+    expect(amount()!.value).toBe('50')
     // The slider of the simple grain stays while it is moved to 0.
     state = { ...state, grain: { amount: 0.3, size: 'coarse' } }
     update()
@@ -245,6 +268,10 @@ describe('the library of grain', () => {
     press('Show at 100%')
     act(() => tellPhotoZoom({ showsPixels: true, loading: true, show }))
     expect(screen.getByText('Loading all pixels of the photo…')).toBeTruthy()
+    act(() => tellPhotoZoom({ showsPixels: true, loading: false, show }))
+    const about = (text: string) => screen.getByText(text).getAttribute('aria-hidden')
+    expect(about('This photo has no grain.')).toBeNull()
+    expect(about('An export in full size has this grain.')).toBe('true')
     press('Fit the photo')
     expect(show.mock.calls).toEqual([[true], [false]])
     act(() => tellPhotoZoom(null))

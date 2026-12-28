@@ -511,18 +511,18 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const addItems: MenuItem[] = !canDo('import')
     ? []
     : [
-    {
-      key: 'import',
-      label: say('Import photos'),
-      icon: <ImportIcon className="h-5 w-5" />,
-      onSelect: choosePhotos,
-    },
-    {
-      key: 'restore',
-      label: say('Restore a backup…'),
-      onSelect: () => setRestoring(true),
-    },
-  ]
+        {
+          key: 'import',
+          label: say('Import photos'),
+          icon: <ImportIcon className="h-5 w-5" />,
+          onSelect: choosePhotos,
+        },
+        {
+          key: 'restore',
+          label: say('Restore a backup…'),
+          onSelect: () => setRestoring(true),
+        },
+      ]
   const header = (
     <AppHeader title={title}>
       {archiveMode ? null : small ? (

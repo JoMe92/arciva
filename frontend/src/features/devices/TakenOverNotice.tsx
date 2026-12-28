@@ -16,11 +16,7 @@ export default function TakenOverNotice() {
   })
   if (data?.state !== 'taken_over' || hidden) return null
   return (
-    <PageNotice
-      urgent
-      title={t('Another computer has taken over')}
-      onClose={() => setHidden(true)}
-    >
+    <PageNotice urgent title={t('Another computer has taken over')} onClose={() => setHidden(true)}>
       {t(
         'This is the earlier server. You can still look at photos here, but it accepts no changes. Open Arciva at its new address.'
       )}

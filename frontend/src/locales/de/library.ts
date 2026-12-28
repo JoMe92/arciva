@@ -535,6 +535,11 @@ const texts: Texts = {
   // pages/NotFound.tsx
   'Page not found': 'Seite nicht gefunden',
   'This page does not exist': 'Diese Seite gibt es nicht',
+  // pages/OnlyWithServer.tsx
+  'Only with a server': 'Nur mit einem Server',
+  'This page needs a server': 'Diese Seite braucht einen Server',
+  'You use Arciva only on this phone. Your photos are not affected.':
+    'Du nutzt Arciva nur auf diesem Handy. Deinen Fotos ist nichts passiert.',
   'The address may be old or mistyped. Your photos are not affected.':
     'Vielleicht ist die Adresse veraltet oder vertippt. Deinen Fotos ist nichts passiert.',
   // pages/People.tsx
@@ -615,6 +620,8 @@ const texts: Texts = {
     'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite das Menü eines Projekts und wähle „Archivieren“.',
   'All projects are in the archive': 'Alle Projekte sind im Archiv',
   'No projects yet': 'Noch keine Projekte',
+  'A project holds the photos of a trip, a client or a day, with their edits.':
+    'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen.',
   'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.':
     'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen. Du kannst Fotos auch zuerst importieren und später in Projekte einsortieren.',
   'New project (N)': 'Neues Projekt (N)',

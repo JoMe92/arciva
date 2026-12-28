@@ -64,12 +64,7 @@ export default function ImportFromLibrary({
       wide
       footerLeft={
         onBack ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={onBack}
-            className="btn btn--secondary"
-          >
+          <button type="button" disabled={busy} onClick={onBack} className="btn btn--secondary">
             {t('Back')}
           </button>
         ) : undefined

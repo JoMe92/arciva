@@ -13,6 +13,7 @@ import { hasModels } from './keptModels'
 import ModelWorker from './modelWorker?worker'
 import { t } from '../../../shared/i18n'
 import { formatPercent } from '../../../shared/format'
+import { canDo } from '../../../shared/library'
 
 /** What takes long, to be shown. */
 export type Report = (text: string | null) => void
@@ -98,6 +99,8 @@ function runInWorker<T>(job: ModelJob, report: Report): Promise<T> {
 
 /** Null if this device cannot do it. */
 async function onDevice<T>(job: ModelJob, report: Report): Promise<T | null> {
+  // The worker loads the models from the server, and past the local library.
+  if (!canDo('server')) return null
   const { type } = job
   // Browsers only have it for pages from https or from this computer.
   if (cannot.has(type) || !('gpu' in navigator) || !navigator.gpu) return null

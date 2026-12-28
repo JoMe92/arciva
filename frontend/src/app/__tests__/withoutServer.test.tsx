@@ -26,6 +26,7 @@ const [PROJECT, PHOTO] = [idOf('aaaa'), idOf('1111')]
 // The largest page. Its code takes longer than a test waits for something to appear.
 beforeAll(async () => void (await import('../../features/workspace')), 240_000)
 beforeEach(() => {
+  Element.prototype.scrollTo = () => {}
   localStorage.clear()
   outside.length = refused.length = 0
   phone = new FakePhone('')
@@ -34,7 +35,8 @@ beforeEach(() => {
     outside.push(String(input))
     return Promise.reject(new TypeError('No request may leave the phone'))
   })
-  for (const name of ['XMLHttpRequest', 'EventSource', 'WebSocket'])
+  // The worker for the models loads them past everything else.
+  for (const name of ['XMLHttpRequest', 'EventSource', 'WebSocket', 'Worker'])
     vi.stubGlobal(
       name,
       class {
@@ -80,8 +82,11 @@ async function open(path: string) {
   await waitFor(() => expect(document.querySelector('header')).toBeTruthy())
   await settled()
 }
-const nothingAsked = () =>
+/** An error page would ask nobody either. */
+const nothingAsked = () => {
+  expect(screen.queryByRole('alert')).toBeNull()
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
+}
 
 const HERE = ['/', '/archive', `/projects/${PROJECT}`, '/library', '/this-phone', '/nothing-here']
 const WITH_SERVER = [
@@ -159,7 +164,33 @@ it('opens a photo of the library and of a project, and the filters', async () =>
   nothingAsked()
   cleanup()
   await open(`/projects/${PROJECT}`)
-  fireEvent.doubleClick(await screen.findByRole('button', { name: /1111\.jpg/ }))
+  fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
   await settled()
   nothingAsked()
+})
+
+it('keeps a rating on the phone, and asks nobody about the login', async () => {
+  await open(`/projects/${PROJECT}`)
+  fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
+  await settled()
+  fireEvent.keyDown(document.body, { key: '4' })
+  await waitFor(() =>
+    expect(phone.rows('SELECT rating FROM inProjects WHERE photo = ?', PHOTO)).toEqual([
+      { rating: 4 },
+    ])
+  )
+  await settled()
+  nothingAsked()
+})
+
+it('does not load the models of the tools for objects', async () => {
+  const { fillGap } = await import('../../features/workspace/models/objectModels')
+  const { startLibrary, openLibrary } = await import('../../shared/library')
+  startLibrary()
+  await openLibrary('this-phone')
+  // Otherwise the device could not do it anyway.
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }))
+  const image = { data: new Uint8ClampedArray(4), width: 1, height: 1 } as ImageData
+  await fillGap(image, () => {}).catch(() => undefined)
+  expect(outside).toEqual([])
 })

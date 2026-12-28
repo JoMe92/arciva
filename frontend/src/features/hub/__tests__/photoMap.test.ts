@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import worldMap from '../../../assets/world-map.json?raw'
 import { clampArea, groupPlaces, townName, visibleTowns, type Town } from '../photoMap'
 import { buildFilters, createDefaultFilters, filtersOfAlbum, sameFilters } from '../utils'
 
@@ -58,7 +58,7 @@ it('leaves out towns that are small, outside or covered', () => {
 })
 
 it('has the towns in the language of the interface', () => {
-  const { towns } = JSON.parse(readFileSync('src/assets/world-map.json', 'utf8')) as {
+  const { towns } = JSON.parse(worldMap) as {
     towns: Town[]
   }
   const german = (name: string) =>

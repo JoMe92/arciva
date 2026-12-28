@@ -19,9 +19,17 @@ The application SHALL use the compact layout when the viewport is narrower than 
 ### Requirement: No overlapping or clipped controls
 Interactive controls MUST NOT overlap each other or extend beyond the viewport at any width from 360 px, except inside horizontally scrollable strips.
 
+#### Scenario: Pages of the library
+- **WHEN** the pages of the library do not fit beside each other
+- **THEN** their row fades out at the side where it goes on, and shows the page that is open
+
 #### Scenario: Workspace header
 - **WHEN** the workspace is opened at 360, 820, 1024, 1280 or 1440 px width
 - **THEN** every header control is fully visible and can be clicked
+
+#### Scenario: Large letters on a phone
+- **WHEN** a user has set the letters of the browser to 200 % and opens the page of projects at 360 px
+- **THEN** the search has a row of its own above the filters, the projects stand in one column with their names, the words of the navigation are larger as well, and the buttons of a dialog stay inside of the screen
 
 ### Requirement: Words on buttons
 On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip. On a phone, the actions of an open photo in the library and the trash SHALL be at the bottom, each with a word, and moving it to the trash or deleting it SHALL be last and set apart.
@@ -141,6 +149,10 @@ On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on
 - **WHEN** a user clicks an eye in the photo twice
 - **THEN** the photo is shown at 100 % with the eye at the mouse, and another double click shows all of it
 
+#### Scenario: Every pixel at 100 %
+- **WHEN** a photo is shown at 100 %, on a screen with 1, 1.5 or 2 pixels per point
+- **THEN** each pixel of the photo is exactly one pixel of the screen, as in an export in full size, and none is mixed with the one beside it
+
 #### Scenario: Zoom in
 - **WHEN** a user zooms into a photo with the controls
 - **THEN** the overview appears and marks the visible part
@@ -208,6 +220,38 @@ A page without content SHALL say what it is for and offer the first step, if the
 - **WHEN** a user without photos opens the library
 - **THEN** the import is offered, and there are no search and filters
 
+#### Scenario: Empty page without enough room
+- **WHEN** a page without content is higher than the screen, such as the empty trash at 360 px with letters at 200 %
+- **THEN** it begins at the top with its whole picture, and the rest can be scrolled to
+
 #### Scenario: Last photos deleted
 - **WHEN** a user moves all photos to the trash
 - **THEN** the empty library is shown and the deletion can still be undone
+
+### Requirement: Pages without a connection
+A page whose content waits for the network SHALL say that there is no connection, that nothing is lost, and that it loads by itself. It MUST NOT say that there is nothing, nor show a number of photos it does not know. Content that is already loaded SHALL stay.
+
+#### Scenario: Open a page for the first time without a connection
+- **WHEN** a user opens the library, the trash, the similar photos or the projects, and the browser has no connection
+- **THEN** the page says "No connection" instead of that it is empty
+
+#### Scenario: The connection is back
+- **WHEN** the browser has a connection again
+- **THEN** the page loads without a reload
+
+#### Scenario: Open Arciva without a connection
+- **WHEN** Arciva is opened or loaded again, and the server cannot be reached or answers with an error of its own
+- **THEN** it says "No connection", or that the server has a problem, and shows neither the login nor anything of an account
+- **AND** it asks again by itself, and goes on with the account that the server names
+- **AND** the login only appears when the server says that nobody is logged in
+
+#### Scenario: Come back to a project without a connection
+- **WHEN** a user leaves a project, and comes back to it while the server cannot be reached
+- **THEN** its photos and edits are shown as they were left, with a notice that new ones are missing
+- **AND** the current list is loaded by itself when the server can be reached
+- **AND** nothing of it is kept after a logout
+
+#### Scenario: Go to a page whose code is not here yet
+- **WHEN** a user without a connection goes to a page or opens a dialog that this window has not loaded yet
+- **THEN** the application stays, says "No connection" in its place, and keeps the way to the other pages
+- **AND** the page or dialog follows by itself when the server can be reached

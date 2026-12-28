@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..files import unfinished_file
 from ..storage import PosixStorage
+from . import film_grain
 
 logger = logging.getLogger("arciva.lookup_tables")
 
@@ -98,6 +99,8 @@ def for_renderer(
             # Not from the client: `LookupTableSettings` has no such field.
             path = storage.lookup_table(lut["externalId"])
             lut["file"] = str(tables / path.name if tables else path)
+    if film_grain.is_black_white(adjustments):
+        film_grain.take_colors(values)
     return json.dumps(values)
 
 

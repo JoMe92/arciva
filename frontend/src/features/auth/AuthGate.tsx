@@ -4,9 +4,9 @@ import Disclosure from '../../components/Disclosure'
 import Field from '../../components/Field'
 import HelpLink from '../../components/HelpLink'
 import { MIN_PASSWORD_LENGTH } from './AccountForm'
-import { disconnectServer, isNative, serverOrigin } from '../../shared/native'
 import { useAuth } from './AuthContext'
 import AuthPage from './AuthPage'
+import ChangeServer from './ChangeServer'
 import { rich, t } from '../../shared/i18n'
 
 type AuthMode = 'login' | 'signup'
@@ -217,15 +217,7 @@ export const AuthGate: React.FC = () => {
             </p>
           </Disclosure>
         ) : null}
-        {isNative() ? (
-          <button
-            type="button"
-            onClick={() => void disconnectServer()}
-            className="inline-flex min-h-11 w-full items-center justify-center break-all text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
-          >
-            {t('{host} · Change server', { host: new URL(serverOrigin()).host })}
-          </button>
-        ) : null}
+        <ChangeServer />
       </form>
     </AuthPage>
   )

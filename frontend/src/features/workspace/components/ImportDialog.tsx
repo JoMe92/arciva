@@ -206,6 +206,7 @@ function FolderRow({
           type="button"
           aria-expanded={open}
           aria-label={t('Photos in {name}', { name })}
+          title={t('Photos in {name}', { name })}
           onClick={() => setOpen(!open)}
           className="flex h-control w-control flex-shrink-0 items-center justify-center"
         >
@@ -554,7 +555,7 @@ export default function ImportDialog({
           <ReadingFiles reading={reading} />
         ) : photos.length ? (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 text-[13px]">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 text-footnote">
               <p className="flex-1 whitespace-nowrap text-[var(--text-muted,#6B645B)]">
                 {photos.length === chosen.length
                   ? mediaLabel(photos.map(({ file }) => file.name))
@@ -651,7 +652,7 @@ export default function ImportDialog({
           </p>
         ) : null}
         {leftOut && !reading ? (
-          <p role="status" className="mt-3 text-[13px] text-[var(--text-muted,#6B645B)]">
+          <p role="status" className="mt-3 text-footnote text-[var(--text-muted,#6B645B)]">
             {count(
               leftOut,
               '1 file is no photo or video and was left out.',

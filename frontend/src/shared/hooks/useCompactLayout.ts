@@ -26,10 +26,11 @@ let letters = 0
 const sizeOfLetters = () =>
   (letters ||= parseFloat(getComputedStyle(document.documentElement).fontSize) || USUAL_LETTERS)
 
-// useSyncExternalStore compares by identity, so equal layouts share one object.
-function getSnapshot(): LayoutInfo {
+/** The layout right now, where there is no component to ask with `useCompactLayout`. */
+export function getLayout(): LayoutInfo {
   const next = computeLayout(window.innerWidth, window.innerHeight, sizeOfLetters())
   const key = `${next.compact}-${next.short}`
+  // useSyncExternalStore compares by identity, so equal layouts share one object.
   return (layouts[key] ??= next)
 }
 
@@ -44,5 +45,5 @@ function subscribe(onChange: () => void) {
 
 /** The single source of truth for which layout a page should render. */
 export function useCompactLayout(): LayoutInfo {
-  return useSyncExternalStore(subscribe, getSnapshot, () => SERVER_LAYOUT)
+  return useSyncExternalStore(subscribe, getLayout, () => SERVER_LAYOUT)
 }

@@ -54,7 +54,7 @@ it.each([
   expect(vi.mocked(changeUpdateCheck).mock.calls[0][0]).toBe(enabled)
 })
 
-it('does not push the page down on which it comes (LAY-17, D181)', async () => {
+it('does not push the page down on which it comes (LAY-17, D205)', async () => {
   show()
   await waitFor(() => expect(fetchOwnerQuestions).toHaveBeenCalled())
   await act(() => new Promise((done) => setTimeout(done, 20)))

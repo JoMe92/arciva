@@ -262,16 +262,38 @@ class HomePlace:
         stars: int,
     ) -> None:
         self._change(db, me)
+        self._put(db, me, [number], ("chosen", "stars"), chosen=chosen, stars=stars)
+
+    @_transaction
+    def choose(
+        self,
+        db: Session,
+        gallery: _Own,
+        me: place.Visitor,
+        numbers: list[int],
+        chosen: bool,
+    ) -> None:
+        self._change(db, me)
+        self._put(db, me, numbers, ("chosen",), chosen=chosen, stars=0)
+
+    @staticmethod
+    def _put(
+        db: Session,
+        me: place.Visitor,
+        numbers: list[int],
+        changed: tuple[str, ...],
+        **values: Any,
+    ) -> None:
+        """Marks that are there already change only in `changed`."""
         is_sqlite = db.get_bind().dialect.name == "sqlite"
         insert = sqlite_insert if is_sqlite else postgresql_insert
-        put = insert(GalleryMark).values(
-            visitor_id=me.id, number=number, chosen=chosen, stars=stars
-        )
+        put = insert(GalleryMark)
         db.execute(
             put.on_conflict_do_update(
                 index_elements=["visitor_id", "number"],
-                set_={"chosen": put.excluded.chosen, "stars": put.excluded.stars},
-            )
+                set_={name: put.excluded[name] for name in changed},
+            ),
+            [{"visitor_id": me.id, "number": number, **values} for number in numbers],
         )
 
     @staticmethod
@@ -348,6 +370,10 @@ async def feedback_of(
         }
         for gallery in shown
     }
+    # Galleries only move from here to the gallery host, so these were written before.
+    later = {id_: said["comments"] for id_, said in found.items()}
+    for said in found.values():
+        said["comments"] = []
     visitors = await db.scalars(
         select(GalleryVisitor)
         .where(GalleryVisitor.gallery_id.in_(found))
@@ -394,6 +420,8 @@ async def feedback_of(
                 "visitor_id": None if by is None else -by,
             }
         )
+    for id_, comments_there in later.items():
+        found[id_]["comments"] += comments_there
     return found
 
 

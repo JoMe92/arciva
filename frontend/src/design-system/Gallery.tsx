@@ -1,7 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
+import { MASK_NAMES } from '../features/workspace/layers/layerState'
+import { LineIcon, MASK_PATHS } from '../features/workspace/components/maskIcons'
 import ActionList from '../components/ActionList'
 import ActiveFilters from '../components/ActiveFilters'
+import CommandToCopy from '../components/CommandToCopy'
 import Disclosure from '../components/Disclosure'
 import DeleteQuestion from '../components/DeleteQuestion'
 import EmptyState from '../components/EmptyState'
@@ -34,7 +37,7 @@ import { SuggestionBadge } from '../features/ai/suggestions'
 import ProgressButton, { type ProgressSign } from '../features/hub/components/ProgressButton'
 import ImportBar from '../features/hub/components/ImportBar'
 import ScrollTimeline from '../features/hub/components/ScrollTimeline'
-import { SparkIcon } from '../features/ai/SparkIcon'
+import { AiMark } from '../features/ai/AiMark'
 import { CountBadge, OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
 import { CullingBar } from '../features/workspace/components/MobileComponents'
@@ -199,7 +202,7 @@ function Buttons() {
           Move to trash
         </button>
         <button type="button" className="btn btn--ai">
-          <SparkIcon className="h-3.5 w-3.5" />
+          <AiMark className="h-3.5 w-3.5" />
           Use AI ratings
         </button>
       </Row>
@@ -407,6 +410,17 @@ function WaysToGoOn() {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <ActionList
+        tiles
+        label="What to edit"
+        actions={(['image', 'brush', 'linear', 'radial'] as const).map((type) => ({
+          key: type,
+          icon: <LineIcon path={MASK_PATHS[type]} />,
+          title: MASK_NAMES[type],
+          hint: 'More than five of them',
+        }))}
+        onSelect={() => undefined}
+      />
+      <ActionList
         label="Where the photos come from"
         actions={[
           {
@@ -587,6 +601,7 @@ function Sections() {
                 <StateSign word="Off" tone="quiet" />
               </div>
             </Section>
+            <CommandToCopy command="fly auth whoami" />
             <Disclosure title="Recent activity">
               <List bare empty="Nothing in the last 180 days." />
             </Disclosure>
@@ -744,6 +759,14 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           </Row>
         </Case>
       </div>
+      {/* The mark of the AI, at the sizes it is used in. */}
+      <Row>
+        {['h-2.5 w-2.5', 'h-3 w-3', 'h-4 w-4', 'h-5 w-5', 'h-8 w-8'].map((size) => (
+          <span key={size} className="text-ai" title={size}>
+            <AiMark className={size} />
+          </span>
+        ))}
+      </Row>
       <Row>
         <CountBadge count={1234} />
         <span className="badge">You</span>
@@ -752,7 +775,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           <span className="badge badge--photo">RAW</span>
         </span>
         <span className="badge badge--ai">
-          <SparkIcon className="h-2.5 w-2.5" />
+          <AiMark className="h-2.5 w-2.5" />
           Suggestion
         </span>
         <StateSign word="Ready" tone="good" />
@@ -837,7 +860,12 @@ function Photos() {
           <button type="button" className="btn btn--photo">
             Add to project
           </button>
-          <button type="button" className="btn btn--photo px-3" aria-label="Info">
+          <button
+            type="button"
+            className="icon-button icon-button--photo"
+            aria-label="Info"
+            title="Info"
+          >
             <InfoIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
@@ -858,6 +886,28 @@ function Photos() {
             disabled={false}
             onChange={setExposure}
           />
+          <SliderControl
+            inline
+            label="In one line"
+            value={exposure}
+            min={-2}
+            max={2}
+            disabled={false}
+            onChange={setExposure}
+          />
+          <div className="grid grid-cols-4 gap-0.5">
+            {(['brush', 'linear', 'radial', 'color'] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={type === 'brush'}
+                className="tool-button"
+              >
+                <LineIcon path={MASK_PATHS[type]} />
+                {MASK_NAMES[type]}
+              </button>
+            ))}
+          </div>
         </PanelSection>
         <PanelSection
           id="gallery-info"

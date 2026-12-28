@@ -26,6 +26,8 @@ import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
 import ActiveFilters, { type ActiveFilter } from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
+import NoConnection from '../components/NoConnection'
+import { useNoConnection } from '../shared/hooks/useNoConnection'
 import SwitchHint from '../features/moving/SwitchHint'
 import { useWelcome } from '../features/moving/welcome'
 import { useAuth } from '../features/auth/AuthContext'
@@ -78,7 +80,7 @@ const countProjects = (number: number) => countOf(number, '{n} project', '{n} pr
 const FILTERS_ID = 'project-filters'
 
 const TILE_GRID =
-  'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] lg:gap-5'
+  'grid grid-cols-2 gap-3 large-letters:grid-cols-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] lg:gap-5'
 
 type ArchiveChange = { projectId: string; archived: boolean }
 type Notice = { message: string; undo?: ArchiveChange }
@@ -116,7 +118,6 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
 
   const {
     data: apiProjects,
-    isLoading: loadingProjects,
     isError: projectsError,
     error: projectsErrorObj,
     refetch: loadAgain,
@@ -456,7 +457,8 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     [deleteMutation, deleteTarget]
   )
 
-  const showLoadingSkeleton = loadingProjects && !apiProjects
+  const noConnection = useNoConnection()
+  const showLoadingSkeleton = !apiProjects && !projectsError
   const title = archiveMode ? say('Archive') : say('Projects')
   const headerCopy = archiveMode
     ? say('Archived projects are hidden from the start page. Their photos stay in the library.')
@@ -471,41 +473,47 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         </LoadFailed>
       )}
       {apiProjects && !filtered.length && !checking ? (
-        activeFilters.length ? (
-          <StateHint
-            message={say('No projects match your current filters.')}
-            actionLabel={say('Clear all')}
-            onAction={clearAll}
-          />
-        ) : archiveMode ? (
-          <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
-            {say(
-              'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
-            )}
-          </EmptyState>
-        ) : (
-          <EmptyState
-            icon={<FolderIcon />}
-            title={
-              baseProjects.length ? say('All projects are in the archive') : say('No projects yet')
-            }
-            action={{ label: say('Create project'), onSelect: openCreateModal }}
-            secondAction={
-              baseProjects.length || !canDo('import')
-                ? undefined
-                : { label: say('Import photos'), onSelect: choosePhotos }
-            }
-            extra={baseProjects.length || !canDo('import') ? undefined : <SwitchHint />}
-          >
-            {baseProjects.length
-              ? null
-              : canDo('import')
-                ? say(
-                    'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
-                  )
-                : say('A project holds the photos of a trip, a client or a day, with their edits.')}
-          </EmptyState>
-        )
+        <div className="grid flex-1 place-items-center">
+          {activeFilters.length ? (
+            <StateHint
+              message={say('No projects match your current filters.')}
+              actionLabel={say('Clear all')}
+              onAction={clearAll}
+            />
+          ) : archiveMode ? (
+            <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
+              {say(
+                'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
+              )}
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={<FolderIcon />}
+              title={
+                baseProjects.length
+                  ? say('All projects are in the archive')
+                  : say('No projects yet')
+              }
+              action={{ label: say('Create project'), onSelect: openCreateModal }}
+              secondAction={
+                baseProjects.length || !canDo('import')
+                  ? undefined
+                  : { label: say('Import photos'), onSelect: choosePhotos }
+              }
+              extra={baseProjects.length || !canDo('import') ? undefined : <SwitchHint />}
+            >
+              {baseProjects.length
+                ? null
+                : canDo('import')
+                  ? say(
+                      'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                    )
+                  : say(
+                      'A project holds the photos of a trip, a client or a day, with their edits.'
+                    )}
+            </EmptyState>
+          )}
+        </div>
       ) : null}
     </>
   )
@@ -579,14 +587,17 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
-    <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-page bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
       <main
         // The frame of the other pages has the room beside the buttons of the phone around it.
-        className={`page pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
+        className={`page flex flex-1 flex-col pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
       >
         {nothingToFilter ? null : (
-          <div role="search" className="mb-4 flex max-w-2xl items-center gap-2">
+          <div
+            role="search"
+            className="mb-4 flex max-w-2xl items-center gap-2 large-letters:flex-wrap"
+          >
             <input
               ref={searchRef}
               type="search"
@@ -599,7 +610,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               placeholder={say('Search projects…')}
               title={say('Search projects (/)')}
               data-testid="project-filter-search"
-              className="field field--search min-w-0 flex-1"
+              className="field field--search min-w-0 flex-1 large-letters:basis-full"
             />
             <button
               type="button"
@@ -656,7 +667,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             navigate('/library')
           }}
         />
-        {showLoadingSkeleton ? (
+        {showLoadingSkeleton && noConnection ? (
+          <NoConnection />
+        ) : showLoadingSkeleton ? (
           <div className={TILE_GRID}>
             {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
               <ProjectTileSkeleton key={index} />
@@ -680,7 +693,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           </div>
         )}
       </main>
-      {isMobileLayout ? <BottomNav className="fixed inset-x-0 bottom-0 z-40" /> : null}
+      {isMobileLayout ? <BottomNav className="above-agent fixed inset-x-0 bottom-0 z-40" /> : null}
       {menu ? (
         <ContextMenu
           place={menu.place}

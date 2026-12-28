@@ -48,6 +48,20 @@ describe('paste some edits', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('has the crop chosen if nothing else was copied', () => {
+    const state = createDefaultQuickFixState()
+    state.crop.rotation = 5
+    render(
+      <PasteEditsDialog
+        count={1}
+        groups={groupsToCopy(state)}
+        onPaste={vi.fn()}
+        onClose={vi.fn()}
+      />
+    )
+    expect(screen.getByLabelText('Crop & Align')).toBeChecked()
+  })
+
   it('has its own shortcut', () => {
     const onPaste = vi.fn()
     const onPasteChosen = vi.fn()

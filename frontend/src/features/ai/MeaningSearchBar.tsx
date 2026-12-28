@@ -1,4 +1,4 @@
-import { SparkIcon } from './SparkIcon'
+import { AiMark } from './AiMark'
 import type { MeaningSearch } from './useMeaningSearch'
 import { count, t } from '../../shared/i18n'
 
@@ -24,7 +24,7 @@ export default function MeaningSearchBar({
           onClick={ask}
           className="inline-flex min-h-11 items-center gap-1.5 font-semibold hover:underline lg:min-h-8"
         >
-          <SparkIcon className="h-4 w-4" />
+          <AiMark className="h-4 w-4" />
           {t('Search by meaning')}
           <kbd
             aria-hidden="true"
@@ -36,7 +36,7 @@ export default function MeaningSearchBar({
       ) : (
         <>
           <span role="status" className="inline-flex min-h-11 items-center gap-1.5 lg:min-h-8">
-            <SparkIcon className={`h-4 w-4 ${pending ? 'animate-pulse' : ''}`} />
+            <AiMark className={`h-4 w-4 ${pending ? 'animate-pulse' : ''}`} />
             {pending
               ? t('Looking for photos that fit…')
               : error

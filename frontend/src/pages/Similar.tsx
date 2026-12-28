@@ -198,16 +198,21 @@ export default function Similar() {
             <PageTitle>{t('Similar photos')}</PageTitle>
           </SelectedAtTop>
           {can ? (
-            <label className="flex items-center gap-2 text-[13px]">
-              <span className="shrink-0 font-medium">{t('Phone photos')}</span>
-              <SourceSelect value={source} onChange={choose} className="field w-auto min-w-0" />
+            <label className="flex flex-wrap items-center gap-2 text-footnote">
+              <span className="font-medium">{t('Phone photos')}</span>
+              <SourceSelect
+                value={source}
+                onChange={choose}
+                // With large letters, it gets a line of its own.
+                className="field w-auto min-w-0 max-w-max flex-[1_1_12rem]"
+              />
             </label>
           ) : null}
           {query.error ? (
             <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not compare the photos. {message}', { message: query.error.message })}
             </LoadFailed>
-          ) : query.isLoading ? (
+          ) : query.isPending ? (
             <Loading>{t('Loading similar photos…')}</Loading>
           ) : groups.length ? (
             <>
@@ -242,7 +247,7 @@ export default function Similar() {
                           type="button"
                           aria-pressed={bestOnly}
                           onClick={() => keepBest(group)}
-                          className={`btn btn--secondary btn--compact whitespace-nowrap ${
+                          className={`btn btn--secondary btn--compact max-w-full ${
                             bestOnly ? 'border-text bg-surface-muted' : ''
                           }`}
                         >
@@ -253,7 +258,7 @@ export default function Similar() {
                           disabled={busy}
                           onClick={() => void keepAll(group)}
                           title={t('Keep all photos, and do not show this group again')}
-                          className="btn btn--secondary btn--compact whitespace-nowrap"
+                          className="btn btn--secondary btn--compact max-w-full"
                         >
                           {t('Keep all')}
                         </button>
@@ -296,6 +301,7 @@ export default function Similar() {
                               type="button"
                               aria-pressed={leaves}
                               aria-label={t('Select {name}', { name: asset.original_filename })}
+                              title={t('Select {name}', { name: asset.original_filename })}
                               onClick={() => toggle(asset.asset_id)}
                               className="absolute right-0 top-0 flex h-control w-control items-start justify-end p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                             >

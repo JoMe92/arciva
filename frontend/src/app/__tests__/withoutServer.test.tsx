@@ -1,6 +1,7 @@
 // @vitest-environment-options { "url": "https://arciva.invalid/" }
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import renderer from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url'
 import app from '../App?raw'
 import { FakePhone, idOf } from '../../shared/library/__tests__/fakePhone'
 import type { PhotoSource } from '../../features/workspace/worker/client'
@@ -28,15 +29,15 @@ const [PROJECT, PHOTO] = [idOf('aaaa'), idOf('1111')]
 // The largest page. Its code takes longer than a test waits for something to appear.
 beforeAll(async () => void (await import('../../features/workspace')), 240_000)
 beforeEach(() => {
-  Element.prototype.scrollTo = () => {}
+  Element.prototype.scrollTo = Element.prototype.scrollIntoView = () => {}
   localStorage.clear()
   outside.length = refused.length = 0
   phone = new FakePhone('')
   phone.photo({ id: PHOTO })
   vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
-    // The app itself answers these, also without a server.
-    if (!new URL(String(input), window.location.href).pathname.startsWith('/_phone/'))
-      outside.push(String(input))
+    // The app itself answers these, also without a server. The renderer is one of its own files.
+    const { pathname } = new URL(String(input), window.location.href)
+    if (!pathname.startsWith('/_phone/') && String(input) !== renderer) outside.push(String(input))
     return Promise.reject(new TypeError('No request may leave the phone'))
   })
   // The worker for the models loads them past everything else.
@@ -107,6 +108,7 @@ const WITH_SERVER = [
   '/similar',
   '/sort-out',
   '/people',
+  `/people/${PROJECT}`,
   `/where-else/${PHOTO}`,
   '/map',
   '/switch',
@@ -303,6 +305,8 @@ async function pressEverything(path: string, first: string[]) {
     for (const link of document.querySelectorAll('a'))
       if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
     if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
+    // What is behind an error is not seen.
+    if (screen.queryByRole('button', { name: 'Reload' })) problems.add(`${after}: an error`)
   }
   const start = async (way: string[]) => {
     cleanup()
@@ -349,7 +353,7 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   [
     `/projects/${PROJECT}`,
     ['HEADER > Detail', 'HEADER > Edit'],
-    ['Export 1 photo > Export', 'Share and print > Social media image', 'Photo panel > Retouch'],
+    ['Export 1 photo > Export', 'Share and print > Social media image…', 'Photo panel > Retouch'],
   ],
 ]
 it.each(PLACES)(

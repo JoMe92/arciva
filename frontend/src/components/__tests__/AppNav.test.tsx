@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AI_KEY } from '../../features/ai/useAi'
 import type { Gallery } from '../../shared/api/galleries'
 import { ThemeProvider } from '../../shared/theme'
+import { DEFAULT_WIDTH, setAgentSplit, setAgentWidth } from '../../features/agent/agentSize'
+import { setAgentOpen } from '../../features/agent/agentStore'
 import { AppHeader, BottomNav } from '../AppNav'
 
 const mocks = vi.hoisted(() => ({ compact: false }))
@@ -52,6 +54,22 @@ it.each([
   expect(within(nav).getAllByRole('link', { current: 'page' })).toEqual([
     within(nav).getByRole('link', { name }),
   ])
+})
+
+it('shows where the pages of the library go on, and the one that is open', () => {
+  const shown = vi.fn()
+  const { scrollIntoView } = Element.prototype
+  Element.prototype.scrollIntoView = function () {
+    shown(this.textContent)
+  }
+  const width = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900)
+  show('/trash')
+  expect(shown).toHaveBeenCalledWith('Trash')
+  const nav = screen.getByRole('navigation', { name: 'Library' })
+  expect(nav).toHaveClass('scrolls-on')
+  expect(nav).toHaveAttribute('data-more-after')
+  width.mockRestore()
+  Element.prototype.scrollIntoView = scrollIntoView
 })
 
 it.each(['/devices', '/switch'])('marks the settings on %s, which open it (LAY-4)', (path) => {
@@ -175,4 +193,24 @@ it('says which account "Log out" ends', () => {
   show('/')
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveTextContent('jo@example.com')
+})
+
+it('shows the places as icons beside a wide chat, and still names them (LAY-13)', () => {
+  vi.stubGlobal('innerWidth', 1280)
+  vi.stubGlobal('innerHeight', 800)
+  show('/library', [true], true)
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  const link = () => within(nav).getByRole('link', { name: 'Color profiles' })
+  act(() => {
+    setAgentWidth(DEFAULT_WIDTH)
+    setAgentOpen(true)
+  })
+  expect(link()).toHaveTextContent('Color profiles')
+  act(() => setAgentSplit(true))
+  expect(link().textContent).toBe('')
+  expect(within(nav).getByRole('link', { name: 'Library, 1 new selection' })).toBeTruthy()
+  act(() => {
+    setAgentSplit(false)
+    setAgentOpen(false)
+  })
 })

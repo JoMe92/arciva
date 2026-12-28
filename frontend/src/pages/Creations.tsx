@@ -105,7 +105,7 @@ export default function Creations() {
                 icon={<CollageIcon />}
                 title={t('No collages, books or films')}
                 action={{
-                  label: t('New collage, book or film'),
+                  label: t('New collage, book or film…'),
                   onSelect: () => setCreating(true),
                 }}
                 secondAction={{ label: t('To the projects'), onSelect: () => navigate('/') }}

@@ -20,7 +20,7 @@ from .. import models, schemas
 from ..security import get_current_user
 from ..storage import PosixStorage
 from ..services.pairing import pair_photos
-from ..services.full_photo import FullPhotos, PhotoKey
+from ..services.full_photo import FullPhotos, NobodyWaits, PhotoKey
 from ..services.annotations import write_later
 from ..services.metadata_states import ensure_state_for_link, new_state
 from ..services.photo_suggestions import rating_basis
@@ -493,21 +493,30 @@ async def _all_pixels(
 @router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
 async def list_profiles(
     asset_id: UUID,
+    check: bool = Query(default=True),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    """The camera profiles for a RAW photo, those of its camera first."""
+    """The camera profiles for a RAW photo, those of its camera first.
+
+    `check=false` answers at once. Whether the file can be developed, and whether its
+    colors are known, then counts as true: this takes as long as reading the file."""
     asset = await _ready_asset(db, asset_id, current_user)
     await db.close()
-    source = await raw_file(asset, PosixStorage.from_env())
-    if not source:
-        return schemas.PhotoProfilesOut(available=False, profiles=[])
-    photo = await developer.read(source)
+    readable, colors_known = True, True
+    if check or asset.format != "RAW":
+        source = await raw_file(asset, PosixStorage.from_env())
+        if not source:
+            return schemas.PhotoProfilesOut(available=False, profiles=[])
+        photo = await developer.read(source)
+        readable = photo is not None
+        colors_known = photo is None or photo.colors_known
     return schemas.PhotoProfilesOut(
-        available=photo is not None,
-        colors_known=photo is None or photo.colors_known,
+        available=readable,
+        colors_known=colors_known,
         camera=asset.camera,
         used=camera_profiles.used_look(asset.metadata_json),
+        automatic=camera_profiles.chose_itself(asset.metadata_json),
         profiles=[
             schemas.CameraProfileOut(
                 id=profile.id,
@@ -560,6 +569,7 @@ async def get_developed(
 
 @router.post("/assets/{asset_id}/region", response_class=Response)
 async def get_region(
+    request: Request,
     asset_id: UUID,
     body: schemas.PhotoRegionIn,
     db: AsyncSession = Depends(get_db, scope="function"),
@@ -594,8 +604,13 @@ async def get_region(
     )
     try:
         jpeg = await full_photos.region(
-            key, (body.x, body.y, body.width, body.height), body.photo_width
+            key,
+            (body.x, body.y, body.width, body.height),
+            body.photo_width,
+            request.is_disconnected,
         )
+    except NobodyWaits:
+        raise HTTPException(499, "The request was cancelled.") from None
     except (RawPyAdapterError, ValueError, OSError) as exc:
         logger.warning("get_region: asset=%s failed: %s", asset_id, exc)
         raise HTTPException(422, "This part cannot be shown.") from None

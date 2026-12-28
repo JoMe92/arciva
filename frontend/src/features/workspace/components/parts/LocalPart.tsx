@@ -1,11 +1,12 @@
+import type { ComponentProps } from 'react'
 import { LayersGroup } from '../tools/LayersGroup'
 import { RetouchGroup } from '../tools/RetouchGroup'
 
-/** What the part "Local" of the edit panel offers, in this order. */
-export function LocalPart() {
+/** What the part "Retouch" of the edit panel offers, in this order. */
+export function LocalPart(props: ComponentProps<typeof LayersGroup>) {
   return (
     <>
-      <LayersGroup />
+      <LayersGroup {...props} />
       <RetouchGroup />
     </>
   )

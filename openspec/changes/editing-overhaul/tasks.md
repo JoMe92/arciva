@@ -6,33 +6,33 @@ Each part is a pull request of its own.
 
 ## A. Order
 - [ ] A.1 Develop as its own part, and the bar with a symbol and a word
-- [ ] A.2 Color or Black & White first
+- [x] A.2 Color or Black & White first
 - [ ] A.3 One "Auto" for the crop
 - [ ] A.4 Waiting at the place that is worked on, with "Cancel"
 
 ## B. Layers
-- [ ] B.1 New layer with a labelled choice, the photo as the foundation
-- [ ] B.2 Tools with words, constant height, no list of parts as a level of its own
-- [ ] B.3 Objects: tapping adds or takes away
+- [x] B.1 New layer with a labelled choice, the photo as the foundation
+- [x] B.2 Tools with words, constant height, no list of parts as a level of its own
+- [x] B.3 Objects: tapping adds or takes away
 
 ## C. Color wheels
 - [x] C.1 Four wheels at once, with keys
 
 ## D. Looks
-- [ ] D.1 Renderer: look as a step
-- [ ] D.2 New menu, groups, more looks, looks after Develop
+- [x] D.1 Renderer: look as a step
+- [x] D.2 New menu, groups, more looks, looks after Develop
 
 ## E. Templates
-- [ ] E.1 Dodge & Burn
-- [ ] E.2 Templates that come with Arciva, and own ones
+- [x] E.1 Dodge & Burn
+- [x] E.2 Templates that come with Arciva, and own ones
 
 ## F. Perspective
-- [ ] F.1 Renderer: corners from lines, covered part
-- [ ] F.2 Lines on the photo, "Auto", crop without empty corners
+- [x] F.1 Renderer: corners from lines, covered part
+- [x] F.2 Lines on the photo, "Auto", crop without empty corners
 
 ## G. Grain
-- [ ] G.1 Renderer: profiles, size by the picture
-- [ ] G.2 Library of profiles
+- [x] G.1 Renderer: profiles, size by the picture
+- [x] G.2 Library of profiles
 
 ## Whole application
 - [ ] H.1 Rules in the design system

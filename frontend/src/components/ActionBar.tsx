@@ -17,7 +17,7 @@ export type BarAction = {
 /** So many fit beside each other with their words (SEL-7), with the menu “More”. */
 const MOST = 5
 const BUTTON =
-  'flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-[11px] font-semibold leading-tight disabled:opacity-40'
+  'bar-word flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-center disabled:opacity-40'
 
 /** What can be done with the selected photos, or the open one, in place of the navigation. */
 export default function ActionBar({

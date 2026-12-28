@@ -42,6 +42,10 @@ describe('the place of the wheels', () => {
     expect(wheelLayout(room({}))).toMatchObject({ form: 'full', small: 138 })
   })
 
+  it('gives the names all of their room with large text', () => {
+    expect(wheelLayout(room({ width: 256, scale: 2 })).form).toBe('below')
+  })
+
   it('keeps the wheels smaller than the screen with large text', () => {
     const layout = wheelLayout(room({ width: 326, height: 161, scale: 2, touch: true }))
     expect(layout).toMatchObject({ form: 'below', small: 112, large: { wheel: 144 } })

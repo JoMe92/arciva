@@ -273,7 +273,21 @@ async function looks({ lib, method, ids: [id], body }: Question): Promise<Respon
   const present = await all()
   const changed = method === 'PATCH' ? present.find((look) => look.id === id) : undefined
   if (method === 'PATCH' && !changed) return refusal(404, 'Look not found')
-  const given = { ...changed, ...body<Partial<NewLook>>() }
+  const changes = body<Partial<NewLook> & Pick<Look, 'own'>>()
+  const { over } = changes
+  if (over?.strength && Object.keys(cleaned(over.adjustments)).length) {
+    // Only the server can calculate one look out of the edits and the look over them.
+    if (over.strength < 1 || Object.keys(cleaned(changes.adjustments ?? {})).length)
+      return refusal(
+        422,
+        t('Without a server, only the edits or a look at full strength can be saved, not both.')
+      )
+    changes.own = {}
+    changes.adjustments = over.adjustments
+  }
+  // Those of the old values say nothing about the new ones.
+  if (changes.adjustments) changes.own ??= null
+  const given = { ...changed, ...changes }
   const name = given.name?.trim()
   if (!name) return refusal(422, 'A look needs a name.')
   const same = present.find((look) => look.name === name)
@@ -281,7 +295,12 @@ async function looks({ lib, method, ids: [id], body }: Question): Promise<Respon
     return refusal(409, 'There is a look with this name already.')
   const old = changed ?? same
   const category = (given.category ?? old?.category ?? '').trim()
-  const dataJson = JSON.stringify({ name, category, adjustments: cleaned(given.adjustments ?? {}) })
+  const dataJson = JSON.stringify({
+    name,
+    category,
+    adjustments: cleaned(given.adjustments ?? {}),
+    ...(given.own && { own: given.own }),
+  })
   await lib.write([
     old
       ? {

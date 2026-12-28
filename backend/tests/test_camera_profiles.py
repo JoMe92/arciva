@@ -2,7 +2,13 @@ import pytest
 
 from backend.app import schemas
 from backend.app.services import camera_profiles
-from backend.app.services.camera_profiles import PROFILES, STANDARD, offered, used_look
+from backend.app.services.camera_profiles import (
+    PROFILES,
+    STANDARD,
+    chose_itself,
+    offered,
+    used_look,
+)
 
 
 def _exif(make: str, model: str, **notes: str | int) -> dict[str, str | int]:
@@ -147,3 +153,13 @@ def test_edits_name_a_profile():
     assert camera_profiles.chosen(edits) == "fujifilm-velvia"
     saved = schemas.QuickFixAdjustments.model_validate(edits["quick_fix"])
     assert saved.model_dump(exclude_none=True) == edits["quick_fix"]
+
+
+def test_a_camera_that_chose_the_look_itself():
+    nikon = _exif("NIKON CORPORATION", "NIKON Z 6", PictureControlName="AUTO")
+    assert chose_itself(nikon) and used_look(nikon) is None
+    assert chose_itself(_exif("Canon", "Canon EOS R6", PictureStyle=135))
+    assert not chose_itself(_exif("Canon", "Canon EOS R6", PictureStyle=132))
+    vivid = _exif("NIKON CORPORATION", "NIKON Z 6", PictureControlName="VIVID")
+    assert not chose_itself(vivid)
+    assert not chose_itself(None)

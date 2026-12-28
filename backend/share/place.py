@@ -73,6 +73,11 @@ class Place(Protocol):
         self, gallery: Shared, me: Visitor, number: int, chosen: bool, stars: int
     ) -> None: ...
 
+    def choose(
+        self, gallery: Shared, me: Visitor, numbers: list[int], chosen: bool
+    ) -> None:
+        """All or none of these photos. Their stars stay."""
+
     def send(self, gallery: Shared, me: Visitor, message: str) -> None: ...
 
     def add_comment(

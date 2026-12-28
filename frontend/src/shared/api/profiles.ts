@@ -39,12 +39,18 @@ export type PhotoProfiles = {
   camera: string | null
   /** The look the camera was set to. */
   used: string | null
+  /** The camera chose the look by itself, and does not say which. Unknown to older servers. */
+  automatic?: boolean
   /** The standard profile comes first. */
   profiles: CameraProfile[]
 }
 
 export const fetchPhotoProfiles = (assetId: string, signal?: AbortSignal) =>
   request<PhotoProfiles>(`/v1/assets/${assetId}/profiles`, { signal })
+
+/** The same at once, before the server has read the file. Older servers read it anyway. */
+export const fetchProfileNames = (assetId: string, signal?: AbortSignal) =>
+  request<PhotoProfiles>(`/v1/assets/${assetId}/profiles?check=false`, { signal })
 
 /** With this profile, a photo looks the same as without one. */
 const STANDARD = 'arciva-standard'

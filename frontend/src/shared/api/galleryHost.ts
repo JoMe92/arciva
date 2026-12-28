@@ -13,6 +13,15 @@ export type GalleryHost = {
   setup_error: string | null
 }
 
+/** Empty where the gallery host does not say it, such as an older one. */
+export type GalleryHostSpace = {
+  total_bytes: number | null
+  free_bytes: number | null
+  /** How much visitors may load on one day, and have loaded today. */
+  day_bytes: number | null
+  sent_bytes: number | null
+}
+
 const PATH = '/v1/gallery-host'
 
 export const GALLERY_HOST_KEY = ['gallery-host']
@@ -22,8 +31,37 @@ export const fetchGalleryHost = () => request<GalleryHost>(PATH)
 export const connectGalleryHost = (body: { address: string; key: string }) =>
   request<GalleryHost>(PATH, { method: 'PUT', body: JSON.stringify(body) })
 
-export const setUpAtFly = (body: { token: string; name: string; organisation: string }) =>
-  request<GalleryHost>(`${PATH}/fly`, { method: 'POST', body: JSON.stringify(body) })
+export const setUpAtFly = (body: {
+  token: string
+  name: string
+  organisation: string
+  /** Only connects to one that is there. */
+  existing: boolean
+}) => request<GalleryHost>(`${PATH}/fly`, { method: 'POST', body: JSON.stringify(body) })
+
+/** Whether Fly.io could load the image for a new one. */
+export const fetchGalleryHostImage = () =>
+  request<{ state: 'ready' | 'missing' | 'unknown' }>(`${PATH}/image`)
+
+export const GALLERY_SPACE_KEY = [...GALLERY_HOST_KEY, 'space']
+
+export const fetchGallerySpace = () => request<GalleryHostSpace>(`${PATH}/space`)
+
+/** What a gallery of these photos would need there, about. */
+export const fetchGalleryNeed = (body: { photo_ids: string[]; full_size: boolean }) =>
+  request<{ stored_bytes: number; download_bytes: number }>(`${PATH}/need`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const limitGalleryDay = (gb_a_day: number) =>
+  request<void>(`${PATH}/limit`, { method: 'PUT', body: JSON.stringify({ gb_a_day }) })
+
+export const enlargeGalleryHost = (body: { token: string; size_gb: number }) =>
+  request<void>(`${PATH}/fly/storage`, {
+    method: 'POST',
+    body: JSON.stringify({ ...body, price_accepted: true }),
+  })
 
 export const disconnectGalleryHost = (force: boolean) =>
   request<void>(`${PATH}?force=${force}`, { method: 'DELETE' })

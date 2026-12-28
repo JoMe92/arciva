@@ -18,6 +18,9 @@ const connectionEnded = ({ status }: Partial<RequestError>) => !status || GAVE_U
 /** Long enough that nobody is still typing. */
 const PAUSE_MS = 600
 
+/** Always the same, so that nothing is drawn again because of it. */
+const NO_CONDITIONS: never[] = []
+
 /**
  * Search for what photos show. It starts when asked to, or by itself when no photo has the
  * words. The latter only if it is free, or the user allows it.
@@ -90,7 +93,7 @@ export function useMeaningSearch(
         ? withReset(error.message, (error as RequestError).retryAt)
         : null,
     /** What the question says about date, rating or people. */
-    conditions: (active && data?.conditions) || [],
+    conditions: (active && data?.conditions) || NO_CONDITIONS,
     /** Searches again without one of the conditions. */
     takeBack,
     more: (active && data?.more) || 0,

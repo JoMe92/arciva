@@ -45,7 +45,7 @@ function OfTheServer() {
         title={t('Computers that help')}
         side={
           <button type="button" className="btn btn--secondary" onClick={() => setConnecting(true)}>
-            {t('Connect a computer')}
+            {t('Connect a computer…')}
           </button>
         }
       >

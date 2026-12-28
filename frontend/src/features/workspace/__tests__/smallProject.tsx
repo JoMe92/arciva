@@ -29,9 +29,12 @@ export async function openSmallProject(
   photos: ReturnType<typeof file>[],
   {
     phone = false,
+    found = new RegExp(`of ${photos.length}\\b|^${photos.length} photos`),
     answer,
   }: {
     phone?: boolean
+    /** What says that the photos are here. */
+    found?: RegExp
     /** What the server knows besides the list. */
     answer?: (pathname: string, init?: RequestInit) => unknown
   } = {}
@@ -51,7 +54,7 @@ export async function openSmallProject(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'http://localhost')
-      const more = answer?.(pathname, init)
+      const more = await answer?.(pathname, init)
       if (more) return json(more)
       if (pathname.endsWith('/projects/p/assets')) return json(photos)
       if (pathname.endsWith('/projects/p'))
@@ -59,11 +62,10 @@ export async function openSmallProject(
       return new Response('{}', { status: 404 })
     })
   )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
     <ThemeProvider>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/projects/p']}>
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
@@ -72,6 +74,6 @@ export async function openSmallProject(
       </QueryClientProvider>
     </ThemeProvider>
   )
-  await screen.findAllByText(new RegExp(`of ${photos.length}\\b|^${photos.length} photos`))
-  return view
+  await screen.findAllByText(found)
+  return { ...view, client }
 }

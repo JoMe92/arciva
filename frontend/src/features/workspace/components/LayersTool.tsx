@@ -1,65 +1,65 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
+import ActionList from '../../../components/ActionList'
 import { MoreIcon, OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
-import SegmentedChoice from '../../../components/SegmentedChoice'
 import { hasLayerLook, type QuickFixState } from '../quickFixState'
-import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
 import { MAX_LAYERS } from '../layers/layerState'
 import type { Layer } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import { OverlayDialog } from './Common'
 import { ChevronRightIcon } from './icons'
 import { LayerThumb } from './LayerThumb'
 import { LineIcon, PATHS } from './maskIcons'
-import { MaskTools } from './MaskTools'
+import { NameField } from './NameField'
+import { NewLayer } from './NewLayer'
+import { SaveTemplate } from './SaveTemplate'
 import { isGroupOpen, rememberGroup } from './openGroups'
-import { SliderControl, type SliderEvents } from './QuickFixSlider'
+import { PhotoFoundation } from './PhotoFoundation'
+import { EyeIcon } from './QuickFixGroup'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
 type LayersToolProps = {
   /** With the values of a slider that is moving. */
-  state: QuickFixState
+  state: Pick<QuickFixState, 'layers'>
   local: LocalEdits
   disabled: boolean
   /** The tool bar of a phone has the title already, and nothing else is on the screen. */
   compact?: boolean
-  /** For sliders: shows the change, and saves it once the slider rests. */
-  onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
-  sliderEvents: SliderEvents
+  /** A new layer for the whole photo has no mask to begin with. */
+  onWholePhoto?: () => void
+  /** A layer was chosen: on a phone, its mask takes the place of the list. */
+  onMask?: () => void
 }
 
-/** The stack of layers with the tools for the mask of the chosen one. */
+/**
+ * The layers above the photo, and the photo itself. The tools for the mask of the chosen one are a
+ * part of their own.
+ */
 export function LayersTool(props: LayersToolProps) {
-  const { state, local, disabled, compact = false, onSlide, sliderEvents } = props
+  const { state, local, disabled, compact = false, onWholePhoto, onMask } = props
   const [open, setOpen] = useState(() => isGroupOpen('Layer stack', true))
-  const [displayOpen, setDisplayOpen] = useState(false)
   /** The layer that gets the mask of another one. */
   const [copyTo, setCopyTo] = useState<string | null>(null)
   const layer = state.layers.find(({ id }) => id === local.layer?.id)
   const target = state.layers.find(({ id }) => id === copyTo)
-  const full = state.layers.length >= MAX_LAYERS
+  /** The layer that becomes a template. */
+  const [saving, setSaving] = useState<string | null>(null)
+  const templated = state.layers.find(({ id }) => id === saving)
   const shown = open || compact
-  const slideLayer = (change: (layer: Layer) => Layer) =>
-    onSlide((prev) => ({
-      ...prev,
-      layers: prev.layers.map((entry) => (entry.id === layer?.id ? change(entry) : entry)),
-    }))
-  const addLabel = full
-    ? t('No more than {MAX_LAYERS} layers', { MAX_LAYERS })
-    : t('New layer with the brush')
-  const add = (type: Parameters<LocalEdits['addLayer']>[0]) => {
+  const finding = local.tool?.type === 'object'
+
+  const openList = () => {
     if (!open) {
       setOpen(true)
       rememberGroup('Layer stack', true)
     }
-    local.addLayer(type)
   }
 
   return (
-    <section aria-label={t('Layers')} className="space-y-2 text-text">
-      <div className="wide-bar flex items-center gap-1">
-        {compact ? (
-          <span className="flex-1" />
-        ) : (
+    // On a phone, the tool around it has the same name already.
+    <section aria-label={compact ? undefined : t('Layers')} className="space-y-2 text-text">
+      <div className="wide-bar flex flex-wrap items-center gap-2">
+        {compact ? null : (
           <button
             type="button"
             aria-expanded={open}
@@ -67,173 +67,88 @@ export function LayersTool(props: LayersToolProps) {
               setOpen(!open)
               rememberGroup('Layer stack', !open)
             }}
-            className="flex min-h-9 flex-1 items-center gap-2 text-left text-sm font-semibold pointer-coarse:min-h-11"
+            className="flex min-h-9 min-w-0 items-center gap-2 text-left text-sm font-semibold pointer-coarse:min-h-11"
           >
             <ChevronRightIcon
-              className={`h-4 w-4 text-text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+              className={`h-4 w-4 flex-shrink-0 text-text-muted transition-transform ${open ? 'rotate-90' : ''}`}
             />
             {t('Layers')}
-            {!open && state.layers.length ? (
-              <span className="text-xs font-normal text-text-muted">{state.layers.length}</span>
+            {/* The list shows two of them, so this says that there are more. */}
+            {state.layers.length ? (
+              <span className="truncate text-xs font-normal text-text-muted">
+                {open ? null : `${layer ? layer.name || t('Layer') : t('Photo')} · `}
+                {state.layers.length}
+              </span>
             ) : null}
           </button>
         )}
-        {state.layers.length ? (
-          <button
-            type="button"
-            aria-expanded={displayOpen}
-            aria-label={t('Show the mask')}
-            title={t('Show the mask (M)')}
-            onClick={() => {
-              setDisplayOpen(!displayOpen)
-              if (!open) setOpen(true)
-            }}
-            className={`icon-button ${displayOpen ? 'bg-surface-muted' : ''}`}
-          >
-            <LineIcon path={PATHS.mask} />
-          </button>
-        ) : null}
-        <button
-          type="button"
-          disabled={disabled || full}
-          aria-label={addLabel}
-          title={addLabel}
-          onClick={() => add('empty')}
-          className="icon-button"
-        >
-          <LineIcon path={PATHS.plus} />
-        </button>
-        <OverflowMenu
-          label={t('Other new layers')}
-          disabled={disabled || full}
-          trigger={{
-            content: <LineIcon path={PATHS.down} className="h-4 w-4" />,
-            className: 'icon-button',
+        <span role="status" className="min-w-0 flex-1 truncate text-right text-xs text-text-muted">
+          {local.working && !local.works.length ? t('Working…') : null}
+        </span>
+        <NewLayer
+          disabled={disabled}
+          free={MAX_LAYERS - state.layers.length}
+          onTemplate={(template) => {
+            openList()
+            local.addTemplate(template)
           }}
-          items={[
-            { key: 'filled', label: t('Filled: the whole photo'), onSelect: () => add(null) },
-            { key: 'object', label: t('Tap an object'), onSelect: () => add('image') },
-          ]}
+          onChoose={(start) => {
+            openList()
+            local.addLayer(start)
+            if (start === 'whole') onWholePhoto?.()
+          }}
         />
-        <button
-          type="button"
-          disabled={disabled || !layer}
-          aria-label={t('Delete layer')}
-          title={layer ? t('Delete layer') : t('Choose a layer first')}
-          onClick={() => layer && local.removeLayer(layer.id)}
-          className="icon-button"
-        >
-          <LineIcon path={PATHS.bin} />
-        </button>
       </div>
 
-      {shown && displayOpen && state.layers.length ? (
-        <div className="space-y-2 rounded-lg border border-border p-2">
-          <SegmentedChoice
-            label={t('Show the mask')}
-            name="mask-view"
-            options={MASK_VIEWS}
-            value={local.display.view}
-            onChange={(view) => local.setDisplay({ view })}
-          />
-          <div role="group" aria-label={t('Color of the mask')} className="flex gap-3 px-2">
-            {MASK_COLORS.map(({ value, label, rgb }) => (
-              <button
-                key={value}
-                type="button"
-                aria-label={label}
-                title={label}
-                aria-pressed={local.display.color === value}
-                onClick={() => local.setDisplay({ color: value })}
-                className="color-swatch"
-                style={{ background: `rgb(${rgb.join(' ')})` }}
-              />
-            ))}
-          </div>
+      {shown ? (
+        <div className="space-y-1">
+          {state.layers.length ? null : (
+            <p className="text-caption text-text-muted">{t('Change only a part of the photo.')}</p>
+          )}
+          {state.layers.length ? (
+            <Stack
+              {...{ state, local, disabled }}
+              chosen={layer ?? null}
+              onChoose={(id) => {
+                local.selectLayer(id)
+                onMask?.()
+              }}
+              onCopyMask={setCopyTo}
+              onSaveTemplate={setSaving}
+            />
+          ) : null}
+          <PhotoFoundation chosen={!layer && !finding} onChoose={() => local.selectLayer(null)} />
         </div>
       ) : null}
-
-      {shown && state.layers.length ? (
-        <>
-          <SliderControl
-            label={t('Opacity')}
-            value={layer?.opacity ?? 1}
-            min={0}
-            max={1}
-            initial={1}
-            disabled={disabled || !layer}
-            onChange={(opacity) => slideLayer((prev) => ({ ...prev, opacity }))}
-            {...sliderEvents}
-          />
-          <Stack {...{ state, local, disabled }} chosen={layer ?? null} onCopyMask={setCopyTo} />
-        </>
-      ) : null}
-      {shown && !state.layers.length ? (
-        <p className="text-xs text-text-muted">
-          {t('A layer changes only a part of the photo, for example the sky.')}
-        </p>
-      ) : null}
-
-      {shown && target ? (
-        <div
-          role="group"
-          aria-label={t('Copy mask from')}
-          className="space-y-2 rounded-lg border border-border p-3"
+      {target ? (
+        <OverlayDialog
+          title={t('Which mask should “{name}” get?', { name: target.name || t('Layer') })}
+          onClose={() => setCopyTo(null)}
         >
-          <p className="text-xs">
-            {t('Which mask should “{name}” get?', { name: target.name || t('Layer') })}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {state.layers
+          <ActionList
+            label={t('Copy mask from')}
+            actions={state.layers
               .filter(({ id }) => id !== target.id)
-              .map(({ id, name }) => (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => {
-                    local.copyMask(target.id, id)
-                    setCopyTo(null)
-                  }}
-                  className="btn btn--secondary btn--compact max-w-full"
-                >
-                  <span className="truncate">{name || t('Layer')}</span>
-                </button>
-              ))}
-            <button
-              type="button"
-              onClick={() => setCopyTo(null)}
-              className="btn btn--plain btn--compact"
-            >
-              {t('Cancel')}
-            </button>
-          </div>
-        </div>
+              .map(({ id, name }) => ({
+                key: id,
+                icon: <LineIcon path={PATHS.layer} />,
+                title: name || t('Layer'),
+              }))}
+            onSelect={(from) => {
+              setCopyTo(null)
+              local.copyMask(target.id, from)
+            }}
+          />
+        </OverlayDialog>
       ) : null}
-
-      {local.tool?.type === 'object' ? (
-        <div className="flex items-center gap-2 rounded-lg border border-text bg-surface-muted p-3">
-          <p className="flex-1 text-xs">{t('Tap an object in the photo to choose it.')}</p>
-          <button
-            type="button"
-            onClick={() => local.selectTool(null)}
-            className="btn btn--secondary btn--compact"
-          >
-            {t('Cancel')}
-          </button>
-        </div>
-      ) : null}
-      {shown && layer ? (
-        <MaskTools
-          key={layer.id}
-          {...{ layer, local, disabled, sliderEvents }}
-          onSlide={slideLayer}
+      {templated ? (
+        <SaveTemplate
+          layer={templated}
+          layers={state.layers}
+          brushOf={local.brushOf}
+          onSaved={(name) => local.notify?.(t('“{name}” is under “New layer” now.', { name }))}
+          onClose={() => setSaving(null)}
         />
-      ) : null}
-      {local.working && !local.works.length ? (
-        <p role="status" className="text-xs">
-          {t('Working…')}
-        </p>
       ) : null}
       {local.failure && !local.failure.place ? (
         <p role="alert" className="text-xs text-danger">
@@ -250,14 +165,31 @@ function Stack({
   local,
   disabled,
   chosen,
+  onChoose,
   onCopyMask,
+  onSaveTemplate,
 }: Pick<LayersToolProps, 'state' | 'local' | 'disabled'> & {
   chosen: Layer | null
+  onChoose: (id: string) => void
   onCopyMask: (id: string) => void
+  onSaveTemplate: (id: string) => void
 }) {
   const [renaming, setRenaming] = useState<string | null>(null)
   const [drag, setDrag] = useState<{ id: string; by: number; height: number } | null>(null)
   const startRef = useRef(0)
+  const scrolledRef = useRef(0)
+  const listRef = useRef<HTMLUListElement>(null)
+  const chosenId = chosen?.id
+  // The list shows only a few of them, and a new layer lies on top.
+  useEffect(() => {
+    const list = listRef.current
+    const entry = list?.querySelector<HTMLElement>('[data-chosen]')
+    if (!list || !entry) return
+    const top = entry.offsetTop - list.offsetTop
+    if (top < list.scrollTop) list.scrollTop = top
+    else if (top + entry.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = top + entry.offsetHeight - list.clientHeight
+  }, [chosenId, state.layers.length])
   const { layers } = state
   const rows = [...layers].reverse()
   const from = rows.findIndex(({ id }) => id === drag?.id)
@@ -289,6 +221,11 @@ function Stack({
         ]
       : []),
     {
+      key: 'template',
+      label: t('Save as a template…'),
+      onSelect: () => onSaveTemplate(entry.id),
+    },
+    {
       key: 'invert',
       label: t('Invert mask'),
       separated: true,
@@ -301,18 +238,20 @@ function Stack({
     {
       key: 'delete',
       label: t('Delete layer'),
+      icon: <LineIcon path={PATHS.bin} className="h-4 w-4" />,
       separated: true,
       onSelect: () => local.removeLayer(entry.id),
     },
   ]
-  const row = 'flex min-h-11 items-center rounded-lg border'
   const rowLook = (isChosen: boolean) =>
     isChosen ? 'border-text bg-surface-muted' : 'border-border bg-surface'
 
   return (
     <ul
+      ref={listRef}
       aria-label={t('Layers')}
-      className="max-h-60 space-y-1 overflow-y-auto overflow-x-hidden pointer-coarse:max-h-none"
+      data-many={layers.length > 2 || undefined}
+      className="layer-list space-y-1"
     >
       {rows.map((entry, at) => {
         const isChosen = entry.id === chosen?.id
@@ -320,12 +259,13 @@ function Stack({
         return (
           <li
             key={entry.id}
-            className={`${row} ${rowLook(isChosen)} ${drag?.id === entry.id ? 'relative z-10 shadow-md' : ''}`}
+            data-chosen={isChosen || undefined}
+            className={`layer-row flex h-9 items-center rounded-lg border pointer-coarse:h-11 ${rowLook(isChosen)} ${drag?.id === entry.id ? 'relative z-10 shadow-md' : ''}`}
             style={shift(at) ? { transform: `translateY(${shift(at)}px)` } : undefined}
           >
             <label
               title={entry.enabled ? t('Hide') : t('Show')}
-              className="grid min-h-11 w-9 flex-shrink-0 cursor-pointer place-items-center"
+              className="relative grid h-full w-9 flex-shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-focus pointer-coarse:w-11"
             >
               <input
                 type="checkbox"
@@ -340,8 +280,9 @@ function Stack({
                     t('Show or hide layer')
                   )
                 }}
-                className="h-4 w-4 accent-primary"
+                className="sr-only"
               />
+              <EyeIcon closed={!entry.enabled} />
             </label>
             {local.saved?.layers.some(({ id }) => id === entry.id) ? (
               <LayerThumb
@@ -353,6 +294,7 @@ function Stack({
             {renaming === entry.id ? (
               <NameField
                 name={name}
+                label={t('Name of the layer')}
                 onDone={(next) => {
                   setRenaming(null)
                   if (next && next !== entry.name)
@@ -367,10 +309,10 @@ function Stack({
               <button
                 type="button"
                 aria-pressed={isChosen}
-                title={t('Double-click to rename')}
-                onClick={() => local.selectLayer(entry.id)}
+                title={`${name}\n${t('Double-click to rename')}`}
+                onClick={() => onChoose(entry.id)}
                 onDoubleClick={() => setRenaming(entry.id)}
-                className={`flex min-h-11 min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-xs font-semibold ${entry.enabled ? '' : 'opacity-50'}`}
+                className={`flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-xs font-semibold ${entry.enabled ? '' : 'opacity-50'}`}
               >
                 <span className="truncate">{name}</span>
                 {hasLayerLook(entry) ? (
@@ -399,80 +341,52 @@ function Stack({
                 items={menuOf(entry, at)}
               />
             </span>
-            <button
-              type="button"
-              disabled={disabled || rows.length < 2}
-              aria-label={t('Move {name}', { name })}
-              title={t('Drag, or use the arrow keys')}
-              onKeyDown={(event) => {
-                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                // Otherwise they would open another photo.
-                event.preventDefault()
-                event.stopPropagation()
-                local.moveLayer(entry.id, event.key === 'ArrowUp' ? 1 : -1)
-              }}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return
-                event.currentTarget.setPointerCapture?.(event.pointerId)
-                startRef.current = event.clientY
-                const height = event.currentTarget.closest('li')?.offsetHeight || 44
-                setDrag({ id: entry.id, by: 0, height: height + 4 })
-              }}
-              onPointerMove={(event) => {
-                if (drag?.id !== entry.id) return
-                setDrag({ ...drag, by: event.clientY - startRef.current })
-              }}
-              onPointerUp={() => {
-                if (drag?.id !== entry.id) return
-                setDrag(null)
-                if (to !== from) local.placeLayer(entry.id, rows.length - 1 - to)
-              }}
-              onPointerCancel={() => setDrag(null)}
-              className="grid min-h-11 w-7 flex-shrink-0 cursor-grab touch-none place-items-center text-text-muted disabled:invisible pointer-coarse:w-11"
-            >
-              <LineIcon path={PATHS.grip} className="h-4 w-4" />
-            </button>
+            {/* Alone, a layer has nowhere to go, and its name gets the room. */}
+            {rows.length > 1 ? (
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label={t('Move {name}', { name })}
+                title={t('Drag, or use the arrow keys')}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                  // Otherwise they would open another photo.
+                  event.preventDefault()
+                  event.stopPropagation()
+                  local.moveLayer(entry.id, event.key === 'ArrowUp' ? 1 : -1)
+                }}
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return
+                  event.currentTarget.setPointerCapture?.(event.pointerId)
+                  startRef.current = event.clientY
+                  const height = event.currentTarget.closest('li')?.offsetHeight || 44
+                  scrolledRef.current = listRef.current?.scrollTop ?? 0
+                  setDrag({ id: entry.id, by: 0, height: height + 4 })
+                }}
+                onPointerMove={(event) => {
+                  if (drag?.id !== entry.id) return
+                  const list = listRef.current
+                  const box = list?.getBoundingClientRect()
+                  // At its edge, the list shows what comes next.
+                  if (list && box && event.clientY < box.top + 12) list.scrollTop -= 6
+                  else if (list && box && event.clientY > box.bottom - 12) list.scrollTop += 6
+                  const scrolled = (list?.scrollTop ?? 0) - scrolledRef.current
+                  setDrag({ ...drag, by: event.clientY - startRef.current + scrolled })
+                }}
+                onPointerUp={() => {
+                  if (drag?.id !== entry.id) return
+                  setDrag(null)
+                  if (to !== from) local.placeLayer(entry.id, rows.length - 1 - to)
+                }}
+                onPointerCancel={() => setDrag(null)}
+                className="layer-row__handle grid h-full w-7 flex-shrink-0 cursor-grab touch-none place-items-center text-text-muted disabled:invisible pointer-coarse:w-11"
+              >
+                <LineIcon path={PATHS.grip} className="h-4 w-4" />
+              </button>
+            ) : null}
           </li>
         )
       })}
-      <li className={`${row} ${rowLook(!chosen)}`}>
-        <button
-          type="button"
-          aria-pressed={!chosen}
-          onClick={() => local.selectLayer(null)}
-          className="min-h-9 flex-1 px-3 text-left text-xs font-semibold"
-        >
-          {t('Photo')}
-        </button>
-      </li>
     </ul>
-  )
-}
-
-function NameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
-  const doneRef = useRef(false)
-  const finish = (value: string | null) => {
-    if (doneRef.current) return
-    doneRef.current = true
-    onDone(value?.trim().slice(0, 60) || null)
-  }
-  return (
-    <input
-      autoFocus
-      type="text"
-      defaultValue={name}
-      maxLength={60}
-      enterKeyHint="done"
-      aria-label={t('Name of the layer')}
-      onFocus={(event) => event.target.select()}
-      onBlur={(event) => finish(event.target.value)}
-      onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === 'Enter') finish(event.currentTarget.value)
-        else if (event.key === 'Escape') finish(null)
-        else return
-        event.stopPropagation()
-      }}
-      className="field mx-1 min-w-0 flex-1"
-    />
   )
 }

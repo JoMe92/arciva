@@ -287,6 +287,10 @@ const texts: Texts = {
   'The project is loaded onto this phone with the next Wi-Fi.':
     'Das Projekt wird mit dem nächsten WLAN auf dieses Handy geladen.',
   'Remove from this phone (waits for Wi-Fi)': 'Von diesem Handy entfernen (wartet auf WLAN)',
+
+  // shared/library/answer.ts
+  'Without a server, only the edits or a look at full strength can be saved, not both.':
+    'Ohne Server kannst du nur die Bearbeitung oder einen Look mit voller Stärke speichern, nicht beides.',
 }
 
 export default texts

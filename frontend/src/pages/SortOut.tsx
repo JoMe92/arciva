@@ -5,7 +5,7 @@ import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
-import { SparkIcon } from '../features/ai/SparkIcon'
+import { AiMark } from '../features/ai/AiMark'
 import OneByOne from '../features/hub/components/OneByOne'
 import { fetchSortOut, type SortOut as Groups, type SortOutGroup } from '../shared/api/discard'
 import type { ImageHubAssetFilters } from '../shared/api/hub'
@@ -91,9 +91,7 @@ function Cards({ data, onOpen }: { data: Groups; onOpen: (key: GroupKey) => void
             title={TITLES[key]}
             size={sizeOf(group)}
             hint={HINTS[key]}
-            icon={
-              key === 'suggested' ? <SparkIcon className="h-4 w-4 flex-shrink-0 text-ai" /> : null
-            }
+            icon={key === 'suggested' ? <AiMark className="h-4 w-4 flex-shrink-0 text-ai" /> : null}
           >
             <Link
               to="/library"

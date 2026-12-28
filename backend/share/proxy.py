@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 from datetime import datetime, timezone
 
 from starlette.datastructures import Headers
@@ -42,8 +43,14 @@ class Proxy:
         await self._app(scope, receive, send)
 
 
+#: Looking goes on for so much after the downloads pause. Without an end, a stranger with
+#: a link could run up any bill.
+LOOKING_BYTES = 10 * 1000**3
+_DOWNLOAD = re.compile(r"/v1/shared/[^/]+(/photos/[^/]+)?/download")
+
+
 class TrafficLimit:
-    """Stops for the rest of the day (UTC), because the provider bills every GB.
+    """Pauses downloads for the rest of the day (UTC): the provider bills every GB.
 
     The sum is kept in the store: a machine that sleeps would forget it.
     """
@@ -75,13 +82,23 @@ class TrafficLimit:
         if scope["type"] != "http" or scope["path"] == "/health":
             return await self._app(scope, receive, send)
         self._start_of_day()
-        if self._sent >= self._limit:
+        limit = self._store.bytes_a_day or self._limit
+        paused = self._sent >= limit
+        path = scope["path"]
+        # Arciva always gets through, or its owner could not raise the limit.
+        closed = self._sent >= limit + LOOKING_BYTES and not path.startswith(
+            "/v1/host/"
+        )
+        if closed or (paused and _DOWNLOAD.fullmatch(path)):
             refusal = PlainTextResponse(
                 "Too much was loaded today. Please try again tomorrow.",
                 503,
                 {"Cache-Control": "no-store"},
             )
             return await refusal(scope, receive, send)
+
+        traffic = {"day_bytes": limit, "sent_bytes": self._sent, "paused": paused}
+        scope = {**scope, "state": {**scope.get("state", {}), "traffic": traffic}}
 
         async def counted(message: Message) -> None:
             if message["type"] == "http.response.body":

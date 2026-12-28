@@ -19,15 +19,55 @@ The editor SHALL let users add up to 16 layers to a photo, name, reorder, hide a
 #### Scenario: What is not local
 - **WHEN** a layer is chosen
 - **THEN** profile, looks, crop, lookup table, retouch, versions, grain, vignette and geometry cannot be used, and noise reduction is not offered
-- **AND** beside a wide photo they stay in their place in gray and say that they are only for the whole photo, while the bar of a phone, which has no room for them, leaves them out
+- **AND** parts of the tools without anything for a layer are not offered then
+- **AND** beside a wide photo, single tools of the other parts stay in their place in gray and say that they are only for the whole photo, while the bar of a phone, which has no room for them, leaves them out
 
 ### Requirement: The stack of layers
-On a wide screen, the layers SHALL be above the tools and SHALL stay in sight while the tools scroll, so that nobody changes the whole photo by mistake. Each layer SHALL show whether it is visible, a small picture of its mask, its name, and whether it changes anything. Layers SHALL be sorted by dragging, with the arrow keys and in the menu of the layer.
+On a wide screen, the layers SHALL be above the tools and SHALL stay in sight while the tools scroll, so that nobody changes the whole photo by mistake. Each layer SHALL show whether it is visible, a small picture of its mask, its name, and whether it changes anything. Below all layers SHALL be the photo itself, with a picture in color, how it was developed and how many tools have changed it, and without a way to move, hide or delete it. Layers SHALL be sorted by dragging, with the arrow keys and in the menu of the layer.
 
 #### Scenario: New layer
 - **WHEN** a user adds a layer
-- **THEN** it applies nowhere, and the brush is ready
-- **AND** a filled layer and an object are offered beside it
+- **THEN** the editor asks what to edit and offers object, background, brush, gradient, circle, brightness, color and the whole photo, each with a short explanation
+- **AND** the tool for the answer is ready, and the photo says what to do until that has been done once
+
+#### Scenario: Nothing moves
+- **WHEN** a user chooses another layer, the photo, another tool or another mask
+- **THEN** the list, the tools of the mask and everything below them stay in their place
+- **AND** what a tool can beyond three controls is offered under "More"
+- **AND** the list is as high as its layers, up to two, or three to four if the window is high enough, so only a new or a deleted layer can move what is below
+
+#### Scenario: No layer yet
+- **WHEN** a photo has no layer
+- **THEN** the list says that a layer changes only a part of the photo, and needs no room for rows that do not exist
+
+#### Scenario: Hidden layer
+- **WHEN** the chosen layer is hidden, also while the user paints on it
+- **THEN** the photo says so and offers to show it
+
+#### Scenario: Copy of a layer
+- **WHEN** a user duplicates "Brush 2"
+- **THEN** the copy gets the next free number, such as "Brush 3"
+
+#### Scenario: Room for the sliders
+- **WHEN** a layer is chosen
+- **THEN** its mask is a part of the tools, before light, color and detail, and the user changes between them with one press, while beside a wide photo the list stays in sight
+- **AND** at 1440 × 900 at least 45 % of the panel for editing is left to the chosen part
+- **AND** taking a tool for the mask, also with a key, shows the part for the mask, and a brush stays ready while the sliders of the layer are used
+
+#### Scenario: Phone
+- **WHEN** a user chooses a layer on a phone, which has no room for all of it
+- **THEN** its mask opens as the part "Mask", which is the first one with the same tools as on a wide screen, and the part "Layers" has the list
+- **AND** a layer for the whole photo opens its sliders instead, as it has no mask to change
+- **AND** both parts are in sight without scrolling
+
+#### Scenario: Waiting for the tap on an object
+- **WHEN** a new layer needs a tap on an object
+- **THEN** only the photo says so, and the panel offers to cancel
+
+#### Scenario: An object is searched
+- **WHEN** a new layer waits for the object to be found
+- **THEN** only the photo says so, with the time and a way to cancel
+- **AND** the panel already shows the tools for the mask, which cannot be used until then
 
 #### Scenario: Choosing
 - **WHEN** a user clicks on the layer that is already chosen
@@ -38,7 +78,7 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **THEN** a message says so and offers to undo it
 
 ### Requirement: Masks
-A mask SHALL consist of parts that add to, subtract from or intersect with the parts before. A part SHALL be a linear gradient, a radial gradient, brush strokes, a range of brightness, a color or an object found in the photo.
+A mask SHALL consist of parts that add to, subtract from or intersect with the parts before. A part SHALL be a linear gradient, a radial gradient (called circle), brush strokes, a range of brightness, a color or an object found in the photo.
 
 #### Scenario: Mask on the photo
 - **WHEN** a user paints or moves a mask
@@ -47,12 +87,40 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 
 #### Scenario: Tools of the mask
 - **WHEN** a layer is chosen
-- **THEN** brush, eraser, gradients, brightness, color and object are one press away
+- **THEN** brush, object, gradient, circle, brightness and color are one press away, with their names always in sight
+- **AND** the user chooses whether they add to the mask or take away from it
 - **AND** a tool goes on with the part that it has made before
+
+#### Scenario: A tool is only tried
+- **WHEN** a user chooses a tool and ends it without moving, setting, tapping or painting anything
+- **THEN** the mask is the same as before, and nothing is saved
+
+#### Scenario: Paint and take away in turn
+- **WHEN** a user changes between "Add" and "Remove" and paints after each change
+- **THEN** each stroke does what is chosen, with the same result as painting on what is there
+- **AND** the mask gets at most two further parts for that, however often it changes
+- **AND** masks that were saved before look the same
+
+#### Scenario: No room
+- **WHEN** the mask has no room for a stroke
+- **THEN** the photo says so and nothing is painted
+
+#### Scenario: Strength
+- **WHEN** the brush is chosen
+- **THEN** its size, soft edge and strength stand together, apart from the opacity of the layer
+- **AND** the photo shows the brush while they change
+
+#### Scenario: Last part deleted
+- **WHEN** a user deletes the only part of a mask
+- **THEN** the layer applies nowhere, and does not suddenly change the whole photo
+
+#### Scenario: Show the mask
+- **WHEN** a user presses "Show mask"
+- **THEN** the photo shows or hides at once where the layer applies
 
 #### Scenario: Keys
 - **WHEN** a layer is chosen while its photo is edited
-- **THEN** `B` takes the brush, `E` the eraser, Alt changes between them while it is held, `M` changes how the mask is shown, and `[` and `]` change the size of the brush
+- **THEN** `B` takes the brush, `E` lets the brush take away, Alt changes between both while it is held, `M` shows or hides the mask, `O` changes between lightening and darkening on a layer of Dodge & Burn, and `[` and `]` change the size of the brush
 - **AND** without a layer, `B` shows the photo without edits and `E` exports
 
 #### Scenario: Opposite mask
@@ -63,12 +131,36 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 - **WHEN** the photo is turned, cropped or straightened afterwards
 - **THEN** the mask stays on the same content
 
+#### Scenario: Tool with the keyboard
+- **WHEN** a tool that is set on the photo is chosen with the keyboard
+- **THEN** the focus goes to the photo or to the first handle there, and back to the tool when it ends
+- **AND** after a click or a tap the focus stays where it is
+
 ### Requirement: Objects by a click
 The editor SHALL find the object at a clicked place and use it as a mask. The model SHALL run on the device, and on the server if the device cannot.
 
+#### Scenario: Correct the object
+- **WHEN** a user clicks beside the chosen object
+- **THEN** what is found there is added, and nothing is taken away
+- **AND** a click on the object takes away what is found there, and adds nothing
+- **AND** for a mask of several areas, a click takes away what the layer covers at this place, and adds what it does not cover
+- **AND** "Add" and "Remove" are not offered meanwhile, and the marks on the photo say what the layer covers more or less since then
+
+#### Scenario: Keyboard
+- **WHEN** the photo waits for a place and has the focus of the keyboard
+- **THEN** the arrow keys move a cross on it, and Enter chooses the place
+
 #### Scenario: Wrong size
-- **WHEN** the found object is too small or too large
-- **THEN** the user can choose another size, or add and exclude places by further clicks
+- **WHEN** the last click has found too little or too much
+- **THEN** the user can choose "Only this part" or "The whole object"
+
+#### Scenario: Background
+- **WHEN** a user chooses the background for a new layer and clicks on an object
+- **THEN** the layer applies everywhere but on the object
+
+#### Scenario: Object from before
+- **WHEN** a user opens a photo whose mask was stored earlier
+- **THEN** the photo looks the same, and further clicks go on with the stored mask
 
 #### Scenario: Export
 - **WHEN** a photo with such a mask is exported
@@ -80,6 +172,7 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 #### Scenario: Copy to other photos
 - **WHEN** edits are copied, or saved as a look
 - **THEN** layers with gradients, brightness and color are taken along, and layers that were painted or found in the photo are not
+- **AND** copying says how many were left out, and with nothing else to copy that painted layers cannot be copied
 
 #### Scenario: Page from before an update
 - **WHEN** a page that does not know layers saves other adjustments
@@ -89,15 +182,61 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 - **WHEN** the image of a mask cannot be found
 - **THEN** saving and exporting say so instead of leaving the mask out
 
+### Requirement: Ready layers
+Where a new layer begins, the editor SHALL also offer templates, in sight at once on every screen: Dodge & Burn, darken the sky, brighten a face, softer skin, clearer eyes, bring back highlights and mute the background, and before them the templates of the user. A template SHALL make named layers with one press, and one line SHALL say what to do next. The templates that come with Arciva MUST NOT change the photo before the user has painted, drawn or tapped something, and their values SHALL be so weak that the photo does not show that a template was used. What they made SHALL be ordinary layers, which preview, zoom and export show alike.
+
+#### Scenario: Dodge & Burn
+- **WHEN** a user chooses Dodge & Burn
+- **THEN** there is one layer that lightens and one that darkens, and a soft and weak brush is ready, with which every stroke adds a little
+- **AND** one press or `O` changes between both, and they can be limited to shadows, midtones or highlights without losing what was painted
+- **AND** the color of the mask is not shown until the user asks for it
+- **AND** choosing one of the two again turns the brush on
+- **AND** the strength of the brush stands directly below "Lighten" and "Darken", at the same place on a phone and beside a photo
+
+#### Scenario: Dodge & Burn again
+- **WHEN** the photo has both layers already
+- **THEN** choosing it goes on with them, and one of them that was deleted comes back once it is needed
+
+#### Scenario: Gradient or circle
+- **WHEN** a template needs a gradient or a circle
+- **THEN** one movement over the photo draws it, a tap or the Enter key puts one of the usual size there
+
+#### Scenario: Brush of a template
+- **WHEN** a user changes size, edge or strength of the brush on a layer from a template
+- **THEN** this device keeps it for this template, and the brush of other layers stays as it was
+- **AND** a reset leads back to what the template begins with, which does not count as changed
+
+#### Scenario: Strength for taking away
+- **WHEN** a user changes to "Remove"
+- **THEN** the brush has a strength of its own, at first the full one, which is remembered apart from the one for painting
+
+#### Scenario: Bright sky
+- **WHEN** somebody paints with "Bring back highlights" over a bright sky
+- **THEN** the sky stays bright, and the differences in it stay visible
+
+#### Scenario: Pen
+- **WHEN** a user paints a mask with a pen that tells its pressure
+- **THEN** a stroke is as strong as its hardest press, and a normal press has the full strength of the brush
+
+#### Scenario: Save a template
+- **WHEN** a user saves a layer, or all layers of the photo together, as a template
+- **THEN** the editor says before that painted parts and found objects belong to the photo and are not saved
+- **AND** a name that is taken, or too many templates, are answered in words, and nothing that was typed is lost
+
+#### Scenario: Order of own templates
+- **WHEN** a user renames, moves or deletes an own template
+- **THEN** this happens in the list where layers begin, and deleting asks before
+- **AND** with a name that is taken, the field stays open with what was typed and says why, until something is changed
+
 ### Requirement: Templates for layers
-The server SHALL keep templates for layers with a name, their adjustments, opacity, the way a layer starts, a mask and a brush, in an order the user chooses. They belong to one account and MUST NOT be visible to others. A layer can say from which template it is.
+The server SHALL keep templates for layers with a name, their adjustments, opacity, the way a layer starts, a mask and a brush, or several such layers together, in an order the user chooses. They belong to one account and MUST NOT be visible to others. A layer can say from which template it is.
 
 #### Scenario: Painted or found masks
 - **WHEN** a template is saved from a layer whose mask has painted parts or found objects
 - **THEN** these parts are left out, and gradients, brightness and color are kept
 
 #### Scenario: Name is taken
-- **WHEN** a template gets a name that another one of the user has
+- **WHEN** a template gets a name that another one of the user has, also if only capital letters differ
 - **THEN** it is refused, and nothing changes
 
 #### Scenario: Deleted template

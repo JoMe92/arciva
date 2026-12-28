@@ -3,14 +3,7 @@ import { request } from './request'
 
 /** How the user says where a new layer applies. */
 export type LayerStart =
-  | 'brush'
-  | 'linear'
-  | 'radial'
-  | 'object'
-  | 'background'
-  | 'luma'
-  | 'color'
-  | 'whole'
+  'brush' | 'linear' | 'radial' | 'object' | 'background' | 'luma' | 'color' | 'whole'
 
 /** What a new layer begins with. */
 export type LayerPresetSettings = {
@@ -25,14 +18,18 @@ export type LayerPresetSettings = {
   brush?: { size: number; hardness: number; flow: number } | null
 }
 
-export type LayerPreset = LayerPresetSettings & {
-  id: string
-  name: string
-  /** In the list, from 0. */
-  position: number
-}
+/** A template with several layers has them here, the lowest first. */
+type WithGroup = { group?: ({ name: string } & LayerPresetSettings)[] | null }
 
-export type NewLayerPreset = { name: string } & Partial<LayerPresetSettings>
+export type LayerPreset = LayerPresetSettings &
+  WithGroup & {
+    id: string
+    name: string
+    /** In the list, from 0. */
+    position: number
+  }
+
+export type NewLayerPreset = { name: string } & Partial<LayerPresetSettings> & WithGroup
 
 const PATH = '/v1/layer-presets'
 
@@ -63,8 +60,7 @@ export async function addLayerPreset(preset: NewLayerPreset): Promise<LayerPrese
 export const updateLayerPreset = (
   id: string,
   changes: Partial<NewLayerPreset & Pick<LayerPreset, 'position'>>
-) =>
-  request<LayerPreset>(`${PATH}/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
+) => request<LayerPreset>(`${PATH}/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
 
 export const deleteLayerPreset = (id: string) =>
   request<void>(`${PATH}/${id}`, { method: 'DELETE' })

@@ -11,10 +11,8 @@ export const besideChat = () =>
 
 /** What can be used as well while this one is open: a dialog and the assistant beside it. */
 function neighbourOf(dialog: HTMLElement): HTMLElement | null {
-  if (dialog.matches(CHAT)) return dialog.dataset.full ? null : besideChat()
-  return dialog.matches(BESIDE_CHAT)
-    ? document.querySelector<HTMLElement>(`${CHAT}:not([data-full])`)
-    : null
+  if (dialog.matches(CHAT)) return besideChat()
+  return dialog.matches(BESIDE_CHAT) ? document.querySelector<HTMLElement>(CHAT) : null
 }
 
 const targetsIn = (dialog: HTMLElement) =>

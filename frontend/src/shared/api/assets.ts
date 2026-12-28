@@ -106,6 +106,8 @@ export type AssetDetail = {
   kind?: string | null
   /** From the phone. The list of the project may know newer edits. */
   kept?: boolean
+  /** When the page asked, on the clock of `performance`. It may have saved edits since. */
+  askedAt?: number
   /** Only the phone has it, see `shared/library`. The server never says this. */
   on_phone?: boolean
 }
@@ -480,6 +482,8 @@ export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: Re
 export type SuggestedAdjustments = {
   exposure?: { exposure: number; contrast: number; highlights: number; shadows: number }
   color?: { temperature: number; tint: number }
+  /** Upright edges run together, as the camera looked up or down. Older servers do not say it. */
+  converging?: boolean
   /** Straightens the photo without empty corners. */
   crop?: {
     rotation: number

@@ -1,7 +1,8 @@
 """The one place that opens the models, and decides what they run on.
 
-That is the processor. Only a helper may set `card`, see `backend/helper/graphics.py`:
-a server that answers its users should not depend on the driver of a graphics card.
+That is the graphics card where `card` is set, by the worker of a server or by a helper,
+see `backend/helper/graphics.py`. Everything else, and every computer without a card that
+passed its trial, uses the processor.
 """
 
 from __future__ import annotations
@@ -88,6 +89,9 @@ def on_processor(
     # Without it, the memory is given back. Loading again takes less than a second.
     options.enable_cpu_mem_arena = keep_memory
     options.log_severity_level = 3
+    if threads:
+        # Threads that wait would keep almost all cores busy, although others need them.
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     return onnxruntime.InferenceSession(
         str(path), options, providers=["CPUExecutionProvider"]
     )

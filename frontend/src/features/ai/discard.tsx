@@ -2,7 +2,7 @@ import LoadFailed from '../../components/LoadFailed'
 import { useQuery } from '@tanstack/react-query'
 import { getOpinion, type AiWorth, type DiscardReason } from '../../shared/api/ai'
 import { CloseIcon } from '../workspace/components/icons'
-import { SparkIcon } from './SparkIcon'
+import { AiMark } from './AiMark'
 import { t } from '../../shared/i18n'
 
 type Marked = {
@@ -28,7 +28,7 @@ export function DiscardBadge({ onPhoto = false }: { onPhoto?: boolean }) {
         onPhoto ? 'border-current text-on-photo' : 'border-ai text-ai'
       }`}
     >
-      <SparkIcon className="h-2.5 w-2.5" />
+      <AiMark className="h-2.5 w-2.5" />
       <CloseIcon className="h-2.5 w-2.5" />
     </span>
   )
@@ -77,7 +77,7 @@ export function DiscardNote({
     >
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 font-semibold">
-          <SparkIcon className={`h-4 w-4 flex-shrink-0 ${onPhoto ? '' : 'text-ai'}`} />
+          <AiMark className={`h-4 w-4 flex-shrink-0 ${onPhoto ? '' : 'text-ai'}`} />
           {worth ? reasonOf(worth) : t('AI suggests to delete it')}
         </p>
         {worth?.sentence ? <p>{worth.sentence}</p> : null}

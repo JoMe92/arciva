@@ -1,6 +1,7 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
 import type { CropRect } from '../types'
 import { moveFrame, resizeFrame, visibleFrame, type CropDraft, type CropHandle } from '../cropUtils'
+import { focusIfLost } from '../../../shared/focus'
 import { t } from '../../../shared/i18n'
 
 /** Large enough for a finger. The visible marks are smaller. */
@@ -41,6 +42,9 @@ export function CropFrame({ width, height, draft, onChange }: CropFrameProps) {
     y: number
     frame: CropRect
   } | null>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  // "Crop photo" is gone now, and the arrow keys move the frame.
+  useEffect(() => focusIfLost(frameRef.current), [])
   const frame = visibleFrame(draft)
   const box = {
     left: frame.x * width,
@@ -85,6 +89,7 @@ export function CropFrame({ width, height, draft, onChange }: CropFrameProps) {
         <div className="absolute shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]" style={box} />
       </div>
       <div
+        ref={frameRef}
         role="group"
         tabIndex={0}
         aria-label={t('Crop frame. Arrow keys move it, Shift and arrow keys resize it.')}

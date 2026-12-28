@@ -114,6 +114,8 @@ const texts: Texts = {
   'Turn frame': 'Rahmen drehen',
   Angle: 'Winkel',
   Reset: 'Zurücksetzen',
+  'Lines on the photo. Tab goes to their ends, arrow keys move them.':
+    'Linien auf dem Foto. Tab geht zu ihren Enden, die Pfeiltasten verschieben sie.',
   // features/workspace/components/CropFrame.tsx
   'Crop frame. Arrow keys move it, Shift and arrow keys resize it.':
     'Zuschneiderahmen. Die Pfeiltasten verschieben ihn, mit Umschalt ändern sie seine Größe.',

@@ -1,3 +1,5 @@
+import { useEffect, useRef, type RefObject } from 'react'
+import { focusIfLost } from '../../../shared/focus'
 import { t } from '../../../shared/i18n'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import { formatPercent } from '../../../shared/format'
@@ -13,6 +15,16 @@ const MODES = [
   { mode: 'both', label: t('Both', undefined, 'directions') },
 ] as const
 
+/** The button that starts drawing gets the keyboard when it has ended, or the other one. */
+function useFocusAfter(active: boolean, start: RefObject<HTMLButtonElement | null>, other = start) {
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active)
+      focusIfLost(start.current?.disabled === false ? start.current : other.current)
+    wasActive.current = active
+  }, [active, other, start])
+}
+
 /**
  * Straightens a photo with lines that lie on it. Everything keeps its place, also before there are
  * lines, so that nothing moves under the finger.
@@ -23,6 +35,10 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
   const disabled = noPhoto || cropping
   const guides = whole.geometry.guides
   const { active, mode, lines, full, searching } = tool
+  const changeRef = useRef<HTMLButtonElement>(null)
+  const modeRef = useRef<HTMLButtonElement>(null)
+  // Without lines, "Change lines" cannot be used. On a phone, the bar has the button.
+  useFocusAfter(active && !compact, changeRef, modeRef)
   const pressed = active || lines.length > 0
   const set = (change: { strength?: number; aspect?: number }) =>
     slideWhole((prev) =>
@@ -34,8 +50,9 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
   return (
     <div className="space-y-3">
       <div role="group" aria-label={t('Straighten')} className="button-pairs">
-        {MODES.map(({ mode: own, label }) => (
+        {MODES.map(({ mode: own, label }, index) => (
           <button
+            ref={index ? undefined : modeRef}
             key={own}
             type="button"
             aria-pressed={pressed && mode === own}
@@ -91,6 +108,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
         {/* On a phone, the bar has it. */}
         {compact ? null : (
           <button
+            ref={changeRef}
             type="button"
             disabled={disabled || !lines.length}
             onClick={tool.open}
@@ -143,6 +161,8 @@ export function LinesBar({
   fixed: boolean
 }) {
   const { active, lines } = tool
+  const startRef = useRef<HTMLButtonElement>(null)
+  useFocusAfter(active, startRef)
   return (
     <div
       role="group"
@@ -164,6 +184,7 @@ export function LinesBar({
           </>
         ) : (
           <button
+            ref={startRef}
             type="button"
             disabled={disabled}
             onClick={tool.open}

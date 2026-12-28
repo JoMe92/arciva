@@ -195,6 +195,24 @@ describe('lines on the photo', () => {
     expect(steps.mock.lastCall![0].geometry.guides).toBeNull()
   })
 
+  it('give the keyboard to the photo at the start, and back to their button at the end', () => {
+    // The button that starts it keeps its place while drawing, but cannot be seen.
+    render(<style>{'.invisible { visibility: hidden }'}</style>)
+    render(<Editor steps={vi.fn()} />)
+    press('+ Level line')
+    press('Done')
+    screen.getByRole('button', { name: 'Change lines' }).focus()
+    press('Change lines')
+    const area = screen.getByRole('group', { name: /^Lines on the photo/ })
+    expect(area).toHaveFocus()
+    screen.getByRole('button', { name: 'Start of level line 1' }).focus()
+    fireEvent.keyDown(document.activeElement!, { key: 'Delete' })
+    expect(area).toHaveFocus()
+    screen.getByRole('button', { name: 'Done' }).focus()
+    press('Done')
+    expect(screen.getByRole('button', { name: 'Vertical' })).toHaveFocus()
+  })
+
   it('come back when the other direction counts again', () => {
     const steps = vi.fn()
     render(<Editor steps={steps} />)

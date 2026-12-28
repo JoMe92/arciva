@@ -106,6 +106,10 @@ A user SHALL be able to correct the perspective of a photo with two to four line
 - **WHEN** a user sets the strength to less or more than 100 %
 - **THEN** the lines lean a little in one or the other direction, and at 0 % the photo has its own perspective
 
+#### Scenario: Lines with only the keyboard
+- **WHEN** a user presses "Change lines" with the keyboard, and later "Done"
+- **THEN** the lines on the photo have the focus from the start, and "Change lines" has it at the end
+
 #### Scenario: Lines that contradict each other
 - **WHEN** no perspective makes all lines straight, or it would tear the photo apart
 - **THEN** a sentence says what is wrong with them, and the photo stays as it was

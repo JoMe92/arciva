@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { focusIfLost } from '../../../shared/focus'
 import { t } from '../../../shared/i18n'
 import type { PhotoMap } from '../layers/photoMap'
 import { Handle, Lines, TOUCH } from '../layers/PhotoToolOverlay'
@@ -150,6 +151,9 @@ export function LinesOnPhoto({
 }) {
   const { lines, mode, full, chosen, choose } = tool
   const frame = { map, width, height }
+  const areaRef = useRef<HTMLDivElement>(null)
+  // The button that started this is gone, or the line whose end had the keyboard.
+  useEffect(() => focusIfLost(areaRef.current), [lines.length])
   const [drawing, setDrawing] = useState<Drawing | null>(null)
   const drawingRef = useRef<Drawing | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
@@ -206,7 +210,14 @@ export function LinesOnPhoto({
       : null
 
   return (
-    <div className="absolute inset-0" data-testid="photo-lines">
+    <div
+      ref={areaRef}
+      role="group"
+      tabIndex={-1}
+      aria-label={t('Lines on the photo. Tab goes to their ends, arrow keys move them.')}
+      className="absolute inset-0 outline-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2"
+      data-testid="photo-lines"
+    >
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
           className="absolute shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"

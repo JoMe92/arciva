@@ -73,6 +73,9 @@ object Offline {
         Thread { known.account?.let(known::store)?.trim(PICTURES) }.start()
     }
 
+    /** Who is logged in, as far as this phone knows. */
+    fun account(context: Context): String? = settings(context).getString(ACCOUNT, null)
+
     /** Who is known here, as a name for files. Another server has other accounts. */
     fun known(context: Context): String? = keyOf(Server.saved(context), settings(context).getString(ACCOUNT, null))
 

@@ -57,6 +57,7 @@ What a rule does with a file depends on what the server has of it:
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
 - The app adds the cookies to its own requests itself (`WebCookies.kt`), after it has checked the server. The plugin of Capacitor for cookies is off (`MainActivity.kt`), as it would add them to every request. It also removed cookies without an end each time the app was opened. Now they stay, such as the login of a proxy. Those of Arciva all have an end.
+- Without HTTPS, another device can leave cookies in the app. The first start after the update keeps only those of Arciva (`OldCookies.kt`). The same happens once after each start if the checked server answers 431, as it does if the cookies are too large. While Android has no WebView, such as during its update, the next start tries again.
 - **ID and marks of the phone:** if the server knows `phone-ids`, an upload brings the ID that the photo has in the local library, its stars, label and flag in the project of the upload, and whether edits follow. The answer names the ID that counts, and the library follows. An older server gives the ID as before.
 - Only the interface sends changes. While some wait, the notification says that the app has to be opened.
 - The backup deletes nothing on the phone.
@@ -156,6 +157,25 @@ On a metered network, the app is *saving*: lists and changes go through, and a p
 - **Large files** leave the phone only with a permission: the interface asks the user and calls `permit`, and `ServerRequests.kt` refuses everything else. A new address with files belongs into `backend/tests/fixtures/file_addresses.json` and, if it is large, into `Weight.kt`. Tests fail if one is missing.
 - **Downloads and cards** that began on Wi-Fi wait for the next one, unless the user has allowed mobile data for them.
 - **The interface** knows the state from `status().data` of the plugin `ArcivaOffline`, and which pictures are here from `has` and `photos`, see `frontend/src/shared/mobileData.ts`. In a browser and with an older app, everything is loaded as before.
+
+## Downloads
+
+With HTTPS, the system loads files of the server (`DownloadManager`), as in a browser. Without HTTPS, the app does it itself, so that it can check the server before each question. The system would start whenever it wants, for example in another network, and send the login to whatever has the address there. The code is in `mobile/android/…/download/`:
+
+| File | Task |
+| --- | --- |
+| `FileLoader.kt` | Loads a file and goes on where it was. Without Android, so that it can be tested |
+| `Download.kt` | The downloads that are not over yet |
+| `PartFile.kt` | The file in the folder for downloads. Other apps see it only when it is complete |
+| `DownloadWorker.kt` | Runs like a long backup, also while the app is closed, and shows how far it is |
+| `Downloads.kt` | Starts and ends them, and takes over those that older versions gave to the system |
+
+- **Going on:** the app asks for the rest with `Range` and `If-Range`. If the server has another version by now, it sends the whole file, and the app begins anew. A project that changes on the way is such a case. After five times, the download ends with a message.
+- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing.
+- **Refused:** if the server says that there is no such file, the app does not ask again. If it cannot be reached, the app tries for six days, as Android removes incomplete files after a week.
+- **After the update** from a version before, the app ends what the system had not completed yet, and begins it anew on Wi-Fi. Android does not say which account began it. So it only does this if somebody is logged in, and the server refuses files of others. If nobody is, a notification says that the download has ended.
+- **When it is complete,** the app first notes that and then makes the file visible. If it ends between the two, the next run loads nothing again.
+- Without the permission for notifications, a download runs without a sign of it. The app asks for it at the first one.
 
 ## Memory cards and drives
 

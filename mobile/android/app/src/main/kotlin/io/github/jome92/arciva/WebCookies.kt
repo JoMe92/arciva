@@ -11,6 +11,8 @@ class WebCookies(private val context: Context, private val origin: String) : Coo
     /** After a logout that broke off, the backup must not go on with it. */
     override fun read(): String? = if (Offline.isLoggingOut(context)) null else manager.getCookie(origin)
 
+    override fun refused() = OldCookies.cleanAfterRefusal(origin)
+
     override fun write(header: String) {
         manager.setCookie(origin, header)
         manager.flush()

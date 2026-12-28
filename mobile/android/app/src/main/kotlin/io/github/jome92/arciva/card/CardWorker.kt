@@ -1,14 +1,11 @@
 package io.github.jome92.arciva.card
 
-import android.app.job.JobInfo
 import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
-import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -26,6 +23,8 @@ import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.Sender
 import io.github.jome92.arciva.backup.SourceFile
+import io.github.jome92.arciva.backup.UncheckedWifi
+import io.github.jome92.arciva.backup.WorkNetwork
 import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.NetworkGate
 import io.github.jome92.arciva.data.PhoneData
@@ -34,7 +33,7 @@ import java.io.IOException
 
 /** Imports a memory card or drive, as [CardSettings] says. */
 class CardWorker(context: Context, parameters: WorkerParameters) :
-    LongWorker(context, parameters, R.string.card_running, notificationId = 2, JobInfo.NETWORK_TYPE_NONE) {
+    LongWorker(context, parameters, R.string.card_running, notificationId = 2, WorkNetwork.NONE) {
     /** For the interface. */
     class Progress(val name: String, val done: Int, val total: Int, val bytes: Long, val totalBytes: Long)
 
@@ -81,6 +80,9 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             end("other-account")
         } catch (_: Server.OtherServer) {
             settings.problem = "other-server"
+            Result.retry()
+        } catch (_: Server.UnknownServer) {
+            settings.problem = UncheckedWifi.UNKNOWN_SERVER
             Result.retry()
         } catch (_: IOException) {
             settings.problem = "no-connection"
@@ -165,7 +167,10 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     private fun send(card: CardImport, files: List<CardFile>, data: MobileData, gate: NetworkGate): Boolean {
         val origin = Server.saved(applicationContext) ?: throw IOException()
-        val api = ArcivaApi(origin, WebCookies(applicationContext, origin)) { Server.check(applicationContext, origin) }
+        val api = ArcivaApi(origin, WebCookies(applicationContext, origin)) {
+            // While somebody uses the app, its interface asks the same server.
+            Server.check(applicationContext, origin, mayLearn = isAppOpen || !UncheckedWifi.isUnchecked(applicationContext))
+        }
         if (api.account() != card.account) throw OtherAccount()
         if (card.project != null && card.title != null) api.createProject(card.project, card.title)
         val log = BackupLog(BackupDatabase.of(applicationContext), "$origin ${card.account} card")
@@ -230,17 +235,24 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         var progress: Progress? = null
             private set
 
+        /** In the background, it could not tell whether it is the right server. */
+        fun goOnWhileOpen(context: Context) {
+            val settings = CardSettings(context)
+            if (settings.problem != UncheckedWifi.UNKNOWN_SERVER) return
+            if (settings.current != null && !settings.finished) start(context)
+        }
+
         /**
          * A run that has already begun starts again, and goes on with what is left. With `onlyFree`,
          * as soon as there is a network that costs nothing.
          */
         fun start(context: Context, onlyFree: Boolean = false) {
-            val network = if (onlyFree) NetworkType.UNMETERED else NetworkType.NOT_REQUIRED
+            val network = if (onlyFree) WorkNetwork.FREE else WorkNetwork.NONE
             WorkManager.getInstance(context).enqueueUniqueWork(
                 RUN,
                 ExistingWorkPolicy.REPLACE,
                 OneTimeWorkRequestBuilder<CardWorker>()
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build()).build(),
+                    .setConstraints(network.constraints()).build(),
             )
         }
     }

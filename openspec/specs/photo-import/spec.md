@@ -46,7 +46,7 @@ On phones, the photo grid of a project SHALL offer the import without changing t
 - **THEN** an import button is visible above the photos
 
 ### Requirement: Receive photos from other apps
-The installed app SHALL accept photos shared from other apps and SHALL ask for their destination before importing them.
+The installed app SHALL accept photos shared from other apps and SHALL ask for their destination before importing them. Photos that wait SHALL belong to the account that was logged in when they were shared, also after its login has expired, and MUST NOT be shown to another account. After a week, or when this account logs out, they SHALL be deleted.
 
 #### Scenario: Into a project
 - **WHEN** a user shares three photos from the gallery and chooses a project
@@ -59,6 +59,14 @@ The installed app SHALL accept photos shared from other apps and SHALL ask for t
 #### Scenario: Not signed in
 - **WHEN** photos are shared while the user is signed out
 - **THEN** they are offered for import after signing in
+
+#### Scenario: Another account in the same browser
+- **WHEN** a user shares photos, the login expires, and another account logs in
+- **THEN** the other account does not see them, and they are there again when the first one logs in
+
+#### Scenario: Kept by an earlier version
+- **WHEN** photos wait in a browser, and nobody knows whose they are
+- **THEN** no account sees them, and the page for the import says how many have to be shared again
 
 #### Scenario: Upload fails
 - **WHEN** the connection breaks during the import

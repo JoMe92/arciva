@@ -46,6 +46,33 @@ New photos SHALL be sent while the app is closed, whether the user has swiped it
 - **WHEN** a user stops the app in the settings of Android
 - **THEN** nothing is sent until somebody opens it
 
+### Requirement: Wi-Fi without internet
+From Android 9 on, the backup SHALL also begin in a network that is not metered and in which Android finds no internet, if the app can recognise the server by its certificate or its key. The rules for metered networks MUST NOT change. Neither a photo nor the login MUST be sent before the server has shown who it is.
+
+#### Scenario: Server at home without internet
+- **WHEN** the phone is in the Wi-Fi of the server, Android finds no internet there, and the user has connected the app with the server
+- **THEN** new photos are sent, also while the app is closed
+
+#### Scenario: Metered network
+- **WHEN** Android finds no internet in a metered network, and the rule does not allow mobile data
+- **THEN** the photos wait
+
+#### Scenario: A login page answers
+- **WHEN** something else answers at the address of the server, for example the login page of a hotel
+- **THEN** it gets neither a photo nor the login
+
+#### Scenario: The server cannot show who it is
+- **WHEN** the server has no certificate, the app does not know its key, and Android finds no internet
+- **THEN** the backup waits in the background, and the app says why
+
+#### Scenario: Reason in the app
+- **WHEN** photos wait because of a Wi-Fi in which Android finds no internet
+- **THEN** the app says so and what the user can do, and it says nothing of it if no photo waits
+
+#### Scenario: Update of the app
+- **WHEN** a backup or an import was planned by a version before
+- **THEN** it follows this rule after the next start of the app, once, and nothing that runs or waits is lost
+
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
 

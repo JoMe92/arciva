@@ -71,9 +71,9 @@ class BackupTransfer : JobService() {
         /** Returns false if Android does not allow it. The app has to be open. */
         fun start(context: Context, rule: Rule, bytes: Long): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
-            val job = JobInfo.Builder(JOB, ComponentName(context, BackupTransfer::class.java))
+            val network = if (rule.mobileData) WorkNetwork.ANY else WorkNetwork.forAll(context)
+            val job = network.addTo(JobInfo.Builder(JOB, ComponentName(context, BackupTransfer::class.java)))
                 .setUserInitiated(true)
-                .setRequiredNetworkType(if (rule.mobileData) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED)
                 .setEstimatedNetworkBytes(JobInfo.NETWORK_BYTES_UNKNOWN.toLong(), bytes)
                 .setExtras(
                     PersistableBundle().apply {

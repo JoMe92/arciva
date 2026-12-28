@@ -85,13 +85,13 @@ import {
   copyGroups,
   mirrorEdits,
   groupsToCopy,
+  describeChange,
   withFraming,
   withoutLook,
   areQuickFixStatesEqual,
   copyChangedGroups,
   resetQuickFixGroup,
   type QuickFixGroupKey,
-  describeChange,
 } from './quickFixState'
 import { applyLook, setsProfile, type Look } from './lookSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'

@@ -217,8 +217,9 @@ export function BlackWhiteTool({
             {t('Sets how bright each color becomes. You can change it below.')}
           </p>
         </div>
-        {/* Two columns for fingers, so that a phone shows all of them at once (LAY-20). */}
-        <div className="grid gap-x-4 gap-y-2 pointer-coarse:grid-cols-2 pointer-coarse:gap-y-0">
+        {/* Two columns for fingers, so that a phone shows all of them at once (LAY-20). With large
+            text, there is only room for the names in one. */}
+        <div className="grid gap-x-4 gap-y-2 pointer-coarse:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] pointer-coarse:gap-y-0">
           {MIXED.map(({ key, label }) => (
             <SliderControl
               key={key}

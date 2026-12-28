@@ -347,6 +347,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **A page or list that loads:** `Loading.tsx`, one sentence that names what is loading: "Loading the galleries…". It is muted and in the middle of the free room, also in a dialog.
 - **Content that arrives:** where its shape is known, grey shapes of the same size, instead of the sentence, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **A photo in a grid:** `GridPicture.tsx`, with `.photo-place` until the photo can be painted: a quiet area in the shape of the photo, or of the whole tile if the photo fills it. No shimmer: hundreds of tiles would move at once. What comes from the cache appears at once, everything else fades in. A photo whose picture does not exist yet shows `PendingPhoto.tsx` instead.
+- **Something that goes on for days**, with other people: the steps in a row, each with its number, or a tick once it is done, its name, and below it the day. The current one has `aria-current="step"`. Below the steps is one sentence that begins with "Next:", and the button for it. See `GalleryFlow.tsx`.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 
@@ -429,13 +430,15 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Assistant
 
-`AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).
+`AgentPanel.tsx`, on every page. It shares the screen with the page and never covers it: from 1024 px on it is a column on the right, which `ResizeHandle.tsx` makes up to half of the screen wide and "Half of the screen" sets to exactly that. Below, the page has the upper half and the chat the lower one, and on screens lower than 500 px they are side by side. It never fills the whole screen. Its content is at most 48 rem wide (`.agent-column`).
 
-- `agentSize.ts` keeps the width and gives it to the styles. What is fixed to the screen but belongs to the page has the class `.beside-agent`.
-- **Beside a dialog:** `ModalShell` and `OverlayDialog` have its button in the header, move aside from 1024 px on, and lie below it on smaller screens. They report themselves to `shared/openDialogs.ts`, so that a request says which dialog, part and failure the user sees. A dialog with `danger` is a question: it covers the chat. `trapTab.ts` lets Tab go from one to the other.
+- `agentSize.ts` keeps the width and gives it to the styles. `index.css` turns it into `--agent-beside` and `--agent-below`, the room the chat takes at the right and at the bottom.
+- `.app-screen` ends above the chat by itself. A page that scrolls as a whole has `.app-page` instead. What is fixed to the screen but belongs to the page has the class `.beside-agent`, or `.above-agent` if it has the full width, such as a navigation.
+- `AgentChats.tsx` is the list of the chats, in the place of the conversation. The name of the chat in the header opens it. It is built from groups with a title (`groupChats`): the open project, the other projects, the rest. A row has the title, the time of the last request, and an `OverflowMenu` for rename, project, archive and delete; what needs a field or a second look is a `ModalShell` with `ofAssistant`, which covers the chat. It has to fit into 320 px.
+- **Beside a dialog:** `ModalShell` and `OverlayDialog` have its button in the header, move aside for it like the page: to its left, and on a phone above it. They report themselves to `shared/openDialogs.ts`, so that a request says which dialog, part and failure the user sees. A dialog with `danger` is a question: it covers the chat. `trapTab.ts` lets Tab go from one to the other.
 - **After a failure:** `<AskAssistant about={message} />` below a `.message--danger` opens the chat with a question about it. It shows nothing without a message and while the AI is off. Passwords, tokens and keys are taken out.
 - **Commands:** `AnswerText.tsx` shows what stands between lines of ``` as `.command`, with `CopyButton.tsx` below it.
-- A page has to work in half of a screen of 1280 px. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
+- A page has to work in half of a screen of 1024 px, and in half of the height of a phone. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names. Below 760 px, `AppHeader` shows the places as icons too.
 
 ## Controls on photos
 

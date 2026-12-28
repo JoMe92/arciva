@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -10,12 +10,18 @@ vi.mock('../../shared/api/galleries', async (original) => ({
   ...(await original<typeof api>()),
   fetchGallery: vi.fn(),
   changeGallery: vi.fn(),
+  createGallery: vi.fn(),
+  fetchGalleries: vi.fn(async () => []),
   markGallerySeen: vi.fn(async () => undefined),
   removeFromGallery: vi.fn(async () => undefined),
   refreshGallery: vi.fn(async () => undefined),
   answerInGallery: vi.fn(async () => undefined),
   finishComment: vi.fn(async () => undefined),
   reopenForVisitor: vi.fn(async () => undefined),
+}))
+vi.mock('../../shared/api/galleryHost', async (original) => ({
+  ...(await original<object>()),
+  fetchGalleryHost: vi.fn(async () => ({ connected: true, address: 'https://my.fly.dev' })),
 }))
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -110,6 +116,128 @@ it('shows which photos are shared, and what visitors said', async () => {
   await waitFor(() => expect(api.markGallerySeen).toHaveBeenCalledWith('one'))
   fireEvent.click(section('Visitors').getByRole('button', { name: 'Let them change it again' }))
   await waitFor(() => expect(api.reopenForVisitor).toHaveBeenCalledWith('one', 7))
+})
+
+const steps = () =>
+  within(screen.getByRole('region', { name: 'Progress of the gallery' }))
+    .getAllByRole('listitem')
+    .map((step) => step.textContent)
+
+it('shows how far the gallery is, and leads on with the selection', async () => {
+  show()
+  await screen.findByRole('region', { name: 'Progress of the gallery' })
+  expect(steps()).toEqual([
+    expect.stringMatching(/Shared, done/),
+    expect.stringMatching(/Opened, done/),
+    expect.stringMatching(/Selection received, done/),
+    expect.stringMatching(/Finished photos delivered, open/),
+  ])
+  // One filled button in the view.
+  expect(document.querySelectorAll('.btn--primary')).toHaveLength(1)
+  const take = screen.getByRole('button', { name: 'Take the selection into the project…' })
+  expect(take).toHaveClass('btn--primary')
+  fireEvent.click(screen.getByRole('button', { name: 'Deliver finished photos…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Share 1 photo' }))
+  expect(dialog.getByRole('radio', { name: /^Deliver finished photos/ })).toBeChecked()
+  expect(dialog.getByLabelText('Title')).toHaveValue('Norway: finished photos')
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Create link' })).toBeEnabled())
+  vi.mocked(api.createGallery).mockResolvedValue({ ...gallery(), id: 'two' })
+  fireEvent.click(dialog.getByRole('button', { name: 'Create link' }))
+  await waitFor(() =>
+    expect(api.createGallery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        photo_ids: ['asset-1'],
+        delivers_id: 'one',
+        downloads: true,
+        full_size: true,
+        on_host: true,
+      })
+    )
+  )
+})
+
+it('ends with the delivery, until another selection arrives', async () => {
+  const delivery = { id: 'two', created_at: '2026-12-25T12:00:00Z', on_host: true, ready: true }
+  show({ delivery })
+  await screen.findByRole('link', { name: 'Open the finished photos' })
+  expect(steps()[3]).toMatch(/Finished photos delivered, done/)
+  cleanup()
+  show({ delivery, selection_sent_at: '2026-12-26T12:00:00Z' })
+  await screen.findByRole('button', { name: 'Take the selection into the project…' })
+  expect(steps()[3]).toMatch(/Finished photos delivered, open/)
+})
+
+it('puts a gallery of this computer on the internet first', async () => {
+  show({
+    on_host: false,
+    link: null,
+    selection: false,
+    selection_sent_at: null,
+    selection_new: false,
+    chosen: 0,
+    visitors: [],
+    comments: [],
+    photos: [photo(1)],
+  })
+  await screen.findByText(/This gallery is not on the internet yet/)
+  expect(steps()).toEqual([
+    expect.stringMatching(/Shared, open.*only on this computer/),
+    expect.stringMatching(/Opened, done/),
+  ])
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: 'Put on the internet…' }))
+  expect(await screen.findByRole('dialog', { name: 'Put on the internet' })).toBeInTheDocument()
+})
+
+it('keeps what visitors said with the old link, and says so', async () => {
+  const anna = { name: 'Anna', message: '', chosen: 1 }
+  show({
+    selection_sent_at: null,
+    views: 0,
+    photos: [
+      photo(1, {
+        chosen_by: ['Anna', 'Anna'],
+        stars: [
+          ['Anna', 2],
+          ['Anna', 5],
+        ],
+      }),
+    ],
+    visitors: [
+      { ...anna, id: -1, sent_at: '2026-12-24T12:00:00Z', message: 'Thanks', earlier: true },
+      { ...anna, id: -2, name: 'Ben', sent_at: null, earlier: true },
+    ],
+    comments: [{ ...comment(-1, null, 'Very nice'), earlier: true }, comment(1, 1, 'Darker')],
+  })
+  await screen.findByRole('region', { name: 'Progress of the gallery' })
+  // Nobody has opened the new link.
+  expect(steps()[1]).toMatch(/Opened, open/)
+  const visitors = section('Visitors')
+  expect(visitors.getByText('Thanks')).toBeInTheDocument()
+  expect(visitors.getAllByText(/with the old link/)).toHaveLength(2)
+  expect(visitors.getByText(/selection not sent · with the old link/)).toBeInTheDocument()
+  // Nobody could send it again.
+  expect(visitors.queryByRole('button', { name: 'Let them change it again' })).toBeNull()
+  const talk = section('About the whole gallery')
+  expect(talk.getByText('Anna, with the old link')).toBeInTheDocument()
+  expect(talk.getByText(/are only here for you/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^Photo 1/ }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Photo 1 of 1' }))
+  expect(dialog.getByText('Anna: 2 of 5 stars')).toBeInTheDocument()
+  expect(dialog.getByText('Anna: 5 of 5 stars')).toBeInTheDocument()
+  expect(dialog.queryByText(/are only here for you/)).toBeNull()
+})
+
+it.each([
+  [false, null],
+  [true, /earlier version of Arciva/],
+])('asks for the password only if it has to: %s', async (password_again, hint) => {
+  show({ on_host: false, link: null, has_password: true, password_again, still_choosing: 1 })
+  fireEvent.click(await screen.findByRole('button', { name: 'Put on the internet…' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Put on the internet' }))
+  expect(dialog.getByText(/1 visitor is still choosing/)).toBeInTheDocument()
+  if (hint) expect(dialog.getByText(hint)).toBeInTheDocument()
+  else expect(dialog.queryByLabelText(/Password for visitors/)).toBeNull()
 })
 
 it('answers, finishes comments, and removes a photo', async () => {

@@ -97,7 +97,8 @@ export default {
     'Warten, bis er antwortet. Das kann ein paar Minuten dauern…',
   'Connected to': 'Verbunden mit',
   'Arciva tries again by itself.': 'Arciva versucht es von selbst noch einmal.',
-  'Choose “On the internet” when you share photos.': 'Wähle „Im Internet“, wenn du Fotos teilst.',
+  'Choose “Everybody with the link, on the internet” when you share photos.':
+    'Wähle „Jeder mit dem Link, im Internet“, wenn du Fotos teilst.',
   'Update or connect again': 'Aktualisieren oder neu verbinden',
   Disconnect: 'Trennen',
   'Disconnecting…': 'Wird getrennt…',
@@ -113,15 +114,9 @@ export default {
 
   // Share and change
   'New gallery': 'Neue Galerie',
-  'Open the gallery': 'Galerie öffnen',
   'Add to the gallery': 'Zur Galerie hinzufügen',
   'Visitors see the photos with the link they have already.':
     'Besucher sehen die Fotos über den Link, den sie schon haben.',
-  'Where visitors find it': 'Wo Besucher sie finden',
-  'On the internet': 'Im Internet',
-  'On this server': 'Auf diesem Server',
-  'For clients without access to your network, connect Arciva with Fly.io first: under Settings, Sharing.':
-    'Für Kunden ohne Zugang zu deinem Netzwerk verbinde Arciva zuerst mit Fly.io: unter Einstellungen, Teilen.',
   'Your name for the visitors (optional)': 'Dein Name für die Besucher (optional)',
   'Text for the visitors (optional)': 'Text für die Besucher (optional)',
   'Size of the downloads': 'Größe der Downloads',
@@ -157,8 +152,6 @@ export default {
     'Besucher sehen noch nicht den neuesten Stand. Arciva versucht es von selbst noch einmal.',
   'No gallery host is connected, so nobody can open this gallery.':
     'Es ist kein Galerie-Server verbunden. Deshalb kann niemand diese Galerie öffnen.',
-  'The photos are being uploaded. The link works in a moment.':
-    'Die Fotos werden hochgeladen. Der Link funktioniert gleich.',
 
   // The list and the page of a gallery
   'on the internet': 'im Internet',
@@ -169,7 +162,6 @@ export default {
   'Loading the gallery…': 'Galerie wird geladen…',
   'Shows the photos with the edits they have now': 'Zeigt die Fotos mit ihrer jetzigen Bearbeitung',
   'Update photos': 'Fotos aktualisieren',
-  'Use the selection': 'Auswahl verwenden',
   'selection sent on {value}': 'Auswahl geschickt am {value}',
   'A selection was sent on {value}. {n} visitor is still choosing.':
     'Eine Auswahl wurde am {value} geschickt. {n} Besucher wählt noch aus.',
@@ -198,4 +190,138 @@ export default {
   'Use as cover': 'Als Titelbild verwenden',
   'Remove from the gallery': 'Aus der Galerie entfernen',
   'Answer about this photo': 'Zu diesem Foto antworten',
+
+  // Share: what for, and for whom
+  'What is the gallery for?': 'Wofür ist die Galerie?',
+  'A client selects photos': 'Kunde soll auswählen',
+  'Visitors mark their favourites, write comments, and send you the selection.':
+    'Besucher markieren ihre Favoriten, schreiben Kommentare und senden dir die Auswahl.',
+  'Deliver finished photos': 'Fertige Fotos ausliefern',
+  'Visitors download the photos in full size.':
+    'Besucher laden die Fotos in voller Größe herunter.',
+  'Only show photos': 'Nur zeigen',
+  'Visitors look at the photos, without a download button.':
+    'Besucher sehen sich die Fotos an, ohne Knopf zum Herunterladen.',
+  'The photos have their edits of now, from the project they were added to last.':
+    'Die Fotos haben ihre jetzige Bearbeitung aus dem Projekt, zu dem sie zuletzt hinzugefügt wurden.',
+  'Who should be able to open it?': 'Wer soll sie öffnen können?',
+  'Everybody with the link, on the internet': 'Jeder mit dem Link, im Internet',
+  'Also while your Arciva is off. Your library stays at home.':
+    'Auch wenn dein Arciva aus ist. Deine Mediathek bleibt zu Hause.',
+  'It is being set up. This can take a few minutes.':
+    'Es wird gerade eingerichtet. Das kann ein paar Minuten dauern.',
+  'Not set up yet. You do it once, and it costs about 15 cents a month without visitors.':
+    'Noch nicht eingerichtet. Einmalig, etwa 15 Cent im Monat ohne Besucher.',
+  'Not set up. Only the owner of this server can do that.':
+    'Nicht eingerichtet. Das kann nur der Besitzer dieses Servers.',
+  'Set up now': 'Jetzt einrichten',
+  'Show the setup': 'Einrichtung anzeigen',
+  'Set up galleries on the internet': 'Galerien im Internet einrichten',
+  'Back to the gallery': 'Zurück zur Galerie',
+  'Only on this computer': 'Nur auf diesem Computer',
+  'In your own network': 'Im eigenen Netzwerk',
+  'At the address of this server': 'Unter der Adresse dieses Servers',
+  'To try it out. Clients cannot open the link.':
+    'Zum Ausprobieren. Kunden können den Link nicht öffnen.',
+  'For people who can reach {host}, such as at home or with Tailscale. Clients elsewhere cannot open the link.':
+    'Für alle, die {host} erreichen, etwa zu Hause oder über Tailscale. Kunden anderswo können den Link nicht öffnen.',
+  'For everybody who can reach {host}.': 'Für alle, die {host} erreichen.',
+  'Visitors need no account. They get copies with your edits, without place and camera data. Your originals and all other photos stay private.':
+    'Besucher brauchen kein Konto. Sie bekommen Kopien mit deinen Bearbeitungen, ohne Orts- und Kameradaten. Deine Originale und alle anderen Fotos bleiben privat.',
+  'Visitors need no account. They get copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.':
+    'Besucher brauchen kein Konto. Sie bekommen Kopien mit deinen Bearbeitungen, 2048 Pixel breit oder hoch, ohne Orts- und Kameradaten. Deine Originale und alle anderen Fotos bleiben privat.',
+  'To create the link, set up the internet above, or choose “{place}”. You can put the gallery on the internet later.':
+    'Richte für den Link oben das Internet ein, oder wähle „{place}“. Du kannst die Galerie auch später ins Internet stellen.',
+  'This gallery only opens on this computer. You can put it on the internet next.':
+    'Diese Galerie geht nur auf diesem Computer auf. Du kannst sie danach ins Internet stellen.',
+
+  // The link of a gallery
+  'Gallery created': 'Galerie erstellt',
+  'You can close this window. You find all galleries in the library, under <0>Shared galleries</0>.':
+    'Du kannst dieses Fenster schließen. Alle Galerien findest du in der Mediathek unter <0>Geteilte Galerien</0>.',
+  '<0>This gallery is not on the internet yet.</0> Only you can see it, on this computer. So that clients can open it, Arciva uploads copies of these photos to a small server of its own on the internet. Your library stays at home.':
+    '<0>Diese Galerie ist noch nicht im Internet.</0> Nur du kannst sie auf diesem Computer ansehen. Damit Kunden sie öffnen können, lädt Arciva Kopien dieser Fotos auf einen eigenen kleinen Server im Internet. Deine Mediathek bleibt zu Hause.',
+  'Only the owner of this server can set that up.':
+    'Einrichten kann das nur der Besitzer dieses Servers.',
+  'This gallery is not on the internet. Only people in your own network can open the link, where {host} can be reached.':
+    'Diese Galerie ist nicht im Internet. Den Link öffnen können nur Leute in deinem eigenen Netzwerk, wo {host} erreichbar ist.',
+  'View as a visitor': 'Als Besucher ansehen',
+  Manage: 'Verwalten',
+  'Copy message': 'Nachricht kopieren',
+  'Message copied.': 'Nachricht kopiert.',
+  'The message is selected. Copy it from here.':
+    'Die Nachricht ist markiert. Kopiere sie von hier.',
+  Message: 'Nachricht',
+  'Here are the photos “{title}”:': 'Hier sind die Fotos „{title}“:',
+  'The link works until {day}.': 'Der Link funktioniert bis {day}.',
+  'The photos have a password. I will send it to you separately.':
+    'Die Fotos haben ein Passwort. Ich schicke es dir getrennt.',
+
+  // Put on the internet
+  'Put on the internet…': 'Ins Internet stellen…',
+  'Put on the internet': 'Ins Internet stellen',
+  'Putting on the internet…': 'Wird ins Internet gestellt…',
+  'Galleries on the internet are not set up. Only the owner of this server can do that.':
+    'Galerien im Internet sind nicht eingerichtet. Das kann nur der Besitzer dieses Servers.',
+  'Arciva uploads copies of these photos to {address}. Title, photos and options stay as they are.':
+    'Arciva lädt Kopien dieser Fotos auf {address}. Titel, Fotos und Optionen bleiben, wie sie sind.',
+  'The link changes. The old one stops working at once, so send the new one.':
+    'Der Link ändert sich. Der alte geht sofort nicht mehr, schicke also den neuen.',
+  'What visitors have selected and written so far stays with you, but they do not see it any more. With the new link, they enter their name again and begin anew.':
+    'Was Besucher bisher ausgewählt und geschrieben haben, bleibt bei dir, aber sie sehen es nicht mehr. Mit dem neuen Link geben sie ihren Namen noch einmal ein und fangen neu an.',
+  'with the old link': 'mit dem alten Link',
+  '{name}, with the old link': '{name}, mit dem alten Link',
+  'selection not sent': 'Auswahl nicht gesendet',
+  'Comments from before the gallery was put on the internet are only here for you. Visitors do not see them with the new link.':
+    'Kommentare aus der Zeit vor dem Internet siehst nur noch du. Besucher sehen sie mit dem neuen Link nicht.',
+  'Visitors can then:': 'Besucher können dann:',
+  'select photos': 'Fotos auswählen',
+  'give stars': 'Sterne vergeben',
+  'write comments and mark places': 'Kommentare schreiben und Stellen markieren',
+  'download in full size': 'in voller Größe herunterladen',
+  'download photos for screens': 'Fotos für Bildschirme herunterladen',
+  'Password for visitors': 'Passwort für Besucher',
+  'It was set with an earlier version of Arciva and cannot be taken along. Enter it again, or a new one.':
+    'Es stammt aus einer früheren Version von Arciva und lässt sich nicht mitnehmen. Gib es noch einmal ein, oder ein neues.',
+  'The gallery has a new link. The old one does not work any more.':
+    'Die Galerie hat einen neuen Link. Der alte funktioniert nicht mehr.',
+
+  // Progress of a gallery
+  'Progress of the gallery': 'Ablauf der Galerie',
+  Shared: 'Geteilt',
+  Opened: 'Geöffnet',
+  'Selection received': 'Auswahl erhalten',
+  'Finished photos delivered': 'Fertige Fotos geliefert',
+  'only on this computer': 'nur auf diesem Computer',
+  'in your own network': 'im eigenen Netzwerk',
+  'in preparation': 'in Vorbereitung',
+  'last on {day}': 'zuletzt am {day}',
+  done: 'erledigt',
+  open: 'offen',
+  'Next: take the selection over, edit the photos, and deliver them.':
+    'Als Nächstes: Auswahl übernehmen, Fotos bearbeiten und ausliefern.',
+  'Next: make sure that visitors can open the finished photos.':
+    'Als Nächstes: Sorge dafür, dass Besucher die fertigen Fotos öffnen können.',
+  'Next: send the link to your visitors.': 'Als Nächstes: Schicke den Link an deine Besucher.',
+  'Next: your visitors send their selection. You do not have to do anything.':
+    'Als Nächstes: Deine Besucher senden ihre Auswahl. Du musst nichts tun.',
+  'Take the selection into the project…': 'Auswahl ins Projekt übernehmen…',
+  'Use the selection…': 'Auswahl verwenden…',
+  'Deliver finished photos…': 'Fertige Fotos ausliefern…',
+  'Open the finished photos': 'Fertige Fotos öffnen',
+  '{title}: finished photos': '{title}: fertige Fotos',
+  '{n} visitor is still choosing.': '{n} Besucher wählt noch aus.',
+  '{n} visitors are still choosing.': '{n} Besucher wählen noch aus.',
+
+  // State
+  '{finished} of {total} photos are ready. Then they are uploaded.':
+    '{finished} von {total} Fotos sind fertig. Danach werden sie hochgeladen.',
+  '{uploaded} of {total} photos are uploaded. The link works after that.':
+    '{uploaded} von {total} hochgeladen. Der Link geht danach.',
+  'The photos are being uploaded. The link works after that.':
+    'Die Fotos werden hochgeladen. Der Link geht danach.',
+  'Clients cannot open galleries that are only on this computer. Put them on the internet first.':
+    'Galerien, die nur auf diesem Computer sind, können Kunden nicht öffnen. Stelle sie zuerst ins Internet.',
+  'Links of galleries that are not on the internet only work where {host} can be reached.':
+    'Links von Galerien, die nicht im Internet sind, gehen nur dort, wo {host} erreichbar ist.',
 }

@@ -84,6 +84,7 @@ async def program(tmp_path, app, test_settings, TestSessionLocal, monkeypatch):
             settings = photo_analysis.AnalysisSettings(enabled=on)
             await photo_analysis.save_settings(db, USER, settings)
             await db.execute(delete(models.AgentTurn))
+            await db.execute(delete(models.AgentChat))
             await db.commit()
 
     await switch(True)
@@ -165,7 +166,8 @@ async def test_operates_arciva_and_takes_it_back(
     assert "The user took these changes back." in asked
     turns = (await client.get("/v1/agent/turns")).json()["turns"]
     assert [turn["request"] for turn in turns] == ["Brighter!", "And now?"]
-    assert (await client.delete("/v1/agent/turns")).status_code == 204
+    chat = turns[0]["chat_id"]
+    assert (await client.delete(f"/v1/agent/chats/{chat}")).status_code == 204
     assert (await client.get("/v1/agent/turns")).json()["turns"] == []
 
 
@@ -317,7 +319,7 @@ async def test_stops(client, program):
     await _until(lambda: turn.answer.undo == "possible")
     second = await client.post("/v1/agent/turns", json={"text": "More"})
     assert second.status_code == 409
-    assert (await client.delete("/v1/agent/turns")).status_code == 409
+    assert (await client.delete(f"/v1/agent/chats/{turn.chat_id}")).status_code == 409
     assert (await client.post(f"{path}:stop")).status_code == 204
     last = (await _follow(client, path))[-1]
     assert (last["state"], last["undo"]) == ("stopped", "possible")
@@ -414,7 +416,11 @@ async def test_starts_again_if_the_program_did_not(client, program, caplog):
 async def test_a_restart_ends_answers(client, program, TestSessionLocal):
     async with TestSessionLocal() as db:
         answer = {"state": "working", "text": "I am"}
-        db.add(models.AgentTurn(user_id=USER, request="Hi", answer=answer, undo=[]))
+        chat = models.AgentChat(user_id=USER, title="Hi")
+        db.add(chat)
+        await db.flush()
+        turn = {"user_id": USER, "chat_id": chat.id, "request": "Hi", "undo": []}
+        db.add(models.AgentTurn(answer=answer, **turn))
         await db.commit()
     [turn] = (await client.get("/v1/agent/turns")).json()["turns"]
     assert (turn["state"], turn["text"]) == ("stopped", "I am")

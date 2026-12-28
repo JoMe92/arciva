@@ -299,6 +299,12 @@ const texts: Texts = {
   'The gallery host lost some of the photos. Trying again.':
     'Dem Galerie-Server fehlen einige Fotos. Es wird noch einmal versucht.',
   'Arciva is not connected to a gallery host.': 'Arciva ist mit keinem Galerie-Server verbunden.',
+  'This selection is from before the gallery was put on the internet.':
+    'Diese Auswahl ist von vor dem Umzug der Galerie ins Internet.',
+  'This gallery is on the internet already.': 'Diese Galerie ist schon im Internet.',
+  'Enter the password for visitors again.': 'Gib das Passwort für Besucher noch einmal ein.',
+  'Some photos could not be prepared. Update the photos first.':
+    'Manche Fotos konnten nicht vorbereitet werden. Aktualisiere zuerst die Fotos.',
   'This gallery is not on the gallery host.': 'Diese Galerie ist nicht auf dem Galerie-Server.',
   'The photos of this gallery are still prepared.':
     'Die Fotos dieser Galerie werden noch vorbereitet.',
@@ -436,6 +442,14 @@ const texts: Texts = {
   'Please attach the picture again.': 'Bitte hänge das Bild noch einmal an.',
   'The assistant is still working on your last request.':
     'Der Assistent arbeitet noch an deiner letzten Anfrage.',
+  'The assistant is still working in another chat.':
+    'Der Assistent arbeitet noch in einem anderen Chat.',
+  'Please start a new chat.': 'Bitte fang einen neuen Chat an.',
+  'This chat is in the archive. Unarchive it to go on.':
+    'Dieser Chat ist im Archiv. Hol ihn heraus, um weiterzumachen.',
+  'This request is too old to go on with. Please ask again.':
+    'Diese Anfrage ist zu alt, um damit weiterzumachen. Bitte frag noch einmal.',
+  'There is no such chat.': 'Diesen Chat gibt es nicht mehr.',
   'The assistant is busy. Please try again in a moment.':
     'Der Assistent ist beschäftigt. Bitte versuch es gleich noch einmal.',
   'Arciva was restarted meanwhile.': 'Arciva wurde inzwischen neu gestartet.',

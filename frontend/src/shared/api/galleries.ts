@@ -34,6 +34,8 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   status: 'rendering' | 'ready' | 'failed'
   error_message: string | null
   has_password: boolean
+  /** The password has to be entered again to put the gallery on the internet. */
+  password_again?: boolean
   /** How often it was opened, and when last. */
   views: number
   last_viewed_at: string | null
@@ -48,6 +50,8 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   link?: string | null
   /** Whether it is on the gallery host already. */
   published?: boolean
+  /** How many photos have arrived there, while a new gallery is uploaded. */
+  uploaded?: number | null
   publish_problem?: string | null
   open_comments?: number
   /** How many visitors have chosen photos but not sent them. */
@@ -78,13 +82,25 @@ export type GalleryComment = {
   done: boolean
   by_owner: boolean
   name: string | null
+  /** From before the gallery was put on the internet. Visitors do not see it there. */
+  earlier?: boolean
 }
 
 export type GalleryDetail = Gallery & {
   project_id: string | null
+  /** The newest gallery with the finished photos of this selection. */
+  delivery?: { id: string; created_at: string; on_host: boolean; ready: boolean } | null
   photos: GalleryPhoto[]
   /** The name is empty for a choice from before visitors were asked for one. */
-  visitors: { id: number; name: string; sent_at: string | null; message: string; chosen: number }[]
+  visitors: {
+    id: number
+    name: string
+    sent_at: string | null
+    message: string
+    chosen: number
+    /** From before the gallery was put on the internet. Cannot go on with the selection. */
+    earlier?: boolean
+  }[]
   comments: GalleryComment[]
 }
 
@@ -139,11 +155,17 @@ export const createGallery = (
     on_host?: boolean
     project_id: string | null
     photo_ids: string[]
+    /** The gallery whose selection these finished photos are. */
+    delivers_id?: string
   }
 ) => request<Gallery>(PATH, { method: 'POST', body: JSON.stringify(options) })
 
 export const changeGallery = (id: string, options: GalleryOptions) =>
   request<Gallery>(`${PATH}/${id}`, { method: 'PUT', body: JSON.stringify(options) })
+
+/** Moves it from this server to the gallery host, where it has another link. */
+export const publishGallery = (id: string, password?: string) =>
+  request<Gallery>(`${PATH}/${id}/publish`, { method: 'POST', body: JSON.stringify({ password }) })
 
 export const deleteGallery = (id: string) => request<void>(`${PATH}/${id}`, { method: 'DELETE' })
 

@@ -71,6 +71,7 @@ export function ListRow({
   onOpen,
   choice,
   disabled = false,
+  current = false,
   actions = [],
   children,
 }: {
@@ -91,6 +92,8 @@ export function ListRow({
   choice?: ReactNode
   /** For `onOpen`. The second line says why. */
   disabled?: boolean
+  /** For `onOpen`: what is shown beside or behind the list already. */
+  current?: boolean
   actions?: RowAction[]
   /** What belongs to this row for a moment, such as a form. */
   children?: ReactNode
@@ -136,7 +139,13 @@ export function ListRow({
             {text}
           </Link>
         ) : onOpen ? (
-          <button type="button" onClick={onOpen} disabled={disabled} className={PRESSED}>
+          <button
+            type="button"
+            onClick={onOpen}
+            disabled={disabled}
+            aria-current={current || undefined}
+            className={`${PRESSED} aria-[current=true]:bg-surface-muted`}
+          >
             {text}
           </button>
         ) : choice ? (

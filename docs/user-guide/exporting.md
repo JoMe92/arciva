@@ -65,35 +65,60 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several. A gallery can have up to 500 photos.
 2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
-3. Check the title, which visitors see. Choose how long the link works (30 days, if you change nothing), whether it needs a password, and what visitors may do.
-4. Choose **Create link**, and send it. You need not wait until all photos are ready.
+3. Say what the gallery is for. This turns on what visitors need, and you can still change every option below:
+
+   | Purpose | What is turned on |
+   | --- | --- |
+   | **A client selects photos** | Selecting photos, and comments |
+   | **Deliver finished photos** | Downloads in full size |
+   | **Only show photos** | Nothing |
+
+4. Choose who should be able to open it, see [Who can open it](#who-can-open-it).
+5. Check the title, which visitors see. Choose how long the link works (30 days, if you change nothing), and whether it needs a password.
+6. Choose **Create link**. Then **Copy link**, or **Copy message** for a text with the link and its end. The message only says that there is a password: send it separately. On a phone or tablet, **Send to…** passes the link to another app.
+
+You need not wait until all photos are ready. On the internet, the dialog counts the uploaded photos, and the link works after that.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
 
-- Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them until you choose **Update photos**.
+- Visitors get copies with your edits, at most 2048 pixels wide or high, unless you offer downloads in full size. The copies contain no place, no camera data and no file names. Later edits do not change them until you choose **Update photos**.
 - Without the download button, visitors can still save what their browser shows, as on every website.
 - Photos that you move to the trash disappear from the gallery too.
 - With a password, visitors see nothing before they enter it. It needs at least 8 characters and must not be easy to guess. Send it in another way than the link, for example by phone.
 
 ![A shared gallery with a title, a text and three selected photos](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor")
 
-### Where visitors find it
+### Who can open it
 
 | Choice | Who can open the link |
 | --- | --- |
-| **On this server** | Whoever can reach your Arciva. In your home network or with Tailscale, that is only you and your own people. |
-| **On the internet** | Everybody with a browser, also while your server is off. Arciva sends copies to a small server on the internet, the [gallery host](../gallery-host.md). |
+| **Everybody with the link, on the internet** | Everybody with a browser, also while your server is off. Arciva sends copies to a small server on the internet, the [gallery host](../gallery-host.md). |
+| **Only on this computer** | Only you, to try it out. You see this if you have opened Arciva at `localhost`, as in the desktop application. |
+| **In your own network** | Whoever can reach your Arciva at home or with Tailscale. |
+| **At the address of this server** | Whoever can reach this address. |
 
-For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: the settings show each step, and how to connect a gallery host that you have already. [Gallery host](../gallery-host.md) has all steps, and says what must be done before while the images of Arciva are private. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
+You see the first choice and one of the others. If other devices reach your Arciva, open it at that address to share in your own network.
+
+For the internet, the owner of the server connects a gallery host once: with **Set up now** in the dialog, which keeps everything you have entered, or under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: the dialog shows each step, and how to connect a gallery host that you have already. [Gallery host](../gallery-host.md) has all steps, and says what must be done before while the images of Arciva are private. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
 
 **If the settings say "The gallery host does not accept the key",** connect it again with **Update or connect again**, a new token and the same name. This is needed after each `fly deploy` by hand, which takes the key away. Until then, visitors still see the galleries, but Arciva cannot publish, change or delete any, and gets no feedback. Galleries and feedback stay.
 
-Visitors see the same page in both cases, and can do the same.
+Visitors see the same page everywhere, and can do the same.
+
+### Put a gallery on the internet later
+
+Choose **Put on the internet…** at a gallery that is only on your computer or in your network. Title, photos, end and options stay.
+
+- **The link changes.** The old one stops working at once, so send the new one.
+- **What visitors have said stays with you:** selections, stars, comments and messages. The page of the gallery shows it together with what arrives later, and marks it **with the old link**. You can still close and delete these comments.
+- **Visitors do not see it any more.** With the new link, they enter their name again and begin anew. So wait for those who are still choosing, or tell them. A selection from before cannot be opened again.
+- A password stays. Only if it was set with an earlier version of Arciva, you have to enter it again.
 
 ### Manage your galleries
 
-**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each. The menu opens the gallery as visitors see it, sends the link to another app, changes the gallery or deletes it. If a gallery has ended, **Change** gives it a new end, and the same link works again. **New feedback** marks what you have not looked at. Tap the title or the photos to see:
+**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each, or **Put on the internet…** if only you can open it. The menu has **View as a visitor**, **Manage**, **Copy message** (on a phone **Send to…**), and changes or deletes the gallery. If a gallery has ended, **Change** gives it a new end, and the same link works again. **New feedback** or **New selection** marks what you have not looked at. Tap the title or the photos to see:
 
+- **how far it is**: **Shared**, **Opened**, **Selection received**, **Finished photos delivered**, with the next step. Your own look with **View as a visitor** counts as opened too. A gallery without a selection has only the first two
 - **which photos you share**, and which of them visitors have selected, rated or commented. **All**, **Selected** and **With comments** choose what is shown
 - **Visitors**: who has sent a selection. **Let them change it again** opens it once more
 - **About the whole gallery**: comments that belong to no single photo, and a field to write to all visitors
@@ -118,7 +143,13 @@ Turn on what you want when you share the gallery, or later with **Change gallery
 
 Before they say anything, visitors enter a name, and **each has a selection of their own**. Galleries on your own server from version 0.54 or earlier had one selection for all, without names. It is still there: whoever enters a name first goes on with it, and notes have become comments.
 
-When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** in the gallery marks the selected photos as picks in the project you shared them from, or collects them in a new project. For a gallery on your own server, it is under **Selection** in the list. Stars and comments of visitors never change your own.
+When something new arrives, a number appears at **Library**, until you have looked at it. Then the page of the gallery leads you on:
+
+1. **Take the selection into the project…** marks the selected photos as picks in the project you shared them from, or collects them in a new project.
+2. Edit the photos.
+3. **Deliver finished photos…** shares the selected photos as a new gallery with downloads in full size. They have the edits of the project they were added to last. The first gallery then says when you have delivered, and leads to the new one.
+
+If another visitor sends a selection later, the page begins with it again. Stars and comments of visitors never change your own.
 
 ### What the page explains
 
@@ -130,7 +161,7 @@ A box above the photos says in a few steps what to do. It depends on what you al
 
 ### Good to know
 
-- With **On this server**, visitors must be able to reach your server, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can.
+- Without the internet, visitors must be able to reach your server, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can.
 - If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
 
 ## Social media image

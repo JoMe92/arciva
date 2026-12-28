@@ -133,6 +133,10 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 
 Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. "Done" always shows its word. The buttons beside it (`BarButton`) show only their symbol where the words do not fit, such as with text at 200 %. With large text or little height, the bar does not stay fixed (EDIT-18): `useLowHeight` measures the panel in rem, and below 18 rem on a phone, the parts, the tools and the bar scroll together, with the bar after the tools. Going on to another part confirms the crop.
 
+**The keyboard** follows a tool with "Done" (EDIT-19), because the pressed button is gone when it starts and when it ends. At the start, the focus goes to what lies on the photo, such as the frame. After "Done", "Cancel" or Escape, it goes to the button that starts the tool again, such as "Change crop". Who starts the tool with another control, such as a ratio or the angle, keeps the focus there: `focusIfLost` in `shared/focus.ts`.
+
+Buttons in the header that would change photos wait: they are disabled and keep their place, so that nothing beside them moves (EDIT-14).
+
 ## Layers and masks
 
 `LayersTool.tsx`. A layer is a set of edits that only counts where its mask is. The photo below all layers is "Photo".

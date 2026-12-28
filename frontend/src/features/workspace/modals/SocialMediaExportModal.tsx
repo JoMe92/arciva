@@ -375,7 +375,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                   aria-pressed={color === background}
                   disabled={busy}
                   onClick={() => setBackground(color)}
-                  className="h-9 w-9 flex-none rounded-full border border-[var(--border-strong,#B9A88A)] aria-pressed:ring-2 aria-pressed:ring-[var(--primary,#A56A4A)] aria-pressed:ring-offset-2"
+                  className="h-9 w-9 flex-none pointer-coarse:h-11 pointer-coarse:w-11 rounded-full border border-[var(--border-strong,#B9A88A)] aria-pressed:ring-2 aria-pressed:ring-[var(--primary,#A56A4A)] aria-pressed:ring-offset-2"
                   style={{ backgroundColor: color }}
                 />
               ))}
@@ -386,7 +386,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 value={background}
                 disabled={busy}
                 onChange={(event) => setBackground(event.target.value)}
-                className="h-9 w-12 flex-none cursor-pointer rounded-lg border border-[var(--border,#E1D3B9)] bg-transparent p-1 short:w-9"
+                className="h-9 w-12 flex-none cursor-pointer rounded-lg border border-[var(--border,#E1D3B9)] bg-transparent p-1 pointer-coarse:h-11 short:w-9 pointer-coarse:short:w-11"
               />
             </fieldset>
           )}

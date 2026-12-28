@@ -548,7 +548,7 @@ describe('Library', () => {
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
-    expect(await screen.findByText('1 / 1')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 1')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'one.jpg' })).toBeInTheDocument()
   })
 

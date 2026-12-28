@@ -491,7 +491,7 @@ export function TopBar({
     return (
       <header className="safe-top z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
         <div className="safe-x">
-          <div className="flex h-14 items-center gap-1.5 px-2">
+          <div className="phone-bar flex h-14 items-center gap-1.5 px-2">
             <button
               type="button"
               onClick={onBack}

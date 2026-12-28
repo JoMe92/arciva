@@ -823,6 +823,23 @@
     height: var(--spacing-control-compact);
   }
 
+  /* With large letters, all buttons of a header on a phone still fit on 360 px. */
+  .phone-bar .icon-button {
+    width: min(2.75rem, max(44px, 14vw));
+    height: min(2.75rem, max(44px, 14vw));
+  }
+
+  /*
+   * `rem` is the size of the letters here: a phone with large ones. The title and the buttons
+   * need the room more than the logo and the number of an import, which its label still says.
+   */
+  @media (max-width: 17rem) {
+    .phone-bar .stone-trail-logo,
+    .phone-bar .progress-text {
+      display: none !important;
+    }
+  }
+
   @media (pointer: coarse) {
     .nav-link,
     .wide-bar .icon-button {

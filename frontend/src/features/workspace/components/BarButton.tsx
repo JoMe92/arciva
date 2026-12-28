@@ -25,7 +25,7 @@ export function BarButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`btn ${plain ? 'btn--plain @min-[16rem]:px-2' : 'btn--secondary @min-[16rem]:px-4'} min-w-[44px] shrink px-0 @min-[16rem]:min-w-0`}
+      className={`btn ${plain ? 'btn--plain @min-[16rem]:px-0.5 @min-[18rem]:px-2' : 'btn--secondary @min-[16rem]:px-2 @min-[20rem]:px-4'} min-w-[44px] shrink px-0 @min-[16rem]:min-w-0`}
     >
       <span aria-hidden="true" className="@min-[16rem]:hidden">
         {icon}

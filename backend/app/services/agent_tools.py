@@ -737,7 +737,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     @tool
     async def overview() -> str:
         """The projects and what the library has: numbers by year, stars and camera, looks,
-        and what is still to do. A good start for open tasks such as tidying up."""
+        and what is still to do."""
         async with turn.step("Looked at your library"):
             projects = await api.json("GET", "/v1/projects")
             library = await api.page({}, limit=0, mode="date")
@@ -799,8 +799,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Photos of the library, the newest first. Without a condition: all.
 
         The answer names a list that stands for ALL results, and has a line for each of
-        the first ones. show=0 if you only need the list. The lines tell what photos
-        show, so sort and choose with them instead of looking at each.
+        the first ones. show=0 if you only need the list.
 
         meaning: what photos show, in any language, such as "children by the water". Not
         for what is missing; read the lines of all photos for that.
@@ -1414,7 +1413,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         straighten: bool = True,
     ) -> Any:
         """Measure each photo and correct exposure, white balance and horizon with values
-        that suit it. The best way to make many photos look good, without looking."""
+        that suit it."""
         action = {
             "kind": "correct",
             "exposure": exposure,
@@ -1468,9 +1467,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         project: str | None = None,
     ) -> Any:
         """Develop photos until they look like an example or like the work of a
-        photographer. The look is measured, and each photo gets the values that suit it.
-        The answer shows the example, the photo before and now, and what is still
-        different. It replaces the adjustments of the photos except for their crop.
+        photographer. The answer shows the example, the photo before and now, and what
+        is still different. It replaces the adjustments of the photos except for their
+        crop.
 
         example: example-1, or a photo of the library with its adjustments; several, such
         as "example-1,example-2", are averaged. photographer: a name of the library, see
@@ -2157,8 +2156,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             list[Literal[tuple(knowledge.photography())]], Field(max_length=4)
         ],
     ) -> str:
-        """Checked facts about photography. Read the topics that fit before you answer a
-        question about it."""
+        """Checked facts about photography."""
         async with turn.step(f"Looked up: {', '.join(topics)}"):
             parts = []
             for topic in dict.fromkeys(topics):
@@ -2265,9 +2263,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def how_to(topic: Literal[tuple(TOPICS)], show: bool = False) -> str:
-        """How the application works and where its controls are. Read this before you
-        explain anything about it. show: also lead the user there and highlight what to
-        press, for questions such as "where is" and "show me"."""
+        """How the application works and where its controls are. show: also lead the user
+        there and highlight what to press, for questions such as "where is" and "show
+        me"."""
         guide = TOPICS[topic]
         async with turn.step(f"Looked at the guide: {topic}") as step:
             text = guide.text

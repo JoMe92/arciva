@@ -616,7 +616,7 @@ body:has([data-assistant='beside']):not(:has([data-assistant='covered'])) .agent
   z-index: calc(var(--layer-dialog) + 1);
 }
 
-@media (min-width: 1024px) and (min-height: 500px) {
+@media (min-width: 64rem) and (min-height: 500px) {
   body[data-agent='open'] [data-assistant='beside'] {
     right: var(--agent-width, 380px);
   }

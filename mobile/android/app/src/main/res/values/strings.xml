@@ -5,6 +5,15 @@
     <string name="backup_changes_wait">%1$d / %2$d. Open Arciva to send your changes.</string>
     <string name="backup_running">Backing up your photos</string>
     <string name="card_running">Importing from the card</string>
+    <string name="download_cancel">Cancel</string>
+    <string name="download_channel">Downloads</string>
+    <string name="download_done">Download complete</string>
+    <string name="download_no_space">Download failed: the phone is full</string>
+    <string name="download_refused">Download failed: the file is not available</string>
+    <string name="download_running">Downloading</string>
+    <string name="download_signed_out">Download ended: log in and start it again</string>
+    <string name="download_stay_open">Download failed: keep Arciva open while it runs</string>
+    <string name="download_too_long">Download failed: the server did not answer for days</string>
     <string name="lock_title">Unlock Arciva</string>
     <string name="lock_locked">Arciva is locked</string>
     <string name="lock_unlock">Unlock</string>

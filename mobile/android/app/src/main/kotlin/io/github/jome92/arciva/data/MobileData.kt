@@ -199,8 +199,11 @@ class MobileData(
     /** Whether Android may load a file now, and go on with it on a metered network. */
     enum class Download { ASK, ANY_NETWORK, ONLY_FREE }
 
-    /** Counts it, too. Takes the permission that the interface has got for it. */
-    fun download(path: String, bytes: Long?): Download {
+    /**
+     * Counts it, too, unless the app loads it itself: then Android counts it with the rest of the app.
+     * Takes the permission that the interface has got for it.
+     */
+    fun download(path: String, bytes: Long?, isOwn: Boolean = false): Download {
         val status = status()
         if (!status.network.metered) {
             // One that began on Wi-Fi would else go on at the bus stop.
@@ -208,7 +211,7 @@ class MobileData(
             return if (isAlways) Download.ANY_NETWORK else Download.ONLY_FREE
         }
         if (status.choice == Choice.NOTHING || !permits.take(path) && !may(bytes).first) return Download.ASK
-        addDownload(bytes ?: 0)
+        if (!isOwn) addDownload(bytes ?: 0)
         return Download.ANY_NETWORK
     }
 

@@ -77,7 +77,7 @@ class BackupWork(
     }
 
     private fun send(origin: String): End {
-        val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
+        val api = ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }
         val account = api.account()
         val log = BackupLog.of(context, origin, account)
         files.picked.tidy("$origin $account", log)

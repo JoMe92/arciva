@@ -229,3 +229,5 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ./gradlew lintDebug testDebugUnitTest
 ./gradlew connectedDebugAndroidTest   # needs a device or an emulator
 ```
+
+The tests of the whole app wait up to 3 minutes for a network that is not metered and that Android has checked, because Android begins no backup without one. Without such a network they fail, and do not count as skipped. After a failed test, the state of the network, the planned jobs and the log are in `app/build/outputs/connected_android_test_additional_output`, in CI in the artifact `reports`. See `CheckedNetwork.kt`.

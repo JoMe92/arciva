@@ -3199,6 +3199,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
   const filmOffered = analogTools || Boolean(currentFilm)
+  // The tools for film alone say nothing about this photo.
+  const scanned = Boolean(currentFilm) || Object.keys(currentAssetDetail?.film ?? {}).length > 0
   const turnOnAnalogTools = useCallback(() => {
     // The tool that appears now is the one that was asked for.
     openFilmTool(null)
@@ -3383,6 +3385,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       blocked: blockedEdits,
       note: currentPhoto?.onPhone ? <PhoneEditNote photo={currentPhoto} /> : null,
       film: filmOffered,
+      scan: scanned,
       onUseAnalogTools: changeAnalogTools && !filmOffered ? turnOnAnalogTools : undefined,
       filmAsked,
       crop: cropInPanel,
@@ -3422,6 +3425,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedHaveEdits,
       filmAsked,
       filmOffered,
+      scanned,
       changeAnalogTools,
       turnOnAnalogTools,
       handleApplyLook,

@@ -62,7 +62,7 @@ The tools are in seven parts, in the order in which most photos are edited:
 | **Looks** | Looks, Lookup Table |
 | **Retouch** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
-The first time, a RAW photo or a scan of film opens at **Develop**, any other photo at **Light**. After that, Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
+The first time, a RAW photo or a scan with film data or a film development opens at **Develop**, any other photo at **Light**. After that, Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
 
 A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure**, **Color** and **Crop & Align** also have **Auto**, see [Automatic corrections](#automatic-corrections).
 

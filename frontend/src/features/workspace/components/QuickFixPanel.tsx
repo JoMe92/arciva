@@ -72,6 +72,8 @@ type QuickFixPanelProps = {
   note?: React.ReactNode
   /** Whether to offer the development of film. What it works with is in a context. */
   film?: boolean
+  /** Whether the photo is known to be a scan of film. */
+  scan?: boolean
   /** Turns on the tools for scans of film. Undefined if they are on or cannot be changed. */
   onUseAnalogTools?: () => void
   /** Counts how often the user asked for it with its key. See `openFilmTool`. */
@@ -125,6 +127,7 @@ function QuickFixPanelComponent({
   photo = null,
   note,
   film = false,
+  scan = false,
   onUseAnalogTools,
   filmAsked = 0,
   crop,
@@ -173,7 +176,7 @@ function QuickFixPanelComponent({
   const hasProfiles = photo?.type === 'RAW' && !photo.onPhone
   // Until somebody chooses a part, the first photo decides. The next one does not change it.
   const [firstTab, setFirstTab] = useState<ToolTab | null>(null)
-  if (!firstTab && photo) setFirstTab(hasProfiles || film ? 'develop' : 'light')
+  if (!firstTab && photo && quickFixState) setFirstTab(hasProfiles || scan ? 'develop' : 'light')
   // The tool stays chosen for the next RAW photo.
   const layerId = local?.layer?.id ?? null
   // The sliders act on the chosen layer. What concerns the whole photo is gray then, and is not

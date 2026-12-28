@@ -13,6 +13,7 @@ import Field from '../../../components/Field'
 import Loading from '../../../components/Loading'
 import { formatDate, formatNumber } from '../../../shared/format'
 import { t as say } from '../../../shared/i18n'
+import { useRailFocus } from '../../../shared/hooks/useRailFocus'
 import CollageIcon from '../../../shared/icons/CollageIcon'
 import LoadFailed from '../../../components/LoadFailed'
 const LEFT_PANEL_ID = 'workspace-sidebar'
@@ -144,6 +145,7 @@ export function Sidebar({
 
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
+  const panelRef = useRailFocus<HTMLElement>(collapsedState)
   const panelShellClass = isMobilePanel
     ? 'flex h-full min-h-0 flex-col overflow-y-auto'
     : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
@@ -170,6 +172,7 @@ export function Sidebar({
 
   return (
     <aside
+      ref={panelRef}
       id={LEFT_PANEL_ID}
       role="complementary"
       aria-label={say('Sidebar')}
@@ -178,7 +181,8 @@ export function Sidebar({
     >
       <div
         data-panel="body"
-        aria-hidden={collapsedState}
+        // Nobody sees what is in it, so the Tab key does not go there either.
+        inert={collapsedState}
         className={`h-full min-h-0 ${isMobilePanel ? '' : `transition-opacity duration-150 ${collapsedState ? 'pointer-events-none opacity-0' : 'opacity-100'}`}`}
       >
         <div className={panelShellClass}>
@@ -187,6 +191,7 @@ export function Sidebar({
               <button
                 type="button"
                 aria-label={say('Collapse sidebar')}
+                title={say('Collapse sidebar')}
                 aria-controls={LEFT_PANEL_CONTENT_ID}
                 onClick={onCollapse}
                 className="icon-button"
@@ -424,6 +429,8 @@ function DateRow({
   onToggle?: () => void
   onSelect: () => void
 }) {
+  const toggleLabel =
+    level === 'year' ? say('Months of {label}', { label }) : say('Days of {label}', { label })
   return (
     <div
       className={`flex items-stretch rounded-md transition ${DATE_ROW_TEXT[level]} ${
@@ -437,11 +444,8 @@ function DateRow({
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          aria-label={
-            level === 'year'
-              ? say('Months of {label}', { label })
-              : say('Days of {label}', { label })
-          }
+          aria-label={toggleLabel}
+          title={toggleLabel}
           className="flex w-7 flex-none items-center justify-center pointer-coarse:w-11"
         >
           <ChevronRightIcon

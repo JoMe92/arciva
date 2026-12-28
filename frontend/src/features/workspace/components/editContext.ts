@@ -1,11 +1,22 @@
 import { createContext, useContext } from 'react'
 import type { QuickFixAction } from '../autoActions'
-import type { MirrorAxis } from '../cropUtils'
+import type { CropDraft, MirrorAxis } from '../cropUtils'
 import type { LocalEdits } from '../layers/useLocalEdits'
-import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
+import type { Look } from '../lookSteps'
+import type { LineTool } from '../perspective/useLineTool'
+import { useShared, type Shared } from '../../../shared/hooks/useShared'
+import { focusLayer, type QuickFixGroupKey, type QuickFixState } from '../quickFixState'
 import type { ProfilePhoto } from './ProfileTool'
 import type { SliderEvents } from './QuickFixSlider'
 import type { VersionsOf } from './VersionsTool'
+
+export type CropInPanel = {
+  draft: CropDraft
+  /** Also starts to crop. */
+  onChange: (draft: CropDraft) => void
+  onCancel: () => void
+  onDone: () => void
+}
 
 type Updater = (prev: QuickFixState) => QuickFixState
 
@@ -13,10 +24,10 @@ type Updater = (prev: QuickFixState) => QuickFixState
 export type EditPanel = {
   /** One tool at a time, on a phone. */
   compact: boolean
-  /** The edits to show, also while a slider moves. With a chosen layer, its values. */
-  state: QuickFixState
-  /** The same, but always those of the photo. */
-  whole: QuickFixState
+  /** The edits while a slider moves, or null. Read with `useWholeEdits` and `useEditGroup`. */
+  live: Shared<QuickFixState | null>
+  /** The layer that the sliders act on, or null for the photo. */
+  layerId: string | null
   /** The edits of the photo without what a slider changes right now. */
   saved: QuickFixState
   /** Those that came from the photo. Null as long as there are none to work with. */
@@ -28,6 +39,8 @@ export type EditPanel = {
   photo: ProfilePhoto | null
   /** Whether to offer the development of film. */
   hasFilm: boolean
+  /** Turns on the tools for scans of film. Undefined if they are on or cannot be changed. */
+  onUseAnalogTools?: () => void
   local?: LocalEdits
   versions?: VersionsOf
   /** For everything that is dragged: a drag is one step to undo. */
@@ -37,13 +50,19 @@ export type EditPanel = {
   /** The same, but always for the photo. */
   slideWhole: (updater: Updater) => void
   /** Changes the photo at once, as one step to undo. */
-  change: (updater: Updater) => void
+  change: (updater: Updater, description?: string) => void
   /** Undefined on a layer. */
   onAuto?: (action: QuickFixAction) => void
-  onStartCrop: () => void
+  /** Ratio, frame and angle, also before the frame is on the photo. */
+  crop?: CropInPanel
+  /** Lines that straighten the photo. Undefined if the renderer cannot do this. */
+  lines?: LineTool
+  /** Width / height of the whole photo. */
+  photoRatio?: number
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
-  onApplyLook?: (look: QuickFixState) => void
+  onApplyLook?: (look: Look | null) => void
+  onNotify?: (message: string) => void
   onUseChart?: () => void
   /** Resets a group of the photo. */
   onResetGroup: (group: QuickFixGroupKey) => void
@@ -57,14 +76,30 @@ export function useEditPanel(): EditPanel {
   return panel
 }
 
+/**
+ * What `select` reads from the edits of the photo, also while a slider moves. Only this draws
+ * again then, and only if it is something else.
+ */
+export function useWholeEdits<Selected>(select: (whole: QuickFixState) => Selected): Selected {
+  const { live, saved } = useEditPanel()
+  return useShared(live, (draft) => select(draft ?? saved))
+}
+
+/** The values of a tool: those of the chosen layer, or of the photo. */
+export function useShownGroup<K extends QuickFixGroupKey>(group: K): QuickFixState[K] {
+  const { layerId } = useEditPanel()
+  return useWholeEdits((whole) => focusLayer(whole, layerId)[group])
+}
+
 /** The groups that are a set of named values. */
-type ValueGroup = 'exposure' | 'color' | 'detail' | 'grain' | 'vignette' | 'geometry'
+type ValueGroup = 'exposure' | 'color' | 'detail' | 'grain' | 'vignette'
 
 /** For a tool with a slider for each value of its group. */
 export function useEditGroup<K extends ValueGroup>(group: K) {
-  const { state, disabled, sliderEvents, slide } = useEditPanel()
+  const { disabled, sliderEvents, slide } = useEditPanel()
+  const state = useShownGroup(group)
   return {
-    state: state[group],
+    state,
     set: (values: Partial<QuickFixState[K]>) =>
       slide((prev) => ({ ...prev, [group]: { ...prev[group], ...values } })),
     /** What all of its sliders have. */
@@ -74,9 +109,10 @@ export function useEditGroup<K extends ValueGroup>(group: K) {
 
 /** For a tool that gets its group as props. */
 export function useToolProps<K extends QuickFixGroupKey>(group: K) {
-  const { state, disabled, sliderEvents, slide } = useEditPanel()
+  const { disabled, sliderEvents, slide } = useEditPanel()
+  const state = useShownGroup(group)
   return {
-    state: state[group],
+    state,
     onChange: (updater: (prev: QuickFixState[K]) => QuickFixState[K]) =>
       slide((prev) => ({ ...prev, [group]: updater(prev[group]) })),
     disabled,

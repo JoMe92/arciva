@@ -30,9 +30,11 @@ export {
   MAX_POINT_COLORS,
   NEW_POINT_COLOR,
   colorEqual,
+  hasMix,
   hslEqual,
   splitToningEqual,
 } from './edits/color'
+export { showInBlackWhite, colorsChangeGrays } from './edits/colorOrGray'
 export {
   type QuickFixCropState,
   type QuickFixGeometryState,
@@ -47,7 +49,7 @@ export {
   grainEqual,
   vignetteEqual,
 } from './edits/detail'
-export { type QuickFixLutState } from './edits/looks'
+export { type QuickFixLookState, type QuickFixLutState } from './edits/looks'
 export {
   LAYER_GROUPS,
   createLayerLook,
@@ -62,12 +64,16 @@ export {
   isQuickFixGroupDefault,
   hasQuickFixAdjustments,
   resetQuickFixGroup,
+  keepSame,
 } from './edits/compare'
 export {
   mirrorEdits,
   copyChangedGroups,
+  differsInFineDetail,
   withFraming,
   groupsToCopy,
+  describeChange,
+  describeReset,
   copyGroups,
   withoutLook,
   hasLook,

@@ -27,6 +27,7 @@ export const DEFAULT_STATE: QuickFixState = {
   colorGrading: COLOR_GRADING_DEFAULTS,
   splitToning: SPLIT_TONING_DEFAULTS,
   lut: null,
+  look: null,
   detail: DETAIL_DEFAULTS,
   grain: GRAIN_DEFAULTS,
   vignette: VIGNETTE_DEFAULTS,

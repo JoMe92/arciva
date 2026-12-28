@@ -79,6 +79,27 @@ async def test_nothing_that_was_painted_or_found_is_saved(client):
 
 
 @pytest.mark.asyncio
+async def test_a_template_can_have_several_layers(client):
+    layer = {key: value for key, value in SKY.items() if key != "name"}
+    drawn = {"type": "image", "image": "0" * 64}
+    group = [
+        {**layer, "name": "Darken", "mask": [drawn, GRADIENT]},
+        {"name": "Lighten", "start": "brush"},
+    ]
+    preset = await _add(client, group=group)
+    assert [entry["name"] for entry in preset["group"]] == ["Darken", "Lighten"]
+    assert [part["type"] for part in preset["group"][0]["mask"]] == ["linear"]
+    assert "group" not in await _add(client, name="One layer")
+    # A new name leaves them as they are.
+    url = f"{PRESETS}/{preset['id']}"
+    renamed = (await client.patch(url, json={"name": "Light"})).json()
+    assert renamed == {**preset, "name": "Light"}
+    for wrong in (group[:1], group * 9):
+        refused = await client.post(PRESETS, json={**SKY, "name": "x", "group": wrong})
+        assert refused.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_templates_have_an_order(client):
     ids = [(await _add(client, name=name))["id"] for name in "abc"]
     moved = await client.patch(f"{PRESETS}/{ids[2]}", json={"position": 0})
@@ -101,6 +122,25 @@ async def test_a_name_is_there_once(client):
         response = await client.patch(f"{PRESETS}/{b['id']}", json=change)
         assert response.status_code == 409, response.text
     assert await _names(client) == ["a", "b"]
+
+
+@pytest.mark.asyncio
+async def test_a_name_counts_in_any_case(client, second_account):  # noqa: F811
+    glow = await _add(client, name="Glow")
+    other = await _add(client, name="Straße")
+    for name in ("glow", "GLOW", "Glo\u00adw"):
+        refused = await client.post(PRESETS, json={**SKY, "name": name})
+        assert refused.status_code == 409, refused.text
+        refused = await client.patch(f"{PRESETS}/{other['id']}", json={"name": name})
+        assert refused.status_code == 409, refused.text
+    # It can still be written in another way itself.
+    renamed = await client.patch(f"{PRESETS}/{glow['id']}", json={"name": "glow"})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "glow"
+    hidden = await _add(client, name="Lichter zurück\u00adholen")
+    assert hidden["name"] == "Lichter zurückholen"
+    # Those of another account do not count.
+    with second_account():
+        await _add(client, name="GLOW")
 
 
 @pytest.mark.asyncio

@@ -31,6 +31,8 @@ Arciva measures the brightness, the colours and the lines of a photo and suggest
 
 The result is ordinary slider values in the **Edit** tab. Change them as you like. If Arciva finds nothing to improve, it leaves the photo alone.
 
+**Straighten** goes by upright walls, posts and horizons, and turns a photo by at most 7.5 degrees. If the lines contradict each other, as in a view up a tower, or a horizon disappears in the haze, it changes nothing. A crop of your own is replaced by **Straighten**, and stays with **All corrections**.
+
 Automatic corrections do not know what you intended. A silhouette or a foggy morning may become too bright. Use **Undo** in that case.
 
 ## Best of similar photos
@@ -203,6 +205,9 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Edit | "Make this photo a bit warmer." |
 | Ask about a photo | "What works in this photo, and what does not?" "Why does it have this rating?" |
 | Edit only a part | "Make only the sky darker." "Brighten the dog, and leave the rest." |
+| Use a template for layers | "Use the template Darken the sky." "Prepare Dodge & Burn for me." |
+| Develop scans of film | "Develop these negatives like Kodak Gold 200." "Which films are there?" |
+| Add grain | "Give this photo the grain of a pushed black and white film." |
 | Even out a series | "Compare all edited photos and even out the brightness." |
 | Hand over a whole task | "Sort all photos without a project by subject." "Choose the ten best." |
 | Transfer a look | Attach a picture with the paper clip, or drop it: "Give my photo this look." |
@@ -213,6 +218,8 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
 
 For a part of a photo, the assistant selects the sky, a person, an animal or an object, draws around an area, paints with a brush or uses a gradient. It checks the edge of the mask before it answers. The result is a normal layer with a name, which you can change or remove under **Edit → Layers**.
+
+The assistant also knows the [templates for layers](editing.md#templates-ready-layers), including your own. Those with a gradient, a circle or an object it applies by itself. Those with a brush, such as **Dodge & Burn** or **Softer skin**, it only prepares: choose the layer under **Edit → Layers**, then **Brush**, and paint. On a computer, **Brush** is under **Mask**. The layers of **Dodge & Burn** turn the brush on by themselves. The photo does not change before that.
 
 To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
 
@@ -237,7 +244,7 @@ The assistant remembers a conversation only in its own chat, and works on one re
 
 **Whose stars?** If some of these photos only have stars that the AI suggested, the assistant asks first. It tells you how many photos you rated yourself, and you choose between all photos and only yours.
 
-In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.
+In the **Looks** tool, **Look from the assistant…** has two shortcuts for this: **Like another picture…** and **In the style of…**.
 
 ![The tool Looks with the shortcuts to the assistant](images/ai-looks.webp "Looks by the assistant")
 

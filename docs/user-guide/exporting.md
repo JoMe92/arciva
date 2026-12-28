@@ -47,7 +47,7 @@ Unless you choose other names, exported files keep their name. They also keep da
 
 ## Print
 
-In a project, choose **Share** at the top and then **Print**. On a phone, it is in the menu **⋮**. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+In a project, choose **Share** at the top and then **Print…**. On a phone, it is in the menu **⋮**. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
 
 ![The window Print with a preview of the page](images/print.webp "Print")
 

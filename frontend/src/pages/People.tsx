@@ -49,7 +49,7 @@ export default function People() {
             <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not load people and things. {message}', { message: query.error.message })}
             </LoadFailed>
-          ) : query.isLoading ? (
+          ) : query.isPending ? (
             <Loading>{t('Loading people and things…')}</Loading>
           ) : sections.length ? (
             sections.map(({ title, subjects }) => (

@@ -65,7 +65,8 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 - [ ] Uses tokens only, and works in the light and the dark theme
 - [ ] Has all states: normal, hover, pressed, focus, chosen, disabled, busy, error, empty
 - [ ] Can be used with the keyboard, and the focus is visible
-- [ ] Icons without text have an `aria-label` and a `title`
+- [ ] Shows its word all the time, unless its icon is one that everybody knows. Icons without text have an `aria-label` and a `title`
+- [ ] Keeps its height and place when something in it is chosen, and moves nothing else
 - [ ] Is at least 44 px high for fingers, 36 px in bars for a mouse
 - [ ] Fits at 360, 390, 844×390 (phone on its side), 1024 and 1440 px
 - [ ] Still works with text at 200 % and with reduced motion

@@ -801,9 +801,9 @@ describe('Library', () => {
     fireEvent.click(await tile('one'))
     for (const name of ['Add to project', 'Export', 'Share gallery', 'Move to trash'])
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Change capture date' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Change capture date…' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
-    expect(screen.getByRole('menuitem', { name: 'Change capture date' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Change capture date…' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Export' })).toBeNull()
   })
 

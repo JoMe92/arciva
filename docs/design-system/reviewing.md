@@ -32,6 +32,10 @@ A review compares what is on the screen with the [rules](rules.md). It does not 
 
 Every size and theme that [LAY-14](rules.md#frame-of-a-page) names: 360 and 390 px wide, 844×390 (phone on its side), 1024 and 1440 px, each in the light and the dark theme. On a desktop also with the assistant open (LAY-13), with the keyboard alone (KEY-1), and once with text at 200 %.
 
+**How to set 200 %:** with the size of letters of the browser itself: in Chrome under **Settings → Appearance → Font size → Customize**, 32 instead of 16. A script with Playwright does it through the DevTools of Chromium, before the page is opened: `Page.setFontSizes` with `{ fontSizes: { standard: 32, fixed: 32 } }`. The headless browser does not read the setting from its profile. A style on the page, such as `html { font-size: 200% }`, is not the same: `@media` with `rem` does not notice it, and you review a layout that nobody ever gets. The zoom of the browser is another thing as well.
+
+**Fonts:** look with a normal font for texts. A small server such as a Raspberry Pi has none and takes a wide one instead, so that words seem to be cut that fit everywhere else. Install Liberation Sans (`fonts-liberation`), and check with `fc-match sans-serif`.
+
 Walk through tasks, not through pages. A task is what somebody came for:
 
 - Import a folder and wait until the photos are there
@@ -51,6 +55,8 @@ The rules with **Eye** as their check need a person. These questions lead throug
 | --- | --- |
 | Do I know where I am, and how to get back? | P8, LAY-4, LAY-5, NAV-2 |
 | Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-9, LAY-9, LAY-11, LAY-12 |
+| Does something move away while I press it, or after it? | LAY-17, FB-4 |
+| Is there a second button or a second value for the same thing, and how many levels lead to it? | LAY-18, LAY-19, FORM-17, FORM-18 |
 | What is the one main thing I can do here? | P2, BTN-1, BTN-3, LAY-8 |
 | Does every button say what it does, and what it works on? | BTN-4, BTN-6, BTN-8, SEL-6, WORD-4 |
 | Is every entry of a menu in the menu where I look for it? | MENU-1, MENU-5, MENU-6, MENU-7 |

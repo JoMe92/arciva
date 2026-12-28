@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import copy
+import inspect
 import io
 import itertools
 import json
@@ -49,7 +50,9 @@ from . import (
     agent_orders,
     ai_consent,
     camera_profiles,
+    film_profiles,
     knowledge,
+    layer_templates,
     look_match,
     quick_fixes,
     series,
@@ -343,6 +346,12 @@ def summary_of(order: Order) -> str:
             f"{count(refused)} could not be changed: they are in no project, or have no "
             "preview."
         )
+    if digital := order.numbers[State.NO_SCAN]:
+        parts.append(
+            f"{count(digital)} stayed: no film base was found, or a digital camera took "
+            "it, so this is probably no scan. Ask the user whether it is a scan or photo "
+            "of film. Only if they say so, call this again for these with is_film."
+        )
     return " ".join(parts)
 
 
@@ -390,8 +399,14 @@ def _short_schema(schema: Any, shared: dict[str, Any]) -> Any:
     short = {
         k: _short_schema(v, shared) for k, v in schema.items() if k not in left_out
     }
-    if short.get("default", 0) is None:
+    # Nobody expects anything else of a parameter that can be left out.
+    if short.get("default", 0) is None or short.get("default") is False:
         del short["default"]
+    # A list of texts says already that it is a text.
+    if short.get("type") == "string" and "enum" in short:
+        del short["type"]
+    if places := short.pop("prefixItems", None):
+        short["items"] = places[0]
     for option in schema.get("anyOf", []):
         if option.get("type") != "null":
             short |= _short_schema(option, shared)
@@ -461,6 +476,8 @@ class _Server(MCPServer):
     async def list_tools(self) -> list[Any]:
         tools = await super().list_tools()
         for tool in tools:
+            # Without the indentation of the code, which would count as well.
+            tool.description = inspect.cleandoc(tool.description or "")
             schema = tool.input_schema
             tool.input_schema = _short_schema(schema, schema.get("$defs", {}))
         return tools
@@ -696,7 +713,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     async def developed(order: Order, places: list[tuple[str, str]]) -> Any:
         """For the assistant: what came of it, and the picture of a single photo."""
-        if len(places) > 1:
+        if len(places) > 1 or order.numbers[State.NO_SCAN]:
             return summary_of(order)
         # Spares the assistant another look.
         after = await api.adjustments(*places[0])
@@ -1153,15 +1170,14 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         vignette: float | None = None,
         advanced: dict[str, Any] | None = None,
     ) -> Any:
-        """Develop photos with sliders. Everything not given stays as it is. For a single
-        photo the answer has the finished picture, so no other look is needed.
+        """Develop photos with sliders. What is not given stays.
 
         exposure: -4 to 4 stops, 0.3 is a bit brighter. contrast: 0.2 to 2, neutral 1.
         Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
-        is warmer. saturation -1 is black and white.
+        is warmer. Black and white: blackWhite {enabled: true}.
 
         relative: adds the values to those each photo has now. Use it for "a bit
-        brighter", and for several photos.
+        brighter".
 
         advanced has the other tools. A single curve or color not given stays, null
         removes a group. curves {intensity, master|luminance|red|green|blue {points [{x,
@@ -1176,12 +1192,16 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         1}, texture {amount: -1 to 1, below 0 smooths skin}, pointColors [{hue,
         saturation, luminance of the color, hueRange, hueShift, saturationShift,
         luminanceShift: -1 to 1, uniformity}], defringe {purple, green: 0 to 1}, grain
-        {amount: 0 to 1, size: fine|medium|coarse}, denoise {luminance, color: 0 to 1},
+        as below, denoise {luminance, color: 0 to 1},
         vignette {amount: below 0 darkens, midpoint, roundness, feather}, sharpen
         {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
         k2}, look {strength}.
+        grain {amount: 0 to 1, profile: a film, bw-, neg-, slide- or cine-, such as
+        bw-classic-400; a wrong one lists all}. Only with it: scale 0.5 to 2, format
+        small|medium|large (larger is finer), roughness, color (0 for a gray photo),
+        shadows, midtones, highlights: 0 to 1. Only without it: size fine|medium|coarse.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
@@ -1361,6 +1381,119 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     answer.append(f"Its mask could not be shown. {exc}")
             return answer
 
+    async def find_template(name: str) -> layer_templates.Template:
+        """The own ones count first, as somebody gave them that name."""
+        own = await api.json("GET", "/v1/layer-presets")
+        templates = [*map(layer_templates.of_user, own), *layer_templates.BUILT_IN]
+        for template in templates:
+            if template.name.casefold() == name.strip().casefold():
+                return template
+        names = ", ".join(_quoted(template.name) for template in templates)
+        raise ToolError(f"There is no such template. Known: {names}")
+
+    async def list_templates() -> str:
+        does = {
+            "nothing": "applies at once",
+            "place": "needs an area",
+            "paint": "the user paints",
+        }
+        async with turn.step("Looked at the templates for layers"):
+            own = await api.json("GET", "/v1/layer-presets")
+            lines = []
+            for template in [
+                *layer_templates.BUILT_IN,
+                *map(layer_templates.of_user, own),
+            ]:
+                needs = [text for need, text in does.items() if template.needs(need)]
+                line = f"{template.name} | {', '.join(needs)}"
+                if len(template.layers) > 1:
+                    line += f" | layers: {', '.join(template.names)}"
+                lines.append(line + (" | made by the user" if template.own else ""))
+            return "\n".join(lines)
+
+    @tool
+    async def layer_template(
+        name: str | None = None,
+        photo: _Photos = "open",
+        area: list[dict[str, Any]] | None = None,
+        names: list[str] | None = None,
+        project: str | None = None,
+    ) -> Any:
+        """Add layers from a template to one photo. Without name: lists all, with what
+        each needs. Some apply at once. Some need an area, as in adjust_part, but only
+        linear, radial, sky, object or outline; for a background, the object that stays.
+        Others are only prepared. names: of the new layers, in the language of the user.
+        """
+        if name is None:
+            return await list_templates()
+        template = await find_template(name)
+        what = _quoted(template.name)
+        if template.needs("place"):
+            if not area:
+                raise ToolError(f"{what} needs an area.")
+            for part in area:
+                if part.get("type") not in layer_templates.PLACES:
+                    known = ", ".join(layer_templates.PLACES)
+                    raise ToolError(f"Here an area can only have: {known}.")
+        elif area:
+            why = "is painted by the user" if template.needs("paint") else "needs none"
+            raise ToolError(f"Leave out the area: {what} {why}.")
+        photo_id = await one(photo)
+        [place] = await in_projects([photo_id], project)
+        painted = template.needs("paint")
+        async with change(f"Working on {what}") as step:
+            before = await api.adjustments(*place)
+            there = before.get("layers") or []
+            if len(there) + len(template.layers) > schemas.MAX_LAYERS:
+                raise ToolError("This photo has no room for so many layers.")
+            places = layer_templates.softened(template, area or [])
+            mask = await mask_of(photo_id, places)
+            layers = layer_templates.layers_of(template, names or [], mask, there)
+            wanted = {**before, "layers": [*there, *layers]}
+            after = await api.save_adjustments(*place, wanted)
+            await agent_orders.record(turn, place, before, after)
+            shown = _quoted(", ".join(layer["name"] for layer in layers))
+            done = "Prepared {} in {}" if painted else "Applied {} to {}"
+            step.label = done.format(shown, count(1))
+            waiting = [
+                _quoted(layer["name"])
+                for layer, known in zip(layers, template.layers)
+                if known.need == "paint"
+            ]
+            answer: list[Any] = [f"{step.label}."]
+            if waiting:
+                # As `selectLayer` in useLocalEdits.ts.
+                tone = any(layer.get("preset") in ("dodge", "burn") for layer in layers)
+                brush = (
+                    "which turns the brush on, and then paint."
+                    if tone
+                    else "press “Brush” and then paint. On a large screen, “Brush” is "
+                    "under “Mask”."
+                )
+                answer[0] += (
+                    f" {', '.join(waiting)} changes nothing until the user paints, which "
+                    "you cannot do. So do not say that the photo is changed there. Tell "
+                    "the user to open “Edit” and “Layers”, choose this layer in the list, "
+                    f"{brush} What the template says about it: "
+                    f"{template.next}"
+                )
+            if len(waiting) == len(layers):
+                return answer[0]
+            answer[0] += f" The layers: {_compact(layers)}. The result:"
+            answer.append(await result(photo_id, after))
+            if mask:
+                shown_mask = next(
+                    layer["mask"]
+                    for layer, known in zip(layers, template.layers)
+                    if known.need == "place"
+                )
+                try:
+                    answer += await mask_view(photo_id, shown_mask, None)
+                except ToolError as exc:
+                    # The layers are there already.
+                    answer.append(f"Its mask could not be shown. {exc}")
+            return answer
+
     @tool
     async def compare_photos(
         photos: _Photos | None = None, project: str | None = None
@@ -1428,6 +1561,57 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         return await developed(*await develop(photos, project, action, words))
 
     @tool
+    async def develop_film(
+        photos: _Photos | None = None,
+        film: str | None = None,
+        kind: film_profiles.Kind | None = None,
+        is_film: bool = False,
+        project: str | None = None,
+    ) -> Any:
+        """Develop scans of film, each measured. Not for digital photos. is_film: only if
+        the user said it. film: like Kodak Gold 200, or a print style like Lab print.
+        Developed scans only change to it. kind: only if it was taken for the wrong one.
+        No photos: lists all films."""
+        if not photos:
+            async with turn.step("Looked at the films"):
+                return "\n".join(
+                    f"{entry.name} | {', '.join(entry.kinds)} | {entry.description}"
+                    for entry in film_profiles.PROFILES.values()
+                )
+        profile = None
+        if film:
+            found = film_profiles.named(film)
+            if len(found) != 1:
+                known = found or list(film_profiles.PROFILES.values())
+                names = ", ".join(entry.name for entry in known)
+                said = "Several fit" if found else "There is no such film. Known"
+                raise ToolError(f"{said}: {names}")
+            profile = found[0]
+            if kind and kind not in profile.kinds:
+                kinds = " or ".join(profile.kinds)
+                raise ToolError(f"{profile.name} is only for the kind {kinds}.")
+        action = {
+            "kind": "film",
+            "kinds": [kind] if kind else list(profile.kinds) if profile else [],
+            "profile": profile.id if profile else None,
+            "is_film": is_film,
+        }
+        # Whole sentences, as the page translates them.
+        done = "Developed {}"
+        if profile and profile.is_stock:
+            done = f"Developed {{}} as {_quoted(profile.name)}"
+        elif profile:
+            # The page translates this one. Alone, "Portrait" is a format there.
+            style = "Portrait print" if profile.id == "portrait" else profile.name
+            done = f"Developed {{}}: {style}"
+        words = {
+            "doing": "Developing {}",
+            "asking": "Develop {} as film?",
+            "done": done,
+        }
+        return await developed(*await develop(photos, project, action, words))
+
+    @tool
     async def apply_style(
         photos: _Photos,
         from_photo: _Photos | None = None,
@@ -1435,8 +1619,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         original: bool = False,
         project: str | None = None,
     ) -> Any:
-        """Copy exactly the slider values of another photo or a saved look, by its name.
-        Their crop stays. Or original: remove all adjustments."""
+        """Copy the exact values of another photo, or add a saved look by its name.
+        The crop stays. Or original: remove all adjustments."""
         if sum(map(bool, (from_photo, look, original))) != 1:
             raise ToolError("Give either from_photo, look or original.")
         source, style = None, None
@@ -1449,10 +1633,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             done = "Copied adjustments to {}"
         else:
             found = await find_look(look or "")
-            style, title = found["adjustments"], _quoted(found["name"])
+            title = _quoted(found["name"])
             doing, asking = f"Applying {title} to {{}}", "Apply the look to {}?"
             done = f"Applied {title} to {{}}"
         action = {"kind": "style", "style": style}
+        if look:
+            action = {"kind": "look", "look": found}
         words = {"doing": doing, "asking": asking, "done": done}
         return await developed(*await develop(photos, project, action, words, source))
 
@@ -1619,18 +1805,15 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 if save_as.strip().casefold() in {k["name"].casefold() for k in known}:
                     raise ToolError("There is a look with this name already.")
                 adjustments = await api.adjustments(*source)
-                used = adjustments.get("look")
-                if used:
-                    # A look contains no other one, so its values come into this one.
-                    adjustments = {**used["adjustments"], **adjustments}
-                body = {"name": save_as, "adjustments": adjustments}
+                # A look contains no other one, so the server puts both into this one.
+                over = adjustments.pop("look", None)
+                body = {"name": save_as, "adjustments": adjustments, "over": over}
                 saved = await api.json("PUT", "/v1/looks", json=body)
                 turn.can_undo(kind="look", name=saved["name"])
-                if used:
+                if over:
                     return (
-                        f"{step.label}. The photo had a look already. Its values are "
-                        "part of the new one at full strength, except for tools that "
-                        "the photo has settings of its own for."
+                        f"{step.label}. The photo had a look already, which is part of "
+                        "the new one, as strong as it was."
                     )
                 return step.label
         if not remove:
@@ -1638,7 +1821,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         found = await find_look(remove)
         async with change(f"Removed the look {_quoted(found['name'])}") as step:
             await api("DELETE", f"/v1/looks/{found['id']}")
-            body = {name: found[name] for name in ("name", "category", "adjustments")}
+            kept = ("name", "category", "adjustments", "own")
+            body = {name: found[name] for name in kept}
             _call(turn, "PUT", "/v1/looks", body)
             return step.label
 

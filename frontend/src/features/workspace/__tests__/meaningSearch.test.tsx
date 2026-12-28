@@ -65,6 +65,7 @@ beforeEach(() => {
         lists.push(url.pathname)
         return Response.json(url.pathname.includes('image-hub') ? { ids: [] } : PHOTOS)
       }
+      if (url.pathname.endsWith('/creations')) return Response.json([])
       if (url.pathname.endsWith('/projects/p'))
         return Response.json({ id: 'p', title: 'Norway', asset_count: PHOTOS.length })
       return new Response('{}', { status: 404 })

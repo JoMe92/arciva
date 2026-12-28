@@ -1,8 +1,17 @@
-import { lazy, Suspense } from 'react'
+import { Suspense, type ComponentProps } from 'react'
+import { t } from '../../shared/i18n'
+import { lazyFile } from '../lazyFile'
+import DialogWaits from './DialogWaits'
+import type Dialog from './GeneralSettingsDialog'
 import type { SettingsSection } from '../../shared/api/agent'
 import { setAgentSettings, useAgentSettings, useOwnSettings } from '../../features/agent/agentStore'
 
-const GeneralSettingsDialog = lazy(() => import('./GeneralSettingsDialog'))
+type DialogProps = ComponentProps<typeof Dialog>
+
+const GeneralSettingsDialog = lazyFile<DialogProps>(
+  () => import('./GeneralSettingsDialog'),
+  ({ onClose }) => <DialogWaits title={t('Settings')} onClose={onClose} />
+)
 
 /** The settings, whose many pages are only loaded when somebody opens them. */
 export default function SettingsDialog({

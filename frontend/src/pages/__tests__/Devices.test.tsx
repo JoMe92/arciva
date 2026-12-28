@@ -314,7 +314,7 @@ describe('the page of the owner', () => {
         expires_at: new Date(Date.now() + 570_000).toISOString(),
       })
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer…' }))
     const password = screen.getByLabelText('Your own password')
     fireEvent.change(password, { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
@@ -341,7 +341,7 @@ describe('the page of the owner', () => {
       expires_at: new Date(Date.now() - 1).toISOString(),
     })
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer…' }))
     fireEvent.change(screen.getByLabelText('Your own password'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
     expect(await screen.findByText(/Only this computer can open/)).toBeInTheDocument()
@@ -517,7 +517,7 @@ describe('the storage at home', () => {
     })
     vi.mocked(confirmStorage).mockResolvedValue()
     show()
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect a storage' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a storage…' }))
     const own = await screen.findByLabelText(/password/i)
     fireEvent.change(own, { target: { value: 'secret' } })
     homeHas({ ...NAS, state: 'unconfirmed', words: 'one two three four five six' })

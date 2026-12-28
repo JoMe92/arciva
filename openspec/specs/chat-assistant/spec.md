@@ -209,6 +209,14 @@ The assistant SHALL change photos only through the adjustments users have too. I
 - **WHEN** a user asks to turn a photo into a painting
 - **THEN** nothing changes, and the answer says that this is not possible
 
+#### Scenario: Look of the user
+- **WHEN** a user asks for one of their saved looks on a photo with own edits
+- **THEN** the photo gets the look as a step with a strength, and the other edits stay
+
+#### Scenario: Save a photo with a look
+- **WHEN** a user asks to save a photo as a look, and the photo has a look with a strength below 100 % and own edits
+- **THEN** the new look contains both as the photo shows them, as if it was saved in the editor
+
 ### Requirement: Develop a part of a photo
 The assistant SHALL be able to develop only a part of a photo, on a layer the user can see, change and remove. It SHALL NOT need exact places: it says roughly where something is, and the server finds the exact edge. It SHALL be able to select the sky, an object by a box or points, an area it draws around and strokes of a brush, both fitted to the edges in the photo if it wishes, gradients, and ranges of brightness or color, and to combine them. It SHALL be able to read places from a grid over the photo, also in an enlarged part. Each new mask SHALL be shown to the assistant together with the share of the photo it covers, and it SHALL correct a mask that misses. If nothing is found, nothing SHALL change.
 
@@ -223,6 +231,40 @@ The assistant SHALL be able to develop only a part of a photo, on a layer the us
 #### Scenario: Nothing there
 - **WHEN** no sky is found in a photo
 - **THEN** the photo has no new layer, and the answer does not claim a change
+
+### Requirement: Templates for layers
+The assistant SHALL be able to list the templates for layers, those of Arciva and those of the user, never those of another account, and to add the layers of one to a photo as a single step that can be taken back. A template that needs a gradient, a circle or a found object SHALL only be applied with such a place, and one with a saved gradient or a range of brightness or color, or for the whole photo, SHALL be applied at once. Painting SHALL be left to the user: for a template with the brush, the assistant SHALL only prepare the layers, say that nothing has changed there yet, and say what to paint. The templates of Arciva SHALL be the same as in the interface.
+
+#### Scenario: Template with a gradient
+- **WHEN** a user asks to use "Darken the sky" on the open photo
+- **THEN** the photo has the layer with a gradient over the sky, and one step takes it back
+
+#### Scenario: Template that is painted
+- **WHEN** a user asks for softer skin with the template
+- **THEN** the photo has a layer that waits for the brush and looks as before, and the answer asks the user to paint over the skin
+
+#### Scenario: No area
+- **WHEN** a template needs an object and none is found
+- **THEN** the photo has no new layer, and the answer does not claim a change
+
+### Requirement: Film and grain
+The assistant SHALL be able to develop scans of film with values measured for each scan, as a known film or a print style, and to list these. The films SHALL be the same as in the interface. A scan that is developed already SHALL only change its film and keep its other values and its crop, unless the film is of another kind, which SHALL be measured again. A photo that is probably no scan SHALL stay as it is until the user says that it shows film, and the answer SHALL say so: a RAW photo with a camera, any photo with a lens in its data, and one without the base of a negative. This MUST NOT hold up the scans among the same photos. It SHALL NOT apply to a photo that is developed already or has film data. It SHALL be able to choose the grain of each kind of film and all its values. Grain that a look brought SHALL become that of the photo when it is changed, and SHALL stay away when it is taken away. Photos SHALL NOT share the same pattern of grain.
+
+#### Scenario: Roll of negatives
+- **WHEN** a user asks to develop scans of negatives like Kodak Gold 200
+- **THEN** each scan has values of its own and this film, and one step takes all of it back
+
+#### Scenario: Another film
+- **WHEN** a user then asks for Kodak Portra 400
+- **THEN** only the film changes, and brightness and crop stay
+
+#### Scenario: Digital photo
+- **WHEN** a user asks to develop scans, and a photo of a digital camera is among them
+- **THEN** the scans are developed, that photo stays, and the assistant asks whether it shows film
+
+#### Scenario: Unknown film
+- **WHEN** a user asks for a film that Arciva does not have
+- **THEN** nothing changes, and the assistant knows which films there are
 
 ### Requirement: Measured comparison
 The assistant SHALL be able to compare all edited photos of a project, or chosen ones, as finished pictures side by side, with measured brightness, contrast, lost shadows and highlights and the tint of the grays, and with the distance of each photo from the middle of them. It SHALL say if a photo has too little gray to judge the white balance. It SHALL NOT even out differences that belong to the scenes.

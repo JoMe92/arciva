@@ -23,3 +23,13 @@ it('counts the files of the project like its card, without those that were not u
   await openSmallProject([file('one'), file('two'), left as ReturnType<typeof file>])
   await waitFor(() => expect(screen.getByText('Files').nextElementSibling).toHaveTextContent(/^2$/))
 })
+
+it.each([false, true])(
+  'says above the photos how many were not uploaded, phone: %s',
+  async (phone) => {
+    const left = { ...file('left'), status: 'UPLOADING', metadata_warnings: ['NOT_UPLOADED'] }
+    const photos = [file('one'), file('two'), left as ReturnType<typeof file>]
+    await openSmallProject(photos, { phone, found: /^2 photos, 1 not uploaded$/ })
+    if (!phone) expect(screen.getByRole('button', { name: /^2024/ })).toHaveTextContent(/2$/)
+  }
+)

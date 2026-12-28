@@ -224,7 +224,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
               </li>
               <li>
                 {t(
-                  'Develop a scan of a negative first: in a project, under Edit, Film development. Other edits of the photos are not used.'
+                  'Develop a scan of a negative first: in a project, under Edit, Develop, Film development. Other edits of the photos are not used.'
                 )}
               </li>
             </ul>
@@ -275,7 +275,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
             {source === 'raw' ? (
               <li>
                 {rich(
-                  '<0>RAW photos:</0> open one in a project and choose “{name}” in Edit, Profile.',
+                  '<0>RAW photos:</0> open one in a project and choose “{name}” in Edit, Develop, Camera profile.',
                   [<strong />],
                   { name: profile.name }
                 )}
@@ -283,7 +283,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
             ) : null}
             <li>
               {rich(
-                '<0>All photos:</0> make a lookup table, and choose it in Edit, Lookup Table.',
+                '<0>All photos:</0> make a lookup table, and choose it in Edit, Looks, Lookup Table.',
                 [<strong />]
               )}
             </li>

@@ -1,5 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
+import { MASK_NAMES } from '../features/workspace/layers/layerState'
+import { LineIcon, MASK_PATHS } from '../features/workspace/components/maskIcons'
 import ActionList from '../components/ActionList'
 import ActiveFilters from '../components/ActiveFilters'
 import CommandToCopy from '../components/CommandToCopy'
@@ -407,6 +409,17 @@ function WaysToGoOn() {
   const [over, setOver] = useState(false)
   return (
     <div className="grid gap-4 lg:grid-cols-2">
+      <ActionList
+        tiles
+        label="What to edit"
+        actions={(['image', 'brush', 'linear', 'radial'] as const).map((type) => ({
+          key: type,
+          icon: <LineIcon path={MASK_PATHS[type]} />,
+          title: MASK_NAMES[type],
+          hint: 'More than five of them',
+        }))}
+        onSelect={() => undefined}
+      />
       <ActionList
         label="Where the photos come from"
         actions={[
@@ -847,7 +860,12 @@ function Photos() {
           <button type="button" className="btn btn--photo">
             Add to project
           </button>
-          <button type="button" className="btn btn--photo px-3" aria-label="Info">
+          <button
+            type="button"
+            className="icon-button icon-button--photo"
+            aria-label="Info"
+            title="Info"
+          >
             <InfoIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
@@ -868,6 +886,28 @@ function Photos() {
             disabled={false}
             onChange={setExposure}
           />
+          <SliderControl
+            inline
+            label="In one line"
+            value={exposure}
+            min={-2}
+            max={2}
+            disabled={false}
+            onChange={setExposure}
+          />
+          <div className="grid grid-cols-4 gap-0.5">
+            {(['brush', 'linear', 'radial', 'color'] as const).map((type) => (
+              <button
+                key={type}
+                type="button"
+                aria-pressed={type === 'brush'}
+                className="tool-button"
+              >
+                <LineIcon path={MASK_PATHS[type]} />
+                {MASK_NAMES[type]}
+              </button>
+            ))}
+          </div>
         </PanelSection>
         <PanelSection
           id="gallery-info"

@@ -1,3 +1,4 @@
+import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
+from ..services import looks as saved_looks
+
+logger = logging.getLogger("arciva.looks")
 
 router = APIRouter(prefix="/v1/looks", tags=["looks"])
 
@@ -18,7 +22,22 @@ def _out(look: models.Look) -> schemas.LookOut:
         name=look.name,
         category=look.category or "",
         adjustments=look.adjustments,
+        own=look.own,
     )
+
+
+async def _set_values(
+    db: AsyncSession, look: models.Look, body: schemas.LookIn | schemas.LookPatch
+) -> None:
+    try:
+        look.adjustments, look.own = await saved_looks.values_to_save(
+            db, look.user_id, look.name, body
+        )
+    except (OSError, ValueError) as exc:
+        logger.warning("look %s: %s", look.id, exc)
+        raise HTTPException(
+            422, "The look of this photo needs a lookup table that is gone."
+        ) from None
 
 
 async def _own(
@@ -51,16 +70,18 @@ async def save_look(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.LookOut:
-    """Create a look, or replace the one of the same name."""
+    """Create a look, or replace the one of the same name. With `over`, the present look
+    of the photo becomes part of it."""
     look = await db.scalar(
         select(models.Look).where(
             models.Look.user_id == user.id, models.Look.name == body.name
         )
     )
-    if look is None:
-        look = models.Look(user_id=user.id, name=body.name)
+    is_new = look is None
+    look = look or models.Look(user_id=user.id, name=body.name)
+    await _set_values(db, look, body)
+    if is_new:
         db.add(look)
-    look.adjustments = body.adjustments.model_dump(mode="json", exclude_none=True)
     if body.category is not None:
         look.category = body.category
     await db.commit()
@@ -79,7 +100,7 @@ async def change_look(
     if body.category is not None:
         look.category = body.category
     if body.adjustments is not None:
-        look.adjustments = body.adjustments.model_dump(mode="json", exclude_none=True)
+        await _set_values(db, look, body)
     try:
         await db.commit()
     except IntegrityError as exc:

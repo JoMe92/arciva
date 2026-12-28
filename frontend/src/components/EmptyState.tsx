@@ -19,9 +19,10 @@ export default function EmptyState({
   extra?: React.ReactNode
 }) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-3 p-6 text-center short:py-2">
+    // Not centered by its parent: without enough room, it would be cut at the top.
+    <div className="m-auto flex max-w-md flex-col items-center gap-3 p-6 text-center short:py-2">
       <span
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--sand-100,#F3EBDD)] text-[var(--text-muted,#6B645B)] short:hidden [&>svg]:h-6 [&>svg]:w-6"
+        className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-[var(--sand-100,#F3EBDD)] text-[var(--text-muted,#6B645B)] short:hidden [&>svg]:h-6 [&>svg]:w-6"
         aria-hidden="true"
       >
         {icon}

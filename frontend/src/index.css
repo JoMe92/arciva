@@ -388,6 +388,8 @@ body {
 
 /* Phones in landscape: the same height as in useCompactLayout. */
 @custom-variant short (@media (max-height: 499px));
+/* `rem` is the size of the letters in the browser here: a phone whose user has set large ones. */
+@custom-variant large-letters (@media (max-width: 17rem));
 
 @media (max-width: 37.5rem) {
   .install-hint {
@@ -405,7 +407,7 @@ body {
 
 /* A page that scrolls as a whole. Its end stays above the assistant of a phone. */
 .app-page {
-  min-height: 100dvh;
+  min-height: calc(100dvh - var(--notices-height, 0px));
   padding-bottom: var(--agent-below, 0px);
 }
 
@@ -651,7 +653,7 @@ body[data-agent='open'] [data-assistant='beside'] > [role='dialog'] {
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
   select,
   textarea {
-    font-size: 16px !important;
+    font-size: max(var(--text-body), 16px) !important;
   }
 }
 

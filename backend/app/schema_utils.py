@@ -98,7 +98,7 @@ ADDED_COLUMNS = {
     "export_jobs": ("skipped", "home_state"),
     "photo_scans": ("faces_wait_since", "people_look"),
     "agent_turns": ("memory", "chat_id"),
-    "looks": ("category",),
+    "looks": ("category", "own"),
 }
 
 

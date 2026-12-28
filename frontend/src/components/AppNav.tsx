@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import NoticeBar, { type Notice } from './NoticeBar'
@@ -7,6 +7,7 @@ import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import { useAuth } from '../features/auth/AuthContext'
 import { openHelp } from '../shared/help'
 import { usePageTitle } from '../shared/hooks/usePageTitle'
+import { useScrollEdges } from '../shared/hooks/useScrollEdges'
 import { hasPlugin } from '../shared/native'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
 import HelpIcon from '../shared/icons/HelpIcon'
@@ -61,10 +62,26 @@ const newsLabel = (label: string, news: number) =>
 /** Where the user is below a place of the navigation, and the way to its other pages. */
 function PagesNav({ name, pages, here }: NonNullable<ReturnType<typeof pagesAround>>) {
   const news = useNewSelections()
+  const watchEdges = useScrollEdges<HTMLElement>()
+  const navRef = useRef<HTMLElement | null>(null)
+  const setNav = useCallback(
+    (nav: HTMLElement | null) => {
+      navRef.current = nav
+      return watchEdges(nav)
+    },
+    [watchEdges]
+  )
+  // The last pages do not fit beside the others on a tablet.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector('[aria-current]')
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+  }, [here?.to])
   return (
     <nav
+      ref={setNav}
       aria-label={name}
-      className="no-scrollbar flex h-12 items-center gap-1 overflow-x-auto border-t border-border px-3 lg:px-6"
+      className="no-scrollbar scrolls-on flex h-12 items-center gap-1 overflow-x-auto border-t border-border px-3 lg:px-6"
     >
       {pages.map(({ to, label, Icon }) => (
         <Link
@@ -105,7 +122,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
             to={to}
             aria-current={current}
             aria-label={to === '/library' ? newsLabel(label, news) : undefined}
-            className={`relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+            className={`bar-word bar-word--few relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl ${
               short ? '' : 'flex-1'
             } ${
               active
@@ -172,7 +189,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
   return (
     <header className="group/header safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
       <div
-        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? '' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
+        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? 'phone-bar' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
       >
         {compact && back ? (
           <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
@@ -182,7 +199,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
           <StoneTrailLogo className="shrink-0" showLabel={!compact && !narrow} />
         )}
         {compact ? (
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
+          <h1 className="phone-title min-w-0 flex-1">{title}</h1>
         ) : (
           <nav aria-label={t('Main')} className="flex flex-1 gap-1">
             {pages.map(({ to, label, Icon, active, current }) => (

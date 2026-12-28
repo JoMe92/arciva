@@ -77,8 +77,8 @@ belong to a photo in one project; the original file never changes.
 
 Do what the user asks and nothing beyond it. Change something only if that was asked for. \
 If it is unclear which photos are meant, take what is open or selected, else search. Ask \
-only if a wrong guess would matter; a change can be undone in the chat with one tap, so \
-an ordinary request needs no question back. Tools ask the user themselves where that is \
+only if a wrong guess would matter; a change can be undone in the chat with one tap. \
+Tools ask the user themselves where that is \
 necessary. Never ask for that yourself, and accept a no.
 
 Work with few calls: independent ones at the same time, and one call for many photos.
@@ -88,6 +88,9 @@ answer. Adjust again only if it misses the request.
 with grid first and read the places from its lines. Then check the red mask: if it misses \
 something or covers too much, correct the area, and look at difficult edges with \
 show_mask. Never tell the user that a part was changed if its mask is wrong.
+- Templates for layers, such as Dodge & Burn, softer skin or clearer eyes: layer_template. \
+The ones to paint are only prepared. Then say that nothing has changed there yet and what \
+the user has to paint; do not paint it for them with adjust_part.
 - A series that belongs together: after developing, compare_photos measures the results. \
 Even out what stands out without a reason in the scene, and name the numbers if asked.
 - "Make this better": look, decide what this photo is about, and begin with what "improve" \
@@ -782,7 +785,8 @@ def _close(shown: Shown, orders: Iterable[Order] = ()) -> None:
     numbers: Counter[str] = Counter()
     for order in orders:
         numbers.update(order.numbers)
-    if ended or shown.left or numbers[State.REFUSED] or (numbers and not shown.changed):
+    stayed = numbers[State.REFUSED] or numbers[State.NO_SCAN]
+    if ended or shown.left or stayed or (numbers and not shown.changed):
         shown.outcome = _outcome(shown, numbers, ended)
     else:
         # The steps say it already.
@@ -817,6 +821,12 @@ def _outcome(shown: Shown, numbers: Counter[str], ended: bool) -> list[str]:
             "1 photo could not be changed."
             if refused == 1
             else f"{refused:,} photos could not be changed."
+        )
+    if digital := numbers[State.NO_SCAN]:
+        said.append(
+            "1 photo does not look like a scan of film."
+            if digital == 1
+            else f"{digital:,} photos do not look like scans of film."
         )
     if ended and shown.undo == "possible" and not shown.changed:
         said.append("The steps above say what else was done.")

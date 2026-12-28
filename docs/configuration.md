@@ -133,6 +133,7 @@ If the worker ended three times while the card was calculating, the card is not 
 | `/data/media/derivatives` | Previews, can be created again | Useful |
 | `/data/media/galleries` | Copies of photos that visitors of a gallery see | Useful |
 | `/data/media/backups` | Copies of the database, unless there is [another drive](backup.md) for them | No, copy them to another disk |
+| `/data/media/object-views` | What the model for objects saw in the last 20 photos, about 17 MB each, can be created again | No |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |
 | `/data/db` | SQLite database, if used | **Yes**, if used |
 | `/data/logs` | Log files | No |

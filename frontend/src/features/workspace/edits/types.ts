@@ -12,7 +12,7 @@ import type { QuickFixCropState, QuickFixGeometryState } from './crop'
 import type { QuickFixDetailState, QuickFixGrainState, QuickFixVignetteState } from './detail'
 import type { QuickFixCalibrationState, QuickFixProfileState } from './develop'
 import type { QuickFixCurvesState, QuickFixExposureState, QuickFixLevelsState } from './light'
-import type { QuickFixLutState } from './looks'
+import type { QuickFixLookState, QuickFixLutState } from './looks'
 
 /** All edits of a photo. The parts are described in the modules of their topic. */
 export type QuickFixState = {
@@ -31,6 +31,8 @@ export type QuickFixState = {
   colorGrading: QuickFixColorGradingState
   splitToning: QuickFixSplitToningState
   lut: QuickFixLutState | null
+  /** A step between the light and color above and the layers. */
+  look: QuickFixLookState | null
   detail: QuickFixDetailState
   grain: QuickFixGrainState
   vignette: QuickFixVignetteState

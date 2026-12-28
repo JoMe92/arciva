@@ -45,3 +45,21 @@ it('stays open while something in it is pressed', () => {
   fireEvent.click(screen.getByRole('dialog'))
   expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
+
+it('opens above its button if there is no room below', () => {
+  const { button } = show()
+  const rect = (top: number) =>
+    ({ left: 10, right: 60, top, bottom: top + 40, width: 50 }) as DOMRect
+  const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(400)
+  const place = vi.spyOn(button, 'getBoundingClientRect')
+  place.mockReturnValue(rect(window.innerHeight - 100))
+  fireEvent.click(button)
+  const panel = screen.getByRole('dialog')
+  expect(panel).toHaveAttribute('data-above')
+  expect(panel.style.bottom).toBe('110px')
+  place.mockReturnValue(rect(50))
+  fireEvent(window, new Event('resize'))
+  expect(panel).not.toHaveAttribute('data-above')
+  expect(panel.style.top).toBe('100px')
+  height.mockRestore()
+})

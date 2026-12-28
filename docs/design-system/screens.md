@@ -59,6 +59,8 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Before and after | On the photo, top right | The same | SCREEN-6 |
 | Histogram | Above the tools while "Edit" is open, else on the photo, bottom left | On the photo, top left, with a switch beside undo | SCREEN-6 |
 | Which photo of how many | Below the photo | In the header, under the title | SCREEN-7 |
+| Parts of the edits: Develop, Looks, Light, Color, Crop, Detail, Retouch | Below the layers, above the tools, each with a symbol and a word | First row of the panel. The row below has the tools of the part, and undo at its end | EDIT-7 |
+| Versions of the edits, "Reset all" | Beside each other above the tools | Below the tools of every part | EDIT-8 |
 | Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
 | What just happened, with "Undo" | Bottom of the content | Above the navigation | FB-6 |
 | What waits for an answer | Above the page | Above the page, one at a time | FB-9 |
@@ -129,7 +131,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 - **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while "Edit" is open. Nothing else.
 - **While choosing on a phone**, `SelectionBar.tsx` takes the place of the navigation: "Edit", "Export", "More", and removing last.
 - **"Only the photo"** (F, or a tap on a phone) hides every region but the photo.
-- **While cropping**, the controls of the crop take the place of the bar below the photo, and on a phone of the panel.
+- **While cropping**, the controls stay in the panel, where they are before as well, and the parts of the edits do not move. "Cancel", "Reset" and "Done" are at the lower edge of the panel, in sight on every screen. Only if the panel is collapsed or shows the information, they are below the photo.
 
 ## Library
 

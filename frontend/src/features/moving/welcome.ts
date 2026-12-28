@@ -13,7 +13,7 @@ export const rememberWelcome = (userId: string) =>
  */
 export function useWelcome(userId: string | undefined, noProjects: boolean) {
   const possible = Boolean(userId && noProjects && !window.localStorage.getItem(key(userId)))
-  const { data, isPending } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['welcome', userId],
     enabled: possible,
     queryFn: () => fetchImageHubAssets({ mode: 'all', limit: 1 }),
@@ -21,5 +21,5 @@ export function useWelcome(userId: string | undefined, noProjects: boolean) {
     retry: false,
     gcTime: 0,
   })
-  return { checking: possible && isPending, welcome: possible && data?.total === 0 }
+  return { checking: possible && isLoading, welcome: possible && data?.total === 0 }
 }

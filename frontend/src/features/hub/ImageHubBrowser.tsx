@@ -591,8 +591,8 @@ export default function ImageHubBrowser({
     return (pages[0]?.total ?? 0) - leftOut
   }, [assetQuery.data, onlyHere, serverOnly, tiles])
   const totalLabel = !unanswered
-    ? // "0 photos" would be wrong as long as nobody knows.
-      assetQuery.isLoading && !onlyHere
+    ? // Nobody knows yet how many there are.
+      assetQuery.isPending && !onlyHere
       ? ''
       : countLabel(total)
     : meaning.pending
@@ -609,7 +609,10 @@ export default function ImageHubBrowser({
     !assetQuery.isFetching &&
     !total
   if (none && noneFor !== words) setNoneFor(words)
-  const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
+  // Also while they wait for the network. A list of no project is not asked for at all.
+  const loading =
+    (assetQuery.isPending && assetQuery.fetchStatus !== 'idle') ||
+    (tab === 'project' && projectQuery.isPending)
 
   const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
   // What is chosen stands in the title, and is known at once. Otherwise the photos decide,
@@ -1094,7 +1097,7 @@ export default function ImageHubBrowser({
     {
       key: 'date',
       more: true,
-      label: t('Change capture date'),
+      label: t('Change capture date…'),
       shortLabel: t('Date'),
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(list),
@@ -1102,7 +1105,7 @@ export default function ImageHubBrowser({
     {
       key: 'place',
       more: true,
-      label: t('Change place'),
+      label: t('Change place…'),
       shortLabel: t('Place'),
       icon: <MapIcon className="h-5 w-5" />,
       onSelect: () => askForPlace(list),
@@ -1110,7 +1113,7 @@ export default function ImageHubBrowser({
     {
       key: 'texts',
       more: true,
-      label: t('Title and keywords'),
+      label: t('Title and keywords…'),
       shortLabel: t('Keywords'),
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(list),
@@ -1120,7 +1123,7 @@ export default function ImageHubBrowser({
           {
             key: 'film-data',
             more: true,
-            label: t('Film data'),
+            label: t('Film data…'),
             shortLabel: t('Film'),
             icon: <FilmIcon className="h-5 w-5" />,
             onSelect: () => askForFilmData(list),
@@ -1166,7 +1169,7 @@ export default function ImageHubBrowser({
           {
             key: 'kind',
             more: true,
-            label: t('Kind of photo'),
+            label: t('Kind of photo…'),
             shortLabel: t('Kind', undefined, 'photo'),
             icon: <LayoutListIcon className="h-5 w-5" />,
             onSelect: () => {
@@ -1606,7 +1609,7 @@ export default function ImageHubBrowser({
   const fieldClass = 'field field--compact lg:w-auto'
 
   const message = (content: React.ReactNode) => (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
+    <div className="flex h-full flex-col items-center justify-center-safe gap-3 overflow-auto p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
       {content}
     </div>
   )
@@ -2004,7 +2007,7 @@ export default function ImageHubBrowser({
               {tab === 'project' ? (
                 <ProjectList
                   projects={projects}
-                  isLoading={projectQuery.isLoading}
+                  isLoading={projectQuery.isPending}
                   error={projectQuery.error}
                   onRetry={() => void projectQuery.refetch()}
                   activeProjectId={activeProjectId}

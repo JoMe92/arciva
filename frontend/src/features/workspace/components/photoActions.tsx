@@ -57,6 +57,8 @@ export type PhotoActions = {
   onChangeTexts?: () => void
   onChangeFilmData?: () => void
   /** Makes one photo out of the selected ones. */
+  /** Left out where a button for it is in sight. */
+  onCompare?: () => void
   onMerge?: (kind: MergeKind) => void
   /** What can be done with stacks of the selected photos. */
   stack?: {
@@ -168,6 +170,7 @@ export function photoItems({
   fromPhone,
   onChangeTexts,
   onChangeFilmData,
+  onCompare,
   onMerge,
   stack,
   onToProject,
@@ -276,8 +279,17 @@ export function photoItems({
       disabled: !onChangeFilmData,
     },
     {
-      key: 'merge-hdr',
+      key: 'compare',
+      shortcut: t('Shift + C'),
       separated: true,
+      label: t('Compare {selectedCount} photos', { selectedCount }),
+      icon: <LayoutListIcon className="h-5 w-5" />,
+      onSelect: () => onCompare?.(),
+      disabled: !onCompare,
+    },
+    {
+      key: 'merge-hdr',
+      separated: !onCompare,
       label: t('Merge to HDR'),
       icon: <MergeIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('hdr'),

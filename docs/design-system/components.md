@@ -144,7 +144,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Active filters
 
-`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all". What can be done with these filters stands beside it, as "Save as album…" in the library, not in a row of its own.
+`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all". What can be done with these filters stands beside it, as "Save as album…" in the library, not in a row of its own. Where a row above the photos is there anyway, as on a wide screen in the library, it stands in that row (`inRow`), so that the photos stay where they are.
 
 - It is one line on a phone, and the filters scroll sideways.
 - It is not needed while an open panel in the page shows the same filters.
@@ -270,7 +270,7 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. Below 1400 px, the library keeps only "Add to project" and "Export" beside **More**, so that the filters that are set have their room in the same row. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
 
 ## Selection
 

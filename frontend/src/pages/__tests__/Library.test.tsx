@@ -123,6 +123,7 @@ const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^
 
 describe('Library', () => {
   beforeEach(() => {
+    window.innerWidth = 1440
     vi.clearAllMocks()
     vi.mocked(fetchFeatures).mockResolvedValue(['photo-source', 'library-order'])
     vi.mocked(fetchAlbums).mockResolvedValue([])
@@ -474,7 +475,10 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
 
     const bar = await screen.findByRole('group', { name: 'Active filters' })
-    await waitFor(() => expect(bar).toHaveTextContent('240 photos'))
+    expect(bar).toHaveTextContent('“alps”')
+    // In the row that is there anyway, beside the number, so that no photo moves (D188).
+    await waitFor(() => expect(bar.parentElement).toHaveTextContent('240 photos'))
+    expect(screen.queryByRole('heading', { name: 'All photos' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter: RAW' }))
     await waitFor(() =>
       expect(fetchAssets).toHaveBeenLastCalledWith(
@@ -487,11 +491,21 @@ describe('Library', () => {
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
   })
 
+  it('keeps "Select" in its place, disabled, while a search loads', async () => {
+    renderLibrary()
+    await tile('one')
+    expect(screen.getByRole('button', { name: 'Select' })).toBeEnabled()
+    fetchAssets.mockReturnValue(new Promise(() => {}))
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'zoo' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select' })).toBeDisabled())
+  })
+
   it('adds selected photos to a project and offers to open it', async () => {
     const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])
     renderLibrary()
-    fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
     fireEvent.click(await tile('one'))
     const open = screen.getByRole('button', { name: 'Add to project' })
     open.focus()
@@ -768,6 +782,24 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
     expect(screen.getByRole('menuitem', { name: 'Change capture date…' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Export' })).toBeNull()
+  })
+
+  it('leaves the filters their room on a small desktop', async () => {
+    window.innerWidth = 1024
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument()
+    fireEvent.click(await tile('one'))
+    for (const name of ['Add to project', 'Export', 'Done'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    for (const name of ['Select all', 'Share gallery', 'Move to trash'])
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
+    expect(screen.getByRole('menuitem', { name: 'Share gallery' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select all' }))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
   })
 
   it('selects a range with shift', async () => {

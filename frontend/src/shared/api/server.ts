@@ -1,4 +1,5 @@
 import { isNative } from '../native'
+import { askServer } from './send'
 
 const ASK_AGAIN_MS = 5_000
 
@@ -8,7 +9,7 @@ export async function serverAnswers(): Promise<boolean> {
   if (isNative()) return true
   if (!navigator.onLine) return false
   try {
-    await fetch(window.location.origin, { method: 'HEAD', cache: 'no-store' })
+    await askServer(window.location.origin, { method: 'HEAD', cache: 'no-store' })
     return true
   } catch {
     return false

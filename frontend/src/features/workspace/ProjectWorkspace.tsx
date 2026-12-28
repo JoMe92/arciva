@@ -48,6 +48,7 @@ import {
   type LiveEdits,
 } from './components/LiveViews'
 import { memoEvents } from '../../shared/components/memoEvents'
+import { StripImage } from './components/Views'
 import {
   commonCulling,
   CullingBar as DrawnCullingBar,
@@ -71,7 +72,13 @@ import {
   type WorkspaceFilterControls,
 } from './types'
 import { activeFilters } from './activeFilters'
-import { createCropDraft, cropFromDraft, type CropDraft, type MirrorAxis } from './cropUtils'
+import {
+  createCropDraft,
+  cropFromDraft,
+  withinPicture,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -2596,7 +2603,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setPhotos((prev) => mergeChanges(prev, items, shownOrderRef.current, mapAssetToPhoto))
         showEdits(items, askedAt)
       }
-      return true
+      // Asked again until the whole list is due. Otherwise a photo that was merged into another
+      // one would stay here, and could not be opened.
+      return !differs
     },
     importing || analyzing
   )
@@ -3267,6 +3276,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
   const filmOffered = analogTools || Boolean(currentFilm)
+  // The tools for film alone say nothing about this photo.
+  const scanned = Boolean(currentFilm) || Object.keys(currentAssetDetail?.film ?? {}).length > 0
   const turnOnAnalogTools = useCallback(() => {
     // The tool that appears now is the one that was asked for.
     openFilmTool(null)
@@ -3318,6 +3329,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const localTool = local.tool
   const selectLocalTool = local.selectTool
   const leaveLocalTool = local.leave
+  const endLocalTool = local.endTool
+  const toolPossible = photoInWork && editing
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
     if (cropDraft)
@@ -3336,12 +3349,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
   })
   const closeLines = lineTool?.active ? lineTool.close : null
-  // Handles and brushes need the photo itself.
+  // Handles and brushes need the photo itself. Without the edits, nobody could end the tool, and
+  // it would open the photo again and again.
   useEffect(() => {
-    if (localTool) setView('detail')
-  }, [localTool, setView])
+    if (localTool && editing) setView('detail')
+  }, [editing, localTool, setView])
+  useEffect(() => (toolPossible ? endLocalTool : undefined), [endLocalTool, toolPossible])
   useEffect(() => {
-    if (!(localTool || closeLines) || !photoInWork) return
+    if (!(localTool || closeLines) || !toolPossible) return
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target instanceof HTMLElement ? event.target : null
       if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
@@ -3351,8 +3366,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [closeLines, localTool, photoInWork, leaveLocalTool])
-  useBack(Boolean(localTool) && photoInWork, leaveLocalTool)
+  }, [closeLines, localTool, toolPossible, leaveLocalTool])
+  useBack(Boolean(localTool) && toolPossible, leaveLocalTool)
 
   useEffect(() => {
     if (!cropping) return
@@ -3395,6 +3410,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const savedCrop = currentQuickFixState?.crop
   const savedGeometry = currentQuickFixState?.geometry
   const geometryLoaded = useGeometryReady()
+  const savedFilm = Boolean(currentQuickFixState?.film)
   /** The controls stay in the panel, also before the frame is on the photo. */
   const cropInPanel = useMemo(() => {
     if (!currentAssetId || !savedCrop) return undefined
@@ -3402,11 +3418,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       draft:
         cropping && cropDraft
           ? cropDraft
-          : createCropDraft(
-              currentAssetId,
-              savedCrop,
-              currentDetailAspectRatio,
-              geometryLoaded ? savedGeometry : undefined
+          : (savedFilm ? withinPicture : (draft: CropDraft) => draft)(
+              createCropDraft(
+                currentAssetId,
+                savedCrop,
+                currentDetailAspectRatio,
+                geometryLoaded ? savedGeometry : undefined
+              ),
+              savedCrop
             ),
       onChange: cropping ? setCropDraft : startCropWith,
       onCancel: cancelCrop,
@@ -3422,6 +3441,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     geometryLoaded,
     savedCrop,
     savedGeometry,
+    savedFilm,
     startCropWith,
   ])
 
@@ -3466,6 +3486,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       blocked: blockedEdits,
       note: currentPhoto?.onPhone ? <PhoneEditNote photo={currentPhoto} /> : null,
       film: filmOffered,
+      scan: scanned,
       onUseAnalogTools: changeAnalogTools && !filmOffered ? turnOnAnalogTools : undefined,
       filmAsked,
       crop: cropInPanel,
@@ -3508,6 +3529,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedHaveEdits,
       filmAsked,
       filmOffered,
+      scanned,
       changeAnalogTools,
       turnOnAnalogTools,
       handleApplyLook,
@@ -3636,10 +3658,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       { pathname: location.pathname, search: location.search },
       { state: { workspace: compactNav, compare: ids }, replace }
     )
-  const compareSelected =
-    actionCount >= 2 && actionCount <= MAX_COMPARED && !cropping
+  const compareChosen =
+    actionCount >= 2 && actionCount <= MAX_COMPARED
       ? () => showComparison(selectedPhotos.map((photo) => photo.id))
       : undefined
+  const compareSelected = cropping ? undefined : compareChosen
   // Several selected photos, or all of them from the current one on. In the history as well.
   const slideshow = (location.state as { slideshow?: { ids: string[] | null } } | null)?.slideshow
   const slides = slideshow?.ids
@@ -4300,12 +4323,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             keepOnPhone={keepOnPhone}
             onPhonePhotos={backup?.rules && id ? () => setPhoneRuleOpen(true) : undefined}
             onOpenSettings={openGeneralSettings}
-            onQuickFix={cropping ? undefined : autoAdjustSelection}
+            waiting={cropping}
+            onQuickFix={autoAdjustSelection}
             onUndo={history.canUndo ? history.undo : undefined}
             onSlideshow={startSlideshow}
             analogTools={analogTools}
             onToggleAnalogTools={changeAnalogTools && toggleAnalogTools}
-            onDevelopFilm={analogTools && !cropping ? developSelection : undefined}
+            onDevelopFilm={analogTools ? developSelection : undefined}
             {...photoActions}
             actionsInBar={selectionBarShown}
             layout={isMobileLayout ? 'mobile' : 'desktop'}
@@ -4801,6 +4825,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <ExportDialog
           isOpen={exportDialogOpen}
           photos={actedOn}
+          pictureOf={(photoId) => {
+            const photo = photoById.get(photoId)
+            return photo ? <StripImage photo={photo} state={quickFixStateByPhoto[photoId]} /> : null
+          }}
           everything={actionCount === 0}
           incomplete={actionCount === 0 && !photosComplete}
           projectId={projectId ?? null}

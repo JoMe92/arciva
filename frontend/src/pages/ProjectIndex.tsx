@@ -78,7 +78,7 @@ const countProjects = (number: number) => countOf(number, '{n} project', '{n} pr
 const FILTERS_ID = 'project-filters'
 
 const TILE_GRID =
-  'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] lg:gap-5'
+  'grid grid-cols-2 gap-3 large-letters:grid-cols-1 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] lg:gap-5'
 
 type ArchiveChange = { projectId: string; archived: boolean }
 type Notice = { message: string; undo?: ArchiveChange }
@@ -580,7 +580,10 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         className={`page flex flex-1 flex-col pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
       >
         {nothingToFilter ? null : (
-          <div role="search" className="mb-4 flex max-w-2xl items-center gap-2">
+          <div
+            role="search"
+            className="mb-4 flex max-w-2xl items-center gap-2 large-letters:flex-wrap"
+          >
             <input
               ref={searchRef}
               type="search"
@@ -593,7 +596,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               placeholder={say('Search projects…')}
               title={say('Search projects (/)')}
               data-testid="project-filter-search"
-              className="field field--search min-w-0 flex-1"
+              className="field field--search min-w-0 flex-1 large-letters:basis-full"
             />
             <button
               type="button"
@@ -630,7 +633,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           className="mb-4"
         />
         {isMobileLayout ? null : (
-          <PageTitle hint={apiProjects ? headerCopy : null} className="mb-4">
+          <PageTitle hint={apiProjects && !checking ? headerCopy : null} className="mb-4">
             {title}
           </PageTitle>
         )}

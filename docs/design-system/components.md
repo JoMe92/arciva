@@ -67,6 +67,8 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 `.btn--compact` makes it 36 px high for a mouse. On touch screens it stays 44 px.
 
+The icon in a button never shrinks: with large text, the word gets less room and not the icon. Two or four buttons beside each other in a panel are in `.button-pairs`, which puts them below each other as soon as one gets narrower than 8.25 rem, so that every word stays inside of its button.
+
 ```html
 <button type="button" class="btn btn--primary">Create project</button>
 <button type="button" class="btn btn--secondary btn--compact">Filters</button>
@@ -121,7 +123,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 ## Segments
 
-`SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards). A choice between pictures, such as films and camera profiles, is a radio group of buttons with `chooseWithArrows` and `tabStops` from `choiceKeys.ts`: one stop for Tab, and the arrow keys choose (KEY-1).
+`SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards). With `wraps`, names that do not fit beside each other, as with large text, continue in a second line. A choice between pictures, such as films and camera profiles, is a radio group of buttons with `chooseWithArrows` and `tabStops` from `choiceKeys.ts`: one stop for Tab, and the arrow keys choose (KEY-1).
 
 - With `labelled`, its label stands above it like that of a field. Leave it out only where a title directly above says the same.
 - With `disabled`, nothing can be chosen while something runs. An option can be `disabled` on its own; a `.field-hint` below then says why.
@@ -133,11 +135,11 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 
 ## Tabs
 
-Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, Home and End, which then do not open another photo, and marks a tab with changes by a dot (`changed`).
 
 - With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel. Either all tabs of a bar have one, or none.
 - Tabs stay at the same place when another one is chosen. In a sheet, which stands at the bottom, they would move with its height: there, `OverlayDialog` gets `steady` and has its full height at once.
-- A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone uses it as well.
+- A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone and the pages of the library use it as well.
 
 ## Chip
 
@@ -267,11 +269,13 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 
 ## Header
 
-One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu. On a phone, the row has `.phone-bar`: with large letters, its round buttons grow only as far as all of them fit on 360 px, and the logo makes room for the title.
+One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu. On a phone, the row has `.phone-bar`: with large letters, its round buttons grow only as far as all of them fit on 360 px, and the logo makes room for the title. The title has `.phone-title`: it grows as far as a word such as "Papierkorb" fits, and with large letters it takes two lines before it is cut. The name of a project has `.phone-title--project` as well.
 
 ## Action bar
 
 `ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. Below 1400 px, the library keeps only "Add to project" and "Export" beside **More**, so that the filters that are set have their room in the same row. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
+
+The bar never shows more than five buttons: what is too much goes into **More** by itself.
 
 ## Selection
 
@@ -329,11 +333,11 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. `second` is another thing to do now, such as opening the project that got the photos; "Undo" stays the first one. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. `second` is another thing to do now, such as opening the project that got the photos; "Undo" stays the first one. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important, and never covers controls: what stands at the bottom has `data-keep-clear`, and the notice stands above it.
 
 ## News above the page
 
-`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. The answer is `.btn--secondary`, a second choice `.btn--plain`, both with `.btn--compact`; no button repeats what "×" does. It takes its height from the page and never covers anything, at most 45 % of the window: with large letters, the text scrolls, and the answers and "×" stay in sight. News that comes after the page and can wait, such as a question or a new version, asks `useOnNextPage` and is shown with the next page, so that nothing moves under a finger. Only what changes what the user may do now, or is about the safety of the account or the photos, comes at once. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
+`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. The answer is `.btn--secondary`, a second choice `.btn--plain`, both with `.btn--compact`; no button repeats what "×" does. It takes its height from the page and never covers anything, at most 45 % of the window: with large letters on a phone, its text grows only as far as a usual message fits, and a longer one scrolls, while the answers and "×" stay in sight. News that comes after the page and can wait, such as a question or a new version, asks `useOnNextPage` and is shown with the next page, so that nothing moves under a finger. Only what changes what the user may do now, or is about the safety of the account or the photos, comes at once. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
 
 ## State of saving
 
@@ -428,7 +432,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Panel
 
-`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
+`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". Both scroll into sight when they are opened (`showOpened.ts`, LAY-21). In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
 
 **A control that stays in sight:** `PanelBar.tsx` keeps a control at the lower edge of the panel while the list above it scrolls, such as the strength of a look below all looks. It covers at most a quarter of the panel. In a lower panel, or with very large text, it is only at the end of the list, so that the list keeps its room. `onFarAway` tells this, and the title then needs a small button with the value that leads to the control (`LooksGroup.tsx`). While there is nothing to set, it is not shown but keeps its place, so nothing moves when it appears. It also makes sure that what has the focus is never behind it.
 
@@ -448,7 +452,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Samples of grain
 
-`GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. The tile is `.choice-tile`, a `button` with `aria-pressed`, which also gives it the chosen look and the ring of the focus. Three of them stand beside each other in a panel of 320 px, so that the films and **Amount** are seen together. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. Until its sample is there, a tile has a quiet area of the same size: a photo without grain would look like **None** (FB-4). `placeForGrain` finds the calmest part with middle tones, because leaves hide grain. The sliders below keep their place also for **None**. `JudgeHint` says where grain is judged, and its button leads there. Its texts lie above each other, so its height never changes.
+`GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. The tile is `.choice-tile`, a `button` with `aria-pressed`, which also gives it the chosen look and the ring of the focus. Three of them stand beside each other in a panel of 320 px, so that the films and **Amount** are seen together. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. Until its sample is there, a tile has a quiet area of the same size: a photo without grain would look like **None** (FB-4). `placeForGrain` finds the calmest part with middle tones, because leaves hide grain. What is special about a film is explained below the tiles once it is chosen, because a phone cannot hover. The sliders below keep their place also for **None**. `JudgeHint` says where grain is judged, and its button leads there. Its texts lie above each other, so its height never changes.
 
 ## Assistant
 

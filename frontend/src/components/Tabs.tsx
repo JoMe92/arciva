@@ -11,16 +11,21 @@ export type Tab<T extends string> = {
   changed?: boolean
 }
 
-/** The arrow keys go from tab to tab, which only one press of Tab reaches together. */
+/** These keys go from tab to tab, which only one press of Tab reaches together. */
 function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
-  if (!step) return
-  // Otherwise they would open the next photo.
-  event.preventDefault()
-  event.stopPropagation()
+  if (event.ctrlKey || event.metaKey || event.altKey) return
   const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')]
   const at = tabs.indexOf(document.activeElement as HTMLElement)
-  const next = tabs[(at + step + tabs.length) % tabs.length]
+  const next = {
+    ArrowRight: tabs[(at + 1) % tabs.length],
+    ArrowLeft: tabs.at(at - 1),
+    Home: tabs[0],
+    End: tabs.at(-1),
+  }[event.key]
+  if (!next) return
+  // Otherwise they would open another photo.
+  event.preventDefault()
+  event.stopPropagation()
   next.focus()
   next.click()
 }
@@ -73,6 +78,7 @@ export default function Tabs<T extends string>({
           key={tab.value}
           type="button"
           role="tab"
+          onMouseUp={leaveTab}
           id={`tab-${tab.value}`}
           aria-selected={tab.value === value}
           aria-controls={panelId}
@@ -95,4 +101,12 @@ export default function Tabs<T extends string>({
       ))}
     </div>
   )
+}
+
+/**
+ * After a mouse or a finger, the arrow keys belong to the photos again. Whoever comes with the Tab
+ * key keeps them for the tabs. A dialog keeps the focus inside.
+ */
+function leaveTab({ currentTarget }: React.MouseEvent<HTMLElement>) {
+  if (!currentTarget.closest('[role="dialog"]')) currentTarget.blur()
 }

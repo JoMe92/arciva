@@ -70,6 +70,8 @@ export function useLineTool({
     nothing?: boolean
     /** The angle and the sliders went to 0, as the lines took effect. */
     replaced?: boolean
+    /** Only the ends of this line can be dragged. */
+    chosen?: number | null
   }>({ assetId: null, mode: 'both', open: false })
   const search = useRef<AbortController | null>(null)
   // The answer belongs to the photo that was open then.
@@ -91,6 +93,7 @@ export function useLineTool({
     [ratio, ready, saved]
   )
   const lines = useMemo(() => countingLines({ mode, lines: saved?.lines ?? [] }), [mode, saved])
+  const chosen = own?.chosen != null && own.chosen < lines.length ? own.chosen : null
   const tilted = Boolean(state && tiltedByHand(state))
   useBack(active, () => setSession((prev) => ({ ...prev, open: false })))
 
@@ -113,8 +116,8 @@ export function useLineTool({
       if (before && tiltedByHand(before) && !tiltedByHand(change(before))) show({ replaced: true })
       latest.current.onChange(change, t('Perspective'))
     }
-    const setLines = (next: GuideLine[], nextMode = mode) => {
-      show({ mode: nextMode })
+    const setLines = (next: GuideLine[], nextMode = mode, choice: number | null = null) => {
+      show({ mode: nextMode, chosen: choice })
       // Those that do not count now make room for new ones, the oldest first.
       const others = (saved?.lines ?? []).filter((line) => !lines.includes(line))
       const room = MAX_LINES - next.length
@@ -126,7 +129,7 @@ export function useLineTool({
     }
     const open = () => {
       latest.current.onOpen()
-      show({ open: true })
+      show({ open: true, chosen: null })
     }
     const guide = () => {
       if (own?.searching) return t('Looking for lines…')
@@ -138,11 +141,16 @@ export function useLineTool({
         )
       if (lines.length >= MAX_LINES && active)
         return t('The photo follows the four lines, more are not possible. Drag their ends.')
+      if (active && chosen !== null)
+        return t('Drag the ends of the chosen line, or draw another one.')
       if (lines.length > 1)
         return active
-          ? t('The photo follows the lines. Drag their ends to change them.')
+          ? t('The photo follows the lines. Tap a line to move its ends.')
           : t('This photo is straightened with lines.')
-      if (lines.length === 1) return t('One more line, and the photo becomes straight.')
+      if (lines.length === 1)
+        return active
+          ? t('One more line, and the photo becomes straight. Tap a line to move its ends.')
+          : t('One more line, and the photo becomes straight.')
       if (!active) return t('Choose what should become straight, then draw lines on the photo.')
       if (mode === 'vertical') return t('Draw two lines along edges that should be upright.')
       if (mode === 'horizontal') return t('Draw two lines along edges that should be level.')
@@ -162,13 +170,19 @@ export function useLineTool({
       open,
       close: () => show({ open: false }),
       setLines,
+      /** Null if none. A line that was just drawn is not chosen: the next may begin at its end. */
+      chosen,
+      choose: (index: number | null) => {
+        if (index !== chosen) show({ chosen: index })
+      },
       /** For those who cannot draw. */
       addLine: (direction: GuideLine['direction']) => {
         if (!active) open()
         // With only the other direction, the new line would not count.
         const other = direction === 'vertical' ? 'horizontal' : 'vertical'
         const all = mode === other ? (saved?.lines ?? []).slice(-MAX_LINES + 1) : lines
-        setLines([...all, newLine(all, direction)], mode === other ? 'both' : mode)
+        // It stands anywhere, so its ends are what comes next.
+        setLines([...all, newLine(all, direction)], mode === other ? 'both' : mode, all.length)
       },
       removeLine: (index: number) => setLines(lines.filter((_, other) => other !== index)),
       removeAll: () => {
@@ -204,7 +218,7 @@ export function useLineTool({
         save((guides) => ({ ...guides, mode: 'auto', lines: edges }), true)
       },
     }
-  }, [active, assetId, lines, mode, own, problem, ratio, ready, saved, source, tilted])
+  }, [active, assetId, chosen, lines, mode, own, problem, ratio, ready, saved, source, tilted])
 }
 
 export type LineTool = NonNullable<ReturnType<typeof useLineTool>>

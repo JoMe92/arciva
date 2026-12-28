@@ -1,8 +1,10 @@
 import React from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CropBar } from '../components/CropControls'
+import { CropFrame } from '../components/CropFrame'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createCropDraft } from '../cropUtils'
 import { createMaskPart } from '../layers/layerState'
@@ -102,6 +104,83 @@ describe('QuickFixPanel', () => {
     expect(screen.getByText(/as soon as it has it/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['RAW', false, 'Develop'],
+    ['JPEG', true, 'Develop'],
+    ['JPEG', false, 'Light'],
+  ] as const)(
+    'begins with the part that suits the first photo: %s, scan %s',
+    (type, scan, part) => {
+      const { unmount } = renderPanel(false, undefined, { photo: photo(type), film: true, scan })
+      const selected = () => screen.getByRole('tab', { selected: true }).textContent?.trim()
+      expect(selected()).toBe(part)
+      openTab('Color')
+      unmount()
+      renderPanel(false, undefined, { photo: photo(type), film: true, scan })
+      expect(selected()).toBe('Color')
+    }
+  )
+
+  it('waits for the edits before it decides that a photo is no scan', () => {
+    const props = { hasSelection: true, selectionCount: 1, cropping: false, film: true }
+    const panel = (more: Partial<React.ComponentProps<typeof QuickFixPanel>>) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <QuickFixPanel
+            {...props}
+            photo={photo('JPEG')}
+            quickFixState={null}
+            onQuickFixChange={vi.fn()}
+            onQuickFixGroupReset={vi.fn()}
+            onQuickFixGlobalReset={vi.fn()}
+            previewBusy={false}
+            {...more}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(panel({}))
+    rerender(panel({ quickFixState: createDefaultQuickFixState(), scan: true }))
+    expect(screen.getByRole('tab', { name: 'Develop' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it.each([true, false])('keeps the keyboard when cropping ends (compact: %s)', (compact) => {
+    const bar = (active: boolean) => (
+      <CropBar
+        draft={createCropDraft('a', createDefaultQuickFixState().crop, 1.5)}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onDone={vi.fn()}
+        active={active}
+        disabled={false}
+        cropped
+        fixed={!compact}
+      />
+    )
+    const { rerender } = render(bar(true))
+    screen.getByRole('button', { name: 'Done' }).focus()
+    rerender(bar(false))
+    expect(screen.getByRole('button', { name: 'Change crop' })).toHaveFocus()
+  })
+
+  it('gives the keyboard to the frame, but does not take it from a control', () => {
+    const frame = (
+      <CropFrame
+        width={300}
+        height={200}
+        draft={createCropDraft('a', createDefaultQuickFixState().crop, 1.5)}
+        onChange={vi.fn()}
+      />
+    )
+    const { unmount } = render(frame)
+    expect(screen.getByTestId('crop-frame')).toHaveFocus()
+    unmount()
+    render(<button type="button">1:1</button>)
+    screen.getByRole('button', { name: '1:1' }).focus()
+    render(frame)
+    expect(screen.getByRole('button', { name: '1:1' })).toHaveFocus()
+  })
+
   it.each([true, false])('has the versions beside the reset (compact: %s)', (compact) => {
     const versions = { projectId: 'p', photoId: 'a', onApply: vi.fn() }
     renderPanel(compact, undefined, { photo: photo('JPEG'), versions })
@@ -162,6 +241,39 @@ describe('QuickFixPanel', () => {
     expect(crop.onCancel).toHaveBeenCalled()
     fireEvent.click(bar.getByRole('button', { name: 'Done' }))
     expect(crop.onDone).toHaveBeenCalled()
+  })
+
+  it.each([
+    [290, 32, false],
+    [440, 32, false],
+    [440, 16, true],
+  ])('covers no tools with the bar on a phone: %s px, text %s px', (height, text, fixed) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    )
+    const size = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height)
+    document.documentElement.style.fontSize = `${text}px`
+    try {
+      const { container } = renderPanel(true)
+      openTab('Crop')
+      const tools = container.querySelector('#workspace-edit-tools')!
+      const bar = screen.getByRole('group', { name: 'Crop' })
+      expect(tools.contains(bar)).toBe(!fixed)
+      // Then the parts, the tools and the bar scroll together.
+      expect(tools.classList.contains('overflow-y-auto')).toBe(fixed)
+      expect(tools.parentElement!.classList.contains('overflow-y-auto')).toBe(!fixed)
+      expect(bar.classList.contains('sticky')).toBe(fixed)
+      const angle = screen.getByRole('slider', { name: 'Angle' })
+      expect(angle.compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    } finally {
+      document.documentElement.style.fontSize = ''
+      size.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it.each([true, false])('begins every part and photo at its top (compact: %s)', (compact) => {
@@ -565,13 +677,20 @@ describe('QuickFixPanel', () => {
     const several = { selectionCount: 3, onApplyToSelectionChange: vi.fn() }
     const { unmount } = renderPanel(compact, undefined, several)
     expect(screen.getByRole('switch', { name: 'Edit all 3 selected photos' })).not.toBeChecked()
-    expect(screen.getByText('Changes apply only to the open photo.')).toBeInTheDocument()
+    // Once is enough.
+    expect(screen.queryByText(/^Changes apply/)).toBeNull()
     if (!compact) expect(screen.getByRole('button', { name: 'Reset all' })).toBeEnabled()
     unmount()
 
     renderPanel(compact, undefined, { ...several, applyToSelection: true, editedCount: 3 })
-    expect(screen.getByText('Changes apply to 3 photos.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Edit all 3 selected photos' })).toBeChecked()
+    expect(screen.queryByText(/^Changes apply/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reset all' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reset 3 photos' })).toBeInTheDocument()
+    cleanup()
+
+    // The open photo is none of the selected ones, and changes with them.
+    renderPanel(compact, undefined, { ...several, applyToSelection: true, editedCount: 4 })
+    expect(screen.getByText('Changes apply to 4 photos.')).toBeInTheDocument()
   })
 })

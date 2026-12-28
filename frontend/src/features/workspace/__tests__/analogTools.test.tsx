@@ -71,7 +71,7 @@ const edit = async () => {
   await screen.findByText(/of 1$/)
   fireEvent.keyDown(window, { key: 'd' })
   fireEvent.keyDown(window, { key: 'q' })
-  await screen.findByRole('slider', { name: 'Exposure' })
+  await screen.findByRole('tab', { name: /^Develop/ })
 }
 const film = () => screen.queryByRole('button', { name: /^Film development/ })
 
@@ -79,6 +79,7 @@ it('shows nothing about film to those who do not use it', async () => {
   user.analog_tools = false
   quickFix = { exposure: { exposure: 1 } }
   await edit()
+  await screen.findByRole('slider', { name: 'Exposure' })
   fireEvent.click(screen.getByRole('tab', { name: 'Develop' }))
   expect(screen.getByText(/Is this a scan of film/)).toBeInTheDocument()
   expect(film()).toBeNull()
@@ -91,6 +92,8 @@ it('is under Develop for those who do, and opens with N', async () => {
   user.analog_tools = true
   quickFix = { exposure: { exposure: 1 } }
   await edit()
+  // Whoever uses these tools has other photos too.
+  await screen.findByRole('slider', { name: 'Exposure' })
   fireEvent.click(screen.getByRole('tab', { name: 'Develop' }))
   expect(screen.getByText(/Is this a scan/)).toBeInTheDocument()
   expect(film()).toHaveAttribute('aria-expanded', 'false')
@@ -125,7 +128,7 @@ it('stays with photos that were developed', async () => {
   user.analog_tools = false
   quickFix = { film: { kind: 'bw', black: [0.8, 0.8, 0.8], white: [0.2, 0.2, 0.2] } }
   await edit()
-  fireEvent.click(screen.getByRole('tab', { name: /^Develop/ }))
+  // A scan begins there.
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
   expect(screen.getByRole('button', { name: 'Back to the scan' })).toBeInTheDocument()
 })

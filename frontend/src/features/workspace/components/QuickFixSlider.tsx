@@ -27,6 +27,8 @@ export type SliderControlProps = SliderEvents & {
   format?: (value: number) => string
   /** Name, slider and value in one line, where the height is scarce. */
   inline?: boolean
+  /** Between the label and the value. It has to be low enough for their line. */
+  aside?: React.ReactNode
   ['data-testid']?: string
 }
 
@@ -170,6 +172,7 @@ export function SliderControl({
   onChange,
   format,
   inline = false,
+  aside,
   'data-testid': testId,
   ...events
 }: SliderControlProps) {
@@ -217,6 +220,7 @@ export function SliderControl({
         <span className="min-w-0 truncate font-medium text-text" title={label}>
           {label}
         </span>
+        {aside}
         <span className="flex h-full flex-shrink-0 items-center justify-end">
           {changed ? (
             <button

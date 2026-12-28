@@ -105,7 +105,7 @@ export function MobileNav({
             onClick={item.onClick}
             disabled={item.disabled}
             aria-current={item.active ? 'page' : undefined}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+            className={`bar-word flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors disabled:opacity-40 ${
               rail ? 'min-h-[52px]' : 'min-h-[52px] px-1'
             } ${
               item.active
@@ -196,7 +196,7 @@ export function MobileGridToolbar({
         : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
   return (
     // With large letters, the buttons go to a line of their own.
-    <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[13px]">
+    <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
       <span
         className="whitespace-nowrap font-medium text-[var(--text-muted,#6B645B)]"
         aria-live="polite"
@@ -328,6 +328,7 @@ export function CullingBar({
   )
   return (
     <fieldset
+      data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
       className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"

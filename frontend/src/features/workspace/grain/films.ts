@@ -12,7 +12,7 @@ export type GrainFilm = {
   color: number
   /**
    * The amount for a photo that had none. Fine grain needs more of it: at the same amount, it
-   * could not be seen. Films with a higher speed stay the stronger ones.
+   * could not be seen. In each group, the films differ enough to be told apart.
    */
   amount: number
   /** Super 8 and Super 16 are formats themselves. */
@@ -39,31 +39,31 @@ const PUSHED = t('Exposed in little light and developed for longer, which makes 
  * renderer, which a test compares.
  */
 export const GRAIN_FILMS: GrainFilm[] = [
-  film('blackWhite', 'bw-fine-50', t('Fine 50'), 0, 0.6),
-  film('blackWhite', 'bw-classic-400', t('Classic 400'), 0, 0.35),
-  film('blackWhite', 'bw-modern-100', t('Modern 100'), 0, 0.6),
-  film('blackWhite', 'bw-modern-400', t('Modern 400'), 0, 0.45),
-  film('blackWhite', 'bw-pushed-1600', t('Pushed 1600'), 0, 0.35, true, PUSHED),
-  film('blackWhite', 'bw-pushed-3200', t('Pushed 3200'), 0, 0.35, true, PUSHED),
-  film('negative', 'neg-portrait-160', t('Portrait 160'), 0.2, 0.55),
+  film('blackWhite', 'bw-fine-50', t('Fine 50'), 0, 0.5),
+  film('blackWhite', 'bw-classic-400', t('Classic 400'), 0, 0.4),
+  film('blackWhite', 'bw-modern-100', t('Modern 100'), 0, 0.65),
+  film('blackWhite', 'bw-modern-400', t('Modern 400'), 0, 0.5),
+  film('blackWhite', 'bw-pushed-1600', t('Pushed 1600'), 0, 0.4, true, PUSHED),
+  film('blackWhite', 'bw-pushed-3200', t('Pushed 3200'), 0, 0.4, true, PUSHED),
+  film('negative', 'neg-portrait-160', t('Portrait 160'), 0.2, 0.5),
   film('negative', 'neg-portrait-400', t('Portrait 400'), 0.2, 0.5),
-  film('negative', 'neg-everyday-200', t('Everyday 200'), 0.2, 0.45),
-  film('negative', 'neg-lowlight-800', t('Low light 800'), 0.25, 0.4),
-  film('slide', 'slide-50', t('Slide 50'), 0.15, 0.7),
-  film('slide', 'slide-100', t('Slide 100'), 0.15, 0.6),
-  film('cine', 'cine-50d', t('Daylight 50'), 0.2, 0.6),
+  film('negative', 'neg-everyday-200', t('Everyday 200'), 0.2, 0.55),
+  film('negative', 'neg-lowlight-800', t('Low light 800'), 0.25, 0.5),
+  film('slide', 'slide-50', t('Slide 50'), 0.15, 0.6),
+  film('slide', 'slide-100', t('Slide 100'), 0.15, 0.8),
+  film('cine', 'cine-50d', t('Daylight 50'), 0.2, 0.5),
   film('cine', 'cine-250d', t('Daylight 250'), 0.2, 0.5),
   film(
     'cine',
     'cine-500t',
     t('Tungsten 500'),
     0.2,
-    0.4,
+    0.45,
     true,
     t('Film for the warm light of lamps. Here only its grain counts, not its colors.')
   ),
-  film('cine', 'cine-super16', 'Super 16', 0.15, 0.35, false),
-  film('cine', 'cine-super8', 'Super 8', 0.15, 0.35, false),
+  film('cine', 'cine-super16', 'Super 16', 0.15, 0.4, false),
+  film('cine', 'cine-super8', 'Super 8', 0.15, 0.4, false),
 ]
 
 export const FILM_GROUPS: { value: FilmGroup; label: string }[] = [

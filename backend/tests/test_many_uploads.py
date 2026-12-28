@@ -234,3 +234,34 @@ async def test_not_with_the_project_or_files_of_another_account(
     assert response.status_code == 404
     [answer] = await begin([_info(data)])
     assert answer["existing_id"] is None and answer["upload"]
+
+
+@pytest.mark.asyncio
+async def test_a_photo_that_is_known_is_never_listed_twice(client, begin, put, queued):
+    project = (await client.post("/v1/projects", json={"title": "A"})).json()["id"]
+    url = f"/v1/projects/{project}/assets"
+    data = _photo()
+    [answer] = await begin([_info(data)], project)
+    first = answer["upload"]["asset_id"]
+
+    async def shown() -> tuple[list[str], list[str], int]:
+        since = {"since": "2020-01-01T00:00:00Z"}
+        changes = (await client.get(f"{url}/changes", params=since)).json()
+        listed = [photo["id"] for photo in (await client.get(url)).json()]
+        return listed, [photo["id"] for photo in changes["items"]], changes["total"]
+
+    # A photo on its way is listed. One that only stands in for it is not.
+    assert await shown() == ([first], [first], 1)
+    await put(answer["upload"], data)
+    again = await client.post(f"/v1/projects/{project}/uploads/init", json=_info(data))
+    upload = again.json()
+    assert upload["known"] and upload["asset_id"] != first
+    assert await shown() == ([first], [first], 1)
+
+    done = await client.post(
+        "/v1/uploads/complete",
+        json={"asset_id": upload["asset_id"]},
+        headers={"X-Upload-Token": upload["upload_token"]},
+    )
+    assert done.json()["asset_id"] == first
+    assert await shown() == ([first], [first], 1)

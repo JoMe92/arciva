@@ -6,11 +6,16 @@ Feedback while a photo is adjusted, so that it follows the controls without a no
 ## Requirements
 
 ### Requirement: Immediate feedback
-While a slider moves, the photo SHALL follow with a smaller render. The full render SHALL replace it when the slider rests or is released.
+While a slider moves, the photo SHALL follow with a smaller render. The full render SHALL replace it when the slider rests or is released. The first picture of a photo with edits SHALL be a smaller render as well, from its thumbnail if that has the same colors, and the full one SHALL follow by itself. If the photo stands there without its edits for longer than 1 s, the interface SHALL say that they are coming.
 
 #### Scenario: Drag a slider
 - **WHEN** a user drags a slider of a large photo
 - **THEN** the photo is rendered with at most 960 px on the long edge
+
+#### Scenario: Reload with an edited photo
+- **WHEN** a user reloads the page while a photo with many edits is open
+- **THEN** a small picture with the edits comes first, and the full one replaces it at the same position and size
+- **AND** until then, a quiet word says that the edits are coming
 
 #### Scenario: First move
 - **WHEN** a user opens the sliders of a photo without edits
@@ -53,6 +58,10 @@ Edits, ratings, colour labels and picks SHALL be kept on the device until the se
 - **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
 - **THEN** the later edit stays, the other one is among the versions of the photo, and a notice says so
 
+#### Scenario: Sent twice
+- **WHEN** a device sends such an edit again because the answer got lost
+- **THEN** the photo still has one version for it, however long the edit was on its way
+
 #### Scenario: Waited, but nobody else edited
 - **WHEN** an edit that has waited is sent, and the server still has what it was based on
 - **THEN** it is saved, however long it has waited, and no version is added
@@ -92,7 +101,7 @@ The grid of a project SHALL show every photo with its edits. While a slider move
 - **THEN** the thumbnails show the earlier edits again
 
 ### Requirement: Edits in the filmstrip
-The filmstrip below an open photo SHALL show every photo with its edits, as the grid does. It SHALL follow when a slider is released and not while it moves, so that the open photo does not wait for it.
+The filmstrip below an open photo SHALL show every photo with its edits, as the grid does. It SHALL follow when a slider is released and not while it moves, so that the open photo does not wait for it. The small pictures in the export dialog of a project SHALL show the edits and the crop as well.
 
 #### Scenario: Release a slider
 - **WHEN** a user drags the exposure of the open photo and releases the slider
@@ -102,12 +111,16 @@ The filmstrip below an open photo SHALL show every photo with its edits, as the 
 - **WHEN** a RAW photo is developed in black and white
 - **THEN** its picture in the filmstrip is black and white as well
 
+#### Scenario: Export an edited photo
+- **WHEN** a user crops a photo, makes it black and white and opens the export
+- **THEN** its small picture in the dialog is black and white and shows only the crop
+
 ### Requirement: Say what a change applies to
-While several photos are selected, the editing tools SHALL say how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+While several photos are selected, the editing tools SHALL say once how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
 
 #### Scenario: "Edit all" is off
 - **WHEN** three photos are selected and "Edit all" is off
-- **THEN** the tools say that changes apply only to the open photo, and "Reset all" removes only its edits
+- **THEN** the switch "Edit all 3 selected photos" is off, changes apply only to the open photo, and "Reset all" removes only its edits
 
 #### Scenario: Reset several photos
 - **WHEN** three photos are selected, "Edit all" is on and the user resets all edits
@@ -306,11 +319,19 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 
 #### Scenario: Judge the grain
 - **WHEN** a user opens the grain while the whole photo is shown
-- **THEN** a hint says that grain is judged at 100 %, and a button beside it zooms there, and for the simple grain the hint says that it looks coarser in a smaller picture
+- **THEN** a hint says that grain is judged at 100 %, and a button beside it zooms there, and only for films the hint says that a smaller picture shows less of it
+
+#### Scenario: Kind of film that suits the photo
+- **WHEN** a user opens the grain of a photo that has none
+- **THEN** a black and white photo shows the films for black and white, and any other photo the kind of film used last
 
 #### Scenario: Another film while zoomed in
 - **WHEN** a user changes the grain of a film while the photo is shown at 100 %
 - **THEN** the server puts it on the visible part only, and does not render the whole photo again
+
+#### Scenario: Size and roughness while their slider moves
+- **WHEN** a user moves the slider for the size or the roughness of a film
+- **THEN** the photo follows in steps of 5 %, which need no new pattern each time, and has the exact value once the slider rests or is released
 
 #### Scenario: Each photo has its own pattern
 - **WHEN** the grain of a photo is copied to three others
@@ -329,8 +350,12 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 - **THEN** the photo gets the same film with this strength as its own grain
 
 #### Scenario: Amount of another film
-- **WHEN** a user chooses another film and has not changed the amount
+- **WHEN** a user chooses another film and has not changed the amount, also if the amount came from a look
 - **THEN** the photo gets the standard amount of this film, with which its grain can be seen at 100 %, and an amount that the user has changed stays
+
+#### Scenario: What a film is
+- **WHEN** a user chooses a film whose name needs an explanation, also on a phone
+- **THEN** the explanation is below the films, and nothing moves
 
 #### Scenario: No grain, and back
 - **WHEN** a user chooses "None"
@@ -420,11 +445,15 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools SHALL be in parts, in the order of the work and the same on every device: develop, light, color, crop, detail, looks and retouch. "Develop" has what makes a photo out of the file: the profile of the camera, the calibration and the development of film (see `camera-profiles` and `film-studio`). Beside a wide photo, the mask of a chosen layer comes before them (see `photo-layers`). In each part, the most frequent tool comes first. Each part SHALL have a symbol and a word. The parts MUST NOT change with the kind of the photo. If they do not fit beside each other, the bar SHALL show that it goes on. On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+The tools SHALL be in parts, in the order of the work and the same on every device: develop, light, color, crop, detail, looks and retouch. "Develop" has what makes a photo out of the file: the profile of the camera, the calibration and the development of film (see `camera-profiles` and `film-studio`). Beside a wide photo, the mask of a chosen layer comes before them (see `photo-layers`). In each part, the most frequent tool comes first. Each part SHALL have a symbol and a word. The parts MUST NOT change with the kind of the photo. If they do not fit beside each other, the bar SHALL show that it goes on. On a wide screen, only the first tool of a part SHALL be open at first. Until the user chooses a part, the tools SHALL begin with "develop" for a RAW photo and for scans of film, and with "light" for others. A photo is known as a scan if it was developed as film or has data of its film; that the tools for film are on says nothing about it. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
 - **THEN** the name of the tool is marked as changed
+
+#### Scenario: First time on a device
+- **WHEN** a user opens the edits of a RAW photo on a device where they have not chosen a part yet
+- **THEN** "Develop" is open, and for a JPEG that is no scan it is "Light"
 
 #### Scenario: Photos of different kinds
 - **WHEN** a user goes from a RAW photo to a JPEG while "Develop" is open
@@ -634,7 +663,7 @@ At the top of the part "Color" there SHALL always be a choice between color and 
 - **THEN** it looks the same as before
 
 ### Requirement: Color wheels
-Color grading SHALL show the wheels for dark, middle, bright and all tones at the same time, all in sight without scrolling at every supported screen size with text of normal size, and blending and balance once for all. With enough room, each SHALL have its brightness and a reset; otherwise these MAY be only at the large wheel, and a mark SHALL show that a brightness is changed. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed, its brightness and its reset, all in sight. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
+Color grading SHALL show the wheels for shadows, midtones, highlights and all tones, with the names these have in all other tools, at the same time, all in sight without scrolling at every supported screen size with text of normal size, and blending and balance once for all. With enough room, each SHALL have its brightness and a reset; otherwise these MAY be only at the large wheel, and a mark SHALL show that a brightness is changed. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed, its brightness and its reset, all in sight. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
 
 #### Scenario: Drag
 - **WHEN** a user drags the mark on a color wheel

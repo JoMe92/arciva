@@ -59,6 +59,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 - After a slider was moved or a choice of a group was made with the mouse or a finger, the keys belong to the photos again. A slider or a group that was reached with Tab keeps the arrow keys, and then no other key of the page does anything that cannot be seen there (EDIT-6).
 - One letter means the same on every page (KEY-6). Before a letter gets a meaning, look into `shared/shortcuts.ts`: E exports, I is the info, R turns, L adds to a project, Q edits, F shows only the photo, A is the assistant.
 - Lines that can be dragged (between panels, between before and after), and handles on the photo, can be focused and moved with the arrow keys.
+- The same counts for tabs: after a click, the arrow keys go through the photos, and only whoever came with Tab goes through the tabs with them.
 
 ## Files from the computer
 
@@ -130,10 +131,14 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | Start | A button in the panel, which stays pressed while the tool is on (BTN-9). Only one tool is on at a time |
 | What the pointer will do | Is shown before the press: a ring in the size of the brush, a cross for picking, handles of 44 px for what can be dragged |
 | Meanwhile | The pointer does nothing else on the photo: no menu, no swipe to the next photo. Zooming still works. Keys that would change the photo are off |
-| End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
+| End | Escape, the same button again, opening another photo, or leaving the edits or the photo. The tool is then off when somebody comes back, and what was drawn stays. The controls of a tool that is on are always in sight |
 | Result | Every stroke or drag counts at once and is one step for undo |
 
-Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. "Done" always shows its word. The buttons beside it (`BarButton`) show only their symbol where the words do not fit, such as with text at 200 %. Going on to another part confirms the crop.
+Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. "Done" always shows its word. The buttons beside it (`BarButton`) show only their symbol where the words do not fit, such as with text at 200 %. With large text or little height, the bar does not stay fixed (EDIT-18): `useLowHeight` measures the panel in rem, and below 18 rem on a phone, the parts, the tools and the bar scroll together, with the bar after the tools. Going on to another part confirms the crop.
+
+**The keyboard** follows a tool with "Done" (EDIT-19), because the pressed button is gone when it starts and when it ends. At the start, the focus goes to what lies on the photo, such as the frame or the lines. After "Done", "Cancel" or Escape, it goes to the button that starts the tool again, such as "Change crop" or "Change lines". Who starts the tool with another control, such as a ratio or the angle, keeps the focus there: `focusIfLost` in `shared/focus.ts`.
+
+Buttons in the header that would change photos wait: they are disabled and keep their place, so that nothing beside them moves (EDIT-14).
 
 ### Lines on the photo
 
@@ -145,8 +150,8 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **What will be cut off** is dimmed, as while cropping. The crop itself follows by itself and leaves no empty corners.
 - **Without a pointer:** buttons in the panel add a line. An arrow key moves an end by 0.2 % of the photo, with Shift by 1 %. Delete removes the line, as does the cross in its middle.
 - **The panel keeps its size:** the sentence that says what to do has room for three lines, and controls that do nothing yet are disabled and not hidden. The same sentence says what is wrong, if lines contradict each other or "Find lines" finds none, and that the angle and the sliders went to 0 because lines replace them.
-- **Start and end** are a bar at the lower edge of the panel, `LinesBar`, like the one of the crop: "Remove lines" and "Done" stay in sight while the tools scroll.
-- **The end of a line** can be taken in 44 px if the line was drawn or touched last, else in 28 px, so that the next line can begin at the same corner. The bar for the zoom is away while lines are drawn.
+- **Start and end** are a bar at the lower edge of the panel, `LinesBar`, like the one of the crop: "Remove lines" and "Done" stay in sight while the tools scroll. With little room, it scrolls along (EDIT-18).
+- **Only the chosen line can be moved.** A tap on a line chooses it, also an arrow key on one of its ends. It is thicker, its ends are filled and can be taken in 44 px. A line that was just drawn is not chosen, because the next one often begins at its corner: a press there draws. With four lines, every end can be taken. The bar for the zoom is away while lines are drawn.
 
 ## Layers and masks
 
@@ -171,16 +176,16 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 └──────────────────────────────────────┘
 ```
 
-- **Always in sight.** The list of layers is in sight while a photo is edited. It is not one closed tool among twenty (LAYER-1). A phone has no room for all of it: there, the tools of the chosen layer take the place of the list, and an arrow with the name of the layer leads back.
+- **Always in sight.** The list of layers is in sight while a photo is edited. It is not one closed tool among twenty (LAYER-1). A phone has no room for all of it: there, the list is the part "Layers", and choosing a layer opens the part "Mask".
 - **The list** has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity. A click on the name chooses the layer, a click on "Photo" the whole photo (LAYER-2).
 - **The photo is the foundation.** It is no layer, so it looks different: a real picture in color, a stronger area, how it was developed and how many tools have changed it. It has no handle, no eye and no menu (LAYER-9).
 - **A new layer begins with a question,** "What do you want to edit?", and not with the name of a tool. Each answer has a short explanation (LAYER-10).
 - **Ready layers** are the second tab of that question and not a menu of their own, with those of the user first. Their values are weak: one sees the photo, not the template. Each says what it does and with which tool, with a small picture of the open photo if the effect can be seen in it. It changes nothing before the first movement on the photo, and one line says which one that is (LAYER-16).
-- **Room for the sliders.** Beside a photo, the mask is a part of its own before "Light", so only the list is always in sight, and most of the panel is left to what the user does now. Taking a tool for the mask opens it, and the brush stays ready in the other parts (LAYER-13).
+- **Room for the sliders.** The mask is a part of its own before "Light", with the same name and the same tools on a phone and beside a photo. So only the list is always in sight, and most of the panel is left to what the user does now. Taking a tool for the mask opens it, and the brush stays ready in the other parts (LAYER-13).
 - **Nothing moves.** Choosing another layer, tool or mask leaves the list and the tools as high as they were. What does not fit is under "More" (LAYER-11). The list is as high as its layers, without an empty row. With more than two of them, a high window shows three or four rows and cuts the last one, so that one sees that there are more. So only a new or a deleted layer can move what is below.
 - **Trying a tool changes nothing.** Its handles are on the photo at once, but the mask gets an area only when it is moved, set or painted. What was not used is gone when the tool ends (LAYER-14).
 - **What belongs to the layer and what belongs to the tool stand apart.** The strength of the brush stands with its size, and "Opacity of the layer" has its full name and a line above it (LAYER-15).
-- **What to do on the photo** is said on the photo, until it has been done once (LAYER-12). The panel does not repeat it. A hidden layer says so in the same place, with "Show", also while somebody paints on it.
+- **What to do on the photo** is said on the photo, until it has been done once (LAYER-12). The panel does not repeat it, also not while an object is searched: it shows the tools for the mask, disabled, so that nothing jumps when the layer comes. A hidden layer says so in the same place, with "Show", also while somebody paints on it.
 - **What the sliders change** is always said: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer, such as the crop or the grain, is not offered there (LAYER-3).
 - **The mask** can be seen on the photo while it is made, and can be shown and hidden at any time, with one press and with a key (LAYER-4).
 - **The brush** adds or removes: two states of one tool. Its size, its soft edge and its strength can be changed without leaving the photo (LAYER-5). While they change, the brush is shown in the middle of the photo, as a finger has no cursor. However often it changes between both, it needs no more than two areas (`paintMask` in `layerState.ts`). Without room for a stroke, the photo says so, and nothing is painted.

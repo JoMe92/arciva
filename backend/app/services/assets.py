@@ -6,7 +6,7 @@ from typing import Any, Literal, Sequence
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import Select, func, select
+from sqlalchemy import ColumnElement, Select, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
@@ -248,6 +248,17 @@ _RAW_COLUMNS = (
 )
 
 
+def not_a_stand_in(asset_id: Any) -> ColumnElement[bool]:
+    """Leaves out photos that only stand in for one the account already has.
+
+    They are gone as soon as their upload ends. Shown meanwhile, the project would have
+    a photo too many, which cannot be opened.
+    """
+    return ~exists().where(
+        models.Upload.asset_id == asset_id, models.Upload.duplicate_id.is_not(None)
+    )
+
+
 async def photo_list_json(
     db: AsyncSession,
     project_id: UUID,
@@ -261,6 +272,7 @@ async def photo_list_json(
     query = _photos_query(
         _RAW_COLUMNS, project_id, user_id, sort, whole=limit is None
     ).limit(limit)
+    query = query.where(not_a_stand_in(models.ProjectAsset.asset_id))
     if asset_ids is not None:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()

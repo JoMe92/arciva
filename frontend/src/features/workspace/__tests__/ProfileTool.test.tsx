@@ -66,9 +66,7 @@ describe('ProfileTool', () => {
     show(null, () => Promise.resolve(FUJI))
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
     expect(screen.queryByRole('note')).toBeNull()
-    expect(
-      screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })
-    ).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'In camera, Classic Chrome' })).not.toBeChecked()
   })
 
   it('shows the profiles before the file is read, and what is wrong with it afterwards', async () => {
@@ -101,7 +99,7 @@ describe('ProfileTool', () => {
     show(null, () => Promise.resolve(FUJI))
     await screen.findByRole('radio', { name: 'PROVIA' })
     const names = screen.getAllByRole('radio').map((option) => option.getAttribute('aria-label'))
-    expect(names).toEqual(['Arciva Standard', 'Classic Chrome, set in the camera', 'PROVIA'])
+    expect(names).toEqual(['Arciva Standard', 'In camera, Classic Chrome', 'PROVIA'])
   })
 
   it('keeps the profiles in place for the next photo, without its pictures', async () => {

@@ -103,6 +103,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-18 | Between a page and a control are at most three levels: a part, a section, and "More". The tab "Edit" is the place of the tools and no level: what somebody opens inside it counts. What needs a fourth is a view or a dialog of its own | [Levels of a view](patterns.md#levels-of-a-view) | Eye |
 | LAY-19 | A function has one button in a view. Its key and the menu of a right-click are shortcuts to it, and a second button for the same thing is left out. Three exceptions: "Clear filters" in an empty result (FB-12) beside "Clear all" (FORM-10), "Undo" in the notice (UNDO-1) beside the button for undo, and "×" beside "Cancel" in a dialog (DLG-6) | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
 | LAY-20 | What is compared stands in sight together, on every size of LAY-14. If there is too little room, it gets smaller or shows less, and the rest is in a large view of one | [Layout](patterns.md#layout) | `wheelLayout.test.ts`, Eye |
+| LAY-21 | What somebody opens in a panel scrolls into sight, no further than needed; if it is taller than the panel, its title stands at the top. It jumps there if less motion is wanted | [Sections in a panel](components.md#panel) | `openGroups.test.tsx` |
 
 ## Navigation
 
@@ -160,7 +161,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SEL-4 | A selected photo has a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour | [Selection](components.md#selection) | `states.test.ts` |
 | SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | `SelectedPhotos.test.tsx`, Eye |
 | SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | `TopBar.test.tsx`, Eye |
-| SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `Library.test.tsx` |
+| SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `ActionBar.test.tsx`, `Library.test.tsx` |
 | SEL-8 | The word is "selected", and the number is written "12 selected", on every page and also for a visitor. Not "marked" and not "chosen" | [Choosing](patterns.md#choosing) | `states.test.ts` |
 
 ## Dialogs
@@ -198,7 +199,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-3 | Progress of known length is a bar, `<progress>`, with the numbers below it. Of unknown length it is a word, and a number that rises if it takes longer than some seconds. There is no spinner | [Progress](components.md#progress) | `states.test.ts` |
 | FB-4 | Content that arrives has its room before it is there, as a quiet shape of the same size. Nothing jumps | [Progress](components.md#progress) | Eye |
 | FB-5 | A long task has one fixed place, in the header of every page, so that the user can go on. What it shows there covers no control | [Progress](components.md#progress) | Eye |
-| FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, and never holds the only way to something important | [Notice](components.md#notice) | Eye |
+| FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, never holds the only way to something important, and never covers controls: a bar at the bottom has `data-keep-clear`, and the notice stands above it | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-7 | A failure has a sign, stays until it is closed, and offers "Try again" if that can help | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-8 | A message stays where it belongs: in the form, dialog or panel. Its text says what kind it is, not only its colour | [Message](components.md#message) | Eye |
 | FB-9 | What waits for an answer stands above the page, takes its height from the page, at most 45 % of the window, covers nothing, and can always be closed. If it can wait, it comes with the next page; what is about the safety of the account comes at once (LAY-17) | [News above the page](components.md#news-above-the-page) | Eye |
@@ -238,7 +239,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | PHOTO-7 | A photo that could not be read shows a sign and words, never an empty area | [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | PHOTO-8 | Stars, pick, reject and colour label stand in this order everywhere | [Controls on photos](components.md#controls-on-photos) | Eye |
 | PHOTO-9 | An open photo looks and works the same wherever it was opened from | [Photos](patterns.md#photos) | Eye |
-| PHOTO-10 | In a strip of photos, the open one is in the middle, so that the next ones can be seen | [Photos](patterns.md#photos) | Eye |
+| PHOTO-10 | In a strip of photos, at least two are in sight on each side of the open one, as far as there is room. The strip moves only as far as that needs, so that a click in it does not take the next photo away from under the pointer | [Photos](patterns.md#photos) | Eye |
+| PHOTO-11 | At 100 %, one pixel of the photo is exactly one pixel of the screen, also on a screen with 1.5 or 2 pixels per point | [Photos](patterns.md#photos) | `photoPixels.test.ts` |
 
 ## Mouse, finger and keys
 
@@ -275,6 +277,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-15 | Resetting a tool sets its values back and never changes the mode the user chose, such as black and white | [A slider](interactions.md#a-slider) | `colorOrGray.test.ts`, Eye |
 | EDIT-16 | What is hidden does not act, or the panel says that it does. A control that cannot do what its name says is disabled, with the reason | [Order](interactions.md#order) | Eye |
 | EDIT-17 | A control shows what the photo has now, also if a look brought it. Moving it changes exactly that, and what the photo does not have gets no control | [A slider](interactions.md#a-slider) | `GrainFilms.test.tsx` |
+| EDIT-18 | With large text, a fixed bar never takes the room of the tools: at least two controls stay visible above it, or it scrolls along | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
+| EDIT-19 | A tool with "Done" gives the keyboard to what lies on the photo when it starts, and to the button that starts it again when it ends. It never takes it from another control | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
 
 ## Layers and masks
 
@@ -314,7 +318,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| KEY-1 | Everything works with the keyboard, in the order in which it is seen | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-1 | Everything works with the keyboard, in the order in which it is seen. What is closed or hidden is `inert`, so that nobody gets lost in it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-2 | Escape closes the top level only. Arrow keys move in menus, tabs and grids. Enter confirms | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-3 | The focus is always visible, as the ring in `--focus`. It is never removed without a replacement | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `rules.test.ts` |
 | KEY-4 | The elements of HTML come before `role`. A `div` with `onClick` is not a button | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
@@ -323,6 +327,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | KEY-7 | Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-8 | Text has a contrast of 4.5 to 1; icons, marks and the focus ring 3 to 1 | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
+| KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
+| KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 
 ## Wording
 

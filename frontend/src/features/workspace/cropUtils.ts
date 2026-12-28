@@ -35,6 +35,11 @@ export type CropDraft = {
    * the angle counts: an older crop with empty corners stays as it is.
    */
   geometry?: QuickFixGeometryState
+  /**
+   * The picture on a scan of film. Beside it is the holder, so a ratio never makes the frame
+   * larger than this. Only the hand does.
+   */
+  within?: CropRect
 }
 
 export const MAX_CROP_ANGLE = 45
@@ -180,20 +185,41 @@ export function resizeFrame(
   return approach(frame, { ...frame, ...tall }, draft)
 }
 
-/** The largest frame of this shape, as close as possible to the given centre. */
-function largestFrame(ratio: number, photoRatio: number, around: CropRect = FULL_FRAME): CropRect {
-  const width = Math.min(1, ratio / photoRatio)
-  const height = Math.min(1, photoRatio / ratio)
+/** The largest frame of this shape inside of `within`, as close as possible to that centre. */
+function largestFrame(
+  ratio: number,
+  photoRatio: number,
+  around: CropRect = FULL_FRAME,
+  within: CropRect = FULL_FRAME
+): CropRect {
+  const room = (within.width / within.height) * photoRatio
+  const width = within.width * Math.min(1, ratio / room)
+  const height = within.height * Math.min(1, room / ratio)
+  const [right, bottom] = [within.x + within.width, within.y + within.height]
   return {
     width,
     height,
-    x: clamp(around.x + (around.width - width) / 2, 0, 1 - width),
-    y: clamp(around.y + (around.height - height) / 2, 0, 1 - height),
+    x: clamp(around.x + (around.width - width) / 2, within.x, right - width),
+    y: clamp(around.y + (around.height - height) / 2, within.y, bottom - height),
+  }
+}
+
+/** The smallest frame with both of them. */
+function bothFrames(a: CropRect, b: CropRect): CropRect {
+  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)]
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
   }
 }
 
 function withRatio(draft: CropDraft, ratio: number): CropDraft {
-  return { ...draft, ratio, frame: largestFrame(ratio, draft.photoRatio, draft.frame) }
+  // Whoever has made the frame larger by hand wants what is there.
+  const within = draft.within && bothFrames(draft.within, draft.frame)
+  const frame = largestFrame(ratio, draft.photoRatio, draft.frame, within)
+  return { ...draft, ratio, frame, ...(within && { within }) }
 }
 
 /** 4:3 means 3:4 on a portrait photo, and after the frame was turned. */
@@ -265,6 +291,20 @@ export function visibleRect({ rect, aspectRatio }: QuickFixCropState, ratio: num
   return largestFrame(aspectRatio, ratio)
 }
 
+/**
+ * The picture that a crop with a ratio was made from, by photo and stored crop. Otherwise each
+ * ratio would start from the one before it, and the frame would get smaller and smaller.
+ */
+const pictures = new Map<string, CropRect>()
+const pictureKey = (assetId: string, crop: QuickFixCropState) =>
+  JSON.stringify([assetId, crop.rotation, crop.rect && toStoredRect(crop.rect)])
+
+/** The same draft for a developed scan, on which the crop marks the picture. */
+export function withinPicture(draft: CropDraft, saved: QuickFixCropState): CropDraft {
+  if (!saved.rect) return draft
+  return { ...draft, within: pictures.get(pictureKey(draft.assetId, saved)) ?? draft.frame }
+}
+
 export function createCropDraft(
   assetId: string,
   saved: QuickFixCropState,
@@ -291,7 +331,15 @@ export function createCropDraft(
 }
 
 export function resetCropDraft(draft: CropDraft): CropDraft {
-  return { ...draft, frame: FULL_FRAME, angle: 0, ratio: null, ratioId: 'free', tall: undefined }
+  return {
+    ...draft,
+    frame: FULL_FRAME,
+    within: undefined,
+    angle: 0,
+    ratio: null,
+    ratioId: 'free',
+    tall: undefined,
+  }
 }
 
 export function toStoredRect(frame: CropRect): CropRect {
@@ -319,7 +367,10 @@ export function cropFromDraft(draft: CropDraft): QuickFixCropState {
       rect: null,
     }
   }
-  return { rotation: 0 - draft.angle, aspectRatio: draft.ratio, rect }
+  const crop = { rotation: 0 - draft.angle, aspectRatio: draft.ratio, rect }
+  if (draft.within)
+    pictures.set(pictureKey(draft.assetId, crop), bothFrames(draft.within, draft.frame))
+  return crop
 }
 
 /** The part that shows the same after the photo was mirrored. */
@@ -360,11 +411,16 @@ export function finishedSize(
   crop: QuickFixCropState | undefined
 ): { width: number; height: number } | null {
   if (!size || Math.max(size.width, size.height) < LEAST_PIXELS) return null
+  // Rounded like the renderer does it, which counts with 32 bits.
+  const pixels = (value: number) => Math.max(1, Math.round(Math.fround(value)))
   if (crop?.rect)
-    return { width: size.width * crop.rect.width, height: size.height * crop.rect.height }
+    return {
+      width: pixels(size.width * Math.fround(crop.rect.width)),
+      height: pixels(size.height * Math.fround(crop.rect.height)),
+    }
   const ratio = crop?.aspectRatio
   if (!ratio) return size
   return size.width / size.height > ratio
-    ? { width: size.height * ratio, height: size.height }
-    : { width: size.width, height: size.width / ratio }
+    ? { width: pixels(size.height * Math.fround(ratio)), height: size.height }
+    : { width: size.width, height: pixels(size.width / Math.fround(ratio)) }
 }

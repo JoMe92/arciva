@@ -93,6 +93,7 @@ export function TopBar({
   onToggleAnalogTools,
   onDevelopFilm,
   onSlideshow,
+  waiting = false,
   photoPosition,
   actionsInBar = false,
   ...actions
@@ -143,6 +144,8 @@ export function TopBar({
   onDevelopFilm?: () => void
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
+  /** While somebody crops, the buttons that change photos keep their place and do nothing. */
+  waiting?: boolean
   /** Which photo is open, on compact screens. */
   photoPosition?: string
   /** The bar at the bottom has the actions on photos. */
@@ -278,7 +281,7 @@ export function TopBar({
             label: t('Auto'),
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
-            disabled: !canExport,
+            disabled: waiting || !canExport,
           },
         ]
       : []),
@@ -289,7 +292,7 @@ export function TopBar({
             label: t('Develop film scans'),
             icon: <FilmIcon className="h-5 w-5" />,
             onSelect: onDevelopFilm,
-            disabled: !canExport,
+            disabled: waiting || !canExport,
           },
         ]
       : []),
@@ -453,13 +456,13 @@ export function TopBar({
         type="button"
         onClick={startEditing}
         title={t('Rename project')}
-        className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'min-h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
+        className={`min-w-0 rounded-lg px-2 text-left text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'phone-title phone-title--project min-h-11 flex-1' : 'h-9 truncate text-sm font-semibold'}`}
       >
         {compact && photoPosition ? (
           <>
             {/* Phones enlarge the text, and lines with a fixed height would cut it off. */}
             <span className="block truncate leading-tight">{projectName}</span>
-            <span className="block text-xs font-normal leading-tight text-[var(--text-muted,#6B645B)]">
+            <span className="block text-[0.8em] font-normal leading-tight text-[var(--text-muted,#6B645B)]">
               {photoPosition}
             </span>
           </>
@@ -632,7 +635,7 @@ export function TopBar({
               ),
               className: pillClasses,
             }}
-            disabled={!canExport}
+            disabled={waiting || !canExport}
           />
         ) : null}
         <button

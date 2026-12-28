@@ -226,6 +226,17 @@ describe('TopBar layout', () => {
     expect(names(2)).toEqual(names(1))
   })
 
+  it('keeps the name of the project readable with large letters on a phone', () => {
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" layout="mobile" />
+      </ThemeProvider>
+    )
+    const name = screen.getByRole('button', { name: baseProps.projectName })
+    expect(name).toHaveClass('phone-title')
+    expect(name.closest('.phone-bar')).not.toBeNull()
+  })
+
   it('says how many photos it takes, also while only one of them is selected', () => {
     const props = { onSlideshow: vi.fn(), onPrint: vi.fn(), onShareGallery: vi.fn() }
     render(
@@ -316,6 +327,29 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'White balance' }))
     expect(onQuickFix).toHaveBeenCalledWith('auto_white_balance')
+  })
+
+  it('keeps "Auto" in its place while somebody crops', () => {
+    vi.stubGlobal('innerWidth', 1440)
+    const bar = (waiting: boolean) => (
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          view="detail"
+          selectedCount={2}
+          onQuickFix={vi.fn()}
+          waiting={waiting}
+        />
+      </ThemeProvider>
+    )
+    const { rerender } = render(bar(false))
+    const names = () => screen.getAllByRole('button').map((button) => button.textContent)
+    const before = names()
+    expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeEnabled()
+    rerender(bar(true))
+    expect(names()).toEqual(before)
+    expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeDisabled()
+    vi.unstubAllGlobals()
   })
 
   it('offers undo in the mobile menu once there is something to undo', () => {

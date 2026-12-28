@@ -35,8 +35,13 @@ const texts: Texts = {
     'Das würde das Foto zu stark verzerren. Wähl weniger Stärke oder verschieb eine Linie.',
   'These lines lean too much to become straight. Move one of them.':
     'Diese Linien sind zu schräg, um gerade zu werden. Verschieb eine davon.',
-  'The photo follows the lines. Drag their ends to change them.':
-    'Das Foto folgt den Linien. Zieh an ihren Enden, um sie zu ändern.',
+  'The photo follows the lines. Tap a line to move its ends.':
+    'Das Foto folgt den Linien. Tippe eine Linie an, um ihre Enden zu bewegen.',
+  'Drag the ends of the chosen line, or draw another one.':
+    'Zieh an den Enden der gewählten Linie, oder zieh noch eine.',
+  'One more line, and the photo becomes straight. Tap a line to move its ends.':
+    'Noch eine Linie, dann wird das Foto gerade. Tippe eine Linie an, um ihre Enden zu bewegen.',
+  'Leaning walls?': 'Schiefe Wände?',
   'This photo is straightened with lines.': 'Dieses Foto ist mit Linien ausgerichtet.',
   'One more line, and the photo becomes straight.': 'Noch eine Linie, dann wird das Foto gerade.',
   'Choose what should become straight, then draw lines on the photo.':
@@ -107,6 +112,8 @@ const texts: Texts = {
   'Turn frame': 'Rahmen drehen',
   Angle: 'Winkel',
   Reset: 'Zurücksetzen',
+  'Lines on the photo. Tab goes to their ends, arrow keys move them.':
+    'Linien auf dem Foto. Tab geht zu ihren Enden, die Pfeiltasten verschieben sie.',
   // features/workspace/components/CropFrame.tsx
   'Crop frame. Arrow keys move it, Shift and arrow keys resize it.':
     'Zuschneiderahmen. Die Pfeiltasten verschieben ihn, mit Umschalt ändern sie seine Größe.',
@@ -117,6 +124,8 @@ const texts: Texts = {
   'Reject (X)': 'Aussortieren (X)',
   'Color label': 'Farbmarkierung',
   '{tag} label': 'Farbmarkierung {tag}',
+  // features/workspace/components/EditsComing.tsx
+  'Your edits will show in a moment…': 'Deine Bearbeitung ist gleich zu sehen…',
   // features/workspace/components/ImportDialog.tsx
   'Keep Arciva open until all photos are imported.':
     'Lass Arciva geöffnet, bis alle Fotos importiert sind.',
@@ -264,7 +273,6 @@ const texts: Texts = {
   'Change between both (O)': 'Zwischen beiden wechseln (O)',
   'Tones that change': 'Welche Töne sich ändern',
   // features/workspace/components/LayersTool.tsx
-  'Back to the layers': 'Zurück zu den Ebenen',
   'All but the object': 'Alles außer dem Objekt',
   'Areas of the mask': 'Bereiche der Maske',
   'Bright or dark places': 'Helle oder dunkle Stellen',
@@ -463,7 +471,6 @@ const texts: Texts = {
   'Loading the profiles…': 'Profile werden geladen…',
   'This RAW file cannot be developed. You see and edit the picture the camera made.':
     'Diese RAW-Datei kann nicht entwickelt werden. Du siehst und bearbeitest das Bild, das die Kamera erzeugt hat.',
-  'set in the camera': 'in der Kamera eingestellt',
   'In camera': 'Kamera',
   'Camera profile': 'Kameraprofil',
   'Arciva does not know the {camera} yet. The colors are those of a similar camera and may be a little off.':
@@ -487,7 +494,7 @@ const texts: Texts = {
   'Reset channel': 'Kanal zurücksetzen',
   // features/workspace/components/QuickFixGroup.tsx
   changed: 'geändert',
-  'Auto {title}': '{title} automatisch',
+  'Auto {title}': 'Auto: {title}',
   Auto: 'Auto',
   Changed: 'Geändert',
   'Only for the whole photo': 'Nur für das ganze Foto',
@@ -722,7 +729,6 @@ const texts: Texts = {
   'Left and right change the hue, up and down the saturation.':
     'Links und rechts ändern den Farbton, hoch und runter die Sättigung.',
   // features/workspace/components/ColorGradingTool.tsx
-  Bright: 'Hell',
   'Color, {tones}': 'Farbe, {tones}',
   'Brightness, {tones}': 'Helligkeit, {tones}',
   'Enlarge {label}': '{label} vergrößern',
@@ -921,9 +927,9 @@ const texts: Texts = {
   'Loading all pixels of the photo…': 'Alle Pixel des Fotos werden geladen…',
   'Judge grain at {percent}. A smaller picture shows less of it.':
     'Körnung bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
-  'This grain looks coarser in a smaller picture. Judge it at {percent}.':
-    'Diese Körnung wirkt in einem kleineren Bild gröber. Bei {percent} beurteilen.',
+  'Judge grain at {percent}.': 'Körnung bei {percent} beurteilen.',
   'An export in full size has this grain.': 'Ein Export in voller Größe hat diese Körnung.',
+  'This photo has no grain.': 'Dieses Foto hat keine Körnung.',
   'Only the grain. The colors stay.': 'Nur die Körnung. Die Farben bleiben.',
   'Choose a grain, then set its strength here.':
     'Wähle eine Körnung. Hier stellst du dann ihre Stärke ein.',

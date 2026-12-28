@@ -388,6 +388,8 @@ body {
 
 /* Phones in landscape: the same height as in useCompactLayout. */
 @custom-variant short (@media (max-height: 499px));
+/* `rem` is the size of the letters in the browser here: a phone whose user has set large ones. */
+@custom-variant large-letters (@media (max-width: 17rem));
 
 @media (max-width: 37.5rem) {
   .install-hint {
@@ -420,11 +422,47 @@ body {
   }
 }
 
-/* So narrow for its letters that the answers are below each other: they leave the text its room. */
+/* A long message goes on below its answers. The shadow is as high as the gap above them. */
+.page-notices__answers {
+  box-shadow: 0 -4px 4px var(--surface, #ffffff);
+}
+
+/*
+ * Large letters on a phone. They grow as far as a message with its answers fits: at their full
+ * size, it would be cut in the middle of the sentence that says what to do.
+ */
 @media (max-width: 18rem) {
+  .page-notices__row {
+    gap: 8px;
+    padding: 4px 4px 4px 16px;
+  }
+
+  .page-notices__content {
+    gap: 8px;
+    padding-block: 4px;
+  }
+
+  .page-notices strong {
+    display: block;
+    font-size: min(1em, 6.5vw);
+    line-height: 1.25;
+  }
+
+  .page-notices .text-footnote {
+    font-size: min(var(--text-footnote), 6vw);
+    line-height: 1.35;
+  }
+
+  .page-notices__answers {
+    gap: 8px;
+    margin-block: 0;
+    padding-block: 0;
+  }
+
   .page-notices .btn {
     min-height: 44px;
-    padding-block: 0;
+    padding: 0 8px;
+    font-size: min(1em, 5vw);
   }
 }
 
@@ -616,7 +654,7 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
   select,
   textarea {
-    font-size: 16px !important;
+    font-size: max(var(--text-body), 16px) !important;
   }
 }
 

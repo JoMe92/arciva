@@ -49,15 +49,25 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **THEN** the copy gets the next free number, such as "Brush 3"
 
 #### Scenario: Room for the sliders
-- **WHEN** a layer is chosen beside a wide photo
-- **THEN** its mask is a part of the tools, before light, color and detail, and the user changes between them with one press while the list stays in sight
+- **WHEN** a layer is chosen
+- **THEN** its mask is a part of the tools, before light, color and detail, and the user changes between them with one press, while beside a wide photo the list stays in sight
 - **AND** at 1440 × 900 at least 45 % of the panel for editing is left to the chosen part
 - **AND** taking a tool for the mask, also with a key, shows the part for the mask, and a brush stays ready while the sliders of the layer are used
 
 #### Scenario: Phone
 - **WHEN** a user chooses a layer on a phone, which has no room for all of it
-- **THEN** the tools of the layer take the place of the list, and one press leads back to it
-- **AND** the part of the panel is called "Layers" and is in sight without scrolling
+- **THEN** its mask opens as the part "Mask", which is the first one with the same tools as on a wide screen, and the part "Layers" has the list
+- **AND** a layer for the whole photo opens its sliders instead, as it has no mask to change
+- **AND** both parts are in sight without scrolling
+
+#### Scenario: Waiting for the tap on an object
+- **WHEN** a new layer needs a tap on an object
+- **THEN** only the photo says so, and the panel offers to cancel
+
+#### Scenario: An object is searched
+- **WHEN** a new layer waits for the object to be found
+- **THEN** only the photo says so, with the time and a way to cancel
+- **AND** the panel already shows the tools for the mask, which cannot be used until then
 
 #### Scenario: Choosing
 - **WHEN** a user clicks on the layer that is already chosen
@@ -181,6 +191,7 @@ Where a new layer begins, the editor SHALL also offer templates, in sight at onc
 - **AND** one press or `O` changes between both, and they can be limited to shadows, midtones or highlights without losing what was painted
 - **AND** the color of the mask is not shown until the user asks for it
 - **AND** choosing one of the two again turns the brush on
+- **AND** the strength of the brush stands directly below "Lighten" and "Darken", at the same place on a phone and beside a photo
 
 #### Scenario: Dodge & Burn again
 - **WHEN** the photo has both layers already

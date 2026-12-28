@@ -56,6 +56,10 @@ A message about what just happened SHALL stay long enough to use its action, SHA
 - **WHEN** somebody has logged in on a new device, or other people can open the photos
 - **THEN** the message is shown at once
 
+#### Scenario: Login from a new device with large letters
+- **WHEN** a user has set the letters of the browser to 200 % and is told about new devices at 360 × 640 px
+- **THEN** the whole text and both answers are in sight without scrolling
+
 #### Scenario: Message with large letters
 - **WHEN** a message above the page is longer than 45 % of the window
 - **THEN** its text can be scrolled, its answers stay in sight, and the page keeps the rest of the window

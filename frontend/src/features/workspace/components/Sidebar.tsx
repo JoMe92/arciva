@@ -13,6 +13,7 @@ import Field from '../../../components/Field'
 import Loading from '../../../components/Loading'
 import { formatDate, formatNumber } from '../../../shared/format'
 import { t as say } from '../../../shared/i18n'
+import { useRailFocus } from '../../../shared/hooks/useRailFocus'
 import LoadFailed from '../../../components/LoadFailed'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
@@ -135,6 +136,7 @@ export function Sidebar({
 
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
+  const panelRef = useRailFocus<HTMLElement>(collapsedState)
   const panelShellClass = isMobilePanel
     ? 'flex h-full min-h-0 flex-col overflow-y-auto'
     : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
@@ -161,6 +163,7 @@ export function Sidebar({
 
   return (
     <aside
+      ref={panelRef}
       id={LEFT_PANEL_ID}
       role="complementary"
       aria-label={say('Sidebar')}
@@ -169,7 +172,8 @@ export function Sidebar({
     >
       <div
         data-panel="body"
-        aria-hidden={collapsedState}
+        // Nobody sees what is in it, so the Tab key does not go there either.
+        inert={collapsedState}
         className={`h-full min-h-0 ${isMobilePanel ? '' : `transition-opacity duration-150 ${collapsedState ? 'pointer-events-none opacity-0' : 'opacity-100'}`}`}
       >
         <div className={panelShellClass}>

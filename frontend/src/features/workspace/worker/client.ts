@@ -5,6 +5,7 @@ import { fetchTableContent } from '../../../shared/api/lookupTables'
 import { decodePng } from '../../../shared/png'
 import { needsPlainValues } from '../film/develop'
 import type { FilmState } from '../film/types'
+import { withGrainInSteps } from '../grain/draft'
 import type { Position, Stroke } from '../layers/types'
 import type { GuideMode, Guides } from '../perspective/geometry'
 import QuickFixWorker from './worker?worker'
@@ -182,7 +183,8 @@ export function renderPhoto(
   draft = false
 ): Promise<ImageData> {
   return withPhoto(source, adjustments, signal, async (client) => {
-    return toImageData(await client.render(null, 0, 0, adjustments, draft ? 'draft' : undefined))
+    if (!draft) return toImageData(await client.render(null, 0, 0, adjustments))
+    return toImageData(await client.render(null, 0, 0, withGrainInSteps(adjustments), 'draft'))
   })
 }
 

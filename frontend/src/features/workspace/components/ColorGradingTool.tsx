@@ -15,9 +15,9 @@ import { useBack } from '../../../shared/back'
 import { t } from '../../../shared/i18n'
 
 const PARTS: { value: GradingPart; label: string }[] = [
-  { value: 'shadows', label: t('Dark') },
+  { value: 'shadows', label: t('Shadows') },
   { value: 'midtones', label: t('Midtones') },
-  { value: 'highlights', label: t('Bright') },
+  { value: 'highlights', label: t('Highlights') },
   { value: 'global', label: t('All', undefined, 'tones') },
 ]
 const UNCHANGED: GradingWheel = { hue: 0, saturation: 0, luminance: 0 }
@@ -152,7 +152,13 @@ const SmallWheel = memo(function SmallWheel({
           onClick={() => onEnlarge(part)}
           className={`btn btn--plain btn--compact relative gap-1 px-1 ${form === 'full' ? '' : 'text-caption'} ${
             // A long name may be a little wider than its wheel: those next to it are short.
-            isBeside || isRow ? '' : form === 'full' ? '-ml-1 max-w-full' : '-ml-1'
+            isRow
+              ? 'max-w-none flex-shrink-0'
+              : isBeside
+                ? ''
+                : form === 'full'
+                  ? '-ml-1 max-w-full'
+                  : '-ml-1 max-w-none'
           }`}
         >
           <span className="truncate">{label}</span>

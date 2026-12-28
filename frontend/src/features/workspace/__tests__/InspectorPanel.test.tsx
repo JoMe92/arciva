@@ -67,3 +67,22 @@ it('leads to the film data only if it is asked for', () => {
   rerender(<InspectorPanel {...props} selectionCount={3} onChangeFilmData={onChangeFilmData} />)
   expect(screen.getByRole('button', { name: 'Film data of 3 photos…' })).toBeInTheDocument()
 })
+
+it('leaves the arrow keys to the photos after a click on a tab', () => {
+  render(<InspectorPanel {...props} mode="sidebar" />)
+  const [info, edit] = screen.getAllByRole('tab')
+  edit.focus()
+  fireEvent.mouseUp(edit)
+  fireEvent.click(edit)
+  expect(edit).toHaveAttribute('aria-selected', 'true')
+  expect(document.body).toHaveFocus()
+  expect(info).not.toHaveFocus()
+})
+
+it('cannot be reached with the Tab key while it is closed', () => {
+  const { container, rerender } = render(<InspectorPanel {...props} mode="sidebar" />)
+  const body = container.querySelector('[data-panel="body"]')
+  expect(body).not.toHaveAttribute('inert')
+  rerender(<InspectorPanel {...props} mode="sidebar" collapsed />)
+  expect(body).toHaveAttribute('inert')
+})

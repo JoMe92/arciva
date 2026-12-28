@@ -64,6 +64,14 @@ Quick Fix SHALL be reachable from the compact navigation with the edited photo v
 - **WHEN** a user opens Edit at 390x844 and moves a slider
 - **THEN** the photo above the controls shows the adjustment
 
+#### Scenario: Leave Edit with a tool on the photo
+- **WHEN** a brush or another tool on the photo is on and the user leaves Edit with the arrow, the navigation or the back of the browser
+- **THEN** the tool ends, what was drawn stays saved, and the photos are shown as without the tool
+
+#### Scenario: Back of the phone with a tool on the photo
+- **WHEN** a tool on the photo is on and the user presses the back of an Android phone
+- **THEN** only the tool ends, and the next press leaves Edit
+
 ### Requirement: Adjustment tools without searching
 On a phone the parts of the tools and the tools of the chosen part SHALL be in two bars that stay visible in the Edit tab. All parts SHALL be visible without swiping at 390 px width, so that every tool is at most two taps away. A part SHALL open with the tool that was used last in it. Only the controls of the chosen tool SHALL be shown.
 

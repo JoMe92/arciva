@@ -53,6 +53,22 @@ it.each([
   ])
 })
 
+it('shows where the pages of the library go on, and the one that is open', () => {
+  const shown = vi.fn()
+  const { scrollIntoView } = Element.prototype
+  Element.prototype.scrollIntoView = function () {
+    shown(this.textContent)
+  }
+  const width = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900)
+  show('/trash')
+  expect(shown).toHaveBeenCalledWith('Trash')
+  const nav = screen.getByRole('navigation', { name: 'Library' })
+  expect(nav).toHaveClass('scrolls-on')
+  expect(nav).toHaveAttribute('data-more-after')
+  width.mockRestore()
+  Element.prototype.scrollIntoView = scrollIntoView
+})
+
 it('leaves the pages of the library out elsewhere', () => {
   show('/')
   expect(screen.queryByRole('navigation', { name: 'Library' })).toBeNull()

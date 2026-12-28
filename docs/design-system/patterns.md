@@ -17,6 +17,7 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 
 - A page is `.app-screen`: header, content that scrolls, navigation. Only the content scrolls.
 - **Frame of a page:** content that scrolls lies in `.page`, which has the width and the edges, and begins with `PageTitle.tsx`. Never set a width, an edge or the size of a title yourself. `.page--reading` keeps texts and forms narrow. A page that fills the screen, such as the map, has its `h1` as `sr-only`.
+- **Large letters:** `large-letters:` stands for a phone whose user has set letters so large that two things do not fit beside each other. They then stand below each other: search and filters in two rows, projects in one column. Sizes of text are in `rem`; where a word has to fit, as below an icon in the bar at the bottom (`.bar-word`), it grows as far as there is room. Words on a button take a second line.
 - **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
 - **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
 - **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it.
@@ -109,11 +110,13 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Around a photo there is nothing bright or colourful, and nothing covers it without need.
 - "Only the photo" (F) hides all controls. Arrow keys, or a swipe on a phone, go to the next one.
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
+- A photo that stands there without its edits says so after 1 s, at its lower edge (`EditsComing.tsx`).
 - In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, always the nearest photo next, and nothing that has left the grid. [What a tile shows until then](components.md#progress)
 - Zoom follows the finger or the pointer.
+- At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11), also on a screen with 1.5 or 2 pixels per point. A photo that is a pixel too wide, or starts between two pixels, is drawn anew by the browser and loses its finest detail, grain first. `photoPixels.ts` puts size and place on whole pixels.
 - "Hold to show the original" compares with the photo before the edits.
 - An open photo looks and works the same wherever it was opened from: in a project, in the library, in a shared gallery.
-- In a strip of photos, the open one is in the middle, so that the next ones can be seen.
+- In a strip of photos, at least two are in sight on each side of the open one. The strip moves only as far as that needs.
 
 ## Suggestions of the AI
 
@@ -136,6 +139,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Shortcuts are one letter, do nothing while the user writes, are named in the `title` ("Export (E)"), and are in the [list for users](../user-guide/shortcuts.md) and in `shared/shortcuts.ts`, which `?` shows. Use `useShortcuts` for them.
 - One letter means the same on every page: E exports, I is the info, R turns, L adds to a project, A opens the assistant. With Shift, P, L and A go to the pages Projects, Library and Archive. Browsers keep many keys with Ctrl and Alt for themselves.
 - Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them.
+- If a button has an `aria-label`, it contains the words that are on the button, one after the other: "Auto exposure" for "Auto". Who controls the page by voice says what they see. This counts for the translation as well: "Auto: Belichtung", not "Belichtung automatisch".
+- A heading is at most one level below the one before it. The name of a part that opens and closes is a heading with the button in it.
 
 ## Wording
 

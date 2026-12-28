@@ -125,8 +125,9 @@ export function ProfileTool({
         aria-checked={active}
         tabIndex={stops[shownProfiles.indexOf(profile)]}
         aria-label={[
+          // In the order in which it is seen.
+          used && t('In camera'),
           profile.name,
-          used && t('set in the camera'),
           !profile.measured && t('approximated'),
         ]
           .filter(Boolean)

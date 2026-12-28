@@ -67,31 +67,34 @@ def _utc(time: datetime) -> datetime:
 
 
 async def _keep_version(
-    db: AsyncSession, link_id: UUID, name: str, payload: dict[str, Any]
+    db: AsyncSession,
+    link_id: UUID,
+    source: str,
+    time: datetime,
+    payload: dict[str, Any],
 ) -> str:
     """Also beyond the number of versions that a user can save: nothing gets lost."""
     versions = await db.scalars(
-        select(models.EditVersion).where(models.EditVersion.link_id == link_id)
+        select(models.EditVersion)
+        .where(models.EditVersion.link_id == link_id)
+        .order_by(models.EditVersion.created_at)
     )
     known = {version.name: version.edits for version in versions}
-    for number in count(1):
-        numbered = name if number == 1 else f"{name} ({number})"
-        if numbered not in known:
-            db.add(
-                models.EditVersion(
-                    link_id=link_id, name=numbered, edits={"quick_fix": payload}
-                )
-            )
-            break
-        # The device sent the same change before.
-        if _same(_stored(known[numbered]), payload):
-            break
+    # A device sends a change again if the answer got lost. Its time is another one
+    # then, as the time on the way counts as an error of the clock.
+    for name, edits in known.items():
+        if name.startswith(f"{source}, ") and _same(_stored(edits), payload):
+            return name
+    name = f"{source}, {time.astimezone(timezone.utc):%Y-%m-%d %H:%M:%S} UTC"
+    numbered = next(
+        numbered
+        for number in count(1)
+        if (numbered := name if number == 1 else f"{name} ({number})") not in known
+    )
+    db.add(
+        models.EditVersion(link_id=link_id, name=numbered, edits={"quick_fix": payload})
+    )
     return numbered
-
-
-def _version_name(source: str, time: datetime) -> str:
-    # The same change that is sent twice gets the same name.
-    return f"{source}, {time.astimezone(timezone.utc):%Y-%m-%d %H:%M:%S} UTC"
 
 
 def _flag(state: models.MetadataState) -> schemas.PhotoFlag:
@@ -179,12 +182,8 @@ async def _apply_edits(
     kept = None
     if not _same(base, current):
         if changed_at < known_at:
-            return await _keep_version(
-                db, state.link_id, _version_name(device, changed_at), new
-            )
-        kept = await _keep_version(
-            db, state.link_id, _version_name("Arciva", known_at), current
-        )
+            return await _keep_version(db, state.link_id, device, changed_at, new)
+        kept = await _keep_version(db, state.link_id, "Arciva", known_at, current)
     others = {k: v for k, v in (state.edits or {}).items() if k != "quick_fix"}
     state.edits = {**others, **({"quick_fix": new} if new else {})} or None
     state.edited_at = changed_at

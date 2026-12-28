@@ -11,7 +11,7 @@ import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
 import { DODGE, firstFeatherOf, isTone, tonesOf, type Tones } from '../layers/templates'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
-import type { QuickFixState } from '../quickFixState'
+import { createLayerLook, type QuickFixState } from '../quickFixState'
 import { LineIcon, MASK_PATHS, PATHS } from './maskIcons'
 import { SliderControl, type SliderControlProps, type SliderEvents } from './QuickFixSlider'
 import { t } from '../../../shared/i18n'
@@ -58,10 +58,8 @@ function MaskTools(props: MaskToolsProps) {
         ? local.tool.shape
         : part?.type
   const all = part ? slidersOf(part, layer, local, disabled, sliderEvents, changePart) : []
-  const [size, edge, strength] = all
-  // Light is painted in many weak strokes, so their strength matters more than their edge.
-  const sliders =
-    part?.type !== 'brush' || !isTone(layer) ? all : compact ? [size, edge] : [size, strength, edge]
+  // Light is painted in many weak strokes, so there their strength stands above all others.
+  const sliders = part?.type === 'brush' && isTone(layer) ? all.slice(0, 2) : all
   const color = MASK_COLORS.find(({ value }) => value === local.display.color)!.rgb
 
   function changePart(change: Partial<MaskPart>) {
@@ -78,7 +76,7 @@ function MaskTools(props: MaskToolsProps) {
   const more = (close?: () => void) => <More {...{ layer, local, disabled, at }} onDone={close} />
   return (
     <div className="mask-tools space-y-1.5">
-      {isTone(layer) ? <ToneChoice {...{ layer, local, disabled, compact }} /> : null}
+      {isTone(layer) ? <ToneChoice {...{ layer, local, disabled }} /> : null}
       <div role="group" aria-label={t('Mask tools')} className="flex flex-wrap justify-between">
         {TOOLS.map((type) => (
           <button
@@ -158,7 +156,7 @@ function MaskTools(props: MaskToolsProps) {
           )}
         </div>
       </div>
-      <div className="layer-controls">
+      <div className={`layer-controls ${isTone(layer) ? 'layer-controls--tones' : ''}`}>
         {part?.type === 'image' ? <ObjectReach {...{ local, disabled }} /> : null}
         {sliders.map((slider) => (
           <SliderControl key={slider.label} inline {...slider} />
@@ -210,8 +208,7 @@ function ToneChoice({
   layer,
   local,
   disabled,
-  compact,
-}: Pick<MaskToolsProps, 'layer' | 'local' | 'disabled' | 'compact'>) {
+}: Pick<MaskToolsProps, 'layer' | 'local' | 'disabled'>) {
   const tones = tonesOf(layer.mask)
   return (
     <>
@@ -228,10 +225,8 @@ function ToneChoice({
           }}
         />
       </div>
-      {/* On a phone, the other sliders are below what is seen at first. */}
-      {compact ? (
-        <SliderControl inline {...strengthOf(local, disabled || local.part?.type !== 'brush')} />
-      ) : null}
+      {/* The other sliders are below what a phone shows at first. */}
+      <SliderControl inline {...strengthOf(local, disabled || local.part?.type !== 'brush')} />
       <div className="tone-choice">
         <ViewSegments
           label={t('Tones that change')}
@@ -525,6 +520,12 @@ function NewArea({
   )
 }
 
+/** For the tools as long as the object is searched that the layer will cover. */
+const NO_LAYER: Layer = {
+  ...{ id: '', name: '', enabled: true, opacity: 1, mask: [] },
+  look: createLayerLook(),
+}
+
 /** The tools for the mask of the chosen layer, or for the object that becomes a new one. */
 export function LayerMask({
   state,
@@ -537,6 +538,13 @@ export function LayerMask({
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
 }) {
   const layer = state.layers.find(({ id }) => id === local.layer?.id)
+  // The photo says that it is being found. The tools are there already, so nothing jumps then.
+  if (!layer && local.working && local.tool?.type === 'object')
+    return (
+      <fieldset disabled className="min-w-0">
+        <MaskTools {...rest} {...{ local }} layer={NO_LAYER} disabled onSlide={() => undefined} />
+      </fieldset>
+    )
   if (!layer) return <FindObject local={local} />
   return (
     <MaskTools
@@ -553,23 +561,14 @@ export function LayerMask({
   )
 }
 
-/** In the place of the tools as long as there is no layer to use them on. */
+/** In the place of the tools as long as there is no layer to use them on. The photo says what to do. */
 function FindObject({ local }: { local: LocalEdits }) {
   if (local.tool?.type !== 'object') return null
   return (
     <div className="layer-tools-placeholder">
-      <p className="text-footnote text-text-muted">
-        {local.working
-          ? t('Finding the object…')
-          : local.tool.background
-            ? t('Tap the object. Everything around it gets edited.')
-            : t('Tap the object that you want to edit.')}
-      </p>
-      {local.working ? null : (
-        <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
-          {t('Cancel')}
-        </button>
-      )}
+      <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
+        {t('Cancel')}
+      </button>
     </div>
   )
 }

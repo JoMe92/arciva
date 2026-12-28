@@ -319,7 +319,7 @@ function PickEnds({
       : t('The place you pick becomes neutral.'),
   }
   return (
-    <section className="space-y-2">
+    <section className="@container space-y-2">
       <h4 className={headingClasses}>{t('Black and white of the film')}</h4>
       {/* One below the other where a word would not fit in its line. */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2">
@@ -330,9 +330,10 @@ function PickEnds({
             aria-pressed={picking === end}
             disabled={cropping || local.working}
             onClick={() => local.selectTool(picking === end ? null : { type: 'film', end })}
-            className={`${buttonClasses} px-2 aria-pressed:border-text aria-pressed:bg-surface-muted`}
+            className={`${buttonClasses} px-1 aria-pressed:border-text aria-pressed:bg-surface-muted @min-[10rem]:px-2`}
           >
-            <DropperIcon className="h-4 w-4" />
+            {/* With large text, the words need its room. */}
+            <DropperIcon className="hidden h-4 w-4 @min-[10rem]:block" />
             {pick}
           </button>
         ))}

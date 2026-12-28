@@ -61,8 +61,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = tool?.type === 'mask' ? partOfTool(layer?.mask, tool) : undefined
   const retouching =
-    tool !== null &&
-    !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
+    tool !== null && !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -321,6 +320,7 @@ export function Handle({
   step = 0.01,
   onPress,
   onRemove,
+  untouched = false,
 }: {
   at: Position
   frame: FrameProps
@@ -339,6 +339,8 @@ export function Handle({
   step?: number
   /** With the key Delete. */
   onRemove?: () => void
+  /** The pointer goes through to what is below. The keyboard still reaches it. */
+  untouched?: boolean
   /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
@@ -360,7 +362,15 @@ export function Handle({
       aria-label={label}
       title={label}
       className="absolute grid -translate-x-1/2 -translate-y-1/2 cursor-move touch-none place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-      style={{ left, top, width: size, height: size }}
+      style={{
+        left,
+        top,
+        width: size,
+        height: size,
+        // Above other handles at the same place, if this one was chosen.
+        zIndex: active ? 1 : undefined,
+        pointerEvents: untouched ? 'none' : undefined,
+      }}
       onClick={(event) => {
         event.stopPropagation()
         onPress?.()

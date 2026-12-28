@@ -19,9 +19,17 @@ The application SHALL use the compact layout when the viewport is narrower than 
 ### Requirement: No overlapping or clipped controls
 Interactive controls MUST NOT overlap each other or extend beyond the viewport at any width from 360 px, except inside horizontally scrollable strips.
 
+#### Scenario: Pages of the library
+- **WHEN** the pages of the library do not fit beside each other
+- **THEN** their row fades out at the side where it goes on, and shows the page that is open
+
 #### Scenario: Workspace header
 - **WHEN** the workspace is opened at 360, 820, 1024, 1280 or 1440 px width
 - **THEN** every header control is fully visible and can be clicked
+
+#### Scenario: Large letters on a phone
+- **WHEN** a user has set the letters of the browser to 200 % and opens the page of projects at 360 px
+- **THEN** the search has a row of its own above the filters, the projects stand in one column with their names, the words of the navigation are larger as well, and the buttons of a dialog stay inside of the screen
 
 ### Requirement: Words on buttons
 On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip. On a phone, the actions of an open photo in the library and the trash SHALL be at the bottom, each with a word, and moving it to the trash or deleting it SHALL be last and set apart.
@@ -130,6 +138,10 @@ On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on
 #### Scenario: Check the sharpness
 - **WHEN** a user clicks an eye in the photo twice
 - **THEN** the photo is shown at 100 % with the eye at the mouse, and another double click shows all of it
+
+#### Scenario: Every pixel at 100 %
+- **WHEN** a photo is shown at 100 %, on a screen with 1, 1.5 or 2 pixels per point
+- **THEN** each pixel of the photo is exactly one pixel of the screen, as in an export in full size, and none is mixed with the one beside it
 
 #### Scenario: Zoom in
 - **WHEN** a user zooms into a photo with the controls

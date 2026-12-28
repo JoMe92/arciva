@@ -102,6 +102,15 @@ describe('ProjectIndex', () => {
     })
   })
 
+  it('has room for the search and the names with large letters on a phone', async () => {
+    server = [project('1', 'Norway')]
+    renderPage()
+    const tile = (await screen.findByTestId('project-card-open-1')).closest('article')!
+    expect(tile.parentElement).toHaveClass('large-letters:grid-cols-1')
+    expect(screen.getByRole('search')).toHaveClass('large-letters:flex-wrap')
+    expect(screen.getByRole('searchbox')).toHaveClass('large-letters:basis-full')
+  })
+
   it('opens the first match with Enter in the search', async () => {
     renderPage()
     const search = screen.getByPlaceholderText('Search projects…')
@@ -246,6 +255,17 @@ describe('ProjectIndex', () => {
     renderPage(true)
     expect(await screen.findByText('Baltic')).toBeInTheDocument()
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
+  })
+
+  it('does not say "0 projects" before it asks a new account', async () => {
+    let answer!: (page: Awaited<ReturnType<typeof fetchImageHubAssets>>) => void
+    vi.mocked(fetchImageHubAssets).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    server = []
+    renderPage()
+    await waitFor(() => expect(fetchImageHubAssets).toHaveBeenCalled())
+    expect(screen.queryByText('0 projects')).toBeNull()
+    answer({ assets: [], total: 0 })
+    expect(await screen.findByText(/^Switch/)).toBeInTheDocument()
   })
 
   it('asks a new account once which app it comes from', async () => {

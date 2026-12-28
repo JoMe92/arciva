@@ -17,7 +17,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Reset everything:** **Reset all** above the tools, on a phone at the end, removes all edits of the photo with its crop. The development of a scan stays. A message offers **Undo**.
-- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
+- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. If you copied nothing but a crop or a geometry, **Paste edits** asks this too. All other edits of the photos stay as they are.
 
@@ -62,7 +62,7 @@ The tools are in seven parts, in the order in which most photos are edited:
 | **Detail** | Detail & Denoise, Grain, Vignette |
 | **Retouch**, on a phone **Layers** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
-Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
+The first time, a RAW photo or a scan with film data or a film development opens at **Develop**, any other photo at **Light**. After that, Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
 
 A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure**, **Color** and **Crop & Align** also have **Auto**, see [Automatic corrections](#automatic-corrections).
 
@@ -82,7 +82,7 @@ If you photograph a house from below, its walls lean towards each other. **Geome
 
 1. Choose **Vertical** for walls, **Horizontal** for edges that should be level, or **Both**.
 2. Draw a line on the photo along an edge, and a second one along another edge. From two lines on, the photo follows. You can use up to four.
-3. Drag the ends of a line to place it more exactly. A magnifier shows the place under your finger. The × in the middle of a line removes it.
+3. To place a line more exactly, tap it and drag its ends. With four lines, you can drag every end at once. A magnifier shows the place under your finger. The × in the middle of a line removes it.
 4. Press **Done** below the tools. **Change lines** brings them back at any time.
 
 - **Find lines** looks for clear edges by itself. If it finds none, it says so.
@@ -96,7 +96,7 @@ With the keyboard: **+ Upright line** and **+ Level line** add a line, `Tab` goe
 
 ## Color grading
 
-**Color Grading** shows four colour wheels at once: **Dark**, **Midtones**, **Bright** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
+**Color Grading** shows four colour wheels at once: **Shadows**, **Midtones**, **Highlights** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
 
 - **For fine colours:** press the name of a wheel to make it large. There you can type hue and saturation as numbers. **All wheels** leads back.
 - **Blending** says how much the tones overlap, and **Balance** whether more of them count as dark or as bright.
@@ -122,7 +122,7 @@ A layer has the same choice, for example to leave only one thing in colour.
 
 **Detail → Grain** gives a photo the grain of a film. Choose a kind of film first: **Black & White**, **Color negative**, **Slide** or **Cinema**. Each film is shown on a small part of your own photo at 100 %, in the way it looks after a tap. **None** takes the grain away. If you choose the same film again, it comes back with your settings, as long as Arciva stays open.
 
-The films under **Black & White** also suit a color photo: only their grain is used, and the colors stay. In a black and white photo, the grain of every film is gray.
+The films under **Black & White** also suit a color photo: only their grain is used, and the colors stay. A black and white photo without grain opens with them, any other photo with the kind of film you used last. In a black and white photo, the grain of every film is gray.
 
 | Setting | What it does |
 | --- | --- |
@@ -153,7 +153,7 @@ The names say what kind of film is meant. They follow no product, because none w
 
 A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
-On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**: it shows either the list, or the tools of the layer that you chose. The arrow with the name of the layer leads back to the list.
+On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the part **Layers** beside **Light** and **Color**.
 
 1. Press **New layer**, and choose what you want to edit:
 
@@ -169,7 +169,7 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 | **Whole photo** | Everything. |
 
 2. Do what the sentence on the photo says: tap, paint, or drag the points.
-3. Use the other tools as usual. They change only the chosen layer. On a computer, **Mask**, **Light**, **Color** and **Detail** below the list change between the mask and the sliders of the layer. The brush stays ready meanwhile. Tools with a coloured edge work on the layer, and the gray ones are only for the whole photo. Crop, looks and repairs are back as soon as you choose **Photo**.
+3. Use the other tools as usual. They change only the chosen layer. **Mask**, **Light**, **Color** and **Detail** change between the mask and the sliders of the layer. The brush stays ready meanwhile. Tools with a coloured edge work on the layer, and the gray ones are only for the whole photo. Crop, looks and repairs are back as soon as you choose **Photo**.
 
 **Photo**, below all layers, is your photo itself, with how it was developed and how many tools have changed it. It cannot be moved or hidden. A tap on it leads back to the edits of the whole photo, on a phone also **Whole photo** above the tools.
 
@@ -195,7 +195,7 @@ They are layers like all others, so you can change everything about them. Their 
 
 ### Change the mask
 
-The mask is where a layer applies. Choose the layer, on a computer also **Mask** below the list, and then a tool:
+The mask is where a layer applies. Choose the layer, then the part **Mask**, and then a tool:
 
 - **Add** and **Remove** say what the tools do. With **Remove** and **Brush**, you erase. You can change between both as often as you like.
 - **Object:** each tap decides by itself. Tap something that the layer does not cover yet to add it, and something that it covers to take it away, for example a tree in a gradient for the sky. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.

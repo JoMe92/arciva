@@ -305,6 +305,7 @@ describe('TopBar layout', () => {
   })
 
   it('keeps "Auto" and "Compare" in their place while somebody crops', () => {
+    vi.stubGlobal('innerWidth', 1440)
     const bar = (waiting: boolean) => (
       <ThemeProvider>
         <TopBar
@@ -325,6 +326,7 @@ describe('TopBar layout', () => {
     expect(names()).toEqual(before)
     expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeDisabled()
     expect(screen.getByRole('button', { name: /^Compare/ })).toBeDisabled()
+    vi.unstubAllGlobals()
   })
 
   it('offers undo in the mobile menu once there is something to undo', () => {

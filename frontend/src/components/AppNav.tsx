@@ -179,7 +179,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
           <StoneTrailLogo className="shrink-0" showLabel={!compact && !narrow} />
         )}
         {compact ? (
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
+          <h1 className="phone-title min-w-0 flex-1">{title}</h1>
         ) : (
           <nav aria-label={t('Main')} className="flex flex-1 gap-1">
             {pages.map(({ to, label, active, current }) => (

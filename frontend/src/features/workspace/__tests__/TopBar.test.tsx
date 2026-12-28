@@ -226,6 +226,17 @@ describe('TopBar layout', () => {
     expect(names(2)).toEqual(names(1))
   })
 
+  it('keeps the name of the project readable with large letters on a phone', () => {
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} layout="mobile" />
+      </ThemeProvider>
+    )
+    const name = screen.getByRole('button', { name: baseProps.projectName })
+    expect(name).toHaveClass('phone-title')
+    expect(name.closest('.phone-bar')).not.toBeNull()
+  })
+
   it('says how many photos it takes, also while only one of them is selected', () => {
     const props = { onSlideshow: vi.fn(), onPrint: vi.fn(), onShareGallery: vi.fn() }
     render(

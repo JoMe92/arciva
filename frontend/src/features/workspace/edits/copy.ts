@@ -116,6 +116,24 @@ export function changedTool(before: QuickFixState, after: QuickFixState): string
   return COPIED_GROUPS.find(({ group }) => group === changed[0])?.title ?? null
 }
 
+/**
+ * Whether two states differ only in what is judged by the finest detail of the photo: grain,
+ * sharpness, structure, clarity and noise, also of a layer.
+ */
+export function differsInFineDetail(before: QuickFixState, after: QuickFixState): boolean {
+  const { detail } = DEFAULT_STATE
+  const without = <T extends { detail: QuickFixState['detail'] }>(edits: T): T => {
+    const { dehaze, defringePurple, defringeGreen } = edits.detail
+    return { ...edits, detail: { ...detail, dehaze, defringePurple, defringeGreen } }
+  }
+  const rest = (state: QuickFixState) => ({
+    ...without(state),
+    grain: null,
+    layers: state.layers.map((layer) => ({ ...layer, look: without(layer.look) })),
+  })
+  return !deepEqual(before, after) && deepEqual(rest(before), rest(after))
+}
+
 /** Those that were changed in a photo. Repairs only fit the photo they were made for. */
 export function groupsToCopy(state: QuickFixState | null | undefined) {
   if (!state) return []

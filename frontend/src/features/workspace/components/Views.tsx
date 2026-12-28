@@ -572,6 +572,7 @@ export function DetailView({
   photoRatio,
   quickFixState,
   adjusting = false,
+  judgesDetail = false,
   editing = false,
   compact = false,
   photoOnly = false,
@@ -606,6 +607,8 @@ export function DetailView({
   quickFixState?: QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
+  /** The slider changes what only all pixels of the photo show, such as its grain. */
+  judgesDetail?: boolean
   /** The sliders are on the screen. */
   editing?: boolean
   compact?: boolean
@@ -1204,6 +1207,8 @@ export function DetailView({
     held: adjusting,
     enabled:
       !cropModeActive &&
+      // Each picture costs the server up to seconds, so others wait for the release.
+      (!adjusting || judgesDetail) &&
       !cur?.onPhone &&
       !holdsBack &&
       zoomValue > 1 &&

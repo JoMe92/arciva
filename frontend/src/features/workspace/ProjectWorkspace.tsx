@@ -90,6 +90,7 @@ import {
   areQuickFixStatesEqual,
   copyChangedGroups,
   changedTool,
+  differsInFineDetail,
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
@@ -2122,6 +2123,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
   }, [currentPhoto?.id])
 
+  const judgesDetail = useMemo(() => {
+    const saved = currentAssetId ? quickFixStateByPhoto[currentAssetId] : undefined
+    if (!saved || !liveQuickFix || liveQuickFix.assetId !== currentAssetId) return false
+    return differsInFineDetail(saved, liveQuickFix.state)
+  }, [currentAssetId, liveQuickFix, quickFixStateByPhoto])
+
   const lastOpenRef = useRef(currentAssetId)
   useEffect(() => {
     const before = lastOpenRef.current
@@ -3782,6 +3789,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             : effectiveQuickFixState
         }
         adjusting={liveQuickFix?.assetId === currentAssetId}
+        judgesDetail={judgesDetail}
         editing={editorShown}
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}

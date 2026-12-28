@@ -282,8 +282,13 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 - **THEN** the photo follows in steps of 5 %, which need no new pattern each time, and has the exact value once the slider rests or is released
 
 #### Scenario: Judge a value while its slider is held
-- **WHEN** a user holds a slider still while the photo is zoomed in
+- **WHEN** a user holds the slider for grain, sharpness, structure, clarity or noise still while the photo is zoomed in
 - **THEN** the visible part becomes as sharp as after the release, and stays so when the slider is released without another movement
+- **AND** with any other slider, it becomes sharp after the release
+
+#### Scenario: Another value before the sharp part is there
+- **WHEN** a sharp part is asked for while the server has not yet begun with the one for an older value
+- **THEN** the older request is cancelled, and the server does not render the photo for it unless somebody else waits for the same
 
 #### Scenario: Each photo has its own pattern
 - **WHEN** the grain of a photo is copied to three others

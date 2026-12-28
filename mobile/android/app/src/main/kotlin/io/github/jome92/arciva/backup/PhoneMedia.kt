@@ -84,6 +84,11 @@ class PhoneMedia(context: Context) {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
+    /** From Android 14 on, the user can allow single photos. Then Android shows only these. */
+    fun isPartlyPermitted() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !isPermitted() &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) ==
+        PackageManager.PERMISSION_GRANTED
+
     /** The newest first. Without files that other apps are still writing. */
     fun photos(): List<PhonePhoto> = photosIfKnown().orEmpty()
 

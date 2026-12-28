@@ -2,6 +2,27 @@ import type { Texts } from '../../shared/i18n'
 
 /** Photos that only the phone has, and what waits on it. */
 const texts: Texts = {
+  // pages/Share.tsx
+  'The photos are saved in the gallery of this phone, in the album “Shared”. Those that are there already are not saved again.':
+    'Die Fotos werden in der Galerie dieses Handys gespeichert, im Album „Shared“. Was dort schon ist, wird nicht noch einmal gespeichert.',
+  // features/phone/PhoneAccess.tsx
+  'Arciva shows only the photos that you have selected. New ones do not come by themselves.':
+    'Arciva zeigt nur die Fotos, die du ausgewählt hast. Neue kommen nicht von selbst dazu.',
+  'Arciva may not see the photos of this phone yet.':
+    'Arciva darf die Fotos dieses Handys noch nicht sehen.',
+  'Select more or allow all…': 'Mehr auswählen oder alle erlauben…',
+  'Allow photos…': 'Fotos erlauben…',
+  // features/phone/PhoneAlbums.tsx
+  'Change {name}': '{name} ändern',
+  'Remove {name}': '{name} entfernen',
+  'Add albums': 'Alben hinzufügen',
+  'New photos of these albums come by themselves. Photos that are here already stay.':
+    'Neue Fotos dieser Alben kommen von selbst dazu. Fotos, die schon hier sind, bleiben.',
+  // features/phone/RuleDialog.tsx
+  'No project of their own': 'Kein eigenes Projekt',
+  'The photos go to the project that Arciva has made for them.':
+    'Die Fotos kommen in das Projekt, das Arciva für sie angelegt hat.',
+
   // features/hub/ImageHubBrowser.tsx
   'Photos that only this phone has are not in this list. Only your server can find them like this.':
     'Fotos, die nur dieses Handy hat, fehlen in dieser Liste. So kann nur dein Server suchen.',

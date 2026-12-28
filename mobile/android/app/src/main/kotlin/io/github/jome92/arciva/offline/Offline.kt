@@ -6,6 +6,7 @@ import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.share.SharedFolder
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
 
@@ -84,7 +85,8 @@ object Offline {
     fun account(context: Context): String? = settings(context).getString(ACCOUNT, null)
 
     /** Who is known here, as a name for files. Another server has other accounts. */
-    fun known(context: Context): String? = keyOf(Server.saved(context), settings(context).getString(ACCOUNT, null))
+    fun known(context: Context): String? =
+        if (Server.isAlone(context)) SharedFolder.PHONE else keyOf(Server.saved(context), settings(context).getString(ACCOUNT, null))
 
     private fun keyOf(origin: String?, account: String?) =
         if (origin == null || account == null) null else hash("$origin $account")
@@ -98,7 +100,9 @@ object Offline {
     private fun putAway(context: Context, origin: String?): List<File> {
         val settings = settings(context)
         val kept = listOf(ACCOUNT, ENDED).mapNotNullTo(HashSet()) { keyOf(origin, settings.getString(it, null)) }
-        return SharedPhotos.folder(context).start(known(context), kept) +
+        // The phone alone gets nothing that waits for the next login, or that an earlier version kept.
+        val account = if (origin == null) null else known(context)
+        return SharedPhotos.folder(context).start(account, kept + SharedFolder.PHONE) +
             folder(context).putAway { it.name in kept } + context.filesDir.putAway { true }
     }
 
@@ -172,7 +176,7 @@ object Offline {
             origin = null
             settings(context).edit(commit = true) { clear() }
         }
-        SharedPhotos.folder(context).start(null, emptySet()).forEach { it.deleteRecursively() }
+        SharedPhotos.folder(context).start(null, setOf(SharedFolder.PHONE)).forEach { it.deleteRecursively() }
         folder(context).vanish()
     }
 

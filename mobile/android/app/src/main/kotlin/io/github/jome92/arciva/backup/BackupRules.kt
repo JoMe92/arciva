@@ -26,6 +26,8 @@ object BackupRules {
     /** The rule that was made from the settings of older versions. */
     const val FIRST = "first"
 
+    val CAMERA = Rule(FIRST, null, null, null, mobileData = false, from = null)
+
     private const val COPIES = "copies/"
 
     /** Without a server, copies of a card stay in the library of the phone, and in the project of their import. */

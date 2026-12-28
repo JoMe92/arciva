@@ -151,6 +151,11 @@ class LibraryStore(private val database: LibraryDatabase) {
         scope, photo, make = ::placeOf,
     )
 
+    fun photoAt(scope: String, spot: Spot): String? = first(
+        "SELECT p.id FROM places l JOIN photos p ON p.id = l.photo WHERE p.scope = ? AND l.volume = ? AND l.mediaId = ? AND p.state = 'here'",
+        scope, spot.volume, "${spot.mediaId}",
+    ) { it.getString(0) }
+
     fun otherIds(scope: String): Set<String> =
         all("SELECT id FROM photos WHERE scope <> ?", scope) { it.getString(0) }.toHashSet()
 

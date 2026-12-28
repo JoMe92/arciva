@@ -2,7 +2,7 @@ import { t } from '../i18n'
 import type { BackupRule, BackupStatus } from '../backup'
 import { newId } from '../newId'
 import type { Library } from './library'
-import { NEW_ID, type Step } from './rows'
+import { NEW_ID, parts, type Step } from './rows'
 
 /**
  * Stars and edits belong to a photo in a project. With a server, the user chooses one for a rule or
@@ -50,6 +50,41 @@ export const keepCopies = (copies: Copies, now = Date.now()): Step[] =>
       },
     ])
 
+const idOf = async (lib: Library) =>
+  (await lib.one<{ value: string | null }>(`SELECT ${ITS_ID} AS value`))?.value
+
+async function choose(lib: Library): Promise<string> {
+  await lib.write([
+    {
+      sql: `INSERT OR IGNORE INTO facts (scope, name, value) VALUES ('', '${PHONE_PROJECT}', ?)`,
+      values: [newId()],
+    },
+  ])
+  return (await idOf(lib))!
+}
+
+/** For photos without any project that no rule leads there, such as one of an album that is not chosen. */
+export async function putIntoPhoneProject(lib: Library, ids: readonly string[]): Promise<void> {
+  if (!lib.alone) return
+  const project = (await idOf(lib)) ?? (await choose(lib))
+  const now = Date.now()
+  await lib.write([
+    {
+      sql: `INSERT OR IGNORE INTO projects (id, scope, title, createdAt, updatedAt, confirmed, gone)
+            VALUES (?, '', ?, ?, ?, 0, 0)`,
+      values: [project, t('Phone photos'), now, now],
+    },
+    ...parts(ids).map((part) => ({
+      sql: `INSERT OR IGNORE INTO inProjects (project, photo, addedAt, updatedAt)
+            SELECT ?, id, ?, ? FROM photos WHERE scope = '' AND id IN (${part.map(() => '?')})
+            AND id NOT IN (SELECT photo FROM inProjects)`,
+      values: [project, now, now, ...part],
+    })),
+  ])
+  lib.held.clear()
+  lib.note(ids)
+}
+
 /** The rules of a phone alone. Those without a project lead to the one of the app. */
 export async function withPhoneProject(
   lib: Library,
@@ -60,8 +95,7 @@ export async function withPhoneProject(
   const all = [...(rules.length ? rules : [{ id: FIRST } as BackupRule]), ...copied]
   const open = all.filter(({ project }) => !project).map(({ id }) => id)
   if (!open.length) return all
-  const fact = await lib.one<{ value: string }>(`SELECT ${ITS_ID} AS value`)
-  let project = fact?.value
+  let project = await idOf(lib)
   if (!project) {
     const photo = await lib.one(
       `SELECT 1 FROM photos WHERE scope = '' AND state = 'here' AND rule IN (${open.map(() => '?')})
@@ -70,13 +104,7 @@ export async function withPhoneProject(
     )
     // Nothing would be in it, such as before the app may see the photos.
     if (!photo) return [...rules, ...copied]
-    project = newId()
-    await lib.write([
-      {
-        sql: `INSERT OR IGNORE INTO facts (scope, name, value) VALUES ('', '${PHONE_PROJECT}', ?)`,
-        values: [project],
-      },
-    ])
+    project = await choose(lib)
   }
   const title = t('Phone photos')
   return all.map((rule) => (rule.project ? rule : { ...rule, project, title }))

@@ -2,6 +2,7 @@ package io.github.jome92.arciva
 
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -41,6 +42,7 @@ import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
 import io.github.jome92.arciva.share.SharedPhotos
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.CookieHandler
@@ -56,6 +58,7 @@ import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.Signature
 import java.util.Base64
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -775,6 +778,61 @@ class AppTest {
         assertEquals("ok:2.jpg", sharedNow())
         use("me")
         assertEquals("ok:", sharedNow())
+    }
+
+    /** Without a server, the gallery keeps them, and no login that follows gets any. */
+    @Test
+    fun sharedPhotosStayOnAPhoneWithoutAServer() {
+        for (permission in PhoneMedia.permissions()) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        Server.startAlone(context)
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        val bytes = ByteArrayOutputStream().also {
+            val colors = IntArray(300 * 200) { (Math.random() * 0xffffff).toInt() or (0xff shl 24) }
+            Bitmap.createBitmap(colors, 300, 200, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }.toByteArray()
+        fun share(number: Int) {
+            val key = "1766600000000-%04d.image.jpeg".format(number)
+            val folder = SharedPhotos.folder(context)
+            folder.begin(key).apply { mkdirs() }.resolve("shared-$number.jpg").writeBytes(bytes)
+            folder.keep(key, Offline.known(context)) { null }
+        }
+        fun save(number: Int) = await(
+            "Capacitor.nativePromise('ArcivaShare', 'save', {key: '1766600000000-%04d.image.jpeg'})".format(number) +
+                ".then(f => Capacitor.nativePromise('ArcivaShare', 'add', {files: [f]}).then(r => f.volume + ' ' + f.id + ' ' + r.photos[0]))",
+        )
+        share(1)
+        share(2)
+        assertEquals("ok:shared-1.jpg,shared-2.jpg", sharedNow())
+        val first = save(1)
+        val (volume, id, photo) = first.removePrefix("ok:").split(' ').also { assertEquals(first, 3, it.size) }
+        val file = ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(volume), id.toLong())
+        try {
+            assertTrue(photo, UUID.fromString(photo).toString() == photo)
+            val saved = context.contentResolver.openInputStream(MediaStore.setRequireOriginal(file))!!.use { it.readBytes() }
+            assertTrue("The bytes are the same", bytes.contentEquals(saved))
+            // The gallery has it already.
+            assertEquals(first, save(2))
+
+            // Somebody logs in, and gets nothing of it.
+            signedIn = true
+            Server.save(context, origin, alone = true)
+            open()
+            waitFor("page of the server", "location.origin === '$origin' && document.readyState === 'complete'")
+            use("me")
+            assertEquals("ok:", sharedNow())
+            assertTrue(await("fetch('/_phone/shared/1766600000000-0001.image.jpeg').then(r => r.status)") == "ok:404")
+
+            // Without the server, they wait as before.
+            run("Capacitor.nativePromise('ArcivaServer', 'disconnect', {settings: {}, alone: true}); 1")
+            waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+            assertEquals("ok:shared-1.jpg,shared-2.jpg", sharedNow())
+            await("Capacitor.nativePromise('ArcivaShare', 'forget', {})")
+        } finally {
+            context.contentResolver.delete(file, null, null)
+        }
     }
 
     @Test

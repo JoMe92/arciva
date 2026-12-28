@@ -77,7 +77,9 @@ An unknown value of `waitsFor` is shown as "Waits".
 | `change({enabled, mobileData, albums})` | As today, for the first rule. `enabled: true` without rules makes one for the camera |
 | `pick({project, title, mobileData})` | The picker of Android. The files wait in the queue of the backup, without `source`. Answer: `{files: 12}`, or `0` if the user went back |
 
-Without a server, the status also has `copies: [{id, project, title}]`, the folders with copies of memory cards. Photos in them have this `id` as their rule in the library.
+Without a server, `ArcivaShare` has two more calls: `save({key})` puts a shared photo into the gallery and answers with its file `{volume, id}`, and `add({files})` brings such files into the library and answers with `{photos}`, their IDs in the same order, or null.
+
+Without a server, the status also has `copies: [{id, project, title}]`, the folders with copies of memory cards. Photos in them have this `id` as their rule in the library. `selected` says that Android shows only photos that the user has selected. `rules` is never empty: it begins with the camera.
 
 The others answer with the new status, except `pick`. `ArcivaPhone.photos` gives each photo two more optional fields: `rule` and `waitsFor`.
 

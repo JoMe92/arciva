@@ -8,6 +8,7 @@ import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
 import MobileDataCard from '../features/phone/MobileDataCard'
 import OtherLogin from '../features/phone/OtherLogin'
+import PhoneAlbums from '../features/phone/PhoneAlbums'
 import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import StateSign from '../components/StateSign'
 import SwitchRow from '../components/SwitchRow'
@@ -184,6 +185,7 @@ function OnlyHere() {
           'You use Arciva without a server. Nothing leaves this phone, and there is no backup: your ratings, projects and edits are only here.'
         )}
       </EmptyState>
+      <PhoneAlbums />
       <PhoneLeftovers />
     </>
   )

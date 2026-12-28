@@ -101,9 +101,16 @@ const nothingAsked = () => {
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 }
 
-const HERE = ['/', '/archive', `/projects/${PROJECT}`, '/library', '/this-phone', '/nothing-here']
-const WITH_SERVER = [
+const HERE = [
+  '/',
   '/share',
+  '/archive',
+  `/projects/${PROJECT}`,
+  '/library',
+  '/this-phone',
+  '/nothing-here',
+]
+const WITH_SERVER = [
   '/trash',
   '/similar',
   '/sort-out',
@@ -135,6 +142,32 @@ it.each(HERE)('asks nobody for anything on %s', async (path) => {
   await open(path)
   expect(screen.queryByText('This page needs a server')).toBeNull()
   nothingAsked()
+})
+
+it('shows the albums, and which photos Android allows', async () => {
+  phone.access = 'none'
+  phone.allows = 'selected'
+  phone.rules = [{ id: 'first', albums: ['cam'], project: null, title: null }]
+  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true }]
+  await open('/this-phone')
+  expect(screen.queryByText('Camera')).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow photos…' }))
+  expect(await screen.findByText(/only the photos that you have selected/)).toBeInTheDocument()
+  phone.allows = 'all'
+  fireEvent.click(screen.getByRole('button', { name: 'Select more or allow all…' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Change Camera' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Photos of this phone' })
+  // Nothing about a backup, which there is not.
+  expect(dialog).not.toHaveTextContent(/back|mobile data/i)
+  expect(screen.queryByRole('button', { name: 'Remove Camera' })).toBeNull()
+  nothingAsked()
+})
+
+it('says what to do if Android does not ask any more', async () => {
+  phone.access = phone.allows = 'none'
+  await open('/this-phone')
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow photos…' }))
+  expect(await screen.findByText(/Allow it in the settings of Android/)).toBeInTheDocument()
 })
 
 it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', async (path) => {
@@ -182,6 +215,52 @@ it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', as
     ])
   )
   nothingAsked()
+})
+
+it.each([
+  ['a project', 'Trip'],
+  ['none', 'No project of their own'],
+])('keeps a shared photo on the phone, with %s', async (_, choice) => {
+  const [saved, broken] = [idOf('cccc'), '2']
+  let waiting = [
+    { key: '1', name: 'a.jpg', type: 'image/jpeg' },
+    { key: broken, name: 'b.xyz', type: 'image/xyz' },
+  ]
+  const kept: unknown[] = []
+  phone.withShared((method, options) => {
+    if (method === 'save') {
+      if (options.key === broken) throw new Error('This phone does not accept this kind of file.')
+      return { volume: 'v', id: 7 }
+    }
+    if (method === 'add') {
+      kept.push(options.files)
+      phone.photo({ id: saved, rule: null })
+      return { photos: [saved] }
+    }
+    if (method === 'forget')
+      waiting = waiting.filter(({ key }) => !(options.keys as string[]).includes(key))
+    return { photos: waiting, failed: 0, hasNew: false }
+  })
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:', revokeObjectURL() {} }))
+  const nowhere = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    String(url).includes('/_phone/shared/') ? new Response('photo') : nowhere(url, init)
+  )
+  await open('/share')
+  // Nothing happens before the user says where they go.
+  expect(kept).toEqual([])
+  fireEvent.click(await screen.findByRole('button', { name: choice }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/does not accept this kind of file/)
+  expect(kept).toEqual([[{ volume: 'v', id: 7 }]])
+  // What did not work stays, and only that.
+  expect(waiting.map(({ key }) => key)).toEqual([broken])
+  expect(
+    phone.rows(
+      'SELECT p.title FROM inProjects i JOIN projects p ON p.id = i.project WHERE photo = ?',
+      saved
+    )
+  ).toEqual([{ title: choice === 'Trip' ? 'Trip' : 'Phone photos' }])
+  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 })
 
 it('begins on the start page, and not with the welcome of a new account', async () => {

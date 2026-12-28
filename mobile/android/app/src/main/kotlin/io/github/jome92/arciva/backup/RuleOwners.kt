@@ -50,8 +50,7 @@ data class RuleOwners(
      * the phone has begun with the camera. The phone keeps the albums only. Called again, it changes nothing.
      */
     fun takePhoneRules(account: String, projects: Map<String, String>, own: Pair<String, String?>? = null): RuleOwners {
-        val first = Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)
-        val phone = others[PHONE]?.takeIf { it.isNotEmpty() } ?: if (own == null) return this else listOf(first)
+        val phone = others[PHONE]?.takeIf { it.isNotEmpty() } ?: if (own == null) return this else listOf(BackupRules.CAMERA)
         val left = copy(others = others + (PHONE to phone.map { it.copy(project = null, title = null) }))
         if (of(account) != null || (own == null && phone.all { it.project == null })) return left
         return left.with(

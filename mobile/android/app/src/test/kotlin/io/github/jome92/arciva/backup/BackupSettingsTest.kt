@@ -65,6 +65,18 @@ class BackupSettingsTest {
     }
 
     @Test
+    fun `a phone alone begins with the camera, and an account does not`() {
+        val new = BackupSettings(Preferences()) { null }
+        assertEquals(listOf(BackupRules.CAMERA), new.rulesFor(RuleOwners.PHONE))
+        assertEquals(listOf(BackupRules.CAMERA), new.seenBy(RuleOwners.PHONE).rules)
+        assertFalse(new.seenBy(RuleOwners.PHONE).enabled)
+        assertEquals(emptyList<Rule>(), new.rulesFor("me"))
+        // Another album does not take the place of the camera.
+        new.save(RuleOwners.PHONE, BackupRules.save(new.rulesFor(RuleOwners.PHONE), alps, emptySet()))
+        assertEquals(listOf(BackupRules.CAMERA, alps), new.rulesFor(RuleOwners.PHONE))
+    }
+
+    @Test
     fun `turning the backup on takes no project over, and the first one waits with its rules`() {
         settings.connect("you")
         assertEquals("you", open().account)

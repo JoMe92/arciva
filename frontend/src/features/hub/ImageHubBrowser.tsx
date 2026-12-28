@@ -99,6 +99,8 @@ import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
 import PhonePhotoDialog from './components/PhonePhotoDialog'
+import { needsServer } from '../../shared/native'
+import PhoneAccess from '../phone/PhoneAccess'
 import SavingRow from '../phone/SavingRow'
 import { usePhotosHere } from '../phone/usePhotosHere'
 import { useHoldsBack } from '../../shared/mobileData'
@@ -2208,7 +2210,7 @@ export default function ImageHubBrowser({
                     icon={<LibraryIcon />}
                     title={t('No photos yet')}
                     action={onImport && { label: t('Import photos'), onSelect: onImport }}
-                    extra={onImport && <SwitchHint />}
+                    extra={needsServer() ? <PhoneAccess /> : onImport && <SwitchHint />}
                   >
                     {t('All your photos will be here, whether or not they belong to a project.')}
                   </EmptyState>

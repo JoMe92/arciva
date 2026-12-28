@@ -50,10 +50,16 @@ export type PhotoSeed = {
 export class FakePhone {
   readonly db = new DatabaseSync(':memory:')
   rules: Partial<BackupRule>[] = []
+  /** What the user allows. The app asks for it with `allow`, and then has `allows`. */
+  access: 'all' | 'selected' | 'none' = 'all'
+  allows: 'all' | 'selected' | 'none' = 'all'
+  albums: { id: string; name: string; photos: number; chosen: boolean }[] = []
   /** Folders with copies of cards, without a server. */
   copies: Pick<BackupRule, 'id' | 'project' | 'title'>[] = []
   /** What the plugin for memory cards answers. Without it, the app has none. */
   card: ((method: string, options: Record<string, unknown>) => object) | null = null
+  /** The same for photos that other apps share. */
+  share: ((method: string, options: Record<string, unknown>) => object) | null = null
   /** Whose rules they are. Undefined for the account of the library. */
   rulesOf: string | null | undefined
   /** Whether the user has chosen to work without a server. Undefined in an app that is older. */
@@ -87,6 +93,12 @@ export class FakePhone {
     this.card = card
     const app = (window as unknown as { Capacitor: { plugins: string[] } }).Capacitor
     app.plugins.push('ArcivaCard')
+  }
+
+  withShared(share: NonNullable<FakePhone['share']>) {
+    this.share = share
+    const app = (window as unknown as { Capacitor: { plugins: string[] } }).Capacitor
+    app.plugins.push('ArcivaShare')
   }
 
   /** As after a new start of the app: the page is gone, the file stays. */
@@ -156,6 +168,7 @@ export class FakePhone {
     }
   ) {
     if (plugin === 'ArcivaCard') return this.card?.(method, options as never) ?? {}
+    if (plugin === 'ArcivaShare') return this.share?.(method, options as never) ?? {}
     if (plugin === 'ArcivaServer') {
       this.askedAlone++
       if (this.alone === undefined) throw new Error('not implemented')
@@ -171,7 +184,15 @@ export class FakePhone {
     if (plugin === 'ArcivaBackup' && method === 'partRules') return
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
-      return { rules: this.rules, copies: this.copies, account: account || null }
+      if (method === 'allow') this.access = this.allows
+      return {
+        rules: this.rules,
+        copies: this.copies,
+        account: account || null,
+        permitted: this.access === 'all',
+        selected: this.access === 'selected',
+        albums: this.albums,
+      }
     }
     if (method === 'run') return { results: this.run(options.steps) }
     if (method === 'loginMark') return { mark: `mark of ${options.email.trim().toLowerCase()}` }

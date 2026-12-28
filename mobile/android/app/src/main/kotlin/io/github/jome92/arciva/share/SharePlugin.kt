@@ -7,8 +7,13 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.Server
+import io.github.jome92.arciva.backup.RuleOwners
+import io.github.jome92.arciva.library.Library
+import io.github.jome92.arciva.library.Spot
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.pageThread
+import org.json.JSONObject
 
 /** Brings photos from the gallery and from other apps to the page that imports them. */
 @CapacitorPlugin(name = "ArcivaShare")
@@ -55,6 +60,35 @@ class SharePlugin : Plugin() {
         call.resolve(JSObject().put("photos", JSArray(waiting)).put("failed", failed))
         // Said once is enough.
         failed = 0
+    }
+
+    /** Without a server: puts one into the gallery, and says which file it is there. */
+    @PluginMethod
+    fun save(call: PluginCall) = copies.execute {
+        try {
+            val file = photos.save(call.getString("key").orEmpty())
+            call.resolve(JSObject().put("volume", file.volume).put("id", file.mediaId))
+        } catch (error: SharedPhotos.NotSaved) {
+            call.reject(error.message)
+        } catch (error: RuntimeException) {
+            // Android refuses in many ways, and the copy is still there.
+            call.reject("The photo could not be saved.", error)
+        }
+    }
+
+    /** Brings these files into the library, also if no rule has their album. Answers with their photos. */
+    @PluginMethod
+    fun add(call: PluginCall) = copies.execute {
+        if (Server.saved(context) != null) return@execute call.reject("This only works without a server.")
+        val files = call.getArray("files")?.let { all ->
+            (0 until all.length()).mapNotNull(all::optJSONObject).map { Spot(it.optString("volume"), it.optLong("id")) }
+        }.orEmpty()
+        try {
+            val found = Library(context).add(RuleOwners.PHONE, null, files.toSet())
+            call.resolve(JSObject().put("photos", JSArray(files.map { found[it] ?: JSONObject.NULL })))
+        } catch (error: RuntimeException) {
+            call.reject("The library cannot be changed.", error)
+        }
     }
 
     @PluginMethod

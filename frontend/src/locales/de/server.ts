@@ -11,6 +11,14 @@ const texts: Texts = {
     'Das würde mobile Daten verwenden, und niemand hat es erlaubt.',
   // The app for phones as well, about a memory card, see CardWorker.kt and Sender.kt
   'The file cannot be read.': 'Die Datei lässt sich nicht lesen.',
+  'The photo is not there any more.': 'Das Foto ist nicht mehr da.',
+  'Saving shared photos without a server needs Android 10.':
+    'Geteilte Fotos ohne Server zu speichern braucht Android 10.',
+  'This phone does not accept this kind of file.':
+    'Dieses Handy nimmt diese Art von Datei nicht an.',
+  'The photo could not be saved. The phone may be full.':
+    'Das Foto konnte nicht gespeichert werden. Vielleicht ist das Handy voll.',
+  'The photo could not be saved.': 'Das Foto konnte nicht gespeichert werden.',
   'This phone does not accept this kind of file. Import the card without copying it to the phone first.':
     'Dieses Handy nimmt diese Art von Datei nicht an. Importiere die Karte, ohne sie vorher aufs Handy zu kopieren.',
   // Log in and accounts

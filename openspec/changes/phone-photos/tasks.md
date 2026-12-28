@@ -76,7 +76,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over
 - [x] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
 - [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library. The app makes the project "Phone photos", and one that nobody has touched does not count as own work when a server is connected (`hasNews`), with a test
-- [ ] 5.15 Screenshots by their album, without a server
+- [x] 5.15 Screenshots by their album, without a server
 - [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
 - [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
 - [ ] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"

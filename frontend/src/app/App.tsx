@@ -76,7 +76,7 @@ const AppRoutes: React.FC = () => (
           <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />
           <Route path="/projects/:id" element={<ProjectWorkspace />} />
           <Route path="/library" element={<Library />} />
-          <Route path="/share" element={withServer(<Share />)} />
+          <Route path="/share" element={<Share />} />
           <Route path="/trash" element={withServer(<Trash />)} />
           <Route path="/this-phone" element={<ThisPhone />} />
           <Route path="/similar" element={withServer(<Similar />)} />

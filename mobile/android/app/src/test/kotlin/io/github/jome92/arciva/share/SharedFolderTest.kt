@@ -50,6 +50,21 @@ class SharedFolderTest {
     }
 
     @Test
+    fun `what the phone got without a server goes to no login`() {
+        share(1, SharedFolder.PHONE)
+        share(2, null)
+        // The start without a server, then a server, a login and its logout.
+        shared.start(known = null, kept = setOf(SharedFolder.PHONE)).forEach { it.deleteRecursively() }
+        assertEquals(listOf("1.jpg"), seenBy(SharedFolder.PHONE))
+        shared.start(known = ME, kept = setOf(ME, SharedFolder.PHONE)).forEach { it.deleteRecursively() }
+        shared.adopt(ME)
+        // Only what came while nobody was known waits for the next login.
+        assertEquals(listOf("2.jpg"), seenBy(ME))
+        shared.forgetAll(ME)
+        assertEquals(listOf("1.jpg"), seenBy(SharedFolder.PHONE))
+    }
+
+    @Test
     fun `after a login that has ended, another account sees nothing, and the same one everything`() {
         share(1, ME)
         shared.adopt(OTHER)

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.jome92.arciva.Server
+import io.github.jome92.arciva.card.CardImport
 import io.github.jome92.arciva.text
 import org.json.JSONArray
 import org.json.JSONObject
@@ -96,7 +97,12 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
     val rules: List<Rule> get() = account?.let { owners.of(nameOf(it)) }.orEmpty()
 
     /** What this account may see: its own rules, or the albums of the last ones without projects. */
-    fun rulesFor(account: String): List<Rule> = owners.shownTo(nameOf(account))
+    fun rulesFor(account: String): List<Rule> = rulesOf(account, owners)
+
+    /** Without a server, the app starts with the camera, until the user chooses. */
+    private fun rulesOf(account: String, now: RuleOwners) = now.shownTo(nameOf(account)).ifEmpty {
+        if (account == RuleOwners.PHONE) listOf(BackupRules.CAMERA) else emptyList()
+    }
 
     /** Whether [rulesFor] are only an offer, which this account has not changed or confirmed yet. */
     fun isOffer(account: String) = owners.isOffer(nameOf(account))
@@ -108,7 +114,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         val isOwner = name != null && name == now.owner
         val on = isOwner && enabled
         return Seen(
-            rules = name?.let(now::shownTo).orEmpty(),
+            rules = account?.let { rulesOf(it, now) }.orEmpty(),
             enabled = on,
             othersBackup = !on && enabled,
             isOffer = name != null && now.isOffer(name),
@@ -125,7 +131,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         // The rows know their projects, and nobody has asked to send them. The folders stay taken, or
         // the next import with the same name would send what is in them.
         val left = imports.map {
-            if (it.account == RuleOwners.PHONE) ImportFolder(it.path, NOBODY, null, null, it.isCard) else it
+            if (it.account == RuleOwners.PHONE) ImportFolder(it.path, ImportFolder.NOBODY, null, null, it.isCard) else it
         }
         change({ putString(IMPORTS, write(left)) }) { it.takePhoneRules(nameOf(account), projects, own) }
     }
@@ -187,6 +193,13 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         stored.edit(commit = true) { putString(IMPORTS, write(all)) }
     }
 
+    /** Two projects never share a folder, or photos that still wait would go to the wrong one. */
+    fun freeFolder(title: String, account: String, project: String?): String {
+        val folder = CardImport.folder(title)
+        val taken = imports.filterNot { it.account == account && it.project == project }.map { it.path }
+        return generateSequence(1) { it + 1 }.map { if (it == 1) folder else "$folder $it" }.first { it !in taken }
+    }
+
     private fun write(imports: List<ImportFolder>) = JSONArray(
         imports.map {
             JSONObject().put("path", it.path).put("account", it.account).put("project", it.project).put("title", it.title)
@@ -199,7 +212,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
 
     /** The phone leaves its server. What was never for a server stays. */
     fun forgetImports() = stored.edit(commit = true) {
-        putString(IMPORTS, write(imports.filter { it.account == RuleOwners.PHONE || it.account == NOBODY }))
+        putString(IMPORTS, write(imports.filterNot(ImportFolder::isForServer)))
     }
 
     /** Why the last run could not go on. */
@@ -221,9 +234,6 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         val LOCK = Any()
         const val RULES = "rules"
         const val IMPORTS = "imports"
-
-        /** Has the copies whose library an account has taken over. No login is called like this. */
-        const val NOBODY = "?"
         const val ACCOUNT = "account"
         const val SERVER = "server"
         const val PROBLEM = "problem"

@@ -35,6 +35,15 @@ import org.json.JSONObject
     name = "ArcivaBackup",
     permissions = [
         Permission(
+            alias = "photos-34",
+            strings = [
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                Manifest.permission.ACCESS_MEDIA_LOCATION,
+            ],
+        ),
+        Permission(
             alias = "photos-33",
             strings = [
                 Manifest.permission.READ_MEDIA_IMAGES,
@@ -76,6 +85,8 @@ class BackupPlugin : Plugin() {
     fun allow(call: PluginCall) {
         if (PhoneMedia(context).isPermitted()) return allowed(call)
         val alias = when {
+            // Without a server, a selection is enough. The backup needs all photos.
+            isAlone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> "photos-34"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> "photos-33"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> "photos-29"
             else -> "photos-26"
@@ -85,7 +96,7 @@ class BackupPlugin : Plugin() {
 
     @PermissionCallback
     private fun afterPhotos(call: PluginCall) {
-        if (PhoneMedia(context).isPermitted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (!isAlone && PhoneMedia(context).isPermitted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             whileOpen { requestPermissionForAlias("notifications", call, "afterNotifications") }
         } else {
             afterNotifications(call)
@@ -132,7 +143,7 @@ class BackupPlugin : Plugin() {
         val given = call.data
         val account = viewer ?: throw Refused("Nobody is logged in.")
         // A new rule begins a list of its own. The albums on offer only count once they are chosen.
-        val rules = if (id == null && settings.isOffer(account)) emptyList() else settings.rulesFor(account)
+        val rules = if (id == null && !isAlone && settings.isOffer(account)) emptyList() else settings.rulesFor(account)
         val old = id?.let { rules.firstOrNull { it.id == id } ?: throw Refused("This rule is not there any more.") }
         val project = given.text("project")
         // It becomes part of an address.
@@ -218,6 +229,7 @@ class BackupPlugin : Plugin() {
 
     /** Who uses the app now. Everything that the interface hears is for this account only. */
     private val viewer get() = Offline.viewer(context)
+    private val isAlone get() = Server.saved(context) == null
 
     private fun withRule(rules: List<Rule>, rule: Rule): List<Rule> {
         val media = PhoneMedia(context)
@@ -349,7 +361,7 @@ class BackupPlugin : Plugin() {
             val copies = settings.copiesOfPhone.map(BackupRules::ofCopies).map {
                 JSObject().put("id", it.id).put("project", it.project ?: JSONObject.NULL).put("title", it.title ?: JSONObject.NULL)
             }
-            answer.put("copies", JSArray(copies))
+            answer.put("copies", JSArray(copies)).put("selected", files.media.isPartlyPermitted())
         }
         // Without the permission, Android shows only what the app has copied from cards.
         if (!permitted && queue.files.isEmpty()) return answer

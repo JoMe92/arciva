@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
+import { hintOf } from '../layers/hints'
 import { useLayerKeys } from '../layers/useLayerKeys'
 import { useLocalEdits, type LocalEdits } from '../layers/useLocalEdits'
 import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
@@ -159,7 +160,9 @@ it('waits for a tap before there is a layer for an object', () => {
   newLayer(/^Background/)
   expect(now.state.layers).toEqual([])
   expect(now.local.tool).toMatchObject({ type: 'object', background: true })
-  expect(screen.getByText(/Everything around it gets edited/)).toBeInTheDocument()
+  // Only the photo says what to do.
+  expect(screen.queryByText(/Everything around it gets edited/)).toBeNull()
+  expect(hintOf(now.local)).toMatch(/Everything around it gets edited/)
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(now.local.tool).toBeNull()
 })

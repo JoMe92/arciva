@@ -34,7 +34,7 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **WHEN** a user chooses another layer, the photo, another tool or another mask
 - **THEN** the list, the tools of the mask and everything below them stay in their place
 - **AND** what a tool can beyond three controls is offered under "More"
-- **AND** the list has a place for two layers, and for three or four if there are more than two and the window is high enough, so the first and the third layer move what is below
+- **AND** the list is as high as its layers, up to two, or three to four if the window is high enough, so only a new or a deleted layer can move what is below
 
 #### Scenario: No layer yet
 - **WHEN** a photo has no layer
@@ -121,6 +121,11 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 - **WHEN** the photo is turned, cropped or straightened afterwards
 - **THEN** the mask stays on the same content
 
+#### Scenario: Tool with the keyboard
+- **WHEN** a tool that is set on the photo is chosen with the keyboard
+- **THEN** the focus goes to the photo or to the first handle there, and back to the tool when it ends
+- **AND** after a click or a tap the focus stays where it is
+
 ### Requirement: Objects by a click
 The editor SHALL find the object at a clicked place and use it as a mask. The model SHALL run on the device, and on the server if the device cannot.
 
@@ -157,7 +162,7 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 #### Scenario: Copy to other photos
 - **WHEN** edits are copied, or saved as a look
 - **THEN** layers with gradients, brightness and color are taken along, and layers that were painted or found in the photo are not
-- **AND** copying says how many were left out
+- **AND** copying says how many were left out, and with nothing else to copy that painted layers cannot be copied
 
 #### Scenario: Page from before an update
 - **WHEN** a page that does not know layers saves other adjustments

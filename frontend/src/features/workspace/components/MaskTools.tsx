@@ -73,6 +73,7 @@ function MaskTools(props: MaskToolsProps) {
           <button
             key={type}
             type="button"
+            data-mask-tool={type}
             // The brush says on the photo what is in its way.
             disabled={
               disabled ||

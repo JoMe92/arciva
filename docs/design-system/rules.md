@@ -286,7 +286,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-9 | The photo is the foundation of the list and not a layer: a real picture in color, a stronger area, always last, without handle, eye and menu | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-10 | A new layer begins with the question what to edit. Each answer has a word and a short explanation | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-11 | Nothing below the layers moves when another layer, tool or mask is chosen. The list and the area of the tools have a constant height, and what does not fit is under "More" | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-11 | Nothing below the layers moves when another layer, tool or mask is chosen. The area of the tools has a constant height, and what does not fit is under "More" | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-12 | What to do on the photo is said on the photo, until it has been done once | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-13 | At 1440 × 900, at least 45 % of the panel for editing is left to the mask or to the sliders of the chosen layer, while the list stays in sight | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-14 | Trying a tool changes nothing. What was not used is gone when the tool ends | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |

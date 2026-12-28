@@ -50,6 +50,7 @@ import { CropPart } from './parts/CropPart'
 import { DetailPart } from './parts/DetailPart'
 import { LooksPart } from './parts/LooksPart'
 import { LocalPart } from './parts/LocalPart'
+import { isDrawn } from '../layers/layerState'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
@@ -505,6 +506,7 @@ function QuickFixPanelComponent({
           onUndo={onUndo}
           onRedo={onRedo}
           onCopy={onCopyEdits}
+          painted={displayedState.layers.some(isDrawn)}
           onPaste={onPasteEdits}
           versions={<VersionsButton />}
           reset={{

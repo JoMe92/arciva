@@ -3530,7 +3530,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
   const canCopyEdits = actionCount > 0 && groupsToCopy(copySource).length > 0
   const copyEdits = () => {
-    if (!canCopyEdits || !copySource) return
+    if (!copySource) return
+    if (!canCopyEdits) {
+      if (actionCount > 0 && copySource.layers.some(isDrawn))
+        setNotice({ message: t('Painted layers cannot be copied.') })
+      return
+    }
     const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
     setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
     const left = copySource.layers.filter(isDrawn).length

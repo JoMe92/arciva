@@ -479,6 +479,7 @@ const texts: Texts = {
   'Light ¦ brightness': 'Licht',
   'Copy edits (C)': 'Bearbeitung kopieren (C)',
   'Paste edits (V)': 'Bearbeitung einfügen (V)',
+  'Painted layers cannot be copied.': 'Gemalte Ebenen lassen sich nicht kopieren.',
   'There are no edits to copy.': 'Es gibt keine Bearbeitung zum Kopieren.',
   'Copy the edits of a photo first.': 'Kopiere zuerst die Bearbeitung eines Fotos.',
   'Edits copied.': 'Bearbeitung kopiert.',

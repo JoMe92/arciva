@@ -503,7 +503,8 @@ class Turn:
 
     def stop(self, problem: str | None = None) -> None:
         """`problem` is why, if it was not the user."""
-        if self.task and not self.task.done():
+        # An answer that is over only has to be saved, which must not be cut off.
+        if self.task and not self.task.done() and self.answer.state == "working":
             self.answer.problem = problem or self.answer.problem
             # Before the program has ended, or the tools would begin another batch.
             self._stopped = True
@@ -539,7 +540,9 @@ class Turn:
         """The answer whenever it has changed, and None as a sign of life."""
         seen = -1
         while True:
-            if seen != self._version:
+            # Until it is saved, the user can neither go on with it nor ask anything else.
+            saving = self.answer.state != "working" and self.id in _running
+            if seen != self._version and not saving:
                 seen = self._version
                 yield self.answer
                 if self.answer.state != "working":

@@ -55,6 +55,7 @@ import { NoResults } from './components/Common'
 import { LoadingNotice, PhotoGridSkeleton } from './components/LoadingPhotos'
 import { ProjectGone } from './components/ProjectGone'
 import { computeCols } from './utils'
+import { waitFor } from './passing'
 import {
   type DateTreeYearNode,
   type DateTreeMonthNode,
@@ -2343,7 +2344,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     error: assetDetailError,
   } = useQuery<AssetDetail>({
     queryKey: ['asset-detail', currentAssetId, projectId],
-    queryFn: () => getAsset(currentAssetId as string, { projectId }),
+    queryFn: async ({ signal }) => {
+      await waitFor(currentAssetId as string, signal)
+      return getAsset(currentAssetId as string, { projectId, signal })
+    },
     enabled: Boolean(currentAssetId && projectId),
     staleTime: 1000 * 60 * 5,
     // Size, dimensions and camera are only known afterwards.
@@ -2351,7 +2355,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const { data: assetProjects } = useQuery<AssetProjectUsage[]>({
     queryKey: ['asset-projects', currentAssetId],
-    queryFn: () => listAssetProjects(currentAssetId as string),
+    queryFn: async ({ signal }) => {
+      await waitFor(currentAssetId as string, signal)
+      return listAssetProjects(currentAssetId as string, signal)
+    },
     enabled: Boolean(currentAssetId),
     staleTime: 1000 * 60 * 5,
   })

@@ -240,11 +240,12 @@ export async function linkAssetsToProject(
 
 export async function getAsset(
   assetId: string,
-  options: { projectId?: string } = {}
+  options: { projectId?: string; signal?: AbortSignal } = {}
 ): Promise<AssetDetail> {
   const query = options.projectId ? `?project_id=${encodeURIComponent(options.projectId)}` : ''
   const res = await send(withBase(`/v1/assets/${assetId}${query}`)!, {
     credentials: 'include',
+    signal: options.signal,
   })
   if (!res.ok) {
     throw await errorFrom(res)
@@ -326,9 +327,13 @@ export async function updateAssetInteractions(
   return (await res.json()) as AssetInteractionUpdateResponse
 }
 
-export async function listAssetProjects(assetId: string): Promise<AssetProjectUsage[]> {
+export async function listAssetProjects(
+  assetId: string,
+  signal?: AbortSignal
+): Promise<AssetProjectUsage[]> {
   const res = await send(withBase(`/v1/assets/${assetId}/projects`)!, {
     credentials: 'include',
+    signal,
   })
   if (!res.ok) {
     throw await errorFrom(res)

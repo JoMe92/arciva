@@ -961,25 +961,25 @@
   }
 
   /*
-   * The layers above the photo. They scroll, however many there are. The height depends only on
-   * the window and on whether there are more than two, and a cut row says that there are more.
+   * The layers above the photo. The list grows with them up to a height that depends only on the
+   * window. Then they scroll, and a cut row says that there are more.
    */
   .layer-list {
     container-type: inline-size;
-    height: 4.75rem;
+    max-height: 4.75rem;
     overflow: hidden auto;
     overscroll-behavior: contain;
   }
 
   @media (min-height: 56rem) {
     .layer-list[data-many] {
-      height: 8.375rem;
+      max-height: 8.375rem;
     }
   }
 
   @media (min-height: 64rem) {
     .layer-list[data-many] {
-      height: 10.875rem;
+      max-height: 10.875rem;
     }
   }
 
@@ -993,7 +993,7 @@
     }
 
     .layer-list {
-      height: 6.75rem;
+      max-height: 6.75rem;
     }
 
     .photo-foundation {
@@ -1004,7 +1004,7 @@
   @media (pointer: coarse) and (max-height: 63.99rem) {
     /* "Photo" stays in sight. The list shows a part of the third row. */
     .layer-list[data-many] {
-      height: 6.75rem;
+      max-height: 6.75rem;
     }
   }
 

@@ -633,7 +633,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           className="mb-4"
         />
         {isMobileLayout ? null : (
-          <PageTitle hint={apiProjects ? headerCopy : null} className="mb-4">
+          <PageTitle hint={apiProjects && !checking ? headerCopy : null} className="mb-4">
             {title}
           </PageTitle>
         )}

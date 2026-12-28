@@ -114,7 +114,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Zoom follows the finger or the pointer.
 - "Hold to show the original" compares with the photo before the edits.
 - An open photo looks and works the same wherever it was opened from: in a project, in the library, in a shared gallery.
-- In a strip of photos, the open one is in the middle, so that the next ones can be seen.
+- In a strip of photos, at least two are in sight on each side of the open one. The strip moves only as far as that needs.
 
 ## Suggestions of the AI
 

@@ -257,6 +257,17 @@ describe('ProjectIndex', () => {
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
   })
 
+  it('does not say "0 projects" before it asks a new account', async () => {
+    let answer!: (page: Awaited<ReturnType<typeof fetchImageHubAssets>>) => void
+    vi.mocked(fetchImageHubAssets).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    server = []
+    renderPage()
+    await waitFor(() => expect(fetchImageHubAssets).toHaveBeenCalled())
+    expect(screen.queryByText('0 projects')).toBeNull()
+    answer({ assets: [], total: 0 })
+    expect(await screen.findByText(/^Switch/)).toBeInTheDocument()
+  })
+
   it('asks a new account once which app it comes from', async () => {
     server = []
     renderPage()

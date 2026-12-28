@@ -394,3 +394,74 @@ async def test_the_number_of_photos_leaves_it_out(
     [again] = await _announce(begin, project, _info(left_data))
     assert again["asset_id"] == left["asset_id"]
     assert await _counted(client, project) == {3}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("still_sent", [False, True])
+async def test_a_restored_place_goes_into_the_photo_that_has_the_file(
+    client,
+    begin,  # noqa: F811
+    put,  # noqa: F811
+    queued,  # noqa: F811
+    project,
+    listed,
+    leave,
+    TestSessionLocal,
+    still_sent,
+):
+    data = _photo()
+    [place] = await _announce(begin, project, _info(data))
+    place = place["asset_id"]
+    if not still_sent:
+        await leave(place)
+    await client.post("/v1/trash", json={"asset_ids": [place]})
+    other = (await client.post("/v1/projects", json={"title": "B"})).json()["id"]
+    [photo] = await _announce(begin, other, _info(data))
+    assert photo["asset_id"] != place
+    await put(photo, data)
+
+    restored = await client.post("/v1/trash/restore", json={"asset_ids": [place]})
+    assert restored.json()["changed"] == 1
+    # What is still on its way is merged when it is complete.
+    expected = place if still_sent else photo["asset_id"]
+    assert list(await listed()) == [expected]
+    bin_ = (await client.get("/v1/trash")).json()["assets"]
+    assert place not in {one["asset_id"] for one in bin_}
+    async with TestSessionLocal() as db:
+        left = await db.get(models.Asset, uuid.UUID(place))
+        assert (left is not None) == still_sent
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("why", ["not here", "no checksum", "other account"])
+async def test_a_restored_place_stays_without_its_photo(
+    client,
+    begin,  # noqa: F811
+    put,  # noqa: F811
+    queued,  # noqa: F811
+    project,
+    listed,
+    leave,
+    second_account,  # noqa: F811
+    why,
+):
+    data = _photo()
+    info = _info(data)
+    if why == "no checksum":
+        info.pop("sha256")
+    [place] = await _announce(begin, project, info)
+    await leave(place["asset_id"])
+    await client.post("/v1/trash", json={"asset_ids": [place["asset_id"]]})
+    if why == "no checksum":
+        [photo] = await _announce(begin, None, _info(data))
+        await put(photo, data)
+    if why == "other account":
+        with second_account():
+            [photo] = await _announce(begin, None, _info(data))
+            await put(photo, data)
+            # Nor can the other account restore it.
+            body = {"asset_ids": [place["asset_id"]]}
+            answer = await client.post("/v1/trash/restore", json=body)
+            assert answer.json()["changed"] == 0
+    await client.post("/v1/trash/restore", json={"asset_ids": [place["asset_id"]]})
+    assert await listed() == {place["asset_id"]: ["NOT_UPLOADED"]}

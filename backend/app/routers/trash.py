@@ -68,7 +68,9 @@ async def restore_from_trash(
     user: models.User = Depends(get_current_user),
 ) -> schemas.PhotosChanged:
     return schemas.PhotosChanged(
-        changed=await trash.restore_from_trash(db, body.asset_ids, user.id)
+        changed=await trash.restore_from_trash(
+            db, body.asset_ids, user.id, PosixStorage.from_env()
+        )
     )
 
 

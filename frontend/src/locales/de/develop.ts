@@ -454,6 +454,7 @@ const texts: Texts = {
   'could not be processed': 'Verarbeitung fehlgeschlagen',
   'file is incomplete': 'Datei unvollständig',
   'not uploaded': 'nicht hochgeladen',
+  ', {count} not uploaded': ', {count} nicht hochgeladen',
   'Not uploaded': 'Nicht hochgeladen',
   'The import ended before this photo arrived. Import the file again to fill this place, or move it to the trash.':
     'Der Import endete, bevor dieses Foto ankam. Importiere die Datei noch einmal, dann füllt sie diesen Platz. Oder lege ihn in den Papierkorb.',

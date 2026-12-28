@@ -29,9 +29,12 @@ export async function openSmallProject(
   photos: ReturnType<typeof file>[],
   {
     phone = false,
+    found = new RegExp(`of ${photos.length}\\b|^${photos.length} photos`),
     answer,
   }: {
     phone?: boolean
+    /** What says that the photos are here. */
+    found?: RegExp
     /** What the server knows besides the list. */
     answer?: (pathname: string, init?: RequestInit) => unknown
   } = {}
@@ -72,6 +75,6 @@ export async function openSmallProject(
       </QueryClientProvider>
     </ThemeProvider>
   )
-  await screen.findAllByText(new RegExp(`of ${photos.length}\\b|^${photos.length} photos`))
+  await screen.findAllByText(found)
   return view
 }

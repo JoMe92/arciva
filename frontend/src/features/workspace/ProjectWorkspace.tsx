@@ -423,7 +423,9 @@ function buildDateTree(items: Photo[]): DateTreeBuildResult {
       }
       yearMap.set(yearId, yearBuilder)
     }
-    yearBuilder.count += 1
+    // Its place is in the grid, but the photo is not here yet.
+    const counted = isNotUploaded(photo) ? 0 : 1
+    yearBuilder.count += counted
 
     let monthBuilder = yearBuilder.months.get(monthId)
     if (!monthBuilder) {
@@ -439,7 +441,7 @@ function buildDateTree(items: Photo[]): DateTreeBuildResult {
       }
       yearBuilder.months.set(monthId, monthBuilder)
     }
-    monthBuilder.count += 1
+    monthBuilder.count += counted
 
     let dayBuilder = monthBuilder.days.get(dayId)
     if (!dayBuilder) {
@@ -456,7 +458,7 @@ function buildDateTree(items: Photo[]): DateTreeBuildResult {
       }
       monthBuilder.days.set(dayId, dayBuilder)
     }
-    dayBuilder.count += 1
+    dayBuilder.count += counted
   })
 
   const dateLabels = new Map<string, string>()
@@ -1895,6 +1897,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ...(onlyHere ? [{ label: t('Only on this phone'), onRemove: () => setOnlyHere(false) }] : []),
   ]
   const filtersActive = currentFilters.length > 0
+  const missingCount = visible.filter(isNotUploaded).length
+  const missingLabel = missingCount ? t(', {count} not uploaded', { count: missingCount }) : ''
   // Closed stacks count as one photo, as in the grid.
   const unfilteredCount = useMemo(
     () => (filtersActive ? arrangeStacks(displayPhotos, stacks.byPhoto, stacks.open).length : 0),
@@ -4267,7 +4271,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     <>
                       <MobileGridToolbar
                         sort={<SortSelect finder={finder} compact />}
-                        count={finder.meaning.unanswered ? null : visible.length}
+                        count={finder.meaning.unanswered ? null : visible.length - missingCount}
+                        missing={missingLabel}
                         complete={photosComplete}
                         hiddenRejects={hiddenRejects}
                         onShowRejects={showRejects}
@@ -4363,7 +4368,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 <>
                   <div className="flex items-center justify-between gap-2 px-3 pt-1 text-footnote text-text-muted">
                     <p className="flex items-center gap-1.5">
-                      {finder.meaning.unanswered ? null : countLabel(visible.length) + soFar}
+                      {finder.meaning.unanswered
+                        ? null
+                        : countLabel(visible.length - missingCount) + soFar + missingLabel}
                       {hiddenRejects && !finder.meaning.unanswered ? (
                         <>
                           {' · '}

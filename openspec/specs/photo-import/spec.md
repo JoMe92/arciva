@@ -289,13 +289,18 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** a user closes the page while announced photos have not arrived, or nobody has sent such a photo for ten minutes
 - **THEN** its place in the project says "Not uploaded" and what to do, instead of "Processing", and does not count as on its way
 - **AND** the place can be moved to the trash
-- **AND** the number of photos of the project leaves it out, on its card, in the lists and in the project
+- **AND** the number of photos of the project leaves it out, on its card, in the lists, in the project and at its dates; above the photos, the project also says how many are not uploaded
 
 #### Scenario: The same file fills its place
 - **WHEN** a file is imported whose place says "Not uploaded"
 - **THEN** it fills this place in all projects that have it, and no second photo is added
 - **AND** without a checksum, only a file with the same name, size and folder does so
 - **AND** a photo that another page or device still sends is not taken over
+
+#### Scenario: Restore a place whose photo is here meanwhile
+- **WHEN** a user restores a place "Not uploaded" from the trash, and its file was imported again meanwhile
+- **THEN** no empty place stands beside the photo: the photo is in the projects of the place, and has its marks
+- **AND** without a checksum the place comes back, as nobody can tell whether it is the same file
 
 #### Scenario: Place beside the photo
 - **WHEN** a file is imported again that the library has, and an empty place still waits for it

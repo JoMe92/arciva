@@ -1543,29 +1543,41 @@ export default function ImageHubBrowser({
         <div
           className={`flex-wrap items-center gap-2 lg:gap-3 ${libraryEmpty ? 'hidden' : 'flex'}`}
         >
-          {summaryOnTop && picking ? (
-            // Narrow screens have no room for the source as well, which then stays as it is.
-            <p
-              className="flex h-[46px] items-center text-sm font-semibold sm:hidden"
-              aria-hidden="true"
+          {/* One row on a phone, however long the words are, so that "Select" keeps its place. */}
+          <div
+            className={`contents ${summaryOnTop ? 'max-sm:flex max-sm:w-full max-sm:items-center max-sm:gap-2' : ''}`}
+          >
+            {summaryOnTop && picking ? (
+              // Narrow screens have no room for the source as well, which then stays as it is.
+              <p
+                className="min-w-0 flex-1 truncate text-sm font-semibold leading-[46px] sm:hidden"
+                aria-hidden="true"
+              >
+                {pickedLabel}
+              </p>
+            ) : null}
+            <div
+              className={
+                summaryOnTop
+                  ? // The room at the edges is for the ring of the focus.
+                    `no-scrollbar max-sm:-m-1 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto max-sm:p-1 ${picking ? 'max-md:hidden' : ''}`
+                  : undefined
+              }
             >
-              {pickedLabel}
-            </p>
-          ) : null}
-          <div className={summaryOnTop && picking ? 'max-md:hidden' : undefined}>
-            <ViewSegments
-              label={t('Source')}
-              options={SOURCES}
-              value={tab}
-              onChange={(next) => {
-                setTab(next)
-                setSourceOpen(next !== 'all')
-              }}
-            />
+              <ViewSegments
+                label={t('Source')}
+                options={SOURCES}
+                value={tab}
+                onChange={(next) => {
+                  setTab(next)
+                  setSourceOpen(next !== 'all')
+                }}
+              />
+            </div>
+            {summaryOnTop && !(short && filtersOpen) ? (
+              <div className="max-sm:shrink-0 sm:order-last">{summary}</div>
+            ) : null}
           </div>
-          {summaryOnTop && !(short && filtersOpen) ? (
-            <div className="ml-auto sm:order-last sm:ml-0">{summary}</div>
-          ) : null}
           <input
             ref={searchRef}
             type="search"

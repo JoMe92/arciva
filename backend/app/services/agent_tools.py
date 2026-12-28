@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import copy
+import inspect
 import io
 import itertools
 import json
@@ -48,7 +49,9 @@ from . import (
     agent_orders,
     ai_consent,
     camera_profiles,
+    film_profiles,
     knowledge,
+    layer_templates,
     look_match,
     quick_fixes,
     series,
@@ -384,8 +387,14 @@ def _short_schema(schema: Any, shared: dict[str, Any]) -> Any:
     short = {
         k: _short_schema(v, shared) for k, v in schema.items() if k not in left_out
     }
-    if short.get("default", 0) is None:
+    # Nobody expects anything else of a parameter that can be left out.
+    if short.get("default", 0) is None or short.get("default") is False:
         del short["default"]
+    # A list of texts says already that it is a text.
+    if short.get("type") == "string" and "enum" in short:
+        del short["type"]
+    if places := short.pop("prefixItems", None):
+        short["items"] = places[0]
     for option in schema.get("anyOf", []):
         if option.get("type") != "null":
             short |= _short_schema(option, shared)
@@ -455,6 +464,8 @@ class _Server(MCPServer):
     async def list_tools(self) -> list[Any]:
         tools = await super().list_tools()
         for tool in tools:
+            # Without the indentation of the code, which would count as well.
+            tool.description = inspect.cleandoc(tool.description or "")
             schema = tool.input_schema
             tool.input_schema = _short_schema(schema, schema.get("$defs", {}))
         return tools
@@ -793,7 +804,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         The answer names a list that stands for ALL results, and has a line for each of
         the first ones. show=0 if you only need the list. The lines tell what photos
-        show, so sort and choose with them instead of looking at each.
+        show.
 
         meaning: what photos show, in any language, such as "children by the water". Not
         for what is missing; read the lines of all photos for that.
@@ -1090,12 +1101,16 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         1}, texture {amount: -1 to 1, below 0 smooths skin}, pointColors [{hue,
         saturation, luminance of the color, hueRange, hueShift, saturationShift,
         luminanceShift: -1 to 1, uniformity}], defringe {purple, green: 0 to 1}, grain
-        {amount: 0 to 1, size: fine|medium|coarse}, denoise {luminance, color: 0 to 1},
+        as below, denoise {luminance, color: 0 to 1},
         vignette {amount: below 0 darkens, midpoint, roundness, feather}, sharpen
         {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
         k2}, look {strength}.
+        grain {amount: 0 to 1, profile: a film, bw-, neg-, slide- or cine-, such as
+        bw-classic-400; a wrong one lists all}. Only with it: scale 0.5 to 2, format
+        small|medium|large (larger is finer), roughness, color (0 for a gray photo),
+        shadows, midtones, highlights: 0 to 1. Only without it: size fine|medium|coarse.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
@@ -1275,6 +1290,112 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     answer.append(f"Its mask could not be shown. {exc}")
             return answer
 
+    async def find_template(name: str) -> layer_templates.Template:
+        """The own ones count first, as somebody gave them that name."""
+        own = await api.json("GET", "/v1/layer-presets")
+        templates = [*map(layer_templates.of_user, own), *layer_templates.BUILT_IN]
+        for template in templates:
+            if template.name.casefold() == name.strip().casefold():
+                return template
+        names = ", ".join(_quoted(template.name) for template in templates)
+        raise ToolError(f"There is no such template. Known: {names}")
+
+    async def list_templates() -> str:
+        does = {
+            "nothing": "applies at once",
+            "place": "needs an area",
+            "paint": "the user paints",
+        }
+        async with turn.step("Looked at the templates for layers"):
+            own = await api.json("GET", "/v1/layer-presets")
+            lines = []
+            for template in [
+                *layer_templates.BUILT_IN,
+                *map(layer_templates.of_user, own),
+            ]:
+                needs = [text for need, text in does.items() if template.needs(need)]
+                line = f"{template.name} | {', '.join(needs)}"
+                if len(template.layers) > 1:
+                    line += f" | layers: {', '.join(template.names)}"
+                lines.append(line + (" | made by the user" if template.own else ""))
+            return "\n".join(lines)
+
+    @tool
+    async def layer_template(
+        name: str | None = None,
+        photo: _Photos = "open",
+        area: list[dict[str, Any]] | None = None,
+        names: list[str] | None = None,
+        project: str | None = None,
+    ) -> Any:
+        """Add layers from a template to one photo. Without name: lists all, with what
+        each needs. Some apply at once. Some need an area, as in adjust_part, but only
+        linear, radial, sky, object or outline; for a background, the object that stays.
+        Others are only prepared, as the user has to paint. names: of the new layers, in
+        the language of the user."""
+        if name is None:
+            return await list_templates()
+        template = await find_template(name)
+        what = _quoted(template.name)
+        if template.needs("place"):
+            if not area:
+                raise ToolError(f"{what} needs an area.")
+            for part in area:
+                if part.get("type") not in layer_templates.PLACES:
+                    known = ", ".join(layer_templates.PLACES)
+                    raise ToolError(f"Here an area can only have: {known}.")
+        elif area:
+            why = "is painted by the user" if template.needs("paint") else "needs none"
+            raise ToolError(f"Leave out the area: {what} {why}.")
+        photo_id = await one(photo)
+        [place] = await in_projects([photo_id], project)
+        painted = template.needs("paint")
+        async with change(f"Working on {what}") as step:
+            before = await api.adjustments(*place)
+            there = before.get("layers") or []
+            if len(there) + len(template.layers) > schemas.MAX_LAYERS:
+                raise ToolError("This photo has no room for so many layers.")
+            places = layer_templates.softened(template, area or [])
+            mask = await mask_of(photo_id, places)
+            layers = layer_templates.layers_of(template, names or [], mask, there)
+            wanted = {**before, "layers": [*there, *layers]}
+            after = await api.save_adjustments(*place, wanted)
+            await agent_orders.record(turn, place, before, after)
+            shown = _quoted(", ".join(layer["name"] for layer in layers))
+            done = "Prepared {} in {}" if painted else "Applied {} to {}"
+            step.label = done.format(shown, count(1))
+            waiting = [
+                _quoted(layer["name"])
+                for layer, known in zip(layers, template.layers)
+                if known.need == "paint"
+            ]
+            answer: list[Any] = [f"{step.label}."]
+            if waiting:
+                answer[0] += (
+                    f" {', '.join(waiting)} changes nothing until the user paints, which "
+                    "you cannot do. So do not say that the photo is changed there. Tell "
+                    "the user to open “Edit” and “Layers”, choose this layer in the list, "
+                    "press “Brush” and then paint. On a large screen, “Brush” is under "
+                    "“Mask”. What the template says about it: "
+                    f"{template.next}"
+                )
+            if len(waiting) == len(layers):
+                return answer[0]
+            answer[0] += f" The layers: {_compact(layers)}. The result:"
+            answer.append(await result(photo_id, after))
+            if mask:
+                shown_mask = next(
+                    layer["mask"]
+                    for layer, known in zip(layers, template.layers)
+                    if known.need == "place"
+                )
+                try:
+                    answer += await mask_view(photo_id, shown_mask, None)
+                except ToolError as exc:
+                    # The layers are there already.
+                    answer.append(f"Its mask could not be shown. {exc}")
+            return answer
+
     @tool
     async def compare_photos(
         photos: _Photos | None = None, project: str | None = None
@@ -1342,6 +1463,54 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         return await developed(*await develop(photos, project, action, words))
 
     @tool
+    async def develop_film(
+        photos: _Photos | None = None,
+        film: str | None = None,
+        kind: film_profiles.Kind | None = None,
+        project: str | None = None,
+    ) -> Any:
+        """Develop scans of film, with values measured for each. Never for photos of a
+        digital camera, which would become negatives. film: such as Kodak Gold 200, or a
+        print style such as Lab print. Developed scans only change to it. kind: only if
+        it was taken for the wrong one. Without photos: lists all films."""
+        if not photos:
+            async with turn.step("Looked at the films"):
+                return "\n".join(
+                    f"{entry.name} | {', '.join(entry.kinds)} | {entry.description}"
+                    for entry in film_profiles.PROFILES.values()
+                )
+        profile = None
+        if film:
+            found = film_profiles.named(film)
+            if len(found) != 1:
+                known = found or list(film_profiles.PROFILES.values())
+                names = ", ".join(entry.name for entry in known)
+                said = "Several fit" if found else "There is no such film. Known"
+                raise ToolError(f"{said}: {names}")
+            profile = found[0]
+            if kind and kind not in profile.kinds:
+                kinds = " or ".join(profile.kinds)
+                raise ToolError(f"{profile.name} is only for the kind {kinds}.")
+        action = {
+            "kind": "film",
+            "kinds": [kind] if kind else list(profile.kinds) if profile else [],
+            "profile": profile.id if profile else None,
+        }
+        done = "Developed {}"
+        if profile and profile.is_stock:
+            done += f" as {_quoted(profile.name)}"
+        elif profile:
+            # The page translates this one. Alone, "Portrait" is a format there.
+            style = "Portrait print" if profile.id == "portrait" else profile.name
+            done += f": {style}"
+        words = {
+            "doing": "Developing {}",
+            "asking": "Develop {} as film?",
+            "done": done,
+        }
+        return await developed(*await develop(photos, project, action, words))
+
+    @tool
     async def apply_style(
         photos: _Photos,
         from_photo: _Photos | None = None,
@@ -1383,8 +1552,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         project: str | None = None,
     ) -> Any:
         """Develop photos until they look like an example or like the work of a
-        photographer. The look is measured, and each photo gets the values that suit it.
-        The answer shows the example, the photo before and now, and what is still
+        photographer. The answer shows the example, the photo before and now, and what is still
         different. It replaces the adjustments of the photos except for their crop.
 
         example: example-1, or a photo of the library with its adjustments; several, such

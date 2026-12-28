@@ -199,6 +199,9 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Edit | "Make this photo a bit warmer." |
 | Ask about a photo | "What works in this photo, and what does not?" "Why does it have this rating?" |
 | Edit only a part | "Make only the sky darker." "Brighten the dog, and leave the rest." |
+| Use a template for layers | "Use the template Darken the sky." "Prepare Dodge & Burn for me." |
+| Develop scans of film | "Develop these negatives like Kodak Gold 200." "Which films are there?" |
+| Add grain | "Give this photo the grain of a pushed black and white film." |
 | Even out a series | "Compare all edited photos and even out the brightness." |
 | Hand over a whole task | "Sort all photos without a project by subject." "Choose the ten best." |
 | Transfer a look | Attach a picture with the paper clip, or drop it: "Give my photo this look." |
@@ -207,6 +210,8 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
 
 For a part of a photo, the assistant selects the sky, a person, an animal or an object, draws around an area, paints with a brush or uses a gradient. It checks the edge of the mask before it answers. The result is a normal layer with a name, which you can change or remove under **Edit → Layers**.
+
+The assistant also knows the [templates for layers](editing.md#templates-ready-layers), including your own. Those with a gradient, a circle or an object it applies by itself. Those with a brush, such as **Dodge & Burn** or **Softer skin**, it only prepares: choose the layer under **Edit → Layers**, then **Brush**, and paint. On a computer, **Brush** is under **Mask**. The photo does not change before that.
 
 To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
 

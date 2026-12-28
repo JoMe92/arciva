@@ -90,6 +90,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
 - In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, always the nearest photo next, and nothing that has left the grid. [What a tile shows until then](components.md#progress)
 - Zoom follows the finger or the pointer.
+- At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11), also on a screen with 1.5 or 2 pixels per point. A photo that is a pixel too wide, or starts between two pixels, is drawn anew by the browser and loses its finest detail, grain first. `photoPixels.ts` puts size and place on whole pixels.
 - "Hold to show the original" compares with the photo before the edits.
 - An open photo looks and works the same wherever it was opened from: in a project, in the library, in a shared gallery.
 - In a strip of photos, the open one is in the middle, so that the next ones can be seen.

@@ -5,6 +5,7 @@ import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeAway, type Away } from '../../../shared/hooks/useSwipeAway'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
 import { t } from '../../../shared/i18n'
 
@@ -126,12 +127,13 @@ export default function ZoomablePhoto({
     look && finished?.look === look
       ? finished.ratio
       : known
-        ? known.width / known.height
+        ? exactRatio(known.width / known.height, width && height ? { width, height } : null)
         : area.width / area.height || 1
   const fitWidth = Math.min(area.width, area.height * ratio)
   const fitHeight = fitWidth / ratio
   const density = window.devicePixelRatio
-  const maxZoom = Math.max(4, fitWidth && width ? width / (fitWidth * density) : 1)
+  const realZoom = fitWidth && width ? width / (fitWidth * density) : null
+  const maxZoom = Math.max(4, realZoom ?? 1)
 
   /** Never beyond the edges, also after the screen was turned. */
   const inside = ({ zoom, x, y }: View): View => {
@@ -146,8 +148,17 @@ export default function ZoomablePhoto({
       y: keep(y, fitHeight, area.height),
     }
   }
-  const { zoom, x, y } = inside(view)
+  const limited = inside(view)
+  const { zoom, ...wanted } = inside({ ...limited, zoom: snappedZoom(limited.zoom, realZoom) })
   const zoomed = zoom > 1.001
+  const origin = useOrigin(areaRef)
+  /** A magnified photo begins at a whole pixel of the screen, or it would be blurred. */
+  const shownAt = (value: number, space: number, size: number, start: number) => {
+    const edge = (space - size * zoom) / 2
+    return zoomed ? onPixel(edge + value, start) - edge : value
+  }
+  const x = shownAt(wanted.x, area.width, fitWidth, origin.x)
+  const y = shownAt(wanted.y, area.height, fitHeight, origin.y)
 
   /** Zooms so that what was at `from` is at `to`, on the screen. */
   const zoomBy = (factor: number, from?: Point, to = from) => {
@@ -276,6 +287,8 @@ export default function ZoomablePhoto({
     adjustments,
     visible,
     photoWidth: shownWidth * density,
+    photoHeight: shownHeight * density,
+    fullWidth: width ?? 0,
     enabled:
       !onPhone &&
       (!previewComplete || (zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE)),
@@ -307,6 +320,9 @@ export default function ZoomablePhoto({
               width: fitWidth,
               height: fitHeight,
               transform: `translate(-50%, -50%) translate3d(${x}px, ${y}px, 0) scale(${zoom})`,
+              // A small preview has all pixels of the photo, and shows them one by one.
+              imageRendering:
+                zoom === realZoom && loaded?.width === width ? 'pixelated' : undefined,
               transition: transition(['transform']),
             }}
           >
@@ -343,10 +359,16 @@ export default function ZoomablePhoto({
               data-testid="sharp-part"
               className="pointer-events-none absolute max-w-none"
               style={{
-                left: area.width / 2 + x + (sharp.x - 0.5) * shownWidth,
-                top: area.height / 2 + y + (sharp.y - 0.5) * shownHeight,
-                width: sharp.width * shownWidth,
-                height: sharp.height * shownHeight,
+                ...boxOfPart(
+                  sharp,
+                  {
+                    left: (area.width - shownWidth) / 2 + x,
+                    top: (area.height - shownHeight) / 2 + y,
+                    width: shownWidth,
+                    height: shownHeight,
+                  },
+                  origin
+                ),
                 transition: transition(['left', 'top', 'width', 'height']),
               }}
             />

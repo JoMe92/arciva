@@ -49,6 +49,7 @@ import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { useHoldsBack, usePicture, usePictureChance } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
@@ -703,9 +704,8 @@ export function DetailView({
     [minZoom, maxZoom]
   )
 
-  const zoomValue = useMemo(() => {
-    return cropModeActive ? 1 : clampZoomValue(zoom)
-  }, [zoom, clampZoomValue, cropModeActive])
+  const wantedZoom = cropModeActive ? 1 : clampZoomValue(zoom)
+  const zoomValue = cropModeActive ? 1 : snappedZoom(wantedZoom, realZoom)
   const trackRef = useRef<HTMLDivElement>(null)
   const { swiping, ...swipe } = useSwipeTrack({
     trackRef,
@@ -760,9 +760,11 @@ export function DetailView({
   } | null>(null)
 
   const cropPhotoRatio = cropDraft?.photoRatio
+  const [finishedWidth, finishedHeight] = [finished?.width ?? 0, finished?.height ?? 0]
   const detailAspectRatio = useMemo(() => {
     if (cropPhotoRatio) return cropPhotoRatio
-    if (loadedRatio && loadedRatio.id === cur?.id) return loadedRatio.ratio
+    if (loadedRatio && loadedRatio.id === cur?.id)
+      return exactRatio(loadedRatio.ratio, { width: finishedWidth, height: finishedHeight })
     const width = assetDimensions?.width
     const height = assetDimensions?.height
     if (Number.isFinite(width) && Number.isFinite(height) && width && height) {
@@ -776,6 +778,8 @@ export function DetailView({
     cropPhotoRatio,
     cur?.id,
     fallbackRatio,
+    finishedHeight,
+    finishedWidth,
     loadedRatio,
   ])
   const baseSize = useMemo(() => {
@@ -833,8 +837,8 @@ export function DetailView({
   // Several events can arrive before the next render.
   const zoomRef = useRef(zoomValue)
   useLayoutEffect(() => {
-    zoomRef.current = zoomValue
-  }, [zoomValue])
+    zoomRef.current = wantedZoom
+  }, [wantedZoom])
   /** Zooms and moves the photo so that what was at `from` is at `to`, on the screen. */
   const zoomTo = useCallback(
     (value: number, from?: Point, to: Point | undefined = from) => {
@@ -1149,20 +1153,30 @@ export function DetailView({
       return { id: rendered.assetId, ratio, width: rendered.image.width }
     })
   }, [rendered])
+  const origin = useOrigin(viewerRef)
+  /** A magnified photo begins at a whole pixel of the screen, or it would be blurred. */
+  const shownAt = (value: number, space: number, size: number, start: number) => {
+    const edge = (space - size) / 2
+    return zoomValue > 1 ? onPixel(edge + value, start) - edge : value
+  }
+  const shownPan = {
+    x: shownAt(pan.x, containerSize.width, scaledWidth, origin.x),
+    y: shownAt(pan.y, containerSize.height, scaledHeight, origin.y),
+  }
   // The part of the photo that is on the screen, as fractions of the photo.
   const shownWidth = scaledWidth ? Math.min(1, containerSize.width / scaledWidth) : 1
   const shownHeight = scaledHeight ? Math.min(1, containerSize.height / scaledHeight) : 1
   const visiblePart = {
-    x: scaledWidth ? (1 - shownWidth) / 2 - pan.x / scaledWidth : 0,
-    y: scaledHeight ? (1 - shownHeight) / 2 - pan.y / scaledHeight : 0,
+    x: scaledWidth ? (1 - shownWidth) / 2 - shownPan.x / scaledWidth : 0,
+    y: scaledHeight ? (1 - shownHeight) / 2 - shownPan.y / scaledHeight : 0,
     width: shownWidth,
     height: shownHeight,
   }
 
   /** Where the photo is in the viewer, for what lies on it without being scaled. */
   const photoBox = {
-    left: containerSize.width / 2 + pan.x - scaledWidth / 2,
-    top: containerSize.height / 2 + pan.y - scaledHeight / 2,
+    left: containerSize.width / 2 + shownPan.x - scaledWidth / 2,
+    top: containerSize.height / 2 + shownPan.y - scaledHeight / 2,
     width: scaledWidth,
     height: scaledHeight,
   }
@@ -1174,13 +1188,19 @@ export function DetailView({
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
   }, [isRaw, quickFixState, quickFixPayload])
+  const previewWidth = rendered?.image.width ?? (currentLoaded ? (loadedRatio?.width ?? 0) : 0)
+  /** The preview of a small photo has all of its pixels, and shows them one by one. */
+  const previewIsExact =
+    zoomValue === realZoom && previewWidth > 0 && previewWidth === finishedWidth
   const sharp = useSharpPart({
     assetId: cur?.id,
     previewUrl: developedSrc,
-    previewWidth: rendered?.image.width ?? (currentLoaded ? (loadedRatio?.width ?? 0) : 0),
+    previewWidth,
     adjustments: sharpAdjustments,
     visible: visiblePart,
     photoWidth: scaledWidth * window.devicePixelRatio,
+    photoHeight: scaledHeight * window.devicePixelRatio,
+    fullWidth: finishedWidth,
     enabled:
       !cropModeActive &&
       !adjusting &&
@@ -1300,7 +1320,8 @@ export function DetailView({
                       style={{
                         width: baseSize.width || undefined,
                         height: baseSize.height || undefined,
-                        transform: `translate(-50%, -50%) translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoomValue})`,
+                        transform: `translate(-50%, -50%) translate3d(${shownPan.x}px, ${shownPan.y}px, 0) scale(${zoomValue})`,
+                        imageRendering: previewIsExact ? 'pixelated' : undefined,
                         transition: isDragging || pinching ? 'none' : 'transform 120ms ease-out',
                       }}
                     >
@@ -1334,10 +1355,7 @@ export function DetailView({
                         data-testid="sharp-part"
                         className="pointer-events-none absolute max-w-none select-none"
                         style={{
-                          left: containerSize.width / 2 + pan.x + (sharp.x - 0.5) * scaledWidth,
-                          top: containerSize.height / 2 + pan.y + (sharp.y - 0.5) * scaledHeight,
-                          width: sharp.width * scaledWidth,
-                          height: sharp.height * scaledHeight,
+                          ...boxOfPart(sharp, photoBox, origin),
                           transition:
                             isDragging || pinching
                               ? 'none'

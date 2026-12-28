@@ -131,6 +131,10 @@ On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on
 - **WHEN** a user clicks an eye in the photo twice
 - **THEN** the photo is shown at 100 % with the eye at the mouse, and another double click shows all of it
 
+#### Scenario: Every pixel at 100 %
+- **WHEN** a photo is shown at 100 %, on a screen with 1, 1.5 or 2 pixels per point
+- **THEN** each pixel of the photo is exactly one pixel of the screen, as in an export in full size, and none is mixed with the one beside it
+
 #### Scenario: Zoom in
 - **WHEN** a user zooms into a photo with the controls
 - **THEN** the overview appears and marks the visible part

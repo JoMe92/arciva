@@ -88,6 +88,7 @@ A user SHALL be able to correct the perspective of a photo with two to four line
 #### Scenario: Lines that contradict each other
 - **WHEN** no perspective makes all lines straight, or it would tear the photo apart
 - **THEN** a sentence says what is wrong with them, and the photo stays as it was
+- **AND** it advises less strength only if that helps
 
 #### Scenario: Find lines
 - **WHEN** a user presses "Auto" for the perspective

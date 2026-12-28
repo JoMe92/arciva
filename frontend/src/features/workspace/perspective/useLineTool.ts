@@ -21,6 +21,14 @@ const PROBLEMS = {
   linesTooClose: t('Two lines are too close to each other. Move them further apart.'),
   linesDisagree: t('These lines contradict each other. Move one of them, or remove it.'),
   tooStrong: t('This would distort the photo too much. Choose less strength, or move a line.'),
+  tooSteep: t('These lines lean too much to become straight. Move one of them.'),
+}
+
+/** Why the photo does not follow. The last of them is known only here: no strength helps. */
+function problemOf(guides: Guides, ratio: number) {
+  const { problem } = cornersOf(guides, ratio)
+  if (problem !== 'tooStrong') return problem
+  return cornersOf({ ...guides, strength: 0 }, ratio).problem ? 'tooSteep' : problem
 }
 
 /** New lines stand beside each other, so that each can be reached. */
@@ -77,7 +85,7 @@ export function useLineTool({
   })
 
   const problem = useMemo(
-    () => (ready && saved ? cornersOf(saved, ratio).problem : null),
+    () => (ready && saved ? problemOf(saved, ratio) : null),
     [ratio, ready, saved]
   )
   const lines = useMemo(() => countingLines({ mode, lines: saved?.lines ?? [] }), [mode, saved])

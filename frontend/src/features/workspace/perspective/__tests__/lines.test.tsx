@@ -18,9 +18,9 @@ const CORNERS = [
   [1, 1],
   [0, 1],
 ]
-const corners_from_guides = vi.fn((_width: number, _height: number, { lines }: Guides) =>
+const fromLines = (_width: number, _height: number, { lines }: Guides): object =>
   lines.length < 2 ? { problem: 'tooFewLines' } : { corners: CORNERS }
-)
+const corners_from_guides = vi.fn(fromLines)
 
 beforeAll(() =>
   provideGeometry({
@@ -37,7 +37,7 @@ beforeAll(() =>
   })
 )
 beforeEach(() => {
-  corners_from_guides.mockClear()
+  corners_from_guides.mockReset().mockImplementation(fromLines)
   vi.mocked(findGuides).mockReset()
 })
 
@@ -202,9 +202,34 @@ describe('lines on the photo', () => {
     press('+ Upright line')
     expect(steps.mock.lastCall![0].geometry.corners).toEqual(CORNERS)
     expect(screen.getByRole('status')).toHaveTextContent('These lines contradict each other')
-    corners_from_guides.mockImplementation((_width, _height, { lines }) =>
-      lines.length < 2 ? { problem: 'tooFewLines' } : { corners: CORNERS }
-    )
+  })
+
+  it('advise less strength only if that helps', () => {
+    const lines = [0.3, 0.7].map((x): GuideLine => ({
+      from: [x, 0.2],
+      to: [x, 0.8],
+      direction: 'vertical',
+    }))
+    const shown = (helps: boolean) => {
+      corners_from_guides.mockImplementation((_width, _height, { strength }) =>
+        strength > 0 || !helps ? { problem: 'tooStrong' } : { corners: CORNERS }
+      )
+      const state = createDefaultQuickFixState()
+      state.geometry.guides = { mode: 'vertical', lines, strength: 1, aspect: 0 }
+      const { result } = renderHook(() =>
+        useLineTool({
+          source,
+          state,
+          ratio: 1.5,
+          possible: true,
+          onOpen: () => {},
+          onChange: () => {},
+        })
+      )
+      return result.current!.message
+    }
+    expect(shown(true)).toMatch('Choose less strength')
+    expect(shown(false)).toMatch('lean too much')
   })
 
   it('are found by themselves, or it says that there are none', async () => {

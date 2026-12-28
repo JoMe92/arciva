@@ -24,6 +24,8 @@ const texts: Texts = {
     'Diese Linien widersprechen sich. Verschieb eine davon oder entferne sie.',
   'This would distort the photo too much. Choose less strength, or move a line.':
     'Das würde das Foto zu stark verzerren. Wähl weniger Stärke oder verschieb eine Linie.',
+  'These lines lean too much to become straight. Move one of them.':
+    'Diese Linien sind zu schräg, um gerade zu werden. Verschieb eine davon.',
   'The photo follows the lines. Drag their ends to change them.':
     'Das Foto folgt den Linien. Zieh an ihren Enden, um sie zu ändern.',
   'This photo is straightened with lines.': 'Dieses Foto ist mit Linien ausgerichtet.',

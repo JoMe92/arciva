@@ -61,8 +61,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = tool?.type === 'mask' ? partOfTool(layer?.mask, tool) : undefined
   const retouching =
-    tool !== null &&
-    !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
+    tool !== null && !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)

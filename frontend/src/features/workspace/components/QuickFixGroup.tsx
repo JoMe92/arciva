@@ -134,10 +134,8 @@ export function QuickFixGroup({
         if (wanted !== name) return
         setOpen(true)
         // After its controls are there, or it could not scroll far enough.
-        requestAnimationFrame(() => {
-          titleRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
-          titleRef.current?.focus({ preventScroll: true })
-        })
+        showOpened(titleRef.current, 'start')
+        requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }))
       }),
     [name]
   )

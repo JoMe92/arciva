@@ -217,7 +217,8 @@
     align-items: center;
     justify-content: center;
     gap: 0.125rem;
-    padding-inline: 0.0625rem;
+    /* The gap between the tabs is enough beside the words. */
+    padding-inline: 0;
     font-size: var(--text-caption2);
     /* Lighter than other tabs, so that seven German words fit into the panel. */
     font-weight: 500;

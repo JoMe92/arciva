@@ -187,6 +187,7 @@ Where a new layer begins, the editor SHALL also offer templates, in sight at onc
 - **AND** one press or `O` changes between both, and they can be limited to shadows, midtones or highlights without losing what was painted
 - **AND** the color of the mask is not shown until the user asks for it
 - **AND** choosing one of the two again turns the brush on
+- **AND** the strength of the brush stands directly below "Lighten" and "Darken", at the same place on a phone and beside a photo
 
 #### Scenario: Dodge & Burn again
 - **WHEN** the photo has both layers already

@@ -58,10 +58,8 @@ function MaskTools(props: MaskToolsProps) {
         ? local.tool.shape
         : part?.type
   const all = part ? slidersOf(part, layer, local, disabled, sliderEvents, changePart) : []
-  const [size, edge, strength] = all
-  // Light is painted in many weak strokes, so their strength matters more than their edge.
-  const sliders =
-    part?.type !== 'brush' || !isTone(layer) ? all : compact ? [size, edge] : [size, strength, edge]
+  // Light is painted in many weak strokes, so there their strength stands above all others.
+  const sliders = part?.type === 'brush' && isTone(layer) ? all.slice(0, 2) : all
   const color = MASK_COLORS.find(({ value }) => value === local.display.color)!.rgb
 
   function changePart(change: Partial<MaskPart>) {
@@ -78,7 +76,7 @@ function MaskTools(props: MaskToolsProps) {
   const more = (close?: () => void) => <More {...{ layer, local, disabled, at }} onDone={close} />
   return (
     <div className="mask-tools space-y-1.5">
-      {isTone(layer) ? <ToneChoice {...{ layer, local, disabled, compact }} /> : null}
+      {isTone(layer) ? <ToneChoice {...{ layer, local, disabled }} /> : null}
       <div role="group" aria-label={t('Mask tools')} className="flex flex-wrap justify-between">
         {TOOLS.map((type) => (
           <button
@@ -158,7 +156,7 @@ function MaskTools(props: MaskToolsProps) {
           )}
         </div>
       </div>
-      <div className="layer-controls">
+      <div className={`layer-controls ${isTone(layer) ? 'layer-controls--tones' : ''}`}>
         {part?.type === 'image' ? <ObjectReach {...{ local, disabled }} /> : null}
         {sliders.map((slider) => (
           <SliderControl key={slider.label} inline {...slider} />
@@ -210,8 +208,7 @@ function ToneChoice({
   layer,
   local,
   disabled,
-  compact,
-}: Pick<MaskToolsProps, 'layer' | 'local' | 'disabled' | 'compact'>) {
+}: Pick<MaskToolsProps, 'layer' | 'local' | 'disabled'>) {
   const tones = tonesOf(layer.mask)
   return (
     <>
@@ -228,10 +225,8 @@ function ToneChoice({
           }}
         />
       </div>
-      {/* On a phone, the other sliders are below what is seen at first. */}
-      {compact ? (
-        <SliderControl inline {...strengthOf(local, disabled || local.part?.type !== 'brush')} />
-      ) : null}
+      {/* The other sliders are below what a phone shows at first. */}
+      <SliderControl inline {...strengthOf(local, disabled || local.part?.type !== 'brush')} />
       <div className="tone-choice">
         <ViewSegments
           label={t('Tones that change')}

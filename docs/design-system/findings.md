@@ -7,7 +7,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - An entry stays when it is repaired, and moves to the second table. Its number is never used again.
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
-- D181 to D201 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 and D203 come from the review after it, of the edit panel in a project.
+- D181 to D201 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 come from the review after it.
 
 ## Open
 
@@ -188,6 +188,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D199 | Low | The empty archive stood directly below its title | LAY-10 · [Layout](patterns.md#layout) | Eye |
 | D200 | Low | For a finger, the background colors of a social media image were 36 px | SPACE-2 · [Distances](foundations.md#distances) | Audit |
 | D201 | Low | In "Add from the library" on a phone, "In project" lay over "RAW" | PHOTO-6 · [Cards and tiles](components.md#cards-and-tiles) | `gridSelection.test.tsx` |
+| D204 | High | With text at 200 %, the last buttons of the header on a phone lay outside of the screen: "More actions" in a project at 360 px, and two of three in the library and on the page of projects | LAY-14, LAY-12 · [Header](components.md#header) | Eye |
 | D68 | Medium | One thing had several names: "Clear all filters", "Previous image", "Change date", "Move back to the projects", "Stack RAW pairs" beside "Clear all", "Previous photo", "Change capture date", "Unarchive", "Stack RAW and JPEG pairs" | WORD-7 · [Wording](patterns.md#wording) | `words.test.ts` |
 | D71 | Low | A collage had a button for deleting below its tile, while every other tile and row has a menu | LIST-2, MENU-1 · [Menu](components.md#menu) | `Creations.test.tsx` |
 

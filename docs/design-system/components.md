@@ -397,7 +397,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Samples of grain
 
-`GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. The part of the photo is there at once, and the grain follows tile by tile, so nothing moves (FB-4). `JudgeHint` below says that grain is judged at 100 %, and its button leads there.
+`GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. The tile is `.choice-tile`, a `button` with `aria-pressed`, which also gives it the chosen look and the ring of the focus. Three of them stand beside each other in a panel of 320 px, so that the films and **Amount** are seen together. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. Until its sample is there, a tile has a quiet area of the same size: a photo without grain would look like **None** (FB-4). `placeForGrain` finds the calmest part with middle tones, because leaves hide grain. The sliders below keep their place also for **None**. `JudgeHint` says where grain is judged, and its button leads there. Its texts lie above each other, so its height never changes.
 
 ## Assistant
 

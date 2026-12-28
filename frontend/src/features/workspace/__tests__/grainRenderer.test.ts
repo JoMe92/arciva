@@ -64,7 +64,7 @@ describe.skipIf(!knowsFilms)('the films of the renderer', () => {
       color: Number(color),
       formats: formats === 'true',
     }))
-    expect(GRAIN_FILMS.map(({ name: _name, ...film }) => film)).toEqual(listed)
+    expect(GRAIN_FILMS.map(({ name: _name, note: _note, ...film }) => film)).toEqual(listed)
   })
 
   it('look the same in a sample as in the photo', async () => {
@@ -90,4 +90,21 @@ it('shows grain at an even place of middle brightness', () => {
   const place = placeForGrain({ data, width, height } as ImageData, { width: 0.2, height: 0.2 })
   expect(place.x).toBeGreaterThan(0.55)
   expect(place.y).toBeGreaterThan(0.55)
+})
+
+it('prefers a bright sky to leaves, also if these are of middle brightness', () => {
+  const [width, height] = [160, 80]
+  const data = new Uint8ClampedArray(width * height * 4).fill(255)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const value = y < 24 ? 190 : 115 + 45 * Math.sin(x * 2.1) * Math.cos(y * 1.7)
+      data.set([value, value, value], 4 * (y * width + x))
+    }
+  const part = { width: 0.1, height: 0.1 }
+  expect(placeForGrain({ data, width, height } as ImageData, part).y).toBeLessThan(0.3)
+  // A part as large as the photo has only one place.
+  expect(placeForGrain({ data, width, height } as ImageData, { width: 1, height: 1 })).toEqual({
+    x: 0.5,
+    y: 0.5,
+  })
 })

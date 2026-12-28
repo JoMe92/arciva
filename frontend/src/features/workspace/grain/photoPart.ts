@@ -9,39 +9,71 @@ export type Size = { width: number; height: number }
 /** A part before it has the edits. `developed` says whether the server already did that. */
 export type RawPart = PhotoPart & { developed: boolean }
 
-const PLACES = 7
-/** Grain is strongest in middle gray, and even areas do not hide it. */
+/** Grain is strongest in middle gray, and only even areas do not hide it. */
 const BEST_BRIGHTNESS = 0.45
-const BEST_CONTRAST = 0.04
+const WEIGHT_OF_DETAIL = 8
+/** Pixels of the longer side in which a place is looked for. Smaller, leaves look like a sky. */
+const MEASURED = 1600
 
-/** A place with middle brightness and few details. `width` is that of the part, from 0 to 1. */
+/** The calmest place with middle brightness. `part` is the size of the part, from 0 to 1. */
 export function placeForGrain({ data, width, height }: ImageData, part: Size): Place {
-  const [w, h] = [
-    Math.min(width, Math.max(3, Math.round(part.width * width))),
-    Math.min(height, Math.max(3, Math.round(part.height * height))),
-  ]
+  // A part covers two by two blocks, so that it can also lie between two others.
+  const block = {
+    width: Math.max(1, Math.floor((Math.min(1, part.width) * width) / 2)),
+    height: Math.max(1, Math.floor((Math.min(1, part.height) * height) / 2)),
+  }
+  const columns = Math.floor(width / block.width)
+  const rows = Math.floor(height / block.height)
+  const brightness = new Float64Array(columns * rows)
+  const detail = new Float64Array(columns * rows)
+  const above = new Float32Array(width)
+  for (let y = 0; y < rows * block.height; y++) {
+    const row = Math.floor(y / block.height) * columns
+    let before = 0
+    for (let x = 0; x < columns * block.width; x++) {
+      const at = 4 * (y * width + x)
+      const value = (0.3 * data[at] + 0.59 * data[at + 1] + 0.11 * data[at + 2]) / 255
+      const cell = row + Math.floor(x / block.width)
+      brightness[cell] += value
+      if (x && y) detail[cell] += Math.abs(value - before) + Math.abs(value - above[x])
+      before = value
+      above[x] = value
+    }
+  }
+  const pixels = block.width * block.height
   let best = { x: 0.5, y: 0.5, distance: Infinity }
-  for (let row = 0; row < PLACES; row++) {
-    for (let column = 0; column < PLACES; column++) {
-      const left = Math.round((column / (PLACES - 1)) * (width - w))
-      const top = Math.round((row / (PLACES - 1)) * (height - h))
-      let [sum, squares] = [0, 0]
-      for (let y = top; y < top + h; y++) {
-        for (let x = left; x < left + w; x++) {
-          const at = 4 * (y * width + x)
-          const value = (0.3 * data[at] + 0.59 * data[at + 1] + 0.11 * data[at + 2]) / 255
-          sum += value
-          squares += value * value
-        }
-      }
-      const mean = sum / (w * h)
-      const contrast = Math.sqrt(Math.max(0, squares / (w * h) - mean * mean))
-      const distance = Math.abs(mean - BEST_BRIGHTNESS) + 2 * Math.abs(contrast - BEST_CONTRAST)
+  for (let row = 0; row + 1 < rows; row++) {
+    for (let column = 0; column + 1 < columns; column++) {
+      const first = row * columns + column
+      const cells = [first, first + 1, first + columns, first + columns + 1]
+      const tones = cells.map((cell) => brightness[cell] / pixels)
+      const mean = tones.reduce((sum, tone) => sum + tone, 0) / 4
+      const edges = cells.reduce((sum, cell) => sum + detail[cell] / pixels, 0) / 4
+      const distance =
+        WEIGHT_OF_DETAIL * edges +
+        Math.abs(mean - BEST_BRIGHTNESS) +
+        (Math.max(...tones) - Math.min(...tones))
       if (distance < best.distance)
-        best = { x: (left + w / 2) / width, y: (top + h / 2) / height, distance }
+        best = {
+          x: ((column + 1) * block.width) / width,
+          y: ((row + 1) * block.height) / height,
+          distance,
+        }
     }
   }
   return { x: best.x, y: best.y }
+}
+
+/** Whether nothing in it has a color, except for what saving as JPEG leaves behind. */
+export function isGray({ data }: ImageData): boolean {
+  for (let at = 0; at < data.length; at += 4)
+    if (
+      Math.max(data[at], data[at + 1], data[at + 2]) -
+        Math.min(data[at], data[at + 1], data[at + 2]) >
+      2
+    )
+      return false
+  return true
 }
 
 function draw(
@@ -75,7 +107,7 @@ export async function partOfPreview(
     height: Math.min(photo.height, wanted.height),
   }
   const share = { width: size.width / photo.width, height: size.height / photo.height }
-  const scale = 256 / Math.max(bitmap.width, bitmap.height)
+  const scale = Math.min(1, MEASURED / Math.max(bitmap.width, bitmap.height))
   const small = draw(bitmap, {
     width: Math.max(1, Math.round(bitmap.width * scale)),
     height: Math.max(1, Math.round(bitmap.height * scale)),

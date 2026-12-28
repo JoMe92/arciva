@@ -142,6 +142,34 @@ export function grainOfLook({ look }: { look: QuickFixLookState | null }): Grain
   return grain.amount > 0 ? { name: look.name, grain } : null
 }
 
+/** Grain without a seed has this pattern in the renderer. */
+const STANDARD_SEED = 42
+
+/** Also grain that was switched off here, which then hides that of the look. */
+export const isOwnGrain = ({ amount, profile, seed }: QuickFixGrainState) =>
+  amount > 0 || profile !== undefined || seed !== undefined
+
+type WithGrain = { grain: QuickFixGrainState; look: QuickFixLookState | null }
+
+/** The grain that the photo has now, its own or that of its look, as if it was its own. */
+export function grainNow({ grain, look }: WithGrain): QuickFixGrainState {
+  const ofLook = isOwnGrain(grain) ? null : grainOfLook({ look })
+  if (!ofLook || !look) return grain
+  const { amount, seed = STANDARD_SEED } = ofLook.grain
+  return { ...ofLook.grain, amount: Number((amount * look.strength).toFixed(4)), seed }
+}
+
+/** Changes the grain that the photo has now. That of a look becomes its own by this. */
+export function withGrainValues<T extends WithGrain>(
+  state: T,
+  values: Partial<QuickFixGrainState>
+): T {
+  const grain = { ...grainNow(state), ...values }
+  // Without a seed, an amount of 0 would bring back the grain of the look.
+  if (grain.seed === undefined && grainOfLook(state)) grain.seed = STANDARD_SEED
+  return { ...state, grain }
+}
+
 export const vignetteEqual = (a: QuickFixVignetteState, b: QuickFixVignetteState) =>
   JSON.stringify(a) === JSON.stringify(b)
 

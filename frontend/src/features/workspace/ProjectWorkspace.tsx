@@ -89,6 +89,7 @@ import {
   withoutLook,
   areQuickFixStatesEqual,
   copyChangedGroups,
+  changedTool,
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
@@ -2624,7 +2625,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
-      description = t('Quick Fix Adjustment'),
+      description?: string,
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
@@ -2649,7 +2650,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!changed) return
 
       const step = {
-        description,
+        description: description ?? changedTool(before, after) ?? t('Quick Fix Adjustment'),
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
       }

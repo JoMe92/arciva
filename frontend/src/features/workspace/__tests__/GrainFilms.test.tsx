@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ProfilePhoto } from '../components/ProfileTool'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import type { QuickFixGrainState } from '../edits/detail'
 import { GRAIN_FILMS } from '../grain/films'
@@ -24,6 +25,8 @@ const LOOK = {
   adjustments: { grain: { amount: 0.4, size: 'medium', profile: 'cine-super8', seed: 5 } },
 }
 let state: QuickFixState
+/** Each test has a photo of its own, because the tool remembers what it took away from one. */
+let photos = 0
 
 function open(grain?: QuickFixGrainState, look?: typeof LOOK, compact = false) {
   state = {
@@ -31,8 +34,10 @@ function open(grain?: QuickFixGrainState, look?: typeof LOOK, compact = false) {
     ...(grain && { grain }),
     ...(look && { look }),
   } as QuickFixState
+  const photo = { id: `photo-${++photos}`, type: 'JPEG' } as ProfilePhoto
   const panel = () => (
     <QuickFixPanel
+      photo={photo}
       compact={compact}
       hasSelection
       selectionCount={1}
@@ -133,8 +138,7 @@ describe('the library of grain', () => {
   it('says when the grain comes from the look, and lets the user replace it', () => {
     const update = open(undefined, LOOK)
     expect(screen.getByText(/look “Evening” brings this grain: Super 8/)).toBeTruthy()
-    // Nothing is chosen for the photo itself.
-    expect(within(films()).queryAllByRole('button', { pressed: true })).toEqual([])
+    expect(pressed()).toEqual(['Super 8'])
     press('None')
     expect(state.grain).toEqual({ amount: 0, size: 'medium', seed: 5 })
     update()
@@ -145,6 +149,88 @@ describe('the library of grain', () => {
     // The pattern stays in its place.
     press('Super 16')
     expect(state.grain).toMatchObject({ profile: 'cine-super16', seed: 5 })
+  })
+
+  const amount = () => screen.queryByRole('slider', { name: 'Amount' }) as HTMLInputElement | null
+  const slideTo = (value: number) => {
+    fireEvent.pointerDown(amount()!)
+    fireEvent.change(amount()!, { target: { value: String(value) } })
+    fireEvent.pointerUp(amount()!)
+  }
+
+  it('changes the strength of the grain of a look, and keeps its film (EDIT-17)', () => {
+    const update = open(undefined, { ...LOOK, strength: 0.5 })
+    expect(amount()!.value).toBe('20')
+    slideTo(60)
+    expect(state.grain).toEqual({ amount: 0.6, size: 'medium', profile: 'cine-super8', seed: 5 })
+    update()
+    expect(pressed()).toEqual(['Super 8'])
+    // Also at 0, where it must not become the grain of the look again.
+    slideTo(0)
+    update()
+    expect(pressed()).toEqual(['Super 8'])
+    expect(amount()!.value).toBe('0')
+    press('Use the grain of the look')
+    update()
+    expect(amount()!.value).toBe('20')
+  })
+
+  it('has no strength to set without grain', () => {
+    const update = open()
+    press('Black & White')
+    expect(amount()).toBeNull()
+    expect(screen.getByText('Choose a grain, then set its strength here.')).toBeTruthy()
+    press('Fine 50')
+    update()
+    expect(amount()!.value).toBe('35')
+    // The slider of the simple grain stays while it is moved to 0.
+    state = { ...state, grain: { amount: 0.3, size: 'coarse' } }
+    update()
+    slideTo(0)
+    update()
+    expect(state.grain).toEqual({ amount: 0, size: 'coarse' })
+    expect(amount()).toBeTruthy()
+    expect(pressed()).toEqual(['Coarse'])
+    press('None')
+    update()
+    expect(amount()).toBeNull()
+  })
+
+  it('brings back a film with all its values after "None"', () => {
+    const film = {
+      amount: 0.6,
+      size: 'medium',
+      profile: 'slide-50',
+      scale: 1.4,
+      color: 0.7,
+      seed: 8,
+    } as const
+    const update = open(film)
+    press('None')
+    update()
+    expect(state.grain).toEqual({ amount: 0, size: 'medium' })
+    press('Slide 50')
+    expect(state.grain).toEqual(film)
+  })
+
+  it('gives a black and white photo gray grain, and says what the films do to colors', () => {
+    const update = open({ amount: 0.3, size: 'medium', profile: 'neg-portrait-400', seed: 1 })
+    press('Black & White')
+    expect(screen.getByText('Only the grain. The colors stay.')).toBeTruthy()
+    state = { ...state, color: { ...state.color, saturation: -1 } }
+    update()
+    expect(screen.queryByText('Only the grain. The colors stay.')).toBeNull()
+    press('Color negative')
+    expect(drawn.grains.at(-1)!['neg-portrait-400']).toMatchObject({ color: 0 })
+    const share = screen.getByRole('slider', { name: 'Color share', hidden: true })
+    expect(share).toHaveProperty('disabled', true)
+    expect(share).toHaveProperty('value', '0')
+    expect(state.grain.color).toBeUndefined()
+  })
+
+  it('says for the simple grain that a smaller picture shows more of it', () => {
+    open({ amount: 0.3, size: 'fine' })
+    expect(screen.getByText(/^This grain looks coarser in a smaller picture/)).toBeTruthy()
   })
 
   it('leads to 100 %, and back', () => {

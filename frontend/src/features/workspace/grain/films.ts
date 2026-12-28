@@ -12,6 +12,8 @@ export type GrainFilm = {
   color: number
   /** Super 8 and Super 16 are formats themselves. */
   formats: boolean
+  /** For names that do not explain themselves. */
+  note?: string
 }
 
 const film = (
@@ -19,8 +21,11 @@ const film = (
   id: string,
   name: string,
   color: number,
-  formats = true
-): GrainFilm => ({ id, group, name, color, formats })
+  formats = true,
+  note?: string
+): GrainFilm => ({ id, group, name, color, formats, note })
+
+const PUSHED = t('Exposed in little light and developed for longer, which makes the grain coarse.')
 
 /**
  * The only place with the names of the films. They say what kind of film it is and name no
@@ -32,8 +37,8 @@ export const GRAIN_FILMS: GrainFilm[] = [
   film('blackWhite', 'bw-classic-400', t('Classic 400'), 0),
   film('blackWhite', 'bw-modern-100', t('Modern 100'), 0),
   film('blackWhite', 'bw-modern-400', t('Modern 400'), 0),
-  film('blackWhite', 'bw-pushed-1600', t('Pushed 1600'), 0),
-  film('blackWhite', 'bw-pushed-3200', t('Pushed 3200'), 0),
+  film('blackWhite', 'bw-pushed-1600', t('Pushed 1600'), 0, true, PUSHED),
+  film('blackWhite', 'bw-pushed-3200', t('Pushed 3200'), 0, true, PUSHED),
   film('negative', 'neg-portrait-160', t('Portrait 160'), 0.35),
   film('negative', 'neg-portrait-400', t('Portrait 400'), 0.35),
   film('negative', 'neg-everyday-200', t('Everyday 200'), 0.35),
@@ -42,7 +47,14 @@ export const GRAIN_FILMS: GrainFilm[] = [
   film('slide', 'slide-100', t('Slide 100'), 0.25),
   film('cine', 'cine-50d', t('Daylight 50'), 0.3),
   film('cine', 'cine-250d', t('Daylight 250'), 0.3),
-  film('cine', 'cine-500t', t('Tungsten 500'), 0.35),
+  film(
+    'cine',
+    'cine-500t',
+    t('Tungsten 500'),
+    0.35,
+    true,
+    t('Film for the warm light of lamps. Here only its grain counts, not its colors.')
+  ),
   film('cine', 'cine-super16', 'Super 16', 0.3, false),
   film('cine', 'cine-super8', 'Super 8', 0.3, false),
 ]

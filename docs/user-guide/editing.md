@@ -78,7 +78,9 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 ## Film grain
 
-**Detail → Grain** gives a photo the grain of a film. Choose a kind of film first: **Black & White**, **Color negative**, **Slide** or **Cinema**. Each film is shown on a small part of your own photo at 100 %, in the way it looks after a tap. **None** takes the grain away.
+**Detail → Grain** gives a photo the grain of a film. Choose a kind of film first: **Black & White**, **Color negative**, **Slide** or **Cinema**. Each film is shown on a small part of your own photo at 100 %, in the way it looks after a tap. **None** takes the grain away. If you choose the same film again, it comes back with your settings, as long as Arciva stays open.
+
+The films under **Black & White** also suit a color photo: only their grain is used, and the colors stay. In a black and white photo, the grain of every film is gray.
 
 | Setting | What it does |
 | --- | --- |
@@ -92,8 +94,8 @@ For a post or a story, turn the frame with the button at the end of the list: th
 - **Judge grain at 100 %.** The whole photo on the screen is much smaller than it really is, and shows only a little of a fine grain. **Show at 100%** zooms there.
 - The grain belongs to the photo and not to its size: the preview, the zoomed photo and the export show the same grain. If you crop a photo, its grain becomes larger, as with film.
 - Each photo has a pattern of its own. It keeps it when you paste the edits of another photo.
-- If the grain comes from a look, the tool says so. What you choose there takes its place.
-- **Simple** is the grain from before, fine, medium or coarse. Its size counts in pixels, so a large export looks finer than the preview. Photos that have it do not change.
+- If the grain comes from a look, the tool says so and shows its film and strength. What you choose or change there takes its place, and **Use the grain of the look** brings it back.
+- **Simple** is the grain from before, fine, medium or coarse. Its size counts in pixels, so it looks coarser in the preview than in a large export. Photos that have it do not change.
 
 The names say what kind of film is meant. They follow no product, because none was measured.
 

@@ -66,6 +66,7 @@ export {
 export {
   mirrorEdits,
   copyChangedGroups,
+  changedTool,
   withFraming,
   groupsToCopy,
   copyGroups,

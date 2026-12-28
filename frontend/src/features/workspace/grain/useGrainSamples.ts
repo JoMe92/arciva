@@ -11,7 +11,7 @@ import { partOfPreview, sharpPart, type RawPart, type Size } from './photoPart'
 
 /** Points on the screen. Enough for the widest tile, in which the middle of a part is shown. */
 const WIDTH = 240
-const HEIGHT = 180
+const HEIGHT = 160
 /** Pixels, also on a phone with many of them for each point. */
 const LARGEST = 640
 

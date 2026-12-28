@@ -264,6 +264,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-10 | `Ctrl+Z` takes back the last step, whatever it was, and a notice says what it was | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-11 | Nothing inside an edit asks before it deletes, because every step can be taken back | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-12 | Edits can be copied from one photo to all chosen ones, as one step | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
+| EDIT-17 | A control shows what the photo has now, also if a look brought it. Moving it changes exactly that, and what the photo does not have gets no control | [A slider](interactions.md#a-slider) | `GrainFilms.test.tsx` |
 
 ## Layers and masks
 

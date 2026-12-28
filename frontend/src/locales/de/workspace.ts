@@ -712,8 +712,8 @@ const texts: Texts = {
   'Kinds of film': 'Arten von Film',
   'This photo has its own setting instead of the grain of the look “{name}”.':
     'Dieses Foto hat eine eigene Einstellung statt der Körnung vom Look „{name}“.',
-  'The look “{name}” brings this grain: {grain}. What you choose here takes its place.':
-    'Der Look „{name}“ bringt diese Körnung mit: {grain}. Was du hier wählst, ersetzt sie.',
+  'The look “{name}” brings this grain: {grain}. What you choose or change here takes its place.':
+    'Der Look „{name}“ bringt diese Körnung mit: {grain}. Was du hier wählst oder änderst, ersetzt sie.',
   'Use the grain of the look': 'Körnung des Looks verwenden',
   Roughness: 'Rauheit',
   'Film format': 'Filmformat',
@@ -725,6 +725,16 @@ const texts: Texts = {
   'Loading all pixels of the photo…': 'Alle Pixel des Fotos werden geladen…',
   'Judge grain at {percent}. A smaller picture shows less of it.':
     'Körnung bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
+  'This grain looks coarser in a smaller picture. Judge it at {percent}.':
+    'Diese Körnung wirkt in einem kleineren Bild gröber. Bei {percent} beurteilen.',
+  'An export in full size has this grain.': 'Ein Export in voller Größe hat diese Körnung.',
+  'Only the grain. The colors stay.': 'Nur die Körnung. Die Farben bleiben.',
+  'Choose a grain, then set its strength here.':
+    'Wähle eine Körnung. Hier stellst du dann ihre Stärke ein.',
+  'Exposed in little light and developed for longer, which makes the grain coarse.':
+    'Bei wenig Licht belichtet und länger entwickelt, darum ist das Korn grob.',
+  'Film for the warm light of lamps. Here only its grain counts, not its colors.':
+    'Film für das warme Licht von Lampen. Hier zählt nur seine Körnung, nicht seine Farben.',
 }
 
 export default texts

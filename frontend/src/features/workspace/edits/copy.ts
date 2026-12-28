@@ -107,6 +107,15 @@ const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
   { group: 'geometry', title: t('Geometry') },
 ]
 
+/** The tool that made `after` out of `before`, or null if it was more than one. */
+export function changedTool(before: QuickFixState, after: QuickFixState): string | null {
+  const changed = (Object.keys(after) as QuickFixGroupKey[]).filter(
+    (group) => !deepEqual(before[group], after[group])
+  )
+  if (changed.length !== 1) return null
+  return COPIED_GROUPS.find(({ group }) => group === changed[0])?.title ?? null
+}
+
 /** Those that were changed in a photo. Repairs only fit the photo they were made for. */
 export function groupsToCopy(state: QuickFixState | null | undefined) {
   if (!state) return []

@@ -271,7 +271,7 @@ describe('dialogs', () => {
     }
   })
 
-  it('are announced with "…" by the entry that opens them (MENU-3, D184)', () => {
+  it('are announced with "…" by the entry that opens them (MENU-3, D208)', () => {
     const names =
       'Change capture date|Change place|Title and keywords|Film data|Change film data|' +
       'Kind of photo|Merge to HDR|Merge to panorama|Social media image|Print|' +

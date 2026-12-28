@@ -61,6 +61,27 @@ def _turn_place(step: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _turn_perspective(geometry: dict[str, Any]) -> dict[str, Any]:
+    """The corners and guides that the geometry has, for a photo turned clockwise."""
+    result: dict[str, Any] = {}
+    if corners := geometry.get("corners"):
+        # What was at the bottom left is at the top left now.
+        turned = [_turn_point(corner) for corner in corners]
+        result["corners"] = [turned[3], *turned[:3]]
+    if guides := geometry.get("guides"):
+        other = {"vertical": "horizontal", "horizontal": "vertical"}
+        result["guides"] = {
+            **guides,
+            "mode": other.get(guides["mode"], guides["mode"]),
+            "lines": [
+                {**_turn_place(line), "direction": other[line["direction"]]}
+                for line in guides.get("lines") or []
+            ],
+            "aspect": 0.0 - (guides.get("aspect") or 0.0),
+        }
+    return result
+
+
 def _turn_once(quick_fix: dict[str, Any]) -> dict[str, Any]:
     """Adjustments that do to a photo turned clockwise what these did before."""
     result = dict(quick_fix)
@@ -89,6 +110,7 @@ def _turn_once(quick_fix: dict[str, Any]) -> dict[str, Any]:
             "horizontal": -(geometry.get("vertical") or 0.0),
             "flipVertical": bool(geometry.get("flipHorizontal")),
             "flipHorizontal": bool(geometry.get("flipVertical")),
+            **_turn_perspective(geometry),
         }
     if quick_fix.get("retouch"):
         result["retouch"] = [_turn_place(step) for step in quick_fix["retouch"]]

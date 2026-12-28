@@ -322,7 +322,7 @@ function Development(props: FilmToolProps) {
                 ? t('The place you pick becomes neutral.')
                 : t('For black, pick the clear edge of the film, beside the picture.')}
           </p>
-          {local.error ? <p className="field-error">{local.error}</p> : null}
+          {local.failure ? <p className="field-error">{local.failure.message}</p> : null}
         </>
       ) : null}
     </div>

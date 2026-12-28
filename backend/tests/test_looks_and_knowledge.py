@@ -9,7 +9,7 @@ import pytest
 from PIL import Image, ImageCms, ImageOps
 
 import arciva_imaging
-from backend.app import schemas
+from backend.app import models, schemas
 from backend.app.services import agent, agent_pictures, knowledge, look_match
 
 from test_agent import _ask, _follow, program  # noqa: F401
@@ -148,11 +148,16 @@ def test_calculates_what_lenses_do():
 
 @pytest.mark.asyncio
 async def test_matches_photos_to_a_photo_and_takes_it_back(
-    chat, client, add_photo  # noqa: F811
+    chat, client, add_photo, TestSessionLocal  # noqa: F811
 ):
     example = await add_photo(jpeg(scene(2)), "example.jpg")
     photo = await add_photo(jpeg(scene(5)), "photo.jpg")
     project = str(add_photo.project_id)
+    async with TestSessionLocal() as db:
+        # As after an import. A photo is only turned if its shape is known.
+        (await db.get(models.Asset, photo.id)).width = 480
+        (await db.get(models.Asset, photo.id)).height = 320
+        await db.commit()
     call = await chat(project_id=project, photo_id=photo.id)
     crop = {"rotation": 2.0, "aspect_ratio": 1.0}
     await call("adjust_photos", photos="open", advanced={"crop": crop})

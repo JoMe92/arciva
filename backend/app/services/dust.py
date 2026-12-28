@@ -7,7 +7,6 @@ like those that a user paints, so that it can be moved, changed and deleted.
 
 from __future__ import annotations
 
-import asyncio
 import math
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +16,9 @@ from typing import Any, NamedTuple
 
 import numpy as np
 from PIL import Image
+
+from . import model_sessions
+from .model_sessions import Stop
 
 MODEL = Path(__file__).resolve().parents[1] / "data" / "dust.onnx"
 #: The long edge in which the model knows the sizes of dust.
@@ -73,19 +75,12 @@ class Repair(NamedTuple):
 
 
 def _session() -> Any:
-    # Takes a while to load, and most processes never need it.
-    import onnxruntime
-
-    options = onnxruntime.SessionOptions()
-    # Leaves room for requests and photos.
-    options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
-    options.enable_cpu_mem_arena = False
-    return onnxruntime.InferenceSession(
-        str(MODEL), options, providers=["CPUExecutionProvider"]
-    )
+    # Leaves one core for requests and photos: somebody waits for the result.
+    threads = max(1, (os.cpu_count() or 2) - 1)
+    return model_sessions.on_processor(MODEL, threads=threads)
 
 
-def _certainty(pixels: np.ndarray) -> np.ndarray:
+def _certainty(stop: Stop, pixels: np.ndarray) -> np.ndarray:
     """How certain it is that there is dust, for each square of 2 x 2 pixels."""
     session = _session()
     height, width = pixels.shape[:2]
@@ -99,7 +94,7 @@ def _certainty(pixels: np.ndarray) -> np.ndarray:
             missing = [(0, -side % _GRID) for side in part.shape[:2]]
             part = np.pad(part, (*missing, (0, 0)), "edge")
             batch = part.transpose(2, 0, 1)[None].astype(np.float32) / 255
-            found = session.run(None, {"image": batch})[0][0, 0]
+            found = stop.run(session, None, {"image": batch})[0][0, 0]
             inside = answer[
                 top // _SCALE : (top + _TILE) // _SCALE,
                 left // _SCALE : (left + _TILE) // _SCALE,
@@ -316,17 +311,18 @@ def _source(
     return None
 
 
-def _look(photo: bytes) -> list[Repair]:
+def _look(stop: Stop, photo: bytes) -> list[Repair]:
     with Image.open(BytesIO(photo)) as file:
         pixels = np.asarray(file.convert("RGB"))
     height, width = pixels.shape[:2]
-    spots = _spots(_certainty(pixels))
+    spots = _spots(_certainty(stop, pixels))
     dusty = _covered(spots, (width, height))
     noise = _noise(pixels)
     spots = [_check(pixels, dusty, noise, spot) for spot in spots]
     spots = [spot for spot in spots if spot.confidence >= LEAST_CONFIDENCE]
     repairs = []
     for spot in spots:
+        stop.check()
         source = _source(pixels, dusty, spot)
         if source is None:
             # Nothing nearby is clean, so covering it would make things worse.
@@ -344,4 +340,4 @@ def _look(photo: bytes) -> list[Repair]:
 
 async def find(photo: bytes) -> list[Repair]:
     """The dust in a photo, most certain first. Its long edge is `LONG_EDGE` at most."""
-    return await asyncio.get_running_loop().run_in_executor(_worker, _look, photo)
+    return await model_sessions.run_until_left(_worker, _look, photo)

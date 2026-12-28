@@ -34,6 +34,7 @@ import io.github.jome92.arciva.card.MediaKinds
 import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
@@ -234,6 +235,22 @@ class AppTest {
         open()
         waitFor("page of the server", "location.origin", "\"$origin\"")
         assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+        waitForThePagesOwnQuestions()
+    }
+
+    /**
+     * The page asks who is logged in, too, and its answer can come later than the one above. The
+     * app would then learn the account again, although a test has let it leave meanwhile.
+     */
+    private fun waitForThePagesOwnQuestions() {
+        waitFor("page of the account", "!!document.querySelector('a[href=\"/library\"]')")
+        // The page can have asked a second time, while the app still waits for the first answer.
+        val isAsking = {
+            Thread.getAllStackTraces().values.any { calls -> calls.any { it.className == OfflineServer::class.java.name } }
+        }
+        val end = System.currentTimeMillis() + 60_000
+        while (isAsking() && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertFalse("the app still waits for an answer", isAsking())
     }
 
     /**
@@ -880,8 +897,9 @@ class AppTest {
             for ((project, copy) in listOf("7" to true, "8" to false)) {
                 announced.clear()
                 arrived.clear()
+                // The Wi-Fi of the emulator is dead now and then, and only its mobile data is left.
                 val options = JSONObject().put("tree", "$tree").put("name", "Card").put("account", "me")
-                    .put("project", project).put("title", title).put("copy", copy).put("photos", 3)
+                    .put("project", project).put("title", title).put("copy", copy).put("photos", 3).put("mobileData", true)
                 assertEquals("ok:$copy", await("Capacitor.nativePromise('ArcivaCard', 'start', $options).then(x => x.copy)"))
                 val end = System.currentTimeMillis() + 90_000
                 while (arrived.size < 3 && System.currentTimeMillis() < end) Thread.sleep(250)
@@ -991,7 +1009,7 @@ class AppTest {
         fun begin(copy: Boolean, tree: String) {
             project++
             val options = JSONObject().put("tree", tree).put("name", "Card").put("account", "me")
-                .put("title", "$title $project").put("copy", copy).put("photos", 3)
+                .put("title", "$title $project").put("copy", copy).put("photos", 3).put("mobileData", true)
             await("start", options)
         }
 

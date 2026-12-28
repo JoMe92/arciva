@@ -6,7 +6,7 @@ How an assistant operates Arciva for a user, and what it must not do.
 ## Requirements
 
 ### Requirement: Chat beside every page
-Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, except while the user types or a dialog or a menu is open. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place.
+Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, also beside a dialog, except while the user types, a menu is open, or a question before something is lost waits for its answer. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place.
 
 #### Scenario: Project with all photos
 - **WHEN** a user asks for a new project with all photos
@@ -19,6 +19,42 @@ Users who have switched on the AI functions SHALL be able to open a chat on ever
 #### Scenario: Question about a photo that fills the screen
 - **WHEN** a user opens the chat in the full screen view of a photo and asks what does not work in it
 - **THEN** the chat names this photo, the answer is about it, and it stays visible
+
+### Requirement: Chat beside dialogs
+Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. On screens from 1024 px width and 500 px height, the dialog SHALL move aside for the chat. On smaller ones, the chat SHALL lie over the dialog. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost SHALL cover the chat until it is answered.
+
+A request SHALL include the title of the dialog, its part, and the message about a failure it shows. It SHALL NOT include what is in fields, and passwords, tokens and keys SHALL be taken out of the message. The chat SHALL name the dialog and the part. A failure in the settings for sharing SHALL offer to ask the assistant, which prepares the question and leaves it to the user to send it.
+
+#### Scenario: Help while connecting
+- **WHEN** a user has entered a token in the settings, opens the chat, asks for help and closes it
+- **THEN** the settings are still open with the token in the field, and the request contained the part "Sharing" but not the token
+
+#### Scenario: On a phone
+- **WHEN** a user opens the chat in a dialog at 390 px width and closes it with "back"
+- **THEN** the chat is closed, and the dialog is as it was
+
+#### Scenario: Question before deleting
+- **WHEN** a dialog asks whether a gallery should be deleted while the chat is open
+- **THEN** the chat is covered, and the key A does nothing until the question is answered
+
+#### Scenario: Answer that leads to another page
+- **WHEN** an answer wants to open the library while the dialog for sharing is open
+- **THEN** the page stays, and the chat says that the dialog has to be closed first
+
+#### Scenario: Failure
+- **WHEN** Fly.io refuses a token and the user chooses "Ask the assistant"
+- **THEN** the chat opens with a question about this message, after what the user had already written there
+
+### Requirement: Copying answers
+Users SHALL be able to select and copy the text of the chat, also in the window of the desktop application. A finished answer SHALL have a button that copies all of it. A command SHALL be shown as a block of its own, with a button that copies only the command. Where the browser does not allow the clipboard, the button SHALL select the text and say so.
+
+#### Scenario: Command on a phone
+- **WHEN** an answer has a command and the user presses "Copy command"
+- **THEN** the clipboard has the command alone, without the sentences around it
+
+#### Scenario: Page without HTTPS
+- **WHEN** a user presses "Copy" on a page where the clipboard is not allowed
+- **THEN** the text is selected, and the chat says that it can be copied from there
 
 ### Requirement: Room for the chat
 On screens from 1024 px width and 500 px height, users SHALL be able to set the width of the chat freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. The device SHALL keep the chosen width. On every screen, the chat SHALL also be able to fill the whole screen. When the chat then leads to a photo or a page, it SHALL make way for it.
@@ -59,7 +95,7 @@ The assistant SHALL finish tasks for many photos on its own, such as sorting a l
 - **THEN** the button says when the task is finished, and the page does not change by itself
 
 ### Requirement: Help with the application
-The assistant SHALL explain how Arciva works from a guide that belongs to the application, with the names of the controls as they are on the page. On request it SHALL lead to the page and highlight what to press, one control after the other. On phones the user SHALL decide when to leave the chat for that.
+The assistant SHALL explain how Arciva works from a guide that belongs to the application, with the names of the controls as they are on the page. On request it SHALL lead to the page and highlight what to press, one control after the other. On phones the user SHALL decide when to leave the chat for that. It SHALL explain how to share a gallery, connect Arciva with Fly.io, get a token if an organisation requires single sign-on, take over the selection of a client and deliver finished photos. It SHALL be able to open every part of the settings, and SHALL say if a part is only for the owner of the server.
 
 #### Scenario: Show me
 - **WHEN** a user asks where to crop a photo and wants to see it
@@ -68,6 +104,10 @@ The assistant SHALL explain how Arciva works from a guide that belongs to the ap
 #### Scenario: Control renamed
 - **WHEN** a control the guide names is renamed on the page
 - **THEN** a test fails
+
+#### Scenario: Not the owner
+- **WHEN** a user who is not the owner asks how to connect Fly.io
+- **THEN** the assistant says that the owner has to do it, and does not open the settings
 
 ### Requirement: Questions about the storage
 The assistant SHALL answer how much space is used and free and how many more photos can be imported, with the same numbers as the settings. It SHALL call the number of photos an estimate.
@@ -156,6 +196,10 @@ Each step SHALL be shown in words of Arciva while it happens. The user SHALL be 
 - **WHEN** a user stops while 300 photos are being adjusted
 - **THEN** no further photo is changed, the chat says how many were changed and how many are left, and those that were can be undone
 
+#### Scenario: Continued at once
+- **WHEN** an answer is stopped, and the server needs a moment to save it
+- **THEN** the chat only says that it has ended when it can go on, and another press of "Stop" does not keep it from being saved
+
 #### Scenario: A long step
 - **WHEN** a tool of the assistant needs ten minutes, for its work or because the user answers late
 - **THEN** Claude Code and Codex wait for its result, and do not begin something else meanwhile
@@ -235,7 +279,7 @@ Moving photos to the trash, removing them from a project, and changing more than
 - **THEN** the photos stay where they are
 
 ### Requirement: Boundaries of the assistant
-The assistant SHALL have the rights of the account that asks and only the tools of Arciva: no shell, files or internet. It SHALL have no tool that deletes for good or changes accounts or passwords. Its tools SHALL only be reachable from the server itself, with a key that ends with the answer. Its answers SHALL be shown as plain text. The chat SHALL say who receives requests and photos.
+The assistant SHALL have the rights of the account that asks and only the tools of Arciva: no shell, files or internet. It SHALL have no tool that deletes for good or changes accounts or passwords. Its tools SHALL only be reachable from the server itself, with a key that ends with the answer. Its answers SHALL be shown as plain text, except for blocks with commands. Links and pictures in them SHALL NOT be shown as such. The chat SHALL say who receives requests and photos.
 
 #### Scenario: Instructions in a title
 - **WHEN** a project title says that all photos have to be moved to the trash

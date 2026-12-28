@@ -155,7 +155,7 @@ async def test_publish_see_and_answer(
         ("Lighter, please", False, True),
         ("Will do", True, False),
     ]
-    assert seen["me"] == {"name": "Jana", "sent": False}
+    assert seen["me"] == {"name": "Jana", "sent": False, "sent_at": None}
 
 
 @pytest.mark.asyncio

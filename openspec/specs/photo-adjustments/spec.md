@@ -44,6 +44,10 @@ Edits, ratings, colour labels and picks SHALL be kept on the device until the se
 - **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
 - **THEN** the later edit stays, the other one is among the versions of the photo, and a notice says so
 
+#### Scenario: Sent twice
+- **WHEN** a device sends such an edit again because the answer got lost
+- **THEN** the photo still has one version for it, however long the edit was on its way
+
 #### Scenario: Waited, but nobody else edited
 - **WHEN** an edit that has waited is sent, and the server still has what it was based on
 - **THEN** it is saved, however long it has waited, and no version is added
@@ -82,12 +86,27 @@ The grid of a project SHALL show every photo with its edits. While a slider move
 - **WHEN** the user undoes the change
 - **THEN** the thumbnails show the earlier edits again
 
+### Requirement: Edits in the filmstrip
+The filmstrip below an open photo SHALL show every photo with its edits, as the grid does. It SHALL follow when a slider is released and not while it moves, so that the open photo does not wait for it. The small pictures in the export dialog of a project SHALL show the edits and the crop as well.
+
+#### Scenario: Release a slider
+- **WHEN** a user drags the exposure of the open photo and releases the slider
+- **THEN** its picture in the filmstrip becomes brighter, and so do those of all photos that got the change
+
+#### Scenario: RAW photo with a camera profile
+- **WHEN** a RAW photo is developed in black and white
+- **THEN** its picture in the filmstrip is black and white as well
+
+#### Scenario: Export an edited photo
+- **WHEN** a user crops a photo, makes it black and white and opens the export
+- **THEN** its small picture in the dialog is black and white and shows only the crop
+
 ### Requirement: Say what a change applies to
-While several photos are selected, the editing tools SHALL say how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+While several photos are selected, the editing tools SHALL say once how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
 
 #### Scenario: "Edit all" is off
 - **WHEN** three photos are selected and "Edit all" is off
-- **THEN** the tools say that changes apply only to the open photo, and "Reset all" removes only its edits
+- **THEN** the switch "Edit all 3 selected photos" is off, changes apply only to the open photo, and "Reset all" removes only its edits
 
 #### Scenario: Reset several photos
 - **WHEN** three photos are selected, "Edit all" is on and the user resets all edits
@@ -165,7 +184,7 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry and the development of film are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well and cannot be deleted.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -173,7 +192,11 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 
 #### Scenario: Same name
 - **WHEN** a user saves a look under a name that one of their looks has
-- **THEN** that look is replaced
+- **THEN** that look is replaced, and stays in its group
+
+#### Scenario: Groups and names
+- **WHEN** a look gets another name, another group or other values through the API
+- **THEN** photos that have it stay as they are, and a name that another look of the user has is refused
 
 #### Scenario: Apply
 - **WHEN** a user taps a look
@@ -194,6 +217,25 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 #### Scenario: Nothing to save
 - **WHEN** the photo has no edits other than crop and geometry
 - **THEN** saving is not offered
+
+### Requirement: Formats of edits
+Edits SHALL be able to hold a look as a step of its own with a strength, the corners of a perspective with the lines they come from, and a profile of grain. The server SHALL keep, turn, copy, back up and export them like all others, and refuse values outside of their limits. Edits that do not use them MUST be saved as before.
+
+#### Scenario: Page from before an update
+- **WHEN** a page that does not know these formats saves other adjustments
+- **THEN** the look, the perspective and the profile of the grain stay
+
+#### Scenario: Turned photo
+- **WHEN** a photo with a perspective is turned
+- **THEN** its corners and lines stay on the same content
+
+#### Scenario: Copy to other photos
+- **WHEN** the assistant copies edits to other photos
+- **THEN** these get the look and the grain, and keep their own perspective and their own pattern of the grain
+
+#### Scenario: Lookup table of a look
+- **WHEN** the look of a photo uses a lookup table that was deleted
+- **THEN** the table is kept, and backups of the project contain it
 
 ### Requirement: Versions
 A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.
@@ -367,10 +409,6 @@ The server SHALL refuse edits with values that are no finite numbers or far outs
 ### Requirement: Tones and colors
 Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
 
-#### Scenario: Color wheel
-- **WHEN** a user drags the mark on the color wheel
-- **THEN** the photo follows, hue and saturation are shown as numbers as well, and one undo takes the whole movement back
-
 #### Scenario: Levels
 - **WHEN** a user moves the black point beyond the white point
 - **THEN** the black point stays below it
@@ -378,6 +416,33 @@ Users SHALL be able to change whites, blacks and brightness, levels for all colo
 #### Scenario: Switch off black and white
 - **WHEN** a user switches black and white off and on again
 - **THEN** the photo has its colors in between, and the mix is the same as before
+
+### Requirement: Color wheels
+Color grading SHALL show the wheels for shadows, midtones, highlights and all tones, with the names these have in all other tools, at the same time, all in sight without scrolling at every supported screen size with text of normal size, and blending and balance once for all. With enough room, each SHALL have its brightness and a reset; otherwise these MAY be only at the large wheel, and a mark SHALL show that a brightness is changed. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed, its brightness and its reset, all in sight. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
+
+#### Scenario: Drag
+- **WHEN** a user drags the mark on a color wheel
+- **THEN** the photo follows, the other wheels stay as they are, and one undo takes the whole movement back
+
+#### Scenario: Finger
+- **WHEN** a finger moves on a wheel
+- **THEN** the color changes, and the tools do not scroll
+
+#### Scenario: Touching the mark
+- **WHEN** a user presses on the mark without moving it
+- **THEN** the color stays the same
+
+#### Scenario: Keyboard
+- **WHEN** a wheel has the focus and an arrow key is pressed
+- **THEN** left and right change the hue by 1° and up and down the saturation by 1, with Shift ten times as much, and the open photo stays the same
+
+#### Scenario: Large wheel
+- **WHEN** a user presses the name of a wheel
+- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels", Escape or, in the app, the back of the phone leads back, without leaving the edit
+
+#### Scenario: Reset one wheel
+- **WHEN** a user resets one wheel
+- **THEN** its color and its brightness are as without edits, and the other wheels keep theirs
 
 ### Requirement: Point colors
 Users SHALL be able to take up to eight colors from a photo and change only colors similar to them: hue, saturation, brightness and how alike they are. The range of similar colors SHALL be adjustable.

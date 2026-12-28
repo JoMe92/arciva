@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ImageHubAssetFilters } from '../../../shared/api/hub'
 import { deleteAlbum, saveAlbum, type SmartAlbum } from '../../../shared/api/smartAlbums'
@@ -6,11 +6,74 @@ import { ALBUMS_KEY } from '../utils'
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
 
-/** Saved filters: opens them, and saves those that are set. */
+/** Asks for the name of a new album with the filters that are set. */
+export function AlbumNameForm({
+  albums,
+  filters,
+  onClose,
+}: {
+  albums: SmartAlbum[]
+  filters: ImageHubAssetFilters
+  onClose: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [name, setName] = useState('')
+  const save = useMutation({
+    mutationFn: saveAlbum,
+    onSuccess: () => {
+      onClose()
+      return queryClient.invalidateQueries({ queryKey: ALBUMS_KEY })
+    },
+  })
+  const trimmed = name.trim()
+  return (
+    <form
+      className="flex w-full flex-wrap items-center gap-2 lg:w-auto"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (trimmed) save.mutate({ name: trimmed, filters })
+      }}
+    >
+      <input
+        autoFocus
+        aria-label={t('Name of the album')}
+        placeholder={t('Name of the album')}
+        value={name}
+        maxLength={60}
+        autoComplete="off"
+        enterKeyHint="done"
+        onChange={(event) => setName(event.target.value)}
+        className="field min-w-0 flex-1 max-sm:basis-full lg:min-h-control-compact lg:w-56 lg:py-1"
+      />
+      <button type="button" onClick={onClose} className="btn btn--plain btn--compact">
+        {t('Cancel')}
+      </button>
+      <button
+        type="submit"
+        disabled={!trimmed || save.isPending}
+        className="btn btn--secondary btn--compact"
+      >
+        {albums.some((album) => album.name === trimmed) ? t('Replace') : t('Save')}
+      </button>
+      {save.error ? (
+        <p role="alert" className="field-error w-full">
+          {t('The album could not be changed. {message}', { message: save.error.message })}
+        </p>
+      ) : null}
+    </form>
+  )
+}
+
+/**
+ * Saved filters: opens and deletes them. `AlbumNameForm` for a new one is with the filters that
+ * are set, so that no row comes and goes while somebody types.
+ */
 export default function SmartAlbums({
   albums,
   active,
   filters,
+  naming,
+  onNaming,
   onOpen,
 }: {
   albums: SmartAlbum[]
@@ -18,34 +81,32 @@ export default function SmartAlbums({
   active?: SmartAlbum
   /** What can be saved. Nothing while no filter is set. */
   filters?: ImageHubAssetFilters
+  /** Whether the user is just giving a name, in `AlbumNameForm` beside the filters. */
+  naming: boolean
+  onNaming: (naming: boolean) => void
   /** Undefined closes the open album. */
   onOpen: (album?: SmartAlbum) => void
 }) {
   const queryClient = useQueryClient()
-  const [name, setName] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ALBUMS_KEY })
-  const save = useMutation({
-    mutationFn: saveAlbum,
-    onSuccess: () => {
-      setName(null)
-      return refresh()
-    },
-  })
   const remove = useMutation({
     mutationFn: deleteAlbum,
     onSuccess: refresh,
     onSettled: () => setDeleting(null),
   })
+  useEffect(() => {
+    // Otherwise the question for a name would be back with the next filter.
+    if (naming && (!filters || active)) onNaming(false)
+  }, [naming, filters, active, onNaming])
   const asking = Boolean(active && deleting === active.id)
-  const trimmed = name?.trim() ?? ''
-  const failed = save.error ?? remove.error
+  const failed = remove.error
 
-  if (!albums.length && !filters) return null
+  if (!albums.length && !failed) return null
   return (
     <div
       // One row on a phone, however many there are. Saving and deleting need the whole width.
-      className={`flex w-full flex-shrink-0 items-center gap-2 ${name === null && !asking && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
+      className={`flex w-full flex-shrink-0 items-center gap-2 ${!asking && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
     >
       {albums.length ? (
         <div role="group" aria-label={t('Albums')} className="contents">
@@ -86,44 +147,6 @@ export default function SmartAlbums({
             {t('Delete album')}
           </button>
         )
-      ) : filters && name === null ? (
-        <button type="button" onClick={() => setName('')} className="btn btn--plain btn--compact">
-          {t('Save as album…')}
-        </button>
-      ) : filters ? (
-        <form
-          className="flex w-full items-center gap-2 lg:w-auto"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (trimmed) save.mutate({ name: trimmed, filters })
-          }}
-        >
-          <input
-            autoFocus
-            aria-label={t('Name of the album')}
-            placeholder={t('Name of the album')}
-            value={name ?? ''}
-            maxLength={60}
-            autoComplete="off"
-            enterKeyHint="done"
-            onChange={(event) => setName(event.target.value)}
-            className="field min-w-0 flex-1 lg:w-56"
-          />
-          <button
-            type="button"
-            onClick={() => setName(null)}
-            className="btn btn--plain btn--compact"
-          >
-            {t('Cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={!trimmed || save.isPending}
-            className="btn btn--secondary btn--compact"
-          >
-            {albums.some((album) => album.name === trimmed) ? t('Replace') : t('Save')}
-          </button>
-        </form>
       ) : null}
       {failed ? (
         <p role="alert" className="field-error w-full">

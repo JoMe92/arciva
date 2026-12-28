@@ -42,7 +42,10 @@ export type Gallery = {
   ends_at: string | null
   photos: Photo[]
   comments: Comment[]
-  me: { name: string; sent: boolean } | null
+  /** False while photos are still added. A gallery host has them all from the start. */
+  complete?: boolean
+  /** The name is empty for a choice from before visitors were asked for one. */
+  me: { name: string; sent: boolean; sent_at?: string | null } | null
 }
 
 export class Refused extends Error {

@@ -1,8 +1,7 @@
 import React from 'react'
 
 /**
- * Gear icon used for project settings entry points. Centralising it keeps
- * the visual treatment identical anywhere the settings affordance appears.
+ * The gear is the only sign for settings, of the app and of a project.
  */
 const SettingsIcon: React.FC<React.SVGProps<SVGSVGElement>> = (props) => (
   <svg

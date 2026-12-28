@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import create_autospec
+from unittest.mock import MagicMock, create_autospec
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -630,6 +630,18 @@ def test_window_saves_downloads(tmp_path, monkeypatch):
     download.cancel.assert_called_once_with()
     download.accept.assert_not_called()
     assert offered == ["photo.jpg", "photo.jpg"]
+
+
+def test_text_in_the_window_can_be_copied(tmp_path, monkeypatch):
+    """pywebview forbids it on the whole page unless it is asked."""
+    from backend.desktop import __main__ as program
+
+    window, view = MagicMock(), MagicMock(settings={})
+    view.create_window.return_value = window
+    monkeypatch.setitem(sys.modules, "webview", view)
+    monkeypatch.setattr(program, "let_downloads_work", lambda: None)
+    assert program._show("http://127.0.0.1:1", tmp_path, check=False)
+    assert view.create_window.call_args.kwargs["text_select"] is True
 
 
 def test_mac_does_not_look_up_its_name(monkeypatch):

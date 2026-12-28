@@ -21,7 +21,7 @@ Changed on the way: a key instead of signatures and six words, and whole feedbac
 - [ ] 1.9 User guide and specifications
 
 ## 2. The gallery host
-- [ ] 2.1 Package `backend/share/`: routes for visitors, rules, store. The server uses it for its own address
+- [x] 2.1 Package `backend/share/`: routes for visitors, rules, store. The server uses it for its own address
 - [ ] 2.2 Second entry of the frontend for visitors. Measure what a visitor loads before and after
 - [ ] 2.3 Mode `gallery-host` and a small image. Compose file with Caddy, without access log
 - [x] 2.4 Connect with a key, set up at Fly.io, disconnect. Settings page
@@ -37,7 +37,7 @@ Changed on the way: a key instead of signatures and six words, and whole feedbac
 - [ ] 2.13 Instructions: rented server, updates, removing it again
 
 ## 3. Feedback
-- [ ] 3.1 Visitors with a name, own selection, move the selection of today
+- [x] 3.1 Visitors with a name, own selection, move the selection of today
 - [ ] 3.2 Comments with answers, on photos and the gallery. "Done", delete, block a visitor
 - [ ] 3.3 Marks: point and area first, then arrow and free line. Checked on phone and desktop
 - [ ] 3.4 Stars, if the owner wants them

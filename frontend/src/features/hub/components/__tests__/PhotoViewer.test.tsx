@@ -49,6 +49,7 @@ it('says with words what can be done with the photo', () => {
   show()
   const words = ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)
   expect(words).toEqual(ACTIONS)
+  expect(screen.getByText('1 of 1')).toBeInTheDocument()
 })
 
 it('has its actions with words at the bottom of a phone, and the rest in a menu', () => {

@@ -33,9 +33,15 @@ function show(value: string | null, answer: () => Promise<PhotoProfiles>, disabl
   vi.mocked(fetchPhotoProfiles).mockImplementation(answer)
   const onChange = vi.fn()
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <ProfileTool
-        photo={{ id: 'a1', type: 'RAW', previewSrc: 'http://server/v1/assets/a1/preview?v=abc-p.r1' }}
+        photo={{
+          id: 'a1',
+          type: 'RAW',
+          previewSrc: 'http://server/v1/assets/a1/preview?v=abc-p.r1',
+        }}
         value={value}
         disabled={disabled}
         onChange={onChange}
@@ -52,7 +58,7 @@ describe('ProfileTool', () => {
     show(null, () => Promise.resolve(FUJI))
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
     expect(screen.queryByRole('note')).toBeNull()
-    expect(screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'In camera, Classic Chrome' })).not.toBeChecked()
   })
 
   it('switches to a profile and back to the standard', async () => {

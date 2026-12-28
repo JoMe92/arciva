@@ -68,7 +68,7 @@ Where the browser can install the application, it SHALL offer that once. After "
 - **THEN** no offer is shown, and the general settings have a button to install it
 
 ### Requirement: New versions are announced
-When the browser has a new version but still shows the old one, the app SHALL say so and offer to load it. It SHALL NOT reload by itself, and SHALL NOT ask while photos are uploaded.
+When the browser has a new version but still shows the old one, the app SHALL say so with the next page and offer to load it. It SHALL NOT reload by itself, and SHALL NOT ask while photos are uploaded.
 
 #### Scenario: After an update of the server
 - **WHEN** a user opens the app after an update

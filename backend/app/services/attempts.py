@@ -5,12 +5,13 @@ Kept in memory. A restart forgets the attempts, which nobody outside can cause.
 
 from __future__ import annotations
 
-import ipaddress
 import time
 from collections import deque
 from dataclasses import dataclass, field
 
 from fastapi import HTTPException
+
+from backend.share import rules
 
 
 @dataclass
@@ -87,27 +88,17 @@ passwords = Guard((Limit(10, 60), Limit(60, 3600)), _LATER)
 addresses = Guard((Limit(30, 60), Limit(200, 3600)), _LATER)
 #: Wrong codes of an authenticator app, whose password was right.
 codes = Guard((Limit(5, 60), Limit(20, 3600)), _LATER)
-#: Wrong setup codes and passwords of galleries.
+#: Wrong setup codes.
 setup_codes = Guard((Limit(10, 60), Limit(100, 3600)), _LATER)
-galleries = Guard((Limit(10, 60), Limit(100, 3600)), _LATER)
 #: Codes that connect another computer, from one address and from all of them.
 helper_codes = Guard((Limit(10, 60), Limit(60, 3600)), _LATER)
 all_helper_codes = Guard((Limit(100, 3600),), _LATER)
-#: Passwords for one gallery, from all addresses together.
-whole_galleries = Guard((Limit(300, 3600),), _LATER)
+#: Passwords and everything else of visitors of a gallery.
+visitors = rules.Limits()
 
 
-def network_of(address: str | None) -> str:
-    """What one person has: an IPv4 address, or a whole network of IPv6."""
-    try:
-        ip = ipaddress.ip_address((address or "").split("%")[0])
-    except ValueError:
-        return "unknown"
-    if isinstance(ip, ipaddress.IPv6Address):
-        if ip.ipv4_mapped:
-            return str(ip.ipv4_mapped)
-        return str(ipaddress.ip_network((ip, 64), strict=False))
-    return str(ip)
+#: What one person has: an IPv4 address, or a whole network of IPv6.
+network_of = rules.network_of
 
 
 def forget_all() -> None:
@@ -116,8 +107,7 @@ def forget_all() -> None:
         addresses,
         codes,
         setup_codes,
-        galleries,
-        whole_galleries,
+        visitors,
         helper_codes,
         all_helper_codes,
     ):

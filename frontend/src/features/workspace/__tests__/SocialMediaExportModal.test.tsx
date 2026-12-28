@@ -96,13 +96,13 @@ describe('SocialMediaExportModal', () => {
     expect(kept).toEqual([140, 70])
   })
 
-  it('makes one collage', async () => {
+  it('puts all photos into one image', async () => {
     open(4)
     await button('Download 4 images')
-    fireEvent.click(screen.getByRole('radio', { name: 'Collage' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'All in one image' }))
     expect(screen.getByRole('slider', { name: 'Border' })).toHaveAttribute('aria-valuetext', '4%')
     const save = await button('Download')
-    expect(screen.getByRole('img', { name: /Collage of 4 photos/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /4 photos in one image/ })).toBeInTheDocument()
     expect(drawImage.mock.calls.slice(-4).every((call) => call.length === 5)).toBe(true)
     fireEvent.click(screen.getByRole('radio', { name: 'Fill' }))
     expect(drawImage.mock.calls.slice(-4).every((call) => call.length === 9)).toBe(true)
@@ -110,11 +110,11 @@ describe('SocialMediaExportModal', () => {
     await waitFor(() => expect(names()).toEqual(['hill-0-collage-portrait.jpg']))
   })
 
-  it('offers no collage of too many photos', async () => {
+  it('offers no image of too many photos', async () => {
     open(10)
     await button('Download 10 images')
-    expect(screen.getByRole('radio', { name: 'Collage' })).toBeDisabled()
-    expect(screen.getByText('A collage has up to 9 photos.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'All in one image' })).toBeDisabled()
+    expect(screen.getByText('Up to 9 photos fit into one image.')).toBeInTheDocument()
   })
 
   it('shares a series with a second tap, because making it takes too long', async () => {

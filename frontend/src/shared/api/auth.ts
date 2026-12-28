@@ -1,4 +1,4 @@
-import { read } from './early'
+import { isKept, read } from './early'
 import { errorFrom, request } from './request'
 
 export type AuthUser = {
@@ -104,4 +104,11 @@ export async function me(): Promise<AuthUser> {
   const res = await read('/auth/me')
   if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as AuthUser
+}
+
+/** The account as the server knows it now. Null without a connection, where the app has an old one. */
+export async function accountNews(): Promise<AuthUser | null> {
+  const res = await read('/auth/me')
+  if (!res.ok) throw await errorFrom(res)
+  return isKept(res) ? null : ((await res.json()) as AuthUser)
 }

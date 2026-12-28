@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { DetailView } from '../components/Views'
 import { noteLoaded, waitFor } from '../passing'
@@ -27,11 +27,16 @@ beforeAll(() => {
   // jsdom has no layout and cannot scroll.
   Element.prototype.scrollTo = vi.fn() as typeof Element.prototype.scrollTo
 })
-beforeEach(() => void vi.useFakeTimers())
+// Each test starts long after the keys of the one before.
+let start = Date.now()
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime((start += 60_000))
+})
 afterEach(() => vi.useRealTimers())
 
 it('loads the large file at once for one key, and only the last one of several', async () => {
-  const { rerender, getByRole } = render(view(0))
+  const { rerender, container } = render(view(0))
   await pass(1000)
   rerender(view(1))
   expect(large()).toEqual(['two'])
@@ -40,7 +45,7 @@ it('loads the large file at once for one key, and only the last one of several',
   rerender(view(2))
   // The small picture holds the place.
   expect(large()).toEqual([])
-  expect(getByRole('img', { name: 'three.jpg' })).toHaveStyle({
+  expect(container.querySelector('span[role="img"][aria-label="three.jpg"]')).toHaveStyle({
     backgroundImage: 'url("/three-small.jpg")',
   })
   await pass(80)
@@ -49,7 +54,6 @@ it('loads the large file at once for one key, and only the last one of several',
   expect(large()).toEqual([])
   await pass(20)
   expect(large()).toEqual(['four'])
-  fireEvent.load(getByRole('img', { name: 'four.jpg' }))
 })
 
 it('does not wait for a file that is here already', async () => {
@@ -63,10 +67,9 @@ it('does not wait for a file that is here already', async () => {
 })
 
 it('asks nothing about a photo that has been left', async () => {
-  const signal = new AbortController().signal
-  await waitFor('a', signal)
+  await waitFor('a', new AbortController().signal)
   const left = new AbortController()
   const asked = waitFor('b', left.signal)
   left.abort()
-  await expect(asked).rejects.toThrow()
+  await expect(asked).rejects.toBe(left.signal.reason)
 })

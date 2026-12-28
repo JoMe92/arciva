@@ -1,12 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchPhotoProfiles, type PhotoProfiles } from '../../../shared/api/profiles'
+import {
+  fetchPhotoProfiles,
+  fetchProfileNames,
+  type PhotoProfiles,
+} from '../../../shared/api/profiles'
 import { ProfileTool } from '../components/ProfileTool'
 
 vi.mock('../../../shared/api/profiles', async (original) => ({
   ...(await original<typeof import('../../../shared/api/profiles')>()),
   fetchPhotoProfiles: vi.fn(),
+  fetchProfileNames: vi.fn(),
 }))
 
 const profile = (id: string, name: string, in_camera = true, measured = true) => ({
@@ -51,7 +56,10 @@ function show(value: string | null, answer: () => Promise<PhotoProfiles>, disabl
   return onChange
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(fetchProfileNames).mockReturnValue(new Promise(() => {}))
+})
 
 describe('ProfileTool', () => {
   it('starts with the standard and marks the look of the camera', async () => {
@@ -61,6 +69,15 @@ describe('ProfileTool', () => {
     expect(
       screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })
     ).not.toBeChecked()
+  })
+
+  it('shows the profiles before the file is read, and what is wrong with it afterwards', async () => {
+    let finish = (_: PhotoProfiles) => {}
+    vi.mocked(fetchProfileNames).mockResolvedValue(FUJI)
+    show(null, () => new Promise((resolve) => (finish = resolve)))
+    expect(await screen.findByRole('radio', { name: 'PROVIA' })).toBeEnabled()
+    finish({ ...FUJI, available: false })
+    expect(await screen.findByText(/cannot be developed/)).toBeInTheDocument()
   })
 
   it('switches to a profile and back to the standard', async () => {
@@ -121,6 +138,22 @@ describe('ProfileTool', () => {
   it('counts an unknown profile as the standard', async () => {
     show('gone', () => Promise.resolve(FUJI))
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
+  })
+
+  it('is one stop for Tab, and the arrow keys choose', async () => {
+    const onChange = show('fujifilm-provia', () => Promise.resolve(FUJI))
+    const chosen = await screen.findByRole('radio', { name: 'PROVIA' })
+    const stops = screen.getAllByRole('radio').filter((option) => option.tabIndex === 0)
+    expect(stops).toEqual([chosen])
+    chosen.focus()
+    fireEvent.keyDown(chosen, { key: 'ArrowRight' })
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(screen.getByRole('radio', { name: 'Arciva Standard' })).toHaveFocus()
+  })
+
+  it('says when the camera chose the look itself', async () => {
+    show(null, () => Promise.resolve({ ...FUJI, used: null, automatic: true }))
+    expect(await screen.findByText('The camera was set to “Auto”.')).toBeInTheDocument()
   })
 
   it('explains files that cannot be developed', async () => {

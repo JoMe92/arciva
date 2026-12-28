@@ -244,7 +244,8 @@ const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
 const LEFT_DEFAULT_WIDTH = 260
 const LEFT_COLLAPSED_WIDTH = 56
-const RIGHT_MIN_WIDTH = 280
+/** The seven parts of the edits need as much. */
+const RIGHT_MIN_WIDTH = 320
 const RIGHT_MAX_WIDTH = 560
 const RIGHT_DEFAULT_WIDTH = 320
 const RIGHT_COLLAPSED_WIDTH = 56
@@ -3210,6 +3211,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
   const filmOffered = analogTools || Boolean(currentFilm)
+  const turnOnAnalogTools = useCallback(() => {
+    // The tool that appears now is the one that was asked for.
+    openFilmTool(null)
+    changeAnalogTools?.(true).catch(({ message }: Error) =>
+      setNotice({ message: t('Could not be changed. {message}', { message }), failed: true })
+    )
+  }, [changeAnalogTools, setNotice])
   useEffect(() => {
     showFilmToolRef.current = () => {
       if (!filmOffered || cropping) return
@@ -3303,6 +3311,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [setView]
   )
+  // "Back" of a phone leaves the edits without another word, and with them what was not confirmed.
+  // `selectPanel` has confirmed the crop before.
+  const [panelBefore, setPanelBefore] = useState(activeMobilePanel)
+  if (panelBefore !== activeMobilePanel) {
+    setPanelBefore(activeMobilePanel)
+    if (isMobileLayout && panelBefore === 'edit') setCropDraft(null)
+  }
   // Whoever goes to another part of the app on a phone is done, as with another part of the edits.
   const selectPanel = (panel: MobileWorkspacePanel) => {
     if (cropping && panel !== 'edit') confirmCrop()
@@ -3373,6 +3388,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       blocked: blockedEdits,
       note: currentPhoto?.onPhone ? <PhoneEditNote photo={currentPhoto} /> : null,
       film: filmOffered,
+      onUseAnalogTools: changeAnalogTools && !filmOffered ? turnOnAnalogTools : undefined,
       filmAsked,
       crop: cropInPanel,
       onTurn: openOnPhone ? undefined : turnOpenPhoto,
@@ -3411,6 +3427,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedHaveEdits,
       filmAsked,
       filmOffered,
+      changeAnalogTools,
+      turnOnAnalogTools,
       handleApplyLook,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
@@ -3490,16 +3508,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const histogramAid = histogramInPanel ? 'panel' : 'histogram'
   const histogramControls = {
     histogram:
-      aidsOffered && aids.panel ? (
+      (aidsOffered || cropping) && aids.panel ? (
         <HistogramBar
           facts={photoFacts.find(({ label }) => label === t('Exposure'))?.value}
           marked={aids.clipping}
           onMark={() => toggleAid('clipping')}
         />
       ) : null,
-    histogramSwitch: aidsOffered
-      ? { on: aids.histogram, onToggle: () => toggleAid('histogram') }
-      : undefined,
+    histogramSwitch:
+      aidsOffered || cropping
+        ? { on: aids.histogram, disabled: cropping, onToggle: () => toggleAid('histogram') }
+        : undefined,
   }
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
@@ -3757,6 +3776,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
   const editorShown =
     !photoOnly && (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
+  const cropsInPanel = isMobileLayout || !(rightPanelCollapsed || activeInspectorTab === 'details')
   const localShown = editorShown && !cropping && !comparing
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
@@ -3794,7 +3814,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
-        showFilmstrip={showFilmstrip && !cropping && !photoOnly}
+        showFilmstrip={showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))}
         photoOnly={photoOnly}
         onPhotoOnlyChange={photoShown && !cropping ? setPhotoOnly : undefined}
         assetDimensions={currentAssetDimensions}
@@ -3894,11 +3914,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           cropping,
           others: currentFilm ? rollIds.length : 0,
           onUseForOthers: () => {
-            if (rollOfSelection || allLoaded())
-              transferEdits(rollIds, t('Use development'), (own) => ({
-                ...own,
-                film: currentFilm!,
-              }))
+            if (!rollOfSelection && !allLoaded()) return
+            const { changed, without, step } = transferEdits(
+              rollIds,
+              t('Use development'),
+              (own) => ({ ...own, film: currentFilm! })
+            )
+            if (without) return
+            setNotice({
+              message: changed
+                ? count(changed, '{n} photo changed.', '{n} photos changed.')
+                : t('The others have this development already.'),
+              step,
+            })
           },
           asked: filmAsked,
         }
@@ -4370,13 +4398,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ref={setContentRef}
               className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
             >
-              {photoOnly || cropping ? null : (
-                <ActiveFilters
-                  filters={currentFilters}
-                  summary={filterSummary}
-                  onClear={resetFilters}
-                  className="m-3"
-                />
+              {photoOnly ? null : (
+                <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
+                  <ActiveFilters
+                    filters={currentFilters}
+                    summary={filterSummary}
+                    onClear={resetFilters}
+                    className="m-3"
+                  />
+                </div>
               )}
               {hasAny && view === 'grid' ? (
                 <>
@@ -4397,13 +4427,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
               {/* If the panel does not show the edits, nobody could confirm the crop there. */}
-              {cropping
-                ? rightPanelCollapsed || activeInspectorTab === 'details'
-                  ? cropControls
-                  : null
-                : hasAny && !photoOnly
-                  ? cullingBar
-                  : null}
+              {cropping && !cropsInPanel ? cropControls : null}
+              {hasAny && !photoOnly && (!cropping || cropsInPanel) ? (
+                // While somebody crops, it only keeps its room, so that the photo does not move.
+                <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
+                  {cullingBar}
+                </div>
+              ) : null}
             </main>
 
             {photoOnly ? null : (

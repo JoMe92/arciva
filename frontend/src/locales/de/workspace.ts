@@ -48,6 +48,7 @@ const texts: Texts = {
   Reject: 'Aussortieren',
   // features/workspace/components/CropControls.tsx
   Crop: 'Zuschneiden',
+  'Crop ¦ part of the edits': 'Zuschnitt',
   'Own ratio': 'Eigenes Seitenverhältnis',
   Ratio: 'Verhältnis',
   'Width of the ratio': 'Breite im Verhältnis',
@@ -385,7 +386,7 @@ const texts: Texts = {
   'White {word}': 'Weiß {word}',
   'Marks white places in red and black ones in blue (J)':
     'Markiert weiße Stellen rot und schwarze blau (J)',
-  'Mark in photo': 'Im Foto markieren',
+  'Mark in photo': 'Markieren',
   'Hide the histogram': 'Histogramm ausblenden',
   'Hide (H)': 'Ausblenden (H)',
   // features/workspace/components/ProcessingNotice.tsx
@@ -442,7 +443,7 @@ const texts: Texts = {
   Flip: 'Umklappen',
   Exposure: 'Belichtung',
   Straighten: 'Begradigen',
-  'Crop & Align': 'Zuschneiden & Ausrichten',
+  'Crop & Align': 'Zuschnitt & Winkel',
   'Noise and color fringes are only for the whole photo.':
     'Rauschen und Farbsäume gibt es nur für das ganze Foto.',
   Looks: 'Looks',
@@ -466,13 +467,19 @@ const texts: Texts = {
   Develop: 'Entwickeln',
   'Your server can develop this photo as soon as it has it.':
     'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
-  'This photo is finished. Only a scan of film needs to be developed.':
-    'Dieses Foto ist fertig. Nur der Scan eines Films muss entwickelt werden.',
-  'This photo is finished. There is nothing to develop.':
-    'Dieses Foto ist fertig. Hier gibt es nichts zu entwickeln.',
-  'No tilted horizon was found.': 'Es wurde kein schiefer Horizont gefunden.',
-  'Your crop stays. Reset it to let Arciva straighten the photo.':
-    'Dein Zuschnitt bleibt. Setze ihn zurück, damit Arciva das Foto begradigen kann.',
+  'Is this a scan? Then develop it here.': 'Ist das ein Scan? Dann entwickle ihn hier.',
+  'Is this a scan of film? Turn on “Analog photography” to develop it. The switch is also in the menu ⋮.':
+    'Ist das ein Scan von Film? Schalte „Analoge Fotografie“ ein, um ihn zu entwickeln. Der Schalter ist auch im Menü ⋮.',
+  'Turn on Analog photography': 'Analoge Fotografie einschalten',
+  'Arciva found no clear lines that are tilted. The photo stays as it is.':
+    'Arciva hat keine deutlichen schiefen Linien gefunden. Das Foto bleibt, wie es ist.',
+  'Straightened by {angle}.': 'Um {angle} begradigt.',
+  'Straightened by {angle}, in place of your crop.':
+    'Um {angle} begradigt, anstelle deines Zuschnitts.',
+  '{n} photo changed.': '{n} Foto geändert.',
+  '{n} photos changed.': '{n} Fotos geändert.',
+  'The others have this development already.': 'Die anderen haben diese Entwicklung schon.',
+  'The camera was set to “Auto”.': 'Die Kamera stand auf „Auto“.',
   'Select a photo to start adjusting it.': 'Wähle ein Foto aus, um es zu bearbeiten.',
   'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)',
   'Redo (Ctrl+Shift+Z)': 'Wiederholen (Strg+Umschalt+Z)',
@@ -783,7 +790,6 @@ const texts: Texts = {
   'Daylight 50': 'Tageslicht 50',
   'Daylight 250': 'Tageslicht 250',
   'Tungsten 500': 'Kunstlicht 500',
-  'Color negative': 'Farbnegativ',
   'Slide ¦ film': 'Dia',
   'Simple ¦ grain': 'Einfach',
   'None ¦ grain': 'Ohne',

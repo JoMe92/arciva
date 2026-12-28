@@ -22,9 +22,9 @@ type CropControlsProps = {
   onDone: () => void
   /**
    * In the panel with the other tools, where they are also seen before cropping: the first
-   * change starts it. `active` says whether the frame is on the photo.
+   * change starts it. `CropBar` with "Done" is at the lower edge of the panel then.
    */
-  panel?: { active: boolean; disabled: boolean; cropped: boolean; narrow: boolean }
+  panel?: { disabled: boolean; narrow: boolean }
 }
 
 /** Width and height of an own ratio. The frame follows while they are typed. */
@@ -61,9 +61,80 @@ function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChan
   )
 }
 
+function CropActions({
+  onCancel,
+  onReset,
+  onDone,
+  className = '',
+}: {
+  onCancel: () => void
+  onReset: () => void
+  onDone: () => void
+  className?: string
+}) {
+  return (
+    <div className={`flex items-center justify-between gap-1 ${className}`}>
+      <button type="button" onClick={onCancel} className="btn btn--secondary px-4">
+        {t('Cancel')}
+      </button>
+      <button type="button" onClick={onReset} className="btn btn--plain min-w-0 px-2">
+        <span className="truncate">{t('Reset')}</span>
+      </button>
+      <button type="button" onClick={onDone} className="btn btn--primary px-4">
+        {t('Done')}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * How the crop starts and ends, at the lower edge of the panel, where it stays in sight while
+ * the tools scroll. It is there before the frame is, so that nothing moves.
+ */
+export function CropBar({
+  draft,
+  onChange,
+  onCancel,
+  onDone,
+  active,
+  disabled,
+  cropped,
+}: Omit<CropControlsProps, 'panel'> & {
+  /** Whether the frame is on the photo. */
+  active: boolean
+  disabled: boolean
+  cropped: boolean
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={t('Crop')}
+      className="wide-bar sticky bottom-0 z-10 flex-shrink-0 border-t border-border bg-surface px-3 py-2"
+    >
+      {active ? (
+        <CropActions
+          onCancel={onCancel}
+          onDone={onDone}
+          onReset={() => onChange(resetCropDraft(draft))}
+        />
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(draft)}
+          className="btn btn--secondary w-full"
+        >
+          {cropped ? t('Change crop') : t('Crop photo')}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropControlsProps) {
   const { angle, ratio, ratioId } = draft
   const [turns, setTurns] = useState(0)
+  const reset = () => onChange(resetCropDraft(draft))
   const row = panel ? '' : 'lg:w-[640px]'
   return (
     <section
@@ -137,31 +208,8 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
           onChange={(next) => onChange({ ...draft, angle: Math.round(next * 10) / 10 })}
         />
       </div>
-      {panel && !panel.active ? (
-        <button
-          type="button"
-          disabled={panel.disabled}
-          onClick={() => onChange(draft)}
-          className="btn btn--secondary btn--compact w-full"
-        >
-          {panel.cropped ? t('Change crop') : t('Crop photo')}
-        </button>
-      ) : (
-        <div className={`flex items-center gap-2 ${row}`}>
-          <button type="button" onClick={onCancel} className="btn btn--secondary">
-            {t('Cancel')}
-          </button>
-          <button
-            type="button"
-            onClick={() => onChange(resetCropDraft(draft))}
-            className="btn btn--plain mx-auto"
-          >
-            {t('Reset')}
-          </button>
-          <button type="button" onClick={onDone} className="btn btn--primary">
-            {t('Done')}
-          </button>
-        </div>
+      {panel ? null : (
+        <CropActions onCancel={onCancel} onDone={onDone} onReset={reset} className={row} />
       )}
     </section>
   )

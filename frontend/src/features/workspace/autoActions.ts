@@ -16,6 +16,9 @@ export const AUTO_ACTIONS: { key: QuickFixAction; label: string }[] = [
   { key: 'all', label: t('All corrections') },
 ]
 
+/** Whether nobody has chosen a part, an angle or a shape. */
+export const isUncropped = (state: QuickFixState) => isQuickFixGroupDefault(state, 'crop')
+
 /** Takes over the suggestions that were asked for. The other edits stay. */
 export function withSuggestion(
   state: QuickFixState,
@@ -27,8 +30,9 @@ export function withSuggestion(
   if (exposure && wants('auto_exposure'))
     next.exposure = { ...createDefaultQuickFixState().exposure, ...exposure }
   if (color && wants('auto_white_balance')) next.color = { ...state.color, ...color }
-  // A crop that somebody chose is not replaced.
-  if (crop && wants('auto_crop') && isQuickFixGroupDefault(state, 'crop')) {
+  // Whoever asks for the crop itself wants a new one. Among all corrections, an own crop stays.
+  // `withAnalysis` treats scans of film the same way.
+  if (crop && (action === 'auto_crop' || (wants('auto_crop') && isUncropped(state)))) {
     next.crop = { ...crop, aspectRatio: null }
   }
   return next

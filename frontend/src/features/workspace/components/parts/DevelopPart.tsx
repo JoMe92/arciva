@@ -7,17 +7,30 @@ import { CalibrationGroup, ProfileGroup } from '../tools/ProfileGroup'
 
 /** Says why there is nothing to develop. The part stays, so that the bar never changes. */
 function NothingToDevelop() {
-  const { photo, saved, hasFilm } = useEditPanel()
+  const { photo, saved, hasFilm, onUseAnalogTools } = useEditPanel()
   const shown = useContext(ShownGroupsContext)?.includes(t('Develop')) ?? true
   if (!shown || !photo || (!photo.onPhone && (photo.type === 'RAW' || saved.film))) return null
   return (
-    <p className="shrink-0 px-4 py-3 text-footnote text-text-muted">
-      {photo.onPhone
-        ? t('Your server can develop this photo as soon as it has it.')
-        : hasFilm
-          ? t('This photo is finished. Only a scan of film needs to be developed.')
-          : t('This photo is finished. There is nothing to develop.')}
-    </p>
+    <div className="shrink-0 space-y-3 px-4 py-3">
+      <p className="text-footnote text-text-muted">
+        {photo.onPhone
+          ? t('Your server can develop this photo as soon as it has it.')
+          : hasFilm
+            ? t('Is this a scan? Then develop it here.')
+            : t(
+                'Is this a scan of film? Turn on “Analog photography” to develop it. The switch is also in the menu ⋮.'
+              )}
+      </p>
+      {!photo.onPhone && !hasFilm && onUseAnalogTools ? (
+        <button
+          type="button"
+          onClick={onUseAnalogTools}
+          className="btn btn--secondary btn--compact w-full"
+        >
+          {t('Turn on Analog photography')}
+        </button>
+      ) : null}
+    </div>
   )
 }
 

@@ -90,10 +90,10 @@ describe('QuickFixPanel', () => {
     const { unmount: close } = renderPanel(compact, undefined, { photo: photo('JPEG') })
     expect(names()).toEqual(parts)
     expect(screen.getByRole('tab', { name: 'Develop' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText(/There is nothing to develop/)).toBeInTheDocument()
+    expect(screen.getByText(/Is this a scan of film/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Camera profile/ })).toBeNull()
     openTab('Light')
-    expect(screen.queryByText(/There is nothing to develop/)).toBeNull()
+    expect(screen.queryByText(/Is this a scan of film/)).toBeNull()
     close()
 
     renderPanel(compact, undefined, { photo: photo('RAW', true) })
@@ -119,7 +119,7 @@ describe('QuickFixPanel', () => {
       onCancel: vi.fn(),
       onDone: vi.fn(),
     }
-    const { unmount } = renderPanel(compact, undefined, { crop })
+    const { unmount } = renderPanel(compact, vi.fn(), { crop })
     openTab('Crop')
     // The first change starts it.
     fireEvent.click(screen.getByRole('button', { name: '1:1' }))
@@ -127,12 +127,86 @@ describe('QuickFixPanel', () => {
     unmount()
 
     window.localStorage.clear()
-    renderPanel(compact, undefined, { crop, cropping: true })
+    renderPanel(compact, vi.fn(), { crop, cropping: true })
     expect(screen.getByRole('tab', { name: 'Crop' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(crop.onDone).not.toHaveBeenCalled()
+    // Whatever is not possible now keeps its place, so that nothing below it moves.
+    expect(screen.getByRole('button', { name: 'Auto crop & align' })).toBeDisabled()
     openTab('Light')
     expect(crop.onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([true, false])('keeps "Done" below what scrolls (compact: %s)', (compact) => {
+    const crop = {
+      draft: createCropDraft('a', createDefaultQuickFixState().crop, 1.5),
+      onChange: vi.fn(),
+      onCancel: vi.fn(),
+      onDone: vi.fn(),
+    }
+    const { container, unmount } = renderPanel(compact, vi.fn(), { crop })
+    const outside = (name: string) =>
+      !container
+        .querySelector('#workspace-edit-tools')!
+        .contains(screen.getByRole('button', { name }))
+    openTab('Crop')
+    // The bar is there before the frame is, so the tools keep their height.
+    expect(outside('Crop photo')).toBe(true)
+    unmount()
+    renderPanel(compact, vi.fn(), { crop, cropping: true })
+    const bar = within(screen.getByRole('group', { name: 'Crop' }))
+    fireEvent.click(bar.getByRole('button', { name: 'Reset' }))
+    expect(crop.onChange).toHaveBeenCalled()
+    fireEvent.click(bar.getByRole('button', { name: 'Cancel' }))
+    expect(crop.onCancel).toHaveBeenCalled()
+    fireEvent.click(bar.getByRole('button', { name: 'Done' }))
+    expect(crop.onDone).toHaveBeenCalled()
+  })
+
+  it.each([true, false])('begins every part and photo at its top (compact: %s)', (compact) => {
+    const tools = () => document.querySelector('#workspace-edit-tools')!
+    const { rerender } = renderPanel(compact, undefined, { photo: photo('JPEG') })
+    tools().scrollTop = 200
+    openTab('Color')
+    expect(tools().scrollTop).toBe(0)
+    tools().scrollTop = 200
+    const panel = (id: string) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <QuickFixPanel
+            compact={compact}
+            hasSelection
+            selectionCount={1}
+            cropping={false}
+            photo={{ id, type: 'JPEG' }}
+            quickFixState={createDefaultQuickFixState()}
+            onQuickFixChange={vi.fn()}
+            onQuickFixGroupReset={vi.fn()}
+            onQuickFixGlobalReset={vi.fn()}
+            previewBusy={false}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    rerender(panel('a'))
+    expect(tools().scrollTop).toBe(200)
+    rerender(panel('b'))
+    expect(tools().scrollTop).toBe(0)
+  })
+
+  it('never calls a photo finished that may be a scan', () => {
+    renderPanel(false, undefined, { photo: photo('JPEG'), film: true })
+    openTab('Develop')
+    expect(screen.getByText('Is this a scan? Then develop it here.')).toBeInTheDocument()
+    expect(screen.queryByText(/finished/)).toBeNull()
+  })
+
+  it.each([true, false])('turns on the tools for a scan of film (compact: %s)', (compact) => {
+    const onUseAnalogTools = vi.fn()
+    renderPanel(compact, undefined, { photo: photo('JPEG'), onUseAnalogTools })
+    openTab('Develop')
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on Analog photography' }))
+    expect(onUseAnalogTools).toHaveBeenCalledOnce()
   })
 
   it('shows one tool at a time on phones and marks the changed ones', () => {

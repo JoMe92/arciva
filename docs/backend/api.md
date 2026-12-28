@@ -139,7 +139,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `POST /v1/assets/{id}/objects/prepare` | Look at a photo before the first object is chosen in it, so that it is found fast |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
-| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
+| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo. `check=false` answers before the file is read |
 | `GET /v1/assets/{id}/developed/{profile}/{size}` | A RAW photo with a profile, as `preview` or `thumb` |
 | `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 

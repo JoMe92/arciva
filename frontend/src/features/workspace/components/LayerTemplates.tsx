@@ -37,8 +37,7 @@ function TemplatePicture({ template, looks }: { template: LayerTemplate; looks: 
       photoId={photo.id}
       src={src}
       name={`template:${template.key}:${name}`}
-      look={look}
-      film={saved.film}
+      state={{ ...look, film: saved.film }}
     />
   )
   if (template.picture === 'halves')

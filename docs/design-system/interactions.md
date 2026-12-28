@@ -72,7 +72,7 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 
 The tools stand in seven parts, in the order of the work and the same on every device (`TOOL_TABS` and `TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
-1. **Develop:** what makes a photo out of the file: the camera profile of a RAW file and its calibration, and the development of film for those who work with it. A finished photo gets one sentence.
+1. **Develop:** what makes a photo out of the file: the camera profile of a RAW file and its calibration, and the development of film for those who work with it. A finished photo gets one sentence. A photo that may be a scan is never called finished: the sentence asks for it.
 2. **Looks:** looks and the lookup table. A look decides the direction, so it comes before the fine work.
 3. **Light:** exposure, levels, curves.
 4. **Color:** colour, HSL, point colour, black and white, colour grading.
@@ -80,9 +80,11 @@ The tools stand in seven parts, in the order of the work and the same on every d
 6. **Detail:** detail and noise, grain, vignette.
 7. **Layers** on a phone: what only changes a part, [layers](#layers-and-masks) and retouching. Beside a photo, the layers are above the parts, and this one is **Retouch**.
 
-The bar has a symbol and a word for each part, and the same parts for every photo, so that nothing moves from one photo to the next. "Versions" belong to all parts and stand beside "Reset all".
+The bar has a symbol and a word for each part, and the same parts for every photo, so that nothing moves from one photo to the next. A part begins at its top when it or the photo changes (EDIT-14). "Versions" belong to all parts and stand beside "Reset all".
 
 On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). Undo and redo stand at the end of this row. "Develop" is the exception: it is done from top to bottom, so a phone shows its tools below each other as well. A tool that has changed something is marked with a dot.
+
+A tool always has room, also with text at 200 % (LAY-14): on a desktop, all of the panel scrolls before a tool gets lower than 15 rem, and on a phone the row of the tools scrolls together with the buttons beside it.
 
 ### A slider
 
@@ -110,6 +112,15 @@ A control shows what the photo has now, also if a look brought it (EDIT-17). If 
 - C copies the edits of a photo, V gives them to all chosen photos as one step, and Shift + V asks which ones (EDIT-12).
 - Holding B, or the button on the photo, shows the photo without its edits.
 
+### Auto
+
+"Auto" stands beside the title of a tool and sets its values to those that suit the photo (EDIT-13).
+
+- It sets ordinary values, which can be changed afterwards, and is one step for undo.
+- Whoever presses it wants new values. So it replaces those of the tool, also an own crop, for scans of film as for any other photo. "All corrections" and developing a scan concern more than the crop, and leave an own one.
+- If the photo jumps, as after straightening, a notice says by how much, and has "Undo".
+- It tells three cases apart: something changed, it fits already, nothing was found. What is not certain is not done: a photo that was turned the wrong way is worse than one that nobody turned.
+
 ### Tools on the photo
 
 Cropping, the brush of a mask, the handles of a gradient, picking a colour, retouching: for a while, the pointer on the photo does something else than moving the photo (EDIT-9).
@@ -122,7 +133,7 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
 | Result | Every stroke or drag counts at once and is one step for undo |
 
-Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. Going on to another part confirms the crop.
+Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. Going on to another part confirms the crop.
 
 ## Layers and masks
 

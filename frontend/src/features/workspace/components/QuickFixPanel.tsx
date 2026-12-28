@@ -1,5 +1,5 @@
 import SwitchRow from '../../../components/SwitchRow'
-import React, { memo, useMemo, useState } from 'react'
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActiveGroupContext,
   ChangedGroupsContext,
@@ -18,6 +18,7 @@ import {
   resetQuickFixGroup,
   unfocusLayer,
 } from '../quickFixState'
+import { CropBar } from './CropControls'
 import { EditActions, UndoIcon } from './EditActions'
 import {
   isLayerTool,
@@ -68,6 +69,8 @@ type QuickFixPanelProps = {
   note?: React.ReactNode
   /** Whether to offer the development of film. What it works with is in a context. */
   film?: boolean
+  /** Turns on the tools for scans of film. Undefined if they are on or cannot be changed. */
+  onUseAnalogTools?: () => void
   /** Counts how often the user asked for it with its key. See `openFilmTool`. */
   filmAsked?: number
   /** The controls for the crop. */
@@ -106,7 +109,7 @@ type QuickFixPanelProps = {
   /** How bright the photo is, above the tools. */
   histogram?: React.ReactNode
   /** Shows it on the photo instead, which leaves the room to the tools of a phone. */
-  histogramSwitch?: { on: boolean; onToggle: () => void }
+  histogramSwitch?: { on: boolean; disabled?: boolean; onToggle: () => void }
   /** Undefined if there is nothing to copy or to paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
@@ -119,6 +122,7 @@ function QuickFixPanelComponent({
   photo = null,
   note,
   film = false,
+  onUseAnalogTools,
   filmAsked = 0,
   crop,
   onTurn,
@@ -216,6 +220,12 @@ function QuickFixPanelComponent({
   const tools = offered.filter((tool) => tool.tab === tab)
   const stacked = isStacked(tab)
   const tool = (tools.find(({ title }) => title === chosenTools[tab]) ?? tools[0]).title
+  const panelRef = useRef<HTMLDivElement>(null)
+  const photoId = photo?.id
+  // What somebody reads next begins at the top, before the browser draws it.
+  useLayoutEffect(() => {
+    if (panelRef.current) panelRef.current.scrollTop = 0
+  }, [tab, tool, photoId])
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
@@ -245,7 +255,14 @@ function QuickFixPanelComponent({
     unfocusLayer(state, layerId, resetQuickFixGroup(focusLayer(state, layerId), group))
   const actionsOf = (title: string): ToolActions => {
     const group = TOOLS.find((known) => known.title === title)?.group
-    if (!group || group === 'layers' || controlsDisabled || cropping) return {}
+    if (!group || group === 'layers' || controlsDisabled) return {}
+    // The buttons keep their place, so that the controls of the crop do not move.
+    if (cropping)
+      return {
+        waiting: true,
+        onReset: () => {},
+        onHide: NOT_HIDDEN.includes(group) ? undefined : () => {},
+      }
     return {
       onReset: () => {
         if (onLayer) change((prev) => withoutTool(prev, group))
@@ -272,6 +289,7 @@ function QuickFixPanelComponent({
           <button
             type="button"
             aria-pressed={histogramSwitch.on}
+            disabled={histogramSwitch.disabled}
             onClick={histogramSwitch.onToggle}
             aria-label={t('Histogram')}
             title={t('Histogram')}
@@ -326,6 +344,7 @@ function QuickFixPanelComponent({
     onLayer,
     photo,
     hasFilm: film,
+    onUseAnalogTools,
     local,
     versions,
     sliderEvents,
@@ -343,9 +362,10 @@ function QuickFixPanelComponent({
 
   const panel = (
     <div
+      ref={panelRef}
       id={TOOLS_ID}
-      className={`flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden ${
-        compact ? 'gap-3 px-1 py-3' : ''
+      className={`flex flex-1 flex-col overflow-y-auto overflow-x-hidden ${
+        compact ? 'min-h-0 gap-3 px-1 py-3' : 'min-h-60'
       }`}
     >
       {note && !disableMessage ? (
@@ -415,6 +435,16 @@ function QuickFixPanelComponent({
     </div>
   )
 
+  const cropBar =
+    crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
+      <CropBar
+        {...crop}
+        active={inCrop}
+        disabled={controlsDisabled}
+        cropped={!isQuickFixGroupDefault(quickFix, 'crop')}
+      />
+    ) : null
+
   const changedTools = TOOLS.filter(
     ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
   )
@@ -456,7 +486,8 @@ function QuickFixPanelComponent({
 
   if (!compact)
     return withContext(
-      <div className="flex min-h-0 flex-1 flex-col">
+      // With little height or large text, all of it scrolls, so that a tool always has room.
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
         <EditActions
           canUndo={canUndo}
           canRedo={canRedo}
@@ -481,20 +512,22 @@ function QuickFixPanelComponent({
         ) : null}
         <div className="flex-shrink-0 px-2 py-1.5">{tabBar}</div>
         {panel}
+        {cropBar}
       </div>
     )
 
   return withContext(
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-shrink-0">{tabBar}</div>
-      {/* Always there, so that the tools do not move when another part is chosen. */}
-      <div className="flex flex-shrink-0 items-center border-b border-border">
+      {/* Always there, so that the tools do not move when another part is chosen. With large text,
+          the whole line scrolls: the tools would only get the rest beside the buttons. */}
+      <div className="no-scrollbar flex flex-shrink-0 items-center overflow-x-auto border-b border-border">
         {tools.length > 1 && !stacked ? (
           <div
             ref={toolsRef}
             role="group"
             aria-label={t('Tools')}
-            className="scrolls-on flex min-w-0 flex-1 gap-1 overflow-x-auto"
+            className="scrolls-on flex min-w-36 flex-1 gap-1 overflow-x-auto"
           >
             {tools.map(({ title, label }) => (
               <button
@@ -502,7 +535,7 @@ function QuickFixPanelComponent({
                 type="button"
                 aria-pressed={tool === title}
                 onClick={(event) => chooseTool(title, event.currentTarget)}
-                className={`relative h-11 flex-shrink-0 px-3 text-[13px] font-semibold ${
+                className={`relative h-11 flex-shrink-0 px-3 text-[0.8125rem] font-semibold ${
                   tool === title
                     ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
                     : 'text-text-muted'
@@ -526,6 +559,7 @@ function QuickFixPanelComponent({
       <ActiveGroupContext.Provider value={stacked ? null : tool}>
         {panel}
       </ActiveGroupContext.Provider>
+      {cropBar}
     </div>
   )
 }

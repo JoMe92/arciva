@@ -231,7 +231,7 @@ function Development(props: FilmToolProps) {
             }
             className={`${buttonClasses} w-full`}
           >
-            {t('Remove them')}
+            {t('Remove contrast and saturation')}
           </button>
         </div>
       ) : null}
@@ -250,7 +250,7 @@ function Development(props: FilmToolProps) {
           disabled={busy || cropping}
           onClick={() => onChange((prev) => ({ ...prev, film: null }), t('Show scan'))}
           title={t('Removes the development. The crop stays.')}
-          className={buttonClasses}
+          className={`${buttonClasses} px-2`}
         >
           {t('Back to the scan')}
         </button>
@@ -304,10 +304,23 @@ function PickEnds({
   })
   // Without the buttons, nobody could see which place is asked for.
   useEffect(() => () => stop.current(), [])
+  const negative = value.kind !== 'slide'
+  const hints = {
+    black: negative
+      ? t(
+          'Choose a place in the photo that should be black: best the clear edge of the film, beside the picture.'
+        )
+      : t('Choose a place in the photo that should be black.'),
+    white: t('Choose a place in the photo that should be white.'),
+    none: negative
+      ? t('For black, pick the clear edge of the film, beside the picture.')
+      : t('The place you pick becomes neutral.'),
+  }
   return (
     <section className="space-y-2">
       <h4 className={headingClasses}>{t('Black and white of the film')}</h4>
-      <div className="grid grid-cols-2 gap-2">
+      {/* One below the other where a word would not fit in its line. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2">
         {ENDS.map(({ end, pick }) => (
           <button
             key={end}
@@ -315,21 +328,16 @@ function PickEnds({
             aria-pressed={picking === end}
             disabled={cropping || local.working}
             onClick={() => local.selectTool(picking === end ? null : { type: 'film', end })}
-            className={`${buttonClasses} aria-pressed:border-text aria-pressed:bg-surface-muted`}
+            className={`${buttonClasses} px-2 aria-pressed:border-text aria-pressed:bg-surface-muted`}
           >
             <DropperIcon className="h-4 w-4" />
             {pick}
           </button>
         ))}
       </div>
-      <p className="text-xs text-text-muted" role="status">
-        {picking
-          ? picking === 'black'
-            ? t('Choose a place in the photo that should be black.')
-            : t('Choose a place in the photo that should be white.')
-          : value.kind === 'slide'
-            ? t('The place you pick becomes neutral.')
-            : t('For black, pick the clear edge of the film, beside the picture.')}
+      {/* Room for two lines, so that nothing below moves with a longer one. */}
+      <p className="min-h-8 text-xs text-text-muted" role="status">
+        {hints[picking ?? 'none']}
       </p>
       {local.failure ? <p className="field-error">{local.failure.message}</p> : null}
       {ENDS.map(({ room, roomLabel }) => (

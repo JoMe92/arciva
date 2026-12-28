@@ -19,7 +19,9 @@ function renderTool(edit?: (state: QuickFixState) => void) {
   edit?.(state)
   const onApply = vi.fn()
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <VersionsTool projectId="p" photoId="a" state={state} disabled={false} onApply={onApply} />
     </QueryClientProvider>
   )
@@ -57,6 +59,8 @@ describe('VersionsTool', () => {
     const [project, photo, sent] = vi.mocked(saveVersion).mock.calls[0]
     expect([project, photo, sent.name]).toEqual(['p', 'a', 'Mono'])
     expect(sent.adjustments.crop).toMatchObject({ rotation: 5 })
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
+    expect(screen.getByRole('textbox')).toHaveValue('')
   })
 
   it('asks before it deletes', async () => {

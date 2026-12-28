@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteVersion, fetchVersions, saveVersion } from '../../../shared/api/editVersions'
 import {
@@ -28,6 +28,7 @@ export function VersionsTool({
 }: VersionsOf & { state: QuickFixState | null; disabled: boolean }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
+  const nameRef = useRef<HTMLInputElement>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const queryKey = ['edit-versions', projectId, photoId]
   const {
@@ -44,6 +45,8 @@ export function VersionsTool({
       saveVersion(projectId, photoId, version),
     onSuccess: () => {
       setName('')
+      // The button is gray without a name and would drop the focus.
+      nameRef.current?.focus({ preventScroll: true })
       return refresh()
     },
   })
@@ -87,6 +90,7 @@ export function VersionsTool({
                       type="button"
                       disabled={disabled}
                       aria-pressed={active}
+                      title={version.name}
                       onClick={() => onApply(edits)}
                       className={`btn btn--secondary btn--compact min-w-0 flex-1 justify-start ${
                         active ? 'border-text bg-surface-muted' : ''
@@ -120,6 +124,7 @@ export function VersionsTool({
         <label className="field-label">
           {t('Save the edits as a version')}
           <input
+            ref={nameRef}
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={60}

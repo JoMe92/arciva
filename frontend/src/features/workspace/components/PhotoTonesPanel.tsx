@@ -197,7 +197,10 @@ export function HistogramBar({
         <LostParts tones={tones} />
         <MarkButton on={marked} onToggle={onMark} />
       </div>
-      {facts ? <p className="histogram-bar__facts">{facts}</p> : null}
+      {/* Also without them, so that the tools keep their place from photo to photo. */}
+      <p className="histogram-bar__facts" title={facts ?? undefined}>
+        {facts}
+      </p>
     </div>
   )
 }

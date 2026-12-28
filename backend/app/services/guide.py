@@ -251,11 +251,11 @@ TOPICS: dict[str, Topic] = {
         section="sharing",
     ),
     "selection of a client": Topic(
-        "When sharing, tick “Let visitors choose photos”, on the internet also “Let "
-        "visitors write comments and mark places”. Visitors press “Send selection” when "
-        "they are done. “Shared galleries” in the library then shows “New selection” or "
-        "“New feedback”. On the internet, open the gallery and choose “Use the "
-        "selection”; on the own server, “Selection” in the list. “Mark as picks in the "
+        "When sharing, tick “Let visitors choose photos”, and if wanted “Let visitors "
+        "write comments and mark places”. Visitors press “Send selection” when they are "
+        "done. “Shared galleries” in the library then shows “New feedback”. Open the "
+        "gallery and choose “Use the selection”; for one on the own server, “Selection” "
+        "in the list does the same. “Mark as picks in the "
         "project” gives these photos the mark of a pick, and “Filters” in the project "
         "shows only them; “Make a new project” collects them. “Let them change it again” "
         "or “Let visitors change it again” opens a sent selection.",

@@ -51,7 +51,12 @@ function MaskTools(props: MaskToolsProps) {
   const at = tool?.part ?? null
   // With the values of a slider that is moving.
   const part = tool ? partOfTool(layer.mask, tool) : undefined
-  const active = local.tool?.type === 'object' ? 'image' : part?.type
+  const active =
+    local.tool?.type === 'object'
+      ? 'image'
+      : local.tool?.type === 'place'
+        ? local.tool.shape
+        : part?.type
   const all = part ? slidersOf(part, local, disabled, sliderEvents, changePart) : []
   // Light is painted in many weak strokes, so their strength matters more than their edge.
   const sliders = part?.type === 'brush' && isTone(layer) ? [all[0], all[2], all[1]] : all

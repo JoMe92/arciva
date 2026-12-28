@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   chooseOwnRatio,
   chooseRatio,
@@ -10,6 +10,7 @@ import {
   turnFrame,
   type CropDraft,
 } from '../cropUtils'
+import { focusIfLost } from '../../../shared/focus'
 import { t } from '../../../shared/i18n'
 import { BarButton } from './BarButton'
 import { CloseIcon } from './icons'
@@ -123,6 +124,13 @@ export function CropBar({
   /** With little room, it scrolls along with the tools instead of covering them. */
   fixed: boolean
 }) {
+  const startRef = useRef<HTMLButtonElement>(null)
+  const wasActive = useRef(active)
+  useEffect(() => {
+    // "Done", "Cancel" and the frame are gone.
+    if (wasActive.current && !active) focusIfLost(startRef.current)
+    wasActive.current = active
+  }, [active])
   return (
     <div
       role="group"
@@ -137,6 +145,7 @@ export function CropBar({
         />
       ) : (
         <button
+          ref={startRef}
           type="button"
           disabled={disabled}
           onClick={() => onChange(draft)}

@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CropBar } from '../components/CropControls'
+import { CropFrame } from '../components/CropFrame'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createCropDraft } from '../cropUtils'
 import { createDefaultQuickFixState } from '../quickFixState'
@@ -99,6 +101,60 @@ describe('QuickFixPanel', () => {
     renderPanel(compact, undefined, { photo: photo('RAW', true) })
     openTab('Develop')
     expect(screen.getByText(/as soon as it has it/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['RAW', false, 'Develop'],
+    ['JPEG', true, 'Develop'],
+    ['JPEG', false, 'Light'],
+  ] as const)(
+    'begins with the part that suits the first photo: %s, film %s',
+    (type, film, part) => {
+      const { unmount } = renderPanel(false, undefined, { photo: photo(type), film })
+      const selected = () => screen.getByRole('tab', { selected: true }).textContent?.trim()
+      expect(selected()).toBe(part)
+      openTab('Color')
+      unmount()
+      renderPanel(false, undefined, { photo: photo(type), film })
+      expect(selected()).toBe('Color')
+    }
+  )
+
+  it.each([true, false])('keeps the keyboard when cropping ends (compact: %s)', (compact) => {
+    const bar = (active: boolean) => (
+      <CropBar
+        draft={createCropDraft('a', createDefaultQuickFixState().crop, 1.5)}
+        onChange={vi.fn()}
+        onCancel={vi.fn()}
+        onDone={vi.fn()}
+        active={active}
+        disabled={false}
+        cropped
+        fixed={!compact}
+      />
+    )
+    const { rerender } = render(bar(true))
+    screen.getByRole('button', { name: 'Done' }).focus()
+    rerender(bar(false))
+    expect(screen.getByRole('button', { name: 'Change crop' })).toHaveFocus()
+  })
+
+  it('gives the keyboard to the frame, but does not take it from a control', () => {
+    const frame = (
+      <CropFrame
+        width={300}
+        height={200}
+        draft={createCropDraft('a', createDefaultQuickFixState().crop, 1.5)}
+        onChange={vi.fn()}
+      />
+    )
+    const { unmount } = render(frame)
+    expect(screen.getByTestId('crop-frame')).toHaveFocus()
+    unmount()
+    render(<button type="button">1:1</button>)
+    screen.getByRole('button', { name: '1:1' }).focus()
+    render(frame)
+    expect(screen.getByRole('button', { name: '1:1' })).toHaveFocus()
   })
 
   it.each([true, false])('has the versions beside the reset (compact: %s)', (compact) => {

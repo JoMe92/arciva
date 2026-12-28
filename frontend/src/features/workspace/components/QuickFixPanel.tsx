@@ -165,10 +165,10 @@ function QuickFixPanelComponent({
   onPasteEdits,
 }: QuickFixPanelProps) {
   const quickFix = useMemo(() => quickFixState ?? createDefaultQuickFixState(), [quickFixState])
-  const [chosenTab, setTab] = useRemembered<ToolTab>(
+  const [chosenTab, setTab] = useRemembered<ToolTab | ''>(
     TAB_KEY,
     TOOL_TABS.map(({ value }) => value),
-    'light'
+    ''
   )
   const [chosenTools, setTools] = useState(lastTools)
   const toolsRef = useScrollEdges<HTMLDivElement>()
@@ -179,6 +179,9 @@ function QuickFixPanelComponent({
     setTab('develop')
   }
   const hasProfiles = photo?.type === 'RAW' && !photo.onPhone
+  // Until somebody chooses a part, the first photo decides. The next one does not change it.
+  const [firstTab, setFirstTab] = useState<ToolTab | null>(null)
+  if (!firstTab && photo) setFirstTab(hasProfiles || film ? 'develop' : 'light')
   // The tool stays chosen for the next RAW photo.
   const layerId = local?.layer?.id ?? null
   // The sliders act on the chosen layer. What concerns the whole photo is gray then, and is not
@@ -198,7 +201,7 @@ function QuickFixPanelComponent({
       (!compact || !onLayer || isLayerTool(group))
   )
   const tabs = TOOL_TABS.filter(({ value }) => offered.some((tool) => tool.tab === value))
-  const usualTab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
+  const usualTab = tabs.find(({ value }) => value === (chosenTab || firstTab))?.value ?? 'light'
   // Its controls must not disappear while the frame is on the photo.
   const inCrop = Boolean(crop && cropping)
   const tab = inCrop ? 'crop' : usualTab

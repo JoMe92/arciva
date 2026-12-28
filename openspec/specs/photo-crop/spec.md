@@ -28,6 +28,14 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 - **WHEN** a user starts to crop on a wide screen
 - **THEN** the film strip and the ratings below the photo keep their room, and cannot be used until the crop ends
 
+#### Scenario: Header keeps its place
+- **WHEN** a user starts to crop on a wide screen
+- **THEN** "Auto" and "Compare" in the header stay where they are, and cannot be used until the crop ends
+
+#### Scenario: Only the keyboard
+- **WHEN** a user presses "Crop photo" with the keyboard, moves the frame with the arrow keys and presses "Done"
+- **THEN** the frame has the focus from the start, and "Change crop" has it at the end
+
 #### Scenario: Low screen
 - **WHEN** a user crops on a phone of 360×640 pixels, or on one that lies on its side
 - **THEN** "Cancel" and "Done" are in sight at the lower edge of the panel, while ratio and angle scroll above them

@@ -267,6 +267,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-13 | "Auto" changes what it stands beside, also in place of own values, and says so with "Undo" if the photo jumps. "All corrections" leaves an own crop. What is not certain is left out and said | [Auto](interactions.md#auto) | `useAutoAdjust.test.tsx` |
 | EDIT-14 | A part of the edits begins at its top when it or the photo changes, and nothing moves while a tool starts, ends or gets other words | [Order](interactions.md#order) | `QuickFixPanel.test.tsx` |
 | EDIT-18 | With large text, a fixed bar never takes the room of the tools: at least two controls stay visible above it, or it scrolls along | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
+| EDIT-19 | A tool with "Done" gives the keyboard to what lies on the photo when it starts, and to the button that starts it again when it ends. It never takes it from another control | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
 
 ## Layers and masks
 

@@ -33,7 +33,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
   const small = 'btn btn--secondary btn--compact min-w-0 px-2'
   return (
     <div className="space-y-3">
-      <div role="group" aria-label={t('Straighten')} className="grid grid-cols-2 gap-2">
+      <div role="group" aria-label={t('Straighten')} className="button-pairs">
         {MODES.map(({ mode: own, label }) => (
           <button
             key={own}
@@ -62,7 +62,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
       >
         {tool.message}
       </p>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="button-pairs">
         <button
           type="button"
           disabled={disabled || full}

@@ -28,7 +28,10 @@ export function countTones({ data, width, height }: ImageData): PhotoTones {
   let shadows = 0
   let count = 0
   for (let at = 0; at < data.length; at += step) {
-    const [r, g, b] = [data[at], data[at + 1], data[at + 2]]
+    // An array for each pixel would take longer than all of the counting.
+    const r = data[at]
+    const g = data[at + 1]
+    const b = data[at + 2]
     red[r]++
     green[g]++
     blue[b]++

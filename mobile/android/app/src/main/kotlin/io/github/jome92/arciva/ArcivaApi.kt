@@ -13,6 +13,9 @@ import org.json.JSONObject
 interface Cookies {
     fun read(): String?
 
+    /** The server finds them too large. Returns whether another try makes sense. */
+    fun refused() = false
+
     /** Takes a `Set-Cookie` header: the server prolongs the login while it is used. */
     fun write(header: String)
 }
@@ -210,6 +213,8 @@ class ArcivaApi(
 
     private fun answer(connection: HttpURLConnection): JSONObject {
         val status = connection.responseCode
+        // The next run has better ones.
+        if (status == TOO_LARGE) cookies.refused()
         connection.headerFields
             .filterKeys { it.equals("Set-Cookie", ignoreCase = true) }
             .values.flatten().forEach(cookies::write)
@@ -229,6 +234,9 @@ class ArcivaApi(
 
     companion object {
         const val BUFFER = 128 * 1024
+
+        /** The headers of a request, which are mostly cookies. */
+        const val TOO_LARGE = 431
 
         /** What an account can have of a file. */
         const val NEW = "new"

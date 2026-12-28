@@ -1,6 +1,7 @@
 package io.github.jome92.arciva.backup
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.content.Context
 import android.content.pm.ServiceInfo
@@ -24,8 +25,11 @@ abstract class LongWorker(
     private val notificationId: Int,
     /** A network of [JobInfo]. If it is gone, the work stops. */
     private val network: Int,
+    channel: ProgressNotification.Channel = ProgressNotification.BACKUP,
+    /** For a button that ends the work. */
+    cancel: PendingIntent? = null,
 ) : Worker(context, parameters) {
-    private val notification = ProgressNotification(context, title, notificationId)
+    private val notification = ProgressNotification(context, title, notificationId, channel, cancel)
 
     /**
      * With a notification, Android lets the work run without a break. It does not allow it if the app is
@@ -73,7 +77,7 @@ abstract class LongWorker(
         }
     }
 
-    protected fun showProgress(progress: String) = notification.show(progress)
+    protected fun showProgress(progress: String, done: Long = 0, total: Long? = null) = notification.show(progress, done, total)
 
     /**
      * Since Android 15, such work may take 6 hours a day while the app is closed. The files are

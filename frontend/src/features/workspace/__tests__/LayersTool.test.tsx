@@ -638,3 +638,17 @@ it('uses, renames, sorts and deletes own templates where a layer begins', async 
   ])
   expect(now.local.tool).toEqual({ type: 'mask', part: 0 })
 })
+
+it('never moves the lines of a tool sideways, also with the focus on a number', () => {
+  const [css] = Object.values(
+    import.meta.glob<string>('/src/design-system/components.css', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })
+  )
+  const rule = (selector: string) => css.split(`\n  ${selector} {`)[1].split('}')[0]
+  // What is only hidden can be scrolled by the focus.
+  expect(rule('.layer-controls')).toContain('overflow: clip')
+  expect(rule('.slider-line button:last-child')).toContain('margin-right: 0')
+})

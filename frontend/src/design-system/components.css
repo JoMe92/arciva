@@ -1046,8 +1046,13 @@
     height: 1.75rem;
     align-items: center;
     column-gap: 0.5rem;
-    grid-template-columns: 5rem minmax(0, 1fr) 4.25rem;
+    grid-template-columns: 5rem minmax(0, 1fr) 4.75rem;
     font-size: var(--text-caption);
+  }
+
+  /* Elsewhere, the room around a number sticks out, so that the number itself ends at the edge. */
+  .slider-line button:last-child {
+    margin-right: 0 !important;
   }
 
   .slider-line > :last-child {
@@ -1067,7 +1072,8 @@
     height: 7.625rem;
     flex-direction: column;
     gap: 0;
-    overflow: hidden;
+    /* Not `hidden`: that can still be scrolled, and the focus on a number would do it. */
+    overflow: clip;
   }
 
   /* Dodge & Burn has the strength further up. The few tools with three lines need one more. */
@@ -1083,7 +1089,7 @@
   }
 
   .layer-controls__last .slider-line {
-    grid-template-columns: 7.75rem minmax(0, 1fr) 4.25rem;
+    grid-template-columns: 7.75rem minmax(0, 1fr) 4.75rem;
   }
 
   /* "Add" and "Remove", or a sentence of the same size for the tool that decides with each tap. */

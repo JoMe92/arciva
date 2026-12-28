@@ -82,6 +82,24 @@ async function loadSource(source: string) {
   void work()
 }
 
+/** The thumbnail at `url` with its edits. One that a tile has drawn already is there at once. */
+export async function renderThumb(
+  assetId: string,
+  url: string,
+  adjustments: QuickFixAdjustments,
+  signal: AbortSignal
+): Promise<ImageData> {
+  const key = JSON.stringify(adjustments)
+  const known = finished.get(assetId)
+  if (known?.url === url && known.key === key) return known.image
+  const source = sourceOf({ url, adjustments })
+  const pixels = sources.get(source) ?? (await readPixels(source))
+  keepSource(source, pixels)
+  const image = await renderPixels(pixels, assetId, adjustments, signal)
+  keep(finished, assetId, { url, key, image }, (kept) => kept.image)
+  return image
+}
+
 /** Renders what is waiting. Files that take long to load do not hold up the others. */
 async function work() {
   if (running) return

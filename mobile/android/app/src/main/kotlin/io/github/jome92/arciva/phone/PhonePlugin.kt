@@ -29,6 +29,7 @@ import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.backup.Checksum
+import io.github.jome92.arciva.backup.UncheckedWifi
 import io.github.jome92.arciva.backup.networkOf
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryDatabase
@@ -81,8 +82,10 @@ class PhonePlugin : Plugin() {
         if (account == null || !files.media.isPermitted()) return call.resolve(answer.put("photos", JSArray()))
         val backup = backup(files)
         val data = PhoneData.of(context)
-        val conditions =
-            Conditions(connected = true, permitted = true, backup.seen.problem, networkOf(context), data.left(), data.isForbidden)
+        val conditions = Conditions(
+            connected = true, permitted = true, backup.seen.problem, networkOf(context), data.left(), data.isForbidden,
+            UncheckedWifi.reason(context),
+        )
         val photos = backup.missing.mapNotNull { (queued, entry) ->
             // Files that the user has picked are not photos of the gallery.
             val photo = queued.file as? PhonePhoto ?: return@mapNotNull null

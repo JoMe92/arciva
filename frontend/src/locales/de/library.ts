@@ -882,6 +882,16 @@ const texts: Texts = {
   // The page "This phone" and the rules of the backup
   'This phone': 'Dieses Handy',
   'Waits for Wi-Fi': 'Wartet auf WLAN',
+  'Waits for Wi-Fi with internet': 'Wartet auf WLAN mit Internet',
+  'Waits, as Android does not use this Wi-Fi': 'Wartet, weil Android dieses WLAN nicht nutzt',
+  'Android finds no internet in this Wi-Fi. The backup begins when it does.':
+    'Android findet in diesem WLAN kein Internet. Die Sicherung beginnt, sobald es eines findet.',
+  'Android finds no internet in this Wi-Fi. Update Arciva on your server, so that the app can recognise it.':
+    'Android findet in diesem WLAN kein Internet. Aktualisiere Arciva auf deinem Server, damit die App ihn erkennt.',
+  'Android finds no internet in this Wi-Fi and uses mobile data. If your server is here, choose to stay connected in the Wi-Fi settings.':
+    'Android findet in diesem WLAN kein Internet und nutzt mobile Daten. Ist dein Server hier, wähle in den WLAN-Einstellungen, verbunden zu bleiben.',
+  'Android finds no internet in this Wi-Fi, and the app cannot recognise your server. The import goes on when you open Arciva.':
+    'Android findet in diesem WLAN kein Internet, und die App erkennt deinen Server nicht. Der Import geht weiter, wenn du Arciva öffnest.',
   'Waits for the server': 'Wartet auf den Server',
   'Waits until Arciva may see the photos': 'Wartet, bis Arciva die Fotos sehen darf',
   'Waits for another account': 'Wartet auf ein anderes Konto',

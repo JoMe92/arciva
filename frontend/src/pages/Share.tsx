@@ -68,7 +68,10 @@ export default function Share() {
   const queryClient = useQueryClient()
   const { key: visit } = useLocation()
   const [photos, setPhotos] = useState<SharedPhoto[] | null>(null)
-  const [missing, setMissing] = useState(0)
+  const [unreadable, setUnreadable] = useState(0)
+  /** Since the page is open. */
+  const [lost, setLost] = useState(0)
+  const missing = unreadable + lost
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [halt, setHalt] = useState<MobileDataReason | null>(null)
@@ -79,7 +82,8 @@ export default function Share() {
     loadSharedPhotos()
       .then((shared) => {
         setPhotos(shared.photos)
-        setMissing(shared.missing)
+        setUnreadable(shared.missing)
+        setLost((before) => before + shared.lost)
       })
       .catch(() => setPhotos([]))
     // More may be shared while this page is open.

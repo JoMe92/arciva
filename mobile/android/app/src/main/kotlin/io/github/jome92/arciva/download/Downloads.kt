@@ -12,9 +12,7 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.work.BackoffPolicy
-import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
@@ -59,10 +57,9 @@ object Downloads {
     }
 
     fun enqueue(context: Context, id: String, anyNetwork: Boolean, policy: ExistingWorkPolicy) {
-        val network = if (anyNetwork) NetworkType.CONNECTED else NetworkType.UNMETERED
         val work = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf(ID to id, DownloadWorker.NUMBER to find(context, id)?.number, DownloadWorker.ANY to anyNetwork))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+            .setConstraints(DownloadWorker.network(context, anyNetwork).constraints())
             .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(name(id), policy, work)

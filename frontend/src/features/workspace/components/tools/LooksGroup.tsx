@@ -31,7 +31,7 @@ export function LooksGroup() {
             onClick={showStrength}
             title={t('Go to the strength')}
             aria-label={t('Strength {value}. Go to the slider', { value: strength })}
-            className="btn btn--secondary btn--compact tabular-nums"
+            className="btn btn--secondary btn--compact -mx-1 flex-none px-1.5 tabular-nums"
           >
             {strength}
           </button>

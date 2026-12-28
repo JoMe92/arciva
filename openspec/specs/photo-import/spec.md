@@ -195,6 +195,10 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** all photos are uploaded and the server still prepares 600 of them
 - **THEN** every page says how many are left, also after it is loaded again, and says when all are ready
 
+#### Scenario: Photos that are in the project already
+- **WHEN** a user imports 3 photos that the project has
+- **THEN** the project never shows a photo twice, and Arciva says that 3 photos were already here instead of that they were imported
+
 #### Scenario: Nothing to import
 - **WHEN** a user chooses files for the library and none of them is a photo
 - **THEN** the library says so

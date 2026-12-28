@@ -38,6 +38,8 @@ export type ImageHubAsset = {
   on_phone?: boolean
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
+  /** Its import was left before the file arrived. Only in the trash. */
+  not_uploaded?: boolean
   width?: number | null
   height?: number | null
   camera_model?: string | null

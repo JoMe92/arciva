@@ -1001,6 +1001,13 @@ onnxruntime==1.32.0 \
     --hash=sha256:e36c187006e7a7c8b8d6d57f1a209dd63f52430dca6c282b177718ad6b841054 \
     --hash=sha256:efe7456952c243a05a53d5b8732953625144642c2f3989094277f6217f0c0c40
     # via -r backend/requirements.in
+onnxruntime-ep-webgpu==0.5.0 \
+    --hash=sha256:713b94e7b4ce5979a356e19b926ecba2c0d4ba24f857ef4bbb11c75c37cc5b61 \
+    --hash=sha256:928b3849a52403b5ccee3264a721a104c0fa3ebebb1e725d486e9dc6611f848e \
+    --hash=sha256:b6baa3e223d9a679023388b1179e5597b6bc0d282ba72f2afe38d46ef37deeb4 \
+    --hash=sha256:c9a757c7afaf114fde86993420810ff616e2d3046d42ae419bb0c8b9ebcf57fb \
+    --hash=sha256:d39e0769f8b2ff7a4b04a492ef882510474d52cf722408d393569b36558b2829
+    # via -r backend/requirements.in
 opentelemetry-api==1.46.2 \
     --hash=sha256:8d740299afccbd592fce4e3b37cb48f5f4719ed1ace5415b6e5db9654725ad16 \
     --hash=sha256:fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e

@@ -131,6 +131,21 @@ async def test_both_edited_and_the_server_was_later(photo):
 
 
 @pytest.mark.asyncio
+async def test_a_change_that_is_sent_again_takes_longer(photo):
+    await photo.edit_on_server(DARK)
+    change = {"base": None, "now": BRIGHT, "changed_at": _time(-5)}
+    first = (await photo.send(edits=change))["version"]
+    # The answer got lost. The second time, the way to the server takes three seconds.
+    again = await photo.send(edits=change, sent_at=_time(-0.05))
+    assert again["version"] == first
+    assert await photo.versions() == {first: 0.5}
+    # Other edits of the same device are kept as well.
+    other = {**change, "now": {"exposure": {"exposure": 0.9}}}
+    second = (await photo.send(edits=other))["version"]
+    assert await photo.versions() == {first: 0.5, second: 0.9}
+
+
+@pytest.mark.asyncio
 async def test_stars_do_not_make_edits_later(photo, TestSessionLocal):
     await photo.edit_on_server(DARK)
     async with TestSessionLocal() as db:

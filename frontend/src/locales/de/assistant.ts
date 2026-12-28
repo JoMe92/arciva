@@ -1,12 +1,27 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
-  // features/agent/Agent.tsx
+  Send: 'Senden',
+  // features/agent/OpenAgentButton.tsx
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
+  // features/agent/AskAssistant.tsx
+  'Arciva says: “{problem}” What does this mean, and what can I do?':
+    'Arciva meldet: „{problem}“ Was bedeutet das, und was kann ich tun?',
+  // features/agent/AnswerText.tsx
+  // features/agent/AgentPhotos.tsx
+  'To open the photos, close “{dialog}” first.':
+    'Um die Fotos zu öffnen, schließe zuerst „{dialog}“.',
+  // components/CopyButton.tsx
+  'The text is selected. Copy it from here.': 'Der Text ist markiert. Kopiere ihn von hier.',
   // features/agent/AgentPanel.tsx
+  'What can I do here, and what should I choose?':
+    'Was kann ich hier machen, und was soll ich wählen?',
+  'How do I show photos to a client?': 'Wie zeige ich Fotos einem Kunden?',
+  'Questions about this dialog': 'Fragen zu diesem Dialog',
+  'To go there, close “{dialog}” first.': 'Um dorthin zu gehen, schließe zuerst „{dialog}“.',
   'Start a new chat?': 'Neuen Chat beginnen?',
   'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.':
     'Diese Unterhaltung wird gelöscht, und mit ihr die Knöpfe, die Änderungen des Assistenten rückgängig machen. Die Änderungen bleiben.',
@@ -273,16 +288,6 @@ const texts: Texts = {
   'Your own rating stays for {kept}.': 'Deine eigene Bewertung bleibt bei {kept}.',
   '{without_project} must be added to a project before a rating.':
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
-  // features/galleries/Choosing.tsx
-  '<0>{value} of {limit}</0> selected, {more} more than agreed':
-    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
-  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
-  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
-  'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
-    'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
-  'Note about this photo': 'Notiz zu diesem Foto',
-  'Change note': 'Notiz ändern',
-  'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
   'for {days} days from now': 'ab jetzt {days} Tage',
   'for a year from now': 'ab jetzt ein Jahr',
@@ -299,8 +304,6 @@ const texts: Texts = {
   'Offer a download button': 'Herunterladen anbieten',
   'Let visitors choose photos': 'Besucher dürfen Fotos auswählen',
   'Number of photos to choose (optional)': 'Gewünschte Anzahl Fotos (optional)',
-  'Visitors see it, but can choose more. They can also write a note for each photo.':
-    'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
   'Send to…': 'Senden an…',
   'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':
@@ -484,6 +487,10 @@ const texts: Texts = {
   // features/things/ThingDialog.tsx
   'Arciva thinks that this is {name}. Is that right?': 'Arciva meint, das ist {name}. Stimmt das?',
   'This is not {name}': 'Das ist nicht {name}',
+  'Tell the assistant the names': 'Dem Assistenten die Namen nennen',
+  'It then finds “Anna by the lake” in the chat. The names go to Claude or ChatGPT with your request, what Arciva knows about faces never does.':
+    'Dann findet er im Chat „Anna am See“. Die Namen gehen mit deiner Anfrage an Claude oder ChatGPT, was Arciva über Gesichter weiß, nie.',
+  'Runs on the graphics card: {name}': 'Läuft auf der Grafikkarte: {name}',
   'It does not appear in this photo any more. Mark it to get it back.':
     'Erscheint dann nicht mehr auf diesem Foto. Markiere es, um es zurückzuholen.',
   // features/things/names.ts

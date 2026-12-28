@@ -27,14 +27,15 @@ export function useBack(active: boolean, leave: () => void) {
   }, [active])
 }
 
-/** The dialog or the menu that nothing else covers. */
+/** The dialog or the menu that nothing else covers. Of two beside each other, the used one. */
 function topLayer(): Element | undefined {
   const layers = [...document.querySelectorAll(LAYERS)].reverse()
   const isOnTop = (layer: Element) => {
     const { left, top, width, height } = layer.getBoundingClientRect()
     return layer.contains(document.elementFromPoint(left + width / 2, top + height / 2))
   }
-  return layers.find(isOnTop) ?? layers[0]
+  const used = layers.find((layer) => layer.contains(document.activeElement))
+  return (used && isOnTop(used) ? used : layers.find(isOnTop)) ?? layers[0]
 }
 
 /** Returns whether there was something to close or to end. */

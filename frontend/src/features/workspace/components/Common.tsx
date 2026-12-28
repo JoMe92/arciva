@@ -4,7 +4,9 @@ import { ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
+import { useAgentShown } from '../../agent/agentStore'
 import { useDialogFocus } from '../../../shared/hooks/useDialogFocus'
+import { useReportDialog } from '../../../shared/openDialogs'
 import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { colorName } from '../../../shared/colorName'
@@ -39,6 +41,8 @@ export function OverlayDialog({
 }: OverlayDialogProps) {
   const { compact } = useCompactLayout()
   const panelRef = useRef<HTMLDivElement | null>(null)
+  const chatBeside = useAgentShown()
+  useReportDialog(title, false, panelRef)
   useDialogFocus(panelRef)
   const anchored = Boolean(anchorRect) && !compact
 
@@ -48,12 +52,14 @@ export function OverlayDialog({
     if (!panel || !anchored || !anchorRect) return
     const margin = 16
     const width = panel.offsetWidth
-    const left = Math.min(anchorRect.right - width, window.innerWidth - width - margin)
+    // The assistant takes a part of the window, and the backdrop leaves it free.
+    const room = panel.parentElement?.clientWidth || window.innerWidth
+    const left = Math.min(anchorRect.right - width, room - width - margin)
     const top = anchorRect.bottom + 12
     panel.style.left = `${Math.max(margin, left)}px`
     panel.style.top = `${top}px`
     panel.style.maxHeight = `${Math.max(200, window.innerHeight - top - margin)}px`
-  }, [anchored, anchorRect])
+  }, [anchored, anchorRect, chatBeside])
 
   const backdropClass = compact
     ? 'flex items-end justify-center bg-black/40'
@@ -67,6 +73,7 @@ export function OverlayDialog({
   return createPortal(
     <div
       className={`fixed inset-0 z-[70] ${backdropClass}`}
+      data-assistant="beside"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose()
@@ -77,7 +84,7 @@ export function OverlayDialog({
         id={id}
         ref={panelRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!chatBeside}
         aria-label={title}
         tabIndex={-1}
         className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl outline-none ${panelClass}`}
@@ -93,6 +100,7 @@ export function OverlayDialog({
           title={title}
           onClose={onClose}
           actions={headerAction}
+          assistant
           closeLabel={say('Close {title}', { title })}
         />
         <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">

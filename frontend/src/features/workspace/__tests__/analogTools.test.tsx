@@ -82,7 +82,8 @@ it('shows nothing about film to those who do not use it', async () => {
   expect(film()).toBeNull()
   fireEvent.keyDown(window, { key: 'n' })
   expect(film()).toBeNull()
-  expect(screen.queryByRole('button', { name: /film/i })).toBeNull()
+  // The drafts of the project may be films, which are something else.
+  expect(screen.queryByRole('button', { name: /film(?!s\b)/i })).toBeNull()
 })
 
 it('is the first tool for those who do, and opens with N', async () => {

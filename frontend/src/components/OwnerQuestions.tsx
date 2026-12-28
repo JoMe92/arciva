@@ -7,6 +7,7 @@ import {
   OWNER_QUESTIONS_KEY,
   UPDATE_CHECK_KEY,
 } from '../shared/api/settings'
+import { useOnNextPage } from '../shared/hooks/useOnNextPage'
 import HelpLink from './HelpLink'
 import { PageNotice } from './PageNotices'
 import { t } from '../shared/i18n'
@@ -30,11 +31,13 @@ export default function OwnerQuestions() {
     enabled: Boolean(user?.is_owner),
     staleTime: Infinity,
   })
+  // Only the question can wait. That others can open the photos is about their safety.
+  const asks = useOnNextPage(Boolean(data?.updates))
   if (!data) return null
   return (
     <>
       {data.open_folders.length ? <OpenFolders folders={data.open_folders} /> : null}
-      {data.updates ? <AskAboutUpdates /> : null}
+      {asks ? <AskAboutUpdates /> : null}
     </>
   )
 }

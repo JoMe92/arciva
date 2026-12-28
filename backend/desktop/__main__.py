@@ -200,7 +200,13 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
         # Behind the "#", so that it is in no request and no log. The page takes it away.
         url = f"{url}/#window={folders.key}"
     window = webview.create_window(
-        "Arciva", url, width=1360, height=880, min_size=(380, 560)
+        "Arciva",
+        url,
+        width=1360,
+        height=880,
+        min_size=(380, 560),
+        # Otherwise pywebview forbids it on the whole page, and nothing can be copied.
+        text_select=True,
     )
     if folders:
 

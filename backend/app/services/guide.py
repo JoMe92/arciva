@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from typing import Literal, NamedTuple
 
-Page = Literal["projects", "library", "archive", "trash", "similar", "settings"]
+Page = Literal[
+    "projects", "library", "people", "archive", "trash", "similar", "settings"
+]
 
 
 class Topic(NamedTuple):
@@ -18,13 +20,15 @@ class Topic(NamedTuple):
     #: What to press there, one after the other. Large and small screens may skip some.
     press: tuple[str, ...] = ()
     #: The part of the settings.
-    section: Literal["ai", "photos"] | None = None
+    section: Literal["ai", "photos", "sharing"] | None = None
 
 
 _MORE = "More actions"
 #: Wide screens have menus of their own for the photos.
 _PHOTOS = f"Actions for these photos|{_MORE}"
 _SHARE = f"Share and print|{_MORE}"
+#: In a project, its name says how many photos are shared.
+_GALLERY = "Share gallery|Share gallery of {n} photos|Share gallery of {n} photo"
 
 TOPICS: dict[str, Topic] = {
     "basics": Topic(
@@ -62,6 +66,14 @@ TOPICS: dict[str, Topic] = {
         "Each project has its own “Filters” with search, and “Sort” above the photos.",
         "library",
         ("Search photos",),
+    ),
+    "people": Topic(
+        "“People and things” in the library shows who and what Arciva recognises on the "
+        "server. Tap somebody to see all photos, the least certain first; select wrong "
+        "ones and choose “Not this person”. What looks like them leaves too. “Unknown "
+        "faces” have nobody yet: select and name them. “Is this the same person?” joins "
+        "two groups. Each answer improves the next guesses. Turned on in the settings, AI.",
+        "people",
     ),
     "albums": Topic(
         "In the library, search or set “Filters”, then “Save as album” and a name. The "
@@ -136,18 +148,18 @@ TOPICS: dict[str, Topic] = {
     "color chart": Topic(
         "For true colors, photograph a ColorChecker Classic as a RAW photo. Open it in a "
         "project, “Edit”, “Profile”, “Use a color chart…”: the camera is calibrated, for "
-        "this photo, the selected ones, or all of this camera. “New film profile” on the "
-        "page “Color profiles” of the library compares photos of the chart by a camera "
-        "and on film, and gives other photos the colors of the film. Nothing changes "
-        "until it is applied.",
+        "this photo, the selected ones, or all of this camera. “Calibrate a camera…” on "
+        "the page “Color profiles” saves a calibration without a project. “New film "
+        "profile” there compares photos of the chart by a camera and on film, and gives "
+        "other photos the colors of the film. Nothing changes until it is applied.",
         "library",
         ("Color profiles",),
     ),
     "lookup tables": Topic(
         "Open a photo in a project, “Edit”, “Lookup Table”: “Import a lookup table…” "
         "takes .cube, .3dl and HaldCLUT files (LUTs), “Strength” makes them weaker, and "
-        "the colors of the photo can be saved as a table. “Color profiles” in the "
-        "library renames, deletes and downloads them.",
+        "the colors of the photo can be saved as a table. The page “Color profiles” "
+        "renames, deletes and downloads them.",
         "photo",
         ("Edit", "Lookup Table"),
     ),
@@ -198,6 +210,81 @@ TOPICS: dict[str, Topic] = {
         "photo",
         (_SHARE, "Social media image"),
     ),
+    "share gallery": Topic(
+        "Shows photos to others with a link; they need no account. In a project “Share” "
+        "at the top, in the library select photos first, on phones “More actions”: "
+        "“Share gallery”. Then the title, “The link works” (30 days unless changed), a "
+        "password if wanted, and what visitors may do; “Create link” makes it. “Where "
+        "visitors find it” appears once a gallery host is connected: “On the internet” "
+        "opens for everybody with a browser, “On this server” only for people who reach "
+        "this Arciva, so in a home network not for clients. Stars, comments, marked "
+        "places and downloads in full size are only possible on the internet. A gallery "
+        "cannot be moved: to have it on the internet, share the photos again, which "
+        "gives another link. “Shared galleries” in the library lists all, with “Copy "
+        "link”.",
+        "project",
+        (_SHARE, _GALLERY),
+    ),
+    "connect fly.io": Topic(
+        "For galleries on the internet, the owner of the server connects a small server, "
+        "the gallery host, once: Settings, “Sharing”. Clients see copies there, and "
+        "nobody reaches Arciva from there. With “Fly.io”: an account there with a way to "
+        "pay (about 15 cents a month without visitors), a token of Fly.io in “Token of "
+        "Fly.io”, whole, also with FlyV1 at its beginning, a free “Name of the address”, "
+        "then “Connect with Fly.io”. It takes some minutes. Arciva does not keep the "
+        "token. For a gallery host that exists already, enter its name; the token can "
+        "then be one for this application alone: fly tokens create deploy -a NAME -x 1h. "
+        "It gets a new key, so another Arciva that uses it has to connect again. If the "
+        "key is not accepted any more: “Update or connect again” with the same name. "
+        "“Another server” is for a gallery host the user runs elsewhere. If Arciva says "
+        "that the gallery host of this version is not published yet, no other token "
+        "helps: the user has to publish an own build, see the page Gallery host of the "
+        "documentation. If Fly.io refuses the token: it has ended, was not copied whole, "
+        "or the name belongs to somebody else; try a new token, then another name.",
+        "settings",
+        ("Sharing", "Token of Fly.io|Update or connect again"),
+        section="sharing",
+    ),
+    "fly.io single sign-on": Topic(
+        "If Fly.io gives no personal token because an organisation requires single "
+        "sign-on (SSO): this is a rule of Fly.io for accounts in such an organisation, "
+        "not a mistake of the user. A token for only the own organisation may avoid it, "
+        "and is safer. On the website of Fly.io: choose the own organisation, usually "
+        "Personal, then Tokens. Or in a terminal where flyctl is logged in: fly tokens "
+        "create org --org personal --name arciva --expiry 1h. Paste it whole into “Token "
+        "of Fly.io” in the settings, “Sharing”. For a gallery host that exists, a token "
+        "for this application is enough: fly tokens create deploy -a NAME -x 1h. Also "
+        "check whether the browser is logged in at Fly.io with another account, such as "
+        "that of an employer. Say that this has not been tried with every account.",
+        "settings",
+        ("Sharing", "Token of Fly.io|Update or connect again"),
+        section="sharing",
+    ),
+    "selection of a client": Topic(
+        "When sharing, tick “Let visitors choose photos”, and if wanted “Let visitors "
+        "write comments and mark places”. Visitors press “Send selection” when they are "
+        "done. “Shared galleries” in the library then shows “New feedback”. Open the "
+        "gallery and choose “Use the selection”; for one on the own server, “Selection” "
+        "in the list does the same. “Mark as picks in the "
+        "project” gives these photos the mark of a pick, and “Filters” in the project "
+        "shows only them; “Make a new project” collects them. “Let them change it again” "
+        "or “Let visitors change it again” opens a sent selection.",
+        "library",
+        (_MORE, "Shared galleries"),
+    ),
+    "deliver finished photos": Topic(
+        "Select the finished photos in the project, for example with “Filters” and the "
+        "picks, then “Share gallery” with “Offer a download button”. On the internet, "
+        "“Size of the downloads” has “Full size”, and visitors can load all at once; on "
+        "the own server they load single photos, 2048 pixels wide or high. The gallery "
+        "host has 1 GB of storage, about 60 photos in full size, and sends 2 GB a day; "
+        "after that all galleries are closed until midnight (UTC). For more photos: “For "
+        "screens”, several galleries one after the other, or “Export” and send the files "
+        "in another way. After later edits, “Update photos” in the gallery shows them "
+        "with the same link.",
+        "project",
+        (_SHARE, _GALLERY),
+    ),
     "similar": Topic(
         "“Similar photos” in the library shows groups that look nearly the same and "
         "suggests the best of each. Mark what can go and move it to the trash.",
@@ -246,7 +333,7 @@ TOPICS: dict[str, Topic] = {
     "settings": Topic(
         "“Settings” on the start page, or “More actions”, “Settings”: light or dark, "
         "thumbnail size on phones, “Change password”, “Add account”, AI, “Storage”, "
-        "“Download all originals”.",
+        "“Download all originals”, and for the owner “Sharing” and “Server”.",
         "projects",
         (_MORE, "Settings"),
     ),
@@ -274,9 +361,11 @@ TOPICS: dict[str, Topic] = {
         "with measured values. It is also there while a photo fills the screen, and "
         "A opens it. The chat shares the screen with the page: beside it on computers, "
         "where its left edge can be dragged and “Half of the screen” gives each a half, "
-        "and below it on phones. It brings photos to the look of an attached picture or of a "
-        "known photographer, and answers questions about photography from a checked "
-        "collection. It asks before the trash and before large changes. It cannot "
+        "and below it on phones. In dialogs such as the settings, “Assistant” at the "
+        "top opens it beside them, and what was entered stays. It brings photos to the "
+        "look of an attached picture or of a known photographer, and answers questions "
+        "about photography from a checked collection. It asks before the trash and "
+        "before large changes. It cannot "
         "import files from a device, delete for good, or change accounts.",
         "projects",
         ("Assistant",),

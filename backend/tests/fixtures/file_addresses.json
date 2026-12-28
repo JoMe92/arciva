@@ -33,13 +33,14 @@
     "POST /v1/assets/{asset_id}/edit-images",
     "POST /v1/assets/{asset_id}/mask-view",
     "POST /v1/edit-tools/fill",
-    "POST /v1/projects/{project_id}/merges:preview",
-    "POST /v1/shared/{token}/visit"
+    "POST /v1/projects/{project_id}/merges:preview"
   ],
   "others": [
     "DELETE /v1/helper/me",
     "DELETE /v1/storage/me",
     "GET /v1/helper/work/{lease_id}/files/{name}",
+    "GET /v1/shared/{token}/download",
+    "GET /v1/shared/{token}/photos/{number}/{size}",
     "GET /v1/storage/orders/{order_id}/content",
     "POST /v1/helper/bye",
     "POST /v1/helper/work/{lease_id}/renew",

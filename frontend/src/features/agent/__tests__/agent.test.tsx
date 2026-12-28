@@ -635,10 +635,11 @@ describe('Assistant', () => {
     fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
     expect(screen.queryByLabelText('Your request')).toBeNull()
     const dialog = document.body.appendChild(document.createElement('div'))
-    dialog.className = 'dialog-backdrop'
+    // Such as the preview of a film, which has no room for the chat.
+    dialog.setAttribute('aria-modal', 'true')
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(screen.queryByLabelText('Your request')).toBeNull()
-    dialog.className = ''
+    dialog.removeAttribute('aria-modal')
     dialog.setAttribute('role', 'menu')
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(screen.queryByLabelText('Your request')).toBeNull()

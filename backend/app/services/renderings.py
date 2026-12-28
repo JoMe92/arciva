@@ -32,8 +32,6 @@ logger = logging.getLogger("arciva.exports")
 LOOK_SECONDS = 0.5
 WAITING, DONE = "waiting", "done"
 RESULT = "result"
-#: The lookup table of the edits, for a helper.
-TABLE = "table"
 _STARTS = {
     schemas.ExportOutputFormat.JPEG: (b"\xff\xd8\xff",),
     schemas.ExportOutputFormat.PNG: (b"\x89PNG",),
@@ -68,7 +66,7 @@ def _details(photo: Photo) -> dict[str, Any]:
         "turn": photo.turn,
         "suffix": photo.source.suffix,
         "images": sorted(fix.image_names()),
-        "table": fix.lut.externalId if fix.lut else None,
+        "tables": sorted({table.externalId for table in fix.lookup_tables()}),
         "edited": photo.images.name,
         "metadata_bytes": photo.metadata_bytes,
     }
@@ -107,9 +105,8 @@ async def input_files(db: AsyncSession, held: Held) -> dict[str, Path] | None:
         "original": original,
         **{f"{name}.png": images / f"{name}.png" for name in row.details["images"]},
     }
-    if table := row.details["table"]:
-        files[TABLE] = storage.lookup_table(table)
-    return files
+    tables = [storage.lookup_table(table) for table in row.details["tables"]]
+    return files | {path.name: path for path in tables}
 
 
 async def details_of(db: AsyncSession, held: Held) -> dict[str, Any]:

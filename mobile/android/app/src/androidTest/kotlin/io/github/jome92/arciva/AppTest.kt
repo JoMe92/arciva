@@ -34,8 +34,11 @@ import io.github.jome92.arciva.card.MediaKinds
 import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
+import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
+import java.net.CookieHandler
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
@@ -81,6 +84,13 @@ class AppTest {
     private val announced = CopyOnWriteArrayList<JSONObject>()
     private val paths = CopyOnWriteArrayList<String>()
 
+    /** The cookies that came with the question who the server is. */
+    private val askedWith = CopyOnWriteArrayList<String>()
+
+    /** What the answers for the account and its projects set, as the server prolongs the login. */
+    @Volatile
+    private var prolonged: String? = null
+
     /** The bytes of each upload, by the ID that this server gave the photo. */
     private val arrived = ConcurrentHashMap<Int, ByteArray>()
 
@@ -109,10 +119,14 @@ class AppTest {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val json = MockResponse().setHeader("Content-Type", "application/json")
             request.path?.let { paths += it }
+            prolonged?.takeIf { request.path in setOf("/auth/me", "/v1/projects") }?.let { json.setHeader("Set-Cookie", "session=$it; HttpOnly; Path=/") }
             if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
             return when (request.path?.substringBefore('?')) {
                 "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
-                "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
+                "/health" -> {
+                    request.getHeader("Cookie")?.let { askedWith += it }
+                    json.setHeader("Set-Cookie", "session=foreign; HttpOnly; Path=/").setBody(health(request.requestUrl?.queryParameter("nonce")))
+                }
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
                 "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
@@ -221,6 +235,22 @@ class AppTest {
         open()
         waitFor("page of the server", "location.origin", "\"$origin\"")
         assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+        waitForThePagesOwnQuestions()
+    }
+
+    /**
+     * The page asks who is logged in, too, and its answer can come later than the one above. The
+     * app would then learn the account again, although a test has let it leave meanwhile.
+     */
+    private fun waitForThePagesOwnQuestions() {
+        waitFor("page of the account", "!!document.querySelector('a[href=\"/library\"]')")
+        // The page can have asked a second time, while the app still waits for the first answer.
+        val isAsking = {
+            Thread.getAllStackTraces().values.any { calls -> calls.any { it.className == OfflineServer::class.java.name } }
+        }
+        val end = System.currentTimeMillis() + 60_000
+        while (isAsking() && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertFalse("the app still waits for an answer", isAsking())
     }
 
     /**
@@ -254,6 +284,8 @@ class AppTest {
         assertTrue(refused, refused.startsWith("error:No server answers"))
         assertNull(Server.saved(context))
         photograph("connect")
+        // The login of an earlier server at the same host.
+        WebCookies(origin).write("session=earlier; Max-Age=600; HttpOnly; Path=/")
 
         // As a user does it.
         run(
@@ -266,6 +298,9 @@ class AppTest {
         waitFor("page of the server", "location.origin", "\"$origin\"")
         waitFor("login", "!!document.querySelector('input[type=password]')")
         assertEquals(origin, Server.saved(context))
+        assertTrue("$paths", paths.any { it.startsWith("/health") })
+        assertEquals(emptyList<String>(), askedWith.toList())
+        assertEquals("session=earlier", WebCookies(origin).read())
         photograph("login")
     }
 
@@ -329,6 +364,74 @@ class AppTest {
         key = null
         assertEquals("ok:502", await("fetch('/v1/echo').then(r => r.status)"))
         assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
+        // The question itself carries no login either, and its answer brings none.
+        assertTrue(paths.size >= 2)
+        assertEquals(emptyList<String>(), askedWith.toList())
+        assertEquals("session=secret", WebCookies(origin).read())
+    }
+
+    /** Asking who answers at an address takes no login along and brings none, also after a redirect. */
+    @Test
+    fun askingAnAddressCarriesNoLogin() {
+        openSignedIn()
+        assertNoCookieHandler()
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
+        // The interface starts anew, as after each change of the server.
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        waitFor("Capacitor", "typeof Capacitor.nativePromise === 'function'")
+        assertNoCookieHandler()
+
+        // Cookies do not depend on the port, so this server could get those of the other one.
+        val entrance = MockWebServer()
+        entrance.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                request.getHeader("Cookie")?.let { askedWith += it }
+                return MockResponse().setResponseCode(302).setHeader("Location", "$origin/health").setHeader("Set-Cookie", "session=foreign; Path=/")
+            }
+        }
+        entrance.start()
+        try {
+            paths.clear()
+            assertEquals(origin, Server.find("http://127.0.0.1:${entrance.port}").origin)
+            assertEquals(1, entrance.requestCount)
+            assertTrue("$paths", paths.any { it.startsWith("/health") })
+            assertEquals(emptyList<String>(), askedWith.toList())
+            assertEquals("session=secret", WebCookies(origin).read())
+        } finally {
+            entrance.shutdown()
+        }
+    }
+
+    /** One would add the cookies of the page to every request of the app, as the plugin of Capacitor does. */
+    private fun assertNoCookieHandler() {
+        var handler: CookieHandler? = null
+        instrumentation.runOnMainSync { handler = CookieHandler.getDefault() }
+        assertNull(handler)
+        // Its script works without it, and the page has its own cookies as usual.
+        assertEquals("\"undefined\"", run("typeof window.CapacitorCookiesAndroidInterface"))
+        assertEquals("true", run("document.cookie = 'plain=1; path=/'; document.cookie.split('; ').includes('plain=1')"))
+        assertEquals("\"\"", run("document.cookie = 'plain=; path=/; max-age=0'; document.cookie"))
+    }
+
+    /** The backup and the pictures without a connection ask the server past the WebView. */
+    @Test
+    fun theAppItselfSendsTheLoginAndKeepsALongerOne() {
+        openSignedIn()
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
+        generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.count()
+
+        prolonged = "second"
+        assertEquals("ok:200", await("fetch('/v1/projects').then(r => r.status)"))
+        assertEquals("session=second", WebCookies(origin).read())
+        prolonged = "third"
+        assertEquals("me", ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account())
+        assertEquals("session=third", WebCookies(origin).read())
+
+        val sent = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.filter { it.path in setOf("/auth/me", "/v1/projects") }
+            .map { it.path to it.getHeader("Cookie") }.toList()
+        assertEquals("$sent", setOf("/auth/me", "/v1/projects"), sent.map { it.first }.toSet())
+        assertTrue("$sent", sent.all { it.second?.startsWith("session=") == true })
     }
 
     @Test
@@ -336,7 +439,7 @@ class AppTest {
         Server.save(context, origin)
         open()
         waitFor("login", "!!document.querySelector('input[type=password]')")
-        // Parts of Capacitor that the interface does not use.
+        // Parts of Capacitor that the interface does not use. The one for cookies is not even there.
         for (call in listOf("'CapacitorHttp', 'get', {url: '$origin/health'}", "'WebView', 'getServerBasePath', {}", "'CapacitorCookies', 'getCookies', {url: '$origin'}")) {
             val answer = await("Capacitor.nativePromise($call)")
             assertTrue(answer, answer.startsWith("error:"))
@@ -424,6 +527,84 @@ class AppTest {
         } finally {
             shell("rm $target")
         }
+    }
+
+    /** As if another app had shared a photo while this account, or nobody, was known. */
+    private fun putShared(number: Int, known: String?) {
+        val key = "1766600000000-%04d.image.jpeg".format(number)
+        val folder = SharedPhotos.folder(context)
+        folder.begin(key).apply { mkdirs() }.resolve("$number.jpg").writeText("$number")
+        folder.keep(key, known) { null }
+    }
+
+    private fun sharedNow() = await("Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.map((p) => p.name).join())")
+
+    private fun use(account: String) = await("Capacitor.nativePromise('ArcivaOffline', 'use', {account: '$account'})")
+
+    @Test
+    fun sharedPhotosAreOnlyForTheirAccount() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        assertEquals("ok:1.jpg", sharedNow())
+        val picture = "fetch('/_phone/shared/1766600000000-0001.image.jpeg').then(r => r.status)"
+        assertEquals("ok:200", await(picture))
+
+        // The login ends on the server, and somebody else logs in.
+        signedIn = false
+        assertEquals("ok:401", await("fetch('/auth/me').then(r => r.status)"))
+        assertNull(Offline.known(context))
+        assertEquals("ok:", sharedNow())
+        use("other")
+        assertEquals("ok:", sharedNow())
+        assertEquals("ok:404", await(picture))
+        // It is still there for its own account.
+        use("me")
+        assertEquals("ok:1.jpg", sharedNow())
+
+        // After a logout, it is gone, and what comes now is for the next login.
+        await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
+        putShared(2, null)
+        assertEquals("ok:", sharedNow())
+        use("other")
+        assertEquals("ok:2.jpg", sharedNow())
+        use("me")
+        assertEquals("ok:", sharedNow())
+    }
+
+    @Test
+    fun anotherServerGetsNoSharedPhotos() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        run("Capacitor.nativePromise('ArcivaServer', 'disconnect', {}); 1")
+        waitFor("choice of the server", "location.host", "\"arciva.invalid\"")
+        assertNull(Offline.known(context))
+        assertFalse(File(context.noBackupFilesDir, "shared").walk().any(File::isFile))
+        assertFalse(File(context.filesDir, "answers").walk().any(File::isFile))
+    }
+
+    /** The app has ended right after the account had left, before anything was deleted. */
+    @Test
+    fun aLogoutThatBrokeOffIsFinishedAtTheNextStart() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        val answers = File(context.filesDir, "answers")
+        assertTrue(answers.walk().any(File::isFile))
+        // A folder that was only partly deleted, and a copy as an earlier version kept it.
+        File(answers, "gone-1/list/aa").apply { mkdirs() }.resolve("a").writeText("a")
+        File(context.noBackupFilesDir, "shared/1766600000000-0009.image.jpeg").apply { mkdirs() }.resolve("9.jpg").writeText("9")
+        Offline.owner!!.leave()
+
+        reachable = false
+        run("window.isOld = true")
+        open()
+        waitFor("login", "!window.isOld && !!document.querySelector('input[type=password]')")
+        val left = { listOf(answers, File(context.noBackupFilesDir, "shared")).flatMap { it.walk().filter(File::isFile) } }
+        val end = System.currentTimeMillis() + 20_000
+        while (left().isNotEmpty() && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertEquals(emptyList<File>(), left())
+        use("other")
+        assertEquals("ok:", sharedNow())
+        assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
     }
 
     @Test
@@ -716,8 +897,9 @@ class AppTest {
             for ((project, copy) in listOf("7" to true, "8" to false)) {
                 announced.clear()
                 arrived.clear()
+                // The Wi-Fi of the emulator is dead now and then, and only its mobile data is left.
                 val options = JSONObject().put("tree", "$tree").put("name", "Card").put("account", "me")
-                    .put("project", project).put("title", title).put("copy", copy).put("photos", 3)
+                    .put("project", project).put("title", title).put("copy", copy).put("photos", 3).put("mobileData", true)
                 assertEquals("ok:$copy", await("Capacitor.nativePromise('ArcivaCard', 'start', $options).then(x => x.copy)"))
                 val end = System.currentTimeMillis() + 90_000
                 while (arrived.size < 3 && System.currentTimeMillis() < end) Thread.sleep(250)
@@ -827,7 +1009,7 @@ class AppTest {
         fun begin(copy: Boolean, tree: String) {
             project++
             val options = JSONObject().put("tree", tree).put("name", "Card").put("account", "me")
-                .put("title", "$title $project").put("copy", copy).put("photos", 3)
+                .put("title", "$title $project").put("copy", copy).put("photos", 3).put("mobileData", true)
             await("start", options)
         }
 

@@ -160,35 +160,31 @@ export function GalleryPhotoDialog({
             ))}
             {photo.note ? <p className="whitespace-pre-line break-words">{photo.note}</p> : null}
           </div>
-          {gallery.on_host ? (
-            comments.length ? (
-              <Comments
-                comments={comments}
-                labels={labels}
-                active={active}
-                onActivate={setActive}
-                actions={work.commentActions}
-              />
-            ) : (
-              <p className="field-hint">{t('No comments.')}</p>
-            )
-          ) : null}
+          {comments.length ? (
+            <Comments
+              comments={comments}
+              labels={labels}
+              active={active}
+              onActivate={setActive}
+              actions={work.commentActions}
+            />
+          ) : (
+            <p className="field-hint">{t('No comments.')}</p>
+          )}
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             {gallery.project_id ? (
               <Link to={`/projects/${gallery.project_id}`} className="btn btn--secondary">
                 {t('Open the project')}
               </Link>
             ) : null}
-            {gallery.on_host ? (
-              <button
-                type="button"
-                disabled={work.busy || (gallery.cover ?? gallery.photos[0].number) === number}
-                onClick={() => work.setCover(number)}
-                className="btn btn--secondary"
-              >
-                {t('Use as cover')}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              disabled={work.busy || (gallery.cover ?? gallery.photos[0].number) === number}
+              onClick={() => work.setCover(number)}
+              className="btn btn--secondary"
+            >
+              {t('Use as cover')}
+            </button>
             <button
               type="button"
               disabled={work.busy}
@@ -209,7 +205,7 @@ export function GalleryPhotoDialog({
             </p>
           ) : null}
         </div>
-        {gallery.on_host && gallery.published ? (
+        {gallery.published ? (
           <div className="safe-bottom border-t border-border">
             <div className="p-4 max-lg:py-3">
               <Composer

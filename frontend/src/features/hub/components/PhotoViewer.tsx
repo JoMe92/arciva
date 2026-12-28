@@ -298,7 +298,10 @@ export default function PhotoViewer({
     ...ending,
   ]
 
-  const position = `${formatNumber(index + 1)} / ${formatNumber(total)}`
+  const position = t('{value} of {value2}', {
+    value: formatNumber(index + 1),
+    value2: formatNumber(total),
+  })
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
   // Beside the chat there is no room for words.
   const small = compact || narrow

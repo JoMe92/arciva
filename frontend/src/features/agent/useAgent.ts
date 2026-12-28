@@ -14,6 +14,7 @@ import {
 } from '../../shared/api/agent'
 import { expectChanges } from '../../shared/hooks/useChanges'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { topDialog, useTopDialog } from '../../shared/openDialogs'
 import { useTheme } from '../../shared/theme'
 import {
   agentChangedSomething,
@@ -42,7 +43,16 @@ const PATHS = {
   archive: '/archive',
   trash: '/trash',
   similar: '/similar',
+  people: '/people',
 }
+
+/** The settings open over a dialog, or are led to a part. All else would close it. */
+export const leavesDialog = ({ page, project_id, photo_id }: AgentPlace) =>
+  Boolean(project_id || photo_id || (page && page !== 'settings'))
+
+/** The dialog that has to be closed before the chat can lead to a page, so that nothing the user
+ *  has entered there gets lost. */
+export const useDialogInTheWay = () => useTopDialog()?.title
 
 /** Leads the user to a page and highlights there what to press. */
 export function useOpenPlace() {
@@ -51,6 +61,7 @@ export function useOpenPlace() {
   return useCallback(
     ({ page, section, project_id, photo_id, point_at, theme }: AgentPlace) => {
       if (theme) setPreference(theme)
+      if (theme && !page && !project_id && !photo_id) return
       setAgentSettings(page === 'settings', section ?? undefined)
       if (project_id) {
         const workspace = { panel: 'photos', photoOpen: Boolean(photo_id) }
@@ -110,7 +121,9 @@ export function useFollowAgent(open: boolean) {
       const place = answer.state === 'done' && isAgentOpen() && answer.open
       // Not before the end, so nobody loses the page they are on while it works. A phone has
       // too little room above the chat to follow the way, so the user decides when to go.
-      if (place && !(latest.current.compact && isGuide(place))) latest.current.openPlace(place)
+      if (!place || (latest.current.compact && isGuide(place))) return
+      if (!topDialog() || !(leavesDialog(place) || topDialog()?.question))
+        latest.current.openPlace(place)
     }
     const end = followTurn(
       working,

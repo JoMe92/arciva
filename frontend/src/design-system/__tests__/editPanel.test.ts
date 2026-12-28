@@ -16,13 +16,17 @@ const source = (name: string) => {
 it('chooses with the shared parts in the tools for editing (FORM-5, FORM-6)', () => {
   expect(source('RetouchTool')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('What to remove'\)\}/)
   expect(source('MaskTools')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('Tapping'\)\}/)
-  expect(source('QuickFixPanel')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('Size'\)\}/)
+  expect(source('tools/GrainGroup')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('Size'\)\}/)
   expect(source('QuickFixCurves')).toContain('<ViewSegments')
   expect(source('QuickFixHSL')).toContain('className="color-swatch')
 })
 
 it('has no text that is a button without its class (BTN-2)', () => {
-  for (const name of ['RetouchTool', 'QuickFixCurves', 'QuickFixHSL', 'QuickFixPanel'])
+  const tools = Object.keys(SOURCES)
+    .map((path) => path.match(/workspace\/components\/((?:tools|parts)\/\w+)\.tsx$/)?.[1])
+    .filter((name) => name !== undefined)
+  expect(tools.length).toBeGreaterThan(10)
+  for (const name of ['RetouchTool', 'QuickFixCurves', 'QuickFixHSL', 'QuickFixPanel', ...tools])
     expect(source(name), name).not.toMatch(/hover:underline|underline-offset|bg-black\/5/)
 })
 

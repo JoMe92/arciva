@@ -181,7 +181,7 @@ The user of a helper SHALL be able to limit it to certain hours, also over midni
 - **THEN** a sign next to the clock shows what it does, and its menu can pause it
 
 ### Requirement: Graphics card
-A helper SHALL be able to use its graphics card to recognise people and things, if its user has turned that on. It SHALL try the card in another process first, compare its results with those of the processor, and use the processor if they differ, if the card is slower or if it does not answer. The window SHALL say which one is used and why. A server SHALL NOT use a graphics card.
+A helper SHALL use its graphics card to recognise people and things, unless its user has turned that off. It SHALL try the card in another process first, compare its results with those of the processor, and use the processor if they differ, if the card is slower or if it does not answer. A model that is slower on the card SHALL stay on the processor. The window SHALL say which one is used and why.
 
 #### Scenario: Driver crashes
 - **WHEN** the driver crashes or hangs during the trial

@@ -16,6 +16,12 @@ import org.json.JSONObject
 interface Owner {
     var account: String?
 
+    /** The account whose login has ended on the server, until somebody logs in or out here. */
+    var ended: String?
+
+    /** Nobody is here any more. It counts at once, also if the app ends right after it. */
+    fun leave()
+
     /** The place for the answers that this account got. */
     fun store(account: String): AnswerStore
 }
@@ -47,11 +53,8 @@ class OfflineServer(
     /** Until then, nobody waits for a server that has just not answered. */
     private val nextTry = AtomicLong(0)
 
-    /** So that nothing is written after a logout. It also guards `ended`. */
+    /** So that nothing is written after a logout. */
     private val keeping = Any()
-
-    /** The account whose login has ended on the server, until the user logs out here as well. */
-    private var ended: String? = null
 
     /**
      * Null if this question is not for here: then the WebView asks the server itself. With
@@ -67,12 +70,12 @@ class OfflineServer(
     private fun picture(path: String): Answer {
         val account = owner.account
         val stored = account?.let(owner::store)?.find(AnswerStore.Kind.PICTURE, path)
-        if (stored != null && !DEVELOPED.matches(path)) return answer(stored, FOREVER)
+        if (stored != null && !DEVELOPED.matches(path)) answer(stored, FOREVER)?.let { return it }
         if (mayCross() != State.FULL || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
         return try {
             val got = ask(path, account, quick = stored != null)
             if (got.status == 200) keep(AnswerStore.Kind.PICTURE, path, got, account)
-            if (got.status in GATEWAY && stored != null) return answer(stored, NEVER)
+            if (got.status in GATEWAY && stored != null) answer(stored, NEVER)?.let { return it }
             got.answer(if (got.status == 200 && got.fixed) FOREVER else NEVER)
         } catch (_: IOException) {
             lost()
@@ -83,7 +86,7 @@ class OfflineServer(
     private fun list(path: String, keptFirst: Boolean): Answer {
         val account = owner.account
         val stored = account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
-        if (keptFirst && stored != null) return answer(stored, NEVER)
+        if (keptFirst && stored != null) answer(stored, NEVER)?.let { return it }
         if (mayCross() == State.NONE || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
         return try {
             val got = ask(path, account, quick = stored != null)
@@ -91,7 +94,7 @@ class OfflineServer(
                 keep(AnswerStore.Kind.LIST, path, got, if (path == ME) learnOwner(got, account) else account)
             }
             // The server is there, but cannot answer this at the moment.
-            if (got.status in GATEWAY && stored != null) answer(stored, NEVER) else got.answer(NEVER)
+            stored?.takeIf { got.status in GATEWAY }?.let { answer(it, NEVER) } ?: got.answer(NEVER)
         } catch (_: IOException) {
             lost()
             stored?.let { answer(it, NEVER) } ?: unavailable()
@@ -127,12 +130,15 @@ class OfflineServer(
         return got.status == 200 && keep(kind, path, got, account)
     }
 
-    /** Somebody has logged out. Nothing stays here, also not what is still on its way. */
+    /**
+     * Somebody has logged out. Nothing stays here, also not what is still on its way. The account
+     * goes first: if the app ends in the middle of it, the next start shows the login.
+     */
     fun clear() {
         synchronized(keeping) {
-            (owner.account ?: ended)?.let { owner.store(it).clear() }
-            owner.account = null
-            ended = null
+            val left = owner.account ?: owner.ended
+            owner.leave()
+            left?.let { owner.store(it).clear() }
         }
     }
 
@@ -179,7 +185,7 @@ class OfflineServer(
             val content = stream?.use(InputStream::readBytes) ?: ByteArray(0)
             if (status == 401 && account != null) {
                 ifStillThere(account) {
-                    ended = account
+                    owner.ended = account
                     owner.account = null
                 }
             }
@@ -241,12 +247,12 @@ class OfflineServer(
         return isKept
     }
 
-    private fun answer(stored: StoredAnswer, caching: String) = Answer(
-        200,
-        stored.type,
-        mapOf("Cache-Control" to caching, KEPT to stored.savedAt.toString()),
-        stored.open(),
-    )
+    /** Null if it was deleted since it was found: by a logout, or to make place. */
+    private fun answer(stored: StoredAnswer, caching: String): Answer? = try {
+        Answer(200, stored.type, mapOf("Cache-Control" to caching, KEPT to stored.savedAt.toString()), stored.open())
+    } catch (_: IOException) {
+        null
+    }
 
     private fun unavailable() = Answer(
         503,
@@ -292,7 +298,8 @@ class OfflineServer(
                 "|/v1/projects(/$ID(/assets(/order)?)?)?" +
                 "|/v1/assets/$ID(/projects|/profiles)?" +
                 "|/v1/image-hub/(assets(/compact)?|projects|dates|folders|facets)" +
-                "|/v1/settings/(image-hub|pairs)|/v1/looks|/v1/smart-albums|/v1/subjects" +
+                "|/v1/settings/(image-hub|pairs)|/v1/looks|/v1/layer-presets" +
+                "|/v1/smart-albums|/v1/subjects" +
                 "|/v1/creations(/$ID)?",
         )
 

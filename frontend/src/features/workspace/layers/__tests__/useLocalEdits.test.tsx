@@ -12,12 +12,18 @@ const mocks = vi.hoisted(() => ({
   storeEditImage: vi.fn(),
   renderColor: vi.fn(),
   findDust: vi.fn(),
+  prepareFinding: vi.fn(),
+  prepareFilling: vi.fn(),
 }))
 vi.mock('../../../../shared/api/editTools', async (original) => ({
   ...(await original<object>()),
   findDust: mocks.findDust,
 }))
-vi.mock('../../models/objectModels', () => ({ findObject: mocks.findObject }))
+vi.mock('../../models/objectModels', () => ({
+  findObject: mocks.findObject,
+  prepareFinding: mocks.prepareFinding,
+  prepareFilling: mocks.prepareFilling,
+}))
 vi.mock('../../models/removal', () => ({ removeFromPhoto: mocks.removeFromPhoto }))
 vi.mock('../../models/objectMask', async (original) => ({
   ...(await original<object>()),
@@ -52,6 +58,8 @@ beforeEach(() => {
   mocks.exactMask.mockReset().mockImplementation(async (answer) => answer)
   mocks.storeEditImage.mockReset().mockImplementation(async () => `image-${++count}`)
   mocks.removeFromPhoto.mockReset()
+  mocks.prepareFinding.mockReset().mockResolvedValue(undefined)
+  mocks.prepareFilling.mockReset().mockResolvedValue(undefined)
 })
 
 describe('point colors', () => {
@@ -116,7 +124,7 @@ describe('objects', () => {
     const hook = open()
     act(() => hook.current.local.addLayer('image'))
     act(() => hook.current.local.pickObject([0.5, 0.5]))
-    await waitFor(() => expect(hook.current.local.error).toMatch(/Nothing was found/))
+    await waitFor(() => expect(hook.current.local.failure?.message).toMatch(/Nothing was found/))
     expect(hook.current.state.layers).toEqual([])
   })
 })
@@ -144,8 +152,100 @@ describe('remove', () => {
     mocks.removeFromPhoto.mockRejectedValue(reason)
     const hook = open()
     act(() => hook.current.local.remove(stroke))
-    await waitFor(() => expect(hook.current.local.error).toBe(reason.message))
+    await waitFor(() => expect(hook.current.local.failure?.message).toBe(reason.message))
     expect(hook.current.state.retouch).toEqual([])
+  })
+})
+
+describe('waiting', () => {
+  const stroke: Stroke = {
+    points: [0.4, 0.4],
+    radius: 0.1,
+    hardness: 1,
+    opacity: 1,
+    erase: false,
+  }
+  const patch: Patch = { type: 'patch', image: 'p', rect: [0, 0, 1, 1], quarters: 0, opacity: 1 }
+  /** Work that ends when the test says so. */
+  const held = () => {
+    const answers: ((patch: Patch) => void)[] = []
+    mocks.removeFromPhoto.mockImplementation(() => new Promise((done) => answers.push(done)))
+    return answers
+  }
+  const signalOf = (call: number) => mocks.removeFromPhoto.mock.calls[call][5] as AbortSignal
+
+  it('shows the place until the result is there', async () => {
+    const answers = held()
+    const hook = open()
+    act(() => hook.current.local.remove(stroke))
+    expect(hook.current.local.works).toMatchObject([
+      { title: 'Removing the object…', place: { stroke } },
+    ])
+    await waitFor(() => expect(answers).toHaveLength(1))
+    expect(hook.current.local.works[0].since).not.toBeNull()
+    act(() => mocks.removeFromPhoto.mock.calls[0][4](0.42))
+    expect(hook.current.local.works[0].loaded).toBe(0.42)
+    act(() => answers[0](patch))
+    await waitFor(() => expect(hook.current.local.works).toEqual([]))
+    expect(hook.current.state.retouch).toEqual([patch])
+    expect(hook.current.local.outcome).toBe('done')
+  })
+
+  it('ends at once when it is cancelled, and a late result is not used', async () => {
+    const answers = held()
+    const hook = open()
+    act(() => hook.current.local.selectTool({ type: 'remove' }))
+    act(() => hook.current.local.remove(stroke))
+    await waitFor(() => expect(answers).toHaveLength(1))
+    // What Escape and "back" call. The tool stays open.
+    act(() => hook.current.local.leave())
+    expect(signalOf(0).aborted).toBe(true)
+    expect(hook.current.local).toMatchObject({ works: [], working: false, outcome: 'cancelled' })
+    await act(async () => answers[0](patch))
+    expect(hook.current.state.retouch).toEqual([])
+    expect(hook.current.local.step).toBeNull()
+    expect(hook.current.local.failure).toBeNull()
+    expect(hook.current.local.tool).toEqual({ type: 'remove' })
+    act(() => hook.current.local.leave())
+    expect(hook.current.local.tool).toBeNull()
+  })
+
+  it('goes on with the next one after the first was cancelled', async () => {
+    const answers = held()
+    const hook = open()
+    act(() => {
+      hook.current.local.remove(stroke)
+      hook.current.local.remove({ ...stroke, points: [0.8, 0.8] })
+    })
+    await waitFor(() => expect(answers).toHaveLength(1))
+    act(() => hook.current.local.cancelWork())
+    await waitFor(() => expect(answers).toHaveLength(2))
+    act(() => answers[1](patch))
+    await waitFor(() => expect(hook.current.state.retouch).toEqual([patch]))
+  })
+
+  it('offers what failed once more', async () => {
+    mocks.removeFromPhoto.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(patch)
+    const hook = open()
+    act(() => hook.current.local.remove(stroke))
+    await waitFor(() => expect(hook.current.local.failure).toMatchObject({ place: { stroke } }))
+    expect(hook.current.state.retouch).toEqual([])
+    act(() => hook.current.local.failure?.again?.())
+    expect(hook.current.local.failure).toBeNull()
+    await waitFor(() => expect(hook.current.state.retouch).toEqual([patch]))
+  })
+
+  it('prepares the models when a tool is opened, and stops that with the tool', async () => {
+    const hook = open()
+    act(() => hook.current.local.selectTool({ type: 'remove' }))
+    await waitFor(() => expect(mocks.prepareFilling).toHaveBeenCalledOnce())
+    expect(mocks.prepareFinding).not.toHaveBeenCalled()
+    act(() => hook.current.local.setRemoveBy('object'))
+    await waitFor(() => expect(mocks.prepareFinding).toHaveBeenCalledOnce())
+    const [, signal] = mocks.prepareFinding.mock.calls[0] as [unknown, AbortSignal]
+    expect(signal.aborted).toBe(false)
+    act(() => hook.current.local.selectTool(null))
+    expect(signal.aborted).toBe(true)
   })
 })
 
@@ -173,7 +273,7 @@ describe('dust', () => {
   it('is covered in one step, and can be brought back', async () => {
     mocks.findDust.mockReset().mockResolvedValue([spot(0.1, 0.9), spot(0.3, 0.7), spot(0.6, 0.3)])
     const hook = await search()
-    expect(mocks.findDust).toHaveBeenCalledWith('a')
+    expect(mocks.findDust).toHaveBeenCalledWith('a', expect.any(AbortSignal))
     expect(places(hook)).toEqual([0.1, 0.3])
     act(() => hook.current.local.restoreDust())
     expect(places(hook)).toEqual([])
@@ -208,7 +308,7 @@ describe('dust', () => {
   it('says so if the server cannot search', async () => {
     mocks.findDust.mockReset().mockRejectedValue(new Error('offline'))
     const hook = await search()
-    expect(hook.current.local.error).toMatch(/^Removing dust did not work/)
+    expect(hook.current.local.failure?.message).toMatch(/^Removing dust did not work/)
     expect(hook.current.local.dust).toBeNull()
   })
 })

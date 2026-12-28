@@ -203,7 +203,12 @@ export function ShareGalleryDialog({
                 )}
               </p>
             ) : null}
-            <GalleryFields options={options} onHost={onHost} onChange={setOptions} />
+            <GalleryFields
+              options={options}
+              onHost={onHost}
+              photoIds={tooMany ? undefined : photoIds}
+              onChange={setOptions}
+            />
           </>
         )}
         {tooMany ? (

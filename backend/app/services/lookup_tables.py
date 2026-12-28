@@ -83,19 +83,21 @@ async def remove(db: AsyncSession, table: models.LookupTable) -> None:
 def for_renderer(
     storage: PosixStorage,
     adjustments: schemas.QuickFixAdjustments,
-    table: Path | None = None,
+    tables: Path | None = None,
 ) -> str:
     """The edits as JSON, as the native module expects them after the development.
 
-    `table` is the file of the lookup table if it is not in the storage.
+    `tables` is the folder with the lookup tables if they are not in the storage.
     """
     values = adjustments.model_dump(
         mode="json", exclude=set(schemas.Development.model_fields), exclude_none=True
     )
-    if adjustments.lut:
-        # Not from the client: `LookupTableSettings` has no such field.
-        path = table or storage.lookup_table(adjustments.lut.externalId)
-        values["lut"]["file"] = str(path)
+    in_look = values.get("look", {}).get("adjustments", {})
+    for lut in (values.get("lut"), in_look.get("lut")):
+        if lut:
+            # Not from the client: `LookupTableSettings` has no such field.
+            path = storage.lookup_table(lut["externalId"])
+            lut["file"] = str(tables / path.name if tables else path)
     return json.dumps(values)
 
 
@@ -109,9 +111,12 @@ async def _in_edits(db: AsyncSession) -> set[str]:
     """The tables that any edits use."""
     used: set[str] = set()
     in_look = ("lut", "externalId")
+    in_step = ("look", "adjustments", *in_look)
     for column, path in (
         (models.MetadataState.edits, ("quick_fix", *in_look)),
+        (models.MetadataState.edits, ("quick_fix", *in_step)),
         (models.EditVersion.edits, ("quick_fix", *in_look)),
+        (models.EditVersion.edits, ("quick_fix", *in_step)),
         (models.Look.adjustments, in_look),
     ):
         content = column[path].as_string()

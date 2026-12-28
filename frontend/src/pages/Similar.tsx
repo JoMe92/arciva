@@ -17,6 +17,7 @@ import {
   keepSimilarPhotos,
   SIMILAR_GROUPS,
   type SimilarGroup,
+  type SimilarPhotos,
 } from '../shared/api/similar'
 import { moveToTrash, restoreFromTrash } from '../shared/api/trash'
 import SourceSelect from '../components/SourceSelect'
@@ -26,11 +27,18 @@ import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { count, t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
+import { formatNumber } from '../shared/format'
+import { countPhotos } from '../shared/countPhotos'
 
 /** As many as the server gives. */
 const MOST_GROUPS = 1000
 
 const idsOf = (group: SimilarGroup) => group.shots.map((shot) => shot.asset.asset_id)
+
+/** How often the page asks how far the comparison is. */
+const WAITING_MS = 2_000
+
+const waitingOf = (data?: SimilarPhotos) => Math.max(0, (data?.photos ?? 0) - (data?.compared ?? 0))
 
 /** Several shots of one scene side by side, to keep the best of them. */
 export default function Similar() {
@@ -54,9 +62,14 @@ export default function Similar() {
     // The first groups stay while more are loaded, but not those of another choice.
     placeholderData: (previous, before) => (before?.queryKey[1] === source ? previous : undefined),
     refetchOnWindowFocus: false,
+    // The server compares in the background, and more groups may follow.
+    refetchInterval: ({ state }) => (waitingOf(state.data) ? WAITING_MS : false),
   })
   const groups = useMemo(() => query.data?.groups ?? [], [query.data])
   const total = query.data?.total ?? 0
+  const photos = query.data?.photos ?? 0
+  const compared = query.data?.compared ?? 0
+  const waiting = waitingOf(query.data)
   // A photo in the large view is a step in the history, so the back gesture closes it.
   const openId = (location.state as { photo?: string } | null)?.photo
   const openGroup = groups.find((group) => idsOf(group).includes(openId ?? ''))
@@ -143,6 +156,24 @@ export default function Similar() {
     }
   }
   const closeNotice = useCallback(() => setNotice(null), [])
+  const progress = waiting ? (
+    // No live region: the numbers change every two seconds, and the bar says them.
+    <div className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+      <p className="text-body font-semibold">{t('Comparing your photos…')}</p>
+      <progress aria-label={t('Compared photos')} max={photos} value={compared} />
+      <p className="text-footnote text-text-muted">
+        {t('{compared} of {photos} compared', {
+          compared: formatNumber(compared),
+          photos: countPhotos(photos),
+        })}
+      </p>
+      <p className="text-footnote text-text-muted">
+        {groups.length
+          ? t('Arciva goes on in the background. More groups may follow.')
+          : t('Arciva goes on in the background. Groups appear here as they are found.')}
+      </p>
+    </div>
+  ) : null
   const picked = {
     count: leaving.size,
     disabled: busy,
@@ -168,8 +199,8 @@ export default function Similar() {
           </SelectedAtTop>
           {can ? (
             <label className="flex items-center gap-2 text-[13px]">
-              <span className="font-medium">{t('Phone photos')}</span>
-              <SourceSelect value={source} onChange={choose} className="field w-auto" />
+              <span className="shrink-0 font-medium">{t('Phone photos')}</span>
+              <SourceSelect value={source} onChange={choose} className="field w-auto min-w-0" />
             </label>
           ) : null}
           {query.error ? (
@@ -177,9 +208,10 @@ export default function Similar() {
               {t('Could not compare the photos. {message}', { message: query.error.message })}
             </LoadFailed>
           ) : query.isLoading ? (
-            <Loading>{t('Comparing your photos…')}</Loading>
+            <Loading>{t('Loading similar photos…')}</Loading>
           ) : groups.length ? (
             <>
+              {progress}
               <p className="text-sm text-[var(--text-muted,#6B645B)]">
                 {count(
                   total,
@@ -227,7 +259,9 @@ export default function Similar() {
                         </button>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 lg:gap-2">
+                    {/* Fewer columns with large letters: the badge and the circle need room beside
+                        each other. The 1px is for a third that is rounded up. */}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(5rem,(100%-0.75rem)/3-1px)),1fr))] gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(max(5rem,(100%-1.125rem)/4-1px),1fr))] lg:grid-cols-[repeat(auto-fill,minmax(max(5rem,(100%-2.5rem)/6-1px),1fr))] lg:gap-2">
                       {group.shots.map(({ asset }) => {
                         const leaves = leaving.has(asset.asset_id)
                         return (
@@ -287,6 +321,8 @@ export default function Similar() {
                 </button>
               ) : null}
             </>
+          ) : waiting ? (
+            <div className="m-auto w-full max-w-md">{progress}</div>
           ) : (
             <div className="m-auto">
               <EmptyState

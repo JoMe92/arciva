@@ -168,6 +168,7 @@ const PROJECT: ShortcutSection[] = [
     title: t('Sliders and curves'),
     keys: [
       [t('Arrow keys'), t('Move the slider, or the chosen point of a curve')],
+      [t('Arrow keys'), t('On a color wheel: change the hue (← →) or the saturation (↑ ↓)')],
       [t('Shift + arrow keys'), t('Move it ten times as far')],
       [t('Alt + arrow keys'), t('Move the slider by a tenth of a step')],
       [t('Delete', undefined, 'key'), t('Remove the chosen point of a curve')],

@@ -1,5 +1,5 @@
 import React from 'react'
-import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
+import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
 import { OverflowMenu } from '../../../components/OverflowMenu'
 import { AiMark } from '../../ai/AiMark'
@@ -195,7 +195,8 @@ export function MobileGridToolbar({
         ? t('Loading…')
         : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
   return (
-    <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
+    // With large letters, the buttons go to a line of their own.
+    <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[13px]">
       <span
         className="whitespace-nowrap font-medium text-[var(--text-muted,#6B645B)]"
         aria-live="polite"
@@ -208,7 +209,7 @@ export function MobileGridToolbar({
           </>
         ) : null}
       </span>
-      <div className="flex items-center">
+      <div className="ml-auto flex flex-wrap items-center justify-end">
         {onCompare ? (
           <button
             type="button"
@@ -233,11 +234,9 @@ export function MobileGridToolbar({
             <button
               type="button"
               onClick={onImport}
-              aria-label={t('Import', undefined, 'do it')}
-              className="btn btn--plain btn--compact min-h-control min-w-11 px-2 max-[400px]:px-0"
+              className="btn btn--plain btn--compact min-h-control px-2"
             >
-              <ImportIcon className="h-4 w-4" aria-hidden="true" />
-              <span className="max-[400px]:hidden">{t('Import', undefined, 'do it')}</span>
+              {t('Import', undefined, 'do it')}
             </button>
           </>
         )}
@@ -329,6 +328,7 @@ export function CullingBar({
   )
   return (
     <fieldset
+      data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
       className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"

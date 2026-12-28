@@ -56,6 +56,7 @@ What a rule does with a file depends on what the server has of it:
 - The login is that of the interface. If it ends, the backup waits for the next login. After each login and logout, a run starts again, also that of a memory card, so that no photo gets into another account.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
+- The app adds the cookies to its own requests itself (`WebCookies.kt`), after it has checked the server. The plugin of Capacitor for cookies is off (`MainActivity.kt`), as it would add them to every request. It also removed cookies without an end each time the app was opened. Now they stay, such as the login of a proxy. Those of Arciva all have an end.
 - **ID and marks of the phone:** if the server knows `phone-ids`, an upload brings the ID that the photo has in the local library, its stars, label and flag in the project of the upload, and whether edits follow. The answer names the ID that counts, and the library follows. An older server gives the ID as before.
 - Only the interface sends changes. While some wait, the notification says that the app has to be opened.
 - The backup deletes nothing on the phone.
@@ -109,9 +110,11 @@ Share photos or videos in the gallery and choose **Arciva**. The app asks where 
 | File | Task |
 | --- | --- |
 | `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
+| `SharedFolder.kt` | Keeps the copies of each account apart. Without Android, so that it can be tested |
 | `SharePlugin.kt` | Tells the page about them |
 
 - If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.
+- A copy belongs to the server and account that were known when it came, and nobody else gets it. This does not depend on deleting it in time. Without a known account, it goes to the next login. Copies of versions before this rule go to the account that is known at the first start after the update, and are deleted if there is none.
 - Other apps can send any address. So the app takes only photos and videos, and never files of its own.
 
 ## Without a connection
@@ -131,7 +134,9 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 - Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
-- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
+- The app can end in the middle of a logout or while it leaves a server. So the account goes first, and the folders get another name before they are deleted (`Vanish.kt`). The next start deletes what is left, and all folders of other servers and accounts, see `putAway` in `Offline.kt`.
+- A kept answer can be deleted between the look for it and its use. Then it counts as not kept. An exception in `shouldInterceptRequest` would end the app.
 
 ## Mobile data
 

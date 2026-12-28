@@ -29,7 +29,7 @@ arciva up -d --no-build
 | `MAX_REQUESTS_PER_MINUTE` | `0` (no limit) | For servers whose users do not know each other. A project with many photos needs several hundred. |
 | `MAX_CATALOG_MB` | `20000` | Largest catalog of another app that can be brought over, in MB. |
 | `WORKER_CONCURRENCY` | `0` | How many photos are imported at the same time. With `0`, Arciva decides it from the processor and the memory: two on a Raspberry Pi, up to eight on a larger server. See [Larger servers](self-hosting.md#larger-servers). |
-| `GALLERY_HOST_IMAGE` | – (the image of this version) | Another image for the [gallery host](gallery-host.md) that Arciva sets up at Fly.io. For trying your own build. |
+| `GALLERY_HOST_IMAGE` | – (`ghcr.io/jome92/arciva-gallery-host` in this version) | Another image for the [gallery host](gallery-host.md) that Arciva sets up at Fly.io, for example your own build. Fly.io has to be able to load it without a login. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long a finished export can be downloaded. |
 | `TRASH_RETENTION_DAYS` | `30` | After how many days photos and drafts in the trash are deleted for good. |
 | `ARCIVA_IMAGE` | – | The image to run: `ghcr.io/jome92/arciva:latest`, a fixed version, or your own `arciva:local`. Always set it. |
@@ -85,6 +85,7 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | --- | --- | --- |
 | `ORIENTATION_MODEL_PATH` | `models/orientation.onnx` | The model that finds photos lying on their side. It is part of the image and of the desktop application. For development, get it with `pixi run fetch-orientation-model` (77 MB). |
 | `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB), and those that [recognise people and things](user-guide/suggestions.md#people-and-things) (about 740 MB, of which 290 MB find photos by words). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `edit_models.py` and `recognition_models.py` in `backend/app/services` list them. They need no backup. |
+| `USE_GRAPHICS_CARD` | `true` | Recognises people and things on the [graphics card](#graphics-card) of the server, if there is one that works. |
 | `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
 | `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model that looks at the photos. `claude-opus-5-6` describes them about equally well, at twice the price per token. |
@@ -98,6 +99,16 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | `AI_SERVICE_URL` | `https://api.tensorx.ai/v1` | Address of that service. |
 | `AI_EMBEDDING_MODEL` | `qwen/qwen3-embedding-8b` | Its model for embeddings. |
 | `AI_TEXT_MODEL` | `z-ai/glm-5.3-flash` | Its model that chooses the photos that fit. |
+
+#### Graphics card
+
+The worker looks for a graphics card that can be used with Direct3D 12, Vulkan or Metal, when the first photo waits. It tries the card in another process and compares it with the processor. If the card calculates something else, is slower, or crashes, the processor does the work. **Settings → AI** names the card that is used.
+
+- **Desktop application, or an installation without Docker:** nothing to set up. On Linux, the card needs a driver for Vulkan.
+- **Docker with an NVIDIA card:** install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), and give the worker the card with `gpus: all` and `NVIDIA_DRIVER_CAPABILITIES=all`. The driver comes from your system. This way was not tried yet.
+- **Docker with a card of AMD or Intel:** not possible, as the image has no driver for them. Connect the same computer as a [helper](helpers.md) with the desktop application.
+
+If the worker ended three times while the card was calculating, the card is not used any more. Delete `graphics-crashes` in the folder of `EDIT_MODELS_DIR` to try it again, for example after an update of the driver.
 
 ### Rarely needed
 

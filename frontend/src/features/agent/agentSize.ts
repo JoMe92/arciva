@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { useAi } from '../ai/useAi'
-import { computeLayout } from '../../shared/hooks/useCompactLayout'
+import { getLayout } from '../../shared/hooks/useCompactLayout'
 import { useAgentOpen } from './agentStore'
 
 const KEY = 'assistant:width'
@@ -49,7 +49,7 @@ export const useAgentSplit = () => useSyncExternalStore(subscribe, () => split)
 
 // Compact layouts give the chat a half of their own, see `index.css`.
 const roomBeside = () =>
-  computeLayout(window.innerWidth, window.innerHeight).compact ? null : window.innerWidth - width()
+  getLayout().compact ? null : window.innerWidth - width()
 
 /** The width the chat leaves for the page. Null while it takes nothing away. */
 export function useRoomBesideAgent(): number | null {

@@ -16,6 +16,7 @@ it('says what was removed, as the server keeps what is not mentioned', async () 
     ownProfile: null,
     calibration: null,
     neutral: null,
+    look: null,
     lut,
   })
 })

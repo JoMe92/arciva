@@ -14,11 +14,14 @@ import { withBase } from '../../shared/api/base'
 import { useBack } from '../../shared/back'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { newId } from '../../shared/newId'
+import { topDialog, useOpenPart, useTopDialog } from '../../shared/openDialogs'
+import { besideChat, trapTab } from '../../shared/trapTab'
 import { withReset } from '../ai/limitReset'
 import { AiMark } from '../ai/AiMark'
 import { CloseIcon } from '../workspace/components/icons'
 import { useAi } from '../ai/useAi'
 import AgentPhotos from './AgentPhotos'
+import AnswerText from './AnswerText'
 import { setAgentSplit, useAgentSplit, useAgentWidth } from './agentSize'
 import {
   dropUnsent,
@@ -31,9 +34,10 @@ import {
   type Unsent,
 } from './agentStore'
 import ResizeHandle from './ResizeHandle'
-import { isGuide, useAgent, useOpenPlace } from './useAgent'
+import { isGuide, leavesDialog, useAgent, useDialogInTheWay, useOpenPlace } from './useAgent'
 import { MAX_PICTURES, usePictures } from './usePictures'
-import { readTheGuide, withNames } from './controlNames'
+import { readTheGuide } from './controlNames'
+import { whatIsOpen } from './whatIsOpen'
 import { fromServer, count, t } from '../../shared/i18n'
 
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
@@ -70,6 +74,11 @@ function examples({ photo_id, selected, project_id }: PageContext): string[] {
   ]
 }
 
+const aboutDialog = () => [
+  t('What can I do here, and what should I choose?'),
+  t('How do I show photos to a client?'),
+]
+
 /** Phones show the keyboard above the page, so the chat has to move up. */
 function useRoomAboveKeyboard() {
   const [bottom, setBottom] = useState(0)
@@ -100,11 +109,18 @@ export default function AgentPanel() {
   const guideAt = turns?.findIndex(({ steps }) => readTheGuide(steps)) ?? -1
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLElement>(null)
+  const usedRef = useRef(false)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const { compact } = useCompactLayout()
   const width = useAgentWidth()
   const split = useAgentSplit()
+  const dialog = useTopDialog()
+  const part = useOpenPart()
+  /** The chat is beside a dialog, on a phone below it. A question covers the chat instead. */
+  const atDialog = Boolean(dialog && !dialog.question)
+  const label = atDialog ? [dialog?.title, part].filter(Boolean).join(', ') : context.label
+  const suggested = atDialog ? aboutDialog() : examples(context)
   // On a phone, the chat takes the lower half of the page.
   useBack(compact, () => setAgentOpen(false))
 
@@ -122,14 +138,32 @@ export default function AgentPanel() {
     }
   }, [width])
   useEffect(() => {
+    // Beside a dialog, keys belong to the one that was used last. A button that disappears,
+    // such as "Stop", drops the focus.
+    if (document.activeElement !== document.body) return
+    if (atDialog && usedRef.current) panelRef.current?.focus({ preventScroll: true })
+  })
+  useEffect(() => {
+    const notice = ({ target }: FocusEvent) => {
+      usedRef.current = Boolean(panelRef.current?.contains(target as Node))
+    }
+    document.addEventListener('focusin', notice)
+    return () => document.removeEventListener('focusin', notice)
+  }, [])
+  useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     const panel = panelRef.current
     // The keyboard of a phone would hide the examples.
     if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus()
+    // Escape and "back" are for the chat, which was opened last.
+    else if (topDialog()) panel?.focus({ preventScroll: true })
     return () => {
       // A photo that fills the screen needs the focus for its keys.
-      if (panel?.contains(document.activeElement) || document.activeElement === document.body)
-        before?.focus({ preventScroll: true })
+      if (!panel?.contains(document.activeElement) && document.activeElement !== document.body)
+        return
+      const open = topDialog()?.panel.current
+      const outside = open && !(before?.isConnected && open.contains(before))
+      ;(outside ? open : before)?.focus({ preventScroll: true })
     }
   }, [])
   const asked = useAsked()
@@ -154,7 +188,8 @@ export default function AgentPanel() {
     atEndRef.current = true
     const { label: _, ...seen } = context
     const sent = pictures.flatMap(({ id }) => id ?? [])
-    ask({ id: newId(), text: request, context: seen, pictures: sent, problem: null })
+    const about = { ...seen, ...whatIsOpen() }
+    ask({ id: newId(), text: request, context: about, pictures: sent, problem: null })
     setDraft('')
     clear()
   }
@@ -178,9 +213,13 @@ export default function AgentPanel() {
       <aside
         ref={panelRef}
         aria-label={t('Assistant')}
+        // "Back" on a phone looks for these.
+        role={atDialog ? 'dialog' : undefined}
+        tabIndex={atDialog ? -1 : undefined}
         onKeyDown={(event) => {
           // The page has shortcuts for single keys.
           event.stopPropagation()
+          if (besideChat()) trapTab(event, panelRef.current)
           if (event.key === 'Escape') setAgentOpen(false)
         }}
         onDragOver={(event) => {
@@ -262,7 +301,7 @@ export default function AgentPanel() {
             {turns && !turns.length && !unsent.length ? (
               <Welcome
                 company={ai?.company ?? ''}
-                examples={examples(context)}
+                examples={suggested}
                 disabled={sending}
                 onPick={send}
               />
@@ -303,18 +342,20 @@ export default function AgentPanel() {
                 {failure}
               </p>
             ) : null}
-            {context.label ? (
+            {label ? (
               <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
-                {t('About: {label}', { label: context.label })}
+                {t('About: {label}', { label })}
               </p>
             ) : null}
-            {turns?.length && !working && !text && context.photo_id ? (
+            {turns?.length && !working && !text && (context.photo_id || atDialog) ? (
               <div
                 role="group"
-                aria-label={t('Questions about this photo')}
+                aria-label={
+                  atDialog ? t('Questions about this dialog') : t('Questions about this photo')
+                }
                 className="agent-questions"
               >
-                {examples(context).map((request) => (
+                {suggested.map((request) => (
                   <button
                     key={request}
                     type="button"
@@ -601,20 +642,13 @@ function Turn({
     <article className="space-y-3">
       <Request text={turn.request} pictures={turn.pictures} />
       <Steps turn={turn} />
-      {/* Only text: a picture or link in it could carry something out of the library. */}
       {turn.text ? (
-        <p
-          aria-live={newest ? 'polite' : undefined}
-          aria-busy={working}
-          className="whitespace-pre-wrap text-[14px] leading-relaxed [overflow-wrap:anywhere]"
-        >
-          {explains ? withNames(turn.text) : turn.text}
-        </p>
+        <AnswerText text={turn.text} explains={explains} working={working} newest={newest} />
       ) : null}
       {!working && turn.sources.length ? <Sources sources={turn.sources} /> : null}
       {turn.question ? <Question turnId={turn.id} question={turn.question} /> : null}
       {turn.undo === 'done' ? null : <AgentPhotos photos={turn.photos} count={turn.photo_count} />}
-      {!working && turn.open && isGuide(turn.open) ? <Guide place={turn.open} /> : null}
+      {!working && turn.open ? <Guide place={turn.open} newest={newest} /> : null}
       {turn.files.map((file) => (
         <a key={file.url} href={withBase(file.url) ?? undefined} download className={pill}>
           <span className="truncate">{t('Download {name}', { name: file.name })}</span>
@@ -668,13 +702,18 @@ function Sources({ sources }: { sources: AgentTurn['sources'] }) {
   )
 }
 
-function Guide({ place }: { place: AgentPlace }) {
+function Guide({ place, newest }: { place: AgentPlace; newest: boolean }) {
   const openPlace = useOpenPlace()
   const { compact } = useCompactLayout()
-  return (
+  const dialog = useDialogInTheWay()
+  const inTheWay = leavesDialog(place) ? dialog : undefined
+  // What the answer was about opens by itself, but not over a dialog.
+  if (!isGuide(place) && !(inTheWay && newest)) return null
+  const button = (
     <button
       type="button"
       className={pill}
+      disabled={Boolean(inTheWay)}
       onClick={() => {
         // A phone has too little room above the chat to follow the way.
         if (compact) setAgentOpen(false)
@@ -687,6 +726,15 @@ function Guide({ place }: { place: AgentPlace }) {
           ? t('Open settings')
           : t('Open')}
     </button>
+  )
+  if (!inTheWay) return button
+  return (
+    <div className="space-y-1">
+      {button}
+      <p className="field-hint">
+        {t('To go there, close “{dialog}” first.', { dialog: inTheWay })}
+      </p>
+    </div>
   )
 }
 

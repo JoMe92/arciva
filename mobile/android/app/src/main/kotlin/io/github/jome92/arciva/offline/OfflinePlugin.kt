@@ -238,8 +238,7 @@ class OfflinePlugin : Plugin() {
     fun clear(call: PluginCall) {
         waiting.clear()
         held.clear()
-        Offline.server?.clear()
-        PhoneData.forgetPage(context)
+        Offline.leave(context)
         lookWhoIsThere()
         call.resolve()
     }

@@ -34,6 +34,7 @@ ADDED_COLUMNS = {
         "analog_tools",
     ),
     "helpers": ("hardware_address", "wakes", "woken_at"),
+    "uploads": ("arriving_until",),
     "user_sessions": ("device", "ip_address", "new_device"),
     "galleries": (
         "password_hash",
@@ -42,9 +43,6 @@ ADDED_COLUMNS = {
         "sealed_token",
         "selection",
         "selection_limit",
-        "selection_sent_at",
-        "selection_message",
-        "selection_seen_at",
         "project_id",
         "on_host",
         "text",
@@ -98,6 +96,7 @@ ADDED_COLUMNS = {
     "export_jobs": ("skipped", "home_state"),
     "photo_scans": ("faces_wait_since", "people_look"),
     "agent_turns": ("memory",),
+    "looks": ("category",),
 }
 
 
@@ -152,11 +151,6 @@ def _add_missing_columns(conn: Connection) -> None:
                 conn.execute(text("UPDATE assets SET search_terms = NULL"))
             if (table, name) == ("galleries", "sealed_token"):
                 _seal_gallery_links(conn)
-            if (table, name) == ("galleries", "selection_seen_at"):
-                # What was sent before this version is no news.
-                conn.execute(
-                    text("UPDATE galleries SET selection_seen_at = selection_sent_at")
-                )
             if (table, name) == ("users", "is_owner"):
                 # Whoever set up the server created the first account.
                 conn.execute(
@@ -205,6 +199,45 @@ def _seal_gallery_links(conn: Connection) -> None:
                 "id": gallery_id,
             },
         )
+
+
+def _move_gallery_choices(conn: Connection) -> None:
+    """Earlier versions kept one selection for all visitors of a gallery.
+
+    It becomes one of a visitor without a name, and its notes become comments.
+    """
+    if not inspect(conn).has_table("gallery_choices"):
+        return
+    present = {column["name"] for column in inspect(conn).get_columns("galleries")}
+    if "selection_sent_at" in present:
+        # What was sent before it could be new is no news.
+        seen = "selection_seen_at IS NULL" if "selection_seen_at" in present else "0=1"
+        for statement in (
+            "INSERT INTO gallery_visitors (gallery_id, name, sent_at, message) "
+            "SELECT id, '', selection_sent_at, COALESCE(selection_message, '') "
+            "FROM galleries WHERE selection_sent_at IS NOT NULL OR id IN "
+            "(SELECT gallery_id FROM gallery_choices WHERE chosen OR note <> '')",
+            "INSERT INTO gallery_marks (visitor_id, number, chosen, stars) "
+            "SELECT v.id, c.number, c.chosen, 0 FROM gallery_choices c "
+            "JOIN gallery_visitors v ON v.gallery_id = c.gallery_id "
+            "WHERE v.secret IS NULL AND c.chosen",
+            # Nobody noted when they were written.
+            "INSERT INTO gallery_comments "
+            "(gallery_id, number, visitor_id, text, created_at, done) "
+            "SELECT g.id, c.number, v.id, c.note, COALESCE(g.selection_sent_at, "
+            "g.last_viewed_at, g.created_at), FALSE FROM gallery_choices c "
+            "JOIN galleries g ON g.id = c.gallery_id "
+            "JOIN gallery_visitors v ON v.gallery_id = g.id "
+            "WHERE v.secret IS NULL AND c.note <> '' ORDER BY g.id, c.number",
+            # Whoever could choose photos could also write a note.
+            "UPDATE galleries SET comments_allowed = TRUE "
+            "WHERE selection AND on_host IS NOT TRUE",
+            "UPDATE galleries SET feedback_new = TRUE "
+            f"WHERE selection_sent_at IS NOT NULL AND {seen}",
+        ):
+            conn.execute(text(statement))
+    conn.execute(text("DROP TABLE gallery_choices"))
+    logger.info("ensure_base_schema: moved the selections of galleries")
 
 
 def _allow_exports_without_project(conn: Connection) -> None:
@@ -303,6 +336,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         await conn.run_sync(_lock_schema)
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_missing_columns)
+        await conn.run_sync(_move_gallery_choices)
         await conn.run_sync(_allow_exports_without_project)
         await conn.run_sync(_add_missing_indexes)
         # After the indexes, which make this fast.

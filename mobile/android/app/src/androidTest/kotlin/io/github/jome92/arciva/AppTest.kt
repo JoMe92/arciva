@@ -249,8 +249,13 @@ class AppTest {
             Thread.getAllStackTraces().values.any { calls -> calls.any { it.className == OfflineServer::class.java.name } }
         }
         val end = System.currentTimeMillis() + 60_000
-        while (isAsking() && System.currentTimeMillis() < end) Thread.sleep(100)
-        assertFalse("the app still waits for an answer", isAsking())
+        // Between two questions, nobody asks for a moment. Only a longer silence is the end.
+        var quiet = 0
+        while (quiet < 5 && System.currentTimeMillis() < end) {
+            quiet = if (isAsking()) 0 else quiet + 1
+            Thread.sleep(100)
+        }
+        assertEquals("the app still waits for an answer", 5, quiet)
     }
 
     /**

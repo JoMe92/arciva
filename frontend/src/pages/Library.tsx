@@ -7,6 +7,7 @@ import ImageHubBrowser from '../features/hub/ImageHubBrowser'
 import { startImport } from '../features/hub/importPhotos'
 import ImportDialog from '../features/workspace/components/ImportDialog'
 import { ImportIcon } from '../features/workspace/components/icons'
+import { useNarrowPage } from '../features/agent/agentSize'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { takeDropped, type Dropped } from '../shared/droppedFiles'
 import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
@@ -17,6 +18,7 @@ const NOTHING_FOUND = { message: t('There are no photos or videos in what you ch
 /** All photos of the user, independent of projects. */
 export default function Library() {
   const { compact } = useCompactLayout()
+  const small = useNarrowPage() || compact
   const queryClient = useQueryClient()
   const location = useLocation()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -68,10 +70,10 @@ export default function Library() {
           onClick={askForFiles}
           aria-label={t('Import photos')}
           title={t('Import photos')}
-          className={compact ? 'icon-button' : 'btn btn--primary btn--compact'}
+          className={small ? 'icon-button' : 'btn btn--primary btn--compact'}
         >
-          <ImportIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
-          {compact ? null : t('Import', undefined, 'do it')}
+          <ImportIcon className={small ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
+          {small ? null : t('Import', undefined, 'do it')}
         </button>
       </AppHeader>
 

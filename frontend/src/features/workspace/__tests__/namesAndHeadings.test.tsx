@@ -55,7 +55,6 @@ describe.each(['en', 'de'])('names and headings (%s)', (language) => {
       compact,
       hasSelection: true,
       selectionCount: 1,
-      onStartCrop: vi.fn(),
       cropping: false,
       onAuto: vi.fn(),
       onApplyLook: vi.fn(),

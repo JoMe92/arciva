@@ -29,14 +29,15 @@ from uuid import UUID, uuid4
 import httpx
 import uvicorn
 from mcp.server.mcpserver.exceptions import ToolError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 
 from .. import db as database
 from .. import models, schemas
 from ..middleware import OWN_REQUEST
 from ..schemas import PhoneConsent
 from ..security import SESSION_COOKIE_NAME
-from . import agent_orders, agent_pictures, agent_tools, ai_consent, assistants
+from . import agent_chats, agent_orders, agent_pictures, agent_tools
+from . import ai_consent, assistants
 from .agent_orders import Order, Place, State
 from .agent_tools import Api, Found, Numbers, build_server, count, done_label
 from .photo_analysis import require_switched_on
@@ -51,8 +52,12 @@ QUESTION_SECONDS = 5 * 60
 MAX_STEPS = 80
 MAX_RUNNING = 3
 SHOWN_PHOTOS = 60
-SHOWN_TURNS = 30
-#: Earlier requests the assistant knows about.
+#: Of one chat, the newest ones.
+SHOWN_TURNS = 100
+#: So many answers of an account can be taken back and continued, the newest ones. For
+#: older ones, the orders with the edits of thousands of photos would stay for ever.
+UNDO_TURNS = 30
+#: Earlier requests of the chat the assistant knows about.
 REMEMBERED = 6
 
 #: Of an earlier answer, in letters.
@@ -72,8 +77,8 @@ belong to a photo in one project; the original file never changes.
 
 Do what the user asks and nothing beyond it. Change something only if that was asked for. \
 If it is unclear which photos are meant, take what is open or selected, else search. Ask \
-only if a wrong guess would matter; a change can be undone in the chat with one tap, so \
-an ordinary request needs no question back. Tools ask the user themselves where that is \
+only if a wrong guess would matter; a change can be undone in the chat with one tap. \
+Tools ask the user themselves where that is \
 necessary. Never ask for that yourself, and accept a no.
 
 Work with few calls: independent ones at the same time, and one call for many photos.
@@ -83,6 +88,9 @@ answer. Adjust again only if it misses the request.
 with grid first and read the places from its lines. Then check the red mask: if it misses \
 something or covers too much, correct the area, and look at difficult edges with \
 show_mask. Never tell the user that a part was changed if its mask is wrong.
+- Templates for layers, such as Dodge & Burn, softer skin or clearer eyes: layer_template. \
+The ones to paint are only prepared. Then say that nothing has changed there yet and what \
+the user has to paint; do not paint it for them with adjust_part.
 - A series that belongs together: after developing, compare_photos measures the results. \
 Even out what stands out without a reason in the scene, and name the numbers if asked.
 - "Make this better": look, decide what this photo is about, and begin with what "improve" \
@@ -115,6 +123,8 @@ that depends on lens, aperture, distance or time. Also look at the photo or its 
 if the question is about it. What the entries do not cover you may answer if you are \
 sure, and say that it is not from the checked collection. Never invent numbers, sources \
 or facts about people.
+- Who somebody is: never say or guess it from a picture. Arciva recognises people itself: \
+take people, then who in find_photos. The user corrects mistakes on the page people.
 - Questions about the application, or something the tools cannot do: read how_to and \
 explain the way in the interface. Whatever language you write, name its controls in \
 English as in how_to, in “quotes”. Offer to do it yourself if a tool can. Never ask \
@@ -162,13 +172,14 @@ class Turn:
     def __init__(self, row: models.AgentTurn, request: schemas.AgentRequest) -> None:
         self.id = row.id
         self.user_id = row.user_id
+        self.chat_id = row.chat_id
         self.answer = Shown()
         self.undo: list[dict[str, Any]] = []
         context = request.context
         self.project_id = str(context.project_id) if context.project_id else None
         self.request = request
         self.lists: dict[str, Any] = {}
-        self.photos, self.projects = Numbers(), Numbers()
+        self.photos, self.projects, self.people = Numbers(), Numbers(), Numbers()
         if context.photo_id:
             self.lists["open"] = [str(context.photo_id)]
         #: Example pictures by the names the assistant knows them by.
@@ -774,7 +785,8 @@ def _close(shown: Shown, orders: Iterable[Order] = ()) -> None:
     numbers: Counter[str] = Counter()
     for order in orders:
         numbers.update(order.numbers)
-    if ended or shown.left or numbers[State.REFUSED] or (numbers and not shown.changed):
+    stayed = numbers[State.REFUSED] or numbers[State.NO_SCAN]
+    if ended or shown.left or stayed or (numbers and not shown.changed):
         shown.outcome = _outcome(shown, numbers, ended)
     else:
         # The steps say it already.
@@ -810,8 +822,17 @@ def _outcome(shown: Shown, numbers: Counter[str], ended: bool) -> list[str]:
             if refused == 1
             else f"{refused:,} photos could not be changed."
         )
+    if digital := numbers[State.NO_SCAN]:
+        said.append(
+            "1 photo does not look like a scan of film."
+            if digital == 1
+            else f"{digital:,} photos do not look like scans of film."
+        )
     if ended and shown.undo == "possible" and not shown.changed:
         said.append("The steps above say what else was done.")
+    if shown.old:
+        # Nothing goes on with it any more.
+        return said
     if shown.left:
         said.append("“Continue” goes on with the rest.")
     elif ended:
@@ -824,52 +845,101 @@ def out(row: models.AgentTurn) -> schemas.AgentTurnOut:
     shown = turn.answer if turn else _state_of(row.answer, row.id)
     return schemas.AgentTurnOut(
         id=row.id,
+        chat_id=row.chat_id,
         request=row.request,
         created_at=row.created_at,
         **shown.model_dump(),
     )
 
 
-async def _recent(db: Any, user_id: UUID, limit: int) -> list[models.AgentTurn]:
+async def _recent(db: Any, chat_id: UUID | None, limit: int) -> list[models.AgentTurn]:
     rows = await db.scalars(
         select(models.AgentTurn)
-        .where(models.AgentTurn.user_id == user_id)
+        .where(models.AgentTurn.chat_id == chat_id)
         .order_by(models.AgentTurn.created_at.desc())
         .limit(limit)
     )
     return list(rows)[::-1]
 
 
-async def list_turns(db: Any, user_id: UUID) -> list[schemas.AgentTurnOut]:
-    return [out(row) for row in await _recent(db, user_id, SHOWN_TURNS)]
-
-
-async def _drop_hidden(db: Any, user_id: UUID) -> None:
-    """Nobody sees older answers any more, but their orders have the edits of thousands
-    of photos."""
+async def list_turns(db: Any, chat: models.AgentChat | None) -> schemas.AgentChat:
+    if chat is None:
+        return schemas.AgentChat(turns=[])
+    rows = await _recent(db, chat.id, SHOWN_TURNS)
     turn = models.AgentTurn
-    shown = (
-        select(turn.id)
-        .where(turn.user_id == user_id)
-        .order_by(turn.created_at.desc())
-        .limit(SHOWN_TURNS)
+    number = await db.scalar(
+        select(func.count()).select_from(turn).where(turn.chat_id == chat.id)
+    )
+    return schemas.AgentChat(
+        turns=[out(row) for row in rows], earlier=max(0, number - len(rows))
+    )
+
+
+async def list_chats(db: Any, user_id: UUID) -> schemas.AgentChats:
+    working = next((t for t in _running.values() if t.user_id == user_id), None)
+    return schemas.AgentChats(
+        chats=await agent_chats.list_all(db, user_id),
+        working=working
+        and working.chat_id
+        and schemas.AgentWorking(chat_id=working.chat_id, turn_id=working.id),
+    )
+
+
+async def _retire_old(db: Any, user_id: UUID) -> None:
+    """Older answers keep what they said. What is needed to take them back or to go on
+    with them goes: the orders with the edits of thousands of photos, and the lists.
+
+    Each request moves one answer out of the newest, so a few are enough to look at.
+    """
+    turn = models.AgentTurn
+    rows = list(
+        await db.scalars(
+            select(turn)
+            .where(turn.user_id == user_id)
+            .order_by(turn.created_at.desc())
+            .offset(UNDO_TURNS)
+            .limit(20)
+        )
+    )
+    if not rows:
+        return
+    for row in rows:
+        answer = dict(row.answer or {})
+        if answer.get("old"):
+            continue
+        if answer.get("undo") == "possible":
+            answer["undo"] = "expired"
+        said = answer.get("outcome") or []
+        answer.update(
+            old=True,
+            left=0,
+            unsure=0,
+            outcome=[x for x in said if not x.startswith("“Continue”")],
+        )
+        row.answer, row.undo = answer, []
+    ids = [row.id for row in rows]
+    order = models.AgentOrder
+    await db.execute(
+        delete(order)
+        .where(order.turn_id.in_(ids))
+        .execution_options(synchronize_session=False)
     )
     await db.execute(
-        delete(turn)
-        .where(turn.user_id == user_id, turn.id.not_in(shown))
+        update(turn)
+        .where(turn.id.in_(ids), turn.memory.is_not(None))
+        .values(memory=None)
         .execution_options(synchronize_session=False)
     )
 
 
-async def forget(db: Any, user_id: UUID) -> None:
-    _check_taken_back(user_id)
-    if any(turn.user_id == user_id for turn in _running.values()):
+async def remove_chat(db: Any, chat: models.AgentChat) -> None:
+    """Deletes a chat with its requests and example pictures. The changes stay."""
+    _check_taken_back(chat.user_id)
+    if any(turn.chat_id == chat.id for turn in _running.values()):
         raise Busy("Please stop the current request first.")
-    await db.execute(
-        delete(models.AgentTurn).where(models.AgentTurn.user_id == user_id)
-    )
-    await db.commit()
-    await asyncio.to_thread(agent_pictures.forget, user_id)
+    user_id, chat_id = chat.user_id, chat.id
+    pictures = await agent_chats.remove(db, chat)
+    await asyncio.to_thread(agent_pictures.forget_chat, user_id, chat_id, pictures)
 
 
 def running(turn_id: UUID, user_id: UUID) -> Turn | None:
@@ -1013,12 +1083,37 @@ def _check_taken_back(user_id: UUID) -> None:
         raise Busy("Your last changes are still being taken back. Please wait.")
 
 
-def _check_free(user_id: UUID) -> None:
+def _check_free(user_id: UUID, chat_id: UUID | None = None) -> None:
     _check_taken_back(user_id)
-    if any(turn.user_id == user_id for turn in _running.values()):
+    for turn in _running.values():
+        if turn.user_id != user_id:
+            continue
+        if chat_id and turn.chat_id != chat_id:
+            raise Busy("The assistant is still working in another chat.")
         raise Busy("The assistant is still working on your last request.")
     if len(_running) >= MAX_RUNNING:
         raise Busy("The assistant is busy. Please try again in a moment.")
+
+
+async def _chat_of(
+    db: Any, user_id: UUID, request: schemas.AgentRequest
+) -> models.AgentChat:
+    """The chat a request belongs to. A chat begins with its first request."""
+    if request.chat_id is None:
+        # A page of an earlier version, which knows one chat.
+        chat = await agent_chats.latest(db, user_id)
+    else:
+        chat = await db.get(models.AgentChat, request.chat_id)
+        if chat and chat.user_id != user_id:
+            raise Busy("Please start a new chat.")
+        if chat and chat.archived_at:
+            raise Busy("This chat is in the archive. Unarchive it to go on.")
+    if chat is None:
+        project = request.context.project_id
+        chat = await agent_chats.begin(
+            db, user_id, request.chat_id, request.text, project
+        )
+    return chat
 
 
 async def start(
@@ -1028,19 +1123,23 @@ async def start(
     app: Any,
     cookie: str | None,
 ) -> models.AgentTurn:
-    _check_free(user_id)
-    earlier = await _recent(db, user_id, REMEMBERED)
+    _check_free(user_id, request.chat_id)
+    chat = await _chat_of(db, user_id, request)
+    # A new chat knows nothing of the others.
+    earlier = await _recent(db, chat.id, REMEMBERED)
     consent = await _consent(db, user_id)
     row = models.AgentTurn(
         id=request.id or uuid4(),
         user_id=user_id,
+        chat_id=chat.id,
         request=request.text,
         answer=Shown(phone=consent).model_dump(),
         undo=[],
     )
     db.add(row)
+    agent_chats.touch(chat)
     await db.flush()
-    await _drop_hidden(db, user_id)
+    await _retire_old(db, user_id)
     await db.commit()
     turn = _running[row.id] = Turn(row, request)
     turn.answer.phone = consent
@@ -1052,15 +1151,20 @@ async def go_on(
     db: Any, row: models.AgentTurn, app: Any, cookie: str | None
 ) -> models.AgentTurn:
     """Continues with a request that was interrupted, as a part of the same answer."""
-    recent = await _recent(db, row.user_id, REMEMBERED + 1)
+    recent = await _recent(db, row.chat_id, REMEMBERED + 1)
     # Last, as another device may have gone on with it or taken it back meanwhile.
     await db.refresh(row, ["answer", "undo", "memory"])
-    _check_free(row.user_id)
+    _check_free(row.user_id, row.chat_id)
     if recent[-1].id != row.id:
         raise Busy("You have asked for something else since. Please ask again.")
     shown = _state_of(row.answer, row.id)
     if shown.undo == "done" or (shown.state == "done" and not shown.left):
         raise Busy("There is nothing left to do.")
+    if shown.old:
+        raise Busy("This request is too old to go on with. Please ask again.")
+    chat = await db.get(models.AgentChat, row.chat_id) if row.chat_id else None
+    if chat and chat.archived_at:
+        raise Busy("This chat is in the archive. Unarchive it to go on.")
     # Requests of earlier versions have no memory. They begin again.
     known = (row.memory or {}).get("request") or {"text": row.request}
     request = schemas.AgentRequest.model_validate(known)

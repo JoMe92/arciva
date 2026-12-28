@@ -1,8 +1,9 @@
-"""The graphics card of a helper. No real one is needed: the processor plays its part."""
+"""The graphics card. No real one is needed: the processor plays its part."""
 
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def _shuffled(results):
     return [results[0][:, order], results[1][:, order], results[2] + 1e-4]
 
 
-@pytest.mark.parametrize("name", list(graphics._TRIALS))
+@pytest.mark.parametrize("name", ["find_things.onnx", LOOK])
 def test_the_card_may_only_differ_a_little(name):
     graphics.compare(name, Session(), Session(_shuffled))
     for change in (
@@ -61,6 +62,32 @@ def test_the_card_may_only_differ_a_little(name):
     ):
         with pytest.raises(Unusable), np.errstate(all="ignore"):
             graphics.compare(name, Session(), Session(change))
+
+
+class FaceSession(Session):
+    """The models for faces answer in a fixed order."""
+
+    def get_outputs(self):
+        return [self._Named("answer")]
+
+    def run(self, _, inputs):
+        change, self.change = self.change, lambda results: results
+        try:
+            return [change(super().run(_, inputs)[2])]
+        finally:
+            self.change = change
+
+
+@pytest.mark.parametrize("name", ["find_faces.onnx", "compare_faces.onnx"])
+def test_the_card_may_only_differ_a_little_with_faces(name):
+    graphics.compare(name, FaceSession(), FaceSession(lambda r: r + 1e-4))
+    for change in (
+        lambda r: r * np.nan,
+        lambda r: np.zeros_like(r),
+        lambda r: np.roll(r, 1),
+    ):
+        with pytest.raises(Unusable), np.errstate(all="ignore"):
+            graphics.compare(name, FaceSession(), FaceSession(change))
 
 
 def _command(code: str) -> list[str]:
@@ -94,7 +121,7 @@ def test_a_card_that_works(monkeypatch):
     monkeypatch.setattr(graphics, "_find_card", lambda: "card")
     monkeypatch.setattr(graphics, "_open", lambda path, card: (path.name, card))
     card = Graphics(_command(f"print({json.dumps(json.dumps({'card': 'X 1'}))})"))
-    assert card.open(Path("find_faces.onnx")) is None
+    assert card.open(Path("orientation.onnx")) is None
     assert card.state.word == "untried"
     assert card.open(Path(LOOK)) == (LOOK, "card")
     assert card.state == State("used", "X 1")
@@ -117,21 +144,68 @@ def test_no_photo_fails_with_the_card(breaks, monkeypatch):
     assert (on_card.runs, processor.runs) == (1, 2)
 
 
-def test_a_server_never_uses_it(monkeypatch):
+def test_only_the_worker_and_helpers_use_it(monkeypatch):
     assert model_sessions.card is None
     monkeypatch.setattr(model_sessions, "on_processor", lambda path: path)
     assert model_sessions.open_for_photos(Path(LOOK)) == Path(LOOK)
+
+
+def test_a_model_that_is_slower_on_the_card_stays_on_the_processor(monkeypatch):
+    monkeypatch.setattr(graphics, "_model", Path)
+    monkeypatch.setattr(graphics, "_find_card", lambda: "card")
+    monkeypatch.setattr(graphics, "_name_of", lambda card: card)
+    monkeypatch.setattr(graphics, "_open", lambda path, card: path.name)
+    monkeypatch.setattr(model_sessions, "on_processor", lambda path: path)
+    times = {LOOK: (2.0, 0.1)}
+    monkeypatch.setattr(
+        graphics, "compare", lambda name, *_: times.get(name, (0.1, 0.2))
+    )
+    answer = graphics.try_card()
+    assert answer == {"card": "card", "models": [LOOK]}
+    card = Graphics(_command(f"print({json.dumps(json.dumps(answer))})"))
+    assert card.open(Path("find_faces.onnx")) is None
+    assert card.open(Path(LOOK)) == LOOK
+    times.clear()
+    assert "not faster" in graphics.try_card()["problem"]
+
+
+def test_a_driver_that_crashes_again_and_again_is_not_used(tmp_path, monkeypatch):
+    monkeypatch.setattr(graphics, "_model", Path)
+    monkeypatch.setattr(graphics, "_find_card", lambda: "card")
+    monkeypatch.setattr(graphics, "_open", lambda path, card: Session())
+    command = _command(f"print({json.dumps(json.dumps({'card': 'X 1'}))})")
+    mark = tmp_path / "crashes"
+    mark.write_text("2")
+    session = Graphics(command, mark).open(Path(LOOK))
+    # One photo that is done proves that it works.
+    session.run(None, {"x": np.ones(3)})
+    assert not mark.exists()
+    mark.write_text("3")
+    card = Graphics(command, mark)
+    assert card.open(Path(LOOK)) is None
+    assert card.state.note == "The driver of the graphics card has crashed."
+
+
+def test_the_other_process_starts_from_any_folder(tmp_path):
+    """There is no card here, which is an answer as well."""
+    done = subprocess.run(
+        graphics.own_command(), cwd=tmp_path, capture_output=True, timeout=100
+    )
+    answer = json.loads(done.stdout.splitlines()[-1])
+    assert "problem" in answer or "card" in answer
 
 
 def test_the_pictures_for_the_trial_fit_to_the_models():
     sides = {
         "find_things.onnx": recognition_models._DETECTOR_SIDE,
         LOOK: recognition_models._LOOK_SIDE,
+        "find_faces.onnx": recognition_models._DETECTOR_SIDE,
+        "compare_faces.onnx": recognition_models._FACE_SIDE,
     }
     for name, (side, prepare, _) in graphics._TRIALS.items():
         value = prepare(graphics.trial_picture(side))
         assert value.shape == (1, 3, sides[name], sides[name])
-        assert value.dtype == np.float32 and value.max() <= 1
+        assert value.dtype == np.float32 and value.max() <= 255
 
 
 def test_the_choice_is_remembered(tmp_path):

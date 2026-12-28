@@ -1,10 +1,11 @@
 import { t } from '../../../../shared/i18n'
 import { TableTool } from '../../../color/TableTool'
-import { useEditPanel } from '../editContext'
+import { useEditPanel, useWholeEdits } from '../editContext'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 export function TableGroup() {
-  const { saved, whole, photo, disabled, sliderEvents, change, slideWhole } = useEditPanel()
+  const { saved, photo, disabled, sliderEvents, change, slideWhole } = useEditPanel()
+  const whole = useWholeEdits((edits) => edits)
 
   return (
     <QuickFixGroup

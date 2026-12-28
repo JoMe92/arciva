@@ -1,4 +1,4 @@
-"""The chat in which an assistant operates Arciva for the user."""
+"""The chats in which an assistant operates Arciva for the user."""
 
 from __future__ import annotations
 
@@ -8,13 +8,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
 from ..middleware import STREAMED
 from ..security import get_current_user, session_cookie
-from ..services import agent, agent_pictures
+from ..services import agent, agent_chats, agent_pictures
 from .ai import _require_enabled
 
 router = APIRouter(prefix="/v1/agent", tags=["agent"])
@@ -31,12 +32,67 @@ async def _own_turn(
     return row
 
 
+async def _own_chat(
+    chat_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> models.AgentChat:
+    try:
+        return await agent_chats.find(db, user.id, chat_id)
+    except agent_chats.Gone as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/chats", response_model=schemas.AgentChats)
+async def list_chats(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AgentChats:
+    """All chats of the account, with those in the archive, the last used one first."""
+    return await agent.list_chats(db, user.id)
+
+
+@router.get("/chats/{chat_id}/turns", response_model=schemas.AgentChat)
+async def list_turns_of(
+    chat: models.AgentChat = Depends(_own_chat),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.AgentChat:
+    return await agent.list_turns(db, chat)
+
+
+@router.patch("/chats/{chat_id}", response_model=schemas.AgentChatOut)
+async def change_chat(
+    body: schemas.AgentChatChange,
+    chat: models.AgentChat = Depends(_own_chat),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.AgentChatOut:
+    """Renames a chat, puts it into a project or the archive, or takes it out again."""
+    try:
+        await agent_chats.change(db, chat, body)
+    except agent_chats.Gone as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return await agent_chats.shown(db, chat)
+
+
+@router.delete("/chats/{chat_id}", status_code=204)
+async def delete_chat(
+    chat: models.AgentChat = Depends(_own_chat),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
+    """Deletes a chat. What it changed stays, and can no longer be taken back here."""
+    try:
+        await agent.remove_chat(db, chat)
+    except agent.Busy as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
 @router.get("/turns", response_model=schemas.AgentChat)
 async def list_turns(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AgentChat:
-    return schemas.AgentChat(turns=await agent.list_turns(db, user.id))
+    """The chat that was used last, for pages that know only one."""
+    return await agent.list_turns(db, await agent_chats.latest(db, user.id))
 
 
 @router.post("/turns", response_model=schemas.AgentTurnOut, status_code=202)
@@ -65,18 +121,6 @@ async def ask(
         raise HTTPException(409, str(exc)) from exc
 
 
-@router.delete("/turns", status_code=204)
-async def start_over(
-    db: AsyncSession = Depends(get_db, scope="function"),
-    user: models.User = Depends(get_current_user),
-) -> None:
-    """Forgets the chat. The changes stay."""
-    try:
-        await agent.forget(db, user.id)
-    except agent.Busy as exc:
-        raise HTTPException(409, str(exc)) from exc
-
-
 @router.post(
     "/pictures",
     response_model=schemas.AgentPicture,
@@ -85,20 +129,27 @@ async def start_over(
 )
 async def add_picture(
     request: Request,
+    chat_id: UUID | None = None,
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AgentPicture:
-    """Takes an example picture for the chat. The body is the file itself."""
+    """Takes an example picture for a chat, which goes with it. The body is the file
+    itself. The chat may begin only with the request the picture is for."""
     await _require_enabled(db, user)
+    chat = models.AgentChat
+    chats = list(await db.scalars(select(chat.id).where(chat.user_id == user.id)))
     data = bytearray()
     async for part in request.stream():
         data += part
         if len(data) > agent_pictures.MAX_BYTES:
             raise HTTPException(413, "This picture is too large.")
     try:
-        saved = await run_in_threadpool(agent_pictures.save, user.id, bytes(data))
+        saved = await run_in_threadpool(
+            agent_pictures.save, user.id, bytes(data), chat_id
+        )
     except agent_pictures.Unusable as exc:
         raise HTTPException(422, str(exc)) from exc
+    await run_in_threadpool(agent_pictures.forget_unsent, user.id, chats)
     return schemas.AgentPicture(id=saved)
 
 

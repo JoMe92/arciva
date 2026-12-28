@@ -329,7 +329,9 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <header className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
         <h1 className="sr-only">{t('Edit {title}', { title: draft.title })}</h1>
-        <div className="flex h-14 items-center gap-1 px-2 lg:gap-2 lg:px-4">
+        <div
+          className={`flex h-14 items-center gap-1 px-2 lg:gap-2 lg:px-4 ${compact ? 'phone-bar' : ''}`}
+        >
           <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
           </Link>

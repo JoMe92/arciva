@@ -159,7 +159,7 @@ export default function ColorProfiles() {
                 page
                 title={t('Cameras')}
                 hint={t(
-                  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Color, Profile.'
+                  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Develop, Calibration.'
                 )}
                 side={
                   <button
@@ -213,7 +213,7 @@ export default function ColorProfiles() {
                 page
                 title={t('Lookup tables')}
                 hint={t(
-                  'LUTs for all photos, applied after the other colors in Edit, Lookup Table.'
+                  'LUTs for all photos, applied after the other colors in Edit, Looks, Lookup Table.'
                 )}
                 side={
                   <button

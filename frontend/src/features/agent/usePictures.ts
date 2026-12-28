@@ -12,8 +12,11 @@ export type Picture = {
   id?: string
 }
 
-/** Example pictures for the next request. They are sent as soon as they are chosen. */
-export function usePictures() {
+/**
+ * Example pictures for the next request. They are sent as soon as they are chosen, for the
+ * chat they are meant for, which keeps them.
+ */
+export function usePictures(chat: string | null = null) {
   const [pictures, setPictures] = useState<Picture[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const nextKey = useRef(0)
@@ -44,7 +47,7 @@ export function usePictures() {
       const preview = URL.createObjectURL(file)
       previews.current.add(preview)
       setPictures((old) => [...old, { key, preview }])
-      addPicture(file).then(
+      addPicture(file, chat).then(
         ({ id }) =>
           setPictures((old) => old.map((entry) => (entry.key === key ? { ...entry, id } : entry))),
         (error: Error) => {

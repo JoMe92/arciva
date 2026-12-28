@@ -102,7 +102,7 @@ it('shows camera and exposure, and leads to the date', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Change capture date/ }))
   expect(onChangeDate).toHaveBeenCalled()
 
-  expect(screen.queryByRole('button', { name: 'Film data' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Film data…' })).toBeNull()
   rerender(dialog(true))
-  expect(screen.getByRole('button', { name: 'Film data' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Film data…' })).toBeInTheDocument()
 })

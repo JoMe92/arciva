@@ -45,11 +45,23 @@ USUAL_TIME = timedelta(days=30)
 Feedback = dict[str, list[dict[str, Any]]]
 
 
-def _sent(feedback: Feedback) -> tuple[str | None, int]:
-    """When a visitor has sent a selection last, and how many have chosen photos but not
-    sent them."""
+def _is_earlier(gallery: models.Gallery, id_: int) -> bool:
+    """Of a visitor who had the link from before the gallery moved to the gallery host.
+
+    What they said stays for the owner, but they cannot go on with it.
+    """
+    return bool(gallery.on_host) and gallery_visits.is_here(id_)
+
+
+def _sent(gallery: models.Gallery, feedback: Feedback) -> tuple[str | None, int]:
+    """When a visitor has sent a selection last, and how many have chosen photos and can
+    still send them."""
     visitors = feedback["visitors"]
-    waiting = {visitor["id"] for visitor in visitors if not visitor["sent_at"]}
+    waiting = {
+        visitor["id"]
+        for visitor in visitors
+        if not visitor["sent_at"] and not _is_earlier(gallery, visitor["id"])
+    }
     choosing = {mark["visitor_id"] for mark in feedback["marks"] if mark["chosen"]}
     sent = [visitor["sent_at"] for visitor in visitors if visitor["sent_at"]]
     return max(sent, default=None, key=datetime.fromisoformat), len(waiting & choosing)
@@ -70,11 +82,12 @@ def _out(
     token = sealed.unseal(gallery.sealed_token)
     removed = sum(bool(photo.get("removed")) for photo in gallery.photos)
     on_host = bool(gallery.on_host)
-    sent_at, choosing = _sent(feedback)
+    sent_at, choosing = _sent(gallery, feedback)
     return schemas.GalleryOut(
         on_host=on_host,
         link=f"{host}/g/{token}" if on_host and host and token else None,
         published=not on_host or gallery.published is not None,
+        uploaded=gallery_host.uploaded(gallery),
         publish_problem=gallery.publish_problem,
         text=gallery.text or "",
         sender=gallery.sender or "",
@@ -97,6 +110,7 @@ def _out(
         status=galleries.status(gallery),
         error_message=gallery.error_message,
         has_password=gallery.password_hash is not None,
+        password_again=not on_host and _needs_password_again(gallery),
         views=gallery.views or 0,
         last_viewed_at=gallery.last_viewed_at,
         selection=bool(gallery.selection),
@@ -123,6 +137,14 @@ async def _password_hash(password: str | None, before: str | None) -> str | None
         raise HTTPException(422, problem)
     # As the gallery host needs it, which has less memory to check a password with.
     return await asyncio.to_thread(rules.passwords.hash, password)
+
+
+def _needs_password_again(gallery: models.Gallery) -> bool:
+    """Whether the hash is of an earlier version. The gallery host has too little memory
+    to check such a one, and nobody can make another one of it."""
+    return gallery.password_hash is not None and rules.passwords.check_needs_rehash(
+        gallery.password_hash
+    )
 
 
 async def _own_gallery(
@@ -187,6 +209,8 @@ async def create_gallery(
     if body.on_host and host is None:
         raise HTTPException(409, "Arciva is not connected to a gallery host.")
     photo_ids = await _checked_photos(db, user, body.photo_ids, body.project_id)
+    if body.delivers_id:
+        await _own_gallery(body.delivers_id, db, user)
     count = await db.scalar(
         select(func.count())
         .select_from(models.Gallery)
@@ -219,6 +243,7 @@ async def create_gallery(
         selection_limit=body.selection_limit,
         project_id=body.project_id,
         on_host=body.on_host,
+        delivers_id=body.delivers_id,
     )
     _take_options(gallery, body)
     db.add(gallery)
@@ -282,6 +307,64 @@ async def change_gallery(
     return await _out_of(db, gallery)
 
 
+@router.post("/{gallery_id}/publish", response_model=schemas.GalleryOut)
+async def publish_gallery(
+    body: schemas.GalleryPublishIn,
+    background_tasks: BackgroundTasks,
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.GalleryOut:
+    """Move a gallery of this server to the gallery host.
+
+    What visitors said so far stays in the tables of this server, and the owner sees it
+    together with what is said there, see `gallery_visits.feedback_of`.
+    """
+    gallery_id = gallery.id
+    await _may_publish(db, gallery)
+    if (body.password or "").strip():
+        await db.close()
+        password_hash = await _password_hash(body.password, None)
+        # The database was free for others meanwhile.
+        gallery = await db.get(models.Gallery, gallery_id)
+        if gallery is None:
+            raise HTTPException(404, "Gallery not found")
+        await _may_publish(db, gallery)
+        gallery.password_hash = password_hash
+    elif _needs_password_again(gallery):
+        # Without a password, all would be open.
+        raise HTTPException(422, "Enter the password for visitors again.")
+    photos = await galleries.visible_photos(db, gallery)
+    needed = {galleries.THUMB, galleries.PREVIEW}
+    if gallery.full_size:
+        needed.add(galleries.FULL)
+    if any(needed - photo.get("files", {}).keys() for photo in photos.values()):
+        _not_busy(gallery)
+        check_turn(gallery.user_id)
+        await _make_again(db, gallery, background_tasks)
+    # The old link may be in the log of a proxy, and must not lead to the new one.
+    token = secrets.token_urlsafe(32)
+    gallery.token = sealed.fingerprint(token)
+    gallery.sealed_token = sealed.seal(token)
+    gallery.on_host = True
+    gallery.published = gallery.publish_problem = None
+    # They count for a link.
+    gallery.views, gallery.last_viewed_at = 0, None
+    await db.commit()
+    gallery_host.wake()
+    return await _out_of(db, gallery)
+
+
+async def _may_publish(db: AsyncSession, gallery: models.Gallery) -> None:
+    if gallery.on_host:
+        raise HTTPException(409, "This gallery is on the internet already.")
+    if await gallery_host.address(db) is None:
+        raise HTTPException(409, "Arciva is not connected to a gallery host.")
+    if galleries.status(gallery) == "failed":
+        raise HTTPException(
+            409, "Some photos could not be prepared. Update the photos first."
+        )
+
+
 async def _make_again(
     db: AsyncSession, gallery: models.Gallery, background_tasks: BackgroundTasks
 ) -> None:
@@ -327,8 +410,25 @@ async def gallery_detail(
     feedback = (await gallery_visits.feedback_of(db, [gallery]))[gallery.id]
     names = {visitor["id"]: visitor["name"] for visitor in feedback["visitors"]}
     marks = feedback["marks"]
+    delivery = await db.scalar(
+        select(models.Gallery)
+        .where(
+            models.Gallery.delivers_id == gallery.id,
+            models.Gallery.user_id == gallery.user_id,
+        )
+        .order_by(models.Gallery.created_at.desc())
+        .limit(1)
+    )
     return schemas.GalleryDetail(
         **_out(gallery, feedback, host).model_dump(),
+        delivery=delivery
+        and schemas.GalleryDeliveryOut(
+            id=delivery.id,
+            created_at=delivery.created_at,
+            on_host=bool(delivery.on_host),
+            ready=galleries.status(delivery) == "ready"
+            and (not delivery.on_host or delivery.published is not None),
+        ),
         project_id=await _project_of(db, gallery),
         photos=[
             schemas.GalleryPhotoOut(
@@ -353,6 +453,7 @@ async def gallery_detail(
         visitors=[
             schemas.GalleryVisitorOut(
                 **visitor,
+                earlier=_is_earlier(gallery, visitor["id"]),
                 chosen=sum(
                     mark["visitor_id"] == visitor["id"] and mark["chosen"]
                     for mark in marks
@@ -364,6 +465,7 @@ async def gallery_detail(
             schemas.GalleryCommentOut(
                 **{key: comment[key] for key in _COMMENT},
                 by_owner=comment["visitor_id"] is None,
+                earlier=_is_earlier(gallery, comment["id"]),
                 name=names.get(comment["visitor_id"]),
             )
             for comment in feedback["comments"]
@@ -526,6 +628,14 @@ async def delete_comment(
         await _order(db, gallery, "DELETE", f"comments/{comment_id}")
 
 
+def _can_go_on(gallery: models.Gallery, visitor_id: int) -> None:
+    """Otherwise the selection would not count as sent, and nobody could send it."""
+    if _is_earlier(gallery, visitor_id):
+        raise HTTPException(
+            409, "This selection is from before the gallery was put on the internet."
+        )
+
+
 @router.post("/{gallery_id}/visitors/{visitor_id}/reopen", status_code=204)
 async def reopen_visitor(
     visitor_id: int,
@@ -533,6 +643,7 @@ async def reopen_visitor(
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """This visitor can change the selection again."""
+    _can_go_on(gallery, visitor_id)
     if gallery_visits.is_here(visitor_id):
         await gallery_visits.reopen(db, gallery.id, visitor_id)
     else:
@@ -562,7 +673,7 @@ async def gallery_selection(
     ]
     return schemas.GallerySelectionOut(
         project_id=await _project_of(db, gallery),
-        sent_at=_sent(feedback)[0],
+        sent_at=_sent(gallery, feedback)[0],
         message=(
             messages[0][1]
             if len(messages) == 1
@@ -588,6 +699,10 @@ async def reopen_selection(
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """All visitors at this server can change their selection again."""
+    if gallery.on_host:
+        raise HTTPException(
+            409, "This selection is from before the gallery was put on the internet."
+        )
     await gallery_visits.reopen(db, gallery.id)
 
 

@@ -1,3 +1,4 @@
+import { visibleRect } from '../cropUtils'
 import type { QuickFixCropState, QuickFixGeometryState } from '../quickFixState'
 import type { Position } from './types'
 
@@ -42,18 +43,9 @@ function project(m: Matrix, x: number, y: number): Position {
   return [(m[0] * x + m[1] * y + m[2]) / depth, (m[3] * x + m[4] * y + m[5]) / depth]
 }
 
-function visibleRect({ rect, aspectRatio }: QuickFixCropState, ratio: number) {
-  if (rect) return rect
-  if (!aspectRatio || Math.abs(aspectRatio - ratio) < 1e-3)
-    return { x: 0, y: 0, width: 1, height: 1 }
-  const width = Math.min(1, aspectRatio / ratio)
-  const height = Math.min(1, ratio / aspectRatio)
-  return { x: (1 - width) / 2, y: (1 - height) / 2, width, height }
-}
-
 /**
- * The same steps as `SourceMap` of the renderer: crop, rotation, perspective, flips and
- * lens distortion. `ratio` is that of the whole photo.
+ * The same steps as `SourceMap` of the renderer: crop, rotation, the sliders for
+ * the perspective, flips, corners and lens distortion. `ratio` is that of the whole photo.
  */
 export function createPhotoMap(
   crop: QuickFixCropState,
@@ -79,6 +71,8 @@ export function createPhotoMap(
         ])
       : null
   const back = perspective && inverse(perspective)
+  const lines = geometry.corners && squareTo(geometry.corners)
+  const linesBack = lines && inverse(lines)
   const { flipHorizontal, flipVertical, distortionK1: k1, distortionK2: k2 } = geometry
   const flip = ([x, y]: Position): Position => [
     flipHorizontal ? 1 - x : x,
@@ -91,7 +85,9 @@ export function createPhotoMap(
     toPhoto: (x, y) => {
       let point = turn(rect.x + x * rect.width, rect.y + y * rect.height, sin)
       if (perspective) point = project(perspective, ...point)
-      const [dx, dy] = flip(point).map((value) => value - 0.5)
+      point = flip(point)
+      if (lines) point = project(lines, ...point)
+      const [dx, dy] = point.map((value) => value - 0.5)
       const factor = bend(dx * dx + dy * dy)
       return [0.5 + dx * factor, 0.5 + dy * factor]
     },
@@ -103,7 +99,9 @@ export function createPhotoMap(
         for (let step = 0; step < 30; step++)
           factor = 0.5 * (factor + 1 / Math.max(0.1, bend(r2 * factor * factor)))
       }
-      let point = flip([0.5 + dx * factor, 0.5 + dy * factor])
+      let point: Position = [0.5 + dx * factor, 0.5 + dy * factor]
+      if (linesBack) point = project(linesBack, ...point)
+      point = flip(point)
       if (back) point = project(back, ...point)
       const [x, y] = turn(...point, -sin)
       return [(x - rect.x) / rect.width, (y - rect.y) / rect.height]

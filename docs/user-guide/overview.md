@@ -66,7 +66,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 - **RAW photos:** developed by Arciva, with the looks of Fujifilm, Sony, Canon and Nikon cameras to choose from. [RAW photos](raw.md)
 - **Color charts and LUTs:** calibrate your camera with a ColorChecker, make the profile of a film you use, and use `.cube` files. [Color charts and lookup tables](color-profiles.md)
 
-![A RAW photo with the tool Profile open](images/raw-profile.webp "Camera profiles for RAW photos")
+![A RAW photo with the camera profiles open](images/raw-profile.webp "Camera profiles for RAW photos")
 
 - **Looks:** use built-in ones, save your own, and copy edits from one photo to others. [Editing](editing.md)
 
@@ -100,7 +100,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 
-- **Assistant**: edit, sort, rate and export by asking, transfer the look of a picture, or learn how something works. It asks before large changes, and every answer can be undone. [Assistant](suggestions.md#assistant)
+- **Assistant**: edit, sort, rate and export by asking, transfer the look of a picture, or learn how something works. It asks before large changes, and an answer can be undone. You can keep several chats, sorted by project. [Assistant](suggestions.md#assistant)
 
 ![The assistant asks before it moves two photos to the trash](images/ai-task.webp "You decide about the trash.")
 
@@ -124,7 +124,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![A project on a phone](images/phone-grid.webp "Photos") ![Editing on a phone](images/phone-edit.webp "Editing") ![The export on a phone](images/phone-export.webp "Export")
 
-- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, by rules for albums and projects, and opens the projects you have kept without a connection. Photos that only the phone has can be rated and edited at once. [Arciva on the phone](phone.md)
+- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, by rules for albums and projects, and opens the projects you have kept without a connection. Photos that only the phone has can be rated and edited at once. On mobile data it saves, and asks before anything large. It can free up space on the phone. [Arciva on the phone](phone.md)
 - **Windows and Linux:** as a program in its own window. [Desktop application](../desktop.md)
 - **Raspberry Pi or server:** for all devices in your network. [Installation on a server](../installation.md)
 - **Several computers:** a fast one does the slow work for a small server. [Several devices](devices.md)

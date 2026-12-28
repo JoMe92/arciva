@@ -14,6 +14,8 @@ type SharpPart = PhotoPart & {
   photoWidth: number
   /** Shape of the whole photo, which a crop has changed. */
   ratio: number
+  /** Its own size. */
+  pixels: { width: number; height: number }
 }
 
 /** Smaller photos have no more pixels than their preview. */
@@ -21,9 +23,11 @@ export const PREVIEW_LONG_EDGE = 2048
 
 /** The photo has come to rest. */
 const SETTLED_MS = 150
+/** The same for a slider that is still held. Each rest costs the server a picture. */
+const HELD_MS = 350
 /** Loaded around the visible part, so that small movements need nothing new. */
 const MARGIN = 0.2
-/** Less than this cannot be seen. */
+/** The preview may be enlarged by this, except at 100 %. */
 const TOLERANCE = 1.1
 
 const covers = (outer: PhotoPart, inner: PhotoPart) =>
@@ -43,6 +47,17 @@ export function withMargin({ x, y, width, height }: PhotoPart): PhotoPart {
   }
 }
 
+/** A part that begins and ends between two pixels of a photo with this size. */
+export function onPixels(part: PhotoPart, width: number, height: number): PhotoPart {
+  const span = (start: number, length: number, pixels: number) => {
+    const from = Math.floor(start * pixels + 1e-6) / pixels
+    return [from, Math.min(1, Math.ceil((start + length) * pixels - 1e-6) / pixels) - from]
+  }
+  const [x, w] = span(part.x, part.width, width)
+  const [y, h] = span(part.y, part.height, height)
+  return { x, y, width: w, height: h }
+}
+
 /**
  * The visible part of a photo with all its pixels, once it is magnified beyond its
  * preview. Null while there is none that fits, so that the preview shows.
@@ -54,7 +69,11 @@ export function useSharpPart({
   adjustments,
   visible,
   photoWidth,
+  photoHeight,
+  fullWidth = 0,
+  held = false,
   enabled,
+  onLoading,
 }: {
   assetId: string | undefined
   /** Changes with the content of the photo, for example when it is turned. */
@@ -65,51 +84,78 @@ export function useSharpPart({
   visible: PhotoPart
   /** Width of the whole photo on the screen, in its pixels. */
   photoWidth: number
+  photoHeight: number
+  /** Pixels that the finished photo has, or 0 if nobody knows. */
+  fullWidth?: number
+  /** Whether a slider is held that changes the photo. */
+  held?: boolean
   enabled: boolean
+  /** Whether a part is on its way. Always the same function. */
+  onLoading?: (loading: boolean) => void
 }): SharpPart | null {
   const [part, setPart] = useState<SharpPart | null>(null)
   // A part of the original, which nobody has asked for, must not cost mobile data.
   const holdsBack = useHoldsBack()
   const needed =
-    enabled && !holdsBack && !!assetId && previewWidth > 0 && photoWidth > previewWidth * TOLERANCE
+    enabled &&
+    !holdsBack &&
+    !!assetId &&
+    previewWidth > 0 &&
+    (photoWidth > previewWidth * TOLERANCE ||
+      (fullWidth > previewWidth && photoWidth > fullWidth - 0.5))
+  // More pixels than it has do not make it sharper.
+  const sharpWidth = fullWidth ? Math.min(photoWidth, fullWidth) : photoWidth
+  const sharpHeight = (photoHeight * sharpWidth) / photoWidth
   const key = needed ? JSON.stringify([assetId, previewUrl, adjustments]) : ''
   const fits = part !== null && part.key === key
   const enough =
-    !needed || (fits && covers(part, visible) && photoWidth <= part.photoWidth * TOLERANCE)
+    !needed || (fits && covers(part, visible) && Math.abs(sharpWidth - part.photoWidth) < 0.5)
   const { x, y, width, height } = visible
+  // Not a reason to ask again: the part that is on its way stays right when the slider is released.
+  const heldRef = useRef(held)
+  useEffect(() => {
+    heldRef.current = held
+  }, [held])
 
   useEffect(() => {
     if (enough || !assetId) return
     const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      const wanted = withMargin({ x, y, width, height })
-      let url: string | undefined
-      try {
-        const file = await fetchPhotoPart(
-          assetId,
-          { ...wanted, photo_width: Math.ceil(photoWidth), adjustments },
-          controller.signal
-        )
-        url = URL.createObjectURL(file)
-        // Shown only when it is complete.
-        const image = new Image()
-        image.src = url
-        await image.decode()
-        if (controller.signal.aborted)
-          throw new DOMException(t('Not needed any more'), 'AbortError')
-        const ratio =
-          (image.naturalWidth * wanted.height) / (image.naturalHeight * wanted.width) || 1
-        setPart({ ...wanted, key, url, photoWidth, ratio })
-      } catch {
-        // The preview is good enough, and the next movement asks again.
-        if (url) URL.revokeObjectURL(url)
-      }
-    }, SETTLED_MS)
+    const timer = setTimeout(
+      async () => {
+        onLoading?.(true)
+        const wanted = onPixels(withMargin({ x, y, width, height }), sharpWidth, sharpHeight)
+        let url: string | undefined
+        try {
+          const file = await fetchPhotoPart(
+            assetId,
+            { ...wanted, photo_width: Math.ceil(sharpWidth - 1e-3), adjustments },
+            controller.signal
+          )
+          url = URL.createObjectURL(file)
+          // Shown only when it is complete.
+          const image = new Image()
+          image.src = url
+          await image.decode()
+          if (controller.signal.aborted)
+            throw new DOMException(t('Not needed any more'), 'AbortError')
+          const ratio =
+            (image.naturalWidth * wanted.height) / (image.naturalHeight * wanted.width) || 1
+          const pixels = { width: image.naturalWidth, height: image.naturalHeight }
+          setPart({ ...wanted, key, url, photoWidth: sharpWidth, ratio, pixels })
+        } catch {
+          // The preview is good enough, and the next movement asks again.
+          if (url) URL.revokeObjectURL(url)
+        }
+        if (!controller.signal.aborted) onLoading?.(false)
+      },
+      heldRef.current ? HELD_MS : SETTLED_MS
+    )
     return () => {
       clearTimeout(timer)
       controller.abort()
+      onLoading?.(false)
     }
-  }, [enough, assetId, key, x, y, width, height, photoWidth])
+  }, [enough, assetId, key, x, y, width, height, sharpWidth, sharpHeight, onLoading])
 
   const urlRef = useRef<string | undefined>(undefined)
   useEffect(() => {

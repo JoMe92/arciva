@@ -139,7 +139,7 @@ const SmallWheel = memo(function SmallWheel({
       <div
         className={`wide-bar flex items-center ${
           isBeside
-            ? 'w-16 flex-shrink-0 flex-col'
+            ? 'min-w-18 flex-shrink-0 flex-col'
             : `mt-1 ${isRow ? 'justify-center' : 'flex-wrap justify-between'}`
         }`}
       >
@@ -150,8 +150,15 @@ const SmallWheel = memo(function SmallWheel({
           aria-description={brightness}
           title={brightness ? `${enlarge} (${brightness})` : enlarge}
           onClick={() => onEnlarge(part)}
-          className={`btn btn--plain btn--compact relative max-w-full gap-1 px-1 ${
-            isBeside || isRow ? '' : '-ml-1'
+          className={`btn btn--plain btn--compact relative gap-1 px-1 ${form === 'full' ? '' : 'text-caption'} ${
+            // A long name may be a little wider than its wheel: those next to it are short.
+            isRow
+              ? 'max-w-none flex-shrink-0'
+              : isBeside
+                ? ''
+                : form === 'full'
+                  ? '-ml-1 max-w-full'
+                  : '-ml-1 max-w-none'
           }`}
         >
           <span className="truncate">{label}</span>
@@ -274,7 +281,10 @@ export function ColorGradingTool({
   onChange,
   disabled,
   sliderEvents,
+  title = t('Color Grading'),
 }: {
+  /** In black and white it tones the grays, and is called so. */
+  title?: string
   state: QuickFixColorGradingState
   onChange: (updater: (prev: QuickFixColorGradingState) => QuickFixColorGradingState) => void
   disabled: boolean
@@ -314,7 +324,7 @@ export function ColorGradingTool({
   const enlarged = PARTS.find(({ value }) => value === large)
   const common = { disabled, ...sliderEvents }
   return (
-    <QuickFixGroup name="Color Grading" title={t('Color Grading')}>
+    <QuickFixGroup name="Color Grading" title={title}>
       <div className="space-y-4">
         <div
           ref={measured}

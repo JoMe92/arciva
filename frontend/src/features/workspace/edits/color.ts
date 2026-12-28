@@ -37,8 +37,24 @@ export type PointColor = {
   uniformity: number
 }
 
+/** Edits that only make sense in a photo with colors. */
+export type ColorsOnly = Pick<QuickFixColorState, 'saturation' | 'vibrance'> & {
+  hsl: QuickFixHslState
+  pointColors: PointColor[]
+}
+
+/** The wheels act on both sides, but each side has its own. */
+export type Toning = {
+  colorGrading: QuickFixColorGradingState
+  splitToning: QuickFixSplitToningState
+}
+
 /** Shades of gray, in which every color can be darker (-1) or brighter (1). */
-export type QuickFixBlackWhiteState = { enabled: boolean } & Record<keyof QuickFixHslState, number>
+export type QuickFixBlackWhiteState = {
+  enabled: boolean
+  /** What the other side has waits here: its colors and its toning. See `colorOrGray.ts`. */
+  aside?: ColorsOnly & Partial<Toning>
+} & Record<keyof QuickFixHslState, number>
 
 export type GradingWheel = { hue: number; saturation: number; luminance: number }
 
@@ -207,14 +223,46 @@ export const pointColorsToPayload = (state: PointColor[]) =>
 export const pointColorsFromPayload = (payload: any[]): PointColor[] =>
   payload.slice(0, MAX_POINT_COLORS).map(pointColorFromPayload)
 
-/** The mix is kept while black and white is switched off. */
-export const blackWhiteToPayload = (state: QuickFixBlackWhiteState) =>
-  deepEqual(state, BLACK_WHITE_DEFAULTS) ? {} : { blackWhite: { ...state } }
+/** Whether any of the eight colors is darker or brighter. */
+export const hasMix = (state: QuickFixBlackWhiteState) =>
+  (Object.keys(HSL_DEFAULTS) as (keyof QuickFixHslState)[]).some((key) => state[key] !== 0)
 
-export const blackWhiteFromPayload = (payload: any): QuickFixBlackWhiteState => ({
-  ...withNumbers(payload, BLACK_WHITE_DEFAULTS),
-  enabled: sanitizeBoolean(payload.enabled, true),
-})
+/** The mix is kept while black and white is switched off. */
+export function blackWhiteToPayload(state: QuickFixBlackWhiteState) {
+  if (deepEqual(state, BLACK_WHITE_DEFAULTS)) return {}
+  const { aside, ...mix } = state
+  if (!aside) return { blackWhite: mix }
+  const { hsl, pointColors, colorGrading, splitToning, ...amounts } = aside
+  return {
+    blackWhite: {
+      ...mix,
+      aside: {
+        ...amounts,
+        hsl,
+        ...pointColorsToPayload(pointColors),
+        ...(colorGrading && colorGradingToPayload(colorGrading)),
+        ...(splitToning && splitToningToPayload(splitToning)),
+      },
+    },
+  }
+}
+
+export function blackWhiteFromPayload(payload: any): QuickFixBlackWhiteState {
+  const { aside } = payload
+  return {
+    ...withNumbers(payload, BLACK_WHITE_DEFAULTS),
+    enabled: sanitizeBoolean(payload.enabled, true),
+    ...(aside && {
+      aside: {
+        ...withNumbers(aside, { saturation: 0, vibrance: 0 }),
+        hsl: hslFromPayload(aside.hsl),
+        pointColors: pointColorsFromPayload(aside.pointColors ?? []),
+        ...(aside.colorGrading && { colorGrading: colorGradingFromPayload(aside.colorGrading) }),
+        ...(aside.splitToning && { splitToning: splitToningFromPayload(aside.splitToning) }),
+      },
+    }),
+  }
+}
 
 export const colorGradingToPayload = (state: QuickFixColorGradingState) =>
   deepEqual(state, COLOR_GRADING_DEFAULTS) ? {} : { colorGrading: { ...state } }

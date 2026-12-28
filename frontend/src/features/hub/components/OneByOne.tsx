@@ -116,6 +116,7 @@ export default function OneByOne({
           type="button"
           onClick={onClose}
           aria-label={t('Back to the groups')}
+          title={t('Back to the groups')}
           className="btn btn--photo w-control px-0"
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -169,6 +170,7 @@ export default function OneByOne({
                   onClick={() => step(-1)}
                   disabled={!previous}
                   aria-label={t('Previous photo')}
+                  title={t('Previous photo')}
                   className={`${stepButton} left-3 flex`}
                 >
                   <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
@@ -178,6 +180,7 @@ export default function OneByOne({
                   onClick={() => step(1)}
                   disabled={!next}
                   aria-label={t('Next photo')}
+                  title={t('Next photo')}
                   className={`${stepButton} right-3 flex`}
                 >
                   <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />

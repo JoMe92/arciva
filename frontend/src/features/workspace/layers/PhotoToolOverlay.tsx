@@ -1,19 +1,39 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource, QuickFixAdjustments } from '../worker/client'
-import { brushRadius, extendStroke, startStroke, strokePath } from './brush'
-import type { Box } from './besidePlace'
+import {
+  brushRadius,
+  extendStroke,
+  penStrength,
+  pressStroke,
+  startStroke,
+  strokePath,
+  type BrushSettings,
+} from './brush'
+import { shared, type Box } from './besidePlace'
 import { isDust, middleOf } from './dust'
-import { isReversed } from './layerState'
+import { hintOf } from './hints'
+import { createMaskPart, isReversed, partOfTool } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
-import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
-import type { LocalEdits } from './useLocalEdits'
+import type {
+  LinearMask,
+  MaskPart,
+  MaskType,
+  Position,
+  RadialMask,
+  RetouchStep,
+  Stroke,
+} from './types'
+import { useToolFocus } from './toolFocus'
+import type { LocalEdits, PhotoTool } from './useLocalEdits'
 import { WorkOnPhoto } from './WorkOnPhoto'
 import { t } from '../../../shared/i18n'
 
 /** Large enough for a finger. The visible marks are smaller. */
-const TOUCH = 44
+export const TOUCH = 44
+/** How long the brush is shown after it has changed. */
+const PREVIEW_MS = 900
 const HALO = 'drop-shadow(0 0 1.5px rgba(0,0,0,0.9))'
 
 type OverlayProps = {
@@ -39,8 +59,9 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const layerIndex = state.layers.findIndex(({ id }) => id === local.layer?.id)
   const layer = state.layers[layerIndex]
   const partIndex = tool?.type === 'mask' ? tool.part : -1
-  const part = layer?.mask[partIndex]
-  const retouching = tool !== null && !['mask', 'object', 'point', 'film'].includes(tool.type)
+  const part = tool?.type === 'mask' ? partOfTool(layer?.mask, tool) : undefined
+  const retouching =
+    tool !== null && !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -62,65 +83,184 @@ export function PhotoToolOverlay(props: OverlayProps) {
           color={local.display.color}
         />
       ) : null}
-      {part?.type === 'brush' || (retouching && !removing) ? (
-        <BrushArea {...props} part={part} />
-      ) : null}
-      {part?.type === 'color' || tool?.type === 'point' || tool?.type === 'film' ? (
-        <div
-          role="button"
-          aria-label={
+      {local.part?.type === 'brush' || (retouching && !removing) ? <BrushArea {...props} /> : null}
+      {part?.type === 'color' ||
+      tool?.type === 'point' ||
+      tool?.type === 'film' ||
+      tool?.type === 'tone' ? (
+        <TapArea
+          {...{ width, height, map, viewer }}
+          tool={part?.type === 'color' ? 'color' : 'other'}
+          label={
             tool?.type === 'film'
               ? tool.end === 'black'
                 ? t('Choose a place that becomes black')
                 : t('Choose a place that becomes white')
-              : t('Choose the color of a place in the photo')
+              : tool?.type === 'tone'
+                ? t('Choose the brightness of a place in the photo')
+                : t('Choose the color of a place in the photo')
           }
-          className="absolute inset-0 cursor-crosshair"
-          onClick={(event) => {
-            const box = event.currentTarget.getBoundingClientRect()
-            const [x, y] = [event.clientX - box.left, event.clientY - box.top]
-            const place = map.toPhoto(x / width, y / height)
+          onTap={(place) => {
             if (tool?.type === 'film') local.pickFilmEnd(place)
+            else if (tool?.type === 'tone') local.pickTone(place)
             else if (tool?.type === 'point') local.pickPointColor(place)
             else local.pickColor(partIndex, place)
           }}
         />
       ) : null}
       {tapping ? (
-        <div
-          role="button"
-          aria-label={
-            removing ? t('Remove the object at a place') : t('Choose the object at a place')
-          }
-          aria-busy={local.working}
-          className={`absolute inset-0 ${local.working ? 'cursor-wait' : 'cursor-crosshair'}`}
-          onClick={(event) => {
-            if (local.working) return
-            const box = event.currentTarget.getBoundingClientRect()
-            const [x, y] = [event.clientX - box.left, event.clientY - box.top]
-            const place = map.toPhoto(x / width, y / height)
+        <TapArea
+          {...{ width, height, map, viewer }}
+          tool={removing ? 'other' : 'image'}
+          label={removing ? t('Remove the object at a place') : t('Choose the object at a place')}
+          busy={local.working}
+          onTap={(place) => {
             if (removing) local.remove(place)
             else local.pickObject(place)
           }}
         />
       ) : null}
-      {part?.type === 'image' ? <Points {...{ map, width, height }} points={local.points} /> : null}
+      {tool?.type === 'place' ? <PlaceArea {...props} {...tool} /> : null}
+      {part?.type === 'image' ? (
+        <Points {...{ map, width, height }} points={local.points} reversed={isReversed(part)} />
+      ) : null}
       {part?.type === 'linear' ? <LinearHandles {...{ part, map, width, height, change }} /> : null}
       {part?.type === 'radial' ? <RadialHandles {...{ part, map, width, height, change }} /> : null}
       {retouching ? <RepairMarks {...props} /> : null}
+      <ToolHint {...{ width, height, local, viewer }} />
       <WorkOnPhoto {...{ map, width, height, local, viewer }} />
     </div>
   )
 }
 
-type FrameProps = { map: PhotoMap; width: number; height: number }
+/** One sentence on the photo: that nothing of the layer is seen, or what the tool waits for. */
+function ToolHint({
+  local,
+  viewer,
+  width,
+  height,
+}: Pick<OverlayProps, 'local' | 'viewer' | 'width' | 'height'>) {
+  const { layer, works, failure } = local
+  const hidden = layer && !layer.enabled
+  const hint = works.length || failure ? null : hidden ? t('This layer is hidden.') : hintOf(local)
+  const seen = shared({ left: 0, top: 0, right: width, bottom: height }, viewer)
+  if (!hint || !seen) return null
+  return (
+    <div
+      data-testid="tool-hint"
+      className="photo-hint"
+      style={{
+        left: (seen.left + seen.right) / 2,
+        // The buttons for comparing are at the top.
+        bottom: height - seen.bottom + 12,
+        maxWidth: viewer.right - viewer.left - 16,
+      }}
+    >
+      <p role="status">{hint}</p>
+      {hidden ? (
+        <button
+          type="button"
+          className="photo-hint__action"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() =>
+            local.changeLayer(
+              layer.id,
+              (prev) => ({ ...prev, enabled: true }),
+              t('Show or hide layer')
+            )
+          }
+        >
+          {t('Show')}
+        </button>
+      ) : null}
+    </div>
+  )
+}
 
-const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
+/**
+ * Takes a tap at a place of the photo. With the keyboard, a cross is moved with the arrow keys,
+ * and Enter taps there.
+ */
+function TapArea({
+  width,
+  height,
+  map,
+  viewer,
+  tool,
+  label,
+  busy = false,
+  onTap,
+}: FrameProps & {
+  viewer: Box
+  tool: MaskType | 'other'
+  label: string
+  busy?: boolean
+  onTap: (place: Position) => void
+}) {
+  const areaRef = useRef<HTMLDivElement>(null)
+  useToolFocus(areaRef, tool)
+  const seen = shared({ left: 0, top: 0, right: width, bottom: height }, viewer)
+  const [moved, setMoved] = useState<Position | null>(null)
+  const at: Position = moved ?? [
+    seen ? (seen.left + seen.right) / 2 / width : 0.5,
+    seen ? (seen.top + seen.bottom) / 2 / height : 0.5,
+  ]
+  const tap = (place: Position) => {
+    if (!busy) onTap(map.toPhoto(...place))
+  }
+  return (
+    <div
+      ref={areaRef}
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      aria-description={t('Move the cross with the arrow keys and press Enter.')}
+      aria-busy={busy}
+      className={`tap-area ${busy ? 'cursor-wait' : 'cursor-crosshair'}`}
+      onClick={(event) => {
+        const box = event.currentTarget.getBoundingClientRect()
+        tap([(event.clientX - box.left) / width, (event.clientY - box.top) / height])
+      }}
+      onKeyDown={(event) => {
+        const step = STEPS[event.key]
+        if (!step && event.key !== 'Enter' && event.key !== ' ') return
+        // The arrow keys of the page show other photos.
+        event.preventDefault()
+        event.stopPropagation()
+        if (!step) return tap(at)
+        const far = event.shiftKey ? 0.05 : 0.01
+        const inside = (value: number) => Math.max(0, Math.min(value, 1))
+        setMoved([inside(at[0] + far * step[0]), inside(at[1] + far * step[1])])
+      }}
+    >
+      <svg
+        viewBox="-16 -16 32 32"
+        className="tap-area__cross"
+        style={{ left: at[0] * width, top: at[1] * height }}
+        aria-hidden="true"
+      >
+        <path d="M-15 0H-4M4 0H15M0-15V-4M0 4V15" />
+      </svg>
+    </div>
+  )
+}
+
+/** Where an arrow key moves something on the photo. */
+const STEPS: Record<string, Position> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+}
+
+export type FrameProps = { map: PhotoMap; width: number; height: number }
+
+export const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
   const [x, y] = map.toFrame(u, v)
   return [x * width, y * height]
 }
 
-function Lines({
+export function Lines({
   width,
   height,
   children,
@@ -145,27 +285,36 @@ function Lines({
   )
 }
 
-/** Where an object was tapped. */
-function Points({ points, ...frame }: FrameProps & { points: LocalEdits['points'] }) {
+/** Where an object was tapped, and whether the layer covers more or less since then. */
+function Points({
+  points,
+  reversed,
+  ...frame
+}: FrameProps & {
+  points: LocalEdits['points']
+  /** The object is what the layer leaves out. */
+  reversed: boolean
+}) {
   return points.map(({ x, y, keep }, index) => {
+    const adds = keep !== reversed
     const [left, top] = screenOf(frame, [x, y])
     return (
       <span
         key={index}
         aria-hidden="true"
         className={`pointer-events-none absolute grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-bold leading-none text-white ${
-          keep ? 'bg-[var(--focus-ring,#1A73E8)]' : 'bg-black/70'
+          adds ? 'bg-[var(--focus-ring,#1A73E8)]' : 'bg-black/70'
         }`}
         style={{ left, top }}
       >
-        {keep ? '+' : '−'}
+        {adds ? '+' : '−'}
       </span>
     )
   })
 }
 
 /** A round mark that can be dragged, also with the arrow keys. */
-function Handle({
+export function Handle({
   at,
   frame,
   label,
@@ -174,7 +323,11 @@ function Handle({
   small = false,
   size = small ? 28 : TOUCH,
   bare = false,
+  first,
+  step = 0.01,
   onPress,
+  onRemove,
+  untouched = false,
 }: {
   at: Position
   frame: FrameProps
@@ -187,10 +340,20 @@ function Handle({
   size?: number
   /** Something else is the mark, which a dot would hide. */
   bare?: boolean
+  /** The tool that begins with this handle. */
+  first?: MaskType
+  /** How far an arrow key moves it, as a part of the photo. With Shift, five times as far. */
+  step?: number
+  /** With the key Delete. */
+  onRemove?: () => void
+  /** The pointer goes through to what is below. The keyboard still reaches it. */
+  untouched?: boolean
   /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
   const dragRef = useRef<{ id: number; dx: number; dy: number; moved: boolean } | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useToolFocus(buttonRef, first)
   const [left, top] = screenOf(frame, at)
   if (!Number.isFinite(left) || !Number.isFinite(top)) return null
   const place = (event: React.PointerEvent<HTMLElement>): Position => {
@@ -201,29 +364,38 @@ function Handle({
   }
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-label={label}
       title={label}
       className="absolute grid -translate-x-1/2 -translate-y-1/2 cursor-move touch-none place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-      style={{ left, top, width: size, height: size }}
+      style={{
+        left,
+        top,
+        width: size,
+        height: size,
+        // Above other handles at the same place, if this one was chosen.
+        zIndex: active ? 1 : undefined,
+        pointerEvents: untouched ? 'none' : undefined,
+      }}
       onClick={(event) => {
         event.stopPropagation()
         onPress?.()
       }}
       onKeyDown={(event) => {
-        const steps: Record<string, Position> = {
-          ArrowLeft: [-0.01, 0],
-          ArrowRight: [0.01, 0],
-          ArrowUp: [0, -0.01],
-          ArrowDown: [0, 0.01],
+        if (onRemove && (event.key === 'Delete' || event.key === 'Backspace')) {
+          event.preventDefault()
+          event.stopPropagation()
+          return onRemove()
         }
-        const step = steps[event.key]
-        if (!step) return
+        const move = STEPS[event.key]
+        if (!move) return
+        const far = (event.shiftKey ? 5 : 1) * step
         // The arrow keys of the page show other photos.
         event.preventDefault()
         event.stopPropagation()
         const [x, y] = frame.map.toFrame(...at)
-        onMove?.(frame.map.toPhoto(x + step[0], y + step[1]), true)
+        onMove?.(frame.map.toPhoto(x + far * move[0], y + far * move[1]), true)
       }}
       onPointerDown={(event) => {
         if (event.button !== 0 || dragRef.current || !onMove) return
@@ -235,7 +407,7 @@ function Handle({
           dy: event.clientY - box.top - top,
           moved: false,
         }
-        event.currentTarget.setPointerCapture(event.pointerId)
+        event.currentTarget.setPointerCapture?.(event.pointerId)
       }}
       onPointerMove={(event) => {
         if (dragRef.current?.id !== event.pointerId || !onMove) return
@@ -291,6 +463,7 @@ function LinearHandles({ part, change, ...frame }: PartProps<LinearMask>) {
         at={middle}
         frame={frame}
         label={t('Move the gradient')}
+        first="linear"
         active={false}
         onMove={([u, v], done) => {
           const [du, dv] = [u - middle[0], v - middle[1]]
@@ -356,6 +529,7 @@ function RadialHandles({ part, change, ...frame }: PartProps<RadialMask>) {
         at={center}
         frame={frame}
         label={t('Move the ellipse')}
+        first="radial"
         active={false}
         onMove={(place, done) => change({ ...part, center: place }, done)}
       />
@@ -373,23 +547,17 @@ function RadialHandles({ part, change, ...frame }: PartProps<RadialMask>) {
 }
 
 /** Paints a mask, or what is to be repaired. A second finger zooms instead. */
-function BrushArea({
-  width,
-  height,
-  map,
-  local,
-  part,
-}: OverlayProps & { part: MaskPart | undefined }) {
+function BrushArea({ width, height, map, local, viewer }: OverlayProps) {
   const { tool, brush } = local
   const cursorRef = useRef<HTMLDivElement>(null)
-  const strokeRef = useRef<{ id: number; stroke: Stroke } | null>(null)
+  const strokeRef = useRef<{ id: number; stroke: Stroke; remove: boolean } | null>(null)
   const [painted, setPainted] = useState<Stroke | null>(null)
   const longEdge = map.longEdge(width)
-  const mask = part?.type === 'brush' && tool?.type === 'mask' ? { part, index: tool.part } : null
-  const erase = Boolean(mask) && local.erase
-  /** In a part that takes away, the stroke of the eraser adds to what is taken away. */
-  const erasing = mask ? erase !== isReversed(mask.part) : false
+  const masking = tool?.type === 'mask'
+  const erase = masking && local.erase
 
+  /** A repair covers its place, however lightly it is painted. */
+  const penOf = (event: React.PointerEvent) => (masking ? penStrength(event) : null)
   const placeOf = (event: React.PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     return map.toPhoto((event.clientX - box.left) / width, (event.clientY - box.top) / height)
@@ -401,26 +569,21 @@ function BrushArea({
     cursor.style.transform = `translate(${event.clientX - box.left}px, ${event.clientY - box.top}px) translate(-50%, -50%)`
     cursor.style.opacity = event.pointerType === 'touch' ? '0' : '1'
   }
-  // `part` may already have the stroke that is being painted, the saved one does not.
-  const saved = mask && local.layer?.mask[mask.index]
-  const withStroke = (stroke: Stroke): MaskPart | null =>
-    saved?.type === 'brush' ? { ...saved, strokes: [...saved.strokes, stroke] } : null
-  const show = (stroke: Stroke) => {
-    if (!mask) return setPainted(stroke)
-    const next = withStroke(stroke)
-    if (next) local.changePart(mask.index, next, false)
+  const show = (stroke: Stroke, remove: boolean) => {
+    if (masking) local.paint(stroke, remove, false)
+    else setPainted(stroke)
   }
   const stop = () => {
     strokeRef.current = null
     setPainted(null)
-    if (mask) local.cancel()
+    if (masking) local.cancel()
   }
 
   return (
     <>
       <div
         data-testid="brush-area"
-        className="absolute inset-0 cursor-none touch-none overflow-hidden"
+        className={`absolute inset-0 touch-none overflow-hidden ${local.limit ? 'cursor-not-allowed' : 'cursor-none'}`}
         onPointerDown={(event) => {
           if (event.button !== 0) return
           if (strokeRef.current) {
@@ -430,28 +593,37 @@ function BrushArea({
           }
           // The first finger is on a mark.
           if (event.pointerType === 'touch' && !event.isPrimary) return
+          // The photo says why.
+          if (local.limit) return
           event.currentTarget.setPointerCapture(event.pointerId)
           moveCursor(event)
-          const stroke = startStroke(brush, erasing, placeOf(event))
-          strokeRef.current = { id: event.pointerId, stroke }
-          show(stroke)
+          const strength = brush.opacity * (penOf(event) ?? 1)
+          const stroke = startStroke({ ...brush, opacity: strength }, false, placeOf(event))
+          strokeRef.current = { id: event.pointerId, stroke, remove: erase }
+          show(stroke, erase)
         }}
         onPointerMove={(event) => {
           moveCursor(event)
           const current = strokeRef.current
           if (current?.id !== event.pointerId) return
-          const next = extendStroke(current.stroke, placeOf(event), map)
+          const pressed = penOf(event)
+          const next = extendStroke(
+            pressed === null
+              ? current.stroke
+              : pressStroke(current.stroke, brush.opacity * pressed),
+            placeOf(event),
+            map
+          )
           if (next === current.stroke) return
           current.stroke = next
-          show(next)
+          show(next, current.remove)
         }}
         onPointerUp={(event) => {
           const current = strokeRef.current
           if (current?.id !== event.pointerId) return
           strokeRef.current = null
           setPainted(null)
-          const next = mask ? withStroke(current.stroke) : null
-          if (mask && next) local.changePart(mask.index, next)
+          if (masking) local.paint(current.stroke, current.remove)
           else if (tool?.type === 'remove') local.remove(current.stroke)
           else if (tool?.type === 'heal' || tool?.type === 'clone')
             local.addRepair(tool.type, current.stroke)
@@ -474,6 +646,11 @@ function BrushArea({
           }}
         />
       </div>
+      <BrushPreview
+        {...{ brush, viewer }}
+        frame={{ width, height }}
+        diameter={2 * brushRadius(brush.size) * longEdge}
+      />
       {painted ? (
         <svg
           width={width}
@@ -493,6 +670,131 @@ function BrushArea({
         </svg>
       ) : null}
     </>
+  )
+}
+
+/** Draws a gradient or a circle with one movement. A tap puts one of the usual size there. */
+function PlaceArea({
+  width,
+  height,
+  map,
+  local,
+  shape,
+  feather,
+}: OverlayProps & Extract<PhotoTool, { type: 'place' }>) {
+  const areaRef = useRef<HTMLButtonElement>(null)
+  useToolFocus(areaRef, shape)
+  /** Of the usual size, in the middle of the photo. */
+  const first = (): MaskPart => {
+    const part = createMaskPart(shape)
+    return part.type === 'radial' && feather !== undefined ? { ...part, feather } : part
+  }
+  const startRef = useRef<{ id: number; from: Position } | null>(null)
+  const placeOf = (event: React.PointerEvent<HTMLElement>): Position => {
+    const box = event.currentTarget.getBoundingClientRect()
+    return map.toPhoto((event.clientX - box.left) / width, (event.clientY - box.top) / height)
+  }
+  const partTo = (from: Position, to: Position): MaskPart => {
+    const usual = first()
+    const [dx, dy] = [(to[0] - from[0]) * map.scale[0], (to[1] - from[1]) * map.scale[1]]
+    const length = Math.hypot(dx, dy)
+    if (usual.type === 'radial')
+      return { ...usual, center: from, radius: length < 0.02 ? usual.radius : [length, length] }
+    if (usual.type !== 'linear') return usual
+    return { ...usual, from, to: length < 0.02 ? [from[0], from[1] + 0.3] : to }
+  }
+  const stop = () => {
+    startRef.current = null
+    local.cancel()
+  }
+  return (
+    <button
+      ref={areaRef}
+      type="button"
+      data-testid="place-area"
+      aria-label={
+        shape === 'linear' ? t('Put the gradient on the photo') : t('Put the circle on the photo')
+      }
+      className="absolute inset-0 cursor-crosshair touch-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        event.stopPropagation()
+        local.placePart(first(), true)
+      }}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        // Two fingers zoom.
+        if (startRef.current) return stop()
+        if (event.pointerType === 'touch' && !event.isPrimary) return
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        startRef.current = { id: event.pointerId, from: placeOf(event) }
+      }}
+      onPointerMove={(event) => {
+        const start = startRef.current
+        if (start?.id === event.pointerId)
+          local.placePart(partTo(start.from, placeOf(event)), false)
+      }}
+      onPointerUp={(event) => {
+        const start = startRef.current
+        if (start?.id !== event.pointerId) return
+        startRef.current = null
+        local.placePart(partTo(start.from, placeOf(event)), true)
+      }}
+      onPointerCancel={(event) => {
+        if (startRef.current?.id === event.pointerId) stop()
+      }}
+    />
+  )
+}
+
+/**
+ * The brush in the middle of what is seen, as long as its size or its edge changes. A finger has
+ * no cursor that would show it.
+ */
+function BrushPreview({
+  brush,
+  viewer,
+  frame,
+  diameter,
+}: {
+  brush: BrushSettings
+  viewer: Box
+  frame: { width: number; height: number }
+  diameter: number
+}) {
+  const [seen, setSeen] = useState({ size: brush.size, softness: brush.softness })
+  const [shown, setShown] = useState(false)
+  if (seen.size !== brush.size || seen.softness !== brush.softness) {
+    setSeen({ size: brush.size, softness: brush.softness })
+    setShown(true)
+  }
+  useEffect(() => {
+    if (!shown) return
+    const timer = setTimeout(() => setShown(false), PREVIEW_MS)
+    return () => clearTimeout(timer)
+  }, [shown, seen])
+  const area = shared({ left: 0, top: 0, right: frame.width, bottom: frame.height }, viewer)
+  if (!shown || !area) return null
+  const circle = (width: number, className = '') => (
+    <span
+      className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.5px] border-white ${className}`}
+      style={{ width, height: width, filter: HALO }}
+    />
+  )
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="brush-preview"
+      className="pointer-events-none absolute"
+      style={{ left: (area.left + area.right) / 2, top: (area.top + area.bottom) / 2 }}
+    >
+      {circle(diameter)}
+      {/* Up to here it has its full strength. */}
+      {brush.softness > 0.02 && brush.softness < 0.98
+        ? circle(diameter * (1 - brush.softness), 'border-dashed opacity-70')
+        : null}
+    </div>
   )
 }
 

@@ -270,8 +270,13 @@ class AppTest {
             Thread.getAllStackTraces().values.any { calls -> calls.any { it.className == OfflineServer::class.java.name } }
         }
         val end = System.currentTimeMillis() + 60_000
-        while (isAsking() && System.currentTimeMillis() < end) Thread.sleep(100)
-        assertFalse("the app still waits for an answer", isAsking())
+        // Between two questions, nobody asks for a moment. Only a longer silence is the end.
+        var quiet = 0
+        while (quiet < 5 && System.currentTimeMillis() < end) {
+            quiet = if (isAsking()) 0 else quiet + 1
+            Thread.sleep(100)
+        }
+        assertEquals("the app still waits for an answer", 5, quiet)
     }
 
     /**
@@ -614,7 +619,9 @@ class AppTest {
         reachable = false
         run("window.isOld = true")
         open()
-        waitFor("login", "!window.isOld && !!document.querySelector('input[type=password]')")
+        // Only the server can say that nobody is logged in, and nothing of the account is there.
+        waitFor("no connection", "!window.isOld && document.body.innerText.includes('No connection')")
+        assertEquals("ok:false", await("Promise.resolve(document.body.innerText.includes('me@example.com'))"))
         val left = { listOf(answers, File(context.noBackupFilesDir, "shared")).flatMap { it.walk().filter(File::isFile) } }
         val end = System.currentTimeMillis() + 20_000
         while (left().isNotEmpty() && System.currentTimeMillis() < end) Thread.sleep(250)

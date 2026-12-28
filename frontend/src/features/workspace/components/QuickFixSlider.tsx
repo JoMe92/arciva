@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
@@ -25,6 +25,10 @@ export type SliderControlProps = SliderEvents & {
   onChange: (value: number) => void
   /** By default 0 to 100, or -100 to 100 around the center. */
   format?: (value: number) => string
+  /** Name, slider and value in one line, where the height is scarce. */
+  inline?: boolean
+  /** Between the label and the value. It has to be low enough for their line. */
+  aside?: React.ReactNode
   ['data-testid']?: string
 }
 
@@ -167,6 +171,8 @@ export function SliderControl({
   disabled,
   onChange,
   format,
+  inline = false,
+  aside,
   'data-testid': testId,
   ...events
 }: SliderControlProps) {
@@ -195,6 +201,12 @@ export function SliderControl({
   /** Where the slider and the pointer were when Alt was pressed while dragging. */
   const fine = useRef<{ position: number; pointer: number } | null>(null)
   const altHeld = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
+  /** What the browser makes of the value, which it rounds to a step. */
+  const rounded = useRef('')
+  useLayoutEffect(() => {
+    rounded.current = input.current!.value
+  })
 
   const percent = (at: number) => `${(100 * (at - low)) / (100 - low)}%`
   const from = percent(Math.min(position, 0))
@@ -203,10 +215,13 @@ export function SliderControl({
   const filled = 'var(--focus-ring,#1A73E8)'
 
   return (
-    <div>
-      <div className="flex h-8 items-center justify-between text-xs">
-        <span className="min-w-0 truncate font-medium text-[var(--text,#1F1E1B)]">{label}</span>
-        <span className="flex h-full flex-shrink-0 items-center">
+    <div className={inline ? 'slider-line' : undefined}>
+      <div className={inline ? 'contents' : 'flex h-8 items-center justify-between text-xs'}>
+        <span className="min-w-0 truncate font-medium text-text" title={label}>
+          {label}
+        </span>
+        {aside}
+        <span className="flex h-full flex-shrink-0 items-center justify-end">
           {changed ? (
             <button
               type="button"
@@ -237,6 +252,7 @@ export function SliderControl({
           />
         ) : null}
         <input
+          ref={input}
           type="range"
           min={low}
           max={100}
@@ -244,6 +260,10 @@ export function SliderControl({
           value={position}
           disabled={disabled}
           onChange={(event) => {
+            // Once released, the browser tells the value again as it has rounded it. That is no
+            // movement, and would be saved as a second step to undo.
+            if (event.nativeEvent.type === 'change' && event.target.value === rounded.current)
+              return
             const pointer = Number(event.target.value)
             if (!altHeld.current) {
               fine.current = null

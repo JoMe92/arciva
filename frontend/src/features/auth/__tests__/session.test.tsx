@@ -106,7 +106,7 @@ describe('a session that ended on the server', () => {
 
   it('leaves no requests to the assistant behind after "Log out"', async () => {
     const problem = 'No connection'
-    putUnsent({ id: 'r1', text: 'My wedding', context: {}, pictures: [], problem })
+    putUnsent({ id: 'r1', chat: 'c1', text: 'My wedding', context: {}, pictures: [], problem })
     setDraft('Another secret')
     await show()
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }))

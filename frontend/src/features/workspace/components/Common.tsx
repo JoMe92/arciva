@@ -27,6 +27,8 @@ type OverlayDialogProps = {
   footer?: React.ReactNode
   maxWidthClass?: string
   anchorRect?: DOMRect | null
+  /** As a sheet it has its full height at once. It stands at the bottom, so tabs in it would move. */
+  steady?: boolean
 }
 
 export function OverlayDialog({
@@ -38,6 +40,7 @@ export function OverlayDialog({
   footer,
   maxWidthClass = 'max-w-md',
   anchorRect,
+  steady = false,
 }: OverlayDialogProps) {
   const { compact } = useCompactLayout()
   const panelRef = useRef<HTMLDivElement | null>(null)
@@ -67,7 +70,7 @@ export function OverlayDialog({
       ? 'bg-black/20'
       : 'flex items-center justify-center bg-black/20 px-4 py-8'
   const panelClass = compact
-    ? 'sheet-in max-h-[85dvh] w-full max-w-xl rounded-t-3xl text-[14px]'
+    ? `sheet-in ${steady ? 'h-[85dvh]' : 'max-h-[85dvh]'} w-full max-w-xl rounded-t-3xl text-[14px]`
     : `w-full ${maxWidthClass} rounded-card text-[12px] ${anchored ? 'absolute' : 'max-h-full'}`
 
   return createPortal(

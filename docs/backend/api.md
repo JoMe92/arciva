@@ -140,7 +140,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
 | `POST /v1/assets/{id}/objects/prepare` | Look at a photo before the first object is chosen in it, so that it is found fast |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
-| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
+| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo. `check=false` answers before the file is read |
 | `GET /v1/assets/{id}/developed/{profile}/{size}` | A RAW photo with a profile, as `preview` or `thumb` |
 | `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 
@@ -179,6 +179,9 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
+| `GET /v1/subjects/{id}/photos`, `POST /v1/subjects/{id}/answers` | All photos of somebody, the least certain first, and which of them are right or wrong |
+| `GET /v1/subjects/unknown`, `PUT /v1/things/name` | Clear faces that belong to nobody, and one name for several |
+| `GET /v1/subjects/questions`, `POST /v1/subjects/{id}/merge` | Groups that may be the same person, and that they are |
 | `GET /v1/subjects`, `PATCH`, `DELETE /v1/subjects/{id}` | Everybody and everything with a name or in a group. The filters `things` (kinds) and `subjects` find the photos. |
 | `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
 | `GET /v1/image-hub/film-data` | What was entered for other photos on film, the most frequent first |
@@ -188,18 +191,23 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
 | `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login**. The same on the [gallery host](../gallery-host.md) |
-| `GET /v1/shared/{token}/download` | All photos as ZIP, if the owner offers downloads. 409 while photos are still added |
+| `GET /v1/shared/{token}/download` | All photos as ZIP, or those in `numbers`, such as `1,4,7`, if the owner offers downloads. Up to 30 in an hour. 409 while photos are still added |
 | `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos with everything visitors said, mark it as seen, and make the copies again with the edits of now |
+| `POST /v1/galleries/{id}/publish` | Move a gallery of this server to the [gallery host](../gallery-host.md). It gets a new link. What visitors said before stays, with `earlier: true`. `password` is only needed if `password_again` is true |
 | `POST /v1/galleries/{id}/photos`, `DELETE …/photos/{number}`, `GET …/photos/{number}/{thumb, preview}` | Add and remove photos, and the copies that visitors see, for the owner also after the link has ended |
 | `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. The IDs of comments and visitors at this server are negative |
 | `GET`, `PUT`, `DELETE /v1/gallery-host`, `POST /v1/gallery-host/fly` | Connection to the gallery host, only for the owner of the server |
+| `GET /v1/gallery-host/image` | Whether Fly.io can load the image for a new gallery host. Only for the owner |
+| `POST /v1/gallery-host/need`, `GET …/space` | About how much a gallery of these photos needs, and what is free. Empty values: the gallery host does not say it |
+| `PUT /v1/gallery-host/limit`, `POST …/fly/storage` | Limit of traffic for one day, and more storage at Fly.io, which needs `price_accepted`. Only for the owner |
 | `GET /v1/galleries/{id}/selection`, `POST …/selection/reopen` | What visitors chose, and let them change it again after they have sent it |
 | `PUT /v1/shared/{token}/me` | Visitors say their name. A cookie then knows them. Without it, the rest answers 401 |
 | `PUT /v1/shared/{token}/marks/{number}`, `POST …/send` | Visitors choose a photo or give it stars, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent |
+| `PUT /v1/shared/{token}/marks` | Choose up to 2000 photos at once, with `numbers` and `chosen`. Their stars stay. 404 if one of them is not there, and then nothing changes |
 | `POST /v1/shared/{token}/comments`, `DELETE …/comments/{id}` | Visitors write about a photo or the gallery, and take it back |
 | `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
-| `GET`, `PUT /v1/looks`, `PATCH`, `DELETE /v1/looks/{id}` | Own looks. `PUT` replaces the one of the same name, `PATCH` changes `name`, `category` (the group, may be empty) and `adjustments`. 409 if the name is taken |
-| `GET`, `POST /v1/layer-presets`, `PATCH`, `DELETE /v1/layer-presets/{id}` | Own templates for layers in their order: `name`, `opacity`, `adjustments`, `start`, `mask` and `brush`. Parts of a mask that were painted or found are left out. `PATCH` with `position` moves one. 409 if the name is taken |
+| `GET`, `PUT /v1/looks`, `PATCH`, `DELETE /v1/looks/{id}` | Own looks. `PUT` replaces the one of the same name, `PATCH` changes `name`, `category` (the group, may be empty) and `adjustments`. 409 if the name is taken, also if only capital letters differ |
+| `GET`, `POST /v1/layer-presets`, `PATCH`, `DELETE /v1/layer-presets/{id}` | Own templates for layers in their order: `name`, `opacity`, `adjustments`, `start`, `mask` and `brush`, or a `group` of 2 to 16 such layers. Parts of a mask that were painted or found are left out. `PATCH` with `position` moves one. 409 if the name is taken |
 | `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
@@ -290,11 +298,15 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. The search goes on if the connection ends. The same question gets the answer of the running search, or the one from the last ten minutes. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings and picks of the photos in a project, and which could go (`discard`). Descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
-| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. `context` says what the user sees: project, photo, selection, and the open `dialog` with its `part` and the `failure` it shows, never what is in its fields. The latest 30 are kept. |
+| `GET /v1/agent/chats` | All chats of the account, with those in the archive, the one used last first. `working` names the chat and the request the assistant works on. An account has one at a time. |
+| `GET /v1/agent/chats/{id}/turns` | The newest 100 requests of a chat. `earlier` says how many it leaves out. |
+| `PATCH /v1/agent/chats/{id}` | Rename a chat (`title`), put it into a project or none (`project_id`), move it to the archive or back (`archived`) |
+| `DELETE /v1/agent/chats/{id}` | Delete a chat with its requests and example pictures. What it changed stays. 409 while the assistant works in it. |
+| `GET`, `POST /v1/agent/turns` | The requests of the chat that was used last, and a new request. It names its chat with `chat_id`. An id that no chat has begins one, in the project of `context`, so the page chooses it. `context` says what the user sees: project, photo, selection, and the open `dialog` with its `part` and the `failure` it shows, never what is in its fields. Without one, the request goes to the chat that was used last. A request with the `id` of an earlier one is not started again, but answered with that one. The newest 30 answers of an account can be undone and continued; older ones have `undo: "expired"` and `old: true`. 409 while the assistant works, also in another chat. |
+| `POST /v1/agent/pictures?chat_id=`, `GET /v1/agent/pictures/{id}` | An example picture for a request, as the body. It belongs to the chat, and is deleted with it. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question (with the `id` of one of its `choices`, if there are any), undo an answer. A large one takes a while, and everything else in the chat is answered with 409 until then. |
-| `POST /v1/agent/turns/{id}:continue` | Go on with the last answer after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |
-| `POST /v1/agent/pictures`, `GET /v1/agent/pictures/{id}` | An example picture for a question in the chat. The file is the body of the request. |
+| `POST /v1/agent/turns/{id}:continue` | Go on with the last answer of its chat after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |
 | `GET`, `PATCH /v1/ai/search/settings` | How the search by meaning is prepared, and who answers it |
 | `PUT`, `DELETE /v1/ai/search/key` | An own key for the service that compares texts. It is tried before it is saved, and stored encrypted |
 | `POST /v1/image-hub/assets:find-turns` | Find photos that are not upright |

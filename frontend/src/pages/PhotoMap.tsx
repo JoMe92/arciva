@@ -111,7 +111,9 @@ export default function PhotoMap() {
                   <LoadFailed onRetry={() => photos.refetch()}>
                     {t('Could not load the photos. {message}', { message: photos.error.message })}
                   </LoadFailed>
-                ) : photos.data && !tiles.length ? (
+                ) : !photos.data ? (
+                  <Loading>{t('Loading photos…')}</Loading>
+                ) : !tiles.length ? (
                   <p className="text-sm text-[var(--text-muted,#6B645B)]">
                     {t('No photos in this part of the map. Move it, or zoom out.')}
                   </p>

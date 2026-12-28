@@ -217,7 +217,7 @@ export default function Trash() {
                   {t('Could not load the trash. {message}', { message: query.error.message })}
                 </LoadFailed>
               )
-            ) : query.isLoading ? (
+            ) : query.isPending ? (
               <div className="flex h-full">
                 <Loading>{t('Loading photos…')}</Loading>
               </div>

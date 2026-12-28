@@ -7,7 +7,7 @@ use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbIma
 use jpeg_encoder::SamplingFactor;
 use quickfix_renderer::masks::{self, named_image, Images, MaskShape, Stroke};
 use quickfix_renderer::retouch::Retouch;
-use quickfix_renderer::{operations, QuickFixAdjustments};
+use quickfix_renderer::{operations, GrainPhoto, GrainSettings, QuickFixAdjustments};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use std::io::Cursor;
@@ -85,6 +85,15 @@ pub struct Rendered {
     pub width: u32,
     pub height: u32,
     pub icc: Option<Vec<u8>>,
+    pub film: Film,
+}
+
+/// Where the finished photo lies on the uncropped one, whose long side is that of the film.
+#[derive(Clone, Copy, Default)]
+pub struct Film {
+    size: (u32, u32),
+    left: u32,
+    top: u32,
 }
 
 pub struct Decoded {
@@ -301,8 +310,10 @@ fn parse(adjustments: &str) -> Result<QuickFixAdjustments, String> {
     let mut adjustments: QuickFixAdjustments =
         serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
     let layers = adjustments.layers.iter_mut().flatten();
+    let look = adjustments.look.as_mut();
     let sharpen = layers
         .filter_map(|layer| layer.adjustments.sharpen.as_mut())
+        .chain(look.and_then(|look| look.adjustments.colors.sharpen.as_mut()))
         .chain(adjustments.sharpen.as_mut());
     for settings in sharpen {
         settings.radius = settings.radius.clamp(0.0, MAX_SHARPEN_RADIUS);
@@ -448,7 +459,7 @@ pub fn render(
         icc = icc.filter(|_| film.keeps_profile());
     }
     let has_alpha = image.color().has_alpha();
-    let table = table::in_edits(adjustments)?;
+    let tables = table::in_edits(adjustments)?;
     let adjustments = adjustments.map(parse).transpose()?;
 
     let (mut width, mut height) = (image.width(), image.height());
@@ -475,8 +486,15 @@ pub fn render(
         }
     }
 
+    let mut film = Film {
+        size: (width, height),
+        ..Default::default()
+    };
     if let Some(adjustments) = adjustments {
         check_effort(&adjustments, (width, height))?;
+        if let Some(crop) = &adjustments.crop {
+            (film.left, film.top, ..) = operations::crop_region(width, height, crop);
+        }
         let rgba = if has_alpha {
             pixels
         } else {
@@ -489,9 +507,7 @@ pub fn render(
             width,
             height,
             &adjustments,
-            table
-                .as_ref()
-                .map(|t| (t.colors().as_flattened(), t.size() as u32)),
+            tables.for_renderer(),
             &images,
         )?;
         if !has_alpha {
@@ -505,6 +521,7 @@ pub fn render(
         width,
         height,
         icc,
+        film,
     })
 }
 
@@ -543,6 +560,7 @@ pub fn refine_mask(photo: Decoded, mask: &[u8], radius: usize) -> Result<Vec<u8>
 pub struct Finished {
     image: RgbImage,
     icc: Option<Vec<u8>>,
+    film: Film,
 }
 
 impl Finished {
@@ -562,6 +580,7 @@ impl Finished {
         Ok(Self {
             image,
             icc: photo.icc,
+            film: photo.film,
         })
     }
 
@@ -571,7 +590,15 @@ impl Finished {
 
     /// The part `[x, y, width, height]`, given as fractions of the photo, as a JPEG in
     /// which the whole photo would be `photo_width` wide. It is never enlarged.
-    pub fn region(&self, part: [f64; 4], photo_width: u32) -> Result<Vec<u8>, String> {
+    ///
+    /// `grain` is that of a film, for a photo that was finished without it. As the last
+    /// step, it needs nothing but the pixels it lies on.
+    pub fn region(
+        &self,
+        part: [f64; 4],
+        photo_width: u32,
+        grain: Option<&str>,
+    ) -> Result<Vec<u8>, String> {
         let (width, height) = self.dimensions();
         let [x, y, w, h] = part;
         if !part.iter().all(|value| value.is_finite()) || w <= 0.0 || h <= 0.0 {
@@ -591,8 +618,30 @@ impl Finished {
         let scale = (photo_width as f64 / width as f64).min(1.0);
         let side = |value: f64| ((value * scale).round() as u32).max(1);
         let (to_width, to_height) = (side(part_width), side(part_height));
-        let source = ImageRef::new(width, height, self.image.as_raw(), PixelType::U8x3)
-            .map_err(|e| e.to_string())?;
+        let grained = grain
+            .map(|grain| {
+                // The filter also reads pixels around the part.
+                let around = (3.0 / scale).ceil() + 1.0;
+                let start = |value: f64| (value - around).max(0.0) as u32;
+                let end = |value: f64, size: u32| ((value + around).ceil() as u32).min(size);
+                let (x, y) = (start(left), start(top));
+                let right = end(left + part_width, width);
+                let bottom = end(top + part_height, height);
+                let cut = self.with_grain(grain, [x, y, right - x, bottom - y])?;
+                Ok::<_, String>((cut, left - x as f64, top - y as f64))
+            })
+            .transpose()?;
+        let (source, left, top) = match &grained {
+            Some((cut, left, top)) => (cut, *left, *top),
+            None => (&self.image, left, top),
+        };
+        let source = ImageRef::new(
+            source.width(),
+            source.height(),
+            source.as_raw(),
+            PixelType::U8x3,
+        )
+        .map_err(|e| e.to_string())?;
         let mut target = Image::new(to_width, to_height, PixelType::U8x3);
         let options = ResizeOptions::new().crop(left, top, part_width, part_height);
         Resizer::new()
@@ -606,6 +655,37 @@ impl Finished {
             REGION_QUALITY,
             SamplingFactor::F_2_2,
         )
+    }
+
+    /// The pixels `[left, top, width, height]` with the grain that the whole photo has there.
+    fn with_grain(&self, grain: &str, part: [u32; 4]) -> Result<RgbImage, String> {
+        let [left, top, width, height] = part;
+        let grain: GrainSettings =
+            serde_json::from_str(grain).map_err(|e| format!("invalid grain: {e}"))?;
+        let adjustments = QuickFixAdjustments {
+            grain: Some(GrainSettings {
+                photo: Some(GrainPhoto {
+                    width: self.film.size.0 as f64,
+                    height: self.film.size.1 as f64,
+                    x: (self.film.left + left) as f64,
+                    y: (self.film.top + top) as f64,
+                }),
+                ..grain
+            }),
+            ..Default::default()
+        };
+        let cut = image::imageops::crop_imm(&self.image, left, top, width, height).to_image();
+        let rgba = DynamicImage::ImageRgb8(cut).into_rgba8();
+        let (pixels, ..) = operations::final_render_with_images(
+            rgba.as_raw(),
+            width,
+            height,
+            &adjustments,
+            None,
+            &Default::default(),
+        )?;
+        let rgba = RgbaImage::from_raw(width, height, pixels).ok_or("unexpected image size")?;
+        Ok(DynamicImage::ImageRgba8(rgba).into_rgb8())
     }
 }
 
@@ -922,6 +1002,40 @@ mod tests {
     }
 
     #[test]
+    fn grain_of_a_region_is_that_of_the_whole_photo() {
+        let image = RgbImage::from_fn(900, 600, |x, y| {
+            image::Rgb([(x * 255 / 900) as u8, (y * 255 / 600) as u8, 120])
+        });
+        let source = encode(&image, None).unwrap();
+        let grain = r#"{"amount":0.8,"size":"medium","profile":"neg-lowlight-800","seed":7}"#;
+        // Cropped and slightly turned: the grain lies on the uncropped photo.
+        let crop = r#""crop":{"rotation":2,"rect":{"x":0.13,"y":0.21,"width":0.7,"height":0.6}}"#;
+        let finished =
+            |edits: String| Finished::new(open(&source, 0).unwrap(), Some(&edits), None).unwrap();
+        let whole = finished(format!("{{{crop},\"grain\":{grain}}}"));
+        let plain = finished(format!("{{{crop}}}"));
+        for (part, width) in [
+            ([0.0, 0.0, 1.0, 1.0], 630),
+            ([0.33, 0.27, 0.31, 0.4], 630),
+            ([0.33, 0.27, 0.31, 0.4], 400),
+            ([0.9, 0.9, 0.3, 0.3], 630),
+        ] {
+            let expected = whole.region(part, width, None).unwrap();
+            let furthest = |grain| {
+                let pixels = |jpeg: &[u8]| decode(jpeg).unwrap().image.into_rgb8().into_raw();
+                let found = pixels(&plain.region(part, width, grain).unwrap());
+                let pairs = pixels(&expected).into_iter().zip(found);
+                pairs.map(|(a, b)| a.abs_diff(b)).max().unwrap()
+            };
+            // The place in the cut is rounded in another way than that in the photo.
+            assert!(furthest(Some(grain)) <= 3);
+            // Weakest in the smallest picture, where a pixel is the mean of several grains.
+            assert!(furthest(None) > 12);
+        }
+        assert!(plain.region([0.0, 0.0, 1.0, 1.0], 630, Some("{")).is_err());
+    }
+
+    #[test]
     fn regions_show_their_part_of_the_photo() {
         // Four quarters of different brightness.
         let image = RgbImage::from_fn(1200, 800, |x, y| {
@@ -931,7 +1045,7 @@ mod tests {
         let photo = Finished::new(open(&source, 0).unwrap(), None, None).unwrap();
         assert_eq!(photo.dimensions(), (1200, 800));
         let part = |part, width| {
-            let decoded = decode(&photo.region(part, width).unwrap()).unwrap();
+            let decoded = decode(&photo.region(part, width, None).unwrap()).unwrap();
             assert_eq!(decoded.icc.as_deref(), Some(&b"profile"[..]));
             decoded.image.into_rgb8()
         };
@@ -943,8 +1057,8 @@ mod tests {
         // Never enlarged, and only as far as there is a photo.
         assert_eq!(part([0.5, 0.5, 0.25, 0.25], 9000).dimensions(), (300, 200));
         assert_eq!(part([0.9, -0.1, 0.5, 0.2], 1200).dimensions(), (120, 80));
-        assert!(photo.region([1.2, 0.0, 0.1, 0.1], 600).is_err());
-        assert!(photo.region([0.0, 0.0, f64::NAN, 0.1], 600).is_err());
+        assert!(photo.region([1.2, 0.0, 0.1, 0.1], 600, None).is_err());
+        assert!(photo.region([0.0, 0.0, f64::NAN, 0.1], 600, None).is_err());
 
         let turned = Finished::new(open(&source, 1).unwrap(), None, None).unwrap();
         assert_eq!(turned.dimensions(), (800, 1200));

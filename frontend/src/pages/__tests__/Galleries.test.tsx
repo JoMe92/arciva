@@ -12,6 +12,10 @@ vi.mock('../../shared/api/galleries', async (original) => ({
   changeGallery: vi.fn(),
   deleteGallery: vi.fn(),
 }))
+vi.mock('../../shared/api/galleryHost', async (original) => ({
+  ...(await original<object>()),
+  fetchGalleryHost: vi.fn(async () => ({ connected: true, address: 'https://my.fly.dev' })),
+}))
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
 }))
@@ -65,17 +69,29 @@ describe('Galleries', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('gives the link, and none for a gallery that has ended', async () => {
-    show([gallery(), gallery({ id: 'two', title: 'Old', expires_at: '2020-01-02T12:00:00Z' })])
-    const links = await screen.findAllByLabelText('Link')
-    expect(links.map((input) => (input as HTMLInputElement).value)).toEqual([
-      `${window.location.origin}/g/secret`,
+    const online = { on_host: true, link: 'https://my.fly.dev/g/secret', published: true }
+    show([
+      gallery(online),
+      gallery({ id: 'two', title: 'Old', expires_at: '2020-01-02T12:00:00Z' }),
     ])
+    const links = await screen.findAllByLabelText('Link')
+    expect(links.map((input) => (input as HTMLInputElement).value)).toEqual([online.link])
     expect(screen.getByText(/The link does not work any more/)).toBeInTheDocument()
     // What to do about it is in sight.
     expect(screen.getByRole('button', { name: 'Change Old' })).toBeInTheDocument()
     const pictures = [...document.querySelectorAll('li img')].map((img) => img.getAttribute('src'))
     expect(pictures).toHaveLength(4)
     expect(pictures[1]).toContain('/v1/galleries/one/photos/3/thumb?v=2')
+  })
+
+  it('offers the internet for a gallery that only opens on this computer', async () => {
+    show([gallery()])
+    expect(await screen.findByText(/only on this computer · until/)).toBeInTheDocument()
+    expect(screen.getByText(/Clients cannot open galleries that are only/)).toBeInTheDocument()
+    expect(screen.queryByLabelText('Link')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Put on the internet…' }))
+    expect(await screen.findByRole('dialog', { name: 'Put on the internet' })).toBeInTheDocument()
+    expect(screen.getByText(/The link changes/)).toBeInTheDocument()
   })
 
   it('keeps the password until it is removed', async () => {

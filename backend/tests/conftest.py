@@ -144,6 +144,7 @@ def test_settings(temp_fs_root):
         logs_dir = str(temp_fs_root / "logs")
         exiftool_path = "exiftool"
         edit_models_dir = str(temp_fs_root / "models")
+        use_graphics_card = False
         export_retention_hours = 24
         trash_retention_days = 30
         backup_dir = ""

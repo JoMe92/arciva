@@ -62,12 +62,7 @@ export default function ImportFromLibrary({
       closeDisabled={busy}
       wide
       footerLeft={
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onBack}
-          className="btn btn--secondary"
-        >
+        <button type="button" disabled={busy} onClick={onBack} className="btn btn--secondary">
           {t('Back')}
         </button>
       }

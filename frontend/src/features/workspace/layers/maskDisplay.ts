@@ -6,14 +6,13 @@ export type MaskView = 'always' | 'painting' | 'never'
 export type MaskColor = 'red' | 'green' | 'blue' | 'yellow'
 export type MaskDisplay = { view: MaskView; color: MaskColor }
 
-export const MASK_VIEWS: { value: MaskView; label: string; notice: string }[] = [
-  { value: 'always', label: t('Always'), notice: t('The mask is always shown.') },
+export const MASK_VIEWS: { value: MaskView; label: string }[] = [
+  { value: 'always', label: t('Always') },
   {
     value: 'painting',
     label: t('While painting'),
-    notice: t('The mask is shown while you change it.'),
   },
-  { value: 'never', label: t('Never'), notice: t('The mask is not shown.') },
+  { value: 'never', label: t('Never') },
 ]
 
 /** Red is lost on skin and in a sunset, so there are others. */

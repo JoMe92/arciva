@@ -3,7 +3,7 @@
     python tools/world_map/build.py FOLDER
 
 The folder needs ne_50m_land, ne_50m_lakes, ne_50m_admin_0_boundary_lines_land and
-ne_10m_populated_places_simple as .geojson, from
+ne_10m_populated_places as .geojson, from
 https://github.com/nvkelso/natural-earth-vector/tree/master/geojson
 """
 
@@ -47,28 +47,42 @@ def shapes(features: list[dict[str, Any]]) -> list[Any]:
     return found
 
 
-def main(folder: Path) -> None:
-    towns = sorted(
+def german(town: dict[str, Any]) -> list[str]:
+    """The German name, if it is another one."""
+    name = town["NAME_DE"]
+    # Nobody calls it "New York City" on a map.
+    if not name or name in (town["NAME"], f"{town['NAME']} City"):
+        return []
+    return [name]
+
+
+def towns(folder: Path) -> list[list[Any]]:
+    """The most important first, with the zoom from which they are shown."""
+    found = sorted(
         (
             feature["properties"]
-            for feature in load(folder, "ne_10m_populated_places_simple")
+            for feature in load(folder, "ne_10m_populated_places")
         ),
-        key=lambda town: (town["min_zoom"], -town["pop_max"]),
+        key=lambda town: (town["MIN_ZOOM"], -town["POP_MAX"]),
     )
+    return [
+        [
+            town["NAME"],
+            round(town["LATITUDE"], DECIMALS),
+            round(town["LONGITUDE"], DECIMALS),
+            town["MIN_ZOOM"],
+            *german(town),
+        ]
+        for town in found
+    ]
+
+
+def main(folder: Path) -> None:
     world = {
         "land": shapes(load(folder, "ne_50m_land")),
         "lakes": shapes(load(folder, "ne_50m_lakes")),
         "borders": shapes(load(folder, "ne_50m_admin_0_boundary_lines_land")),
-        # The most important first, with the zoom from which they are shown.
-        "towns": [
-            [
-                town["name"],
-                round(town["latitude"], DECIMALS),
-                round(town["longitude"], DECIMALS),
-                town["min_zoom"],
-            ]
-            for town in towns
-        ],
+        "towns": towns(folder),
     }
     TARGET.write_text(
         json.dumps(world, ensure_ascii=False, separators=(",", ":")) + "\n", "utf-8"

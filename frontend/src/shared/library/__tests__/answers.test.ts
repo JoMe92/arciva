@@ -107,6 +107,14 @@ it('answers like the server', async () => {
   const { startLibrary } = await import('../index')
   const { send } = await import('../../api/send')
   startLibrary()
+  // Only the server can do this.
+  const over = { id: 'mono', name: 'Mono', strength: 0.5, adjustments: { grain: { amount: 0.4 } } }
+  const refused = await send('/v1/looks', {
+    method: 'PUT',
+    body: JSON.stringify({ name: 'Both', adjustments: {}, over }),
+  })
+  expect(refused.status).toBe(422)
+  expect((await refused.json()).detail).toMatch(/^Without a server/)
   for (const question of recorded.questions) {
     const { name, method, path, status, answer } = question
     const body = 'body' in question ? withTimes(JSON.stringify(question.body)) : undefined

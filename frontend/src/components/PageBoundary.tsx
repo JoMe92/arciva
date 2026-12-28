@@ -9,7 +9,10 @@ function PageFailed() {
   const navigate = useNavigate()
   const atStart = useLocation().pathname === '/'
   return (
-    <main role="alert" className="app-screen flex items-center justify-center text-text">
+    <main
+      role="alert"
+      className="app-screen flex items-center justify-center overflow-auto text-text"
+    >
       <EmptyState
         icon={<WarningIcon />}
         title={t('This page could not be shown')}

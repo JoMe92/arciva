@@ -50,10 +50,11 @@ export function wheelLayout({ width, height, scale, touch }: WheelRoom): WheelLa
   const forms: [WheelForm, number][] = [
     ['below', Math.min(column, (room - GAP) / 2 - row)],
     // Beside a wheel are its name and its reset, one below the other.
-    ['beside', 2 * row <= (room - GAP) / 2 ? Math.min(column - 68 * scale, (room - GAP) / 2) : 0],
+    ['beside', 2 * row <= (room - GAP) / 2 ? Math.min(column - 76 * scale, (room - GAP) / 2) : 0],
     ['row', Math.min((width - 3 * GAP) / 4, room - row)],
   ]
-  const isFull = fullSize >= Math.min(column, 112)
+  // With large text, the sign for enlarging would take the room of the name.
+  const isFull = scale <= 1.25 && fullSize >= Math.min(column, 112)
   const largest = forms.reduce((best, next) => (next[1] > best[1] ? next : best))
   // With large text, nothing fits. Then the tools scroll, and the names stay whole.
   const isScrolled = scale > 1.25 && largest[1] < SMALLEST

@@ -41,6 +41,8 @@ const PARTS = [
   'features/auth/SecurityEvents.tsx',
   'features/auth/AccountForm.tsx',
   'features/ai/SignIn.tsx',
+  'features/galleries/GalleryHostSpace.tsx',
+  'features/galleries/FlyToken.tsx',
 ]
 
 const FILES = [...new Set([...SECTIONS.map(([path]) => path), ...PARTS])]

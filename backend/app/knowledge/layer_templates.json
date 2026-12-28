@@ -1,0 +1,111 @@
+[
+  {
+    "name": "Dodge & Burn",
+    "next": "Paint softly. Every stroke adds a little.",
+    "layers": [
+      {
+        "preset": "burn",
+        "name": "Darken",
+        "start": "brush",
+        "adjustments": { "exposure": { "exposure": -0.5 } }
+      },
+      {
+        "preset": "dodge",
+        "name": "Lighten",
+        "start": "brush",
+        "adjustments": { "exposure": { "exposure": 0.5 } }
+      }
+    ]
+  },
+  {
+    "name": "Darken the sky",
+    "next": "Drag from the top of the sky to where it ends.",
+    "layers": [
+      {
+        "preset": "sky",
+        "name": "Darken the sky",
+        "start": "linear",
+        "adjustments": {
+          "exposure": { "exposure": -0.25 },
+          "dehaze": { "amount": 0.1 },
+          "color": { "vibrance": 0.15 }
+        }
+      }
+    ]
+  },
+  {
+    "name": "Brighten a face",
+    "next": "Drag from the middle of the face outwards.",
+    "layers": [
+      {
+        "preset": "face",
+        "name": "Brighten a face",
+        "start": "radial",
+        "feather": 0.8,
+        "adjustments": { "exposure": { "exposure": 0.2, "shadows": 0.1 } }
+      }
+    ]
+  },
+  {
+    "name": "Softer skin",
+    "next": "Paint over the skin, and leave out eyes and lips.",
+    "layers": [
+      {
+        "preset": "skin",
+        "name": "Softer skin",
+        "start": "brush",
+        "adjustments": {
+          "texture": { "amount": -0.35 },
+          "clarity": { "amount": -0.1 }
+        }
+      }
+    ]
+  },
+  {
+    "name": "Clearer eyes",
+    "next": "Paint over the colored part of the eyes.",
+    "layers": [
+      {
+        "preset": "eyes",
+        "name": "Clearer eyes",
+        "start": "brush",
+        "adjustments": {
+          "exposure": { "exposure": 0.2 },
+          "clarity": { "amount": 0.2 },
+          "color": { "saturation": 0.08 }
+        }
+      }
+    ]
+  },
+  {
+    "name": "Bring back highlights",
+    "next": "Paint roughly over the bright places. The dark ones stay.",
+    "layers": [
+      {
+        "preset": "highlights",
+        "name": "Bring back highlights",
+        "start": "brush",
+        "adjustments": {
+          "exposure": { "highlights": -0.1 },
+          "dehaze": { "amount": 0.1 },
+          "clarity": { "amount": 0.2 }
+        },
+        "mask": [
+          { "type": "luma", "min": 0.6, "max": 1, "feather": 0.35, "op": "intersect" }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Mute the background",
+    "next": "Tap the object that keeps its colors.",
+    "layers": [
+      {
+        "preset": "background",
+        "name": "Mute the background",
+        "start": "background",
+        "adjustments": { "color": { "saturation": -0.35 } }
+      }
+    ]
+  }
+]

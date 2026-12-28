@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 import secrets
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote, urlsplit
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -85,13 +85,22 @@ def _open_gallery(request: Request, token: str) -> Gallery:
     return Gallery(shared, store.visitor(shared, secret))
 
 
-def _known(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
-    """For everything that is written down: it needs a name."""
+def _named(request: Request, gallery: Gallery, what: str, count: int) -> Gallery:
     if gallery.visitor is None or not gallery.visitor.name:
         raise HTTPException(401, "Please enter your name first.")
-    if not _limits(request).allow("write", str(gallery.visitor.id), 60, 60):
+    if not _limits(request).allow(what, str(gallery.visitor.id), count, 60):
         raise HTTPException(429, "Too many changes. Please wait a moment.")
     return gallery
+
+
+def _known(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
+    """For everything that is written down: it needs a name."""
+    return _named(request, gallery, "write", 60)
+
+
+def _choosing(request: Request, gallery: Gallery = Depends(_open_gallery)) -> Gallery:
+    """Whoever taps one photo after the other is fast, and it needs no space."""
+    return _named(request, gallery, "mark", 300)
 
 
 def _set_cookie(
@@ -158,11 +167,18 @@ def visit(
 def read(request: Request, gallery: Gallery = Depends(_open_gallery)) -> dict[str, Any]:
     store, me = _store(request), gallery.visitor
     store.count_view(gallery.shared)
+    photos = store.photos(gallery.shared, me)
+    if gallery.page["downloads"]:
+        size = _download_size(gallery)
+        for row in photos:
+            path = store.file(gallery.id, row["number"], row["version"], size)
+            row["bytes"] = path.stat().st_size if path.is_file() else None
     return {
         **gallery.page,
         "ends_at": gallery.shared.ends_at,
         "complete": gallery.shared.complete,
-        "photos": store.photos(gallery.shared, me),
+        "downloads_paused": getattr(request.state, "traffic", {}).get("paused", False),
+        "photos": photos,
         "comments": [_comment(row, gallery) for row in store.comments(gallery.shared)],
         # Without a name: what was chosen when nobody had to say one.
         "me": (
@@ -216,7 +232,7 @@ def mark(
     request: Request,
     number: int,
     body: rules.Mark,
-    gallery: Gallery = Depends(_known),
+    gallery: Gallery = Depends(_choosing),
 ) -> None:
     if (body.chosen and not gallery.page["selection"]) or (
         body.stars and not gallery.page["stars"]
@@ -226,6 +242,20 @@ def mark(
     _store(request).mark(
         gallery.shared, gallery.visitor, number, body.chosen, body.stars
     )
+
+
+@router.put("/marks", status_code=204)
+def choose(
+    request: Request, body: rules.Choice, gallery: Gallery = Depends(_choosing)
+) -> None:
+    if not gallery.page["selection"]:
+        raise HTTPException(403, "This gallery does not ask for it.")
+    numbers = sorted(set(body.numbers))
+    store = _store(request)
+    there = {row["number"] for row in store.photos(gallery.shared, None)}
+    if not there.issuperset(numbers):
+        raise HTTPException(404, "This photo is not in the gallery.")
+    store.choose(gallery.shared, gallery.visitor, numbers, body.chosen)
 
 
 @router.post("/send", status_code=204)
@@ -295,23 +325,32 @@ def photo(
 
 
 @router.get("/download")
-def download_all(
-    request: Request, gallery: Gallery = Depends(_open_gallery)
+def download(
+    request: Request,
+    numbers: Annotated[
+        str | None, Query(max_length=12_000, pattern=r"^\d{1,6}(,\d{1,6})*$")
+    ] = None,
+    gallery: Gallery = Depends(_open_gallery),
 ) -> StreamingResponse:
+    """All photos, or those with these numbers."""
     size = _download_size(gallery)
     # Each one costs traffic, which the provider may charge for.
-    if not _limits(request).allow("zip", f"{gallery.id} {_address(request)}", 10, 3600):
+    if not _limits(request).allow("zip", f"{gallery.id} {_address(request)}", 30, 3600):
         raise HTTPException(429, "Too many downloads. Please try again later.")
     if not gallery.shared.complete:
         raise HTTPException(409, "The photos are still prepared.")
     store = _store(request)
+    wanted = {int(number) for number in numbers.split(",")} if numbers else None
     files = [
         (
             _file_name(gallery, f"-{row['number']:03d}.jpg"),
             store.file(gallery.id, row["number"], row["version"], size),
         )
         for row in store.photos(gallery.shared, None)
+        if wanted is None or row["number"] in wanted
     ]
+    if wanted and not files:
+        raise HTTPException(404, "This photo is not in the gallery.")
     return StreamingResponse(
         archive.stream([file for file in files if file[1].is_file()]),
         media_type="application/zip",

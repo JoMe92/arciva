@@ -51,6 +51,8 @@ describe('withSuggestion', () => {
     expect(withSuggestion(own, DARK, 'all').crop.rotation).toBe(2)
     own.crop.rect = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
     expect(withSuggestion(own, DARK, 'all').crop).toEqual(own.crop)
+    // Whoever asks for the crop itself wants a new one, as for a scan of film.
+    expect(withSuggestion(own, DARK, 'auto_crop').crop).toMatchObject(DARK.crop)
   })
 })
 
@@ -71,6 +73,70 @@ describe('useAutoAdjust', () => {
     expect(apply).not.toHaveBeenCalled()
     expect(pushStep).not.toHaveBeenCalled()
     expect(notify.mock.lastCall![0].message).toBe('There is nothing to correct in this photo.')
+  })
+
+  it('says what it looked for when a photo is not straightened', async () => {
+    const straight = setup({ a: FINE })
+    await straight.run(['a'], 'auto_crop', true)
+    expect(straight.notify.mock.lastCall![0].message).toMatch(/^Arciva found no clear lines/)
+    const own = createDefaultQuickFixState()
+    own.crop.rect = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
+    const cropped = setup({ a: FINE }, { a: own })
+    await cropped.run(['a'], 'auto_crop', true)
+    expect(cropped.apply).not.toHaveBeenCalled()
+  })
+
+  it('does not tilt a photo again whose lines were made straight', async () => {
+    const own = createDefaultQuickFixState()
+    own.geometry.corners = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]
+    const { run, apply, notify } = setup({ a: DARK }, { a: own })
+    await run(['a'], 'auto_crop', true)
+    expect(apply).not.toHaveBeenCalled()
+    expect(notify.mock.lastCall![0].message).toMatch(/was set with lines/)
+  })
+
+  it('says by how much it straightened a photo, with a way back', async () => {
+    const { run, notify, apply } = setup({ a: DARK })
+    await run(['a'], 'auto_crop', true)
+    const { message, step } = notify.mock.lastCall![0]
+    expect(message).toBe('Straightened by 2°.')
+    step.undo()
+    expect(apply.mock.lastCall![0].a).toEqual(createDefaultQuickFixState())
+
+    const own = createDefaultQuickFixState()
+    own.crop.rect = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
+    const cropped = setup({ a: DARK }, { a: own })
+    await cropped.run(['a'], 'auto_crop', true)
+    expect(cropped.notify.mock.lastCall![0].message).toBe(
+      'Straightened by 2°, in place of your crop.'
+    )
+    cropped.notify.mock.lastCall![0].step.undo()
+    expect(cropped.apply.mock.lastCall![0].a).toEqual(own)
+
+    const again = setup({ a: DARK }, { a: withSuggestion(own, DARK, 'auto_crop') })
+    await again.run(['a'], 'auto_crop', true)
+    expect(again.apply).not.toHaveBeenCalled()
+    expect(again.notify.mock.lastCall![0].message).toBe('The crop fits already.')
+  })
+
+  it('names the lines when the walls of a building run together', async () => {
+    const lean = { ...FINE, converging: true }
+    const { run, notify } = setup({ a: lean, b: { ...lean, crop: DARK.crop } })
+    await run(['a'], 'auto_crop')
+    expect(notify.mock.lastCall![0].message).toBe(
+      'The photo is not tilted, but its walls run together. “Geometry” makes them upright with lines.'
+    )
+    await run(['b'], 'auto_crop')
+    expect(notify.mock.lastCall![0].message).toBe(
+      'Straightened by 2°. Its walls run together. “Geometry” makes them upright with lines.'
+    )
+    await run(['b'], 'all')
+    expect(notify.mock.lastCall![0].message).not.toMatch(/Geometry/)
   })
 
   it('counts the photos of a selection and asks for them in parts', async () => {

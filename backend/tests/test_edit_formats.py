@@ -284,11 +284,12 @@ async def test_a_database_of_an_earlier_version_gets_the_categories(tmp_path):
         await ensure_base_schema(engine)
         async with engine.begin() as conn:
             await conn.execute(text("ALTER TABLE looks DROP COLUMN category"))
+            await conn.execute(text("ALTER TABLE looks DROP COLUMN own"))
             await conn.execute(text("DROP TABLE layer_presets"))
         await ensure_base_schema(engine)
         async with engine.connect() as conn:
             columns = await conn.run_sync(lambda c: inspect(c).get_columns("looks"))
-            assert "category" in {column["name"] for column in columns}
+            assert {"category", "own"} <= {column["name"] for column in columns}
             tables = await conn.run_sync(lambda c: inspect(c).get_table_names())
             assert models.LayerPreset.__tablename__ in tables
     finally:

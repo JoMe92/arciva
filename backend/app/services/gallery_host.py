@@ -14,6 +14,7 @@ import json
 import logging
 import secrets
 import time
+from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from pathlib import Path
@@ -52,6 +53,22 @@ _TIMES = httpx.Timeout(30, read=120, write=120)
 
 class HostProblem(Exception):
     """The text is for the user."""
+
+
+class _Unexpected(HostProblem):
+    def __init__(self, status: int) -> None:
+        super().__init__(f"The gallery host did not accept it (status {status}).")
+        self.status = status
+
+
+class Space(BaseModel):
+    """Empty where the gallery host does not say it, such as an older one."""
+
+    total_bytes: Annotated[int, Field(ge=0)] | None = None
+    free_bytes: Annotated[int, Field(ge=0)] | None = None
+    #: How much visitors may load on one day, and have loaded today (UTC).
+    day_bytes: Annotated[int, Field(ge=0)] | None = None
+    sent_bytes: Annotated[int, Field(ge=0)] | None = None
 
 
 class Connection(NamedTuple):
@@ -110,6 +127,8 @@ class _State:
     fetch_wanted = False
     failures = 0
     awake: asyncio.Event | None = None
+    #: The gallery that is uploaded now, and how many of its photos have arrived.
+    uploading: tuple[UUID, int] | None = None
 
 
 state = _State()
@@ -122,6 +141,14 @@ def wake(fetch: bool = False) -> None:
     state.fetch_wanted = state.fetch_wanted or fetch
     if state.awake:
         state.awake.set()
+
+
+def uploaded(gallery: models.Gallery) -> int | None:
+    """How many photos have arrived, if nobody can open the gallery yet."""
+    if not gallery.on_host or gallery.published is not None or not state.uploading:
+        return None
+    gallery_id, count = state.uploading
+    return count if gallery_id == gallery.id else None
 
 
 def checked_address(text: str) -> str:
@@ -234,9 +261,7 @@ async def _json(client: httpx.AsyncClient, method: str, path: str, **options) ->
         logger.warning(
             "gallery host: %s %s: status %s", method, path, response.status_code
         )
-        raise HostProblem(
-            f"The gallery host did not accept it (status {response.status_code})."
-        )
+        raise _Unexpected(response.status_code)
     if not content:
         return None
     try:
@@ -253,18 +278,53 @@ async def _list(client: httpx.AsyncClient) -> list[_Listed]:
         raise HostProblem("The gallery host answers in another way.") from exc
 
 
+async def _connected(db: AsyncSession) -> Connection:
+    host = await connection(db)
+    # Nothing in the database waits for the network.
+    await db.commit()
+    if host is None:
+        raise HostProblem("Arciva is not connected to a gallery host.")
+    return host
+
+
+async def space(db: AsyncSession) -> Space:
+    async with _client(await _connected(db)) as client:
+        try:
+            answer = await _json(client, "GET", "/v1/host/space")
+        except _Unexpected as exc:
+            if exc.status == 404:  # Up to 0.54.0
+                return Space()
+            raise
+    try:
+        return Space.model_validate(answer)
+    except ValidationError as exc:
+        raise HostProblem("The gallery host answers in another way.") from exc
+
+
+async def limit_day(db: AsyncSession, gb_a_day: int) -> None:
+    async with _client(await _connected(db)) as client:
+        try:
+            await _json(client, "PUT", "/v1/host/limit", json={"gb_a_day": gb_a_day})
+        except _Unexpected as exc:
+            if exc.status == 404:
+                raise HostProblem(
+                    "The gallery host is too old for this. Update it first."
+                ) from exc
+            raise
+
+
 def _reached() -> None:
     state.problem, state.failures = None, 0
     state.reached_at = datetime.now(timezone.utc)
 
 
-def _utc(value: datetime | None) -> datetime | None:
+def utc(value: datetime | None) -> datetime | None:
     # SQLite keeps no time zone.
     return value.replace(tzinfo=timezone.utc) if value and not value.tzinfo else value
 
 
 def has_ended(gallery: models.Gallery) -> bool:
-    end = _utc(gallery.expires_at)
+    end = utc(gallery.expires_at)
     return end is not None and end <= datetime.now(timezone.utc)
 
 
@@ -282,7 +342,7 @@ async def _description(
     if not owner_is_there or has_ended(gallery):
         return None
     photos = await galleries.visible_photos(db, gallery)
-    end = _utc(gallery.expires_at)
+    end = utc(gallery.expires_at)
     return {
         "token": gallery.token,
         "password_hash": gallery.password_hash,
@@ -297,6 +357,8 @@ async def _description(
                 "files": photo["files"],
             }
             for number, photo in photos.items()
+            # Copies of an early version have no checksums until they are updated.
+            if "files" in photo
         ],
     }
 
@@ -322,8 +384,10 @@ async def _publish(
     answer = await _json(client, "PUT", path, json=description)
     files = {photo["number"]: photo["files"] for photo in description["photos"]}
     versions = {photo["number"]: photo["version"] for photo in description["photos"]}
+    waiting = Counter(missing["number"] for missing in answer["missing"])
     for missing in answer["missing"]:
         number, size = missing["number"], missing["size"]
+        state.uploading = gallery_id, len(files) - len(waiting)
         # Only what was offered. The host cannot ask for other files.
         if size not in files.get(number, {}):
             raise HostProblem("The gallery host answers in another way.")
@@ -342,6 +406,9 @@ async def _publish(
                 "Content-Sha256": files[number][size],
             },
         )
+        waiting[number] -= 1
+        if not waiting[number]:
+            del waiting[number]
     if answer["missing"]:
         answer = await _json(client, "PUT", path, json=description)
         if answer["missing"]:
@@ -424,6 +491,8 @@ async def synchronize(fetch: bool = False) -> None:
                     await _publish(client, gallery_id, description)
             except HostProblem as exc:
                 problem = str(exc)
+            finally:
+                state.uploading = None
             async with SessionLocal() as db:
                 values: dict[str, Any] = {"publish_problem": problem}
                 if problem is None:

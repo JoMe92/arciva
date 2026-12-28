@@ -11,7 +11,13 @@ import pytest_asyncio
 from PIL import Image
 
 from backend.app import models, schemas
-from backend.app.services import agent, agent_tools, guide, photo_analysis
+from backend.app.services import (
+    agent,
+    agent_orders,
+    agent_tools,
+    guide,
+    photo_analysis,
+)
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_object_tools import _with_preview
@@ -752,13 +758,164 @@ async def test_a_look_as_a_step_is_copied_and_saved_as_a_look(
     said = await call("change_looks", save_as="Mine", from_photo=source)
     assert "had a look already" in said
     [look] = (await client.get("/v1/looks")).json()
-    assert set(look["adjustments"]) == {"clarity", "color"}
+    # The colors of the look before come after those of the photo, as a table.
+    assert set(look["adjustments"]) == {"clarity", "color", "lut"}
     assert look["adjustments"]["color"]["temperature"] == -0.1
+    assert look["adjustments"]["clarity"] == {"amount": 0.1}
+    assert set(look["own"]) == {"color"}
     await client.patch(f"/v1/looks/{look['id']}", json={"category": "Travel"})
     call = await chat(project_id=project, photo_id=second)
+
+    # Applied, it is a step again and leaves the values of the photo alone.
+    await call("adjust_photos", photos="open", contrast=1.3)
+    own = (await adjustments(second))["exposure"]
+    await call("apply_style", photos="open", look="mine")
+    applied = await adjustments(second)
+    assert applied["exposure"] == own and "color" not in applied
+    assert (applied["look"]["id"], applied["look"]["strength"]) == (look["id"], 1.0)
+    assert set(applied["look"]["adjustments"]) == {"clarity", "color", "lut"}
     await call("change_looks", remove="Mine")
     assert (await client.get("/v1/looks")).json() == []
     await call.undo()
     [back] = (await client.get("/v1/looks")).json()
     assert (back["name"], back["category"]) == ("Mine", "Travel")
+    assert (back["adjustments"], back["own"]) == (look["adjustments"], look["own"])
     await client.delete(f"/v1/looks/{back['id']}")
+
+
+def test_a_look_over_a_photo():
+    def layer(name: str, **more) -> dict:
+        return {"id": name, "name": name, "mask": [], "adjustments": {}, **more}
+
+    painted = [{"type": "brush", "strokes": []}]
+    look = {
+        "id": "1",
+        "name": "Mine",
+        "adjustments": {
+            "profile": "velvia",
+            "grain": {"amount": 0.2, "size": "fine"},
+            "denoise": {"color": 0.4},
+            "layers": [layer("Edge"), layer("Face", mask=painted)],
+        },
+    }
+    before = {
+        "ownProfile": {"name": "Old", "look": {"curve": [i / 14 for i in range(15)]}},
+        "exposure": {"exposure": 0.5},
+        "layers": [layer("Sky"), layer("Before", preset="look")],
+    }
+    action = {"kind": "look", "look": look}
+    after = agent_orders._edited(action, before, None)
+    assert after["profile"] == "velvia" and "ownProfile" not in after
+    assert after["exposure"] == before["exposure"] and "denoise" not in after
+    # What came with the look before is gone, and what the user made stays.
+    assert [x["name"] for x in after["layers"]] == ["Edge", "Sky"]
+    grain = after["look"]["adjustments"]["grain"]
+    assert grain["amount"] == 0.2 and 0 <= grain["seed"] < 2**32
+    assert "seed" not in look["adjustments"]["grain"]
+    schemas.QuickFixAdjustments.model_validate({**after, "ownProfile": None})
+    again = agent_orders._edited(action, after, None)
+    assert again["look"] == after["look"] and len(again["layers"]) == 2
+
+
+def test_the_profile_of_a_look_leaves_with_it():
+    def put(photo: dict, adjustments: dict) -> dict:
+        look = {"id": "1", "name": "Mine", "adjustments": adjustments}
+        return agent_orders._edited({"kind": "look", "look": look}, photo, None)
+
+    color = {"color": {"temperature": 0.2}}
+    before = {"ownProfile": {"name": "Old"}}
+    first = put(before, {**color, "profile": "velvia"})
+    assert first["profile"] == "velvia" and "ownProfile" not in first
+    # Another look with a profile still knows the one of the photo.
+    second = put(first, {**color, "profile": "provia"})
+    assert second["profile"] == "provia"
+    plain = put(second, color)
+    assert plain["ownProfile"] == before["ownProfile"] and "profile" not in plain
+    assert "profiles" not in plain["look"]
+    # Somebody chose this one after the look.
+    chosen = put({**second, "profile": "acros"}, color)
+    assert chosen["profile"] == "acros"
+
+
+def test_a_look_does_not_count_twice():
+    values = {
+        "exposure": {"exposure": 0.4},
+        "color": {"temperature": 0.2, "tint": 0.0},
+        "grain": {"amount": 0.2, "size": "fine"},
+    }
+    action = {
+        "kind": "look",
+        "look": {"id": "1", "name": "Mine", "adjustments": values},
+    }
+    own = {**values, "color": {"temperature": 0.2}, "crop": {"rotation": 3}}
+    after = agent_orders._edited(action, own, None)
+    # The values move from the sliders into the look, with the same pattern of grain.
+    assert set(after) - {"layers"} == {"crop", "look"} and not after.get("layers")
+    assert after["look"]["adjustments"] == values and after["look"]["strength"] == 1
+    # One other value, and the photo keeps all of its own.
+    other = {**own, "color": {"temperature": 0.3}}
+    after = agent_orders._edited(action, other, None)
+    assert {k: after[k] for k in other} == other
+    # A look that was saved over another one contains more than the photo had itself.
+    # Its own part leaves the sliders, whatever look and strength the photo has now.
+    action["look"]["own"] = {"exposure": values["exposure"]}
+    step = {"id": "0", "strength": 0.6, "adjustments": {"color": values["color"]}}
+    mixed = {"exposure": {"exposure": 0.4}, "clarity": {"amount": 0.2}, "look": step}
+    after = agent_orders._edited(action, mixed, None)
+    assert after["clarity"] == mixed["clarity"] and after["look"]["strength"] == 1
+    assert "exposure" not in after and after["look"]["id"] == "1"
+
+
+@pytest.mark.asyncio
+async def test_finds_people_that_arciva_recognised(
+    chat, client, add_photo, TestSessionLocal  # noqa: F811
+):
+    from backend.app.services import photo_scan
+
+    photos = [await add_photo(_photo((870 + n, 500))) for n in range(3)]
+    async with TestSessionLocal() as db:
+        await photo_scan.forget_all(db, USER)
+        settings = photo_scan.ScanSettings(things=True, people=True)
+        await photo_scan.save_settings(db, USER, settings)
+        anna = models.Subject(user_id=USER, kind="person", name="Anna")
+        nobody = models.Subject(user_id=USER, kind="person")
+        db.add_all([anna, nobody])
+        await db.flush()
+        for photo, who in zip(photos, (anna, anna, nobody)):
+            thing = models.PhotoThing(
+                asset_id=photo.id, user_id=USER, kind="person", subject_id=who.id
+            )
+            thing.label, thing.box = "Person", [0.4, 0.2, 0.2, 0.6]
+            db.add(thing)
+        await db.commit()
+    try:
+        # The names go to another company, so the user has to allow it first.
+        assert (await client.get("/v1/recognition")).json()["tell_names"] is False
+        call = await chat()
+        assert "Anna" not in await call("people")
+        assert "Anna" not in await call("people", photo=call.n(photos[0].id))
+
+        body = {"things": True, "people": True, "tell_names": True}
+        assert (await client.put("/v1/recognition", json=body)).status_code == 200
+        call = await chat()
+        said = await call("people")
+        assert "|Anna|person|2" in said and "|no name yet|person|1" in said
+        assert "2 photos" in await call("find_photos", who=["anna"])
+        number = re.search(r"S(\d+)\|no name", said)[0].split("|")[0]
+        assert "1 photo" in await call("find_photos", who=[number])
+        seen = await call("people", photo=call.n(photos[0].id))
+        assert "Anna (a guess)|Person|50% from left, 50% down|find_photos who" in seen
+        with pytest.raises(Exception, match="Nobody is called"):
+            await call("find_photos", who=["Ben"])
+
+        # And can take it back.
+        assert (
+            await client.put("/v1/recognition", json={**body, "tell_names": False})
+        ).status_code == 200
+        call = await chat()
+        assert "Anna" not in await call("people")
+    finally:
+        async with TestSessionLocal() as db:
+            await photo_scan.forget_all(db, USER)
+            await photo_scan.save_settings(db, USER, photo_scan.ScanSettings())
+            await db.commit()

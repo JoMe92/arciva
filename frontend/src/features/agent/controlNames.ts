@@ -1,8 +1,11 @@
 import { t } from '../../shared/i18n'
 
-/** Whether the assistant has read how Arciva works, see `how_to` in agent_tools.py. */
+/**
+ * Whether the assistant knows names of controls, from `how_to` or `layer_template` in
+ * agent_tools.py.
+ */
 export const readTheGuide = (steps: { label: string }[]) =>
-  steps.some(({ label }) => /^(Looked at the guide|Shows you): /.test(label))
+  steps.some(({ label }) => /^(Looked at the guide: |Shows you: |Prepared “)/.test(label))
 
 /**
  * An explanation with the names of the controls as they are on the page. The assistant only

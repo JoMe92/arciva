@@ -145,15 +145,18 @@ export function editImages(value: unknown, found = new Set<string>()): Set<strin
   return found
 }
 
-/** The preview of a RAW photo with its camera profile and calibration, and the lookup table. */
+type WithTable = { lut?: { externalId?: string } | null }
+
+/** The preview of a RAW photo with its camera profile and calibration, and the lookup tables. */
 function editFiles({ original_filename, preview_url, metadata_state }: AssetListItem) {
-  const edits = metadata_state?.edits?.quick_fix as { lut?: { externalId?: string } } | null
-  const table = edits?.lut?.externalId
+  const edits = metadata_state?.edits?.quick_fix as
+    (WithTable & { look?: { adjustments?: WithTable } | null }) | null
+  const tables = [edits?.lut?.externalId, edits?.look?.adjustments?.lut?.externalId]
   return [
     isRawFile(original_filename ?? '')
       ? profilePreviewPath(preview_url, developmentOfEdits(edits))
       : null,
-    table ? tableContentPath(table) : null,
+    ...tables.map((table) => (table ? tableContentPath(table) : null)),
   ]
 }
 

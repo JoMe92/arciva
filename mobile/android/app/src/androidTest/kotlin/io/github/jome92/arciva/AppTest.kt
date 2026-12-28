@@ -880,8 +880,9 @@ class AppTest {
             for ((project, copy) in listOf("7" to true, "8" to false)) {
                 announced.clear()
                 arrived.clear()
+                // The Wi-Fi of the emulator is dead now and then, and only its mobile data is left.
                 val options = JSONObject().put("tree", "$tree").put("name", "Card").put("account", "me")
-                    .put("project", project).put("title", title).put("copy", copy).put("photos", 3)
+                    .put("project", project).put("title", title).put("copy", copy).put("photos", 3).put("mobileData", true)
                 assertEquals("ok:$copy", await("Capacitor.nativePromise('ArcivaCard', 'start', $options).then(x => x.copy)"))
                 val end = System.currentTimeMillis() + 90_000
                 while (arrived.size < 3 && System.currentTimeMillis() < end) Thread.sleep(250)
@@ -991,7 +992,7 @@ class AppTest {
         fun begin(copy: Boolean, tree: String) {
             project++
             val options = JSONObject().put("tree", tree).put("name", "Card").put("account", "me")
-                .put("title", "$title $project").put("copy", copy).put("photos", 3)
+                .put("title", "$title $project").put("copy", copy).put("photos", 3).put("mobileData", true)
             await("start", options)
         }
 

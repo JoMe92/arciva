@@ -344,7 +344,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-14 | Every value on a scale is `SliderControl`, in a dialog as well as in the panel for edits, with its unit at the value | [Slider](components.md#slider) | `choices.test.ts` |
 | FORM-15 | A field is `Field.tsx`: the label above, then the control, a hint, and an error, connected for screen readers. Only a search field, `.field--search`, may do without the label | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 | FORM-16 | A link to the guide is `HelpLink.tsx`, and its address is in `shared/help.ts`. What somebody needs to go on is not behind a link | [Link to the guide](components.md#link-to-the-guide) | `fieldBlocks.test.tsx`, `structure.test.ts` |
-| FORM-17 | An input that nobody sees, because its label shows the state, is the first thing in an element with `relative`. Otherwise the browser scrolls to a wrong place when it gets the focus, and a click moves the whole page | [Segments](components.md#segments) | `choices.test.ts` |
+| FORM-19 | An input that nobody sees, because its label shows the state, is the first thing in an element with `relative`. Otherwise the browser scrolls to a wrong place when it gets the focus, and a click moves the whole page | [Segments](components.md#segments) | `choices.test.ts` |
 
 ## Lists, cards and tiles
 

@@ -288,12 +288,11 @@ export function useLocalEdits({
     []
   )
   // Otherwise it would be on again as soon as somebody comes back to its photo.
-  const openedPhoto = useRef(assetId)
-  useEffect(() => {
-    if (!assetId || openedPhoto.current === assetId) return
-    openedPhoto.current = assetId
+  const [openedPhoto, setOpenedPhoto] = useState(assetId)
+  if (assetId && openedPhoto !== assetId) {
+    setOpenedPhoto(assetId)
     endTool()
-  }, [assetId, endTool])
+  }
 
   const changeLayer = useCallback(
     (id: string, change: (layer: Layer) => Layer, description = t('Change layer')) =>

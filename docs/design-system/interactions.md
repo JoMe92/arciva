@@ -100,7 +100,7 @@ On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`)
 
 ### Undo, copy, compare
 
-- `Ctrl+Z` takes back the last step, whatever it was: an edit, a rating, a stack. A notice says what was taken back. With Shift it comes again (EDIT-10, specification `keyboard-shortcuts`).
+- `Ctrl+Z` takes back the last step, whatever it was: an edit, a rating, a stack. A notice says what was taken back, for an edit by the name of its tool, also on a layer. With Shift it comes again (EDIT-10, specification `keyboard-shortcuts`).
 - Because every step can be taken back, nothing inside an edit asks before it deletes: not a layer, not a part of a mask, not a repair (EDIT-11, UNDO-1).
 - C copies the edits of a photo, V gives them to all chosen photos as one step, and Shift + V asks which ones (EDIT-12).
 - Holding B, or the button on the photo, shows the photo without its edits.

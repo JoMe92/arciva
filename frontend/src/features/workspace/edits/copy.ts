@@ -113,6 +113,23 @@ export function groupsToCopy(state: QuickFixState | null | undefined) {
   return COPIED_GROUPS.filter(({ group }) => !isQuickFixGroupDefault({ ...state, layers }, group))
 }
 
+const changedGroups = (before: Partial<QuickFixState>, after: Partial<QuickFixState>) =>
+  COPIED_GROUPS.filter(({ group }) => !deepEqual(before[group], after[group]))
+
+/** What a step changed, for the notice after it was taken back. */
+export function describeChange(before: QuickFixState, after: QuickFixState): string {
+  const changed = changedGroups(before, after)
+  if (changed.length !== 1) return t('Quick Fix Adjustment')
+  if (changed[0].group === 'layers' && before.layers.length === after.layers.length) {
+    // The sliders act on a layer: it is still their tool that was used.
+    const own = after.layers.flatMap((layer, at) =>
+      changedGroups(before.layers[at].look, layer.look)
+    )
+    if (own.length === 1) return own[0].title
+  }
+  return changed[0].title
+}
+
 /** Replaces the chosen groups of `target`. The caller fits the crop to the photo. */
 export function copyGroups(
   source: QuickFixState,

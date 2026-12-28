@@ -92,6 +92,24 @@ describe('one of several', () => {
     ).toEqual([])
   })
 
+  // The browser scrolls to what gets the focus. Without an anchor, a hidden input stands
+  // somewhere else, and a click moves the whole page (FORM-17).
+  it('has its hidden inputs in an element that holds them', () => {
+    let hidden = 0
+    const wrong = Object.entries(SOURCES).flatMap(([path, text]) => {
+      const elements = tags(text, '[A-Za-z]')
+      return elements
+        .filter((tag, at) => {
+          if (!tag.startsWith('<input') || !/\b(sr-only|opacity-0)\b/.test(tag)) return false
+          hidden++
+          return !/\b(relative|absolute|fixed|sticky)\b/.test(elements[at - 1] ?? '')
+        })
+        .map(() => path)
+    })
+    expect(wrong).toEqual([])
+    expect(hidden).toBeGreaterThan(1)
+  })
+
   it('asks for the whole photo or a filled place in one form and one order', () => {
     const fills = Object.entries(SOURCES).filter(([, text]) =>
       /value: 'fill', label: t\('Fill'\)/.test(text)

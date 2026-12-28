@@ -70,6 +70,7 @@ export {
   copyChangedGroups,
   withFraming,
   groupsToCopy,
+  describeChange,
   copyGroups,
   withoutLook,
   hasLook,

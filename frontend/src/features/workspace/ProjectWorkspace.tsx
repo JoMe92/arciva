@@ -2280,14 +2280,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           return
         }
         noteServerPhotos(id, event.items)
+        const askedAt = performance.now()
+        event.assetIds?.forEach((assetId) => quickFixSavedAtRef.current.set(assetId, askedAt))
         for (const item of event.items) {
-          quickFixSavedAtRef.current.set(item.id, performance.now())
+          quickFixSavedAtRef.current.set(item.id, askedAt)
           const key = ['asset-detail', item.id, id]
           const { edits = null, ...marks } = { ...item.metadata_state, ...marksOf(item) }
           const old = queryClient.getQueryData<AssetDetail>(key)
           if (old?.metadata_state) {
             queryClient.setQueryData<AssetDetail>(key, {
               ...old,
+              askedAt,
               metadata_state: { ...old.metadata_state, ...marks, edits },
             })
           } else if (old) {
@@ -2343,6 +2346,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (event.projectId !== id) return
         if (event.type === 'merged') tellMerged(event.assetIds.length)
         for (const assetId of event.assetIds) {
+          quickFixSavedAtRef.current.set(assetId, performance.now())
           void queryClient.invalidateQueries({ queryKey: ['asset-detail', assetId, id] })
         }
         void refreshAssets()
@@ -2359,7 +2363,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     queryKey: ['asset-detail', currentAssetId, projectId],
     queryFn: async ({ signal }) => {
       await waitFor(currentAssetId as string, signal)
-      return getAsset(currentAssetId as string, { projectId, signal })
+      // An edit that was saved while waiting is in the answer already.
+      const askedAt = performance.now()
+      return { ...(await getAsset(currentAssetId as string, { projectId, signal })), askedAt }
     },
     enabled: Boolean(currentAssetId && projectId),
     staleTime: 1000 * 60 * 5,
@@ -2457,6 +2463,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!currentAssetId || waitingEdits(id ?? '', currentAssetId)) return
     // Until the details arrive, the adjustments from the list of photos count.
     if (currentAssetDetail?.id !== currentAssetId || currentAssetDetail.kept) return
+    // The next edit starts from what is shown here. So older edits would not only be seen, but
+    // also saved over the newer ones.
+    if ((quickFixSavedAtRef.current.get(currentAssetId) ?? 0) > (currentAssetDetail.askedAt ?? 0)) {
+      void queryClient.invalidateQueries({ queryKey: ['asset-detail', currentAssetId, id] })
+      return
+    }
     const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
@@ -2472,9 +2484,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [
     id,
     currentAssetDetail?.id,
+    currentAssetDetail?.askedAt,
     currentAssetDetail?.kept,
     currentAssetDetail?.metadata_state?.edits?.quick_fix,
     currentAssetId,
+    queryClient,
   ])
   const saveEdits = useCallback(
     async (ids: string[]) => {
@@ -2520,6 +2534,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           (old) =>
             old && {
               ...old,
+              askedAt: performance.now(),
               width: item.width,
               height: item.height,
               thumb_url: item.thumb_url,

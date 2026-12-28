@@ -257,6 +257,29 @@ describe('FilmTool', () => {
     vi.useRealTimers()
   })
 
+  it('saves a held slider for its own photo, and gives nothing to the next one', () => {
+    const of = (assetId: string, changes: Partial<FilmToolProps>) => {
+      const props = toolProps(changes)
+      return { ...props, local: { ...props.local, source: { url: '', assetId } } }
+    }
+    const state = developed()
+    const props = of('a', { state })
+    const { rerender } = render(tool(props))
+    const slider = screen.getByRole('slider', { name: 'Room in the highlights' })
+    fireEvent.pointerDown(slider, { pointerId: 1 })
+    fireEvent.change(slider, { target: { value: '50' } })
+    const next = of('b', { state: developed({ whites: -0.3 }) })
+    rerender(tool(next))
+    const [update] = vi.mocked(props.onChange).mock.calls[0]
+    expect(update(state).film).toMatchObject({ whites: 0.5 })
+    fireEvent.change(slider, { target: { value: '70' } })
+    fireEvent.pointerUp(slider, { pointerId: 1 })
+    expect(slider).toHaveValue('-30')
+    expect(props.onChange).toHaveBeenCalledTimes(1)
+    expect(next.onLive).not.toHaveBeenCalledWith(expect.anything())
+    expect(next.onChange).not.toHaveBeenCalled()
+  })
+
   it('always shows how to pick black and white, and stops when it is closed', () => {
     const props = toolProps({ state: developed() })
     const { rerender, unmount } = render(tool(props))

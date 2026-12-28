@@ -306,6 +306,18 @@ export function useLocalEdits({
     [onChange]
   )
 
+  /** What is dragged on the photo right now, and what saves it for that photo. */
+  const dragged = useRef<(() => void) | null>(null)
+  const saveDragged = useCallback(() => {
+    const save = dragged.current
+    dragged.current = null
+    if (!save) return
+    onLive(null)
+    save()
+  }, [onLive])
+  // The tools leave with the photo, and nobody would hear that they are let go.
+  useLayoutEffect(() => saveDragged, [assetId, saveDragged])
+
   return useMemo(() => {
     /** Adds a layer that is ready to be used. One for an object is made once it is found. */
     const addLayer = (start: LayerStart) => {
@@ -520,9 +532,13 @@ export function useLocalEdits({
     ) => {
       if (!state) return
       if (done) {
+        dragged.current = null
         onChange(updater, description)
         onLive(null)
-      } else onLive(updater(state))
+      } else {
+        dragged.current = () => onChange(updater, description)
+        onLive(updater(state))
+      }
     }
 
     return {
@@ -655,7 +671,10 @@ export function useLocalEdits({
       addPart,
       startMask,
       /** Forgets a change that was only shown. */
-      cancel: () => onLive(null),
+      cancel: () => {
+        dragged.current = null
+        onLive(null)
+      },
       /** Shows the first part of a layer from a template while it is drawn, and keeps it. */
       placePart: (part: MaskPart, done: boolean) => {
         change(withFirst(part), done, maskChanged(layer))

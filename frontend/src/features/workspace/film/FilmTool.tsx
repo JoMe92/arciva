@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent,
@@ -13,6 +14,7 @@ import { TAB_KEY, type ToolTab } from '../components/editTools'
 import { rememberGroup } from '../components/openGroups'
 import { QuickFixGroup } from '../components/QuickFixGroup'
 import { SliderControl } from '../components/QuickFixSlider'
+import { useHold } from '../components/useHold'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixState } from '../quickFixState'
 import DropperIcon from './DropperIcon'
@@ -371,10 +373,11 @@ type Draft = {
 }
 
 /** The film with what a slider does at the moment. It is saved once the slider rests. */
-function useLiveFilm({ state, onChange, onLive }: FilmToolProps) {
+function useLiveFilm({ state, onChange, onLive, local }: FilmToolProps) {
+  const photoId = local.source?.assetId ?? null
   const [draft, setDraft] = useState<Draft | null>(null)
   const draftRef = useRef(draft)
-  const dragging = useRef(false)
+  const hold = useHold()
   const timer = useRef<number | null>(null)
   const changes = draft && draft.of === state ? draft.changes : null
 
@@ -392,40 +395,40 @@ function useLiveFilm({ state, onChange, onLive }: FilmToolProps) {
     )
   }, [onLive])
   const latestCommit = useRef(commit)
-  useEffect(() => {
+  useLayoutEffect(() => {
     latestCommit.current = commit
   })
-  // Closing the panel must not lose the last change.
-  useEffect(() => () => latestCommit.current(), [])
+  // Neither closing the panel nor another photo must lose the last change.
+  useLayoutEffect(() => () => latestCommit.current(), [photoId])
 
   const release = (event: PointerEvent<HTMLElement>) => {
     if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId)
-    dragging.current = false
+    hold.end(event.pointerId)
     commit()
   }
   return {
     value: state?.film ? { ...state.film, ...changes } : null,
     change: (change: Partial<FilmState>) => {
-      if (!state?.film) return
+      if (!state?.film || hold.isOfOther(photoId)) return
       const all = { ...changes, ...change }
       draftRef.current = { of: state, changes: all, save: onChange }
       setDraft(draftRef.current)
       onLive({ ...state, film: { ...state.film, ...all } })
       if (timer.current !== null) window.clearTimeout(timer.current)
       timer.current = window.setTimeout(() => {
-        if (!dragging.current) latestCommit.current()
+        if (!hold.isActive()) latestCommit.current()
       }, COMMIT_MS)
     },
     events: {
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
-        dragging.current = true
+        hold.start(event.pointerId, photoId, () => latestCommit.current())
         event.currentTarget.setPointerCapture?.(event.pointerId)
       },
       onPointerUp: release,
       onPointerCancel: release,
       onBlur: () => {
-        if (!dragging.current) commit()
+        if (!hold.isActive()) commit()
       },
     },
   }

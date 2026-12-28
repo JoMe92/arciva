@@ -194,6 +194,10 @@ Each step SHALL be shown in words of Arciva while it happens. The user SHALL be 
 - **WHEN** a user stops while 300 photos are being adjusted
 - **THEN** no further photo is changed, the chat says how many were changed and how many are left, and those that were can be undone
 
+#### Scenario: Continued at once
+- **WHEN** an answer is stopped, and the server needs a moment to save it
+- **THEN** the chat only says that it has ended when it can go on, and another press of "Stop" does not keep it from being saved
+
 #### Scenario: A long step
 - **WHEN** a tool of the assistant needs ten minutes, for its work or because the user answers late
 - **THEN** Claude Code and Codex wait for its result, and do not begin something else meanwhile

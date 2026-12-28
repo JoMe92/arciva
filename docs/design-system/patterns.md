@@ -165,6 +165,7 @@ Every kind of value has one form, and one function in `shared/format.ts` that wr
 | Count in a tree or on the map, where a whole number has no room | `formatCount` | 1.2k | 1,2k |
 | Number with decimals | `formatDecimal(value, digits)` | 2.5 | 2,5 |
 | Size of a file | `formatBytes` | 5.25 MB · 271 GB · 1.5 TB | 5,25 MB · 271 GB · 1,5 TB |
+| Price of a provider | `formatDollars` | $1.50 | 1,50 $ |
 | Date | `formatDate` | 26 Dec 2026 | 26. Dez. 2026 |
 | Date with time | `formatDateTime` | 26 Dec 2026, 11:33 | 26. Dez. 2026, 11:33 |
 | Time of today | `formatClock` | 11:33 | 11:33 |

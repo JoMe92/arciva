@@ -10,6 +10,10 @@ vi.mock('../../../shared/api/galleryHost', async (original) => ({
   connectGalleryHost: vi.fn(),
   setUpAtFly: vi.fn(),
   disconnectGalleryHost: vi.fn(),
+  fetchGalleryHostImage: vi.fn(),
+  fetchGallerySpace: vi.fn(),
+  limitGalleryDay: vi.fn(),
+  enlargeGalleryHost: vi.fn(),
 }))
 
 const state = (patch: Partial<api.GalleryHost> = {}): api.GalleryHost => ({
@@ -35,7 +39,14 @@ function show(patch: Partial<api.GalleryHost> = {}) {
   )
   return client
 }
-beforeEach(() => vi.clearAllMocks())
+const GB = 1000 ** 3
+const SPACE = { total_bytes: GB, free_bytes: 0.4 * GB, day_bytes: 2 * GB, sent_bytes: 0 }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.fetchGalleryHostImage).mockResolvedValue({ state: 'ready' })
+  vi.mocked(api.fetchGallerySpace).mockResolvedValue(SPACE)
+})
 
 it('sets the gallery host up, and forgets the token', async () => {
   vi.mocked(api.setUpAtFly).mockResolvedValue(state({ setting_up: true, step: 'volume' }))
@@ -52,6 +63,7 @@ it('sets the gallery host up, and forgets the token', async () => {
     token: TOKEN,
     name: 'my-photos',
     organisation: 'personal',
+    existing: false,
   })
   expect(
     JSON.stringify(
@@ -67,7 +79,12 @@ it('proposes the known name, and says why a setup failed', async () => {
   show({ ...connected, setup_error: 'Fly.io cannot be reached.' })
   expect(await screen.findByRole('alert')).toHaveTextContent('Fly.io cannot be reached.')
   fireEvent.click(screen.getByRole('button', { name: 'Update or connect again' }))
-  expect(screen.getByLabelText(/^Name of the address/)).toHaveValue('my-photos')
+  // Whoever is connected already has one, and a token for it alone is enough.
+  expect(screen.getByRole('radio', { name: /^I have a gallery host already/ })).toBeChecked()
+  expect(screen.getByLabelText(/^Name of your gallery host/)).toHaveValue('my-photos')
+  expect(
+    screen.getByText('fly tokens create deploy --app my-photos --expiry 1h')
+  ).toBeInTheDocument()
 })
 
 it('disconnects without an answer only after a second question', async () => {
@@ -85,4 +102,88 @@ it('disconnects without an answer only after a second question', async () => {
       true,
     ])
   )
+})
+
+it('says that nothing can be set up before it asks for a token', async () => {
+  vi.mocked(api.fetchGalleryHostImage).mockResolvedValue({ state: 'missing' })
+  vi.mocked(api.setUpAtFly).mockResolvedValue(state({ setting_up: true }))
+  show()
+  expect(await screen.findByText(/you need no token yet/)).toBeInTheDocument()
+  expect(screen.queryByLabelText(/^Token of Fly.io/)).not.toBeInTheDocument()
+
+  // One that is there already keeps its version.
+  fireEvent.click(screen.getByRole('radio', { name: /^I have a gallery host already/ }))
+  expect(screen.getByText(/keeps the one it has/)).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText(/^Name of your gallery host/), {
+    target: { value: 'my-photos' },
+  })
+  fireEvent.change(screen.getByLabelText(/^Token of Fly.io/), { target: { value: TOKEN } })
+  fireEvent.click(screen.getByRole('button', { name: 'Connect with Fly.io' }))
+  await waitFor(() =>
+    expect(vi.mocked(api.setUpAtFly).mock.calls[0][0]).toMatchObject({
+      name: 'my-photos',
+      existing: true,
+    })
+  )
+})
+
+it('shows the form when the server does not know the image', async () => {
+  vi.mocked(api.fetchGalleryHostImage).mockRejectedValue(new Error('Not found'))
+  const client = show()
+  client.setDefaultOptions({ queries: { retry: false } })
+  expect(
+    await screen.findByLabelText(/^Token of Fly.io/, undefined, { timeout: 10_000 })
+  ).toBeInTheDocument()
+}, 15_000)
+
+it('copies the command alone, and selects it without a clipboard', async () => {
+  const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('no'))
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  show()
+  const command = 'fly tokens create org --org personal --name arciva --expiry 1h'
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy command' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Copied' }))
+  expect(writeText.mock.calls).toEqual([[command], [command]])
+  expect(await screen.findByText(/The command is selected/)).toBeInTheDocument()
+  expect(window.getSelection()?.toString()).toBe(command)
+  vi.unstubAllGlobals()
+})
+
+it('enlarges the storage only after a yes to the price', async () => {
+  vi.mocked(api.enlargeGalleryHost).mockResolvedValue()
+  show(connected)
+  fireEvent.click(await screen.findByRole('button', { name: 'Enlarge storage…' }))
+  const yes = () => screen.getByRole('checkbox', { name: /^I agree that Fly.io charges me/ })
+  expect(yes()).toBeRequired()
+  expect(yes()).toHaveAccessibleName(/about \$1.50 a month .* about \$0.15/)
+  fireEvent.click(yes())
+  // Another price needs another yes.
+  fireEvent.change(screen.getByLabelText(/^New size/), { target: { value: '20' } })
+  expect(yes()).not.toBeChecked()
+  expect(yes()).toHaveAccessibleName(/about \$3.00 a month/)
+  fireEvent.click(yes())
+  fireEvent.change(screen.getByLabelText(/^Token of Fly.io/), { target: { value: TOKEN } })
+  fireEvent.click(screen.getByRole('button', { name: 'Enlarge to 20 GB' }))
+  expect(await screen.findByText(/The storage was enlarged/)).toBeInTheDocument()
+  expect(vi.mocked(api.enlargeGalleryHost).mock.calls[0][0]).toEqual({ token: TOKEN, size_gb: 20 })
+})
+
+it('changes the limit of a day, and says what it can cost', async () => {
+  vi.mocked(api.limitGalleryDay).mockResolvedValue()
+  show(connected)
+  const limit = await screen.findByLabelText(/^Limit for one day/)
+  expect(limit).toHaveValue(2)
+  expect(limit).toHaveAccessibleDescription(/about \$1.20 a month/)
+  fireEvent.change(limit, { target: { value: '10' } })
+  expect(limit).toHaveAccessibleDescription(/about \$6.00 a month/)
+  fireEvent.click(screen.getByRole('button', { name: 'Change limit' }))
+  await waitFor(() => expect(api.limitGalleryDay).toHaveBeenCalledWith(10))
+})
+
+it('asks for an update of an older gallery host, and offers no storage elsewhere', async () => {
+  const nothing = { total_bytes: null, free_bytes: null, day_bytes: null, sent_bytes: null }
+  vi.mocked(api.fetchGallerySpace).mockResolvedValue(nothing)
+  show(connected)
+  expect(await screen.findByText(/too old to say how much fits/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Enlarge storage…' })).not.toBeInTheDocument()
 })

@@ -84,7 +84,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 | **On this server** | Whoever can reach your Arciva. In your home network or with Tailscale, that is only you and your own people. |
 | **On the internet** | Everybody with a browser, also while your server is off. Arciva sends copies to a small server on the internet, the [gallery host](../gallery-host.md). |
 
-For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: paste a token and choose a name. [Gallery host](../gallery-host.md) has all steps, and says what must be done before while the images of Arciva are private. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
+For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: the settings show each step, and how to connect a gallery host that you have already. [Gallery host](../gallery-host.md) has all steps, and says what must be done before while the images of Arciva are private. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
 
 **If the settings say "The gallery host does not accept the key",** connect it again with **Update or connect again**, a new token and the same name. This is needed after each `fly deploy` by hand, which takes the key away. Until then, visitors still see the galleries, but Arciva cannot publish, change or delete any, and gets no feedback. Galleries and feedback stay.
 

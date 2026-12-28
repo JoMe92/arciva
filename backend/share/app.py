@@ -177,6 +177,7 @@ def read(request: Request, gallery: Gallery = Depends(_open_gallery)) -> dict[st
         **gallery.page,
         "ends_at": gallery.shared.ends_at,
         "complete": gallery.shared.complete,
+        "downloads_paused": getattr(request.state, "traffic", {}).get("paused", False),
         "photos": photos,
         "comments": [_comment(row, gallery) for row in store.comments(gallery.shared)],
         # Without a name: what was chosen when nobody had to say one.

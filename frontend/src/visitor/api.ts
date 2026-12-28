@@ -38,6 +38,8 @@ export type Gallery = {
   imprint?: string
   privacy?: string
   downloads: 'web' | 'full' | null
+  /** Until the next day, because much was loaded. */
+  downloads_paused?: boolean
   selection: boolean
   selection_limit?: number | null
   stars: boolean
@@ -51,8 +53,8 @@ export type Gallery = {
   me: { name: string; sent: boolean; sent_at?: string | null } | null
 }
 
-export const canDownload = ({ downloads, complete, photos }: Gallery) =>
-  !!downloads && complete !== false && photos.length > 0
+export const canDownload = ({ downloads, downloads_paused, complete, photos }: Gallery) =>
+  !!downloads && !downloads_paused && complete !== false && photos.length > 0
 
 /** Selecting is for the owner, or else to download only some photos. */
 export const canSelect = (gallery: Gallery) =>

@@ -208,7 +208,7 @@ export function Viewer({
               {t('{value} of {length}', { value: index + 1, length: photos.length })}
             </span>
             <span className="pointer-events-none! flex-1" />
-            {gallery.downloads ? (
+            {gallery.downloads && !gallery.downloads_paused ? (
               <a href={photoUrl(token, photo, 'download')} download className="btn btn--photo">
                 <DownloadIcon className="h-4 w-4" />
                 {t('Download')}

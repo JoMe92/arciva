@@ -202,7 +202,11 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                 {gallery.text}
               </p>
             ) : null}
-            {mayDownload ? (
+            {gallery.downloads && gallery.downloads_paused ? (
+              <p className="field-hint mt-5">
+                {t('Much was loaded today. You can download the photos again tomorrow.')}
+              </p>
+            ) : mayDownload ? (
               <div className="mt-5">
                 <div className="flex flex-wrap justify-center gap-2">
                   <DownloadLink

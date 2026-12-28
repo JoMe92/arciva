@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import ActionList from '../components/ActionList'
 import ActiveFilters from '../components/ActiveFilters'
+import CommandToCopy from '../components/CommandToCopy'
 import Disclosure from '../components/Disclosure'
 import DeleteQuestion from '../components/DeleteQuestion'
 import EmptyState from '../components/EmptyState'
@@ -587,6 +588,7 @@ function Sections() {
                 <StateSign word="Off" tone="quiet" />
               </div>
             </Section>
+            <CommandToCopy command="fly auth whoami" />
             <Disclosure title="Recent activity">
               <List bare empty="Nothing in the last 180 days." />
             </Disclosure>

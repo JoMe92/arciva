@@ -8,6 +8,7 @@ export const GUIDES = {
   aiSetup: `${HELP_URL}ai-setup/`,
   forgottenPassword: `${DOCS}self-hosting.md#accounts-and-passwords`,
   galleryHost: `${DOCS}gallery-host.md`,
+  galleryHostBuild: `${DOCS}gallery-host.md#publish-your-own-build`,
   homeStorage: `${DOCS}home-storage.md`,
   openFolders: `${DOCS}desktop.md#folders-that-others-can-open`,
 }

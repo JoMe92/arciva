@@ -2973,6 +2973,46 @@ class FlySetupIn(BaseModel):
     token: SecretStr = Field(..., min_length=20, max_length=20_000)
     name: str = Field(..., max_length=30)
     organisation: str = Field(default="personal", pattern=r"^[a-z0-9-]{1,60}$")
+    #: Only connect to a gallery host that is there, and create nothing.
+    existing: bool = False
+
+
+class GalleryHostImage(BaseModel):
+    """Whether Fly.io could load the image for a new gallery host."""
+
+    state: Literal["ready", "missing", "unknown"]
+
+
+class GalleryHostSpace(BaseModel):
+    """Empty where the gallery host does not say it, such as an older one."""
+
+    total_bytes: Optional[int] = None
+    free_bytes: Optional[int] = None
+    day_bytes: Optional[int] = None
+    sent_bytes: Optional[int] = None
+
+
+class GalleryHostLimit(BaseModel):
+    gb_a_day: int = Field(..., ge=1, le=1000)
+
+
+class GalleryHostStorage(BaseModel):
+    token: SecretStr = Field(..., min_length=20, max_length=20_000)
+    size_gb: int = Field(..., ge=2, le=100)
+    #: Fly.io charges for it each month, so nobody enlarges it by accident.
+    price_accepted: Literal[True]
+
+
+class GalleryNeedIn(BaseModel):
+    photo_ids: list[UUID] = Field(..., min_length=1, max_length=500)
+    full_size: bool = False
+
+
+class GalleryNeed(BaseModel):
+    """Estimated, because the copies are not made yet."""
+
+    stored_bytes: int
+    download_bytes: int
 
 
 class GalleryChosenPhoto(BaseModel):

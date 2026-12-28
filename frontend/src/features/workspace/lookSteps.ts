@@ -226,8 +226,8 @@ export const isBlackAndWhite = (state: QuickFixState) =>
   state.blackWhite.enabled || valuesOfLook(state).blackWhite.enabled
 
 /** What the small picture of a look shows: the photo after a tap, with the look at full strength. */
-export function previewOf(own: QuickFixState, look: Look | null): QuickFixState {
-  const next = applyLook(own, look, false)
+export function previewOf(own: QuickFixState, look: Look | null, isRaw = false): QuickFixState {
+  const next = applyLook(own, look, isRaw)
   if (!next.look) return next
   const { grain } = next.look.adjustments
   // Always the same pattern, so that the picture is not rendered again for it.

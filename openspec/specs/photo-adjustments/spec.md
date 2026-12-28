@@ -233,6 +233,7 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **WHEN** the user opens the looks for a photo
 - **THEN** each look is shown on this photo with its other edits, and the photo itself does not wait for these pictures
 - **AND** after a change of the photo or of its edits, a tile is empty until its new picture is there, and those in sight come first
+- **AND** a tile of a RAW photo has the camera profile that the photo has after a tap: its own one, or that of the look
 
 #### Scenario: Looks in sight
 - **WHEN** the looks are open at 1024×768 or on a phone with 390×844 pixels, and one is chosen

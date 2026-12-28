@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createDefaultQuickFixState, renderedPayload, type QuickFixState } from '../quickFixState'
+import { developedThumb, type PreviewPhoto } from '../utils'
 import { useThumbRender } from '../worker/useThumbRender'
 
 /** Enough for a third of a phone with three pixels for each of its points. */
@@ -7,13 +8,11 @@ const EDGE = 360
 
 /** The small picture of a photo with other edits, such as a look. */
 export const LookPreview = memo(function LookPreview({
-  photoId,
-  src,
+  photo,
   name,
   state,
 }: {
-  photoId: string
-  src: string
+  photo: PreviewPhoto
   /** Differs for each picture of the same photo. */
   name: string
   state: QuickFixState
@@ -29,6 +28,8 @@ export const LookPreview = memo(function LookPreview({
       }),
     [state]
   )
+  // A RAW file has the colors of its camera profile, which the look may have changed.
+  const src = developedThumb(photo, state)
   const tileRef = useRef<HTMLSpanElement | null>(null)
   const [inSight, setInSight] = useState(typeof IntersectionObserver === 'undefined')
   useEffect(() => {
@@ -40,7 +41,7 @@ export const LookPreview = memo(function LookPreview({
     return () => watcher.disconnect()
   }, [])
   // The grid keeps one picture for each photo, so this one has a name of its own.
-  const image = useThumbRender(`${photoId}:look:${name}`, src, adjustments, true, {
+  const image = useThumbRender(`${photo.id}:look:${name}`, src, adjustments, true, {
     edge: EDGE,
     inSight,
     exact: true,
@@ -62,7 +63,12 @@ export const LookPreview = memo(function LookPreview({
       {/* Until its own picture is there, a tile with edits stays empty: the photo without them
           would look like a look that does nothing. */}
       {adjustments ? null : (
-        <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          key={src}
+          src={src ?? undefined}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       )}
       {image ? (
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-cover" />

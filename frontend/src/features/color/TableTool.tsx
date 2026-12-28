@@ -7,6 +7,7 @@ import {
   type LookupTable,
 } from '../../shared/api/lookupTables'
 import { LookPreview } from '../workspace/components/LookPreview'
+import type { PreviewPhoto } from '../workspace/utils'
 import { SliderControl, type SliderEvents } from '../workspace/components/QuickFixSlider'
 import {
   createDefaultQuickFixState,
@@ -53,7 +54,7 @@ export function TableTool({
   sliderEvents,
 }: {
   state: QuickFixState
-  photo?: { id: string; thumbSrc?: string | null } | null
+  photo?: PreviewPhoto | null
   disabled: boolean
   onChange: (lut: QuickFixLutState | null) => void
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
@@ -106,8 +107,7 @@ export function TableTool({
       >
         {pictures && photo?.thumbSrc ? (
           <LookPreview
-            photoId={photo.id}
-            src={photo.thumbSrc}
+            photo={photo}
             name={`table:${table?.content}`}
             state={{ ...state, lut: table && { ...table, intensity: 1 } }}
           />

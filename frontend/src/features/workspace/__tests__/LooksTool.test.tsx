@@ -14,6 +14,16 @@ vi.mock('../../../shared/api/looks', () => ({
   deleteLook: vi.fn(),
 }))
 
+// Which file a tile starts from.
+vi.mock('../worker/useThumbRender', () => ({
+  useThumbRender: vi.fn((id: string, url: string | null) => {
+    sources.set(id.split(':').at(-1) ?? '', url)
+    return null
+  }),
+}))
+const sources = vi.hoisted(() => new Map<string, string | null>())
+const sourceOf = (tile: HTMLElement) => sources.get(tile.dataset.look ?? '')
+
 const evening = {
   id: 'l1',
   name: 'Evening',
@@ -95,6 +105,38 @@ describe('LooksTool', () => {
     fireEvent.change(slider, { target: { value: 40 } })
     expect(state().look?.strength).toBeCloseTo(0.4)
     expect(look('Evening')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows a RAW photo with the camera profile it has after a tap', async () => {
+    const profiled = { ...evening, adjustments: { profile: 'fujifilm-velvia' } }
+    vi.mocked(fetchLooks).mockResolvedValue([profiled])
+    const src = '/v1/assets/a1'
+    const photo = { id: 'a1', type: 'RAW', thumbSrc: `${src}/thumb`, previewSrc: `${src}/preview` }
+    const state = createDefaultQuickFixState()
+    state.profile = { ...state.profile, id: 'fujifilm-acros' }
+    const tool = (type: 'RAW' | 'JPEG') => (
+      <QueryClientProvider client={new QueryClient()}>
+        <LooksTool
+          state={state}
+          disabled={false}
+          photo={{ ...photo, type }}
+          onApply={vi.fn()}
+          onSlide={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+    const shownFiles = async () => {
+      await screen.findByRole('button', { name: 'Evening' })
+      return ['None', 'Mono', 'Evening'].map((name) => sourceOf(look(name)))
+    }
+    const { unmount } = render(tool('RAW'))
+    const [none, mono, own] = await shownFiles()
+    expect(none).toContain('/a1/developed/fujifilm-acros/thumb')
+    expect(mono).toBe(none)
+    expect(own).toContain('/a1/developed/fujifilm-velvia/thumb')
+    unmount()
+    render(tool('JPEG'))
+    expect(new Set(await shownFiles())).toEqual(new Set([`${src}/thumb`]))
   })
 
   it('shows one group at a time', async () => {

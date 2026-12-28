@@ -12,6 +12,7 @@ import TrashIcon from '../../../shared/icons/TrashIcon'
 import { askInAgent } from '../../agent/agentStore'
 import { useAi } from '../../ai/useAi'
 import { BUILT_IN_LOOKS } from '../builtInLooks'
+import type { PreviewPhoto } from '../utils'
 import { categoryOf, LOOK_CATEGORIES, partsOf, previewOf, type Look } from '../lookSteps'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
 import { LookDialog, type LookTask } from './LookDialog'
@@ -39,7 +40,7 @@ export function LooksTool({
   saved?: QuickFixState | null
   disabled: boolean
   /** Whose small picture shows the looks. */
-  photo?: { id: string; type?: string; thumbSrc?: string | null } | null
+  photo?: PreviewPhoto | null
   /** Null takes the look away. */
   onApply: (look: Look | null) => void
   /** Says something without moving the looks. */
@@ -116,11 +117,12 @@ export function LooksTool({
   const below = (saved === undefined ? state : saved) ?? createDefaultQuickFixState()
   // As text, so that an equal state does not calculate all of them again.
   const ownEdits = JSON.stringify(below)
+  const isRaw = photo?.type === 'RAW'
   const tiles = useMemo(() => {
     const photoState = JSON.parse(ownEdits) as QuickFixState
     const all: (Look | null)[] = [null, ...looks]
-    return new Map(all.map((look) => [look?.id ?? '', previewOf(photoState, look)]))
-  }, [ownEdits, looks])
+    return new Map(all.map((look) => [look?.id ?? '', previewOf(photoState, look, isRaw)]))
+  }, [isRaw, looks, ownEdits])
 
   const tile = (look: Look | null) => {
     const active = (used?.id ?? null) === (look?.id ?? null)
@@ -143,8 +145,7 @@ export function LooksTool({
         >
           {photo?.thumbSrc ? (
             <LookPreview
-              photoId={photo.id}
-              src={photo.thumbSrc}
+              photo={photo}
               name={id}
               state={tiles.get(id) ?? createDefaultQuickFixState()}
             />

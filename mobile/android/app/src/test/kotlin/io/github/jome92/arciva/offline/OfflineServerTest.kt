@@ -49,6 +49,7 @@ class OfflineServerTest {
         override var account: String? = null
         override var ended: String? = null
         override var logouts = 0
+        override val lock = Any()
         override fun leave() {
             logouts++
             account = null
@@ -268,6 +269,26 @@ class OfflineServerTest {
         assertEquals("me", owner.account)
         assertEquals(listOf("session=2"), written)
         assertTrue(folder.root.walk().any(File::isFile))
+    }
+
+    @Test
+    fun `a logout in a page that was opened again counts for what the old page has asked`() {
+        for (known in listOf(null, "me")) {
+            for (path in listOf("/auth/me", "/v1/projects", PICTURE)) {
+                owner.account = known
+                val old = offline
+                written.clear()
+                meanwhile = {
+                    meanwhile = {}
+                    restart()
+                    offline.clear()
+                }
+                assertEquals(200, old.answer(path)!!.status)
+                assertNull("$known $path", owner.account)
+                assertEquals(emptyList<String>(), written)
+                assertFalse("$known $path", folder.root.walk().any(File::isFile))
+            }
+        }
     }
 
     @Test

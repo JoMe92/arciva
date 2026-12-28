@@ -25,6 +25,22 @@ object Offline {
     @Volatile
     var onPicture: (path: String) -> Unit = {}
 
+    /**
+     * Who is known, for the whole app. A page that was closed may still wait for an answer, and a
+     * logout in the next page has to count for it as well.
+     */
+    private val lock = Any()
+
+    @Volatile
+    private var logouts = 0
+
+    /** The server of `account`. Whoever still asks another one knows nobody. */
+    @Volatile
+    private var origin: String? = null
+
+    @Volatile
+    private var account: String? = null
+
     private fun folder(context: Context) = File(context.filesDir, "answers")
 
     fun open(context: Context, origin: String?, onChange: (Boolean) -> Unit) {
@@ -35,6 +51,10 @@ object Offline {
         val left = putAway(app, origin)
         if (left.isNotEmpty()) Thread { left.forEach { it.deleteRecursively() } }.start()
         if (origin == null) return
+        synchronized(lock) {
+            this.origin = origin
+            account = settings(app).getString(ACCOUNT, null)
+        }
         // Reading the size of all pictures takes a moment, and nobody waits for it.
         val known = PhoneOwner(app, origin)
         owner = known
@@ -105,7 +125,13 @@ object Offline {
     /** Before the folders are looked at: what is kept is for nobody any more. */
     private fun endBrokenLogout(context: Context) {
         isSending = false
-        if (!isLoggingOut(context)) return
+        if (isLoggingOut(context)) forgetAccount(context)
+    }
+
+    private fun forgetAccount(context: Context) = synchronized(lock) {
+        account = null
+        // Later than the account, see `Asker`.
+        logouts++
         settings(context).edit(commit = true) {
             remove(ACCOUNT)
             remove(ENDED)
@@ -131,7 +157,11 @@ object Offline {
         // Nobody can end this login any more. Without it, the same server asks for a new one.
         if (settings(context).getBoolean(LEAVING, false)) WebCookies.forgetAll()
         isSending = false
-        settings(context).edit(commit = true) { clear() }
+        synchronized(lock) {
+            forgetAccount(context)
+            origin = null
+            settings(context).edit(commit = true) { clear() }
+        }
         SharedPhotos.folder(context).start(null, emptySet()).forEach { it.deleteRecursively() }
         folder(context).vanish()
     }
@@ -143,14 +173,17 @@ object Offline {
     private fun settings(context: Context) = context.getSharedPreferences("offline", Context.MODE_PRIVATE)
 
     private class PhoneOwner(private val context: Context, private val origin: String) : Owner {
-        @Volatile
-        private var known = settings(context).getString(ACCOUNT, null)
+        private val isHere get() = Offline.origin == origin
+
+        override val lock get() = Offline.lock
+
+        override val logouts get() = Offline.logouts
 
         override var account: String?
-            get() = known
-            set(value) {
-                if (known == value) return
-                known = value
+            get() = Offline.account.takeIf { isHere }
+            set(value) = synchronized(lock) {
+                if (!isHere || Offline.account == value) return
+                Offline.account = value
                 // At once, as the next start goes by it.
                 settings(context).edit(commit = true) {
                     putString(ACCOUNT, value)
@@ -163,18 +196,7 @@ object Offline {
             get() = settings(context).getString(ENDED, null)
             set(value) = settings(context).edit(commit = true) { putString(ENDED, value) }
 
-        @Volatile
-        override var logouts = 0
-            private set
-
-        override fun leave() {
-            known = null
-            logouts++
-            settings(context).edit(commit = true) {
-                remove(ACCOUNT)
-                remove(ENDED)
-            }
-        }
+        override fun leave() = forgetAccount(context)
 
         override fun store(account: String) = AnswerStore(File(folder(context), keyOf(origin, account)!!))
     }

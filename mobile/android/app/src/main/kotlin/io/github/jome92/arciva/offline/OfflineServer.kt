@@ -19,8 +19,14 @@ interface Owner {
     /** The account whose login has ended on the server, until somebody logs in or out here. */
     var ended: String?
 
-    /** How often somebody has left since the app has started. */
+    /** How often somebody has left since the app has started, through whichever page. */
     val logouts: Int
+
+    /**
+     * So that nothing is written after a logout. It is the same for all who may still wait for an
+     * answer: a page that was opened again has a new `OfflineServer`, and the old one goes on.
+     */
+    val lock: Any
 
     /** Nobody is here any more. It counts at once, also if the app ends right after it. */
     fun leave()
@@ -55,9 +61,6 @@ class OfflineServer(
 
     /** Until then, nobody waits for a server that has just not answered. */
     private val nextTry = AtomicLong(0)
-
-    /** So that nothing is written after a logout. */
-    private val keeping = Any()
 
     /**
      * Who asks. Before and after a logout, nobody may be known, so the account alone does not say
@@ -147,7 +150,7 @@ class OfflineServer(
      * goes first: if the app ends in the middle of it, the next start shows the login.
      */
     fun clear() {
-        synchronized(keeping) {
+        synchronized(owner.lock) {
             val left = owner.account ?: owner.ended
             owner.leave()
             left?.let { owner.store(it).clear() }
@@ -187,7 +190,7 @@ class OfflineServer(
             cookies.read()?.let { connection.setRequestProperty("Cookie", it) }
             val status = connection.responseCode
             // After a logout, this would bring back the old login, or replace a new one.
-            synchronized(keeping) {
+            synchronized(owner.lock) {
                 if (owner.logouts == asker.logouts) {
                     connection.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }
                         .values.flatten().forEach(cookies::write)
@@ -220,7 +223,7 @@ class OfflineServer(
 
     /** A late answer says nothing about somebody who has logged in or out since the question. */
     private inline fun ifStillThere(asker: Asker, action: () -> Unit) {
-        synchronized(keeping) {
+        synchronized(owner.lock) {
             if (owner.logouts == asker.logouts && owner.account == asker.account) action()
         }
     }

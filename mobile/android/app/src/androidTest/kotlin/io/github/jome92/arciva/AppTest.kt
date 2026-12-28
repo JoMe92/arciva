@@ -48,6 +48,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -61,6 +62,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -82,6 +84,9 @@ class AppTest {
     private var reachable = true
     private val announced = CopyOnWriteArrayList<JSONObject>()
     private val paths = CopyOnWriteArrayList<String>()
+
+    /** The next question who is logged in waits for this, and its answer brings a cookie. */
+    private val late = AtomicReference<CountDownLatch?>()
 
     /** The bytes of each upload, by the ID that this server gave the photo. */
     private val arrived = ConcurrentHashMap<Int, ByteArray>()
@@ -115,6 +120,12 @@ class AppTest {
             val json = MockResponse().setHeader("Content-Type", "application/json")
             request.path?.let { paths += it }
             if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+            if (request.path == "/auth/me") {
+                late.getAndSet(null)?.let {
+                    it.await(60, TimeUnit.SECONDS)
+                    return json.setHeader("Set-Cookie", "session=late; HttpOnly; Path=/").setBody("""{"id": "me", "email": "me@example.com"}""")
+                }
+            }
             return when (request.path?.substringBefore('?')) {
                 "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
                 "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
@@ -513,6 +524,34 @@ class AppTest {
         use("other")
         assertEquals("ok:", sharedNow())
         assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
+    }
+
+    /** A page that was opened again has a new `OfflineServer`, while the old one still waits. */
+    @Test
+    fun aLogoutCountsForWhatAnEarlierPageHasAsked() {
+        openSignedIn()
+        val old = Offline.server!!
+        val release = CountDownLatch(1)
+        late.set(release)
+        val status = CompletableFuture.supplyAsync { old.answer("/auth/me")!!.status }
+        val end = System.currentTimeMillis() + 20_000
+        while (late.get() != null && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertNull("nobody has asked", late.get())
+
+        run("window.isOld = true")
+        open()
+        waitFor("page opened again", "!window.isOld && location.origin === '$origin'")
+        assertNotSame(old, Offline.server)
+        signedIn = false
+        await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
+        assertNull(Offline.known(context))
+        release.countDown()
+        assertEquals(200, status.get(20, TimeUnit.SECONDS))
+
+        assertNull(Offline.known(context))
+        assertNull(Offline.owner!!.account)
+        assertFalse(CookieManager.getInstance().getCookie(origin).orEmpty().contains("late"))
+        assertFalse(File(context.filesDir, "answers").walk().any(File::isFile))
     }
 
     /** The app ends right after the tap on "Log out", before the server has heard of it. */

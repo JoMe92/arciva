@@ -16,12 +16,12 @@ import {
   renderedPayload,
   withoutLook,
 } from '../quickFixState'
-import { useQuickFixRenderer } from '../worker/useQuickFixRenderer'
+import { useQuickFixRenderer, type RenderedPreview } from '../worker/useQuickFixRenderer'
 import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import { profilePreviewUrl } from '../../../shared/api/profiles'
-import { finishedSize, type CropDraft } from '../cropUtils'
+import { finishedSize, FULL_FRAME, visibleRect, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
 import { tellPhotoZoom } from '../photoZoom'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
@@ -40,6 +40,9 @@ import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPane
 import { SplitView } from './SplitView'
 import type { PhotoAids } from '../usePhotoAids'
 import { createPhotoMap } from '../layers/photoMap'
+import { cropFromPayload, geometryFromPayload } from '../edits/crop'
+import { LinesOnPhoto, PhotoGrid } from '../perspective/LinesOnPhoto'
+import type { LineTool } from '../perspective/useLineTool'
 import { FaintSpotsView } from '../layers/FaintSpotsView'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -554,6 +557,19 @@ function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace
 }
 
 /** Paints renderer output directly, without encoding it to an image file first. */
+const { crop: NO_CROP, geometry: NO_GEOMETRY } = createDefaultQuickFixState()
+
+/** Everything that is left after turning the photo. */
+const wholePhoto = (rotation: number) =>
+  rotation ? { ...NO_CROP, rotation, rect: FULL_FRAME } : NO_CROP
+
+/** Whether nothing of the photo was cut off. */
+function showsWhole({ crop }: RenderedPreview['adjustments']): boolean {
+  if (!crop) return true
+  const rect = crop.rect
+  return Boolean(rect && rect.width === 1 && rect.height === 1)
+}
+
 function RenderedImage({
   image,
   alt,
@@ -604,6 +620,8 @@ export function DetailView({
   cropDraft,
   onCropDraftChange,
   local,
+  lines,
+  gridShown = false,
   photoRatio,
   quickFixState,
   savedStateOf,
@@ -637,6 +655,10 @@ export function DetailView({
   onCropDraftChange?: (draft: CropDraft) => void
   /** The mask or repair that is being worked on. */
   local?: LocalEdits | null
+  /** Lines that straighten the photo. It is shown whole while they are changed. */
+  lines?: LineTool | null
+  /** Straight lines over the photo, to compare edges with. */
+  gridShown?: boolean
   /** Width by height of the photo without its crop. */
   photoRatio?: number | null
   quickFixState?: QuickFixState | null
@@ -758,7 +780,7 @@ export function DetailView({
       setIndex(Math.min(itemsLengthRef.current - 1, Math.max(0, indexRef.current + delta))),
   })
   /** A finger works on the photo instead of moving it. */
-  const working = Boolean(local?.tool) && !cropModeActive
+  const working = Boolean(local?.tool || lines?.active) && !cropModeActive
   const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive && !working
 
   useEffect(() => {
@@ -1046,12 +1068,18 @@ export function DetailView({
 
   // Use the renderer hook
   // Convert state to payload format expected by the worker
+  const linesActive = Boolean(lines?.active) && !cropModeActive
+  // With a perspective, turning can bring parts into the frame that were outside of it. Without
+  // one there are none, and the browser turns the photo faster.
+  const turnedBy = cropDraft?.geometry ? 0 - cropDraft.angle : 0
   const quickFixPayload = useMemo(() => {
     if (!quickFixState) return null
     // While cropping, the frame shows on the whole photo.
-    const crop = cropModeActive ? createDefaultQuickFixState().crop : quickFixState.crop
-    return renderedPayload({ ...quickFixState, crop })
-  }, [cropModeActive, quickFixState])
+    const { crop } = quickFixState
+    if (cropModeActive) return renderedPayload({ ...quickFixState, crop: wholePhoto(turnedBy) })
+    if (linesActive) return renderedPayload({ ...quickFixState, crop: wholePhoto(crop.rotation) })
+    return renderedPayload(quickFixState)
+  }, [cropModeActive, linesActive, quickFixState, turnedBy])
 
   const crop = quickFixState?.crop
   const geometry = quickFixState?.geometry
@@ -1073,7 +1101,22 @@ export function DetailView({
     adjusting,
     editing
   )
-  const rendered = cropModeActive && newest?.cropped ? null : newest
+  const rendered = cropModeActive && newest && !showsWhole(newest.adjustments) ? null : newest
+  /** The angle that the browser still has to turn the photo by. */
+  const angleLeft = cropDraft ? cropDraft.angle + (rendered?.adjustments.crop?.rotation ?? 0) : 0
+  /** Leads to the photo as it is on the screen now, which is behind the newest edits. */
+  const lineMap = useMemo(() => {
+    if (!linesActive || !photoRatio) return null
+    if (!rendered) return quickFixPayload ? null : createPhotoMap(NO_CROP, NO_GEOMETRY, photoRatio)
+    if (!showsWhole(rendered.adjustments)) return null
+    const shown = geometryFromPayload(rendered.adjustments)
+    // Lines belong to the photo after the correction of its lens.
+    return createPhotoMap(
+      cropFromPayload(rendered.adjustments.crop),
+      { ...shown, distortionK1: 0, distortionK2: 0 },
+      photoRatio
+    )
+  }, [linesActive, photoRatio, quickFixPayload, rendered])
 
   // Sliders make a new state all the time, but rarely change what the original needs.
   const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
@@ -1095,7 +1138,8 @@ export function DetailView({
     quickFixPayload ? null : developedSrc,
     inPanel ||
       (aidsShown && Boolean(aids?.histogram || aids?.clipping)) ||
-      Boolean(local?.showFaint)
+      Boolean(local?.showFaint) ||
+      linesActive
   )
   useEffect(() => {
     // Also while cropping: the histogram in the panel stays, so that nothing below it moves.
@@ -1353,9 +1397,7 @@ export function DetailView({
                         <div className="pointer-events-none absolute inset-0 overflow-hidden">
                           <div
                             className="h-full w-full"
-                            style={
-                              cropDraft ? { transform: `rotate(${cropDraft.angle}deg)` } : undefined
-                            }
+                            style={cropDraft ? { transform: `rotate(${angleLeft}deg)` } : undefined}
                           >
                             {detailImage}
                           </div>
@@ -1422,7 +1464,26 @@ export function DetailView({
                         )}
                       </SplitView>
                     ) : null}
+                    {gridShown && !cropModeActive && scaledWidth ? (
+                      <div className="pointer-events-none absolute" style={photoBox}>
+                        <PhotoGrid width={scaledWidth} height={scaledHeight} />
+                      </div>
+                    ) : null}
+                    {lines && lineMap && photoRatio && scaledWidth ? (
+                      <div className="absolute" style={photoBox}>
+                        <LinesOnPhoto
+                          key={cur.id}
+                          tool={lines}
+                          map={lineMap}
+                          width={scaledWidth}
+                          height={scaledHeight}
+                          crop={visibleRect(crop ?? NO_CROP, photoRatio)}
+                          image={shownPixels}
+                        />
+                      </div>
+                    ) : null}
                     {local &&
+                    !linesActive &&
                     photoMap &&
                     quickFixState &&
                     scaledWidth &&
@@ -1470,7 +1531,8 @@ export function DetailView({
                 withButton={!(compact && editing)}
               />
             ) : null}
-            {compact || cropModeActive || !onZoomChange ? null : (
+            {/* It would lie on the ends of lines. The wheel and the keys still zoom. */}
+            {compact || cropModeActive || linesActive || !onZoomChange ? null : (
               <ZoomControls
                 zoom={zoomValue}
                 minZoom={minZoom}

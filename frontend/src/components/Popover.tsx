@@ -45,8 +45,9 @@ export default function Popover({
 
   const place = useCallback(() => {
     const panel = panelRef.current
-    const from = button?.getBoundingClientRect()
-    if (!panel || !from) return
+    // Closed, there is nothing to place, and measuring makes the browser lay out the page.
+    if (!panel || !button) return
+    const from = button.getBoundingClientRect()
     const width = panel.offsetWidth
     const left = Math.max(MARGIN, Math.min(from.right - width, window.innerWidth - width - MARGIN))
     const below = window.innerHeight - from.bottom - GAP - MARGIN

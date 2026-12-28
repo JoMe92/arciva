@@ -16,10 +16,10 @@ import {
   hasMix,
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
-  resetQuickFixGroup,
   unfocusLayer,
 } from '../quickFixState'
 import { CropBar } from './CropControls'
+import { LinesBar } from './PerspectiveControls'
 import { EditActions, UndoIcon } from './EditActions'
 import {
   isLayerTool,
@@ -40,6 +40,8 @@ import { EditPanelContext, type CropInPanel, type EditPanel } from './editContex
 import { useLiveEdits } from './useLiveEdits'
 import { HistogramIcon } from './PhotoTonesPanel'
 import type { VersionsOf } from './VersionsTool'
+import { withoutGroup } from '../perspective/framing'
+import type { LineTool } from '../perspective/useLineTool'
 import type { ProfilePhoto } from './ProfileTool'
 import { LayersOfPhoto, MaskOfLayer } from './tools/LayersGroup'
 import { VersionsButton, VersionsGroup } from './tools/VersionsGroup'
@@ -77,6 +79,10 @@ type QuickFixPanelProps = {
   filmAsked?: number
   /** The controls for the crop. */
   crop?: CropInPanel
+  /** Lines that straighten the photo. */
+  lines?: LineTool
+  /** Width / height of the whole photo. */
+  photoRatio?: number
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
@@ -129,6 +135,8 @@ function QuickFixPanelComponent({
   onUseAnalogTools,
   filmAsked = 0,
   crop,
+  lines,
+  photoRatio,
   onTurn,
   onMirror,
   onAuto: onAutoPhoto,
@@ -221,6 +229,7 @@ function QuickFixPanelComponent({
   const changeTab = (next: ToolTab | 'mask') => {
     // Whoever goes on is done, and one step brings the earlier crop back.
     if (inCrop && next !== 'crop') crop?.onDone()
+    if (lines?.active && next !== 'crop') lines.close()
     setMaskWanted(next === 'mask')
     if (next !== 'mask') setTab(next)
   }
@@ -236,6 +245,7 @@ function QuickFixPanelComponent({
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
+    if (lines?.active && title !== tool) lines.close()
     rememberTool(tab, title)
     setTools(lastTools())
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
@@ -259,7 +269,7 @@ function QuickFixPanelComponent({
   })
   const displayedState = useMemo(() => focusLayer(wholeState, layerId), [layerId, wholeState])
   const withoutTool = (state: QuickFixState, group: QuickFixGroupKey) =>
-    unfocusLayer(state, layerId, resetQuickFixGroup(focusLayer(state, layerId), group))
+    unfocusLayer(state, layerId, withoutGroup(focusLayer(state, layerId), group, photoRatio))
   const actionsOf = (title: string): ToolActions => {
     const group = TOOLS.find((known) => known.title === title)?.group
     if (!group || group === 'layers' || controlsDisabled) return {}
@@ -360,6 +370,8 @@ function QuickFixPanelComponent({
     change,
     onAuto,
     crop,
+    lines,
+    photoRatio,
     onTurn,
     onMirror,
     onApplyLook,
@@ -443,6 +455,11 @@ function QuickFixPanelComponent({
     </div>
   )
 
+  const inGeometry = compact && tab === 'crop' && tool === t('Geometry') && !onLayer
+  const linesBar =
+    lines && !inCrop && (lines.active || inGeometry) ? (
+      <LinesBar tool={lines} disabled={controlsDisabled} />
+    ) : null
   const cropBar =
     crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
       <CropBar
@@ -525,7 +542,7 @@ function QuickFixPanelComponent({
         ) : null}
         <div className="flex-shrink-0 px-2 py-1.5">{tabBar}</div>
         {panel}
-        {cropBar}
+        {linesBar ?? cropBar}
       </div>
     )
 
@@ -548,7 +565,7 @@ function QuickFixPanelComponent({
                 type="button"
                 aria-pressed={tool === title}
                 onClick={(event) => chooseTool(title, event.currentTarget)}
-                className={`relative h-11 flex-shrink-0 px-3 text-[0.8125rem] font-semibold ${
+                className={`relative h-11 flex-shrink-0 px-2 text-[0.8125rem] font-semibold ${
                   tool === title
                     ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
                     : 'text-text-muted'
@@ -572,7 +589,7 @@ function QuickFixPanelComponent({
       <ActiveGroupContext.Provider value={stacked ? null : tool}>
         {panel}
       </ActiveGroupContext.Provider>
-      {cropBar}
+      {linesBar ?? cropBar}
     </div>
   )
 }

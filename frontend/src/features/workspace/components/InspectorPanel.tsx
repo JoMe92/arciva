@@ -24,6 +24,7 @@ import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { Look } from '../lookSteps'
 import type { QuickFixAction } from '../autoActions'
 import type { CropInPanel } from './editContext'
+import type { LineTool } from '../perspective/useLineTool'
 import type { MirrorAxis } from '../cropUtils'
 import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -50,6 +51,8 @@ type QuickFixControlsProps = {
   /** Counts how often the user asked for it with its key. */
   filmAsked?: number
   crop?: CropInPanel
+  lines?: LineTool
+  photoRatio?: number
   onTurn?: (quarters: 1 | 3) => void
   onMirror: (axis: MirrorAxis) => void
   onAuto?: (action: QuickFixAction) => void
@@ -180,7 +183,6 @@ export function InspectorPanel({
   const [keyDataOpen, setKeyDataOpen] = useState(true)
   const [projectsOpen, setProjectsOpen] = useState(true)
   const [metadataOpen, setMetadataOpen] = useState(false)
-  const [liveQuickFixState, setLiveQuickFixState] = useState<QuickFixState | null>(null)
   const liveQuickFixDraftRef = useRef<QuickFixState | null>(null)
   const lastPreviewBusyRef = useRef(quickFixControls?.previewBusy ?? false)
   const pendingTargetRef = useRef<RightPanelTarget | null>(null)
@@ -236,8 +238,6 @@ export function InspectorPanel({
   useEffect(() => {
     if (!hasSelection) {
       liveQuickFixDraftRef.current = null
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset optimistic preview immediately when there is no selection.
-      setLiveQuickFixState(null)
     }
   }, [hasSelection])
 
@@ -246,15 +246,12 @@ export function InspectorPanel({
       onLiveQuickFixChange?.(state) // Notify parent
       if (state) {
         liveQuickFixDraftRef.current = state
-        setLiveQuickFixState(state)
         return
       }
       if (quickFixPreviewBusy) {
-        setLiveQuickFixState(liveQuickFixDraftRef.current)
         onLiveQuickFixChange?.(liveQuickFixDraftRef.current)
       } else {
         liveQuickFixDraftRef.current = null
-        setLiveQuickFixState(null)
         onLiveQuickFixChange?.(null)
       }
     },
@@ -264,8 +261,6 @@ export function InspectorPanel({
   useEffect(() => {
     if (lastPreviewBusyRef.current && !quickFixPreviewBusy) {
       liveQuickFixDraftRef.current = null
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear optimistic layer once server preview catches up.
-      setLiveQuickFixState(null)
     }
     lastPreviewBusyRef.current = quickFixPreviewBusy
   }, [quickFixPreviewBusy])
@@ -454,6 +449,8 @@ export function InspectorPanel({
                 onUseAnalogTools={quickFixControls?.onUseAnalogTools}
                 filmAsked={quickFixControls?.filmAsked}
                 crop={quickFixControls?.crop}
+                lines={quickFixControls?.lines}
+                photoRatio={quickFixControls?.photoRatio}
                 onTurn={quickFixControls?.onTurn}
                 onMirror={quickFixControls?.onMirror}
                 onAuto={quickFixControls?.onAuto}

@@ -435,6 +435,10 @@ On a wide screen, undo, redo, copy, paste, the versions and reset all edits SHAL
 - **WHEN** a user copies the edits of a photo, selects three others and presses V
 - **THEN** a message says that three photos got them and offers to undo it
 
+#### Scenario: Only a crop was copied
+- **WHEN** a user copies the edits of a photo that has only a crop or a perspective, and pastes them
+- **THEN** the app asks which edits to paste, with these chosen, as every photo has its own crop
+
 ### Requirement: Reset a single value
 A changed value SHALL be highlighted and offer a reset that leaves all other values as they are. The reset can be undone.
 
@@ -510,6 +514,10 @@ The tools for exposure, color and crop SHALL offer "Auto" beside their title, on
 #### Scenario: The crop fits
 - **WHEN** a user presses "Auto" of the crop tool, and the photo or the scan has just this crop already
 - **THEN** a message says that the crop fits, and not that nothing was found
+
+#### Scenario: Perspective with lines
+- **WHEN** a user presses "Auto" of the crop tool on a photo whose perspective was set with lines
+- **THEN** its crop and its angle stay, and a message says why
 
 #### Scenario: Wall seen from the side
 - **WHEN** a user straightens an upright photo of a house whose rows of windows run to one side

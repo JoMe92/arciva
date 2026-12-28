@@ -66,6 +66,75 @@ The frame SHALL only contain parts of the photo.
 - **WHEN** a user turns the photo
 - **THEN** the frame becomes small enough to exclude the empty corners
 
+#### Scenario: Saved photo with an older perspective
+- **WHEN** a photo was saved with a perspective and empty corners
+- **THEN** it looks the same as before, in the application and in exports, until the user changes its perspective
+
+### Requirement: Straighten with lines
+A user SHALL be able to correct the perspective of a photo with two to four lines along edges that should be upright or level. The lines SHALL be kept with the edits, so that they can be changed later. A choice SHALL say which direction counts: vertical, horizontal or both.
+
+#### Scenario: Two lines
+- **WHEN** a user has drawn the second line
+- **THEN** the photo follows at once, and both edges are upright or level
+
+#### Scenario: Change a line
+- **WHEN** a user drags the end of a line
+- **THEN** the photo stands still meanwhile, the place under the pointer is shown larger beside it, with a grid over the photo, and the photo follows when the end is released, as one step in the undo history
+
+#### Scenario: Keyboard
+- **WHEN** a user adds a line with a button and moves its ends with the arrow keys
+- **THEN** the photo is straightened as with drawn lines, and Delete removes the line
+
+#### Scenario: Strength
+- **WHEN** a user sets the strength to less or more than 100 %
+- **THEN** the lines lean a little in one or the other direction, and at 0 % the photo has its own perspective
+
+#### Scenario: Lines that contradict each other
+- **WHEN** no perspective makes all lines straight, or it would tear the photo apart
+- **THEN** a sentence says what is wrong with them, and the photo stays as it was
+- **AND** it advises less strength only if that helps
+
+#### Scenario: Find lines
+- **WHEN** a user presses "Find lines"
+- **THEN** clear edges of buildings become lines that can be changed, or a sentence says that there are none
+
+#### Scenario: Photo that was tilted before
+- **WHEN** lines take effect on a photo with an angle, or with a perspective by hand
+- **THEN** the angle and the sliders "Vertical" and "Horizontal" go to 0 in the same step, the lines are straight, and the panel says it
+- **AND** an angle or a slider that is changed afterwards counts on top
+
+#### Scenario: End drawing
+- **WHEN** a user draws lines, on any device
+- **THEN** "Remove lines" and "Done" are in sight at the lower edge of the panel
+
+#### Scenario: Line beside another
+- **WHEN** a user draws a line that begins at the corner where another one ends
+- **THEN** a new line begins, unless the pointer is on the mark of that end
+
+#### Scenario: Walls that run together
+- **WHEN** a user presses "Auto" of the crop, and the upright lines of the photo run together
+- **THEN** the message names the lines in "Geometry", which has them in its title also while it is closed
+
+### Requirement: Crop follows the perspective
+When a user changes the perspective, the crop SHALL become only as small as needed to leave no empty corners, also with an angle, a mirrored and a turned photo. It SHALL grow back when the perspective needs less.
+
+#### Scenario: Own crop
+- **WHEN** a user straightens a photo whose crop touches a corner that becomes empty
+- **THEN** the crop keeps its shape, becomes smaller and stays as close as possible to its place
+
+#### Scenario: Crop that fits
+- **WHEN** a user straightens a photo whose crop shows no empty corner afterwards
+- **THEN** the crop stays as it is
+
+#### Scenario: Frame of a straightened photo
+- **WHEN** a user drags the frame of a straightened photo, or changes its angle
+- **THEN** the frame stops at the edge of the photo and shows no empty corner
+
+#### Scenario: Several photos
+- **WHEN** a perspective is copied to photos of another shape
+- **THEN** the same lines are straightened in each of them, and each keeps as much of its own crop as possible
+- **AND** an own angle goes to 0 where the lines take effect
+
 ### Requirement: Mirror photos
 A user SHALL be able to mirror a photo left to right and top to bottom. The photo SHALL show the same part as before, mirrored, with its angle, perspective, masks and repairs. The original file MUST NOT change.
 

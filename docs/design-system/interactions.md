@@ -135,6 +135,19 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 
 Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. "Done" always shows its word. The buttons beside it (`BarButton`) show only their symbol where the words do not fit, such as with text at 200 %. Going on to another part confirms the crop.
 
+### Lines on the photo
+
+`LinesOnPhoto.tsx` and `PerspectiveControls.tsx`, in "Geometry". Lines along edges of a building that should be upright or level, two to four of them.
+
+- **Drawing:** a cross shows that a press draws. An upright line is drawn through, a level one is dashed, both white with a dark halo. A short press draws nothing, and a second finger zooms instead.
+- **Dragging an end:** the photo stands still and follows when the end is released. If it followed at once, the edge would run away from the finger. A round magnifier (132 px, 2.5 times) shows the place beside the finger, and a grid lies over the photo. The grid is also there while a slider for the perspective moves.
+- **Ends outside of the picture:** straightening can move an end out of sight. Its handle then stands where the line leaves the photo.
+- **What will be cut off** is dimmed, as while cropping. The crop itself follows by itself and leaves no empty corners.
+- **Without a pointer:** buttons in the panel add a line. An arrow key moves an end by 0.2 % of the photo, with Shift by 1 %. Delete removes the line, as does the cross in its middle.
+- **The panel keeps its size:** the sentence that says what to do has room for three lines, and controls that do nothing yet are disabled and not hidden. The same sentence says what is wrong, if lines contradict each other or "Find lines" finds none, and that the angle and the sliders went to 0 because lines replace them.
+- **Start and end** are a bar at the lower edge of the panel, `LinesBar`, like the one of the crop: "Remove lines" and "Done" stay in sight while the tools scroll.
+- **The end of a line** can be taken in 44 px if the line was drawn or touched last, else in 28 px, so that the next line can begin at the same corner. The bar for the zoom is away while lines are drawn.
+
 ## Layers and masks
 
 `LayersTool.tsx`. A layer is a set of edits that only counts where its mask is. The photo below all layers is "Photo".

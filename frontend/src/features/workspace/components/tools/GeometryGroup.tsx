@@ -1,14 +1,42 @@
 import { t } from '../../../../shared/i18n'
-import { useEditGroup } from '../editContext'
+import { withGeometry } from '../../perspective/framing'
+import type { QuickFixGeometryState } from '../../quickFixState'
+import { useEditPanel } from '../editContext'
+import { PerspectiveControls } from '../PerspectiveControls'
 import { QuickFixGroup } from '../QuickFixGroup'
 import { SliderControl } from '../QuickFixSlider'
 
 export function GeometryGroup() {
-  const { state, set, common } = useEditGroup('geometry')
+  const {
+    state: edits,
+    slide,
+    disabled,
+    cropping,
+    sliderEvents,
+    lines,
+    photoRatio,
+  } = useEditPanel()
+  const state = edits.geometry
+  // The crop keeps out of the corners that a new perspective leaves empty.
+  const set = (values: Partial<QuickFixGeometryState>) =>
+    slide((prev) => withGeometry(prev, { ...prev.geometry, ...values }, photoRatio))
+  const common = { disabled: disabled || cropping, ...sliderEvents }
 
   return (
-    <QuickFixGroup name="Geometry" title={t('Geometry')} wholePhotoOnly>
+    <QuickFixGroup
+      name="Geometry"
+      title={t('Geometry')}
+      subtitle={lines ? t('Straighten buildings with lines') : undefined}
+      wholePhotoOnly
+    >
       <div className="space-y-4">
+        {lines ? (
+          <>
+            <PerspectiveControls tool={lines} />
+            <div className="border-t border-border pt-2" />
+            <h4 className="text-xs font-medium">{t('By hand')}</h4>
+          </>
+        ) : null}
         <SliderControl
           label={t('Vertical')}
           value={state.vertical}

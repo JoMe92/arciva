@@ -12,10 +12,12 @@ import init, {
   find_heal_source,
   refine_mask,
 } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
+import * as rendererModule from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 import wasmUrl from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url'
 
 import { developFilm } from '../film/develop'
 import type { FilmState } from '../film/types'
+import type { Guides } from '../perspective/geometry'
 
 const ctx = self as any
 let renderer: QuickFixRenderer | null = null
@@ -332,6 +334,36 @@ ctx.onmessage = async (e: MessageEvent) => {
         const { requestId, strokes } = msg.payload
         if (!sourceImage) throw new Error('No source image set')
         answer(requestId, find_heal_source(sourceImage, sourceWidth, sourceHeight, strokes) ?? null)
+        break
+      }
+
+      case 'FIND_GUIDES': {
+        const { requestId, mode, adjustments } = msg.payload
+        const source =
+          draftImage ??
+          (sourceImage && { data: sourceImage, width: sourceWidth, height: sourceHeight })
+        if (!source) throw new Error('No source image set')
+        // Renderers before 0.8 do not have it.
+        const find = Reflect.get(rendererModule, 'find_guides') as
+          | undefined
+          | ((
+              data: Uint8Array,
+              width: number,
+              height: number,
+              mode: string,
+              adjustments: object
+            ) => Guides | undefined)
+        const { film, distortion } = adjustments ?? {}
+        answer(
+          requestId,
+          find?.(
+            developed(source.data, film),
+            source.width,
+            source.height,
+            mode,
+            distortion ? { distortion } : {}
+          ) ?? null
+        )
         break
       }
 

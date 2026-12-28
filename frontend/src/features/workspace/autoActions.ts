@@ -19,6 +19,15 @@ export const AUTO_ACTIONS: { key: QuickFixAction; label: string }[] = [
 /** Whether nobody has chosen a part, an angle or a shape. */
 export const isUncropped = (state: QuickFixState) => isQuickFixGroupDefault(state, 'crop')
 
+/**
+ * Whether the perspective was set with lines. The server looks at the photo without it, so what it
+ * finds would tilt the photo again.
+ */
+export const hasStraightLines = (state: QuickFixState) => Boolean(state.geometry.corners)
+
+export const straightAlready = () =>
+  t('The perspective of this photo was set with lines, so the crop stays.')
+
 /** Takes over the suggestions that were asked for. The other edits stay. */
 export function withSuggestion(
   state: QuickFixState,
@@ -32,7 +41,8 @@ export function withSuggestion(
   if (color && wants('auto_white_balance')) next.color = { ...state.color, ...color }
   // Whoever asks for the crop itself wants a new one. Among all corrections, an own crop stays.
   // `withAnalysis` treats scans of film the same way.
-  if (crop && (action === 'auto_crop' || (wants('auto_crop') && isUncropped(state)))) {
+  const wanted = action === 'auto_crop' || (wants('auto_crop') && isUncropped(state))
+  if (crop && wanted && !hasStraightLines(state)) {
     next.crop = { ...crop, aspectRatio: null }
   }
   return next

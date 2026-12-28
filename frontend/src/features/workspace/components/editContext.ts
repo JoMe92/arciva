@@ -4,6 +4,7 @@ import type { CropDraft, MirrorAxis } from '../cropUtils'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { Look } from '../lookSteps'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
+import type { LineTool } from '../perspective/useLineTool'
 import type { ProfilePhoto } from './ProfileTool'
 import type { SliderEvents } from './QuickFixSlider'
 import type { VersionsOf } from './VersionsTool'
@@ -53,6 +54,10 @@ export type EditPanel = {
   onAuto?: (action: QuickFixAction) => void
   /** Ratio, frame and angle, also before the frame is on the photo. */
   crop?: CropInPanel
+  /** Lines that straighten the photo. Undefined if the renderer cannot do this. */
+  lines?: LineTool
+  /** Width / height of the whole photo. */
+  photoRatio?: number
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
   onApplyLook?: (look: Look | null) => void
@@ -71,7 +76,7 @@ export function useEditPanel(): EditPanel {
 }
 
 /** The groups that are a set of named values. */
-type ValueGroup = 'exposure' | 'color' | 'detail' | 'grain' | 'vignette' | 'geometry'
+type ValueGroup = 'exposure' | 'color' | 'detail' | 'grain' | 'vignette'
 
 /** For a tool with a slider for each value of its group. */
 export function useEditGroup<K extends ValueGroup>(group: K) {

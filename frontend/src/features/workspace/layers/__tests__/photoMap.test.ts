@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  initSync,
   ProcessOptions,
-  QuickFixRenderer,
+  type QuickFixRenderer,
 } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
+import type { Corners } from '../../perspective/geometry'
+import { knowsCorners, startRenderer } from '../../perspective/__tests__/renderer'
 import { createDefaultQuickFixState, renderedPayload } from '../../quickFixState'
 import { createPhotoMap } from '../photoMap'
 
@@ -36,53 +37,66 @@ const FRAMINGS = {
   }),
 }
 
+const CORNERS: Corners = [
+  [0.08, -0.02],
+  [0.95, 0.03],
+  [1.06, 1.02],
+  [-0.05, 0.97],
+]
+const LINED = {
+  corners: framed({ geometry: { corners: CORNERS } }),
+  'corners, and all others': framed({
+    crop: { rotation: 5, rect: { x: 0.2, y: 0.2, width: 0.6, height: 0.6 } },
+    geometry: {
+      corners: CORNERS,
+      vertical: 0.3,
+      horizontal: -0.2,
+      flipHorizontal: true,
+      distortionK1: -0.2,
+    },
+  }),
+}
+
 describe('createPhotoMap', () => {
   let renderer: QuickFixRenderer
   beforeAll(async () => {
-    // The types of Node are not part of the web app.
-    const { process } = globalThis as unknown as {
-      process: {
-        cwd: () => string
-        getBuiltinModule: (name: string) => { readFileSync: (path: string) => BufferSource }
-      }
-    }
-    const file = 'node_modules/@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm'
-    const wasm = process.getBuiltinModule('node:fs').readFileSync(`${process.cwd()}/${file}`)
-    initSync({ module: wasm })
-    renderer = await QuickFixRenderer.init(undefined)
+    renderer = await startRenderer()
   })
 
-  it.each(Object.entries(FRAMINGS))('finds places as the renderer does: %s', async (_, state) => {
-    // Red and green say where a pixel comes from.
-    const photo = new Uint8Array(WIDTH * HEIGHT * 4)
-    for (let y = 0; y < HEIGHT; y++) {
-      for (let x = 0; x < WIDTH; x++) {
-        photo.set([x, y, 0, 255], (y * WIDTH + x) * 4)
+  it.each(Object.entries(knowsCorners ? { ...FRAMINGS, ...LINED } : FRAMINGS))(
+    'finds places as the renderer does: %s',
+    async (_, state) => {
+      // Red and green say where a pixel comes from.
+      const photo = new Uint8Array(WIDTH * HEIGHT * 4)
+      for (let y = 0; y < HEIGHT; y++) {
+        for (let x = 0; x < WIDTH; x++) {
+          photo.set([x, y, 0, 255], (y * WIDTH + x) * 4)
+        }
       }
-    }
-    const options = new ProcessOptions()
-    options.returnImageBitmap = false
-    const payload = renderedPayload(state) ?? {}
-    const frame = await renderer.process_frame(photo, WIDTH, HEIGHT, payload, options)
-    const { width, height, data } = frame
-    const map = createPhotoMap(state.crop, state.geometry, RATIO)
-    let compared = 0
-    for (let y = 8; y < height; y += 16) {
-      for (let x = 8; x < width; x += 16) {
-        const [u, v] = map.toPhoto((x + 0.5) / width, (y + 0.5) / height)
-        // Outside of the photo there is nothing to compare.
-        if (u < 0.03 || u > 0.97 || v < 0.03 || v > 0.97) continue
-        const at = (y * width + x) * 4
-        expect(Math.abs(u * WIDTH - 0.5 - data[at])).toBeLessThan(1.6)
-        expect(Math.abs(v * HEIGHT - 0.5 - data[at + 1])).toBeLessThan(1.6)
-        const [backX, backY] = map.toFrame(u, v)
-        expect(backX * width).toBeCloseTo(x + 0.5, 2)
-        expect(backY * height).toBeCloseTo(y + 0.5, 2)
-        compared++
+      const options = new ProcessOptions()
+      options.returnImageBitmap = false
+      const payload = renderedPayload(state) ?? {}
+      const frame = await renderer.process_frame(photo, WIDTH, HEIGHT, payload, options)
+      const { width, height, data } = frame
+      const map = createPhotoMap(state.crop, state.geometry, RATIO)
+      let compared = 0
+      for (let y = 8; y < height; y += 16) {
+        for (let x = 8; x < width; x += 16) {
+          const [u, v] = map.toPhoto((x + 0.5) / width, (y + 0.5) / height)
+          // Outside of the photo there is nothing to compare.
+          if (u < 0.03 || u > 0.97 || v < 0.03 || v > 0.97) continue
+          const at = (y * width + x) * 4
+          expect(Math.abs(u * WIDTH - 0.5 - data[at])).toBeLessThan(1.6)
+          expect(Math.abs(v * HEIGHT - 0.5 - data[at + 1])).toBeLessThan(1.6)
+          const [backX, backY] = map.toFrame(u, v)
+          expect(backX * width).toBeCloseTo(x + 0.5, 2)
+          expect(backY * height).toBeCloseTo(y + 0.5, 2)
+          compared++
+        }
       }
+      expect(compared).toBeGreaterThan(20)
     }
-    expect(compared).toBeGreaterThan(20)
-  })
+  )
 
   it('knows the long edge of the whole photo', () => {
     const { crop, geometry } = framed({

@@ -475,6 +475,8 @@ export const saveManyEdits = (projectId: string, items: EditsToSave[], init?: Re
 export type SuggestedAdjustments = {
   exposure?: { exposure: number; contrast: number; highlights: number; shadows: number }
   color?: { temperature: number; tint: number }
+  /** Upright edges run together, as the camera looked up or down. Older servers do not say it. */
+  converging?: boolean
   /** Straightens the photo without empty corners. */
   crop?: {
     rotation: number

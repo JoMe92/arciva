@@ -277,6 +277,10 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 - **WHEN** a user changes the grain of a film while the photo is shown at 100 %
 - **THEN** the server puts it on the visible part only, and does not render the whole photo again
 
+#### Scenario: Size and roughness while their slider moves
+- **WHEN** a user moves the slider for the size or the roughness of a film
+- **THEN** the photo follows in steps of 5 %, which need no new pattern each time, and has the exact value once the slider rests or is released
+
 #### Scenario: Each photo has its own pattern
 - **WHEN** the grain of a photo is copied to three others
 - **THEN** all have the same film, but none has its grains at the places of another, and a photo that had a pattern keeps it

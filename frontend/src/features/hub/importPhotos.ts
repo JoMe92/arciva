@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import {
   beginUploads,
   completeUpload,
+  type CompleteUploadResponse,
   initDirectUpload,
   initUpload,
   putUpload,
@@ -86,38 +87,39 @@ async function uploadPhoto(
       !about,
       signal
     )
-    return sent?.status
+    return sent?.status ? { status: sent.status, assetId: sent.assetId } : undefined
   }
   const begin = async () => {
     const info = await infoOf(file)
     const init = await (projectId ? initUpload(projectId, info) : initDirectUpload(info))
     begun.set(file, { projectId, init })
-    return { init, status: await send(init) }
+    return { init, end: await send(init) }
   }
 
   const earlier = begun.get(file)
   let init: InitUploadResponse
-  let status: string | undefined
+  let end: CompleteUploadResponse | undefined
   if (earlier && earlier.projectId === projectId) {
     init = earlier.init
     try {
       // Only what the server does not have yet is sent again.
       const offset = fresh || init.known ? 0 : await receivedBytes(init.assetId, init.uploadToken)
-      status = await send(init, offset)
+      end = await send(init, offset)
     } catch (error) {
       // The server does not know the upload any more.
       const { status: code } = error as { status?: number }
       if (code !== 403 && code !== 404) throw error
-      ;({ init, status } = await begin())
+      ;({ init, end } = await begin())
     }
   } else {
-    ;({ init, status } = await begin())
+    ;({ init, end } = await begin())
   }
   if (about) await describeUpload(init.assetId, await about())
-  status ??= (await completeUpload(init.assetId, init.uploadToken))?.status
+  end ??= await completeUpload(init.assetId, init.uploadToken)
   begun.delete(file)
   expectChanges()
-  return status === 'DUPLICATE'
+  // The second copy of a new file is merged into the first one, which may still be processed.
+  return end?.status === 'DUPLICATE' || (end?.assetId ?? init.assetId) !== init.assetId
 }
 
 const isAbort = (error: unknown) => (error as Error | null)?.name === 'AbortError'

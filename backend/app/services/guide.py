@@ -98,7 +98,15 @@ TOPICS: dict[str, Topic] = {
         "Open a photo in a project, choose “Edit”, the part “Crop” and “Crop "
         "photo”. Drag the frame, choose an aspect ratio such as “1:1”, set the angle, and "
         "confirm with “Done”. “Auto” beside “Crop & Align” straightens the horizon. "
-        "“Change crop” changes it again later, nothing is lost.",
+        "“Change crop” changes it again later, nothing is lost. Buildings whose walls "
+        "lean towards each other: “Geometry” in the same part makes them upright with "
+        "lines, which only the user can place. Choose “Vertical” for walls, “Horizontal” "
+        "for edges that should be level, or “Both”, and draw two to four lines on the "
+        "photo along such edges. The photo follows from the second one on. “Find lines” "
+        "does it by itself and says if it finds none. The ends of a line can be dragged, "
+        "“Done” finishes, “Change lines” brings them back, “Remove lines” takes them "
+        "away. “Strength” below 100 % often looks more natural, “Proportions” helps if a "
+        "building looks squashed. The crop gets smaller so that no empty corners stay.",
         "photo",
         ("Edit", "Crop", "Crop photo"),
     ),

@@ -35,7 +35,14 @@ from .. import db as database
 from .. import models, schemas
 from ..db import belongs_to
 from ..storage import PosixStorage
-from . import edit_images, film_profiles, look_match, quick_fixes, suggestions
+from . import (
+    cropping,
+    edit_images,
+    film_profiles,
+    look_match,
+    quick_fixes,
+    suggestions,
+)
 from .looks import STEP_VALUES, full
 from .metadata_states import new_state
 from .pairing import is_raw
@@ -471,6 +478,26 @@ def _unpack_look(packed: dict[str, Any]) -> look_match.Look:
     )
 
 
+def _framed(
+    action: dict[str, Any],
+    before: Adjustments,
+    wanted: Adjustments,
+    size: tuple[int, int] | None,
+) -> Adjustments:
+    """The same, but a photo that the assistant turns gets no empty corners."""
+    crop = (action.get("advanced") or {}).get("crop")
+    if not crop:
+        return wanted
+    if "rect" not in crop and "aspect_ratio" not in crop:
+        # It wanted another angle, and not to lose the frame of the user.
+        crop = {**(before.get("crop") or {}), **crop}
+    if crop.get("rotation"):
+        if size is None:
+            raise ValueError("The size of the photo is not known yet.")
+        crop = cropping.without_empty_corners(crop, size)
+    return {**wanted, "crop": crop}
+
+
 class _Later(Exception):
     """Somebody has changed the photo while it was measured."""
 
@@ -803,6 +830,30 @@ async def _links(
     return {place: (found, states.get(found.id)) for place, found in links.items()}
 
 
+async def _sizes(
+    db: AsyncSession, user_id: UUID, batch: Sequence[models.AgentOrderPhoto]
+) -> dict[UUID, tuple[int, int]]:
+    asset, small = models.Asset, models.Derivative
+    own = (
+        asset.id.in_([row.asset_id for row in batch]),
+        belongs_to(asset.user_id, user_id),
+    )
+    # Older photos only have a size once somebody has opened them. Their largest
+    # preview has the same shape.
+    previews = await db.execute(
+        select(asset.id, small.width, small.height)
+        .join(small, small.asset_id == asset.id)
+        .where(*own)
+        .order_by(small.width)
+    )
+    photos = await db.execute(select(asset.id, asset.width, asset.height).where(*own))
+    return {
+        photo: (width, height)
+        for photo, width, height in (*previews, *photos)
+        if width and height
+    }
+
+
 async def _take(
     db: AsyncSession, turn: Turn, order: Order, numbers: Sequence[int] | None = None
 ) -> list[models.AgentOrderPhoto]:
@@ -857,6 +908,7 @@ async def _work_on_batch(
         )
         batch = await _take(db, turn, order, numbers)
         links = await _links(db, turn.user_id, batch, lock=True)
+        sizes = await _sizes(db, turn.user_id, batch)
         for row in batch:
             link, state = links.get((row.asset_id, row.project_id), (None, None))
             result = State.REFUSED
@@ -870,6 +922,8 @@ async def _work_on_batch(
                 try:
                     wanted = _edited(order.action, _quick_fix(state), measured)
                     if wanted is not None:
+                        size = sizes.get(row.asset_id)
+                        wanted = _framed(order.action, _quick_fix(state), wanted, size)
                         result = _save(storage, row, state, wanted)
                 except _Later:
                     continue

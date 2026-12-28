@@ -70,6 +70,10 @@ The frame SHALL only contain parts of the photo.
 - **WHEN** a photo was saved with a perspective and empty corners
 - **THEN** it looks the same as before, in the application and in exports, until the user changes its perspective
 
+#### Scenario: Turned by the assistant
+- **WHEN** a user asks the assistant to turn a photo by some degrees
+- **THEN** the photo gets the largest frame without empty corners, and a frame that it has already stays, or shrinks if it has to
+
 ### Requirement: Straighten with lines
 A user SHALL be able to correct the perspective of a photo with two to four lines along edges that should be upright or level. The lines SHALL be kept with the edits, so that they can be changed later. A choice SHALL say which direction counts: vertical, horizontal or both.
 

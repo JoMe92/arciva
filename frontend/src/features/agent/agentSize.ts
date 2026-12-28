@@ -48,8 +48,7 @@ export function setAgentSplit(next: boolean) {
 export const useAgentSplit = () => useSyncExternalStore(subscribe, () => split)
 
 // Compact layouts give the chat a half of their own, see `index.css`.
-const roomBeside = () =>
-  getLayout().compact ? null : window.innerWidth - width()
+const roomBeside = () => (getLayout().compact ? null : window.innerWidth - width())
 
 /** The width the chat leaves for the page. Null while it takes nothing away. */
 export function useRoomBesideAgent(): number | null {

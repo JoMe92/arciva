@@ -27,7 +27,7 @@ from typing import Any, Protocol
 from uuid import UUID, uuid4
 
 import numpy as np
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,6 +36,7 @@ from .. import models, schemas
 from ..db import belongs_to
 from ..storage import PosixStorage
 from . import edit_images, look_match, quick_fixes, suggestions
+from .looks import STEP_VALUES, full
 from .metadata_states import new_state
 
 logger = logging.getLogger(__name__)
@@ -65,7 +66,6 @@ FRAMING = ("film", *LIGHT, "crop", "geometry", "distortion", "retouch")
 PROFILES = ("profile", "ownProfile")
 #: What the edits of a look build on. The profile develops a RAW photo.
 BASIS = (*FRAMING, *PROFILES, "layers")
-_STEP_VALUES = frozenset(schemas.LookStepAdjustments.model_fields)
 #: They only make sense as a whole.
 WHOLE = ("crop", "pointColors", "calibration", "neutral", "lut", *PROFILES)
 
@@ -212,30 +212,12 @@ def _with_style(style: Adjustments, adjustments: Adjustments) -> Adjustments:
 LAYER_OF_LOOK = "look"
 
 
-def _full(values: Adjustments) -> Adjustments:
-    """The values that change something, with all that are missing."""
-    known = {k: v for k, v in values.items() if k in _STEP_VALUES and v}
-    step = schemas.LookStepAdjustments.model_validate(known)
-    full = {}
-    for name in known:
-        value = getattr(step, name)
-        if isinstance(value, BaseModel):
-            idle = name != "lut" and value == type(value)()
-            value = None if idle else value.model_dump(exclude={"seed"})
-        if value:
-            full[name] = value
-    return full
-
-
 def _without_values_of(
     look: Adjustments, adjustments: Adjustments
 ) -> Adjustments | None:
-    """A photo that has all values of the look would get them twice. Then this is
-    the photo without them, as in `lookSteps.ts`. Otherwise it is None."""
-    wanted, own = _full(look), _full(adjustments)
-    step = adjustments.get("look") or {}
-    if step.get("strength", 1) == 1:
-        own = {**_full(step.get("adjustments") or {}), **own}
+    """A photo that has all values of the look in its sliders would get them twice. Then
+    this is the photo without them, as in `lookSteps.ts`. Otherwise it is None."""
+    wanted, own = full(look), full(adjustments)
     if any(own.get(name) != value for name, value in wanted.items()):
         return None
     if any(
@@ -265,8 +247,10 @@ def _without_values_of(
 def _with_look(look: dict[str, Any], adjustments: Adjustments) -> Adjustments:
     """Puts a saved look over the photo, as the interface does in `lookSteps.ts`."""
     values = look["adjustments"]
-    step = {k: v for k, v in values.items() if k in _STEP_VALUES}
-    rest = _without_values_of(values, adjustments)
+    step = {k: v for k, v in values.items() if k in STEP_VALUES}
+    # Of a look over another one, only a part came from the sliders of a photo.
+    own_values = look.get("own")
+    rest = _without_values_of(values if own_values is None else own_values, adjustments)
     if step.get("grain"):
         in_look = (adjustments.get("look") or {}).get("adjustments") or {}
         own = (adjustments.get("grain") if rest else None) or in_look.get("grain")

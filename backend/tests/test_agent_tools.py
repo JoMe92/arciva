@@ -705,8 +705,11 @@ async def test_a_look_as_a_step_is_copied_and_saved_as_a_look(
     said = await call("change_looks", save_as="Mine", from_photo=source)
     assert "had a look already" in said
     [look] = (await client.get("/v1/looks")).json()
-    assert set(look["adjustments"]) == {"clarity", "color"}
+    # The colors of the look before come after those of the photo, as a table.
+    assert set(look["adjustments"]) == {"clarity", "color", "lut"}
     assert look["adjustments"]["color"]["temperature"] == -0.1
+    assert look["adjustments"]["clarity"] == {"amount": 0.1}
+    assert set(look["own"]) == {"color"}
     await client.patch(f"/v1/looks/{look['id']}", json={"category": "Travel"})
     call = await chat(project_id=project, photo_id=second)
 
@@ -717,12 +720,13 @@ async def test_a_look_as_a_step_is_copied_and_saved_as_a_look(
     applied = await adjustments(second)
     assert applied["exposure"] == own and "color" not in applied
     assert (applied["look"]["id"], applied["look"]["strength"]) == (look["id"], 1.0)
-    assert set(applied["look"]["adjustments"]) == {"clarity", "color"}
+    assert set(applied["look"]["adjustments"]) == {"clarity", "color", "lut"}
     await call("change_looks", remove="Mine")
     assert (await client.get("/v1/looks")).json() == []
     await call.undo()
     [back] = (await client.get("/v1/looks")).json()
     assert (back["name"], back["category"]) == ("Mine", "Travel")
+    assert (back["adjustments"], back["own"]) == (look["adjustments"], look["own"])
     await client.delete(f"/v1/looks/{back['id']}")
 
 
@@ -779,8 +783,11 @@ def test_a_look_does_not_count_twice():
     other = {**own, "color": {"temperature": 0.3}}
     after = agent_orders._edited(action, other, None)
     assert {k: after[k] for k in other} == other
-    # What the look before it gives the photo counts as well.
-    step = {"id": "0", "strength": 1.0, "adjustments": {"color": values["color"]}}
-    mixed = {k: v for k, v in own.items() if k != "color"} | {"look": step}
+    # A look that was saved over another one contains more than the photo had itself.
+    # Its own part leaves the sliders, whatever look and strength the photo has now.
+    action["look"]["own"] = {"exposure": values["exposure"]}
+    step = {"id": "0", "strength": 0.6, "adjustments": {"color": values["color"]}}
+    mixed = {"exposure": {"exposure": 0.4}, "clarity": {"amount": 0.2}, "look": step}
     after = agent_orders._edited(action, mixed, None)
+    assert after["clarity"] == mixed["clarity"] and after["look"]["strength"] == 1
     assert "exposure" not in after and after["look"]["id"] == "1"

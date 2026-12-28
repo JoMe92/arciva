@@ -54,9 +54,22 @@ export const localeFor = (first: string | undefined) =>
  */
 export const LOCALE = localeFor(tags[0])
 
+const numbers = new Map<string, Intl.NumberFormat>()
+
+/**
+ * `value.toLocaleString(LOCALE, options)`, which would make a new formatter for each number. That
+ * takes most of the time, and a slider that moves writes many of them.
+ */
+export function localNumber(value: number, options: Intl.NumberFormatOptions = {}): string {
+  const key = JSON.stringify(options)
+  const format = numbers.get(key) ?? new Intl.NumberFormat(LOCALE, options)
+  numbers.set(key, format)
+  return format.format(value)
+}
+
 /** `value.toFixed(digits)` as the language writes it: "1.5" or "1,5". `numberIn` reads both. */
 export const fixed = (value: number, digits: number) =>
-  value.toLocaleString(LOCALE, {
+  localNumber(value, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
     useGrouping: false,

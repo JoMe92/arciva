@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { FilterIcon } from '../features/workspace/components/icons'
 import { t } from '../shared/i18n'
 
@@ -16,12 +16,18 @@ export default function ActiveFilters({
   filters,
   summary,
   onClear,
+  action,
+  inRow = false,
   className = '',
 }: {
   filters: ActiveFilter[]
-  /** What is left, for example "4 of 23 photos". */
-  summary: string
+  /** What is left, for example "4 of 23 photos". Left out where the row says it already. */
+  summary?: string
   onClear: () => void
+  /** What else can be done with these filters. */
+  action?: ReactNode
+  /** In a row that is there without filters as well, so that nothing below it moves. */
+  inRow?: boolean
   className?: string
 }) {
   const clearRef = useRef<HTMLButtonElement>(null)
@@ -30,12 +36,18 @@ export default function ActiveFilters({
     <div
       role="group"
       aria-label={t('Active filters')}
-      className={`flex shrink-0 items-center gap-2 rounded-card border border-primary bg-surface-muted py-1 pl-3 pr-1 text-footnote text-text ${className}`}
+      className={`flex items-center gap-2 text-footnote text-text ${
+        inRow
+          ? 'min-w-40 flex-1 basis-0 rounded-full bg-surface-muted pl-3'
+          : 'shrink-0 rounded-card border border-primary bg-surface-muted py-1 pl-3 pr-1'
+      } ${className}`}
     >
       <FilterIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="max-w-[40%] shrink-0 truncate font-semibold">{summary}</span>
+      {summary ? (
+        <span className="max-w-[40%] shrink-0 truncate font-semibold">{summary}</span>
+      ) : null}
       {/* One line on a phone, however many filters there are. */}
-      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto p-1 lg:flex-wrap">
+      <div className={`flex min-w-0 flex-1 gap-2 overflow-x-auto ${inRow ? 'no-scrollbar px-1' : 'p-1 lg:flex-wrap'}`}>
         {filters.map(({ label, onRemove }) => (
           <button
             key={label}
@@ -54,6 +66,7 @@ export default function ActiveFilters({
           </button>
         ))}
       </div>
+      {action}
       <button
         ref={clearRef}
         type="button"

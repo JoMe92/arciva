@@ -17,13 +17,35 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 
 - A page is `.app-screen`: header, content that scrolls, navigation. Only the content scrolls.
 - **Frame of a page:** content that scrolls lies in `.page`, which has the width and the edges, and begins with `PageTitle.tsx`. Never set a width, an edge or the size of a title yourself. `.page--reading` keeps texts and forms narrow. A page that fills the screen, such as the map, has its `h1` as `sr-only`.
-- **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
+- **Large letters:** `large-letters:` stands for a phone whose user has set letters so large that two things do not fit beside each other. They then stand below each other: search and filters in two rows, projects in one column. Sizes of text are in `rem`; where a word has to fit, as below an icon in the bar at the bottom (`.bar-word`), it grows as far as there is room. Words on a button take a second line.
+- **Where am I:** every page belongs to a place of the navigation, which marks it. The pages below a place are in `navPages.ts`, and the title of a page is its name there, on a phone as well. The devices and "Switch to Arciva" are opened from the settings and mark their button in the header; on a phone, the settings are in the menu, and only the title says where one is. A page stands where its things come from: what is made of the photos of a project is found in the project, and what belongs to the equipment is not a page of the library.
 - **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
-- **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it.
+- **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it. Never center it with `justify-center` alone: with large letters or little room, the top would be cut where nobody can scroll to. With `m-auto`, it begins at the top then.
 - Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
+- **What is compared stands in sight together**, on every size (LAY-20), for example the four wheels of the colour grading. With too little room, it gets smaller or shows less, and a large view of one has the rest. Measure the area in which it scrolls, not the screen, as `useWheelLayout` in `wheelLayout.ts` does it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
 - The same function has the same name, the same icon and the same place in its row, on every device and every page.
+
+### What stays in place
+
+Whoever presses a button looks at that spot, and often presses again there. So nothing moves away under the pointer, and what somebody has just read stays where it was:
+
+- **An area with changing content** (the controls of the chosen tool, the steps of a dialog, the result of a search) has the height of its largest usual content. What does not fit scrolls inside, or is under "More".
+- **What comes and goes** has its room all the time (a value that is only there after a change, a hint, the number of selected photos), floats above the page, or stands at the end of what it belongs to. Use `invisible`, not leaving it out.
+- **A button that changes its word**, such as "Export" and "Exporting…", keeps its width, or stands where nothing comes after it.
+- What somebody opens may push what is below it, because that is what they asked for. What is above it stays.
+- **News above the page** takes its height from the page (FB-9), so it would move everything. What can wait, such as a question or a new version, therefore comes with the next page. Only what changes what the user may do now, such as a lost connection, or is about the safety of the account, such as a new device, comes at once.
+
+### Levels of a view
+
+At most three levels lie between a page and a control: a **part** (a tab, a jump mark), a **section** in it, and **"More"** for what is rare. Titles, boxes and choices that only lead to the next one count as levels as well. The tab "Edit" of the inspector does not count, as it is the place where the tools stand: a level is what somebody opens inside it, such as "Light", then "Curve", then "More". If a fourth seems necessary, one of the others only repeats something, or the task needs a view or a dialog of its own.
+
+### One place for one thing
+
+- **One button for a function.** Two buttons for the same thing in one view make people look for the difference. Keep the one that stands where the thing is, for example deleting in the menu ⋮ of the row. A key and a right-click may lead there as well (MENU-7). Three pairs are meant, because the second one stands where the eye is at that moment: "Clear filters" in an empty result (FB-12) and "Clear all" above the list (FORM-10), "Undo" in the notice (UNDO-1) and the button for undo, and "×" and "Cancel" in a dialog (DLG-6).
+- **One control for a value, with one name.** Two sliders for nearly the same, such as "Brightness" and "Exposure", need names that say the difference, and a sentence. Otherwise one of them goes.
+- **What decides comes first.** Color or black and white, a file or a page, a person or everybody: this choice stands above what depends on it, and the most frequent answer stands first or is chosen already. What makes no sense after it is not there, and comes back with its values when the choice is taken back.
 
 ## Dialogs
 
@@ -88,21 +110,24 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Around a photo there is nothing bright or colourful, and nothing covers it without need.
 - "Only the photo" (F) hides all controls. Arrow keys, or a swipe on a phone, go to the next one.
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
+- A photo that stands there without its edits says so after 1 s, at its lower edge (`EditsComing.tsx`).
 - In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, always the nearest photo next, and nothing that has left the grid. [What a tile shows until then](components.md#progress)
 - Zoom follows the finger or the pointer.
+- At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11), also on a screen with 1.5 or 2 pixels per point. A photo that is a pixel too wide, or starts between two pixels, is drawn anew by the browser and loses its finest detail, grain first. `photoPixels.ts` puts size and place on whole pixels.
 - "Hold to show the original" compares with the photo before the edits.
 - An open photo looks and works the same wherever it was opened from: in a project, in the library, in a shared gallery.
-- In a strip of photos, the open one is in the middle, so that the next ones can be seen.
+- In a strip of photos, at least two are in sight on each side of the open one. The strip moves only as far as that needs.
 
 ## Suggestions of the AI
 
-- Everything from the AI has the colour `--ai`, the spark, and a **dashed** border. Everything from the user has solid shapes and `--primary`.
+- Everything from the AI has the colour `--ai`, the focus frame of `AiMark.tsx`, and a **dashed** border. Everything from the user has solid shapes and `--primary`.
 - A suggestion never looks like a rating of the user, and disappears once the user has decided.
 - The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone.
-- An X with a dashed border and the spark (`DiscardBadge` in `discard.tsx`) suggests to delete a photo. That of the user has neither. "Keep" ends it (`DiscardNote`).
+- An X with a dashed border and the focus frame (`DiscardBadge` in `discard.tsx`) suggests to delete a photo. That of the user has neither. "Keep" ends it (`DiscardNote`).
 - A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
 - Before the AI works on photos, the interface says where they go, how long it takes and what it uses up.
 - The assistant is in reach on every page. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.
+- Beside a dialog, the assistant is in reach as well, except for a question before something is lost. It never closes the dialog, because what was entered there would be lost.
 - Without AI, nothing of it is visible, and nothing is missing. If the program is installed on the server, the place of the assistant leads to the settings.
 - Settings of the AI first show what works already, and with what: each part has its state (`StateSign.tsx`), as in `SearchSettings.tsx`. What costs extra comes after that and says that it is optional, what it changes, who bills it, and what is sent. Steps that follow each other have a number, and something that does two jobs is named at each of them with that job.
 
@@ -115,6 +140,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Shortcuts are one letter, do nothing while the user writes, are named in the `title` ("Export (E)"), and are in the [list for users](../user-guide/shortcuts.md) and in `shared/shortcuts.ts`, which `?` shows. Use `useShortcuts` for them.
 - One letter means the same on every page: E exports, I is the info, R turns, L adds to a project, A opens the assistant. With Shift, P, L and A go to the pages Projects, Library and Archive. Browsers keep many keys with Ctrl and Alt for themselves.
 - Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them.
+- If a button has an `aria-label`, it contains the words that are on the button, one after the other: "Auto exposure" for "Auto". Who controls the page by voice says what they see. This counts for the translation as well: "Auto: Belichtung", not "Belichtung automatisch".
+- A heading is at most one level below the one before it. The name of a part that opens and closes is a heading with the button in it.
 
 ## Wording
 
@@ -147,6 +174,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Archive, Unarchive | Move back to the projects |
 | Keep (in a question before deleting) | Keep it, No |
 | Selected, "12 selected" | Marked, chosen |
+| Collage, photo book, film (drafts that the user arranges) | Creation, post; "collage" for one image that Arciva arranges by itself |
+| Color profiles (calibrations, film profiles and lookup tables) | Presets, looks |
 
 ## Dates and numbers
 
@@ -159,6 +188,7 @@ Every kind of value has one form, and one function in `shared/format.ts` that wr
 | Count in a tree or on the map, where a whole number has no room | `formatCount` | 1.2k | 1,2k |
 | Number with decimals | `formatDecimal(value, digits)` | 2.5 | 2,5 |
 | Size of a file | `formatBytes` | 5.25 MB · 271 GB · 1.5 TB | 5,25 MB · 271 GB · 1,5 TB |
+| Price of a provider | `formatDollars` | $1.50 | 1,50 $ |
 | Date | `formatDate` | 26 Dec 2026 | 26. Dez. 2026 |
 | Date with time | `formatDateTime` | 26 Dec 2026, 11:33 | 26. Dez. 2026, 11:33 |
 | Time of today | `formatClock` | 11:33 | 11:33 |

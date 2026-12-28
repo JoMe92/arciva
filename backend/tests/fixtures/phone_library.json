@@ -3599,12 +3599,42 @@
    "answer": {
     "id": "*",
     "name": "Soft",
+    "category": "",
+    "adjustments": {
+     "grain": {
+      "amount": 0.4,
+      "size": "fine"
+     }
+    },
+    "own": null
+   }
+  },
+  {
+   "name": "put a look into a group",
+   "method": "PUT",
+   "path": "/v1/looks",
+   "body": {
+    "name": "Soft",
+    "category": " Film ",
     "adjustments": {
      "grain": {
       "amount": 0.4,
       "size": "fine"
      }
     }
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Soft",
+    "category": "Film",
+    "adjustments": {
+     "grain": {
+      "amount": 0.4,
+      "size": "fine"
+     }
+    },
+    "own": null
    }
   },
   {
@@ -3624,6 +3654,7 @@
    "answer": {
     "id": "*",
     "name": "Soft",
+    "category": "Film",
     "adjustments": {
      "exposure": {
       "exposure": 0.5,
@@ -3634,7 +3665,73 @@
       "blacks": 0.0,
       "brightness": 0.0
      }
+    },
+    "own": null
+   }
+  },
+  {
+   "name": "save the look of a photo without other edits",
+   "method": "PUT",
+   "path": "/v1/looks",
+   "body": {
+    "name": "Soft",
+    "adjustments": {},
+    "over": {
+     "id": "l",
+     "name": "Grain",
+     "strength": 1,
+     "adjustments": {
+      "grain": {
+       "amount": 0.4,
+       "size": "fine"
+      }
+     }
     }
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Soft",
+    "category": "Film",
+    "adjustments": {
+     "grain": {
+      "amount": 0.4,
+      "size": "fine"
+     }
+    },
+    "own": {}
+   }
+  },
+  {
+   "name": "replace it by one without a look",
+   "method": "PUT",
+   "path": "/v1/looks",
+   "body": {
+    "name": "Soft",
+    "adjustments": {
+     "exposure": {
+      "exposure": 0.5,
+      "contrast": 1.1
+     }
+    }
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Soft",
+    "category": "Film",
+    "adjustments": {
+     "exposure": {
+      "exposure": 0.5,
+      "contrast": 1.1,
+      "highlights": 0.0,
+      "shadows": 0.0,
+      "whites": 0.0,
+      "blacks": 0.0,
+      "brightness": 0.0
+     }
+    },
+    "own": null
    }
   },
   {
@@ -3646,6 +3743,7 @@
     {
      "id": "*",
      "name": "Soft",
+     "category": "Film",
      "adjustments": {
       "exposure": {
        "exposure": 0.5,
@@ -3656,9 +3754,22 @@
        "blacks": 0.0,
        "brightness": 0.0
       }
-     }
+     },
+     "own": null
     }
    ]
+  },
+  {
+   "name": "change an unknown look",
+   "method": "PATCH",
+   "path": "/v1/looks/ffffffff-0000-4000-a000-000000000000",
+   "body": {
+    "name": "New"
+   },
+   "status": 404,
+   "answer": {
+    "detail": "Look not found"
+   }
   },
   {
    "name": "delete an unknown look",
@@ -3668,6 +3779,13 @@
    "answer": {
     "detail": "Look not found"
    }
+  },
+  {
+   "name": "templates for layers",
+   "method": "GET",
+   "path": "/v1/layer-presets",
+   "status": 200,
+   "answer": []
   },
   {
    "name": "stacks",

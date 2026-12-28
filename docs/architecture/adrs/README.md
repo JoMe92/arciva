@@ -12,7 +12,7 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0006](ADR-0006-queue-library.md) | Queue Library: ARQ (Async) or RQ (Simple) | Accepted: ARQ |
 | [ADR-0007](ADR-0007-storage-adapter.md) | Pluggable Storage Adapter | Partly: only the file system |
 | [ADR-0008](ADR-0008-stable-identifiers.md) | Stable Identifiers (UUIDv4) | Accepted |
-| [ADR-0009](ADR-0009-recognition.md) | People and Things Are Recognised on the Server | Accepted |
+| [ADR-0009](ADR-0009-recognition.md) | People and Things Are Recognised on the Server | Accepted, except that the assistant may learn names |
 | [ADR-0010](ADR-0010-readable-originals.md) | Originals in Readable Folders | Accepted |
 | [ADR-0011](ADR-0011-isolated-decoding.md) | Decode Photos in Isolated Processes | Accepted |
 | [ADR-0012](ADR-0012-mobile-app.md) | The App for Phones Shows the Web Interface under the Address of the Server | Changed by ADR-0018: also without a server |

@@ -6,6 +6,7 @@ import { ChevronRightIcon, PlusIcon } from '../../workspace/components/icons'
 import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
 import { t } from '../../../shared/i18n'
+import Loading from '../../../components/Loading'
 import LoadFailed from '../../../components/LoadFailed'
 
 /** Fewer projects are found faster by looking. */
@@ -82,6 +83,7 @@ export default function ProjectPicker({
           {t('Could not load the projects. {message}', { message: error.message })}
         </LoadFailed>
       ) : null}
+      {!data && !error ? <Loading>{t('Loading the projects…')}</Loading> : null}
       {all.length > MANY_PROJECTS ? (
         <input
           type="search"

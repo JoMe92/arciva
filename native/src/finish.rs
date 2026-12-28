@@ -153,6 +153,7 @@ mod tests {
             width,
             height,
             icc: None,
+            film: Default::default(),
         }
     }
 

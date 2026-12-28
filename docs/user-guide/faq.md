@@ -8,6 +8,9 @@ Rejected photos are hidden at first: switch off **Hide rejects** in the filters.
 **A photo stays in "processing".**
 Large RAW files take a while, mainly during a big import. If the project says that photos are not being processed, or if nothing changes, ask whoever runs the server to check the [worker](../self-hosting.md#problems).
 
+**A photo says "Not uploaded".**
+Arciva was closed during the import, before this photo arrived. Import the same file again: it fills the empty place, and nothing is stored twice. Or move the place to the trash. After a day, Arciva takes it away by itself. Your file is still where you imported it from.
+
 **I imported photos, but there are fewer than before.**
 Exact duplicates are stored once, and files that are not photos are left out.
 
@@ -20,10 +23,13 @@ Open the trash in the library and choose **Restore**. After 30 days, or **Delete
 **Arciva takes longer to start after an update.**
 This happens once if the update prepares the database for faster lists. With 300,000 photos, version 0.53.0 needs about 20 to 40 seconds for it on a Raspberry Pi 5. Your photos do not change.
 
+**A page says "No connection".**
+Your photos are not gone. They are on your server, and this device cannot reach it right now. What you have already opened stays in sight. The rest loads by itself as soon as the connection is back. If you open Arciva like this, you are still logged in: it goes on by itself, too.
+
 ## Editing and export
 
 **My RAW photo looks different from the JPEG of the camera.**
-The look of the camera is not part of a RAW file. Choose it in the tool **Profile**, see [RAW photos](raw.md#choose-a-camera-profile).
+The look of the camera is not part of a RAW file. Choose it in the tool **Camera profile** of the part **Develop**, see [RAW photos](raw.md#choose-a-camera-profile).
 
 **Do my edits change the original?**
 No, the image stays as you imported it. Only stars, colours and picks are added to the details of the file, see [Rate photos](choosing.md#rate-photos).

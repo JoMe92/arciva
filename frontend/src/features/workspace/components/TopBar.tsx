@@ -92,8 +92,8 @@ export function TopBar({
   analogTools = false,
   onToggleAnalogTools,
   onDevelopFilm,
-  onCompare,
   onSlideshow,
+  waiting = false,
   photoPosition,
   actionsInBar = false,
   ...actions
@@ -142,10 +142,10 @@ export function TopBar({
   onToggleAnalogTools?: () => void
   /** Turns the selected scans into photos. */
   onDevelopFilm?: () => void
-  /** Undefined unless the selected photos can be compared. */
-  onCompare?: () => void
   /** Undefined while there are no photos to show. */
   onSlideshow?: () => void
+  /** While somebody crops, the buttons that change photos keep their place and do nothing. */
+  waiting?: boolean
   /** Which photo is open, on compact screens. */
   photoPosition?: string
   /** The bar at the bottom has the actions on photos. */
@@ -281,7 +281,7 @@ export function TopBar({
             label: t('Auto'),
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
-            disabled: !canExport,
+            disabled: waiting || !canExport,
           },
         ]
       : []),
@@ -292,16 +292,7 @@ export function TopBar({
             label: t('Develop film scans'),
             icon: <FilmIcon className="h-5 w-5" />,
             onSelect: onDevelopFilm,
-            disabled: !canExport,
-          },
-        ]
-      : []),
-    ...(narrow && onCompare
-      ? [
-          {
-            key: 'compare',
-            label: t('Compare {selectedCount} photos', { selectedCount }),
-            onSelect: onCompare,
+            disabled: waiting || !canExport,
           },
         ]
       : []),
@@ -465,13 +456,13 @@ export function TopBar({
         type="button"
         onClick={startEditing}
         title={t('Rename project')}
-        className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'min-h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
+        className={`min-w-0 rounded-lg px-2 text-left text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'phone-title phone-title--project min-h-11 flex-1' : 'h-9 truncate text-sm font-semibold'}`}
       >
         {compact && photoPosition ? (
           <>
             {/* Phones enlarge the text, and lines with a fixed height would cut it off. */}
             <span className="block truncate leading-tight">{projectName}</span>
-            <span className="block text-xs font-normal leading-tight text-[var(--text-muted,#6B645B)]">
+            <span className="block text-[0.8em] font-normal leading-tight text-[var(--text-muted,#6B645B)]">
               {photoPosition}
             </span>
           </>
@@ -503,7 +494,7 @@ export function TopBar({
     return (
       <header className="safe-top z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
         <div className="safe-x">
-          <div className="flex h-14 items-center gap-1.5 px-2">
+          <div className="phone-bar flex h-14 items-center gap-1.5 px-2">
             <button
               type="button"
               onClick={onBack}
@@ -614,17 +605,6 @@ export function TopBar({
           <span className={pillLabel}>{t('Filters')}</span>
           {filterCount ? <span className="badge badge--news">{filterCount}</span> : null}
         </button>
-        {onCompare && !narrow ? (
-          <button
-            type="button"
-            onClick={onCompare}
-            className={pillClasses}
-            title={t('Compare the selected photos (Shift + C)')}
-          >
-            {t('Compare')}
-            <CountBadge count={selectedCount} />
-          </button>
-        ) : null}
         {onQuickFix ? (
           <OverflowMenu
             label={t('Automatic corrections')}
@@ -655,7 +635,7 @@ export function TopBar({
               ),
               className: pillClasses,
             }}
-            disabled={!canExport}
+            disabled={waiting || !canExport}
           />
         ) : null}
         <button
@@ -882,13 +862,18 @@ function MinStarRow({
 }) {
   const stars = [0, 1, 2, 3, 4, 5] as const
   return (
-    <div className="flex gap-1.5" role="group" aria-label={t('Minimum rating')}>
+    <div
+      // On a phone on its side, the column has no room for six choices of 44 px in a row.
+      className="grid grid-cols-6 gap-1.5 max-lg:short:grid-cols-3"
+      role="group"
+      aria-label={t('Minimum rating')}
+    >
       {stars.map((s) => (
         <button
           key={s}
           type="button"
           aria-pressed={value === s}
-          className="chip min-w-0 flex-1 justify-center gap-0.5 px-1 max-lg:min-h-control"
+          className="chip min-w-0 justify-center gap-0.5 px-1 max-lg:min-h-control"
           onClick={() => onChange(s)}
           aria-label={
             s === 0 ? t('Any rating') : count(s, 'At least {n} star', 'At least {n} stars')

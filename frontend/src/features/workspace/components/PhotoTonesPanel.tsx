@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { pauseFor } from '../passing'
 import { photoPixels } from '../layers/photoPixels'
 import { clippedParts, highestTone, tonePath, type PhotoTones } from '../photoTones'
 import { tonesOf, useShownTones } from '../shownPixels'
@@ -14,21 +15,27 @@ const EDGE = 1200
 export function useShownPixels(
   rendered: ImageData | null,
   previewUrl: string | null,
-  enabled: boolean
+  enabled: boolean,
+  photoId?: string
 ): ImageData | null {
   const [loaded, setLoaded] = useState<{ url: string; image: ImageData } | null>(null)
   const wanted = enabled && !rendered ? previewUrl : null
   useEffect(() => {
     if (!wanted) return
     let current = true
-    photoPixels(wanted, EDGE).then(
-      (image) => current && setLoaded({ url: wanted, image }),
-      (error) => console.error('The pixels of the photo could not be read', error)
-    )
+    const read = () =>
+      void photoPixels(wanted, EDGE).then(
+        (image) => current && setLoaded({ url: wanted, image }),
+        (error) => console.error('The pixels of the photo could not be read', error)
+      )
+    const pause = photoId ? pauseFor(photoId) : 0
+    const timer = pause ? setTimeout(read, pause) : undefined
+    if (!pause) read()
     return () => {
       current = false
+      clearTimeout(timer)
     }
-  }, [wanted])
+  }, [photoId, wanted])
   if (!enabled) return null
   return rendered ?? (loaded?.url === wanted ? loaded.image : null)
 }
@@ -50,7 +57,9 @@ const CHANNELS = [
 export function ToneCurves({
   tones,
   only,
+  className = 'h-16 w-full',
 }: {
+  className?: string
   tones: PhotoTones | null
   /** Without it, all three colors. */
   only?: (typeof CHANNELS)[number]['name']
@@ -60,7 +69,7 @@ export function ToneCurves({
     <svg
       viewBox="0 0 256 100"
       preserveAspectRatio="none"
-      className="block h-16 w-full"
+      className={`block ${className}`}
       role="img"
       aria-label={t('Histogram, from dark to bright')}
     >
@@ -189,17 +198,16 @@ export function HistogramBar({
   const { open, tones } = useShownTones()
   if (!open) return null
   return (
-    <div
-      role="group"
-      aria-label={t('Brightness of the photo')}
-      className="mx-3 mt-2 flex-shrink-0 overflow-hidden rounded-card bg-photo-backdrop text-on-photo"
-    >
-      <ToneCurves tones={tones} />
-      <div className="flex items-center justify-between gap-2 px-3 text-caption tabular-nums">
+    <div role="group" aria-label={t('Brightness of the photo')} className="histogram-bar">
+      <ToneCurves tones={tones} className="histogram-bar__curves" />
+      <div className="histogram-bar__values">
         <LostParts tones={tones} />
         <MarkButton on={marked} onToggle={onMark} />
       </div>
-      {facts ? <p className="px-3 pb-2 text-caption tabular-nums">{facts}</p> : null}
+      {/* Also without them, so that the tools keep their place from photo to photo. */}
+      <p className="histogram-bar__facts" title={facts ?? undefined}>
+        {facts}
+      </p>
     </div>
   )
 }

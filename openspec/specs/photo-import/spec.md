@@ -195,6 +195,14 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** all photos are uploaded and the server still prepares 600 of them
 - **THEN** every page says how many are left, also after it is loaded again, and says when all are ready
 
+#### Scenario: Photos that are in the project already
+- **WHEN** a user imports 3 photos that the project has
+- **THEN** the project never shows a photo twice, and Arciva says that 3 photos were already here instead of that they were imported
+
+#### Scenario: Two copies of a new file
+- **WHEN** a user imports a new file and a copy of it together
+- **THEN** Arciva says that 1 photo was imported and 1 more was already in the library
+
 #### Scenario: Nothing to import
 - **WHEN** a user chooses files for the library and none of them is a photo
 - **THEN** the library says so
@@ -280,6 +288,27 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 #### Scenario: Upload never finished
 - **WHEN** the upload of a photo broke off more than a day ago
 - **THEN** it no longer takes a place in the project
+
+#### Scenario: Page closed during an import
+- **WHEN** a user closes the page while announced photos have not arrived, or nobody has sent such a photo for ten minutes
+- **THEN** its place in the project says "Not uploaded" and what to do, instead of "Processing", and does not count as on its way
+- **AND** the place can be moved to the trash
+- **AND** the number of photos of the project leaves it out, on its card, in the lists, in the project and at its dates; above the photos, the project also says how many are not uploaded
+
+#### Scenario: The same file fills its place
+- **WHEN** a file is imported whose place says "Not uploaded"
+- **THEN** it fills this place in all projects that have it, and no second photo is added
+- **AND** without a checksum, only a file with the same name, size and folder does so
+- **AND** a photo that another page or device still sends is not taken over
+
+#### Scenario: Restore a place whose photo is here meanwhile
+- **WHEN** a user restores a place "Not uploaded" from the trash, and its file was imported again meanwhile
+- **THEN** no empty place stands beside the photo: the photo is in the projects of the place, and has its marks
+- **AND** without a checksum the place comes back, as nobody can tell whether it is the same file
+
+#### Scenario: Place beside the photo
+- **WHEN** a file is imported again that the library has, and an empty place still waits for it
+- **THEN** the place is merged into the photo
 
 #### Scenario: Imported again after a break
 - **WHEN** a photo is imported again whose first upload did not finish
@@ -417,6 +446,11 @@ The API and the worker SHALL NOT start with a native image module that was built
 
 ### Requirement: Send only what is missing
 A device SHALL be able to ask with the SHA-256 checksums of its files which of them the account already has. The answer SHALL tell new, present, trashed and deleted files apart. A file whose upload broke off, or whose original is lost, SHALL count as new. Nothing SHALL be told about the files of other accounts, also not by the checksum of a new photo.
+
+#### Scenario: Two copies of a file at the same moment
+- **WHEN** two copies of a file that the library has arrive at the same moment
+- **THEN** both uploads end without an error, and the project has the photo once
+- **AND** the card of the project counts it once
 
 #### Scenario: The same files again
 - **WHEN** a device asks for the files of an event that were imported from another device

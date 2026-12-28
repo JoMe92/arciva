@@ -1,5 +1,5 @@
 import { count, t } from './i18n'
-import { LOCALE, fixed } from './language'
+import { LOCALE, fixed, localNumber } from './language'
 
 /**
  * How a date, a number, a size, a share and a duration are written. Every one has one form,
@@ -52,14 +52,14 @@ export const formatMonth = (moment: Moment | null | undefined) => written(MONTH,
 export const formatMonthYear = (moment: Moment | null | undefined) => written(MONTH_YEAR, moment)
 
 /** "1,234" */
-export const formatNumber = (value: number) => value.toLocaleString(LOCALE)
+export const formatNumber = (value: number) => localNumber(value)
 
 /** "2.5": always `digits` places and no groups, so that it can be typed again. */
 export const formatDecimal = fixed
 
 /** "2.8" and "35": at most `digits` places, for what a camera measured. */
 export const formatRounded = (value: number, digits: number) =>
-  value.toLocaleString(LOCALE, { maximumFractionDigits: digits, useGrouping: false })
+  localNumber(value, { maximumFractionDigits: digits, useGrouping: false })
 
 /**
  * "1.2k", only where a whole number has no room: in trees and on the map. Below a
@@ -89,7 +89,7 @@ export function formatBytes(bytes: number | null | undefined): string {
     unit += 1
   }
   const digits = unit ? places(value) : 0
-  return `${value.toLocaleString(LOCALE, { maximumFractionDigits: digits })} ${UNITS[unit]}`
+  return `${localNumber(value, { maximumFractionDigits: digits })} ${UNITS[unit]}`
 }
 
 /**
@@ -101,12 +101,21 @@ export function formatPercent(share: number, digits = 0): string {
   const steps = 100 * 10 ** digits
   // 0.29 × 100 is 28.999999999999996.
   const whole = Math.floor(share * steps + 1e-6) / steps
-  return whole.toLocaleString(LOCALE, {
+  return localNumber(whole, {
     style: 'percent',
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })
 }
+
+/** "$1.50", what a provider charges. */
+export const formatDollars = (value: number) =>
+  value.toLocaleString(LOCALE, {
+    style: 'currency',
+    currency: 'USD',
+    // British English would write "US$1.50".
+    currencyDisplay: 'narrowSymbol',
+  })
 
 /** "6000 × 4000", or "21 × 29.7 cm" with a unit. No groups: these are not amounts. */
 export function formatSize(width: number, height: number, unit?: 'px' | 'cm'): string {

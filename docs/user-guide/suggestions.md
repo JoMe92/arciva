@@ -31,11 +31,13 @@ Arciva measures the brightness, the colours and the lines of a photo and suggest
 
 The result is ordinary slider values in the **Edit** tab. Change them as you like. If Arciva finds nothing to improve, it leaves the photo alone.
 
+**Straighten** goes by upright walls, posts and horizons, and turns a photo by at most 7.5 degrees. If the lines contradict each other, as in a view up a tower, or a horizon disappears in the haze, it changes nothing. A crop of your own is replaced by **Straighten**, and stays with **All corrections**.
+
 Automatic corrections do not know what you intended. A silhouette or a foggy morning may become too bright. Use **Undo** in that case.
 
 ## Best of similar photos
 
-**Library → Similar photos** groups shots that show nearly the same and marks one as **Suggested**. Photos that you rated or picked come first, then those with more to show, for example a higher resolution.
+**Library → Similar photos** groups shots that show nearly the same and marks one as **Suggested**. The comparison runs in the background, and the page says [how far it is](library.md#similar-photos). Photos that you rated or picked come first, then those with more to show, for example a higher resolution.
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
@@ -62,7 +64,13 @@ Arciva can find out what is in your photos, and in which others the same person,
 
 **Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
 
-**Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**. You can name them, hide those you do not care about, or let Arciva forget them.
+**Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**.
+
+**Correct a person.** Tap somebody there to see all photos. Below **Please check** is what Arciva only thinks, the least certain first. Select the wrong ones and choose **Not this person**, or **This is somebody else…** to say who it is. Faces that look like the wrong ones leave with them, and a message says how many. The date below a face opens the whole photo. You can also name, hide or forget somebody here.
+
+**Is this the same person?** If two groups look alike, the page asks. **Yes** makes them one, for example somebody with and without a beard. **Unknown faces** shows clear faces that belong to nobody: select those of one person and give them a name.
+
+**Does Arciva learn from this?** Yes, for your library. The models themselves stay as they are, but every new face is compared with the faces you confirmed, and with those you refused. A few confirmed photos from different sides and years help most.
 
 **Find by the look.** With **Find animals and things** on, [Search by meaning](#search-by-meaning) also works without the AI. **Photos that look like this**, below **In this photo**, shows photos with a similar scene, light and mood in the library, the closest first.
 
@@ -74,7 +82,7 @@ What it cannot do:
 - Recognise somebody from behind. On the same day, photos with the same clothes are shown as similar.
 - Look at videos.
 
-> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The assistant does not get the names. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
+> **Faces are biometric data.** They stay in the database of your server, and are not in exports, shared galleries or backups of projects. The [assistant](#assistant) does not learn the names at first. Turn on **Tell the assistant the names** if you want to ask it for "Anna by the lake". Then the names also go to Claude or ChatGPT. It never gets what Arciva knows about a face, and it does not recognise anybody by itself. If you take photos for others, you usually need the consent of the people in them. Turning **Recognise people** off deletes what Arciva knows about faces, and the names of people.
 
 ## Switch on the AI
 
@@ -96,7 +104,7 @@ The pictures below show example values.
 
 The AI describes in English and in detail what a photo shows, so that the search also finds small things in it, and suggests one to five stars. Only the best photos of your whole library get a suggested pick.
 
-![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and a ✦. Your own stars look different.")
+![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and the sign of the AI. Your own stars look different.")
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
 
@@ -188,7 +196,7 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 
 ### Assistant
 
-**Assistant** (✦) or the key `A` opens a chat beside every page. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
+**Assistant** or the key `A` opens a chat beside every page. Its sign is the frame a camera shows around what it has found, and it marks everything that comes from the AI. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
 
 ![The assistant beside an open photo](images/ai-assistant.webp "The assistant suggests what you could ask.")
 
@@ -197,26 +205,46 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Edit | "Make this photo a bit warmer." |
 | Ask about a photo | "What works in this photo, and what does not?" "Why does it have this rating?" |
 | Edit only a part | "Make only the sky darker." "Brighten the dog, and leave the rest." |
+| Use a template for layers | "Use the template Darken the sky." "Prepare Dodge & Burn for me." |
+| Develop scans of film | "Develop these negatives like Kodak Gold 200." "Which films are there?" |
+| Add grain | "Give this photo the grain of a pushed black and white film." |
 | Even out a series | "Compare all edited photos and even out the brightness." |
 | Hand over a whole task | "Sort all photos without a project by subject." "Choose the ten best." |
 | Transfer a look | Attach a picture with the paper clip, or drop it: "Give my photo this look." |
 | Try the style of a photographer | "Develop this photo in the style of Saul Leiter." There are 22 to choose from. For others, attach an example. |
 | Learn how Arciva works | "How do I crop a photo? Show me." It highlights what to press. |
+| Share photos with clients | "How do I connect Fly.io?" "How do I use the selection of my client?" |
+| Find people | "Find more photos of the person in this photo." "Show me Anna and Tom together." This needs [recognition](#people-and-things) to be on. |
 | Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
 
 For a part of a photo, the assistant selects the sky, a person, an animal or an object, draws around an area, paints with a brush or uses a gradient. It checks the edge of the mask before it answers. The result is a normal layer with a name, which you can change or remove under **Edit → Layers**.
 
+The assistant also knows the [templates for layers](editing.md#templates-ready-layers), including your own. Those with a gradient, a circle or an object it applies by itself. Those with a brush, such as **Dodge & Burn** or **Softer skin**, it only prepares: choose the layer under **Edit → Layers**, then **Brush**, and paint. On a computer, **Brush** is under **Mask**. The layers of **Dodge & Burn** turn the brush on by themselves. The photo does not change before that.
+
 To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
 
-**Make it larger:** drag the left edge of the chat to make it as wide as you like, up to half of the screen. A double click on the edge resets it. The button with the two arrows fills the whole screen, also on a phone. Escape leads back.
+**Share the screen:** the chat never covers the page. On a computer it is beside the page: drag its left edge to make it as wide as you like, up to half of the screen, and double-click the edge to reset it. **Half of the screen** gives the chat and the page a half each, and the width from before when you press it again. On a phone the page is in the upper half and the chat in the lower one. Escape closes the chat.
+
+**In the settings and other dialogs:** the button **Assistant** at the top opens the chat beside the dialog, on a phone below it. What you have entered stays. The assistant learns which dialog and which part is open, shown as **About:** above the field, and the error message that is there. It never gets what is in the fields, and passwords, tokens and keys are taken out of the message. Below an error in **Settings → Sharing**, **Ask the assistant** prepares the question for you. To let the assistant open another page, close the dialog first.
+
+**Copy:** **Copy** below an answer copies all of it. Commands for a terminal stand in a block of their own, with **Copy command**. If your browser does not allow this, for example without HTTPS, the text is selected, and you copy it yourself.
 
 You can close the chat during a long task. A dot on its button shows when it is done.
+
+**Several chats:** **New chat** begins another conversation and keeps the ones before. The name of the chat at the top opens the list of all chats, the one you used last first. A chat is named after its first request.
+
+- **Projects:** a chat that begins while a project is open belongs to this project, and the list shows the chats of the open project first. **Move to a project…** changes that. It only sorts the list: a request is always about the page that is open.
+- **Rename…** gives a chat another name.
+- **Archive** takes a chat out of the list. **Archived chats** shows them: you can read them there, and **Unarchive** puts one into the list again.
+- **Delete…** removes a chat with its requests and example pictures. What the assistant changed in your photos stays, and can then no longer be undone from the chat.
+
+The assistant remembers a conversation only in its own chat, and works on one request at a time. If it works in another chat, the chat says so and leads you there.
 
 **Many photos:** you can ask for thousands at once, for example "Edit all photos with 4 stars or more." The step shows how many are done, and you can use Arciva meanwhile. If the work is interrupted, the chat says how many photos were changed and how many are left. **Continue** goes on with exactly these, even after a restart of the server.
 
 **Whose stars?** If some of these photos only have stars that the AI suggested, the assistant asks first. It tells you how many photos you rated yourself, and you choose between all photos and only yours.
 
-In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.
+In the **Looks** tool, **Look from the assistant…** has two shortcuts for this: **Like another picture…** and **In the style of…**.
 
 ![The tool Looks with the shortcuts to the assistant](images/ai-looks.webp "Looks by the assistant")
 
@@ -224,7 +252,7 @@ In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match 
 
 ![The assistant asks before it moves two photos to the trash](images/ai-task.webp "The question shows the photos. Without an answer, nothing changes.")
 
-- You see each step, can stop at any time, and undo everything an answer changed at once.
+- You see each step, can stop at any time, and undo everything an answer changed at once. This works for your newest 30 answers. An older one says that it is too old to be undone.
 - It asks before it moves photos to the trash, removes them from a project, or changes more than 50.
 - It cannot delete anything for good, import from your device, change accounts or passwords, or reach the internet or your other files.
 - It only uses the normal editing tools. It never generates pictures or changes the original image.

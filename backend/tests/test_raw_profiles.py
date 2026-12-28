@@ -89,6 +89,20 @@ async def test_profiles_of_a_photo(client, raw_photo):
 
 
 @pytest.mark.asyncio
+async def test_names_of_profiles_do_not_wait_for_the_file(
+    client, raw_photo, monkeypatch
+):
+    url = f"/v1/assets/{raw_photo.id}/profiles"
+    complete = (await client.get(url)).json()
+
+    async def read(source):
+        raise AssertionError("The file was read")
+
+    monkeypatch.setattr("backend.app.routers.assets.developer.read", read)
+    assert (await client.get(url, params={"check": "false"})).json() == complete
+
+
+@pytest.mark.asyncio
 async def test_finished_pictures_have_no_profiles(client, add_photo):  # noqa: F811
     photo = await add_photo(jpeg((90, 120, 150), (300, 200)), "photo.jpg")
     found = (await client.get(f"/v1/assets/{photo.id}/profiles")).json()

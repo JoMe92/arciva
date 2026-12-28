@@ -42,6 +42,7 @@ describe('AppMenu', () => {
       'New project',
       'Library',
       'Archive',
+      'Color profiles',
       'Keyboard shortcuts',
       'Settings',
     ])
@@ -54,6 +55,8 @@ describe('AppMenu', () => {
     show()
     fireEvent.contextMenu(screen.getByRole('link'), { button: 2 })
     expect(entries().slice(0, 2)).toEqual(['Open', 'Open in new tab'])
+    for (const entry of screen.getAllByRole('menuitem'))
+      expect(entry.querySelector('svg')).not.toBeNull()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open' }))
     expect(screen.getByText('At /trash')).toBeInTheDocument()
   })

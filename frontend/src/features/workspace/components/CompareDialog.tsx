@@ -42,6 +42,7 @@ export function CompareDialog({
   const zoomRef = useRef<ZoomHandle>(null)
   const { compact } = useCompactLayout()
   const [view, setView] = useState(WHOLE)
+  const shownZoom = view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')
   const asking = useAgentOpen()
   useTellAgent(
     {
@@ -115,11 +116,11 @@ export function CompareDialog({
         <button
           type="button"
           onClick={() => setView(WHOLE)}
-          aria-label={t('Fit the photos')}
+          aria-label={`${shownZoom}, ${t('Fit the photos')}`}
           title={t('Fit the photos (0)')}
           className="btn btn--photo min-w-16 px-3 tabular-nums"
         >
-          {view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')}
+          {shownZoom}
         </button>
         {compact ? null : (
           <button
@@ -182,6 +183,7 @@ export function CompareDialog({
                         onChange(photo.id, { rating: photo.rating === value ? 0 : value })
                       }
                       aria-label={count(value, 'Rate {n} star', 'Rate {n} stars')}
+                      title={count(value, 'Rate {n} star', 'Rate {n} stars')}
                       aria-pressed={photo.rating >= value}
                       className={`flex h-11 w-9 min-w-0 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
                     >

@@ -1,4 +1,5 @@
 import { CopyIcon, PasteIcon } from './icons'
+import { ResetIcon } from './QuickFixSlider'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
@@ -26,7 +27,9 @@ export function EditActions({
   onUndo,
   onRedo,
   onCopy,
+  painted = false,
   onPaste,
+  versions,
   reset,
   busy,
 }: {
@@ -36,8 +39,12 @@ export function EditActions({
   onRedo?: () => void
   /** Undefined without edits. */
   onCopy?: () => void
+  /** The photo has layers that belong to its places. */
+  painted?: boolean
   /** Undefined while nothing was copied. */
   onPaste?: () => void
+  /** The button for them, beside the one that resets. */
+  versions?: React.ReactNode
   /** Why nothing can be reset, or what happens. */
   reset: { label: string; hint: string; onReset?: () => void }
   busy: boolean
@@ -57,7 +64,11 @@ export function EditActions({
     },
     {
       label: t('Copy edits'),
-      title: onCopy ? t('Copy edits (C)') : t('There are no edits to copy.'),
+      title: onCopy
+        ? t('Copy edits (C)')
+        : painted
+          ? t('Painted layers cannot be copied.')
+          : t('There are no edits to copy.'),
       icon: <CopyIcon className="h-4 w-4" />,
       onSelect: onCopy,
     },
@@ -72,30 +83,38 @@ export function EditActions({
     <div
       role="group"
       aria-label={t('All edits')}
-      className="wide-bar relative flex flex-shrink-0 items-center gap-1 border-b border-border px-3 py-1.5"
+      className="wide-bar @container relative flex-shrink-0 border-b border-border px-3 py-1.5"
     >
-      {actions.map(({ label, title, icon, onSelect }) => (
-        <button
-          key={label}
-          type="button"
-          disabled={!onSelect}
-          onClick={onSelect}
-          aria-label={label}
-          title={title}
-          className="icon-button"
-        >
-          {icon}
-        </button>
-      ))}
-      <button
-        type="button"
-        disabled={!reset.onReset}
-        onClick={reset.onReset}
-        title={reset.hint}
-        className="btn btn--secondary btn--compact ml-auto min-w-0 px-3"
-      >
-        <span className="truncate">{reset.label}</span>
-      </button>
+      {/* One line at every width: the button that resets loses its word first. */}
+      <div className="flex items-center gap-1">
+        {actions.map(({ label, title, icon, onSelect }) => (
+          <button
+            key={label}
+            type="button"
+            disabled={!onSelect}
+            onClick={onSelect}
+            aria-label={label}
+            title={title}
+            className="icon-button"
+          >
+            {icon}
+          </button>
+        ))}
+        <div className="ml-auto flex min-w-0 items-center gap-1">
+          {versions}
+          <button
+            type="button"
+            disabled={!reset.onReset}
+            onClick={reset.onReset}
+            aria-label={reset.label}
+            title={reset.hint}
+            className="btn btn--secondary btn--compact w-9 min-w-0 shrink-0 px-0 @min-[26.5rem]:w-auto @min-[26.5rem]:shrink @min-[26.5rem]:px-3"
+          >
+            <ResetIcon className="h-4 w-4 @min-[26.5rem]:hidden" />
+            <span className="hidden truncate @min-[26.5rem]:inline">{reset.label}</span>
+          </button>
+        </div>
+      </div>
       {/* It takes no room, so that the sliders do not move. */}
       <span role="status" className="sr-only">
         {busy ? t('Updating the photo…') : ''}

@@ -101,7 +101,15 @@ async function walk(browser, name, options) {
   await go('projects', () => page.waitForTimeout(2000))
   await go('projects-filters', () => tap(button(/filter/i).first()))
   await page.goto(BASE)
-  await go('projects-new', () => tap(button(/new project|create/i).first()))
+  await go('projects-new', async () => {
+    // On a phone, it is in the menu of the "+".
+    const add = button(/^add$/i).first()
+    const create = button(/new project|create/i).first()
+    await add.or(create).first().waitFor()
+    if (await create.isVisible()) return tap(create)
+    await tap(add)
+    await tap(page.getByRole('menuitem', { name: /new project/i }))
+  })
   await escape()
   await go('library', async () => {
     await page.goto(`${BASE}/library`)

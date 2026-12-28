@@ -1,0 +1,5 @@
+- [x] Sign of the AI, in the design system and its gallery
+- [x] Full screen removed: button, dialog, keys, texts and tests
+- [x] Button for the half, kept by the device
+- [x] Page beside the chat from 1024 px, above it on phones, with navigation and bars
+- [x] Specification, guide of the assistant, user guide and design system

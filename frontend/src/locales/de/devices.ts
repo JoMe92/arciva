@@ -147,8 +147,6 @@ const texts: Texts = {
   'Helps as soon as you have signed in, without opening Arciva.':
     'Hilft, sobald du dich am Computer angemeldet hast, auch ohne Arciva zu öffnen.',
   'Use the graphics card': 'Grafikkarte nutzen',
-  'Recognises people and things faster. New, so off at first.':
-    'Erkennt Personen und Dinge schneller. Noch neu, deshalb zunächst ausgeschaltet.',
   '{value} in work · {value2} done since the last start · {failed} failed':
     '{value} in Arbeit · {value2} erledigt seit dem letzten Start · {failed} fehlgeschlagen',
   '{value} in work · {value2} done since the last start':
@@ -192,8 +190,8 @@ const texts: Texts = {
   Until: 'Bis',
   // features/devices/HomeStorage.tsx
   'Storage at home': 'Speicher zu Hause',
-  'Connect another': 'Weiteren verbinden',
-  'Connect a storage': 'Speicher verbinden',
+  'Connect another…': 'Weiteren verbinden…',
+  'Connect a storage…': 'Speicher verbinden…',
   'Could not load the storage at home. {message}':
     'Der Speicher zu Hause konnte nicht geladen werden. {message}',
   'None. If this server runs at a provider, a NAS or computer at home can keep all originals and a backup. It calls this server, so nothing has to be opened at home.':

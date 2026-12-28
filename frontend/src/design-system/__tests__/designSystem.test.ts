@@ -11,6 +11,11 @@ const DOCS = import.meta.glob<string>('../../../../docs/design-system/*.md', {
   import: 'default',
   eager: true,
 })
+const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
 const COMPONENTS = Object.keys(import.meta.glob('/src/**/*.tsx'))
 const css = Object.values(CSS).join('\n')
 
@@ -49,6 +54,18 @@ describe('design system', () => {
       ratio: contrast(theme[on], theme[below]),
     })).filter(({ ratio, min }) => !(ratio >= min))
     expect(tooPale).toEqual([])
+  })
+
+  // Tailwind makes no class for a color it does not know, and says nothing about it.
+  it('has every color of a surface that a component uses', () => {
+    const known = new Set([...css.matchAll(/--color-(surface[\w-]*):/g)].map((match) => match[1]))
+    expect(known.size).toBeGreaterThan(1)
+    const unknown = Object.entries(SOURCES).flatMap(([path, source]) =>
+      [...source.matchAll(/(?<![\w-])(?:bg|text|border|from|to)-(surface[a-z-]*)/g)]
+        .filter((match) => !known.has(match[1]))
+        .map((match) => `${path}: ${match[0]}`)
+    )
+    expect(unknown).toEqual([])
   })
 
   it('has the fixed colors that the pairs are checked with', () => {

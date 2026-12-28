@@ -8,6 +8,10 @@ type Job = {
   url: string
   key: string
   adjustments: QuickFixAdjustments
+  /** The longest side of a smaller picture, which is ready sooner. */
+  edge?: number
+  /** It is on the screen, so it comes before the others. */
+  inSight: boolean
   signal: AbortSignal
   done: (thumb: Thumb) => void
 }
@@ -51,20 +55,23 @@ const keepSource = (source: string, image: ImageData | null) =>
   keep(sources, source, image, (kept) => kept)
 
 /** What to load. The same file has other colors when it is read as film. */
-const sourceOf = ({ url, adjustments }: Pick<Job, 'url' | 'adjustments'>) =>
-  needsPlainValues(adjustments.film) ? `${url}#plain` : url
+const sourceOf = ({ url, adjustments, edge }: Pick<Job, 'url' | 'adjustments' | 'edge'>) =>
+  `${url}#${needsPlainValues(adjustments.film) ? 'plain' : ''}#${edge ?? ''}`
 
 async function readPixels(source: string): Promise<ImageData> {
-  const [url, plain] = source.split('#')
+  const [url, plain, edge] = source.split('#')
   const response = await loadFile(url)
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
   const bitmap = await createImageBitmap(await response.blob(), {
     colorSpaceConversion: plain ? 'none' : 'default',
   })
-  const { width, height } = bitmap
+  const scale = edge ? Math.min(1, Number(edge) / Math.max(bitmap.width, bitmap.height)) : 1
+  const width = Math.max(1, Math.round(bitmap.width * scale))
+  const height = Math.max(1, Math.round(bitmap.height * scale))
   const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('Could not get a canvas')
-  context.drawImage(bitmap, 0, 0)
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(bitmap, 0, 0, width, height)
   bitmap.close()
   return context.getImageData(0, 0, width, height)
 }
@@ -82,12 +89,31 @@ async function loadSource(source: string) {
   void work()
 }
 
+/** The thumbnail at `url` with its edits. One that a tile has drawn already is there at once. */
+export async function renderThumb(
+  assetId: string,
+  url: string,
+  adjustments: QuickFixAdjustments,
+  signal: AbortSignal
+): Promise<ImageData> {
+  const key = JSON.stringify(adjustments)
+  const known = finished.get(assetId)
+  if (known?.url === url && known.key === key) return known.image
+  const source = sourceOf({ url, adjustments })
+  const pixels = sources.get(source) ?? (await readPixels(source))
+  keepSource(source, pixels)
+  const image = await renderPixels(pixels, assetId, adjustments, signal)
+  keep(finished, assetId, { url, key, image }, (kept) => kept.image)
+  return image
+}
+
 /** Renders what is waiting. Files that take long to load do not hold up the others. */
 async function work() {
   if (running) return
   running = true
   for (;;) {
-    const next = [...waiting].find(([, job]) => sources.get(sourceOf(job)))
+    const ready = [...waiting].filter(([, job]) => sources.get(sourceOf(job)))
+    const next = ready.find(([, job]) => job.inSight) ?? ready[0]
     if (!next) break
     const [tile, job] = next
     waiting.delete(tile)
@@ -114,13 +140,19 @@ async function work() {
 /**
  * The thumbnail at `url` with its edits, or null as long as there is none. While newer
  * edits are rendered, the previous picture stays. Unless it `mayRender`, it only gives
- * what is there already.
+ * what is there already. With `edge`, it is a smaller picture. `exact` shows no picture of
+ * other edits or of another photo in the meantime.
  */
 export function useThumbRender(
   assetId: string,
   url: string | null,
   adjustments: QuickFixAdjustments | null,
-  mayRender = true
+  mayRender = true,
+  {
+    edge,
+    inSight = true,
+    exact = false,
+  }: { edge?: number; inSight?: boolean; exact?: boolean } = {}
 ): ImageData | null {
   const [thumb, setThumb] = useState(() => {
     const known = finished.get(assetId)
@@ -128,6 +160,12 @@ export function useThumbRender(
   })
   const tileRef = useRef({})
   const signalRef = useRef<AbortSignal | null>(null)
+  const inSightRef = useRef(inSight)
+  useEffect(() => {
+    inSightRef.current = inSight
+    const job = waiting.get(tileRef.current)
+    if (job) job.inSight = inSight
+  }, [inSight])
 
   useEffect(() => {
     const tile = tileRef.current
@@ -158,6 +196,8 @@ export function useThumbRender(
       url,
       key,
       adjustments: JSON.parse(key) as QuickFixAdjustments,
+      edge,
+      inSight: inSightRef.current,
       signal,
       done: setThumb,
     }
@@ -165,7 +205,8 @@ export function useThumbRender(
     const source = sourceOf(job)
     if (sources.has(source)) void work()
     else void loadSource(source)
-  }, [assetId, key, mayRender, url])
+  }, [assetId, edge, key, mayRender, url])
 
-  return key && thumb ? thumb.image : null
+  if (!key || !thumb || (exact && (thumb.key !== key || thumb.url !== url))) return null
+  return thumb.image
 }

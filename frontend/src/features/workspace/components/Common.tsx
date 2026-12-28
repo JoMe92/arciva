@@ -4,7 +4,9 @@ import { ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
+import { useAgentShown } from '../../agent/agentStore'
 import { useDialogFocus } from '../../../shared/hooks/useDialogFocus'
+import { useReportDialog } from '../../../shared/openDialogs'
 import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { colorName } from '../../../shared/colorName'
@@ -25,6 +27,8 @@ type OverlayDialogProps = {
   footer?: React.ReactNode
   maxWidthClass?: string
   anchorRect?: DOMRect | null
+  /** As a sheet it has its full height at once. It stands at the bottom, so tabs in it would move. */
+  steady?: boolean
 }
 
 export function OverlayDialog({
@@ -36,9 +40,12 @@ export function OverlayDialog({
   footer,
   maxWidthClass = 'max-w-md',
   anchorRect,
+  steady = false,
 }: OverlayDialogProps) {
   const { compact } = useCompactLayout()
   const panelRef = useRef<HTMLDivElement | null>(null)
+  const chatBeside = useAgentShown()
+  useReportDialog(title, false, panelRef)
   useDialogFocus(panelRef)
   const anchored = Boolean(anchorRect) && !compact
 
@@ -48,12 +55,14 @@ export function OverlayDialog({
     if (!panel || !anchored || !anchorRect) return
     const margin = 16
     const width = panel.offsetWidth
-    const left = Math.min(anchorRect.right - width, window.innerWidth - width - margin)
+    // The assistant takes a part of the window, and the backdrop leaves it free.
+    const room = panel.parentElement?.clientWidth || window.innerWidth
+    const left = Math.min(anchorRect.right - width, room - width - margin)
     const top = anchorRect.bottom + 12
     panel.style.left = `${Math.max(margin, left)}px`
     panel.style.top = `${top}px`
     panel.style.maxHeight = `${Math.max(200, window.innerHeight - top - margin)}px`
-  }, [anchored, anchorRect])
+  }, [anchored, anchorRect, chatBeside])
 
   const backdropClass = compact
     ? 'flex items-end justify-center bg-black/40'
@@ -61,12 +70,13 @@ export function OverlayDialog({
       ? 'bg-black/20'
       : 'flex items-center justify-center bg-black/20 px-4 py-8'
   const panelClass = compact
-    ? 'sheet-in max-h-[85dvh] w-full max-w-xl rounded-t-3xl text-[14px]'
+    ? `sheet-in ${steady ? 'h-[85dvh]' : 'max-h-[85dvh]'} w-full max-w-xl rounded-t-3xl text-[14px]`
     : `w-full ${maxWidthClass} rounded-card text-[12px] ${anchored ? 'absolute' : 'max-h-full'}`
 
   return createPortal(
     <div
       className={`fixed inset-0 z-[70] ${backdropClass}`}
+      data-assistant="beside"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose()
@@ -77,7 +87,7 @@ export function OverlayDialog({
         id={id}
         ref={panelRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!chatBeside}
         aria-label={title}
         tabIndex={-1}
         className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl outline-none ${panelClass}`}
@@ -93,6 +103,7 @@ export function OverlayDialog({
           title={title}
           onClose={onClose}
           actions={headerAction}
+          assistant
           closeLabel={say('Close {title}', { title })}
         />
         <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">

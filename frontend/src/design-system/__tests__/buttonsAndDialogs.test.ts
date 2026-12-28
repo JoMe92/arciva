@@ -31,6 +31,7 @@ const FILES = [
   'components/modals/ModalShell.tsx',
   'components/modals/ProjectFields.tsx',
   'components/modals/ProjectSettingsDialog.tsx',
+  'features/agent/AgentChats.tsx',
   'features/agent/AgentPanel.tsx',
   'features/ai/SearchSettings.tsx',
   'features/auth/NewDeviceNotice.tsx',
@@ -46,6 +47,7 @@ const FILES = [
   'features/hub/components/ImportQueueDialog.tsx',
   'features/hub/components/ProjectPicker.tsx',
   'features/hub/components/SimilarViewer.tsx',
+  'features/things/PhotoTile.tsx',
   'features/things/ThingDialog.tsx',
   'features/workspace/components/CompareDialog.tsx',
   'features/workspace/components/CropControls.tsx',
@@ -57,7 +59,7 @@ const FILES = [
   'pages/ConnectServer.tsx',
   'pages/CreationEditor.tsx',
   'pages/People.tsx',
-  'pages/SharedGallery.tsx',
+  'pages/Person.tsx',
   'pages/Similar.tsx',
   'pages/Switch.tsx',
   'shared/components/VideoPlayer.tsx',
@@ -75,20 +77,16 @@ const OWN: Record<string, [count: number, why: string]> = {
   ],
   'features/creations/PageOverview.tsx': [1, 'the picture of a page'],
   'features/hub/components/SimilarViewer.tsx': [1, 'the small pictures of the group'],
+  'features/things/PhotoTile.tsx': [1, 'the tile of a photo'],
   'features/workspace/components/CompareDialog.tsx': [
     3,
     'stars, pick and reject, which carry their colour as in the bar for ratings',
   ],
-  'features/workspace/components/LooksTool.tsx': [
-    2,
-    'the picture of a look, and the bin in its corner, where a round button of 44 px would hide it',
-  ],
-  'pages/People.tsx': [1, 'the tile of a person'],
-  'pages/SharedGallery.tsx': [2, 'the tile of a photo and its mark for choosing'],
+  'features/workspace/components/LooksTool.tsx': [1, 'the picture of a look'],
   'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
 
-const SHARED = /\b(btn|icon-button|chip|nav-link|color-swatch)\b/
+const SHARED = /\b(btn|icon-button|chip|nav-link|color-swatch|choice-tile)\b/
 
 /** Every opening tag of a button, also when an arrow function in it has a ">". */
 function buttons(text: string): string[] {
@@ -155,7 +153,8 @@ describe('buttons', () => {
 
   it('are never filled in a card or in a panel beside the page (BTN-1)', () => {
     const filled = [
-      'features/agent/AgentPanel.tsx',
+      'features/agent/AgentChats.tsx',
+  'features/agent/AgentPanel.tsx',
       'features/devices/HelpAnother.tsx',
       'features/devices/HelperCard.tsx',
       'features/devices/StorageCard.tsx',
@@ -243,11 +242,11 @@ describe('dialogs', () => {
       'features/creations/PageOverview.tsx',
       'features/devices/ConnectDialog.tsx',
       'features/galleries/GallerySelectionDialog.tsx',
-      'features/galleries/ShareGalleryDialog.tsx',
+      'features/galleries/SharedGalleryDialog.tsx',
       'features/hub/components/ImportQueueDialog.tsx',
       'features/things/ThingDialog.tsx',
       'features/workspace/PrintDialog.tsx',
-      'pages/People.tsx',
+      'pages/Person.tsx',
     ]
     // No "Close" in a footer, no "Done" that the dialog wrote itself or filled.
     expect(done.filter((path) => /t\('Close'\)/.test(source(path)))).toEqual([])
@@ -274,11 +273,23 @@ describe('dialogs', () => {
     }
   })
 
+  it('are announced with "…" by the entry that opens them (MENU-3, D208)', () => {
+    const names =
+      'Change capture date|Change place|Title and keywords|Film data|Change film data|' +
+      'Kind of photo|Merge to HDR|Merge to panorama|Social media image|Print|' +
+      'New collage, book or film|Connect a computer|Connect a storage|Connect another'
+    // An entry has a `label`, a button its text, and the title of a dialog is neither.
+    const silent = new RegExp(`(label: |^\\s+\\{)t\\('(${names})'\\)`, 'gm')
+    const found = Object.entries(SOURCES).flatMap(([path, text]) =>
+      [...text.matchAll(silent)].map((match) => `${path}: ${match[2]}`)
+    )
+    expect(found).toEqual([])
+  })
+
   it('go back from a view of the whole window with one arrow (DLG-11)', () => {
     for (const [path, label] of [
       ['features/hub/components/SimilarViewer.tsx', 'Back to the groups'],
       ['features/workspace/components/CompareDialog.tsx', 'Back to the project'],
-      ['pages/SharedGallery.tsx', 'Back to the gallery'],
     ]) {
       const text = source(path)
       const back = buttons(text).find((tag) => tag.includes(`aria-label={t('${label}')}`))

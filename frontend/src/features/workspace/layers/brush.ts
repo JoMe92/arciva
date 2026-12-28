@@ -15,6 +15,10 @@ const MAX_NUMBERS = 7000
 /** Fraction of the long edge. Small brushes need finer steps than large ones. */
 export const brushRadius = (size: number) => SMALLEST * (LARGEST / SMALLEST) ** size
 
+/** The opposite of `brushRadius`. */
+export const brushSize = (radius: number) =>
+  Math.max(0, Math.min(Math.log(radius / SMALLEST) / Math.log(LARGEST / SMALLEST), 1))
+
 const rounded = (value: number) => Math.round(value * 1e5) / 1e5
 
 export function startStroke(
@@ -24,6 +28,24 @@ export function startStroke(
 ): Stroke {
   const points = [rounded(u), rounded(v)]
   return { points, radius: rounded(brushRadius(size)), hardness: 1 - softness, opacity, erase }
+}
+
+/**
+ * How strong a pen paints: a normal pressure is full strength. Null for a mouse and a finger, and
+ * for a pen that says nothing about it.
+ */
+export const penStrength = ({
+  pointerType,
+  pressure,
+}: {
+  pointerType: string
+  pressure: number
+}) => (pointerType === 'pen' && pressure > 0 ? Math.min(1, 2 * pressure) : null)
+
+/** A stroke has one strength: that of the hardest press. */
+export function pressStroke(stroke: Stroke, opacity: number): Stroke {
+  const next = Math.round(opacity * 100) / 100
+  return next > stroke.opacity ? { ...stroke, opacity: next } : stroke
 }
 
 /** The same stroke if the brush hardly moved. */

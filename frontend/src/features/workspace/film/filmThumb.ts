@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { createCropDraft } from '../cropUtils'
 import { loadPixels } from '../layers/photoPixels'
-import type { QuickFixState } from '../quickFixState'
+import { createDefaultQuickFixState, renderedPayload, type QuickFixState } from '../quickFixState'
+import { renderPixels } from '../worker/client'
 import { developFilm, needsPlainValues } from './develop'
 import { t } from '../../../shared/i18n'
 
@@ -16,7 +17,14 @@ const finished = new Map<string, string>()
 let queue: Promise<unknown> = Promise.resolve()
 
 const keyOf = (src: string, { film, crop, geometry }: QuickFixState) =>
-  JSON.stringify([src, film, crop, geometry.flipHorizontal, geometry.flipVertical])
+  JSON.stringify([
+    src,
+    film,
+    crop,
+    geometry.flipHorizontal,
+    geometry.flipVertical,
+    geometry.corners,
+  ])
 
 function keep(key: string, url: string) {
   finished.set(key, url)
@@ -31,6 +39,7 @@ async function drawThumb(src: string, state: QuickFixState): Promise<string> {
   const film = state.film!
   const scan = await loadPixels(src, 512, needsPlainValues(film))
   scan.data.set(developFilm(scan.data, film))
+  if (state.geometry.corners) return drawStraightened(scan, state)
   const whole = document.createElement('canvas')
   whole.width = scan.width
   whole.height = scan.height
@@ -47,9 +56,24 @@ async function drawThumb(src: string, state: QuickFixState): Promise<string> {
   const { flipHorizontal, flipVertical } = state.geometry
   context.scale(flipHorizontal ? -1 : 1, flipVertical ? -1 : 1)
   context.drawImage(whole, -scan.width / 2, -scan.height / 2)
+  return urlOf(canvas)
+}
+
+async function urlOf(canvas: HTMLCanvasElement): Promise<string> {
   const file = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88))
   if (!file) throw new Error(t('The browser could not store the picture'))
   return URL.createObjectURL(file)
+}
+
+/** A canvas cannot draw a perspective, but the renderer can. */
+async function drawStraightened(photo: ImageData, { crop, geometry }: QuickFixState) {
+  const framing = renderedPayload({ ...createDefaultQuickFixState(), crop, geometry }) ?? {}
+  const image = await renderPixels(photo, '', framing, new AbortController().signal)
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  canvas.getContext('2d')!.putImageData(image, 0, 0)
+  return urlOf(canvas)
 }
 
 /** The picture of a scan that was made before, for places that cannot wait. */

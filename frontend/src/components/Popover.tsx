@@ -6,10 +6,12 @@ const MARGIN = 12
 const GAP = 10
 /** So that the point does not leave the round corner. */
 const CORNER = 22
+/** Less than this below the button is too little, if there is more above it. */
+const ENOUGH = 320
 
 /**
- * More about what a button shows. It opens on request only, hangs below its button and points
- * at it, so nobody has to ask where it comes from and how to see it again.
+ * More about what a button shows. It opens on request only, hangs below its button, or above it
+ * at the bottom of the window, and points at it, so nobody has to ask where it comes from and how to see it again.
  *
  * It has no "×": closing it changes nothing. If it is about work that goes on, say so in it.
  */
@@ -43,19 +45,25 @@ export default function Popover({
 
   const place = useCallback(() => {
     const panel = panelRef.current
-    const from = button?.getBoundingClientRect()
-    if (!panel || !from) return
+    // Closed, there is nothing to place, and measuring makes the browser lay out the page.
+    if (!panel || !button) return
+    const from = button.getBoundingClientRect()
     const width = panel.offsetWidth
     const left = Math.max(MARGIN, Math.min(from.right - width, window.innerWidth - width - MARGIN))
-    const top = from.bottom + GAP
+    const below = window.innerHeight - from.bottom - GAP - MARGIN
+    const above = from.top - GAP - MARGIN
+    const wanted = panel.firstElementChild?.scrollHeight ?? 0
+    const goesUp = below < ENOUGH && wanted > below && above > below
     const point = from.left + from.width / 2 - left
     panel.style.left = `${left}px`
-    panel.style.top = `${top}px`
+    panel.style.top = goesUp ? 'auto' : `${from.bottom + GAP}px`
+    panel.style.bottom = goesUp ? `${window.innerHeight - from.top + GAP}px` : 'auto'
+    panel.toggleAttribute('data-above', goesUp)
     panel.style.setProperty(
       '--popover-point',
       `${Math.max(CORNER, Math.min(point, width - CORNER))}px`
     )
-    panel.style.setProperty('--popover-room', `${window.innerHeight - top - MARGIN}px`)
+    panel.style.setProperty('--popover-room', `${goesUp ? above : below}px`)
   }, [button])
 
   // The button moves when its numbers get shorter or something appears beside it.

@@ -273,7 +273,7 @@ async def test_the_server_says_what_is_wrong_without_the_file(
             job_id=job.id,
             asset_id=photo.id,
             number=0,
-            details={"edited": str(photo.id), "images": [], "table": None},
+            details={"edited": str(photo.id), "images": [], "tables": []},
             target="unused",
             state=renderings.WAITING,
         )

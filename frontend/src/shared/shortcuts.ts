@@ -157,9 +157,10 @@ const PROJECT: ShortcutSection[] = [
     title: t('With a layer chosen'),
     keys: [
       ['B', t('Brush for the mask')],
-      ['E', t('Eraser for the mask')],
-      [t('Hold Alt'), t('Change between brush and eraser')],
-      ['M', t('Show the mask always, while painting, or never')],
+      ['E', t('Take away from the mask with the brush')],
+      [t('Hold Alt'), t('Change between adding and taking away')],
+      ['M', t('Show or hide the mask')],
+      ['O', t('Dodge & Burn: change between lightening and darkening')],
       ['[ / ]', t('Smaller or larger brush, also for repairs')],
       [t('Esc'), t('Put the tool away')],
     ],
@@ -168,6 +169,7 @@ const PROJECT: ShortcutSection[] = [
     title: t('Sliders and curves'),
     keys: [
       [t('Arrow keys'), t('Move the slider, or the chosen point of a curve')],
+      [t('Arrow keys'), t('On a color wheel: change the hue (← →) or the saturation (↑ ↓)')],
       [t('Shift + arrow keys'), t('Move it ten times as far')],
       [t('Alt + arrow keys'), t('Move the slider by a tenth of a step')],
       [t('Delete', undefined, 'key'), t('Remove the chosen point of a curve')],

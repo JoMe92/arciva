@@ -1,6 +1,6 @@
 import EmptyState from '../../components/EmptyState'
 import { t } from '../../shared/i18n'
-import { SparkIcon } from './SparkIcon'
+import { AiMark } from './AiMark'
 import type { MeaningSearch } from './useMeaningSearch'
 
 /**
@@ -15,7 +15,7 @@ export default function MeaningSearchState({ meaning }: { meaning: MeaningSearch
       className="flex h-full w-full items-center justify-center overflow-auto"
     >
       <EmptyState
-        icon={<SparkIcon className={`text-ai ${pending ? 'animate-pulse' : ''}`} />}
+        icon={<AiMark className={`text-ai ${pending ? 'animate-pulse' : ''}`} />}
         title={pending ? t('Looking for photos that fit…') : t('The search did not work')}
         action={pending ? undefined : { label: t('Try again'), onSelect: ask }}
         secondAction={{ label: pending ? t('Cancel') : t('Search for words'), onSelect: leave }}

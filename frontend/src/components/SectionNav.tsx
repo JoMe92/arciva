@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useReportPart } from '../shared/openDialogs'
 
 export type Section = { id: string; label: string }
 
@@ -15,18 +16,23 @@ export default function SectionNav({
   label,
   sections,
   first,
+  request,
 }: {
   label: string
   sections: Section[]
   /** The section to begin with. */
   first?: string
+  /** Leads there again whenever it changes, for somebody who has gone on meanwhile. */
+  request?: unknown
 }) {
+  const navRef = useRef<HTMLElement>(null)
   const [current, setCurrent] = useState(first ?? sections[0].id)
   const ids = sections.map(({ id }) => id).join(' ')
 
   useEffect(() => {
     if (first) go(first)
-  }, [first])
+  }, [first, request])
+  useReportPart(navRef, sections.find(({ id }) => id === current)?.label)
 
   useEffect(() => {
     const scroller = document.getElementById(ids.split(' ')[0])?.closest('.overflow-y-auto')
@@ -46,6 +52,7 @@ export default function SectionNav({
 
   return (
     <nav
+      ref={navRef}
       aria-label={label}
       className="no-scrollbar flex flex-shrink-0 gap-1 overflow-x-auto border-b border-border px-2 py-1.5 sm:px-4"
     >

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -17,8 +17,10 @@ from ..constants import UPLOAD_TIME
 from ..storage import PosixStorage
 from . import ai_consent, photo_scan
 from .annotations import sidecar_path
-from .known_files import remember_files, retire_ids
+from .dedup import adopt_duplicate_asset
+from .known_files import FileState, check_files, remember_files, retire_ids
 from .pairing import match_again, pair_photos, places_of
+from .unfinished_uploads import is_expected
 
 logger = logging.getLogger("arciva.trash")
 
@@ -103,8 +105,48 @@ async def move_to_trash(
     return moved
 
 
+async def _drop_filled_places(
+    db: AsyncSession, storage: PosixStorage, user_id: UUID, asset_ids: Iterable[UUID]
+) -> None:
+    """Merge places without a file into the photos that have it.
+
+    While such a place was in the trash, its file was imported as a photo of its own.
+    """
+    for batch in _batches(asset_ids):
+        rows = (
+            await db.execute(
+                select(models.Upload, models.Asset)
+                .join(models.Asset, models.Asset.id == models.Upload.asset_id)
+                .where(
+                    models.Asset.id.in_(batch),
+                    models.Asset.user_id == user_id,
+                    models.Asset.status == models.AssetStatus.UPLOADING,
+                    # Without a checksum, nobody can tell whether it is the same file.
+                    models.Upload.sha256.is_not(None),
+                )
+            )
+        ).all()
+        now = datetime.now(timezone.utc)
+        # What is still being sent is merged when it is complete.
+        places = [(up.sha256, a.id) for up, a in rows if not is_expected(up, a, now)]
+        found = await check_files(db, storage, user_id, [sha for sha, _ in places])
+        for (_, place_id), known in zip(places, found):
+            if known.state != FileState.PRESENT or known.asset_id == place_id:
+                continue
+            place = await db.get(models.Asset, place_id)
+            photo = await db.get(models.Asset, known.asset_id)
+            if place and photo:
+                await adopt_duplicate_asset(
+                    db, duplicate_asset=place, existing_asset=photo, storage=storage
+                )
+                storage.remove_temp(place_id)
+
+
 async def restore_from_trash(
-    db: AsyncSession, asset_ids: Iterable[UUID], user_id: UUID
+    db: AsyncSession,
+    asset_ids: Iterable[UUID],
+    user_id: UUID,
+    storage: PosixStorage,
 ) -> int:
     """Bring photos back to the projects they were in when they were deleted."""
     restored = 0
@@ -140,6 +182,7 @@ async def restore_from_trash(
         restored += len(rows)
         own += [row.id for row in rows]
     await db.commit()
+    await _drop_filled_places(db, storage, user_id, own)
     await pair_photos(db, own)
     logger.info("restore_from_trash: photos=%s", restored)
     return restored
@@ -264,6 +307,11 @@ async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> li
             select(models.Asset).where(
                 models.Asset.status == models.AssetStatus.UPLOADING,
                 models.Asset.created_at < before,
+                # The same file was announced again since then.
+                ~exists().where(
+                    models.Upload.asset_id == models.Asset.id,
+                    models.Upload.arriving_until >= before,
+                ),
             ),
             execution_options=INCLUDE_DELETED,
         )

@@ -55,9 +55,11 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `kept_similar` | Groups of similar photos that the user keeps |
 | `derivatives` | Available previews |
 | `edit_versions` | Edits of a photo in a project that were kept under a name |
-| `looks` | Own looks |
+| `looks` | Own looks, with their group |
+| `layer_presets` | Own templates for layers |
 | `color_profiles` | Own calibrations of cameras and profiles of films |
 | `lookup_tables` | The names of the lookup tables of an account |
+| `photo_looks` | What a photo looks like, as a few bytes, and the group of similar photos it belongs to |
 | `smart_albums` | Saved filters of the library |
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |
@@ -69,7 +71,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `creations` | Drafts: collages, books and films, with the position of every photo and text |
 | `sounds` | Music for films, with title and length |
 | `galleries` | Galleries that are shared by link, with the secret part of the link |
-| `gallery_choices` | What visitors chose or wrote in a gallery on this server |
+| `gallery_visitors`, `gallery_marks`, `gallery_comments` | Who looked at a gallery on this server, and what they chose, rated and wrote |
 | `photo_analyses`, `photo_vectors`, `photo_words` | What the AI found in a photo, and what the search by meaning needs |
 | `agent_turns`, `agent_orders`, `agent_order_photos` | The chat of the assistant, and its changes of many photos |
 | `photo_scans`, `photo_things`, `thing_vectors`, `thing_refusals`, `subjects` | People, animals and things |
@@ -86,6 +88,7 @@ media/
   moving/                        originals that are on their way to another month
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
+  object-views/                  what the model for objects saw in the last 20 photos, 17 MB each
   sounds/<account>/              music for films
   lookup-tables/<sha256>.lut     lookup tables that edits refer to
   exports/                       finished exports
@@ -139,9 +142,9 @@ Developing and recognising can also happen on [other computers](../helpers.md). 
 
 The originals can be on a [storage at home](../home-storage.md) while Arciva runs somewhere else. A program there (`backend/storage_agent/`) asks the server for orders at `/v1/storage`. Orders and answers are signed, because neither side trusts the other blindly. See the specification [home-storage](../../openspec/specs/home-storage/spec.md) and [ADR-0017](adrs/ADR-0017-storage-at-home.md).
 
-### Gallery host
+### Galleries for visitors
 
-Galleries for clients can be on a [small server of their own](../gallery-host.md) (`backend/share/`), with a page of its own (`frontend/src/visitor/`). Arciva sends it copies of the photos and fetches what visitors said (`backend/app/services/gallery_host.py`). The gallery host never connects to Arciva. See [ADR-0019](adrs/ADR-0019-gallery-host.md).
+`backend/share/` answers visitors, and `frontend/src/visitor/` is their page. Arciva serves both for galleries at its own address. Galleries for clients can also be on a [small server of their own](../gallery-host.md) with the same code. Arciva sends it copies of the photos and fetches what visitors said (`backend/app/services/gallery_host.py`). The gallery host never connects to Arciva. See [ADR-0019](adrs/ADR-0019-gallery-host.md).
 
 ### Deleting
 

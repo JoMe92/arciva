@@ -139,7 +139,7 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 | `phone-marks` | Marks of the photo in the project. The values are in `inProjects` | `{times: {rating, label, flag}, base}`. `times` has the time of each mark that waits. A mark that is missing there has arrived. Without `times`, `at` counts for all. `base` is what the server has got, if the user has changed marks again meanwhile |
 | `phone-edits` | Edits of the photo in the project. The values are in `inProjects` | `{base}`, as above. `{"drop": true}` if edits were announced and are not to be sent, also together with `base`. New edits remove `drop` |
 | `version` | A version of the edits | `{name, adjustments}` |
-| `look` | A saved look, only without a server | `{name, adjustments}` |
+| `look` | A saved look, only without a server | `{name, category, adjustments}`, and `own` as in the answer of the server. The edits and a look over them cannot become one here: only the server calculates the table for it, so the phone refuses with 422. A look at full strength without edits is kept |
 | `marks`, `edits` | The outbox: changes that no library has taken over yet, also for photos of the server | As in `shared/saving/outbox.ts` |
 
 - A photo, a project and a kind have one row, apart from `version`. After two photos have become one, there can be two: the later one counts.

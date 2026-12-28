@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { leaveChoice } from '../shared/keyboard'
 
 export type OptionCard<T extends string> = {
   value: T
@@ -42,6 +43,7 @@ export default function OptionCards<T extends string>({
             className="flex flex-wrap items-center gap-x-3 rounded-card border border-border has-checked:border-primary has-checked:bg-surface-subtle has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus"
           >
             <label
+              onClick={leaveChoice}
               className={`flex min-h-control min-w-0 flex-1 ${dense ? 'gap-2 p-2' : 'basis-48 gap-3 p-3'} ${off ? '' : 'cursor-pointer'}`}
             >
               <input

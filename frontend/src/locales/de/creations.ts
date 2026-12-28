@@ -180,6 +180,13 @@ const texts: Texts = {
   // features/creations/AddPhotosDialog.tsx
   'Add photos and videos': 'Fotos und Videos hinzufügen',
   'Only {most} more fit on this page.': 'Auf dieser Seite ist nur noch Platz für {most}.',
+  // features/creations/ProjectDrafts.tsx
+  'Pages with several photos and text, photo books and films of this project appear here.':
+    'Hier erscheinen Seiten mit mehreren Fotos und Text, Fotobücher und Filme dieses Projekts.',
+  'New…': 'Neu…',
+  'Starts with the {photos} you selected.': 'Beginnt mit den {photos}, die du ausgewählt hast.',
+  'Select the photos for it first, or start with an empty page.':
+    'Wähle zuerst die Fotos dafür aus, oder beginne mit einer leeren Seite.',
   // features/creations/ExportCreationDialog.tsx
   'None ¦ margin': 'Ohne',
   'Film (MP4)': 'Film (MP4)',

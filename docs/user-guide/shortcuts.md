@@ -29,7 +29,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Shift`+`P` | Projects |
 | `Shift`+`L` | Library |
 | `Shift`+`A` | Archive |
-| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on |
+| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on. Also beside a dialog |
 | `Shift`+`F10` | Open the menu of what has the focus |
 
 ## In a project
@@ -79,12 +79,15 @@ While a layer is chosen, its mask has keys of its own. To see the photo without 
 | Key | Effect |
 | --- | --- |
 | `B` | Brush |
-| `E` | Eraser |
-| `Alt` (hold) | The other one of brush and eraser |
-| `M` | Show the mask always, while painting, or never |
+| `E` | Brush that removes |
+| `Alt` (hold) | Change between adding and removing |
+| `M` | Show or hide the mask |
+| `O` | Dodge & Burn: change between lightening and darkening |
 | `[` / `]` | Smaller / larger brush, also for repairs |
 
 While a mask or a repair is being made, `Esc` puts the tool away.
+
+If you choose **Object**, **Gradient** or **Circle** with `Enter`, you go on at the photo at once: move the cross or the handle with the arrow keys. `Tab` leads to the next handle, and `Esc` back to the tool.
 
 While cropping: arrow keys move the frame, `Shift` with arrow keys changes its size, `Enter` confirms, `Esc` cancels. To use the arrow keys, press `Tab` until the frame has the focus, or click it.
 
@@ -95,6 +98,7 @@ These work on the slider or the point of a curve that has the focus. `Tab` leads
 | Key | Effect |
 | --- | --- |
 | Arrow keys | Move the slider by one step, or the point |
+| `←` `→` and `↑` `↓` on a colour wheel | Change its hue and its saturation |
 | `Shift` with an arrow key | Move it ten times as far |
 | `Alt` with an arrow key | Move the slider by a tenth of a step |
 | `Delete` | Remove the point of the curve |

@@ -179,8 +179,12 @@ const texts: Texts = {
   Later: 'Später',
   'Load it': 'Laden',
   // components/NoticeBar.tsx
-  Undo: 'Rückgängig',
   'Close message': 'Meldung schließen',
+  // components/WorkMessage.tsx
+  '{value} s': '{value} s',
+  'Loading the model': 'Modell wird geladen',
+  'Loading the model, {value}': 'Modell wird geladen, {value}',
+  '{value} more after this': 'Danach noch {value}',
   // components/OfflineNotice.tsx
   'Another account is logged in. Try again.':
     'Ein anderes Konto ist angemeldet. Versuche es noch einmal.',
@@ -262,6 +266,9 @@ const texts: Texts = {
   'Got it': 'Verstanden',
   // components/RawPlaceholder.tsx
   'Placeholder image': 'Platzhalterbild',
+  // components/NoConnection.tsx
+  'Nothing is lost. This loads by itself as soon as the connection is back.':
+    'Es ist nichts verloren. Sobald die Verbindung wieder da ist, wird das hier von selbst geladen.',
   // components/SaveStatus.tsx
   '{waiting} not saved yet': '{waiting} noch nicht gespeichert',
   'No connection': 'Keine Verbindung',
@@ -300,12 +307,13 @@ const texts: Texts = {
     'Fragt einmal am Tag bei GitHub nach. GitHub sieht dabei die Internetadresse dieses Servers, sonst nichts.',
   'Version {version} is available. <0>What is new</0>':
     'Version {version} ist verfügbar. <0>Was ist neu?</0>',
-  // components/libraryPages.ts
+  // components/navPages.ts
+  'All projects': 'Alle Projekte',
+  'Back to the projects': 'Zurück zu den Projekten',
   'All photos': 'Alle Fotos',
   Map: 'Karte',
   'People and things': 'Personen und Dinge',
   'Similar photos': 'Ähnliche Fotos',
-  Collages: 'Collagen',
   'Shared galleries': 'Geteilte Galerien',
   'Color profiles': 'Farbprofile',
   Trash: 'Papierkorb',
@@ -350,6 +358,7 @@ const texts: Texts = {
   'Half frame': 'Halbformat',
   'Black and white': 'Schwarzweiß',
   'Film data': 'Filmdaten',
+  'Film data…': 'Filmdaten…',
   'The film data of the photo could not be loaded.':
     'Die Filmdaten des Fotos konnten nicht geladen werden.',
   'Please enter numbers for ISO, aperture and frame.':
@@ -433,6 +442,7 @@ const texts: Texts = {
     'Die Originale bleiben unverändert. Exporte enthalten den Ort nur, wenn du das auswählst.',
   // components/modals/PhotoTextsDialog.tsx
   'Title and keywords': 'Titel und Stichwörter',
+  'Title and keywords…': 'Titel und Stichwörter…',
   'The texts of the photo could not be loaded.':
     'Die Texte des Fotos konnten nicht geladen werden.',
   'The texts could not be changed.': 'Die Texte konnten nicht geändert werden.',
@@ -495,6 +505,10 @@ const texts: Texts = {
   'New password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Neues Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Recent activity': 'Letzte Aktivitäten',
+  // features/auth/StartWaits.tsx
+  'The server has a problem': 'Der Server hat ein Problem',
+  'Nothing is lost. Arciva goes on by itself as soon as the server answers again.':
+    'Es ist nichts verloren. Arciva macht von selbst weiter, sobald der Server wieder antwortet.',
   // features/auth/AuthGate.tsx
   'Authentication failed': 'Anmeldung fehlgeschlagen',
   'Log in': 'Anmelden',
@@ -681,6 +695,7 @@ const texts: Texts = {
   'The file has no track with times.': 'Die Datei enthält keinen Track mit Uhrzeiten.',
   // shared/hooks/useFilmData.ts
   'Change film data': 'Filmdaten ändern',
+  'Change film data…': 'Filmdaten ändern…',
   'The photos had this film data already.': 'Die Fotos hatten diese Filmdaten schon.',
   'The film data could not be changed. {reason}':
     'Die Filmdaten konnten nicht geändert werden. {reason}',
@@ -696,6 +711,7 @@ const texts: Texts = {
   'Date of {count} changed.{missed}': 'Datum von {count} geändert.{missed}',
   // shared/hooks/usePhotoPlaces.ts
   'Change place': 'Ort ändern',
+  'Change place…': 'Ort ändern…',
   'No photo fits. Check the time zone, or whether the photos have a place already.':
     'Kein Foto passt. Prüfe die Zeitzone und ob die Fotos schon einen Ort haben.',
   'The places were right already.': 'Der Ort stimmte schon.',
@@ -733,10 +749,12 @@ const texts: Texts = {
   // shared/shortcuts.ts
   'With a layer chosen': 'Mit gewählter Ebene',
   'Brush for the mask': 'Pinsel für die Maske',
-  'Eraser for the mask': 'Radierer für die Maske',
+  'Take away from the mask with the brush': 'Mit dem Pinsel von der Maske wegnehmen',
   'Hold Alt': 'Alt halten',
-  'Change between brush and eraser': 'Zwischen Pinsel und Radierer wechseln',
-  'Show the mask always, while painting, or never': 'Maske immer, beim Malen oder nie anzeigen',
+  'Change between adding and taking away': 'Zwischen Dazunehmen und Wegnehmen wechseln',
+  'Show or hide the mask': 'Maske zeigen oder ausblenden',
+  'Dodge & Burn: change between lightening and darkening':
+    'Dodge & Burn: zwischen Aufhellen und Abdunkeln wechseln',
   'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',
@@ -819,7 +837,7 @@ const texts: Texts = {
   'Undo edits, marks and stacks, with Shift redo':
     'Bearbeitungen, Markierungen und Stapel rückgängig machen, mit Umschalt wiederholen',
   'Remove the selection from the project': 'Auswahl aus dem Projekt entfernen',
-  'Collages, books and films': 'Collagen, Fotobücher und Filme',
+  'Collages, books and films': 'Collagen, Bücher, Filme',
   'Go to the next photo or text': 'Zum nächsten Foto oder Text',
   Arrows: 'Pfeiltasten',
   'Move what is chosen, with Shift ten times as far':
@@ -852,6 +870,8 @@ const texts: Texts = {
   'Sliders and curves': 'Regler und Kurven',
   'Move the slider, or the chosen point of a curve':
     'Regler oder gewählten Punkt einer Kurve bewegen',
+  'On a color wheel: change the hue (← →) or the saturation (↑ ↓)':
+    'Auf einem Farbrad: Farbton (← →) oder Sättigung (↑ ↓) ändern',
   'Move it ten times as far': 'Zehnmal so weit bewegen',
   'Alt + arrow keys': 'Alt + Pfeiltasten',
   'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',

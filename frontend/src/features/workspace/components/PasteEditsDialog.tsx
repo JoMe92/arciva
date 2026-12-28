@@ -21,9 +21,11 @@ export function PasteEditsDialog({
   onPaste: (groups: ReadonlySet<QuickFixGroupKey>) => void
   onClose: () => void
 }) {
-  const [chosen, setChosen] = useState<ReadonlySet<QuickFixGroupKey>>(
-    () => new Set(groups.flatMap(({ group }) => (FRAMING.has(group) ? [] : group)))
-  )
+  const [chosen, setChosen] = useState<ReadonlySet<QuickFixGroupKey>>(() => {
+    const usual = groups.filter(({ group }) => !FRAMING.has(group))
+    // If there is nothing else, they are what somebody copied the edits for.
+    return new Set((usual.length ? usual : groups).map(({ group }) => group))
+  })
   const toggle = (group: QuickFixGroupKey) =>
     setChosen((now) => {
       const next = new Set(now)

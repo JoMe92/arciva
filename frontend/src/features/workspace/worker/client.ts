@@ -5,12 +5,18 @@ import { fetchTableContent } from '../../../shared/api/lookupTables'
 import { decodePng } from '../../../shared/png'
 import { needsPlainValues } from '../film/develop'
 import type { FilmState } from '../film/types'
+import { withGrainInSteps } from '../grain/draft'
 import type { Position, Stroke } from '../layers/types'
+import type { GuideMode, Guides } from '../perspective/geometry'
 import QuickFixWorker from './worker?worker'
 import { loadFile } from '../../../shared/api/files'
 
 /** What the renderer takes, and what is done to a scan of film before. */
-export type QuickFixAdjustments = RendererAdjustments & { film?: FilmState }
+export type QuickFixAdjustments = RendererAdjustments & {
+  film?: FilmState
+  // Renderers before the step for looks do not have it in their types.
+  look?: { strength?: number; adjustments?: { lut?: { externalId?: string } } }
+}
 
 /** `url` is the preview of the photo, and `film` develops it if it is a scan of film. */
 export type PhotoSource = { url: string; assetId: string; film?: FilmState | null }
@@ -72,19 +78,26 @@ function imageNames({ retouch = [], layers = [] }: QuickFixAdjustments): Set<str
   return new Set(steps.flatMap((step) => ('image' in step ? step.image : [])))
 }
 
-/** Loads the lookup table of `adjustments`. The client of the renderer only takes files. */
-async function loadTable({ lut }: QuickFixAdjustments, signal: AbortSignal) {
-  const name = lut?.externalId
-  if (!name) return
-  if (!loadedTables.delete(name)) {
-    const data = await fetchTableContent(name, signal)
-    worker?.postMessage({ type: 'SET_TABLE', payload: { name, data } }, [data])
+/** The names of the lookup tables of the photo and of its look. */
+const tableNames = ({ lut, look }: QuickFixAdjustments): Set<string> =>
+  new Set(
+    [lut?.externalId, look?.adjustments?.lut?.externalId].filter((name) => name !== undefined)
+  )
+
+/** Loads the lookup tables of `adjustments`. The client of the renderer only takes files. */
+async function loadTables(adjustments: QuickFixAdjustments, signal: AbortSignal) {
+  for (const name of tableNames(adjustments)) {
+    if (!loadedTables.delete(name)) {
+      const data = await fetchTableContent(name, signal)
+      worker?.postMessage({ type: 'SET_TABLE', payload: { name, data } }, [data])
+    }
+    loadedTables.add(name)
   }
-  loadedTables.add(name)
-  if (loadedTables.size <= MAX_TABLES) return
-  const [oldest] = loadedTables
-  loadedTables.delete(oldest)
-  worker?.postMessage({ type: 'REMOVE_TABLE', payload: { name: oldest } })
+  while (loadedTables.size > MAX_TABLES) {
+    const [oldest] = loadedTables
+    loadedTables.delete(oldest)
+    worker?.postMessage({ type: 'REMOVE_TABLE', payload: { name: oldest } })
+  }
 }
 
 /** Loads the masks and patches that `adjustments` need, and forgets those of other photos. */
@@ -142,7 +155,7 @@ function withPhoto<T>(
         loadedUrl = wanted
       }
       await loadImages(client, assetId, adjustments, otherPhoto, signal)
-      await loadTable(adjustments, signal)
+      await loadTables(adjustments, signal)
       return await work(client)
     } catch (error) {
       // Reload the source next time in case the worker lost its image.
@@ -170,7 +183,8 @@ export function renderPhoto(
   draft = false
 ): Promise<ImageData> {
   return withPhoto(source, adjustments, signal, async (client) => {
-    return toImageData(await client.render(null, 0, 0, adjustments, draft ? 'draft' : undefined))
+    if (!draft) return toImageData(await client.render(null, 0, 0, adjustments))
+    return toImageData(await client.render(null, 0, 0, withGrainInSteps(adjustments), 'draft'))
   })
 }
 
@@ -192,7 +206,7 @@ export function renderPixels(
     signal.throwIfAborted()
     const client = await getQuickFixClient()
     await loadImages(client, assetId, adjustments, loadedImages.size > MAX_THUMB_IMAGES, signal)
-    await loadTable(adjustments, signal)
+    await loadTables(adjustments, signal)
     // A copy, because the worker takes it over.
     const { buffer } = pixels.data.slice()
     return toImageData(
@@ -222,6 +236,25 @@ export const findHealSource = (
   withPhoto(source, source.film ? { film: source.film } : {}, signal, (client) =>
     client.healSource(strokes)
   )
+
+/** Edges of buildings that should be upright or level, or null if none are clear enough. */
+export const findGuides = (
+  source: PhotoSource,
+  mode: GuideMode,
+  adjustments: QuickFixAdjustments,
+  signal: AbortSignal
+): Promise<Guides | null> => {
+  const { distortion } = adjustments
+  const film = source.film ? { film: source.film } : {}
+  const needed = { ...film, ...(distortion && { distortion }) }
+  return withPhoto(source, needed, signal, async (client) => {
+    // The released client does not have it in its types yet.
+    const { findGuides: find } = client as unknown as {
+      findGuides?: (mode: GuideMode, adjustments: object) => Promise<Guides | null>
+    }
+    return (await find?.call(client, mode, needed)) ?? null
+  })
+}
 
 /** What `steps` make of a single color, one after another. Colors are from 0 to 1. */
 export function renderColor(

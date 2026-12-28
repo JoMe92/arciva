@@ -1,32 +1,46 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import type { MenuItem } from '../../components/MenuEntries'
 import { OverflowMenu } from '../../components/OverflowMenu'
 import { galleryLink, type Gallery } from '../../shared/api/galleries'
-import { serverOrigin } from '../../shared/native'
-import { t } from '../../shared/i18n'
+import { rich, t } from '../../shared/i18n'
+import { isTouchDevice } from '../../shared/photoFiles'
+import { galleryMessage } from './message'
+import { onlyHere, serverHost, serverReach, useInternet } from './reach'
 
-const onlyHere = () => /^(localhost|127\.|\[::1\])/.test(new URL(serverOrigin()).hostname)
-
-/** Who can open the links. */
-export function LinkReach({ onHost = false }: { onHost?: boolean }) {
-  if (onHost)
+/** Who can open the link of this gallery. */
+export function LinkReach({ gallery }: { gallery: Pick<Gallery, 'on_host'> }) {
+  const { possible } = useInternet()
+  if (gallery.on_host)
     return (
       <p className="field-hint">
         {t('Everybody with the link can see the photos, unless you set a password.')}
       </p>
     )
-  return onlyHere() ? (
-    <p className="message message--warning">
-      {t(
-        'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.'
-      )}
-    </p>
-  ) : (
+  const reach = serverReach()
+  if (reach === 'computer')
+    return (
+      <div className="message message--warning space-y-1">
+        <p>
+          {rich(
+            '<0>This gallery is not on the internet yet.</0> Only you can see it, on this computer. So that clients can open it, Arciva uploads copies of these photos to a small server of its own on the internet. Your library stays at home.',
+            [<strong />]
+          )}
+        </p>
+        {possible ? null : <p>{t('Only the owner of this server can set that up.')}</p>}
+      </div>
+    )
+  return (
     <p className="field-hint">
-      {t(
-        'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.',
-        { host: new URL(serverOrigin()).host }
-      )}
+      {reach === 'network'
+        ? t(
+            'This gallery is not on the internet. Only people in your own network can open the link, where {host} can be reached.',
+            { host: serverHost() }
+          )
+        : t(
+            'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.',
+            { host: serverHost() }
+          )}
     </p>
   )
 }
@@ -36,37 +50,47 @@ export const GalleryMenu = ({ gallery, items }: { gallery: Gallery; items: MenuI
   <OverflowMenu label={t('Actions for {title}', { title: gallery.title })} items={items} />
 )
 
-/** The link of a gallery, to copy or to pass on. */
+/**
+ * What can be done with the link of a gallery, the same in the dialog, in the list and on
+ * its page. The main button follows from where the gallery is: a link that nobody else can
+ * open is not offered to be copied.
+ */
 export function GalleryLink({
   gallery,
+  filled = false,
   menu,
+  managed = false,
+  onPublish,
+  onManage,
   children,
 }: {
   gallery: Gallery
-  /** Opening and sending go into this menu, before its other entries. */
+  /** Whether the main button is the one filled button of its view. */
+  filled?: boolean
+  /** Everything but the main button goes into this menu, before its other entries. */
   menu?: MenuItem[]
+  /** On the page of the gallery itself, nothing leads there. */
+  managed?: boolean
+  /** Opens the dialog that puts the gallery on the internet. */
+  onPublish: () => void
+  /** Before the page of the gallery opens. */
+  onManage?: () => void
   /** More buttons. */
   children?: ReactNode
 }) {
+  const navigate = useNavigate()
+  const { possible } = useInternet()
   const inputRef = useRef<HTMLInputElement>(null)
+  const textRef = useRef<HTMLTextAreaElement>(null)
   const [message, setMessage] = useState('')
-  const link = galleryLink(gallery)
+  /** The text for others, if the browser does not offer the clipboard. */
+  const [text, setText] = useState<string | null>(null)
+  useEffect(() => textRef.current?.select(), [text])
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link)
-      setMessage(t('Copied.'))
-    } catch {
-      // Browsers only offer the clipboard on secure pages.
-      inputRef.current?.focus()
-      inputRef.current?.select()
-      setMessage(t('The link is selected. Copy it from here.'))
-    }
-  }
-  const share = () =>
-    // Closing the share sheet is not a failure.
-    void navigator.share({ title: gallery.title, url: link }).catch(() => undefined)
-
+  const publish: MenuItem[] =
+    !gallery.on_host && possible
+      ? [{ key: 'publish', label: t('Put on the internet…'), onSelect: onPublish }]
+      : []
   if (!gallery.token)
     return (
       <div className="space-y-2">
@@ -77,64 +101,138 @@ export function GalleryLink({
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {children}
-          {menu ? <GalleryMenu gallery={gallery} items={menu} /> : null}
+          {menu ? <GalleryMenu gallery={gallery} items={[...publish, ...menu]} /> : null}
         </div>
       </div>
     )
-  const canSend = typeof navigator.share === 'function'
+
+  const link = galleryLink(gallery)
+  const closed = onlyHere(gallery)
+  const copy = async () => {
+    setText(null)
+    try {
+      await navigator.clipboard.writeText(link)
+      setMessage(t('Copied.'))
+    } catch {
+      // Browsers only offer the clipboard on secure pages.
+      inputRef.current?.focus()
+      inputRef.current?.select()
+      setMessage(t('The link is selected. Copy it from here.'))
+    }
+  }
+  const copyMessage = async () => {
+    const all = galleryMessage(gallery)
+    try {
+      await navigator.clipboard.writeText(all)
+      setText(null)
+      setMessage(t('Message copied.'))
+    } catch {
+      setText(all)
+      setMessage(t('The message is selected. Copy it from here.'))
+    }
+  }
+  const share = () =>
+    // Closing the share sheet is not a failure.
+    void navigator.share({ title: gallery.title, url: link }).catch(() => undefined)
+
+  const send: MenuItem =
+    isTouchDevice() && typeof navigator.share === 'function'
+      ? { key: 'send', label: t('Send to…'), onSelect: share }
+      : { key: 'message', label: t('Copy message'), onSelect: () => void copyMessage() }
+  // Until it has arrived there, visitors see nothing.
+  const visible = !gallery.on_host || gallery.published
+  const main = `btn ${filled ? 'btn--primary' : 'btn--secondary'}`
+  const visit = (look: string) => (
+    <a href={link} target="_blank" rel="noreferrer" className={look}>
+      {t('View as a visitor')}
+    </a>
+  )
   return (
     <div className="space-y-2">
-      <label className="field-label">
-        {t('Link')}
-        <input
-          ref={inputRef}
-          type="text"
-          readOnly
-          value={link}
-          onFocus={(event) => event.target.select()}
-          className="field"
-        />
-      </label>
+      {closed ? null : (
+        <label className="field-label">
+          {t('Link')}
+          <input
+            ref={inputRef}
+            type="text"
+            readOnly
+            value={link}
+            onFocus={(event) => event.target.select()}
+            className="field"
+          />
+        </label>
+      )}
       <div className="flex flex-wrap items-center gap-2">
-        {/* In a list, no card has a filled button. In the dialog, copying is what it is for. */}
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className={`btn ${menu ? 'btn--secondary' : 'btn--primary'}`}
-        >
-          {t('Copy link')}
-        </button>
-        {menu ? null : (
-          <>
-            {canSend ? (
-              <button type="button" onClick={share} className="btn btn--secondary">
-                {t('Send to…')}
-              </button>
-            ) : null}
-            <a href={link} target="_blank" rel="noreferrer" className="btn btn--secondary">
-              {t('Open')}
-            </a>
-          </>
+        {!closed ? (
+          <button type="button" onClick={() => void copy()} className={main}>
+            {t('Copy link')}
+          </button>
+        ) : possible ? (
+          <button type="button" onClick={onPublish} className={main}>
+            {t('Put on the internet…')}
+          </button>
+        ) : (
+          visit(main)
         )}
         {children}
         {menu ? (
           <GalleryMenu
             gallery={gallery}
             items={[
-              {
-                key: 'open',
-                label: t('Open'),
-                onSelect: () => window.open(link, '_blank', 'noopener'),
-              },
-              ...(canSend ? [{ key: 'send', label: t('Send to…'), onSelect: share }] : []),
+              ...(visible && (!closed || possible)
+                ? [
+                    {
+                      key: 'open',
+                      label: t('View as a visitor'),
+                      onSelect: () => window.open(link, '_blank', 'noopener'),
+                    },
+                  ]
+                : []),
+              ...(managed
+                ? []
+                : [
+                    {
+                      key: 'manage',
+                      label: t('Manage'),
+                      onSelect: () => navigate(`/galleries/${gallery.id}`),
+                    },
+                  ]),
+              ...(closed ? [] : [send, ...publish]),
               ...menu,
             ]}
           />
-        ) : null}
+        ) : (
+          <>
+            {closed ? null : (
+              <button type="button" onClick={send.onSelect} className="btn btn--secondary">
+                {send.label}
+              </button>
+            )}
+            {visible && (!closed || possible) ? visit('btn btn--secondary') : null}
+            <Link to={`/galleries/${gallery.id}`} onClick={onManage} className="btn btn--secondary">
+              {t('Manage')}
+            </Link>
+            {closed || !publish.length ? null : (
+              <button type="button" onClick={onPublish} className="btn btn--secondary">
+                {t('Put on the internet…')}
+              </button>
+            )}
+          </>
+        )}
         <span role="status" className="field-hint">
           {message}
         </span>
       </div>
+      {text !== null ? (
+        <textarea
+          ref={textRef}
+          readOnly
+          rows={5}
+          aria-label={t('Message')}
+          value={text}
+          className="field"
+        />
+      ) : null}
     </div>
   )
 }

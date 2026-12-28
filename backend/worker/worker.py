@@ -46,6 +46,7 @@ from backend.app.services import (
     broken_photos,
     creations,
     edit_images,
+    edit_models,
     fresh_originals,
     galleries,
     helpers,
@@ -54,12 +55,14 @@ from backend.app.services import (
     leases,
     lookup_tables,
     lost_previews,
+    model_sessions,
     modern_photos,
     original_places,
     photo_kinds,
     photo_merges,
     placeholders,
     shared_work,
+    similar,
     project_backup,
     security_events,
     statistics,
@@ -1090,6 +1093,19 @@ async def delete_accounts(ctx):
             logger.warning("delete_accounts: the originals are not connected")
 
 
+def _use_graphics_card() -> Callable[[], str | None]:
+    """Lets the models use the graphics card. The answer tells its name, once in use."""
+    if not SETTINGS.use_graphics_card:
+        return lambda: None
+    from backend.helper.graphics import Graphics, own_command
+
+    folder = edit_models.folder()
+    folder.mkdir(parents=True, exist_ok=True)
+    graphics = Graphics(own_command(), folder / "graphics-crashes")
+    model_sessions.card = graphics.open
+    return lambda: graphics.state.note if graphics.state.word == "used" else None
+
+
 async def startup(ctx):
     arciva_imaging.limit_pixels(SETTINGS.max_megapixels * 1_000_000)
     # The worker may start before the API after an update.
@@ -1120,13 +1136,18 @@ async def startup(ctx):
     ctx["places"] = asyncio.create_task(original_places.arrange_forever(IMPORTS.pause))
     ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
     ctx["upright"] = asyncio.create_task(upright.check_forever(IMPORTS.pause))
+    ctx["similar"] = asyncio.create_task(
+        similar.compare_forever(IMPORTS.pause, lambda: IMPORTS.finished)
+    )
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
-    ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
+    ctx["scan"] = asyncio.create_task(
+        photo_scan.scan_forever(IMPORTS.pause, _use_graphics_card())
+    )
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
     ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
     ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
     ctx["faces"] = asyncio.create_task(
-        _repeat(GROUPING_SECONDS, photo_scan.group_waiting)
+        _repeat(GROUPING_SECONDS, photo_scan.group_faces_again)
     )
     # A large import can multiply the library within hours.
     ctx["statistics"] = asyncio.create_task(
@@ -1174,6 +1195,7 @@ _LOOPS = (
     "originals",
     "places",
     "upright",
+    "similar",
     "development",
     "scan",
     "backups",

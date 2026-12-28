@@ -116,3 +116,11 @@ it('keeps the results if asking again fails', async () => {
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByText('a,b')).toBeInTheDocument()
 })
+
+it.each([
+  ['newest', 'Newest'],
+  ['added', 'Added'],
+] as const)('says the order %s in one word on a phone (BTN-8, D209)', (order, word) => {
+  const { container } = render(<SortSelect finder={{ order, setOrder: vi.fn() }} compact />)
+  expect(container.querySelector('label > span')).toHaveTextContent(new RegExp(`^${word}$`))
+})

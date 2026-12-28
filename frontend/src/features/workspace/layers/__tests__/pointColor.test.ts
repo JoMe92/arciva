@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultQuickFixState, createLayerLook, NEW_POINT_COLOR } from '../../quickFixState'
-import { hslOf, stepsBeforePointColors } from '../pointColor'
+import { hslOf, stepsBefore } from '../pointColor'
 
 it('gives hue, saturation and luminance of a color', () => {
   expect(hslOf([0.5, 0.5, 0.5])).toEqual({ hue: 0, saturation: 0, luminance: 0.5 })
@@ -9,7 +9,7 @@ it('gives hue, saturation and luminance of a color', () => {
   expect(hslOf([0, 0.5, 0.5])).toEqual({ hue: 180, saturation: 1, luminance: 0.25 })
 })
 
-describe('stepsBeforePointColors', () => {
+describe('stepsBefore', () => {
   const state = createDefaultQuickFixState()
   state.exposure.exposure = 1
   state.pointColors = [NEW_POINT_COLOR]
@@ -20,12 +20,12 @@ describe('stepsBeforePointColors', () => {
   state.layers = [{ id: 'a', name: '', enabled: true, opacity: 1, look, mask: [] }]
 
   it('has only what the renderer applies earlier', () => {
-    expect(stepsBeforePointColors(state, null).map(Object.keys)).toEqual([['exposure']])
-    expect(stepsBeforePointColors(createDefaultQuickFixState(), null)).toEqual([])
+    expect(stepsBefore('pointColors', state, null).map(Object.keys)).toEqual([['exposure']])
+    expect(stepsBefore('pointColors', createDefaultQuickFixState(), null)).toEqual([])
   })
 
   it('has the edits of the whole photo before those of a layer', () => {
-    expect(stepsBeforePointColors(state, 'a').map(Object.keys)).toEqual([
+    expect(stepsBefore('pointColors', state, 'a').map(Object.keys)).toEqual([
       ['exposure', 'pointColors'],
       ['color'],
     ])

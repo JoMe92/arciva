@@ -7,6 +7,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - An entry stays when it is repaired, and moves to the second table. Its number is never used again.
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
+- D186 to D201 and D205 to D209 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 and D210 to D218 come from the reviews after it.
 
 ## Open
 
@@ -28,7 +29,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D61 | Low | In the editor of a collage, "Export" stands behind the assistant, and on an upright phone the progress of an import has no place in the header | SCREEN-1 · [The frame](screens.md#the-frame) |
 | D62 | Medium | Filters are a popover in a project and on the page of projects, and a block above the photos in the library. The search is a field in the library and on the page of projects, and inside the filters in a project. The size of tiles is a slider in a project and fixed in the library | LAY-9 · [Not decided yet](screens.md#not-decided-yet) |
 | D63 | Medium | Choosing begins with "Select" in the library and the trash, and with nothing to see in a project on a desktop. The number of chosen photos has four places | SCREEN-4, SEL-7, BUILD-1 · [Where things live](screens.md#where-things-live) |
-| D64 | Medium | The arrows to the next photo have four places, and "4 of 23" is "4 / 23" in the library | SCREEN-7, PHOTO-9 · [Views that fill the window](screens.md#views-that-fill-the-window) |
+| D64 | Medium | The arrows to the next photo have four places | SCREEN-7, PHOTO-9 · [Views that fill the window](screens.md#views-that-fill-the-window) |
 | D65 | Medium | The buttons zoom in steps of 1.5 in the library and 1.2 in a project. While comparing, the zoom is in the top row | INPUT-4, SCREEN-6 · [An open photo](interactions.md#an-open-photo) |
 | D66 | Medium | "Import" is in the header of the library, in the left panel of a project, above the grid on a phone, and in the menu beside "New project" on the page of projects. Some of them open the dialog, others the files of the device | SCREEN-3 · [Where things live](screens.md#where-things-live) |
 | D67 | Low | The same things in another order: "Info" and "Edit" as tabs, "Edit" and "Info" on a phone. The sections of the left panel and its rail. "Versions" among the tools. "Share gallery" and turning among the actions of the library | LAY-9, EDIT-7 · [Layout](patterns.md#layout) |
@@ -39,11 +40,34 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D74 | Medium | Holding a finger on a photo opens a menu in a project on a wide touch screen | INPUT-3 · [A photo in a grid](interactions.md#a-photo-in-a-grid) |
 | D75 | Medium | On a phone, zooming and "Only the photo" only work with gestures, and so does the next photo in the library and in a project on its side | INPUT-1 · [Three ways in](interactions.md#three-ways-in) |
 | D76 | Medium | With a slider reached by Tab, the keys for ratings do nothing, but Delete still takes the photo out of the project. Escape in the field of a value ends the tool that is on, and the value is saved | INPUT-7, EDIT-4, EDIT-6 · [Keys](interactions.md#keys) |
-| D78 | Low | "Looks" and "Layers" have no "Reset". The eye only shows a photo without a tool while it is held; only "Black & white" can stay switched off | EDIT-8 · [A slider](interactions.md#a-slider) |
+| D78 | Low | "Layers" has no "Reset". "Looks" has the picture "None" instead. The eye only shows a photo without a tool while it is held; only "Black & white" can stay switched off | EDIT-8 · [A slider](interactions.md#a-slider) |
 | D79 | Medium | While a tool is on, the arrow keys go to the next photo and end it. A tool stays on when its section is closed, and Escape then ends something that is not in sight. The marks of repairs are 28 and 18 px | EDIT-9, INPUT-6, INPUT-9 · [Tools on the photo](interactions.md#tools-on-the-photo) |
-| D80 | Medium | On a phone, the layers are in the last part, "Local". The brush has no key for its soft edge | LAYER-1, LAYER-4, LAYER-5 · [Layers and masks](interactions.md#layers-and-masks) |
+| D80 | Medium | On a phone, the layers are in the last part, "Layers". The brush has no key for its soft edge | LAYER-1, LAYER-5 · [Layers and masks](interactions.md#layers-and-masks) |
 | D81 | Low | The list of keys behind `?` and the user guide differ: some keys are only in the guide, and the keys for a new project, for lines and for handles are in neither | KEY-5 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) |
 | D166 | High | In the desktop application, closing the window ends a running import without asking. A browser asks | DLG-4 · [Dialogs](patterns.md#dialogs) |
+| D206 | Medium | The button of the assistant appears after the page and moves its neighbours: 136 px on a page, 140 px in a project, 52 px on a phone. The last state of the AI could be remembered on the device | LAY-17 · [What stays in place](patterns.md#what-stays-in-place) |
+| D203 | Medium | "Copy edits", "Paste edits", "Pick" and "Reject" show only an icon | BTN-8 · [Icons](foundations.md#icons) |
+| D210 | Low | The library shows photos without their edits, while a project shows them with their edits | PHOTO-9 · [Photos](patterns.md#photos) |
+| D211 | Low | Without a connection, the looks and the albums say nothing about it | FB-16 · [Message](components.md#message) |
+| D212 | Low | "Export", "Add to project" and "Share gallery" open a dialog and have no "…" | MENU-3 · [Menu](components.md#menu) |
+
+### Why they are open
+
+What the reviews of December 2026 left open on purpose:
+
+- **D166:** Needs a question by the window of the desktop application itself, and a test on Windows and Linux.
+- **D203:** At 320 px, the row above the tools has no room for more words. In the bar for ratings, the words would take the room of the stars on a phone.
+- **D206:** The last state of the AI could be remembered on the device, so that the button is there at once. Not built yet.
+- **D210:** The library has no project whose edits it could show, and a photo can have other edits in each project.
+- **D211:** Found last. Only somebody who opens them for the first time without a connection notices it. `NoConnection.tsx` fits there as on the pages.
+- **D212:** Not decided. MENU-3 asks for the "…", but these are main actions, which have little room on a phone.
+
+Four more are not about the interface, and so have no number:
+
+- **Gray counts as red** in the renderer when single colours are changed, as HSL has no hue for gray. It stays, because photos that are edited already would look different.
+- **The first search for objects** in a photo takes about 22 seconds of the processor on a Raspberry Pi 5. After that, the answer is kept.
+- **"Auto" turns two narrow alleys** of the test photos to 0.7 to 2.7° beside what looks straight.
+- **After a crash of the browser,** a file that is imported again within ten minutes stands there twice: as the photo, and as a place "Not uploaded". The server cannot know earlier that nobody sends the first one any more. The place can be moved to the trash.
 
 ## Repaired
 
@@ -164,8 +188,75 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D178 | Low | On a Mac, German texts named the key "Strg", the titles of "Undo" and "Redo" named Ctrl, and the key above Enter did not choose a similar photo | KEY-5 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `keyboard.test.ts`, `Similar.test.tsx` |
 | D179 | Low | One English word of the interface and the server had two German ones, and that of the interface won: the assistant wrote "Sortierung" where it moves photos into projects | WORD-7 · [Wording](patterns.md#wording) | `i18n.test.tsx` |
 | D180 | High | Scrolling through a large project showed empty tiles: images of tiles that had left the grid went on loading, and those on the screen waited behind hundreds of them. Nothing showed that a photo was coming | FB-4 · [Photos](patterns.md#photos), [Progress](components.md#progress) | `GridPicture.test.tsx`, `gridScrolling.test.ts`, `useThumbRender.test.tsx` |
+| D181 | High | "Comparing your photos…" stayed for minutes without a number, started again with every visit, and nobody saw whether anything happened | FB-2 · [Progress](components.md#progress) | `Similar.test.tsx` |
+| D182 | Medium | The library had 8 pages, among them the drafts of projects and the profiles of cameras, which are not photos | LAY-4 · [Navigation](components.md#navigation) | `AppNav.test.tsx` |
+| D183 | Medium | A collage was only found again in the library, not in the project whose photos it shows, and its editor led back to the library | LAY-5 · [Layout](patterns.md#layout) | `Creations.test.tsx`, `CreationEditor.test.tsx` |
+| D184 | Low | "Collage" meant two things: a draft to arrange, and one image of several photos for social media | WORD-7 · [Wording](patterns.md#wording) | `SocialMediaExportModal.test.tsx` |
+| D185 | Low | Where one RAW photo of a color chart was needed, the library showed all photos and offered "Select all" | P8 · [Photos](patterns.md#photos) | `PhotoPicker.test.tsx` |
+| D186 | Low | On a phone on its side, the choices for the rating in the filters of a project are 36 px wide | SPACE-2 · [Distances](foundations.md#distances) | Eye |
+| D187 | Low | The info of a photo in the library has "×" and "Close", which do the same | DLG-5, LAY-19 · [Dialog](components.md#dialog) | `LibraryExport.test.tsx` |
+| D188 | Low | In the library, the bar above the photos appears with the first filter and moves them by 66 px. The row of the count grows by 8 px when "Select" comes | LAY-17 · [What stays in place](patterns.md#what-stays-in-place) | `Library.test.tsx` |
+| D189 | Low | "Open in new tab" is the only entry in the menu of a project without an icon | MENU-1 · [Menu](components.md#menu) | `ProjectIndex.test.tsx`, `AppMenu.test.tsx` |
+| D190 | Low | The ring of the focus is cut off at the top of the search of the library | KEY-3 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| D191 | High | With two photos chosen in a project, "Compare" came into the header, moved its buttons by 131 px and cut the name of the project to one letter | LAY-17, LAY-11 · [What stays in place](patterns.md#what-stays-in-place) | `TopBar.test.tsx` |
+| D192 | Medium | Up to 400 px, "Import" of a project on a phone was only an icon | BTN-8 · [Icons](foundations.md#icons) | Eye |
+| D193 | Medium | 16 buttons with only an icon had no `title`, so nobody learned with the mouse what they do | BTN-8 · [Icons](foundations.md#icons) | `iconButtons.test.ts` |
+| D194 | Medium | While somebody typed in the search of the library, two rows came one after the other and moved the photos by 66 and 48 px | LAY-17 · [What stays in place](patterns.md#what-stays-in-place) | `SmartAlbums.test.tsx` |
+| D195 | Low | Without a result, the library had a message and a button of its own, and it said "0 photos" while it was still loading | FB-12 · [Empty page](components.md#empty-page) | Eye |
+| D196 | Medium | Whoever chose another photo in a project saw the info jump by up to 188 px if it had camera data, and every 4 seconds while the photo was processed | FB-4, LAY-17 · [What stays in place](patterns.md#what-stays-in-place) | `photoFacts.test.ts`, `useHeldHeight.test.tsx` |
+| D197 | Medium | With text at 200 % on a desktop, the header of a project ran over the edge, because the styles counted in `rem` and the layout in px | LAY-14, LAY-1 · [Layout](patterns.md#layout) | `useCompactLayout.test.ts` |
+| D198 | Medium | While the code of a page was loading, the window was blank | FB-14 · [Progress](components.md#progress) | `PageLoading.test.tsx` |
+| D199 | Low | The empty archive stood directly below its title | LAY-10 · [Layout](patterns.md#layout) | Eye |
+| D200 | Low | For a finger, the background colors of a social media image were 36 px | SPACE-2 · [Distances](foundations.md#distances) | Audit |
+| D201 | Low | In "Add from the library" on a phone, "In project" lay over "RAW" | PHOTO-6 · [Cards and tiles](components.md#cards-and-tiles) | `gridSelection.test.tsx` |
+| D202 | High | With text at 200 % on an upright phone, the row with the parts of the edit panel was 45 px wide at 390 px and 16 px at 360 px, so another part could not be opened with a finger | LAY-14, SPACE-2 · [Distances](foundations.md#distances) | `QuickFixPanel.test.tsx`, Eye |
+| D204 | High | With text at 200 %, the last buttons of the header on a phone lay outside of the screen: "More actions" in a project at 360 px, and two of three in the library and on the page of projects | LAY-14, LAY-12 · [Header](components.md#header) | Eye |
+| D205 | Medium | News above the page comes some seconds after the page and pushes all of it down by 63 px, and up again when it is answered. With text at 200 % on a phone, one message fills the screen | LAY-17, LAY-14 · [What stays in place](patterns.md#what-stays-in-place) | `OwnerQuestions.test.tsx` |
+| D207 | Low | Devices, "Switch to Arciva" and "This phone" mark no place in the navigation | LAY-4 · [Layout](patterns.md#layout) | `AppNav.test.tsx` |
+| D208 | Low | What opens a dialog has no "…" at its end: "Change capture date", "Change place", "Title and keywords", "Film data", "Merge to HDR", "Print", "Social media image", "Connect a computer", and "New collage, book or film" on its empty page | MENU-3 · [Menu](components.md#menu) | `buttonsAndDialogs.test.ts` |
+| D209 | Low | The order of the photos is only an icon on a phone, in the library and in a project | BTN-8 · [Icons](foundations.md#icons) | `photoFinder.test.tsx` |
+| D213 | High | Without a connection, pages were empty or said that there is nothing, as if the photos were gone | FB-12 · [Empty page](components.md#empty-page) | `noConnection.test.tsx`, `states.test.ts` |
+| D214 | High | Opening Arciva without a connection showed the login page, as if the user were logged out, and it stayed when the connection was back | SAVE-6 · [Sending and saving](patterns.md#sending-and-saving) | `startWaits.test.tsx` |
+| D215 | High | Photos of an import that was left said "Processing" for ever, and importing them again added them a second time | SAVE-4 · [Sending and saving](patterns.md#sending-and-saving) | `test_unfinished_uploads.py` |
+| D216 | Low | Such photos counted as photos on the card of the project, above its grid and at its dates | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `countedPhotos.test.tsx` |
+| D217 | Low | A project that was left was empty when somebody came back to it without a connection | FB-16 · [Message](components.md#message) | `leftProject.test.tsx` |
+| D218 | Low | With text at 200 % on a phone, the badge "Suggested" of similar photos was cut off and lay under the circle for selecting | LAY-14, PHOTO-6 · [Cards and tiles](components.md#cards-and-tiles) | Eye |
+| D219 | High | A click on a segment, such as a colour filter, pushed the whole workspace up by 69 to 110 px on low screens, and it stayed so: the hidden radio button was not held by its label | FORM-19 · [Segments](components.md#segments) | `choices.test.ts` |
 | D68 | Medium | One thing had several names: "Clear all filters", "Previous image", "Change date", "Move back to the projects", "Stack RAW pairs" beside "Clear all", "Previous photo", "Change capture date", "Unarchive", "Stack RAW and JPEG pairs" | WORD-7 · [Wording](patterns.md#wording) | `words.test.ts` |
 | D71 | Low | A collage had a button for deleting below its tile, while every other tile and row has a menu | LIST-2, MENU-1 · [Menu](components.md#menu) | `Creations.test.tsx` |
+
+## Which pull request repaired what
+
+For D186 to D219, which were repaired at the same time in many pull requests.
+
+| Pull request | Findings |
+| --- | --- |
+| [#550](https://github.com/JoMe92/arciva/pull/550) | D202 |
+| [#552](https://github.com/JoMe92/arciva/pull/552) | D219 |
+| [#558](https://github.com/JoMe92/arciva/pull/558) | D193 |
+| [#559](https://github.com/JoMe92/arciva/pull/559) | D191, D192 |
+| [#561](https://github.com/JoMe92/arciva/pull/561) | D194 |
+| [#563](https://github.com/JoMe92/arciva/pull/563) | D200, D201 |
+| [#564](https://github.com/JoMe92/arciva/pull/564) | D195, D198, D199 |
+| [#566](https://github.com/JoMe92/arciva/pull/566) | D196 |
+| [#568](https://github.com/JoMe92/arciva/pull/568) | D197 |
+| [#572](https://github.com/JoMe92/arciva/pull/572) | D208 |
+| [#573](https://github.com/JoMe92/arciva/pull/573) | D189 |
+| [#574](https://github.com/JoMe92/arciva/pull/574) | D205 |
+| [#575](https://github.com/JoMe92/arciva/pull/575) | D187 |
+| [#576](https://github.com/JoMe92/arciva/pull/576) | D186 |
+| [#577](https://github.com/JoMe92/arciva/pull/577) | D209 |
+| [#578](https://github.com/JoMe92/arciva/pull/578) | D207 |
+| [#580](https://github.com/JoMe92/arciva/pull/580) | D188, D190 |
+| [#586](https://github.com/JoMe92/arciva/pull/586) | D204 |
+| [#619](https://github.com/JoMe92/arciva/pull/619) | D213 |
+| [#620](https://github.com/JoMe92/arciva/pull/620) | D213 |
+| [#621](https://github.com/JoMe92/arciva/pull/621) | D215 |
+| [#622](https://github.com/JoMe92/arciva/pull/622) | D216 |
+| [#623](https://github.com/JoMe92/arciva/pull/623) | D214 |
+| [#624](https://github.com/JoMe92/arciva/pull/624) | D217 |
+| [#625](https://github.com/JoMe92/arciva/pull/625) | D216 |
+| [#626](https://github.com/JoMe92/arciva/pull/626) | D218 |
 
 ## Limits
 

@@ -42,3 +42,24 @@ it('keeps a failure until it is closed', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close message' }))
   expect(onClose).toHaveBeenCalled()
 })
+
+it('stands above the controls at the bottom instead of on them', () => {
+  const place = (left: number, top: number) => {
+    const control = document.body.appendChild(document.createElement('div'))
+    control.dataset.keepClear = ''
+    control.getBoundingClientRect = () => new DOMRect(left, top, 100, 50)
+    return control
+  }
+  const own = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+  own.mockReturnValue(new DOMRect(400, 700, 400, 50))
+  const beside = place(900, 100)
+  const bar = place(500, window.innerHeight - 60)
+  const { rerender } = render(<NoticeBar notice={{ message: 'Rated.' }} onClose={onClose} />)
+  const notice = screen.getByRole('status')
+  expect(notice.style.bottom).toContain('60px')
+  bar.remove()
+  rerender(<NoticeBar notice={{ message: 'Rated.' }} onClose={onClose} />)
+  expect(notice.style.bottom).toBe('')
+  beside.remove()
+  own.mockRestore()
+})

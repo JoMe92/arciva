@@ -65,7 +65,7 @@ export default function MusicDialog({
       primaryLabel={t('Use')}
       primaryDisabled={!choice || upload.isPending}
     >
-      <div className="space-y-4">
+      <div className="relative space-y-4">
         <input
           ref={fileRef}
           type="file"

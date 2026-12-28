@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type RefObject } from 'react'
 import { countLabel } from '../../hub/utils'
 import type { FilmAnalysis } from '../../../shared/api/assets'
+import { hasStraightLines, isUncropped, straightAlready } from '../autoActions'
 import {
   areQuickFixStatesEqual,
   createDefaultQuickFixState,
@@ -19,15 +20,17 @@ type Step = { description: string; undo: () => void; redo: () => void }
 /** What to take over from the analysis of a scan. */
 export type FilmPart = 'all' | 'frame'
 
-/** The edits of a scan with what was found on it. A crop of the user stays. */
+/**
+ * The edits of a scan with what was found on it. A crop of the user stays, unless somebody asks
+ * for the crop itself. `withSuggestion` treats other photos the same way.
+ */
 export function withAnalysis(
   own: QuickFixState,
   found: FilmAnalysis,
   part: FilmPart
 ): QuickFixState {
-  const uncropped = !own.crop.rect && !own.crop.rotation && !own.crop.aspectRatio
   const next = part === 'all' ? { ...own, film: startFilm(found, own.film) } : { ...own }
-  if (found.crop && (uncropped || part === 'frame'))
+  if (found.crop && !hasStraightLines(own) && (part === 'frame' || isUncropped(own)))
     next.crop = { ...found.crop, aspectRatio: null }
   return next
 }
@@ -80,7 +83,7 @@ export function useFilmDeveloper({
       }
       const count = Object.keys(after).length
       const step = {
-        description: part === 'all' ? t('Develop film') : t('Find frame'),
+        description: part === 'all' ? t('Develop film') : t('Crop'),
         undo: () => inOrder(() => apply(before)),
         redo: () => inOrder(() => apply(after)),
       }
@@ -102,8 +105,24 @@ export function useFilmDeveloper({
           step: count ? step : undefined,
         })
       } else if (part === 'frame' && !count) {
+        const fits = Object.values(found).some(({ crop }) => crop)
         notify({
-          message: one ? t('No edge was found around the picture.') : t('No edges were found.'),
+          message: fits
+            ? one
+              ? hasStraightLines(statesRef.current[ids[0]] ?? createDefaultQuickFixState())
+                ? straightAlready()
+                : t('The crop fits already.')
+              : t('The crops fit already.')
+            : one
+              ? t('No edge was found around the picture.')
+              : t('No edges were found.'),
+        })
+      } else if (part === 'frame' && one) {
+        notify({
+          message: isUncropped(Object.values(before)[0])
+            ? t('Cropped to the picture.')
+            : t('Cropped to the picture, in place of your crop.'),
+          step,
         })
       } else if (!one) {
         const value = countLabel(count)

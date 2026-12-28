@@ -18,3 +18,32 @@ it('has rare actions in a menu, and deleting last', () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Date' }))
   expect(onSelect).toHaveBeenCalledOnce()
 })
+
+it('never has more than five buttons', () => {
+  const action = (key: string, more = {}) => ({
+    key,
+    label: key,
+    icon: null,
+    onSelect: vi.fn(),
+    ...more,
+  })
+  const names = (count: number, rare: boolean) => {
+    const view = render(
+      <ActionBar
+        rail={false}
+        disabled={false}
+        actions={[
+          ...['A', 'B', 'C', 'D', 'E'].slice(0, count).map((key) => action(key)),
+          ...(rare ? [action('Date', { more: true })] : []),
+          action('Trash', { danger: true }),
+        ]}
+      />
+    )
+    const found = screen.getAllByRole('button').map((button) => button.textContent)
+    view.unmount()
+    return found.join(' ')
+  }
+  expect(names(4, false)).toBe('A B C D Trash')
+  expect(names(4, true)).toBe('A B C More Trash')
+  expect(names(5, false)).toBe('A B C More Trash')
+})

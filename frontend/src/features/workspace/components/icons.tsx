@@ -355,23 +355,7 @@ export function StackIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-export function SettingsIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <circle cx="8" cy="8" r="2.5" />
-      <path d="M8 2v1.5M8 12.5V14M14 8h-1.5M3.5 8H2" />
-      <path d="m12.25 3.75-1.1 1.1M4.85 11.15l-1.1 1.1M12.25 12.25l-1.1-1.1M4.85 4.85l-1.1-1.1" />
-    </svg>
-  )
-}
+export { default as SettingsIcon } from '../../../shared/icons/SettingsIcon'
 
 export function LabelIcon(props: React.SVGProps<SVGSVGElement>) {
   return (

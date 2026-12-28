@@ -77,12 +77,13 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SCREEN-7 | Which photo of how many is open stands below the photo on a desktop and in the header on a phone, as "4 of 23" | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-8 | On a phone, a panel leaves the photo visible, in the same place for every panel: above it, or beside it on a phone on its side | [Project](screens.md#project) | Eye |
 | SCREEN-9 | The panels beside a photo can be collapsed and made wider or narrower, also with the keyboard, and keep what the user chose | [Panels](interactions.md#panels) | Eye |
+| SCREEN-10 | What stays in sight at an edge of a panel covers at most a quarter of its height, and is never the only content in sight. If the panel is too low for it, it scrolls with the rest, and a button in the title leads there: `PanelBar.tsx` | [Panel](components.md#panel) | `PanelBar.test.tsx` |
 
 ## Frame of a page
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it | [Layout](patterns.md#layout) | Eye |
+| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it. A width in a style is in `rem`, so that large letters get the layout with more room for them | [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, Eye |
 | LAY-2 | A page is header, content and navigation. Only the content scrolls | [Layout](patterns.md#layout) | Eye |
 | LAY-3 | Content lies in `.page` and begins with `PageTitle.tsx`. No page sets a width, an edge or the size of its title itself | [Layout](patterns.md#layout) | `rules.test.ts` |
 | LAY-4 | Every page belongs to a place of the navigation, which marks it. The title of a page is its name there, on every device | [Layout](patterns.md#layout) | `AppNav.test.tsx`, `rules.test.ts` |
@@ -94,10 +95,15 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-10 | What is empty or loading stands in the middle of the free room, below the title | [Layout](patterns.md#layout) | Eye |
 | LAY-11 | A header is one line: back or logo on the left, then the title, actions on the right. The title names the page or the project and is never cut to a few letters; buttons lose their words first | [Header](components.md#header) | Eye |
 | LAY-12 | On a phone, a header has at most three round buttons. Everything else is in the menu, which is last | [Header](components.md#header) | Eye |
-| LAY-13 | A page works in half of a screen of 1280 px, beside the assistant | [Assistant](components.md#assistant) | Eye |
+| LAY-13 | A page works in half of a screen of 1024 px, beside the assistant, and in the upper half of a phone, above it | [Assistant](components.md#assistant) | Eye |
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
+| LAY-17 | An area keeps its height and its place when something in it is chosen, switched or finished. What comes and goes has its room reserved, floats, or stands at the end, and the button that was pressed stays under the pointer. News above the page (FB-9) comes with the next page, except when it changes what the user may do now or is about the safety of the account | [What stays in place](patterns.md#what-stays-in-place) | Eye |
+| LAY-18 | Between a page and a control are at most three levels: a part, a section, and "More". The tab "Edit" is the place of the tools and no level: what somebody opens inside it counts. What needs a fourth is a view or a dialog of its own | [Levels of a view](patterns.md#levels-of-a-view) | Eye |
+| LAY-19 | A function has one button in a view. Its key and the menu of a right-click are shortcuts to it, and a second button for the same thing is left out. Three exceptions: "Clear filters" in an empty result (FB-12) beside "Clear all" (FORM-10), "Undo" in the notice (UNDO-1) beside the button for undo, and "×" beside "Cancel" in a dialog (DLG-6) | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
+| LAY-20 | What is compared stands in sight together, on every size of LAY-14. If there is too little room, it gets smaller or shows less, and the rest is in a large view of one | [Layout](patterns.md#layout) | `wheelLayout.test.ts`, Eye |
+| LAY-21 | What somebody opens in a panel scrolls into sight, no further than needed; if it is taller than the panel, its title stands at the top. It jumps there if less motion is wanted | [Sections in a panel](components.md#panel) | `openGroups.test.tsx` |
 
 ## Navigation
 
@@ -122,7 +128,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-5 | While it works, a button is disabled and says so: "Creating…" | [Button](components.md#button) | Eye |
 | BTN-6 | A button that cannot be used says why, in its `title` or in a line beside it | [Button](components.md#button) | Eye |
 | BTN-7 | Buttons side by side are equally high: 44 px for fingers and in dialogs, 36 px in bars for a mouse | [Button](components.md#button) | Audit |
-| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom | [Icons](foundations.md#icons) | Eye |
+| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom. Every other tool shows its word all the time: a tooltip is no word, as a phone has none and nobody looks for it. Three exceptions, all for want of room: the header (LAY-11), its round buttons on a phone (LAY-12), and the button for filters (BTN-10) | [Icons](foundations.md#icons) | `iconButtons.test.ts`, Eye |
 | BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
 | BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
@@ -155,7 +161,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SEL-4 | A selected photo has a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour | [Selection](components.md#selection) | `states.test.ts` |
 | SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | `SelectedPhotos.test.tsx`, Eye |
 | SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | `TopBar.test.tsx`, Eye |
-| SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `Library.test.tsx` |
+| SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `ActionBar.test.tsx`, `Library.test.tsx` |
 | SEL-8 | The word is "selected", and the number is written "12 selected", on every page and also for a visitor. Not "marked" and not "chosen" | [Choosing](patterns.md#choosing) | `states.test.ts` |
 
 ## Dialogs
@@ -168,11 +174,12 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
 | DLG-6 | The header has the title and "×", which `DialogHeader.tsx` brings for every dialog. The footer has "Cancel" on the left and the action on its right. The word for not doing it is "Cancel" | [Dialog](components.md#dialog) | Eye, `buttonsAndDialogs.test.ts` |
-| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it | [Dialog](components.md#dialog) | `together.test.tsx` |
+| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it. Beside the assistant, Escape closes only what has the focus | [Dialog](components.md#dialog) | `together.test.tsx` |
 | DLG-8 | Enter sends the form of a dialog | [Dialog](components.md#dialog) | Eye |
 | DLG-9 | Many settings are parts with a row that leads to them. What is for the whole server is a part of its own, which only its owner sees | [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
 | DLG-10 | A dialog that saves itself ends with "Done" alone. "Done" is outlined and never filled, there is no "Cancel" beside it, and no two buttons do the same | [Dialog](components.md#dialog) | `ModalShell.test.tsx`, `buttonsAndDialogs.test.ts` |
 | DLG-11 | A view that fills the window and is opened from a grid goes back with an arrow at the top left. What plays by itself ends with "Close" among its controls | [Views that fill the window](screens.md#views-that-fill-the-window) | Eye |
+| DLG-12 | The assistant is in reach beside every dialog, and what was entered stays. Only a question before something is lost (`danger`) and a dialog of the chat itself (`ofAssistant`) cover it | [Assistant](components.md#assistant) | `besideDialogs.test.tsx` |
 
 ## Deleting and undoing
 
@@ -193,10 +200,10 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-3 | Progress of known length is a bar, `<progress>`, with the numbers below it. Of unknown length it is a word, and a number that rises if it takes longer than some seconds. There is no spinner | [Progress](components.md#progress) | `states.test.ts` |
 | FB-4 | Content that arrives has its room before it is there, as a quiet shape of the same size. Nothing jumps | [Progress](components.md#progress) | Eye |
 | FB-5 | A long task has one fixed place, in the header of every page, so that the user can go on. What it shows there covers no control | [Progress](components.md#progress) | Eye |
-| FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, and never holds the only way to something important | [Notice](components.md#notice) | Eye |
+| FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, never holds the only way to something important, and never covers controls: a bar at the bottom has `data-keep-clear`, and the notice stands above it | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-7 | A failure has a sign, stays until it is closed, and offers "Try again" if that can help | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-8 | A message stays where it belongs: in the form, dialog or panel. Its text says what kind it is, not only its colour | [Message](components.md#message) | Eye |
-| FB-9 | What waits for an answer stands above the page, takes its height from the page, covers nothing, and can always be closed | [News above the page](components.md#news-above-the-page) | Eye |
+| FB-9 | What waits for an answer stands above the page, takes its height from the page, at most 45 % of the window, covers nothing, and can always be closed. If it can wait, it comes with the next page; what is about the safety of the account comes at once (LAY-17) | [News above the page](components.md#news-above-the-page) | Eye |
 | FB-10 | News that somebody else has caused is announced where the user is, on every page, until it was looked at | [Feedback](patterns.md#feedback) | `AppNav.test.tsx` |
 | FB-11 | The alerts of the browser are not used | [Feedback](patterns.md#feedback) | `rules.test.ts` |
 | FB-12 | An empty page has an icon, a title, one sentence what it is for, and the first step. When filters hide everything, `NoResults.tsx` offers "Clear filters" | [Empty page](components.md#empty-page) | `states.test.ts`, Eye |
@@ -204,6 +211,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-14 | A page or list that loads shows grey shapes of its content where they are known. Otherwise it is one sentence, "Loading the galleries…", from `Loading.tsx`, in the place of the content | [Progress](components.md#progress) | `states.test.ts` |
 | FB-15 | A short fact is a `.badge`: plain on the page, `.badge--photo` on a photo, `.badge--ai` for a suggestion, `.badge--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
 | FB-16 | Content that could not be loaded says so in its place with `LoadFailed.tsx`: what is missing, and "Try again" | [Message](components.md#message) | `loadFailed.test.tsx` |
+| FB-17 | Work at one place, such as a part of a photo, says there what happens, with "Cancel". The place stays marked until the result is there, and the message does not cover it. It is said only once, not in a panel as well | [Progress](components.md#progress) | `PhotoToolOverlay.test.tsx`, `besidePlace.test.ts` |
+| FB-18 | What waits for the network is never shown as empty. In its place stands "No connection", and that it loads by itself later: `NoConnection.tsx`, which `Loading.tsx` shows by itself. What is already loaded stays in sight | [Progress](components.md#progress) | `noConnection.test.tsx`, `states.test.ts` |
 
 ## Sending and saving
 
@@ -232,7 +241,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | PHOTO-7 | A photo that could not be read shows a sign and words, never an empty area | [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | PHOTO-8 | Stars, pick, reject and colour label stand in this order everywhere | [Controls on photos](components.md#controls-on-photos) | Eye |
 | PHOTO-9 | An open photo looks and works the same wherever it was opened from | [Photos](patterns.md#photos) | Eye |
-| PHOTO-10 | In a strip of photos, the open one is in the middle, so that the next ones can be seen | [Photos](patterns.md#photos) | Eye |
+| PHOTO-10 | In a strip of photos, at least two are in sight on each side of the open one, as far as there is room. The strip moves only as far as that needs, so that a click in it does not take the next photo away from under the pointer | [Photos](patterns.md#photos) | Eye |
+| PHOTO-11 | At 100 %, one pixel of the photo is exactly one pixel of the screen, also on a screen with 1.5 or 2 pixels per point | [Photos](patterns.md#photos) | `photoPixels.test.ts` |
 
 ## Mouse, finger and keys
 
@@ -257,13 +267,20 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-3 | A changed value is bold and has its reset beside it. A double click on the slider resets it as well | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-4 | A value can be typed: Enter saves, Escape leaves it as it was, and a number outside of the scale becomes its end | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-5 | One movement of a slider is one step for undo, however long it takes | [A slider](interactions.md#a-slider) | Eye |
-| EDIT-6 | After a slider was moved with the mouse or a finger, the keys belong to the photos again. A slider reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
-| EDIT-7 | The tools stand in six parts, in the same order on every device. The first of each part is open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |
+| EDIT-6 | After a slider was moved or a choice was made with the mouse or a finger, the keys belong to the photos again. A slider or a group reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
+| EDIT-7 | The tools stand in seven parts, in the order of the work, the same on every device and for every photo. The first of each part is open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |
 | EDIT-8 | Every tool that sets values can reset them, with a button beside its title | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-9 | A tool on the photo is started by a button that stays pressed, shows what the pointer will do, leaves the pointer and the keys nothing else to do meanwhile, and ends with Escape or the same button. Only one is on at a time, and its controls are in sight | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
 | EDIT-10 | `Ctrl+Z` takes back the last step, whatever it was, and a notice says what it was | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-11 | Nothing inside an edit asks before it deletes, because every step can be taken back | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-12 | Edits can be copied from one photo to all chosen ones, as one step | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
+| EDIT-13 | "Auto" changes what it stands beside, also in place of own values, and says so with "Undo" if the photo jumps. "All corrections" leaves an own crop. What is not certain is left out and said | [Auto](interactions.md#auto) | `useAutoAdjust.test.tsx` |
+| EDIT-14 | A part of the edits begins at its top when it or the photo changes, and nothing moves while a tool starts, ends or gets other words | [Order](interactions.md#order) | `QuickFixPanel.test.tsx` |
+| EDIT-15 | Resetting a tool sets its values back and never changes the mode the user chose, such as black and white | [A slider](interactions.md#a-slider) | `colorOrGray.test.ts`, Eye |
+| EDIT-16 | What is hidden does not act, or the panel says that it does. A control that cannot do what its name says is disabled, with the reason | [Order](interactions.md#order) | Eye |
+| EDIT-17 | A control shows what the photo has now, also if a look brought it. Moving it changes exactly that, and what the photo does not have gets no control | [A slider](interactions.md#a-slider) | `GrainFilms.test.tsx` |
+| EDIT-18 | With large text, a fixed bar never takes the room of the tools: at least two controls stay visible above it, or it scrolls along | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
+| EDIT-19 | A tool with "Done" gives the keyboard to what lies on the photo when it starts, and to the button that starts it again when it ends. It never takes it from another control | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
 
 ## Layers and masks
 
@@ -273,16 +290,24 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-2 | The list has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity, and a click on the name chooses it | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-3 | It is always said what the sliders change: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer is not offered there | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-4 | The mask can be seen on the photo while it is made, and can be shown and hidden at any time with one press and with a key | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-5 | Painting and erasing are two states of one brush. Its size and its soft edge can be changed without leaving the photo | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-5 | Painting and erasing are two states of one brush, and it never does the opposite of what is chosen. Its size, its soft edge and its strength can be changed without leaving the photo | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-6 | A new layer is chosen at once, its tool is on, and its mask is shown | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-7 | Layers are edits like all others: saved by themselves, taken back with `Ctrl+Z`, reset, and copied to other photos | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-9 | The photo is the foundation of the list and not a layer: a real picture in color, a stronger area, always last, without handle, eye and menu | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-10 | A new layer begins with the question what to edit. Each answer has a word and a short explanation | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-11 | Nothing below the layers moves when another layer, tool or mask is chosen. The area of the tools has a constant height, and what does not fit is under "More" | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-12 | What to do on the photo is said on the photo, until it has been done once | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-13 | At 1440 × 900, at least 45 % of the panel for editing is left to the mask or to the sliders of the chosen layer, while the list stays in sight | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-14 | Trying a tool changes nothing. What was not used is gone when the tool ends | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
+| LAYER-15 | What belongs to the layer and what belongs to the tool stand apart, and the names say which is which | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-16 | A template for a layer stands where a new layer begins, changes nothing before the first movement on the photo, and says in one line what to do next | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 
 ## Suggestions of the AI
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| AI-1 | Everything from the AI has the colour `--ai`, the spark and a dashed border. Nothing else has them | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-1 | Everything from the AI has the colour `--ai`, the focus frame of `AiMark.tsx` and a dashed border. Nothing else has them | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-2 | A suggestion never looks like a rating of the user, and disappears once the user has decided | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-3 | The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-4 | A suggestion says why. The reasons are closed at first and open with one press | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
@@ -295,7 +320,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| KEY-1 | Everything works with the keyboard, in the order in which it is seen | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-1 | Everything works with the keyboard, in the order in which it is seen. What is closed or hidden is `inert`, so that nobody gets lost in it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-2 | Escape closes the top level only. Arrow keys move in menus, tabs and grids. Enter confirms | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-3 | The focus is always visible, as the ring in `--focus`. It is never removed without a replacement | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `rules.test.ts` |
 | KEY-4 | The elements of HTML come before `role`. A `div` with `onClick` is not a button | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
@@ -304,6 +329,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | KEY-7 | Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-8 | Text has a contrast of 4.5 to 1; icons, marks and the focus ring 3 to 1 | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
+| KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
+| KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 
 ## Wording
 
@@ -330,7 +357,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
 | FORM-4 | One of five or more short values is chosen with the `select` of the browser, which has `.field`, in a bar or a panel for the mouse with `.field--compact` | [Fields](components.md#fields) | `choices.test.ts` |
 | FORM-5 | 2 to 4 choices with short names are segments, `SegmentedChoice.tsx`, never a selection list. One is always chosen, and the same choice has the same names in the same order everywhere | [Segments](components.md#segments) | `choices.test.ts`, `SegmentedChoice.test.tsx` |
-| FORM-6 | Tabs change what a panel shows, segments change how it is shown: `ViewSegments.tsx` | [Tabs](components.md#tabs) | `together.test.tsx`, Eye |
+| FORM-6 | Tabs change what a panel shows, segments change how it is shown: `ViewSegments.tsx`. Tabs stay at the same place when another one is chosen | [Tabs](components.md#tabs) | `together.test.tsx`, Eye |
 | FORM-7 | A chip turns a tag or a filter on and off, and has `aria-pressed`. It never starts an action | [Chip](components.md#chip) | `choices.test.ts` |
 | FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `choices.test.ts` |
 | FORM-9 | A choice that needs a second line, or names too long for segments, is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx`, `choices.test.ts` |
@@ -341,6 +368,9 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-14 | Every value on a scale is `SliderControl`, in a dialog as well as in the panel for edits, with its unit at the value | [Slider](components.md#slider) | `choices.test.ts` |
 | FORM-15 | A field is `Field.tsx`: the label above, then the control, a hint, and an error, connected for screen readers. Only a search field, `.field--search`, may do without the label | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 | FORM-16 | A link to the guide is `HelpLink.tsx`, and its address is in `shared/help.ts`. What somebody needs to go on is not behind a link | [Link to the guide](components.md#link-to-the-guide) | `fieldBlocks.test.tsx`, `structure.test.ts` |
+| FORM-17 | A value is set in one place, under one name. Two controls that seem to do the same are one, or their names and a sentence say how they differ | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
+| FORM-18 | The choice that decides what follows comes first, and among choices the most frequent one. What cannot work after it is not shown, and its values are kept | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
+| FORM-19 | An input that nobody sees, because its label shows the state, is the first thing in an element with `relative`. Otherwise the browser scrolls to a wrong place when it gets the focus, and a click moves the whole page | [Segments](components.md#segments) | `choices.test.ts` |
 
 ## Lists, cards and tiles
 
@@ -401,7 +431,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | ICON-1 | Icons are drawn in the code as lines in the colour of the text: 24×24, line 1.6, round ends. Filled icons are only for a state | [Icons](foundations.md#icons) | Eye |
-| ICON-2 | One icon has one meaning everywhere. The spark only marks the AI | [Icons](foundations.md#icons) | Eye |
+| ICON-2 | One icon has one meaning everywhere. The focus frame only marks the AI | [Icons](foundations.md#icons) | Eye |
 | ICON-3 | An icon is 20 px in round buttons and navigation, 16 px beside text | [Icons](foundations.md#icons) | Eye |
 | ICON-4 | Beside a text, an icon is hidden from screen readers | [Icons](foundations.md#icons) | Eye |
 

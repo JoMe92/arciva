@@ -2612,6 +2612,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [currentAssetId, photoById, quickFixStateByPhoto]
   )
+  const savedStateOf = useCallback(
+    (id: string) => quickFixStateByPhoto[id] ?? null,
+    [quickFixStateByPhoto]
+  )
   /** What the grid shows. A slider that is moved changes all photos it will apply to. */
   const gridAdjustmentsOf = useCallback(
     (id: string) => {
@@ -3824,6 +3828,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             ? { ...effectiveQuickFixState, crop: createDefaultQuickFixState().crop }
             : effectiveQuickFixState
         }
+        savedStateOf={savedStateOf}
         adjusting={liveQuickFix?.assetId === currentAssetId}
         editing={editorShown}
         onZoomChange={setDetailZoom}

@@ -82,6 +82,17 @@ The grid of a project SHALL show every photo with its edits. While a slider move
 - **WHEN** the user undoes the change
 - **THEN** the thumbnails show the earlier edits again
 
+### Requirement: Edits in the filmstrip
+The filmstrip below an open photo SHALL show every photo with its edits, as the grid does. It SHALL follow when a slider is released and not while it moves, so that the open photo does not wait for it.
+
+#### Scenario: Release a slider
+- **WHEN** a user drags the exposure of the open photo and releases the slider
+- **THEN** its picture in the filmstrip becomes brighter, and so do those of all photos that got the change
+
+#### Scenario: RAW photo with a camera profile
+- **WHEN** a RAW photo is developed in black and white
+- **THEN** its picture in the filmstrip is black and white as well
+
 ### Requirement: Say what a change applies to
 While several photos are selected, the editing tools SHALL say how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
 

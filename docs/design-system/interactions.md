@@ -84,6 +84,8 @@ The bar has a symbol and a word for each part, and the same parts for every phot
 
 On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). Undo and redo stand at the end of this row. "Develop" is the exception: it is done from top to bottom, so a phone shows its tools below each other as well. A tool that has changed something is marked with a dot.
 
+A tool always has room, also with text at 200 % (LAY-14): on a desktop, all of the panel scrolls before a tool gets lower than 15 rem, and on a phone the row of the tools scrolls together with the buttons beside it.
+
 ### A slider
 
 `SliderControl` in `QuickFixSlider.tsx`. [How it looks](components.md#slider).
@@ -129,7 +131,7 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
 | Result | Every stroke or drag counts at once and is one step for undo |
 
-Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. Going on to another part confirms the crop.
+Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. Going on to another part confirms the crop.
 
 ### Lines on the photo
 

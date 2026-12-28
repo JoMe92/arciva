@@ -319,7 +319,8 @@ function PickEnds({
   return (
     <section className="space-y-2">
       <h4 className={headingClasses}>{t('Black and white of the film')}</h4>
-      <div className="grid grid-cols-2 gap-2">
+      {/* One below the other where a word would not fit in its line. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.25rem),1fr))] gap-2">
         {ENDS.map(({ end, pick }) => (
           <button
             key={end}

@@ -1498,7 +1498,11 @@ export function DetailView({
       </div>
 
       {showFilmstrip ? (
-        <div className="group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+        <div
+          // While somebody crops, it only keeps its room, so that the photo does not move.
+          inert={cropModeActive}
+          className={`group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${cropModeActive ? 'opacity-40' : ''}`}
+        >
           {items.length > 0 ? (
             <div
               ref={paginatorRef}

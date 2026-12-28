@@ -109,7 +109,7 @@ export function CropBar({
     <div
       role="group"
       aria-label={t('Crop')}
-      className="wide-bar flex-shrink-0 border-t border-border bg-surface px-3 py-2"
+      className="wide-bar sticky bottom-0 z-10 flex-shrink-0 border-t border-border bg-surface px-3 py-2"
     >
       {active ? (
         <CropActions

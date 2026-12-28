@@ -209,9 +209,15 @@
     transition: background-color var(--duration-fast);
   }
 
+  /* Shares spare room evenly. The grid would give it to the short words only. */
+  .tabs:has(> .tab--icon) {
+    display: flex;
+  }
+
   /* The word below its icon, for a bar with many parts. */
   .tab--icon {
     display: flex;
+    flex: 1 0 auto;
     min-height: var(--spacing-control);
     flex-direction: column;
     align-items: center;

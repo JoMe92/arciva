@@ -699,7 +699,7 @@ const texts: Texts = {
   'Portrait 160': 'Porträt 160',
   'Portrait 400': 'Porträt 400',
   'Everyday 200': 'Alltag 200',
-  'Low light 800': 'Wenig Licht 800',
+  'Low light 800': 'Nacht 800',
   'Slide 50': 'Dia 50',
   'Slide 100': 'Dia 100',
   'Daylight 50': 'Tageslicht 50',
@@ -711,20 +711,20 @@ const texts: Texts = {
   'None ¦ grain': 'Ohne',
   'Kinds of film': 'Arten von Film',
   'This photo has its own setting instead of the grain of the look “{name}”.':
-    'Dieses Foto hat eine eigene Einstellung statt des Korns vom Look „{name}“.',
+    'Dieses Foto hat eine eigene Einstellung statt der Körnung vom Look „{name}“.',
   'The look “{name}” brings this grain: {grain}. What you choose here takes its place.':
-    'Der Look „{name}“ bringt dieses Korn mit: {grain}. Was du hier wählst, ersetzt es.',
-  'Use the grain of the look': 'Korn des Looks verwenden',
+    'Der Look „{name}“ bringt diese Körnung mit: {grain}. Was du hier wählst, ersetzt sie.',
+  'Use the grain of the look': 'Körnung des Looks verwenden',
   Roughness: 'Rauheit',
   'Film format': 'Filmformat',
   'Medium ¦ film format': 'Mittel',
   'Large ¦ film format': 'Groß',
   'On a larger film, the same grain is smaller in the photo.':
-    'Auf größerem Film ist dasselbe Korn im Foto kleiner.',
+    'Auf größerem Film ist dieselbe Körnung im Foto feiner.',
   'Color share': 'Farbanteil',
   'Loading all pixels of the photo…': 'Alle Pixel des Fotos werden geladen…',
   'Judge grain at {percent}. A smaller picture shows less of it.':
-    'Korn bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
+    'Körnung bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
 }
 
 export default texts

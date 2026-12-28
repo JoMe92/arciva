@@ -30,6 +30,12 @@ export type ServerAbility =
   | 'galleries'
   | 'creations'
   | 'ai'
+  /** Files that the user chooses. Without a server, photos come from the albums of the phone. */
+  | 'import'
+  /** By words, by folders, and saved searches of the library. */
+  | 'search'
+  /** Login, other devices, the backup, and everything else that is about the server itself. */
+  | 'server'
 
 type MaybeOnPhone = { on_phone?: boolean } | null | undefined
 

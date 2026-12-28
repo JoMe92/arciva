@@ -23,6 +23,7 @@ import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import { LIBRARY_PAGES, libraryPageOf } from './libraryPages'
 import { count, t } from '../shared/i18n'
+import { canDo } from '../shared/library'
 
 const PAGES = [
   { to: '/', label: t('Projects'), Icon: FolderIcon },
@@ -232,26 +233,30 @@ export function AppHeader({ title, children }: { title: string; children?: React
                 icon: <HelpIcon className="h-4 w-4" />,
                 onSelect: openHelp,
               },
-              {
-                key: 'logout',
-                separated: true,
-                label: t('Log out'),
-                hint: user?.email,
-                icon: <LogoutIcon className="h-4 w-4" />,
-                onSelect: () => {
-                  logout().catch(({ message }: Error) =>
-                    setLogoutProblem({
-                      message: t('Could not log out. {message}', { message }),
-                      failed: true,
-                    })
-                  )
-                },
-              },
+              ...(canDo('server')
+                ? [
+                    {
+                      key: 'logout',
+                      separated: true,
+                      label: t('Log out'),
+                      hint: user?.email,
+                      icon: <LogoutIcon className="h-4 w-4" />,
+                      onSelect: () => {
+                        logout().catch(({ message }: Error) =>
+                          setLogoutProblem({
+                            message: t('Could not log out. {message}', { message }),
+                            failed: true,
+                          })
+                        )
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>
       </div>
-      {!compact && here ? <LibraryNav /> : null}
+      {!compact && here && LIBRARY_PAGES.length > 1 ? <LibraryNav /> : null}
       {logoutProblem ? (
         <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />
       ) : null}

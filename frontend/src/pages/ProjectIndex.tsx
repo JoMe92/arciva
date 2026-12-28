@@ -361,7 +361,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       icon: <ArchiveIcon className="h-5 w-5" />,
       onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
     },
-    ...(project.source === 'api'
+    ...(project.source === 'api' && canDo('server')
       ? [
           {
             key: 'backup',
@@ -485,17 +485,19 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             }
             action={{ label: say('Create project'), onSelect: openCreateModal }}
             secondAction={
-              baseProjects.length
+              baseProjects.length || !canDo('import')
                 ? undefined
                 : { label: say('Import photos'), onSelect: choosePhotos }
             }
-            extra={baseProjects.length ? undefined : <SwitchHint />}
+            extra={baseProjects.length || !canDo('import') ? undefined : <SwitchHint />}
           >
             {baseProjects.length
               ? null
-              : say(
-                  'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
-                )}
+              : canDo('import')
+                ? say(
+                    'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                  )
+                : say('A project holds the photos of a trip, a client or a day, with their edits.')}
           </EmptyState>
         )
       ) : null}
@@ -506,7 +508,9 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const narrow = useNarrowPage()
   const nothingToFilter = Boolean(apiProjects) && !filtered.length && !activeFilters.length
   const small = isMobileLayout || narrow
-  const addItems: MenuItem[] = [
+  const addItems: MenuItem[] = !canDo('import')
+    ? []
+    : [
     {
       key: 'import',
       label: say('Import photos'),
@@ -551,14 +555,16 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             <PlusIcon className="h-4 w-4" aria-hidden="true" />
             {say('New project')}
           </button>
-          <OverflowMenu
-            label={say('More ways to begin')}
-            trigger={{
-              className: 'icon-button',
-              content: <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />,
-            }}
-            items={addItems}
-          />
+          {addItems.length ? (
+            <OverflowMenu
+              label={say('More ways to begin')}
+              trigger={{
+                className: 'icon-button',
+                content: <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />,
+              }}
+              items={addItems}
+            />
+          ) : null}
         </div>
       )}
     </AppHeader>

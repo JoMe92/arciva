@@ -28,6 +28,7 @@ import AccountSettings from '../../features/auth/AccountSettings'
 import ServerAccounts from '../../features/auth/ServerAccounts'
 import { formatBytes } from '../../shared/formatBytes'
 import { count, t } from '../../shared/i18n'
+import { canDo } from '../../shared/library'
 
 type GeneralSettingsDialogProps = {
   open: boolean
@@ -63,15 +64,19 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   const { user } = useAuth()
   const { data: originals } = useQuery({
     queryKey: ['originals-size'],
-    enabled: open,
+    enabled: open && canDo('server'),
     queryFn: () => request<{ photos: number; bytes: number }>('/v1/image-hub/originals'),
   })
 
   if (!open) return null
 
-  const sections = SECTIONS.filter(
-    ({ id }) => !['settings-server', 'settings-sharing'].includes(id) || user?.is_owner
-  )
+  // Everything else is about the account, the server and what it does.
+  const alone = !canDo('server')
+  const sections = alone
+    ? []
+    : SECTIONS.filter(
+        ({ id }) => !['settings-server', 'settings-sharing'].includes(id) || user?.is_owner
+      )
   return (
     <ModalShell
       title={t('Settings')}
@@ -83,11 +88,13 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         </button>
       }
       nav={
-        <SectionNav
-          label={t('Parts of the settings')}
-          sections={sections}
-          first={section && `settings-${section}`}
-        />
+        sections.length ? (
+          <SectionNav
+            label={t('Parts of the settings')}
+            sections={sections}
+            first={section && `settings-${section}`}
+          />
+        ) : undefined
       }
     >
       <Part id="settings-general">
@@ -98,55 +105,59 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <InstallSettings />
         <PairSettings />
       </Part>
-      <Part id="settings-account">
-        <AccountSettings />
-      </Part>
-      <Part id="settings-ai">
-        <AiSettings />
-        <RecognitionSettings />
-      </Part>
-      <Part id="settings-photos">
-        <BackupSettings onLeave={onClose} />
-        <StorageSettings />
-        <OriginalsSettings />
-        <Section
-          title={t('Switch from another app')}
-          hint={t(
-            'Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others, with ratings, keywords, albums and edits.'
-          )}
-        >
-          <Link to="/switch" onClick={onClose} className="btn btn--secondary">
-            {t('Choose the app')}
-          </Link>
-        </Section>
-        <Section
-          title={t('Download all originals')}
-          hint={t(
-            'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.'
-          )}
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            {originals?.photos ? (
-              <a
-                href={requireBase('/v1/image-hub/originals.zip')}
-                download
-                className="btn btn--secondary"
-              >
-                {t('Download originals')}
-              </a>
-            ) : null}
-            <span className="text-footnote text-text-muted">
-              {originals
-                ? originals.photos
-                  ? count(originals.photos, '{n} photo, {value}', '{n} photos, {value}', {
-                      value: formatBytes(originals.bytes),
-                    })
-                  : t('There are no photos yet.')
-                : null}
-            </span>
-          </div>
-        </Section>
-      </Part>
+      {alone ? null : (
+        <>
+          <Part id="settings-account">
+            <AccountSettings />
+          </Part>
+          <Part id="settings-ai">
+            <AiSettings />
+            <RecognitionSettings />
+          </Part>
+          <Part id="settings-photos">
+            <BackupSettings onLeave={onClose} />
+            <StorageSettings />
+            <OriginalsSettings />
+            <Section
+              title={t('Switch from another app')}
+              hint={t(
+                'Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others, with ratings, keywords, albums and edits.'
+              )}
+            >
+              <Link to="/switch" onClick={onClose} className="btn btn--secondary">
+                {t('Choose the app')}
+              </Link>
+            </Section>
+            <Section
+              title={t('Download all originals')}
+              hint={t(
+                'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.'
+              )}
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                {originals?.photos ? (
+                  <a
+                    href={requireBase('/v1/image-hub/originals.zip')}
+                    download
+                    className="btn btn--secondary"
+                  >
+                    {t('Download originals')}
+                  </a>
+                ) : null}
+                <span className="text-footnote text-text-muted">
+                  {originals
+                    ? originals.photos
+                      ? count(originals.photos, '{n} photo, {value}', '{n} photos, {value}', {
+                          value: formatBytes(originals.bytes),
+                        })
+                      : t('There are no photos yet.')
+                    : null}
+                </span>
+              </div>
+            </Section>
+          </Part>
+        </>
+      )}
       {user?.is_owner ? (
         <Part id="settings-sharing">
           <GalleryHostSettings />

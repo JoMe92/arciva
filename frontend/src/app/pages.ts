@@ -27,6 +27,7 @@ export const pages = {
   filmProfile: () => import('../pages/FilmProfile'),
   creationEditor: () => import('../pages/CreationEditor'),
   notFound: () => import('../pages/NotFound'),
+  onlyWithServer: () => import('../pages/OnlyWithServer'),
   sharedGallery: () => import('../pages/SharedGallery'),
 }
 

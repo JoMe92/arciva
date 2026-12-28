@@ -7,9 +7,10 @@ import PeopleIcon from '../shared/icons/PeopleIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { t } from '../shared/i18n'
+import { canDo } from '../shared/library'
 
 /** Everything that belongs to the library. The title of each page is its name here. */
-export const LIBRARY_PAGES = [
+const PAGES = [
   { to: '/library', label: t('All photos'), Icon: LibraryIcon, also: '/sort-out' },
   { to: '/map', label: t('Map'), Icon: MapIcon },
   { to: '/people', label: t('People and things'), Icon: PeopleIcon, also: '/where-else' },
@@ -19,6 +20,9 @@ export const LIBRARY_PAGES = [
   { to: '/color-profiles', label: t('Color profiles'), Icon: PaletteIcon },
   { to: '/trash', label: t('Trash'), Icon: TrashIcon },
 ]
+
+/** Of a phone without a server, only the photos themselves. */
+export const LIBRARY_PAGES = canDo('server') ? PAGES : PAGES.slice(0, 1)
 
 /** The page of the library that an address belongs to. */
 export const libraryPageOf = (pathname: string) => {

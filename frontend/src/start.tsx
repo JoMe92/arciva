@@ -9,19 +9,21 @@ import { listenForBack } from './shared/back'
 import { startLibrary } from './shared/library'
 import { startDownloads } from './shared/downloads'
 import { startMobileData } from './shared/mobileData'
-import { addSharing, isNative, needsServer } from './shared/native'
+import { addSharing, isAlone, isNative, needsServer } from './shared/native'
 
 const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
 
 applyPhotoGround()
 addSharing()
 listenForBack()
-if (!needsServer()) {
+/** With a server, or with the library of a phone that has none. */
+function startApp() {
   // It answers the first requests as well.
   startLibrary()
   startMobileData()
   startDownloads()
   startPage(window.location.pathname)
+  return <App />
 }
 
 // Visitors of a shared gallery do not install the application, and the app for phones is installed.
@@ -49,16 +51,23 @@ if (!sharedToken(window.location.pathname) && !isNative()) {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ThemeProvider>
-      {needsServer() ? (
+const show = (page: React.ReactNode) =>
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <ThemeProvider>{page}</ThemeProvider>
+    </React.StrictMode>
+  )
+
+if (!needsServer()) show(startApp())
+else
+  void isAlone().then((alone) =>
+    show(
+      alone ? (
+        startApp()
+      ) : (
         <React.Suspense fallback={<div className="app-screen" />}>
           <ConnectServer />
         </React.Suspense>
-      ) : (
-        <App />
-      )}
-    </ThemeProvider>
-  </React.StrictMode>
-)
+      )
+    )
+  )

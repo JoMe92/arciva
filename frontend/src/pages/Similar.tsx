@@ -167,9 +167,14 @@ export default function Similar() {
             <PageTitle>{t('Similar photos')}</PageTitle>
           </SelectedAtTop>
           {can ? (
-            <label className="flex items-center gap-2 text-[13px]">
+            <label className="flex flex-wrap items-center gap-2 text-footnote">
               <span className="font-medium">{t('Phone photos')}</span>
-              <SourceSelect value={source} onChange={choose} className="field w-auto min-w-0" />
+              <SourceSelect
+                value={source}
+                onChange={choose}
+                // With large letters, it gets a line of its own.
+                className="field w-auto min-w-0 max-w-max flex-[1_1_12rem]"
+              />
             </label>
           ) : null}
           {query.error ? (
@@ -210,7 +215,7 @@ export default function Similar() {
                           type="button"
                           aria-pressed={bestOnly}
                           onClick={() => keepBest(group)}
-                          className={`btn btn--secondary btn--compact whitespace-nowrap ${
+                          className={`btn btn--secondary btn--compact max-w-full ${
                             bestOnly ? 'border-text bg-surface-muted' : ''
                           }`}
                         >
@@ -221,7 +226,7 @@ export default function Similar() {
                           disabled={busy}
                           onClick={() => void keepAll(group)}
                           title={t('Keep all photos, and do not show this group again')}
-                          className="btn btn--secondary btn--compact whitespace-nowrap"
+                          className="btn btn--secondary btn--compact max-w-full"
                         >
                           {t('Keep all')}
                         </button>

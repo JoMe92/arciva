@@ -128,7 +128,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 
 ## Tabs
 
-Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys for whoever came with the Tab key, and marks a tab with changes by a dot (`changed`).
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
 ## Chip
 

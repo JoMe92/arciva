@@ -56,7 +56,7 @@ In the grid and the list of the library, the arrow keys SHALL move the focus fro
 - **THEN** the library says that the rest is still loading, and selects neither photos nor the text of the page
 
 ### Requirement: Sliders do not keep the keyboard
-After a slider was moved with mouse or finger, the keys SHALL belong to the photos again. A slider reached with the Tab key SHALL keep the arrow keys. The same SHALL count for the tabs of a panel. The Tab key SHALL NOT go into a panel that is closed.
+After a slider was moved with mouse or finger, the keys SHALL belong to the photos again. A slider reached with the Tab key SHALL keep the arrow keys.
 
 #### Scenario: Next photo after an edit
 - **WHEN** a user moves the exposure with the mouse and then presses the right arrow key

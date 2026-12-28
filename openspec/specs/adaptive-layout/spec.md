@@ -213,6 +213,12 @@ A page whose content waits for the network SHALL say that there is no connection
 - **WHEN** the browser has a connection again
 - **THEN** the page loads without a reload
 
+#### Scenario: Open Arciva without a connection
+- **WHEN** Arciva is opened or loaded again, and the server cannot be reached or answers with an error of its own
+- **THEN** it says "No connection", or that the server has a problem, and shows neither the login nor anything of an account
+- **AND** it asks again by itself, and goes on with the account that the server names
+- **AND** the login only appears when the server says that nobody is logged in
+
 #### Scenario: Go to a page whose code is not here yet
 - **WHEN** a user without a connection goes to a page or opens a dialog that this window has not loaded yet
 - **THEN** the application stays, says "No connection" in its place, and keeps the way to the other pages

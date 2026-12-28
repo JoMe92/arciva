@@ -18,18 +18,22 @@ export async function serverAnswers(): Promise<boolean> {
 
 /** Waits until the server can be reached. A device may be online while its server is not. */
 export async function untilServerAnswers(signal: AbortSignal): Promise<void> {
-  while (!signal.aborted && !(await serverAnswers()))
-    await new Promise<void>((resolve) => {
-      const go = () => {
-        window.clearTimeout(timer)
-        window.removeEventListener('online', go)
-        signal.removeEventListener('abort', go)
-        resolve()
-      }
-      const timer = window.setTimeout(go, ASK_AGAIN_MS)
-      window.addEventListener('online', go)
-      signal.addEventListener('abort', go)
-    })
+  while (!signal.aborted && !(await serverAnswers())) await untilNextTry(signal)
+}
+
+/** Some seconds, or until the device says that its network is back. */
+export function untilNextTry(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const go = () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('online', go)
+      signal.removeEventListener('abort', go)
+      resolve()
+    }
+    const timer = window.setTimeout(go, ASK_AGAIN_MS)
+    window.addEventListener('online', go)
+    signal.addEventListener('abort', go)
+  })
 }
 
 /** Loads the whole app again if the server can be reached, at most once a minute. */

@@ -24,11 +24,7 @@ export default function NewDeviceNotice() {
   const stopLooking = useCallback(() => setLooking(false), [])
   if (looking)
     return createPortal(
-      <ModalShell
-        title={t('Devices')}
-        onClose={stopLooking}
-        done
-      >
+      <ModalShell title={t('Devices')} onClose={stopLooking} done>
         <Devices titled={false} />
       </ModalShell>,
       document.body

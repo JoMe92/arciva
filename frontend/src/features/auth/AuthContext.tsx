@@ -13,6 +13,7 @@ import { forgetRequests } from '../agent/agentStore'
 import { forgetImport, setImportOwner } from '../hub/importPhotos'
 import { forgetSharedPhotos } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
+import { untilNextTry } from '../../shared/api/server'
 import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
@@ -23,6 +24,8 @@ import { t } from '../../shared/i18n'
 export type AuthContextValue = {
   user: authApi.AuthUser | null
   initializing: boolean
+  /** Why nobody knows yet who is logged in: there is no answer, or the server has a problem. */
+  waitsFor: 'connection' | 'server' | null
   login: (email: string, password: string, code?: string) => Promise<void>
   signup: (email: string, password: string, setupCode?: string) => Promise<void>
   logout: () => Promise<void>
@@ -40,30 +43,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const queryClient = useQueryClient()
   const [user, setUser] = useState<authApi.AuthUser | null>(null)
   const [initializing, setInitializing] = useState(true)
+  const [waitsFor, setWaitsFor] = useState<AuthContextValue['waitsFor']>(null)
 
   useEffect(() => {
-    let active = true
-    authApi
-      .me()
-      .then(async (current) => {
-        await openLibrary(current.id, current.email)
-        if (active) {
-          setUser(current)
+    const stop = new AbortController()
+    /** Null only if the server says that nobody is logged in. */
+    const whoIsThere = async () => {
+      while (!stop.signal.aborted) {
+        try {
+          return await authApi.me()
+        } catch (error) {
+          const { status } = error as { status?: number }
+          if (status === 401) return null
+          // The login would look as if the session were over, and could not work either.
+          if (!stop.signal.aborted) setWaitsFor(status ? 'server' : 'connection')
+          await untilNextTry(stop.signal)
         }
-      })
-      .catch(() => {
-        if (active) {
-          setUser(null)
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setInitializing(false)
-        }
-      })
-    return () => {
-      active = false
+      }
+      return null
     }
+    const start = async () => {
+      const current = await whoIsThere()
+      const opened = await (current &&
+        openLibrary(current.id, current.email).then(
+          () => current,
+          () => null
+        ))
+      if (stop.signal.aborted) return
+      setUser(opened)
+      setWaitsFor(null)
+      setInitializing(false)
+    }
+    void start()
+    return () => stop.abort()
   }, [])
 
   // The app for phones starts with the account of last time. If the session is over,
@@ -159,12 +171,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     () => ({
       user,
       initializing,
+      waitsFor,
       login: handleLogin,
       signup: handleSignup,
       logout: handleLogout,
       noteChange,
     }),
-    [user, initializing, handleLogin, handleSignup, handleLogout, noteChange]
+    [user, initializing, waitsFor, handleLogin, handleSignup, handleLogout, noteChange]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

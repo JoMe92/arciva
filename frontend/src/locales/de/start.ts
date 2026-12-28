@@ -498,6 +498,10 @@ const texts: Texts = {
   'New password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Neues Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Recent activity': 'Letzte Aktivitäten',
+  // features/auth/StartWaits.tsx
+  'The server has a problem': 'Der Server hat ein Problem',
+  'Nothing is lost. Arciva goes on by itself as soon as the server answers again.':
+    'Es ist nichts verloren. Arciva macht von selbst weiter, sobald der Server wieder antwortet.',
   // features/auth/AuthGate.tsx
   'Authentication failed': 'Anmeldung fehlgeschlagen',
   'Log in': 'Anmelden',

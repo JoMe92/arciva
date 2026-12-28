@@ -11,7 +11,9 @@ import {
   type CropDraft,
 } from '../cropUtils'
 import { t } from '../../../shared/i18n'
-import { formatSigned, SliderControl } from './QuickFixSlider'
+import { BarButton } from './BarButton'
+import { CloseIcon } from './icons'
+import { formatSigned, ResetIcon, SliderControl } from './QuickFixSlider'
 
 const degrees = (angle: number) => `${formatSigned(angle, 1)}°`
 
@@ -73,16 +75,23 @@ function CropActions({
   className?: string
 }) {
   return (
-    <div className={`flex items-center justify-between gap-1 ${className}`}>
-      <button type="button" onClick={onCancel} className="btn btn--secondary min-w-0 shrink px-4">
-        <span className="truncate">{t('Cancel')}</span>
-      </button>
-      <button type="button" onClick={onReset} className="btn btn--plain min-w-0 shrink px-2">
-        <span className="truncate">{t('Reset')}</span>
-      </button>
-      <button type="button" onClick={onDone} className="btn btn--primary px-4">
-        {t('Done')}
-      </button>
+    <div className={`@container ${className}`}>
+      <div className="flex items-center justify-between gap-1">
+        <BarButton
+          label={t('Cancel')}
+          icon={<CloseIcon className="h-5 w-5" />}
+          onClick={onCancel}
+        />
+        <BarButton
+          label={t('Reset')}
+          icon={<ResetIcon className="h-5 w-5" />}
+          onClick={onReset}
+          plain
+        />
+        <button type="button" onClick={onDone} className="btn btn--primary px-4">
+          {t('Done')}
+        </button>
+      </div>
     </div>
   )
 }

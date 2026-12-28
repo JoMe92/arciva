@@ -131,7 +131,7 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
 | Result | Every stroke or drag counts at once and is one step for undo |
 
-Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. Going on to another part confirms the crop.
+Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. "Done" always shows its word. The buttons beside it (`BarButton`) show only their symbol where the words do not fit, such as with text at 200 %. Going on to another part confirms the crop.
 
 ## Layers and masks
 

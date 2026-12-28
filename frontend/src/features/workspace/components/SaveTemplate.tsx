@@ -97,7 +97,10 @@ export function SaveTemplate({
             {save.error.message}
           </p>
         ) : null}
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="btn btn--secondary btn--compact">
+            {t('Cancel')}
+          </button>
           <button
             type="submit"
             disabled={!trimmed || save.isPending}

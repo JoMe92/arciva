@@ -36,6 +36,8 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
+import { LargePhoto } from './LargePhoto'
+import { loadAhead } from '../passing'
 import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPanel'
 import { SplitView } from './SplitView'
 import type { PhotoAids } from '../usePhotoAids'
@@ -1096,7 +1098,8 @@ export function DetailView({
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
     (aidsShown && (editing || Boolean(aids?.histogram || aids?.clipping))) ||
-      Boolean(local?.showFaint)
+      Boolean(local?.showFaint),
+    cur?.id
   )
   useEffect(() => {
     tellShownPixels(cur && aidsShown && editing ? { image: shownPixels } : null)
@@ -1116,9 +1119,10 @@ export function DetailView({
     const thumb = waiting ? finishedThumb(cur.thumbSrc ?? undefined, quickFixState!) : null
     if (displaySrc) {
       return (
-        <img
+        <LargePhoto
           // A new element per photo, so the old one never lingers while loading.
           key={cur.id}
+          photoId={cur.id}
           src={displaySrc}
           alt={cur.name}
           draggable={false}
@@ -1163,9 +1167,8 @@ export function DetailView({
   const previousSrc = items[index - 1]?.previewSrc
   useEffect(() => {
     if (!currentLoaded) return
-    for (const src of [nextSrc, previousSrc]) {
-      if (src) new Image().src = src
-    }
+    const ends = [nextSrc, previousSrc].flatMap((src) => (src ? [loadAhead(src)] : []))
+    return () => ends.forEach((end) => end())
   }, [currentLoaded, nextSrc, previousSrc])
 
   useEffect(() => {

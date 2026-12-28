@@ -27,8 +27,12 @@ const onNotice = vi.fn()
 /** What the page has now. */
 const now = {} as { state: QuickFixState; local: LocalEdits }
 
-function Page({ layers }: { layers: Layer[] }) {
-  const [saved, setSaved] = useState(() => ({ ...createDefaultQuickFixState(), layers }))
+function Page({ layers, photo }: { layers: Layer[]; photo?: Partial<QuickFixState> }) {
+  const [saved, setSaved] = useState(() => ({
+    ...createDefaultQuickFixState(),
+    ...photo,
+    layers,
+  }))
   const [source] = useState({ url: '/photo', assetId: 'a' })
   const [onLive] = useState(() => () => undefined)
   const edits = useLocalEdits({ source, state: saved, onChange: setSaved, onLive, onDeleted })
@@ -90,6 +94,19 @@ it('keeps a layer chosen until the photo is', () => {
   choose('Photo')
   expect(now.local.layer).toBeNull()
   expect(screen.getByRole('button', { name: 'Vignette' })).toBeInTheDocument()
+})
+
+it('marks only the parts that the layer has changed', () => {
+  const bright = { ...createLayerLook(), exposure: { ...createLayerLook().exposure, exposure: 1 } }
+  const photo: Partial<QuickFixState> = { grain: { amount: 0.4, size: 'fine' } }
+  render(<Page layers={[layer('Sky'), layer('Sea', { look: bright })]} photo={photo} />)
+  const marked = () =>
+    screen.queryAllByRole('tab', { name: /changed$/ }).map((tab) => tab.textContent?.trim())
+  expect(marked()).toEqual(['Detail'])
+  choose('Sky')
+  expect(marked()).toEqual([])
+  choose('Sea')
+  expect(marked()).toEqual(['Light'])
 })
 
 it('names, sorts and marks layers', () => {

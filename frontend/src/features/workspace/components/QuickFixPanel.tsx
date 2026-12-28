@@ -404,7 +404,13 @@ function QuickFixPanelComponent({
         value,
         label,
         icon,
-        changed: changedTools.some((changed) => changed.tab === value && offered.includes(changed)),
+        changed: changedTools.some(
+          (changed) =>
+            changed.tab === value &&
+            offered.includes(changed) &&
+            // What only the whole photo has is no change of a layer.
+            (!onLayer || isLayerTool(changed.group))
+        ),
       }))}
       value={tab}
       onChange={changeTab}

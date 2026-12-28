@@ -1,5 +1,5 @@
 import SwitchRow from '../../../components/SwitchRow'
-import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActiveGroupContext,
   ChangedGroupsContext,
@@ -206,23 +206,27 @@ function QuickFixPanelComponent({
   const [scrollerRef, low] = useLowHeight<HTMLDivElement>(compact ? LOW_ON_PHONE : LOW_ON_DESKTOP)
   const shownTab = useRef<string | null>(null)
   const photoId = photo?.id
+  // On a phone with large text, all of it scrolls. Whoever chooses another tool of the same part
+  // wants its controls, which begin below the parts.
+  const showToolRow = useCallback(() => {
+    const row = panelRef.current?.previousElementSibling
+    const sheet = panelRef.current?.parentElement
+    if (compact && sheet && row instanceof HTMLElement)
+      sheet.scrollTop = row.offsetTop - sheet.offsetTop
+  }, [compact])
   // What somebody reads next begins at the top, before the browser draws it.
   useLayoutEffect(() => {
     const panel = panelRef.current
     if (!panel) return
     panel.scrollTop = 0
-    // On a phone with large text, all of it scrolls. Whoever chooses another tool of the same part
-    // wants its controls, which begin below the parts.
-    const row = panel.previousElementSibling
-    const sheet = panel.parentElement
-    if (compact && sheet && row instanceof HTMLElement)
-      sheet.scrollTop =
-        shownTab.current === `${photoId} ${tab}` ? row.offsetTop - sheet.offsetTop : 0
+    if (shownTab.current === `${photoId} ${tab}`) showToolRow()
+    else if (compact && panel.parentElement) panel.parentElement.scrollTop = 0
     shownTab.current = `${photoId} ${tab}`
-  }, [compact, tab, tool, photoId])
+  }, [compact, tab, tool, photoId, showToolRow])
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
+    if (title === tool) showToolRow()
     rememberTool(tab, title)
     setTools(lastTools())
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })

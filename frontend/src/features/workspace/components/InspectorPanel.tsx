@@ -184,6 +184,8 @@ export function InspectorPanel({
   // While the arrow keys go through the photos, the panel only changes when details are there.
   const keyDataArea = useHeldHeight<HTMLDivElement>(metadataLoading)
   const metadataArea = useHeldHeight<HTMLDivElement>(metadataLoading)
+  // The name of a camera or a lens takes one line for one photo and two for the next.
+  const rowsArea = useHeldHeight<HTMLDivElement>(metadataLoading, true)
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
@@ -382,7 +384,9 @@ export function InspectorPanel({
                     ) : null}
                     {hasSelection ? (
                       <>
-                        <KeyDataGrid rows={keyDataRows} />
+                        <div ref={rowsArea}>
+                          <KeyDataGrid rows={keyDataRows} />
+                        </div>
                         {onChangeFilmData ? (
                           <button
                             type="button"

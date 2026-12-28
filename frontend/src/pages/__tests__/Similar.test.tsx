@@ -23,8 +23,8 @@ const shot = (id: string, raw?: string) => ({
 })
 const GROUP = { shots: [shot('one'), shot('two', 'two-raw'), shot('three')], best_asset_id: 'one' }
 
-function show(groups = [GROUP], total = groups.length) {
-  vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups, total })
+function show(groups = [GROUP], total = groups.length, photos = 3, compared = photos) {
+  vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups, total, photos, compared })
   render(
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
@@ -87,12 +87,22 @@ describe('Similar', () => {
     show()
     const files = ['one', 'two', 'two-raw', 'three']
     const keep = await screen.findByRole('button', { name: 'Keep all' })
-    vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups: [], total: 0 })
+    vi.mocked(fetchSimilarPhotos).mockResolvedValue({
+      groups: [],
+      total: 0,
+      photos: 3,
+      compared: 3,
+    })
     fireEvent.click(keep)
     expect(await screen.findByText('No similar photos')).toBeInTheDocument()
     expect(keepSimilarPhotos).toHaveBeenCalledWith(files, true)
     expect(moveToTrash).not.toHaveBeenCalled()
-    vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups: [GROUP], total: 1 })
+    vi.mocked(fetchSimilarPhotos).mockResolvedValue({
+      groups: [GROUP],
+      total: 1,
+      photos: 3,
+      compared: 3,
+    })
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(keepSimilarPhotos).toHaveBeenLastCalledWith(files, false))
     expect(await screen.findByRole('button', { name: 'Keep all' })).toBeInTheDocument()
@@ -107,5 +117,22 @@ describe('Similar', () => {
   it('says when there is nothing similar', async () => {
     show([])
     expect(await screen.findByText('No similar photos')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  it('says how far the comparison is instead of that nothing is similar', async () => {
+    show([], 0, 5000, 1200)
+    expect(await screen.findByText('1,200 of 5,000 photos compared')).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar', { name: 'Compared photos' })
+    expect(bar).toHaveAttribute('value', '1200')
+    expect(bar).toHaveAttribute('max', '5000')
+    expect(screen.queryByText('No similar photos')).not.toBeInTheDocument()
+  })
+
+  it('shows the groups found so far while the rest is compared', async () => {
+    show([GROUP], 1, 5000, 4990)
+    expect(await screen.findByRole('button', { name: 'Mark the others' })).toBeInTheDocument()
+    expect(screen.getByText('4,990 of 5,000 photos compared')).toBeInTheDocument()
+    expect(screen.getByText(/More groups may follow/)).toBeInTheDocument()
   })
 })

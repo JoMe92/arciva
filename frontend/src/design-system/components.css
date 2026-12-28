@@ -451,6 +451,20 @@
     color: var(--text);
   }
 
+  /* What is typed into a terminal. It wraps, so that all of it can be read. */
+  .command {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--surface-subtle);
+    padding: 0.625rem 0.75rem;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .message {
     border: 1px solid var(--border);
     border-radius: var(--radius-card);

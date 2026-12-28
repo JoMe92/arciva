@@ -42,6 +42,7 @@ import { withBase } from '../shared/api/base'
 import type { ImageHubAsset } from '../shared/api/hub'
 import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import CollageIcon from '../shared/icons/CollageIcon'
 import { isTyping, keyLabel } from '../shared/keyboard'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
@@ -260,6 +261,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const full = page.items.length >= MAX_ITEMS
   /** For more scenes. */
   const room = MAX_PAGES - pages.length + (page.items.length ? 0 : 1)
+  const inProject = Boolean(creation.project_id && creation.project_title)
   const pageItems = [
     ...(pages.length > 1
       ? [{ key: 'all', label: t('All pages'), onSelect: () => setAllShown(true) }]
@@ -301,7 +303,26 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       onSelect: () => copy.mutate(),
       disabled: copy.isPending,
     },
+    // The arrow leads to the project, so the list of all drafts needs a way of its own.
+    ...(inProject
+      ? [
+          {
+            key: 'all',
+            separated: true,
+            label: t('All collages, books and films'),
+            icon: <CollageIcon className="h-5 w-5" />,
+            onSelect: () => navigate('/creations'),
+          },
+        ]
+      : []),
   ]
+  // A draft belongs to the project it was started in, as long as that exists.
+  const back = inProject
+    ? {
+        to: `/projects/${creation.project_id}`,
+        label: t('Back to “{name}”', { name: creation.project_title }),
+      }
+    : { to: '/creations', label: t('To all drafts') }
 
   const beside = !compact || short
   return (
@@ -311,12 +332,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         <div
           className={`flex h-14 items-center gap-1 px-2 lg:gap-2 lg:px-4 ${compact ? 'phone-bar' : ''}`}
         >
-          <Link
-            to="/creations"
-            aria-label={t('To all drafts')}
-            title={t('To all drafts')}
-            className="icon-button"
-          >
+          <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
           <input

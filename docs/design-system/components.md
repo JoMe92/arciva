@@ -90,6 +90,8 @@ The icon in a button never shrinks: with large text, the word gets less room and
 - A form in a section has the order of a dialog: "Cancel" on the left, the action on its right.
 - A button that opens a form or a dialog to enter more ends with "…", like an entry of a menu.
 
+**Copy:** `CopyButton.tsx` copies a text that is shown, and says "Copied." beside the button. Where the browser does not allow the clipboard, it selects the text and says so. The label is "Copy", or names what is copied if there is more: "Copy command".
+
 **Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there. On a photo or on the dark ground around it, add `.icon-button--photo`, which has the colours of `.btn--photo`. The "×" of a notice or of news has `.icon-button--plain`, without a border. A button without words is never a `.btn` with its width taken away.
 
 **Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters".
@@ -263,14 +265,14 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 `AppHeader` and `BottomNav` in `AppNav.tsx`; inside a project `MobileNav` in `MobileComponents.tsx`.
 
 - 3 to 5 places, always the same, each with icon and word. They change the place and never do anything else.
-- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`.
-- Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`libraryPages.ts`). On a phone they are in the menu.
+- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`. A place whose page below it is open looks the same, with `aria-current="true"`.
+- Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`navPages.ts`). On a phone they are in the menu, and the arrow back leads to the first page of the place. At most 6 pages below a place: a seventh is a sign that something stands in the wrong place.
 - **Jump marks** for the parts of a long dialog: `SectionNav.tsx`, above the content that scrolls. They look like the navigation, but only scroll: all parts stay below each other on one page. The part that is read has `aria-current="true"`, never `"page"`.
 - Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.
 
 ## Header
 
-One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu. On a phone, the row has `.phone-bar`: with large letters, its round buttons grow only as far as all of them fit on 360 px, and the logo makes room for the title. The title has `.phone-title`: it grows as far as a word such as "Papierkorb" fits, and with large letters it takes two lines before it is cut. The name of a project has `.phone-title--project` as well.
+One line, on a desktop with the pages below the place as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu. On a phone, the row has `.phone-bar`: with large letters, its round buttons grow only as far as all of them fit on 360 px, and the logo makes room for the title. The title has `.phone-title`: it grows as far as a word such as "Papierkorb" fits, and with large letters it takes two lines before it is cut. The name of a project has `.phone-title--project` as well.
 
 ## Action bar
 
@@ -300,6 +302,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - **A dialog that saves itself**, or whose answer is already given: the footer has only "Done" as `.btn--secondary`, and no "Cancel", because nothing is left to take back. `ModalShell` does this with `done`. "Done" is never filled: it starts nothing.
 - **A dialog that only shows something**, such as the info of a photo: `OverlayDialog`, which has only "×".
 - The word for not doing it is "Cancel". Two buttons never do the same.
+- The button of the [assistant](#assistant) is before the "×", once the AI is switched on. A question with `danger` has none.
 - Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
 - A dialog with several views, such as `ImportDialog.tsx`, has `steady`: the same room for each of them, so that it does not jump.
 - Forms use `formId`, so that Enter sends them.
@@ -461,6 +464,9 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 `AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).
 
 - `agentSize.ts` keeps the width and gives it to the styles. What is fixed to the screen but belongs to the page has the class `.beside-agent`.
+- **Beside a dialog:** `ModalShell` and `OverlayDialog` have its button in the header, move aside from 1024 px on, and lie below it on smaller screens. They report themselves to `shared/openDialogs.ts`, so that a request says which dialog, part and failure the user sees. A dialog with `danger` is a question: it covers the chat. `trapTab.ts` lets Tab go from one to the other.
+- **After a failure:** `<AskAssistant about={message} />` below a `.message--danger` opens the chat with a question about it. It shows nothing without a message and while the AI is off. Passwords, tokens and keys are taken out.
+- **Commands:** `AnswerText.tsx` shows what stands between lines of ``` as `.command`, with `CopyButton.tsx` below it.
 - A page has to work in half of a screen of 1280 px. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
 
 ## Controls on photos

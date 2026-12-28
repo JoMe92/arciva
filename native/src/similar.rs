@@ -158,10 +158,15 @@ impl Look {
     }
 }
 
-/// Groups of at least two photos, as positions in `photos`, in the given order.
+/// Pairs of photos that show nearly the same, as positions in `photos` with the smaller
+/// one first. Only pairs with a photo from `first_new` on: the photos before it were
+/// compared with each other earlier, so a library is not compared again for some new ones.
 ///
 /// A photo is a description and the time it was taken in seconds, if known.
-pub fn groups(photos: &[(Vec<u8>, Option<f64>)]) -> Result<Vec<Vec<usize>>, String> {
+pub fn pairs(
+    photos: &[(Vec<u8>, Option<f64>)],
+    first_new: usize,
+) -> Result<Vec<(usize, usize)>, String> {
     let looks = photos.iter().enumerate();
     let mut looks: Vec<Look> = looks
         .map(|(place, photo)| Look::new(place, photo))
@@ -171,58 +176,65 @@ pub fn groups(photos: &[(Vec<u8>, Option<f64>)]) -> Result<Vec<Vec<usize>>, Stri
     // compared with those of nearly the same sum, and not with all of a large library.
     looks.sort_unstable_by_key(|look| look.light);
     let most = SERIES.color.max(OTHERS.color) * COLOR_BYTES as u32;
-    // In blocks that stay in the cache. Otherwise each photo reads all those behind it from
+    let mut new: Vec<&Look> = looks
+        .iter()
+        .filter(|look| look.place >= first_new)
+        .collect();
+    new.sort_unstable_by_key(|look| look.light);
+    let looks = &looks;
+    // In blocks that stay in the cache. Otherwise each photo reads all those near it from
     // the memory, and all cores wait for it.
-    let pairs: Vec<(usize, usize)> = (0..looks.len().div_ceil(BLOCK))
-        .into_par_iter()
+    Ok(new
+        .par_chunks(BLOCK)
         .flat_map_iter(|block| {
-            let looks = &looks;
-            let start = block * BLOCK;
-            let end = (start + BLOCK).min(looks.len());
+            let darkest = block[0].light.saturating_sub(most);
+            let brightest = block[block.len() - 1].light + most;
+            let near = &looks[looks.partition_point(|other| other.light < darkest)..];
+            let near = &near[..near.partition_point(|other| other.light <= brightest)];
             let mut pairs = Vec::new();
-            for others in (start..looks.len()).step_by(BLOCK) {
-                if looks[others].light.saturating_sub(looks[end - 1].light) > most {
-                    break;
-                }
-                let others_end = (others + BLOCK).min(looks.len());
-                for i in start..end {
-                    let look = &looks[i];
-                    let near = looks[others.max(i + 1)..others_end]
+            for others in near.chunks(BLOCK) {
+                for look in block {
+                    let from = others.partition_point(|other| other.light + most < look.light);
+                    let like = others[from..]
                         .iter()
-                        .take_while(|other| other.light - look.light <= most)
-                        .filter(|other| look.is_like(other));
-                    pairs.extend(near.map(|other| (look.place, other.place)));
+                        .take_while(|other| other.light <= look.light + most)
+                        // Two new photos meet twice, and count where the later one looks.
+                        .filter(|other| other.place < look.place && look.is_like(other));
+                    pairs.extend(like.map(|other| (other.place, look.place)));
                 }
             }
             pairs
         })
-        .collect();
-
-    // The first photo of a group stands for it.
-    let mut first: Vec<usize> = (0..photos.len()).collect();
-    fn find(first: &mut [usize], mut i: usize) -> usize {
-        while first[i] != i {
-            first[i] = first[first[i]];
-            i = first[i];
-        }
-        i
-    }
-    for (i, j) in pairs {
-        let (a, b) = (find(&mut first, i), find(&mut first, j));
-        first[a.max(b)] = a.min(b);
-    }
-    let mut groups: Vec<Vec<usize>> = vec![Vec::new(); photos.len()];
-    for i in 0..photos.len() {
-        groups[find(&mut first, i)].push(i);
-    }
-    groups.retain(|group| group.len() > 1);
-    Ok(groups)
+        .collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use image::{imageops, Rgb};
+
+    /// Groups of at least two photos, as positions in `photos`, in the given order.
+    fn groups(photos: &[(Vec<u8>, Option<f64>)]) -> Result<Vec<Vec<usize>>, String> {
+        // The first photo of a group stands for it.
+        let mut first: Vec<usize> = (0..photos.len()).collect();
+        fn find(first: &mut [usize], mut i: usize) -> usize {
+            while first[i] != i {
+                first[i] = first[first[i]];
+                i = first[i];
+            }
+            i
+        }
+        for (i, j) in pairs(photos, 0)? {
+            let (a, b) = (find(&mut first, i), find(&mut first, j));
+            first[a.max(b)] = a.min(b);
+        }
+        let mut groups: Vec<Vec<usize>> = vec![Vec::new(); photos.len()];
+        for i in 0..photos.len() {
+            groups[find(&mut first, i)].push(i);
+        }
+        groups.retain(|group| group.len() > 1);
+        Ok(groups)
+    }
 
     /// Soft blobs. `shift` moves them a little, as a hand that holds the camera does.
     fn scene(seed: u32, shift: f32, light: f32) -> RgbImage {
@@ -319,6 +331,17 @@ mod tests {
             .collect();
         assert!(expected.len() > 10);
         assert_eq!(groups(&photos).unwrap(), expected);
+
+        // New photos are compared with all, and the others not with each other again.
+        let mut all = pairs(&photos, 0).unwrap();
+        all.sort_unstable();
+        assert!(all.iter().all(|(i, j)| i < j));
+        let mut with_new = pairs(&photos, 300).unwrap();
+        with_new.sort_unstable();
+        all.retain(|(_, j)| *j >= 300);
+        assert!(all.len() > 10);
+        assert_eq!(with_new, all);
+        assert!(pairs(&photos, photos.len()).unwrap().is_empty());
     }
 
     #[test]
@@ -350,6 +373,6 @@ mod tests {
     fn unreadable_files_have_no_description() {
         assert_eq!(describe_files(&["/does/not/exist.jpg".into()]), [None]);
         assert!(describe(&RgbImage::new(8, 8)).is_none());
-        assert!(groups(&[(vec![0; 3], None)]).is_err());
+        assert!(pairs(&[(vec![0; 3], None)], 0).is_err());
     }
 }

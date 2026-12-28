@@ -245,7 +245,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
             role="img"
             aria-label={
               collage
-                ? t('Collage of {length} photos as {label}, {description}', {
+                ? t('{length} photos in one image as {label}, {description}', {
                     length: photos.length,
                     label: template.label,
                     description: template.description,
@@ -306,7 +306,11 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 name="several"
                 options={[
                   { value: 'series', label: t('One image each') },
-                  { value: 'collage', label: t('Collage'), disabled: photos.length > MAX_COLLAGE },
+                  {
+                    value: 'collage',
+                    label: t('All in one image'),
+                    disabled: photos.length > MAX_COLLAGE,
+                  },
                 ]}
                 value={collage ? 'collage' : 'series'}
                 disabled={busy}
@@ -319,7 +323,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
               />
               {photos.length > MAX_COLLAGE ? (
                 <p className="field-hint">
-                  {t('A collage has up to {MAX_COLLAGE} photos.', { MAX_COLLAGE })}
+                  {t('Up to {MAX_COLLAGE} photos fit into one image.', { MAX_COLLAGE })}
                 </p>
               ) : null}
             </div>

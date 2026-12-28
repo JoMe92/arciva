@@ -87,6 +87,7 @@ function serve(assetCount: number) {
       }
       if (url.pathname.endsWith('/projects/p/assets'))
         return (url.searchParams.has('limit') ? start : rest).promise.then((r) => r.clone())
+      if (url.pathname.endsWith('/creations')) return json([])
       if (url.pathname.endsWith('/projects/p'))
         return json({
           id: 'p',

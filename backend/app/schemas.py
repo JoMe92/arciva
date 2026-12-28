@@ -549,7 +549,9 @@ class AgentPlace(BaseModel):
         Literal["projects", "library", "archive", "trash", "similar", "settings"]
     ] = None
     # The part of the settings, if it is about one.
-    section: Optional[Literal["general", "account", "ai", "photos", "server"]] = None
+    section: Optional[
+        Literal["general", "account", "ai", "photos", "sharing", "server"]
+    ] = None
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     # What to press there, one after the other. Each entry has the names a control has
@@ -619,6 +621,11 @@ class AgentContext(BaseModel):
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     selected: List[UUID] = Field(default_factory=list, max_length=200_000)
+    # The dialog over the page, the part of it, and the failure it shows, in the words
+    # of the page. Never what is in its fields: that could be a password or a token.
+    dialog: Optional[str] = Field(default=None, max_length=200)
+    part: Optional[str] = Field(default=None, max_length=100)
+    failure: Optional[str] = Field(default=None, max_length=1000)
 
 
 class AgentRequest(BaseModel):
@@ -1872,6 +1879,8 @@ class _CreationInfo(BaseModel):
     kind: str
     title: str
     project_id: Optional[UUID]
+    # The way back to the project it was started in.
+    project_title: Optional[str] = None
     revision: int
     created_at: UtcDatetime
     updated_at: UtcDatetime
@@ -2004,6 +2013,10 @@ class SimilarPhotos(BaseModel):
     groups: List[SimilarPhotosGroup]
     #: Including the groups that are not in this answer.
     total: int
+    #: The photos of the library that can be compared, and how many of them have been.
+    #: While some wait, more groups may follow.
+    photos: int
+    compared: int
 
 
 class KeepSimilar(BaseModel):
@@ -2819,7 +2832,6 @@ class GalleryIn(BaseModel):
     selection: bool = False
     #: How many the owner expects. Visitors may choose more.
     selection_limit: Optional[int] = Field(default=None, ge=1, le=500)
-    # The rest is only for galleries on the gallery host.
     text: SeveralLines = Field(default="", max_length=2000)
     sender: OneLine = Field(default="", max_length=120)
     stars: bool = False
@@ -2864,7 +2876,7 @@ class GalleryOut(BaseModel):
     selection_sent_at: Optional[UtcDatetime]
     #: It was sent, and the owner has not looked at it.
     selection_new: bool
-    #: How many visitors of the gallery host have chosen photos but not sent them.
+    #: How many visitors have chosen photos but not sent them.
     still_choosing: int = 0
     #: How many photos visitors have chosen.
     chosen: int
@@ -2900,8 +2912,9 @@ class GalleryPhotoOut(BaseModel):
     version: int
     width: int
     height: int
-    #: Names of the visitors who chose it. Without a name for those at this server.
+    #: Names of the visitors who chose it. Empty for those of an earlier version.
     chosen_by: List[str]
+    #: Empty. Notes are comments now, but an earlier app reads this.
     note: str = ""
     #: What visitors gave, with their names.
     stars: List[tuple[str, int]]
@@ -2963,40 +2976,6 @@ class FlySetupIn(BaseModel):
     token: SecretStr = Field(..., min_length=20, max_length=20_000)
     name: str = Field(..., max_length=30)
     organisation: str = Field(default="personal", pattern=r"^[a-z0-9-]{1,60}$")
-
-
-class GalleryPassword(BaseModel):
-    password: str = Field(..., max_length=200)
-
-
-class SharedPhoto(BaseModel):
-    number: int
-    width: int
-    height: int
-    chosen: bool = False
-    note: str = ""
-
-
-class SharedGalleryOut(BaseModel):
-    """What visitors see. Nothing here tells who shared the photos."""
-
-    title: str
-    downloads: bool
-    complete: bool
-    photos: List[SharedPhoto]
-    selection: bool = False
-    selection_limit: Optional[int] = None
-    #: Then nothing can be changed any more, until the owner opens it again.
-    selection_sent: bool = False
-
-
-class GalleryChoiceIn(BaseModel):
-    chosen: bool
-    note: SeveralLines = Field(default="", max_length=500)
-
-
-class GallerySelectionIn(BaseModel):
-    message: SeveralLines = Field(default="", max_length=2000)
 
 
 class GalleryChosenPhoto(BaseModel):

@@ -130,7 +130,9 @@ Exported photos contain the place only [if you want it](exporting.md).
 
 ![Three groups of similar photos](images/similar.webp "Each group has a suggestion.")
 
-**Similar photos** groups shots that look alike, such as a burst. Arciva marks one of each group as **Suggested**. Click a photo to see it large, and step through the group: if you zoom in, the next photo shows the same place. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the top, on a phone at the bottom, then moves all selected photos, and **Undo** brings them back. Check the suggestion first, you know best which one matters.
+**Similar photos** groups shots that look alike, such as a burst. Arciva compares your photos in the background, also while the page is closed, and each photo only once. Until it has finished, the page says how far it is, for example "1,200 of 4,000 photos compared", and already shows the groups found so far. New photos are compared after their import.
+
+Arciva marks one of each group as **Suggested**. Click a photo to see it large, and step through the group: if you zoom in, the next photo shows the same place. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the top, on a phone at the bottom, then moves all selected photos, and **Undo** brings them back. Check the suggestion first, you know best which one matters.
 
 If all photos of a group should stay, press **Keep all**. The group is done and only comes back when another similar photo joins it. **Show more groups** at the end loads the next ones.
 

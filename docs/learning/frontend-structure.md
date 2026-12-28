@@ -3,7 +3,7 @@
 ```text
 frontend/
 ├── index.html
-├── gallery.html         Page for visitors of a gallery host
+├── gallery.html         Page for visitors of a gallery
 ├── vite.config.ts       Build, development server, PWA
 ├── vite.gallery.config.ts  Build of the page for visitors
 ├── vitest.config.ts     Tests
@@ -29,7 +29,7 @@ frontend/
     │   ├── things/      People and things
     │   └── workspace/   A project: grid, detail, editing, export
     ├── design-system/   Tokens, classes for controls, page that shows all elements
-    ├── visitor/         What visitors of a gallery host see
+    ├── visitor/         What visitors of a gallery see, on this server and on the gallery host
     ├── locales/         Translations
     ├── components/      Parts used in several places, and dialogs in modals/
     └── shared/          Requests in api/, hooks, icons, theme

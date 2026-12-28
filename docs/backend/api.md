@@ -169,7 +169,7 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, how many photos of the user wait, and which ones were damaged lately, with the reasons and their projects |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
-| `GET /v1/image-hub/similar` | Groups of similar photos |
+| `GET /v1/image-hub/similar` | Groups of similar photos found so far. The worker compares in the background: `compared` of `photos` are done |
 | `POST /v1/image-hub/similar/keep` | All photos of a group stay, so it is not shown again. `kept: false` brings it back |
 | `GET`, `PUT /v1/settings/image-hub` | What a photo gets when it is added to another project, as `metadata_inheritance` |
 | `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
@@ -187,13 +187,16 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `POST /v1/projects/{id}/merges:preview`, `POST /v1/projects/{id}/merges` | Merge photos to HDR or a panorama: a small JPEG of the result, or a new photo that the worker makes |
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
-| `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login** |
+| `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login**. The same on the [gallery host](../gallery-host.md) |
+| `GET /v1/shared/{token}/download` | All photos as ZIP, if the owner offers downloads. 409 while photos are still added |
 | `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos with everything visitors said, mark it as seen, and make the copies again with the edits of now |
 | `POST /v1/galleries/{id}/photos`, `DELETE …/photos/{number}`, `GET …/photos/{number}/{thumb, preview}` | Add and remove photos, and the copies that visitors see, for the owner also after the link has ended |
-| `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. Only for galleries on the [gallery host](../gallery-host.md) |
+| `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. The IDs of comments and visitors at this server are negative |
 | `GET`, `PUT`, `DELETE /v1/gallery-host`, `POST /v1/gallery-host/fly` | Connection to the gallery host, only for the owner of the server |
 | `GET /v1/galleries/{id}/selection`, `POST …/selection/reopen` | What visitors chose, and let them change it again after they have sent it |
-| `PUT /v1/shared/{token}/choices/{number}`, `POST …/choices/send` | Visitors choose a photo or write about it, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent. |
+| `PUT /v1/shared/{token}/me` | Visitors say their name. A cookie then knows them. Without it, the rest answers 401 |
+| `PUT /v1/shared/{token}/marks/{number}`, `POST …/send` | Visitors choose a photo or give it stars, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent |
+| `POST /v1/shared/{token}/comments`, `DELETE …/comments/{id}` | Visitors write about a photo or the gallery, and take it back |
 | `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
 | `GET`, `PUT /v1/looks`, `PATCH`, `DELETE /v1/looks/{id}` | Own looks. `PUT` replaces the one of the same name, `PATCH` changes `name`, `category` (the group, may be empty) and `adjustments`. 409 if the name is taken, also if only capital letters differ |
 | `GET`, `POST /v1/layer-presets`, `PATCH`, `DELETE /v1/layer-presets/{id}` | Own templates for layers in their order: `name`, `opacity`, `adjustments`, `start`, `mask` and `brush`, or a `group` of 2 to 16 such layers. Parts of a mask that were painted or found are left out. `PATCH` with `position` moves one. 409 if the name is taken |
@@ -261,7 +264,7 @@ Collages, posts, photo books and films made of photos. `/docs` on a development 
 
 | Request | Purpose |
 | --- | --- |
-| `GET`, `POST /v1/creations` | List the drafts with their first page, save a new one. With `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
+| `GET`, `POST /v1/creations` | List the drafts with their first page and the `project_title`, save a new one. `GET` with `project_id` lists the drafts of one project. In `POST` with `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
 | `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
 | `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
 | `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. For pages in millimetres, `bleed` is more paper on each side for the print shop. Answers with the `job_id` of an [export job](export-service.md) |
@@ -287,7 +290,7 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. The search goes on if the connection ends. The same question gets the answer of the running search, or the one from the last ten minutes. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings and picks of the photos in a project, and which could go (`discard`). Descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
-| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. The latest 30 are kept. |
+| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. `context` says what the user sees: project, photo, selection, and the open `dialog` with its `part` and the `failure` it shows, never what is in its fields. The latest 30 are kept. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question (with the `id` of one of its `choices`, if there are any), undo an answer. A large one takes a while, and everything else in the chat is answered with 409 until then. |
 | `POST /v1/agent/turns/{id}:continue` | Go on with the last answer after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |

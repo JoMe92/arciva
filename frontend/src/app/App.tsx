@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react'
+import React, { Suspense, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
@@ -27,7 +27,7 @@ import Splash, { PageLoading } from '../components/Splash'
 import StartWaits from '../features/auth/StartWaits'
 import { lazyFile } from '../components/lazyFile'
 import PageWaits from './PageWaits'
-import { pages, sharedToken } from './pages'
+import { pages } from './pages'
 import { createQueryClient } from './queryClient'
 
 const ProjectIndex = lazyFile(pages.projects, PageWaits)
@@ -49,7 +49,6 @@ const Creations = lazyFile(pages.creations, PageWaits)
 const ColorProfiles = lazyFile(pages.colorProfiles, PageWaits)
 const FilmProfile = lazyFile(pages.filmProfile, PageWaits)
 const CreationEditor = lazyFile(pages.creationEditor, PageWaits)
-const SharedGallery = lazy(pages.sharedGallery)
 
 const NotFound = lazyFile(pages.notFound, PageWaits)
 
@@ -130,20 +129,12 @@ const ProtectedApp: React.FC = () => {
 
 export default function App() {
   const [client] = useState(createQueryClient)
-  const [token] = useState(() => sharedToken(window.location.pathname))
 
   return (
     <QueryClientProvider client={client}>
-      {token ? (
-        // Visitors have no account, so nothing here may ask for one.
-        <Suspense fallback={<div className="app-screen" />}>
-          <SharedGallery token={token} />
-        </Suspense>
-      ) : (
-        <AuthProvider>
-          <ProtectedApp />
-        </AuthProvider>
-      )}
+      <AuthProvider>
+        <ProtectedApp />
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

@@ -29,7 +29,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Shift`+`P` | Projects |
 | `Shift`+`L` | Library |
 | `Shift`+`A` | Archive |
-| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on |
+| `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on. Also beside a dialog |
 | `Shift`+`F10` | Open the menu of what has the focus |
 
 ## In a project

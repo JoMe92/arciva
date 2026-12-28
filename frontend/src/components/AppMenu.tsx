@@ -4,6 +4,7 @@ import { FolderIcon, PreviewIcon, ShortcutIcon } from '../features/workspace/com
 import { useShortcuts } from '../shared/hooks/useShortcuts'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
+import PaletteIcon from '../shared/icons/PaletteIcon'
 import LinkIcon from '../shared/icons/LinkIcon'
 import NewTabIcon from '../shared/icons/NewTabIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
@@ -19,6 +20,8 @@ const PAGES = [
   { to: '/', label: t('Projects'), Icon: FolderIcon, shortcut: t('Shift + P') },
   { to: '/library', label: t('Library'), Icon: LibraryIcon, shortcut: t('Shift + L') },
   { to: '/archive', label: t('Archive'), Icon: ArchiveIcon, shortcut: t('Shift + A') },
+  // Its letter compares photos in a project.
+  { to: '/color-profiles', label: t('Color profiles'), Icon: PaletteIcon, shortcut: undefined },
 ]
 
 /** The menu for everything without one of its own, and the shortcuts for every page. */

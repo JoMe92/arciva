@@ -174,11 +174,12 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
 | DLG-6 | The header has the title and "×", which `DialogHeader.tsx` brings for every dialog. The footer has "Cancel" on the left and the action on its right. The word for not doing it is "Cancel" | [Dialog](components.md#dialog) | Eye, `buttonsAndDialogs.test.ts` |
-| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it | [Dialog](components.md#dialog) | `together.test.tsx` |
+| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it. Beside the assistant, Escape closes only what has the focus | [Dialog](components.md#dialog) | `together.test.tsx` |
 | DLG-8 | Enter sends the form of a dialog | [Dialog](components.md#dialog) | Eye |
 | DLG-9 | Many settings are parts with a row that leads to them. What is for the whole server is a part of its own, which only its owner sees | [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
 | DLG-10 | A dialog that saves itself ends with "Done" alone. "Done" is outlined and never filled, there is no "Cancel" beside it, and no two buttons do the same | [Dialog](components.md#dialog) | `ModalShell.test.tsx`, `buttonsAndDialogs.test.ts` |
 | DLG-11 | A view that fills the window and is opened from a grid goes back with an arrow at the top left. What plays by itself ends with "Close" among its controls | [Views that fill the window](screens.md#views-that-fill-the-window) | Eye |
+| DLG-12 | The assistant is in reach beside every dialog, and what was entered stays. Only a question before something is lost (`danger`) covers it | [Assistant](components.md#assistant) | `besideDialogs.test.tsx` |
 
 ## Deleting and undoing
 

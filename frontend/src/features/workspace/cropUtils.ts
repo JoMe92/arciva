@@ -273,7 +273,7 @@ const pictureKey = (assetId: string, crop: QuickFixCropState) =>
 /** The same draft for a developed scan, on which the crop marks the picture. */
 export function withinPicture(draft: CropDraft, saved: QuickFixCropState): CropDraft {
   if (!saved.rect) return draft
-  return { ...draft, within: pictures.get(pictureKey(draft.assetId, saved)) ?? saved.rect }
+  return { ...draft, within: pictures.get(pictureKey(draft.assetId, saved)) ?? draft.frame }
 }
 
 export function createCropDraft(

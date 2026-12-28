@@ -49,7 +49,7 @@ export {
   grainEqual,
   vignetteEqual,
 } from './edits/detail'
-export { type QuickFixLutState } from './edits/looks'
+export { type QuickFixLookState, type QuickFixLutState } from './edits/looks'
 export {
   LAYER_GROUPS,
   createLayerLook,
@@ -74,5 +74,6 @@ export {
   withoutLook,
   hasLook,
   hasPortableLook,
+  describeChange,
 } from './edits/copy'
 export { quickFixStateToPayload, renderedPayload, quickFixStateFromApi } from './edits/payload'

@@ -218,7 +218,7 @@ You can close the chat during a long task. A dot on its button shows when it is 
 
 **Whose stars?** If some of these photos only have stars that the AI suggested, the assistant asks first. It tells you how many photos you rated yourself, and you choose between all photos and only yours.
 
-In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.
+In the **Looks** tool, **Look from the assistant…** has two shortcuts for this: **Like another picture…** and **In the style of…**.
 
 ![The tool Looks with the shortcuts to the assistant](images/ai-looks.webp "Looks by the assistant")
 

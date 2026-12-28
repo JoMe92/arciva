@@ -57,6 +57,9 @@ export function useLiveEdits({
         if (resetDraft) setLiveState(null)
         return
       }
+      // The slider loses the focus right after it is released, before anything is rendered. That
+      // must not save the same draft again, as a second step to undo.
+      if (resetDraft) liveStateRef.current = null
       change(() => cloneQuickFixState(draft))
       if (resetDraft) setLiveState(null)
     },

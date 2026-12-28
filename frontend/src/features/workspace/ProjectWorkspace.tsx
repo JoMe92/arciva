@@ -91,7 +91,9 @@ import {
   copyChangedGroups,
   resetQuickFixGroup,
   type QuickFixGroupKey,
+  describeChange,
 } from './quickFixState'
+import { applyLook, setsProfile, type Look } from './lookSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
@@ -2625,7 +2627,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
-      description = t('Quick Fix Adjustment'),
+      description?: string,
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
@@ -2650,7 +2652,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!changed) return
 
       const step = {
-        description,
+        description: description ?? describeChange(before, after),
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
       }
@@ -2866,12 +2868,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
   }
   const handleApplyLook = useCallback(
-    (look: QuickFixState) => {
+    (look: Look | null) => {
       if (!currentAssetId) return
       const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
-      transferLook(look, new Set(ids), t('Apply look'))
+      const isRaw = (id: string) => photoById.get(id)?.type === 'RAW'
+      const { changed, step } = transferEdits(
+        new Set(ids),
+        look ? t('Look “{name}”', { name: look.name }) : t('Remove look'),
+        (own, id) => applyLook(own, look, isRaw(id))
+      )
+      if (changed && look && setsProfile(look) && ids.some(isRaw))
+        setNotice({
+          message: t('“{name}” also set the camera profile in “Develop”.', { name: look.name }),
+          step,
+        })
     },
-    [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
+    [applyToSelection, currentAssetId, photoById, selectedPhotoIds, transferEdits]
   )
   /** Brings back all edits of the open photo, with its crop. */
   const applyVersion = useCallback(
@@ -3384,6 +3396,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedCount,
       canReset: editedHaveEdits,
       onApplyLook: handleApplyLook,
+      onNotify: notifyMessage,
       onUseChart: readChart,
       versions,
       previewBusy: false,
@@ -3408,6 +3421,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       filmAsked,
       filmOffered,
       handleApplyLook,
+      notifyMessage,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,

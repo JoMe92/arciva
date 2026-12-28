@@ -891,6 +891,11 @@ class Look(Base):
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
+    #: What the photo had in its own sliders, if it had a look below them when this one
+    #: was saved. `adjustments` contain both. See services/looks.py.
+    own: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
 
 
 class LayerPreset(Base):

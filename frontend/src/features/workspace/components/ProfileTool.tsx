@@ -33,6 +33,7 @@ export type ProfilePhoto = {
   id: string
   type: 'JPEG' | 'RAW' | 'VIDEO'
   onPhone?: boolean
+  reduced?: boolean
   previewSrc?: string | null
   thumbSrc?: string | null
 }

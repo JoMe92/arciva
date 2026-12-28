@@ -29,12 +29,11 @@ export type EditTool = {
  */
 export const TOOL_TABS: { value: ToolTab; label: string; icon: typeof LightIcon }[] = [
   { value: 'develop', label: t('Develop'), icon: DevelopIcon },
+  { value: 'looks', label: t('Looks'), icon: LooksIcon },
   { value: 'light', label: t('Light', undefined, 'brightness'), icon: LightIcon },
   { value: 'color', label: t('Color'), icon: ColorIcon },
   { value: 'crop', label: t('Crop', undefined, 'part of the edits'), icon: CropIcon },
   { value: 'detail', label: t('Detail'), icon: DetailIcon },
-  // Belongs after "Develop" as soon as a look no longer replaces the values of the other tools.
-  { value: 'looks', label: t('Looks'), icon: LooksIcon },
   // Beside a photo, the layers are above the tools, and only retouching is left.
   { value: 'local', label: t('Layers'), icon: LayersIcon },
 ]
@@ -86,7 +85,7 @@ export const TOOLS: EditTool[] = [
   { tab: 'detail', group: 'detail', title: t('Detail & Denoise'), label: t('Detail') },
   { tab: 'detail', group: 'grain', title: t('Grain'), label: t('Grain') },
   { tab: 'detail', group: 'vignette', title: t('Vignette'), label: t('Vignette') },
-  { tab: 'looks', group: null, title: t('Looks'), label: t('Looks') },
+  { tab: 'looks', group: 'look', title: t('Looks'), label: t('Looks') },
   { tab: 'looks', group: 'lut', title: t('Lookup Table'), label: 'LUT' },
   { tab: 'local', group: 'layers', title: t('Layers'), label: t('Layers') },
   { tab: 'local', group: 'retouch', title: t('Retouch'), label: t('Retouch') },

@@ -165,7 +165,9 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well, for color, black and white and film, and cannot be deleted.
+
+A look SHALL be a step of its own over the edits of the user, with a strength. Applying it, changing it for another one, making it weaker or taking it away MUST NOT change the values of any other tool, except for the camera profile of a RAW photo and for values that the photo has already. The preview, the enlarged photo, the small pictures and all exports SHALL show the same. If the user has set grain or a vignette, these SHALL count and not those of the look. A look that is saved from a photo SHALL give another photo what this one shows, also if it has a look already. Photos that got a look before it was a step SHALL keep their values and look as before.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -175,28 +177,78 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **WHEN** a user saves a look under a name that one of their looks has
 - **THEN** that look is replaced, and stays in its group
 
+#### Scenario: Choose the parts
+- **WHEN** a user saves a look and unticks the vignette
+- **THEN** the look has all other edits of the photo, but no vignette
+
+#### Scenario: Save on top of a look
+- **WHEN** a photo has a look and own edits, and the user saves both as a look
+- **THEN** the new look contains both as the photo shows them, with the strength of the look: the own values, and the colors of the look after them
+- **AND** if the look has sharpness or clarity and there are own edits or less strength, fine details can differ, and the dialog says so
+
+#### Scenario: Name of a built-in look
+- **WHEN** a user gives a look a name that a built-in look has in any language
+- **THEN** it is refused, because both could not be told apart
+
 #### Scenario: Groups and names
-- **WHEN** a look gets another name, another group or other values through the API
+- **WHEN** a look gets another name, another group or other values
 - **THEN** photos that have it stay as they are, and a name that another look of the user has is refused
 
 #### Scenario: Apply
 - **WHEN** a user taps a look
-- **THEN** the photo has exactly the edits of the look, keeps its own crop and geometry, and one undo brings the earlier edits back
+- **THEN** the photo has this look over its own edits, all sliders stay where they are, and one undo takes the look away
+
+#### Scenario: Values that the photo has already
+- **WHEN** a user saves the edits of a photo as a look and taps it on the same photo
+- **THEN** the photo does not change: the values move from the sliders into the look at 100 %, edits that are not part of the look stay, and one undo brings the sliders back
+- **AND** if the look has only some of the edits, differences that cannot be seen are allowed, because the others now work before the look
+- **AND** if the photo had another look when it was saved, only the part that came from the sliders is compared, whatever look the photo has now
+
+#### Scenario: Values that differ
+- **WHEN** a photo has other values than the look in one of the parts that the look has
+- **THEN** all sliders stay, and the look is added over them
+
+#### Scenario: Edit afterwards
+- **WHEN** a photo has a look and the user changes the exposure
+- **THEN** the look stays marked and as strong as before
+
+#### Scenario: Take it away
+- **WHEN** a photo has own edits and a look, and the user chooses "None"
+- **THEN** the photo looks as it did with the own edits alone
+
+#### Scenario: Look with a camera profile
+- **WHEN** a look with a camera profile is applied to a RAW photo
+- **THEN** the profile is set in "Develop", and a message says so. Other photos keep what they have
+- **AND** it leaves together with the look, and the one before comes back, unless the user chose another one since
+
+#### Scenario: Deleted look
+- **WHEN** a photo has a look that was deleted
+- **THEN** it does not change, and the look is still shown for it, with "Only in this photo"
+
+#### Scenario: Find a look
+- **WHEN** the user chooses the group "Black & White"
+- **THEN** the built-in looks and the own ones of this group are shown, and "None" stays the first picture
 
 #### Scenario: See before choosing
 - **WHEN** the user opens the looks for a photo
-- **THEN** each look is shown on this photo
+- **THEN** each look is shown on this photo with its other edits, and the photo itself does not wait for these pictures
+- **AND** after a change of the photo or of its edits, a tile is empty until its new picture is there, and those in sight come first
+- **AND** a tile of a RAW photo has the camera profile that the photo has after a tap: its own one, or that of the look
+
+#### Scenario: Looks in sight
+- **WHEN** the looks are open at 1024×768 or on a phone with 390×844 pixels, and one is chosen
+- **THEN** at least one whole row of looks with their names and the strength are in sight, and choosing a look moves none of them
 
 #### Scenario: Weaker look
 - **WHEN** a look is applied and its strength is set to 50 %
-- **THEN** its values are halfway between no edits and the full look, and one undo takes the movement of the slider back
+- **THEN** the photo is halfway between its own edits and the full look, and one undo takes the movement of the slider back
 
 #### Scenario: Apply to a selection
 - **WHEN** several photos are selected, "Edit all" is on and a look is tapped
 - **THEN** all selected photos have the look, and one undo takes it back for all of them
 
 #### Scenario: Nothing to save
-- **WHEN** the photo has no edits other than crop and geometry
+- **WHEN** the photo has no look and no edits other than crop and geometry
 - **THEN** saving is not offered
 
 ### Requirement: Formats of edits
@@ -466,13 +518,19 @@ At the top of the part "Color" there SHALL always be a choice between color and 
 - **WHEN** the camera profile of a RAW photo is black and white, such as ACROS
 - **THEN** the tools say that there are no colors to mix, and "Use a color profile" brings the colors back
 
+#### Scenario: Look in black and white
+- **WHEN** a photo has a look such as "Mono", which is applied after its own tools
+- **THEN** the choice still says what the photo itself is, and does not change
+- **AND** the panel says how much of the colors the look takes, also from toning, and offers to remove it
+- **AND** a layer, which comes after the look, has no colors to change if the look takes all of them
+
 #### Scenario: Black and white negative
 - **WHEN** a scan was developed as a black and white negative
 - **THEN** the tools say that it has no colors to change, and offer to tone it
 
-#### Scenario: Look "Mono"
-- **WHEN** a user applies the look "Mono"
-- **THEN** black and white is chosen, and photos that got the look earlier look the same as before
+#### Scenario: Older photo with "Mono"
+- **WHEN** a photo got the look "Mono" while looks still changed the sliders
+- **THEN** it looks the same as before
 
 ### Requirement: Color wheels
 Color grading SHALL show the wheels for dark, middle, bright and all tones at the same time, all in sight without scrolling at every supported screen size with text of normal size, and blending and balance once for all. With enough room, each SHALL have its brightness and a reset; otherwise these MAY be only at the large wheel, and a mark SHALL show that a brightness is changed. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed, its brightness and its reset, all in sight. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.

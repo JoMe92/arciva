@@ -34,7 +34,7 @@ Scans of negatives and slides have one more tool, **Film development**, in the p
 | **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and midtones. **Exposure** changes all tones, as more light would. **Midtones** makes a photo brighter or darker and leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
 | **Crop & Align** | Aspect ratio, frame and angle. The first change, or **Crop photo**, shows the frame on the photo. Drag it, then confirm with `Enter` or **Done**, or cancel with `Esc`. Going on to another part confirms as well. **Auto** straightens the photo by its clear lines, or says that it found none. In a developed scan, it finds the picture and straightens it. Both replace a crop of your own, and **Undo** in the message brings it back. |
-| **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
+| **Looks** | Finished styles for color, black and white and film, plus your own. You see each on your photo, and choose how strong it is. See [Looks](#looks). |
 | **Camera profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Calibration** | Only for RAW photos: exact colours with a color chart. See [Calibrate a camera](color-profiles.md#calibrate-a-camera). |
 | **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
@@ -55,11 +55,11 @@ The tools are in seven parts, in the order in which most photos are edited:
 | Part | Tools |
 | --- | --- |
 | **Develop** | Camera profile and Calibration (for RAW photos), Film development (for scans). Any other photo is finished, and there is nothing to do here |
+| **Looks** | Looks, Lookup Table |
 | **Light** | Exposure, Levels, Curves |
 | **Color** | For colour: Color, HSL, Point Color, Color Grading. For black and white: Black & White, Toning |
 | **Crop** | Crop & Align, Geometry |
 | **Detail** | Detail & Denoise, Grain, Vignette |
-| **Looks** | Looks, Lookup Table |
 | **Retouch**, on a phone **Layers** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
 Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
@@ -97,6 +97,7 @@ In black and white:
 A layer has the same choice, for example to leave only one thing in colour.
 
 - **Nothing to mix?** With a camera profile such as ACROS or Monochrome, a RAW photo has no colours any more. Choose **Use a color profile**, and the mix works. A black and white negative has no colours at all, but you can tone it. The tools for colours are gray then, except **Temperature** and **Tint**, which can still colour the grays.
+- **A look such as Mono** comes after all tools of the photo and takes its colours, whatever you choose here. Toning has no effect then. **Remove the look** brings the colours back.
 - **Older photos** can have changed colours and black and white at the same time. They look as before. **Set colors aside** makes the mix work alone.
 
 ## Change a single colour
@@ -176,9 +177,18 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 
 ## Looks
 
-Open **Looks**: each one is shown on your own photo. After you have chosen one, **Strength** makes it weaker, down to a hint.
+A look is a finished style that lies over your own edits. Open **Edit → Looks**: each look is shown on your photo. Tap one to use it, and tap **None** to take it away again. All your sliders stay where they are, and you can go on editing afterwards.
 
-When you like a result, open **Looks** and save the edits of this photo as a look. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, and layers with a brush or an object are not part of a look, because they belong to a single photo.
+- **Strength**, below the pictures, makes the look weaker, down to nothing. It is there as soon as you have chosen a look. On a very small screen, scroll to the end of the looks.
+- **All**, **Own**, **Color**, **Black & White** and **Film** show only the looks of this group.
+- If a look has a camera profile, Arciva also sets it in **Develop** for a RAW photo, and tells you. When you take the look away, the profile from before comes back, unless you have chosen another one.
+- If you have set grain or a vignette yourself, yours count, and not those of the look.
+
+**Save your own look:** when you like a result, choose **+ Save…**. Enter a name, choose a group or **New group…**, and tick what belongs to the look, for example without the vignette. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, noise reduction and layers are not part of a look, because they belong to a single photo. If you then tap the look on the same photo, the photo stays as it is: its values move from the sliders into the look. If the photo has a look already, it becomes part of the new one, just as you see it.
+
+**Change it later:** **⋮** on the picture of your look changes its name and group, updates it with the edits of the open photo, or deletes it. Photos that have the look already stay as they are, and a deleted look is marked there with **Only in this photo**.
+
+If the [assistant](suggestions.md#assistant) is switched on, **Look from the assistant…** develops your photo like another picture, or in the style of a photographer.
 
 ## Versions of a photo
 

@@ -19,8 +19,8 @@ Each part is a pull request of its own.
 - [x] C.1 Four wheels at once, with keys
 
 ## D. Looks
-- [ ] D.1 Renderer: look as a step
-- [ ] D.2 New menu, groups, more looks, looks after Develop
+- [x] D.1 Renderer: look as a step
+- [x] D.2 New menu, groups, more looks, looks after Develop
 
 ## E. Templates
 - [ ] E.1 Dodge & Burn

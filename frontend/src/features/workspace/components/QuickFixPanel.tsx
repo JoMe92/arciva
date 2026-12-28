@@ -53,6 +53,7 @@ import { LocalPart } from './parts/LocalPart'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
+import type { Look } from '../lookSteps'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
@@ -89,8 +90,10 @@ type QuickFixPanelProps = {
   editedCount?: number
   /** Whether any of them has edits. Without it, only the open photo counts. */
   canReset?: boolean
-  /** Replaces all edits but crop and geometry. Without it, looks are not offered. */
-  onApplyLook?: (look: QuickFixState) => void
+  /** Null takes the look away. Without it, looks are not offered. */
+  onApplyLook?: (look: Look | null) => void
+  /** Says something at the lower edge of the page, where it moves nothing. */
+  onNotify?: (message: string) => void
   /** Reads a color chart in the open photo. Without it, this is not offered. */
   onUseChart?: () => void
   /** Whose versions to offer. Without it, there are none. */
@@ -134,6 +137,7 @@ function QuickFixPanelComponent({
   editedCount = 1,
   canReset,
   onApplyLook,
+  onNotify,
   onUseChart,
   versions,
   previewBusy,
@@ -354,6 +358,7 @@ function QuickFixPanelComponent({
     onTurn,
     onMirror,
     onApplyLook,
+    onNotify,
     onUseChart,
     onResetGroup: onPhotoGroupReset,
   }

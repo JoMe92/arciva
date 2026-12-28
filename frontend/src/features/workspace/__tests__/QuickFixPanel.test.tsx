@@ -59,11 +59,11 @@ describe('QuickFixPanel', () => {
     renderPanel(compact, undefined, { onApplyLook: vi.fn(), local: LOCAL })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'Develop',
+      'Looks',
       'Light',
       'Color',
       'Crop',
       'Detail',
-      'Looks',
       compact ? 'Layers' : 'Retouch',
     ])
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()
@@ -432,6 +432,25 @@ describe('QuickFixPanel', () => {
       expect(screen.getByText(/Temperature and tint can still color/)).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'HSL' }))
       expect(screen.getByRole('slider', { name: 'Hue' })).toBeDisabled()
+    })
+
+    it('says that a look takes the colors, also for toning, and offers to remove it', () => {
+      const state = openColor(true, (edits) => {
+        edits.look = {
+          id: 'mono',
+          name: 'Mono',
+          strength: 0.8,
+          adjustments: { blackWhite: { enabled: true } },
+        }
+      })
+      const note = () => screen.queryByText(/The look “Mono” takes 80% of the colors/)
+      expect(note()).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /^Grading/ }))
+      expect(note()).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Remove the look' }))
+      expect(state.current.look).toBeNull()
+      expect(state.current.blackWhite.enabled).toBe(false)
+      expect(note()).toBeNull()
     })
 
     it('names the steps to undo', () => {

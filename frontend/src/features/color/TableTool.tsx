@@ -7,6 +7,7 @@ import {
   type LookupTable,
 } from '../../shared/api/lookupTables'
 import { LookPreview } from '../workspace/components/LookPreview'
+import type { PreviewPhoto } from '../workspace/utils'
 import { SliderControl, type SliderEvents } from '../workspace/components/QuickFixSlider'
 import {
   createDefaultQuickFixState,
@@ -33,6 +34,7 @@ const TABLE_GROUPS = [
   'blackWhite',
   'colorGrading',
   'splitToning',
+  'look',
   'lut',
 ] as const satisfies (keyof QuickFixState)[]
 
@@ -41,11 +43,6 @@ export function editsForTable(state: QuickFixState): Record<string, unknown> | n
   const chosen = Object.fromEntries(TABLE_GROUPS.map((group) => [group, state[group]]))
   return renderedPayload({ ...createDefaultQuickFixState(), ...chosen })
 }
-
-const withTable = (lut: QuickFixLutState): QuickFixState => ({
-  ...createDefaultQuickFixState(),
-  lut,
-})
 
 /** Gives a photo the colors of a lookup table, and makes tables of edits. */
 export function TableTool({
@@ -57,7 +54,7 @@ export function TableTool({
   sliderEvents,
 }: {
   state: QuickFixState
-  photo?: { id: string; thumbSrc?: string | null } | null
+  photo?: PreviewPhoto | null
   disabled: boolean
   onChange: (lut: QuickFixLutState | null) => void
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
@@ -110,11 +107,9 @@ export function TableTool({
       >
         {pictures && photo?.thumbSrc ? (
           <LookPreview
-            photoId={photo.id}
-            src={photo.thumbSrc}
+            photo={photo}
             name={`table:${table?.content}`}
-            look={table ? withTable({ ...table, intensity: 1 }) : createDefaultQuickFixState()}
-            film={state.film}
+            state={{ ...state, lut: table && { ...table, intensity: 1 } }}
           />
         ) : null}
         <span className="flex min-h-8 w-full items-center px-2 pointer-coarse:min-h-control">
@@ -140,7 +135,7 @@ export function TableTool({
       )}
       {lut ? (
         <SliderControl
-          label={t('Strength')}
+          label={t('Strength of the table')}
           value={lut.intensity}
           min={0}
           max={1}

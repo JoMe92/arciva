@@ -301,8 +301,10 @@ fn parse(adjustments: &str) -> Result<QuickFixAdjustments, String> {
     let mut adjustments: QuickFixAdjustments =
         serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
     let layers = adjustments.layers.iter_mut().flatten();
+    let look = adjustments.look.as_mut();
     let sharpen = layers
         .filter_map(|layer| layer.adjustments.sharpen.as_mut())
+        .chain(look.and_then(|look| look.adjustments.colors.sharpen.as_mut()))
         .chain(adjustments.sharpen.as_mut());
     for settings in sharpen {
         settings.radius = settings.radius.clamp(0.0, MAX_SHARPEN_RADIUS);
@@ -448,7 +450,7 @@ pub fn render(
         icc = icc.filter(|_| film.keeps_profile());
     }
     let has_alpha = image.color().has_alpha();
-    let table = table::in_edits(adjustments)?;
+    let tables = table::in_edits(adjustments)?;
     let adjustments = adjustments.map(parse).transpose()?;
 
     let (mut width, mut height) = (image.width(), image.height());
@@ -489,9 +491,7 @@ pub fn render(
             width,
             height,
             &adjustments,
-            table
-                .as_ref()
-                .map(|t| (t.colors().as_flattened(), t.size() as u32)),
+            tables.for_renderer(),
             &images,
         )?;
         if !has_alpha {

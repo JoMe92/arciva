@@ -140,7 +140,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Chip
 
-`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. In a filter, a rating is a row of chips and a color a row of `.color-swatch`; in the bar of the library, which has no room for them, both are a `select`. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
+`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. Where the room is low and something important follows, as above the looks, they are in one row that scrolls, with `useScrollEdges` and `.scrolls-on`. In a filter, a rating is a row of chips and a color a row of `.color-swatch`; in the bar of the library, which has no room for them, both are a `select`. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
 
 ## Active filters
 
@@ -392,6 +392,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
+- **Look:** in `LooksTool.tsx`. The photo with the look, its name below, and a line in `--primary` around the chosen one. A tap applies it. The first tile is always "None", which takes it away. The user's own looks have their menu in the top right corner, on `bg-photo-control`, so that it can be seen on every photo. Its name has up to two lines. Until the picture is there, its place is an empty area in `--surface-muted`, never the photo without the look. Pictures in sight come first. A look that was deleted has "Only in this photo" below its name. Groups stand above as chips in one row, the strength below, with the name of the look.
 - **Photo that is not on this phone:** `BlurredPhoto.tsx` shows its colors, blurred, with a cloud. Only the app for phones uses it, while mobile data is saved. It is no error, so never use the sign of `BrokenPhoto.tsx` for it.
 - **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
 - **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
@@ -425,6 +426,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Panel
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
+
+**A control that stays in sight:** `PanelBar.tsx` keeps a control at the lower edge of the panel while the list above it scrolls, such as the strength of a look below all looks. It covers at most a quarter of the panel. In a lower panel, or with very large text, it is only at the end of the list, so that the list keeps its room. While there is nothing to set, it is not shown but keeps its place, so nothing moves when it appears. It also makes sure that what has the focus is never behind it.
 
 ## Stack of layers
 

@@ -321,6 +321,19 @@
     color: var(--danger);
   }
 
+  /* See PanelBar.tsx. The room below belongs to the button of the slider. */
+  .panel-bar {
+    margin-inline: -0.25rem;
+    padding: 0.25rem 0.25rem 0.625rem;
+    background-color: var(--surface);
+  }
+
+  .panel-bar--fixed {
+    position: sticky;
+    z-index: 10;
+    bottom: 0;
+  }
+
   .chip {
     display: inline-flex;
     min-height: var(--spacing-control-compact);

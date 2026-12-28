@@ -36,7 +36,6 @@ function countChanges(state: QuickFixState): number {
  */
 export function PhotoFoundation({ chosen, onChoose }: { chosen: boolean; onChoose: () => void }) {
   const { photo, saved } = useEditPanel()
-  const src = photo?.thumbSrc ?? photo?.previewSrc
   const changes = countChanges(saved)
   return (
     <button
@@ -47,15 +46,7 @@ export function PhotoFoundation({ chosen, onChoose }: { chosen: boolean; onChoos
       data-testid="photo-foundation"
     >
       <span className="photo-foundation__picture">
-        {photo && src ? (
-          <LookPreview
-            photoId={photo.id}
-            src={src}
-            name="foundation"
-            look={saved}
-            film={saved.film}
-          />
-        ) : null}
+        {photo?.thumbSrc ? <LookPreview photo={photo} name="foundation" state={saved} /> : null}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-footnote font-semibold">{t('Photo')}</span>

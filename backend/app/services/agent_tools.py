@@ -1349,8 +1349,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         original: bool = False,
         project: str | None = None,
     ) -> Any:
-        """Copy exactly the slider values of another photo or a saved look, by its name.
-        Their crop stays. Or original: remove all adjustments."""
+        """Copy the exact values of another photo, or add a saved look by its name.
+        The crop stays. Or original: remove all adjustments."""
         if sum(map(bool, (from_photo, look, original))) != 1:
             raise ToolError("Give either from_photo, look or original.")
         source, style = None, None
@@ -1363,10 +1363,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             done = "Copied adjustments to {}"
         else:
             found = await find_look(look or "")
-            style, title = found["adjustments"], _quoted(found["name"])
+            title = _quoted(found["name"])
             doing, asking = f"Applying {title} to {{}}", "Apply the look to {}?"
             done = f"Applied {title} to {{}}"
         action = {"kind": "style", "style": style}
+        if look:
+            action = {"kind": "look", "look": found}
         words = {"doing": doing, "asking": asking, "done": done}
         return await developed(*await develop(photos, project, action, words, source))
 
@@ -1533,18 +1535,15 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 if save_as.strip().casefold() in {k["name"].casefold() for k in known}:
                     raise ToolError("There is a look with this name already.")
                 adjustments = await api.adjustments(*source)
-                used = adjustments.get("look")
-                if used:
-                    # A look contains no other one, so its values come into this one.
-                    adjustments = {**used["adjustments"], **adjustments}
-                body = {"name": save_as, "adjustments": adjustments}
+                # A look contains no other one, so the server puts both into this one.
+                over = adjustments.pop("look", None)
+                body = {"name": save_as, "adjustments": adjustments, "over": over}
                 saved = await api.json("PUT", "/v1/looks", json=body)
                 turn.can_undo(kind="look", name=saved["name"])
-                if used:
+                if over:
                     return (
-                        f"{step.label}. The photo had a look already. Its values are "
-                        "part of the new one at full strength, except for tools that "
-                        "the photo has settings of its own for."
+                        f"{step.label}. The photo had a look already, which is part of "
+                        "the new one, as strong as it was."
                     )
                 return step.label
         if not remove:
@@ -1552,7 +1551,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         found = await find_look(remove)
         async with change(f"Removed the look {_quoted(found['name'])}") as step:
             await api("DELETE", f"/v1/looks/{found['id']}")
-            body = {name: found[name] for name in ("name", "category", "adjustments")}
+            kept = ("name", "category", "adjustments", "own")
+            body = {name: found[name] for name in kept}
             _call(turn, "PUT", "/v1/looks", body)
             return step.label
 

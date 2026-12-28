@@ -3,7 +3,7 @@ import type { MetadataState } from '../../shared/api/assets'
 import { getOpinion, judgeAgain, type AiState } from '../../shared/api/ai'
 import Disclosure from '../../components/Disclosure'
 import { askInAgent } from '../agent/agentStore'
-import { SparkIcon } from './SparkIcon'
+import { AiMark } from './AiMark'
 import { AI_KEY, useAi } from './useAi'
 import { count, t } from '../../shared/i18n'
 import { formatDate, formatPercent } from '../../shared/format'
@@ -51,7 +51,7 @@ export default function RatingReasons({
     <Disclosure
       title={
         <>
-          <SparkIcon className="h-4 w-4 flex-shrink-0 text-ai" />
+          <AiMark className="h-4 w-4 flex-shrink-0 text-ai" />
           <span className="min-w-0 flex-1">
             {count(opinion.rating, 'Why {n} star?', 'Why {n} stars?')}
           </span>

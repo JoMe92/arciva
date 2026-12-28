@@ -2,7 +2,7 @@ import React from 'react'
 import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
 import { OverflowMenu } from '../../../components/OverflowMenu'
-import { SparkIcon } from '../../ai/SparkIcon'
+import { AiMark } from '../../ai/AiMark'
 import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
 import { photoItems, type PhotoActions } from './photoActions'
@@ -315,7 +315,7 @@ export function CullingBar({
       title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
       className={`btn btn--ai btn--compact whitespace-nowrap px-2.5 pointer-coarse:min-h-control ${className}`}
     >
-      <SparkIcon className="h-3.5 w-3.5" />
+      <AiMark className="h-3.5 w-3.5" />
       {suggestion ? (
         <>
           {t('Use')}
@@ -407,7 +407,7 @@ export function CullingBar({
               : flagClass(photo.rejected, 'bg-danger-fill text-white')
           }
         >
-          {suggestsDelete ? <SparkIcon className="absolute right-1 top-1 h-3 w-3" /> : null}
+          {suggestsDelete ? <AiMark className="absolute right-1 top-1 h-3 w-3" /> : null}
           <svg
             viewBox="0 0 24 24"
             className="h-5 w-5"

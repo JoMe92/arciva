@@ -94,7 +94,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-10 | What is empty or loading stands in the middle of the free room, below the title | [Layout](patterns.md#layout) | Eye |
 | LAY-11 | A header is one line: back or logo on the left, then the title, actions on the right. The title names the page or the project and is never cut to a few letters; buttons lose their words first | [Header](components.md#header) | Eye |
 | LAY-12 | On a phone, a header has at most three round buttons. Everything else is in the menu, which is last | [Header](components.md#header) | Eye |
-| LAY-13 | A page works in half of a screen of 1280 px, beside the assistant | [Assistant](components.md#assistant) | Eye |
+| LAY-13 | A page works in half of a screen of 1024 px, beside the assistant, and in the upper half of a phone, above it | [Assistant](components.md#assistant) | Eye |
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
@@ -285,7 +285,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| AI-1 | Everything from the AI has the colour `--ai`, the spark and a dashed border. Nothing else has them | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-1 | Everything from the AI has the colour `--ai`, the focus frame of `AiMark.tsx` and a dashed border. Nothing else has them | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-2 | A suggestion never looks like a rating of the user, and disappears once the user has decided | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-3 | The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-4 | A suggestion says why. The reasons are closed at first and open with one press | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
@@ -406,7 +406,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | ICON-1 | Icons are drawn in the code as lines in the colour of the text: 24×24, line 1.6, round ends. Filled icons are only for a state | [Icons](foundations.md#icons) | Eye |
-| ICON-2 | One icon has one meaning everywhere. The spark only marks the AI | [Icons](foundations.md#icons) | Eye |
+| ICON-2 | One icon has one meaning everywhere. The focus frame only marks the AI | [Icons](foundations.md#icons) | Eye |
 | ICON-3 | An icon is 20 px in round buttons and navigation, 16 px beside text | [Icons](foundations.md#icons) | Eye |
 | ICON-4 | Beside a text, an icon is hidden from screen readers | [Icons](foundations.md#icons) | Eye |
 

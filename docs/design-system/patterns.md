@@ -97,10 +97,10 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 
 ## Suggestions of the AI
 
-- Everything from the AI has the colour `--ai`, the spark, and a **dashed** border. Everything from the user has solid shapes and `--primary`.
+- Everything from the AI has the colour `--ai`, the focus frame of `AiMark.tsx`, and a **dashed** border. Everything from the user has solid shapes and `--primary`.
 - A suggestion never looks like a rating of the user, and disappears once the user has decided.
 - The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone.
-- An X with a dashed border and the spark (`DiscardBadge` in `discard.tsx`) suggests to delete a photo. That of the user has neither. "Keep" ends it (`DiscardNote`).
+- An X with a dashed border and the focus frame (`DiscardBadge` in `discard.tsx`) suggests to delete a photo. That of the user has neither. "Keep" ends it (`DiscardNote`).
 - A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
 - Before the AI works on photos, the interface says where they go, how long it takes and what it uses up.
 - The assistant is in reach on every page. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.

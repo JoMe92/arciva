@@ -359,11 +359,13 @@ TOPICS: dict[str, Topic] = {
         "It changes only a part of a photo, such as the sky "
         "or an animal, with a layer, and compares the edited photos of a project "
         "with measured values. It is also there while a photo fills the screen, and "
-        "A opens it. In dialogs such as the settings, “Assistant” at the top opens it "
-        "beside them, and what was entered stays. It brings photos to the look of an "
-        "attached picture or of a known photographer, and answers questions about "
-        "photography from a checked collection. It asks before the trash and before "
-        "large changes. It cannot "
+        "A opens it. The chat shares the screen with the page: beside it on computers, "
+        "where its left edge can be dragged and “Half of the screen” gives each a half, "
+        "and below it on phones. In dialogs such as the settings, “Assistant” at the "
+        "top opens it beside them, and what was entered stays. It brings photos to the "
+        "look of an attached picture or of a known photographer, and answers questions "
+        "about photography from a checked collection. It asks before the trash and "
+        "before large changes. It cannot "
         "import files from a device, delete for good, or change accounts.",
         "projects",
         ("Assistant",),

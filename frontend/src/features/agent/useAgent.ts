@@ -16,7 +16,6 @@ import { expectChanges } from '../../shared/hooks/useChanges'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { topDialog, useTopDialog } from '../../shared/openDialogs'
 import { useTheme } from '../../shared/theme'
-import { isAgentFull } from './agentSize'
 import {
   agentChangedSomething,
   isAgentOpen,
@@ -120,10 +119,9 @@ export function useFollowAgent(open: boolean) {
       if (answer.state === 'working') return
       setAgentNews(isAgentOpen() ? null : 'finished')
       const place = answer.state === 'done' && isAgentOpen() && answer.open
-      // Not before the end, so nobody loses the page they are on while it works. On a phone
-      // and in full screen the chat covers what is highlighted, so the user decides when to go.
-      const covered = latest.current.compact || isAgentFull()
-      if (!place || (covered && isGuide(place))) return
+      // Not before the end, so nobody loses the page they are on while it works. A phone has
+      // too little room above the chat to follow the way, so the user decides when to go.
+      if (!place || (latest.current.compact && isGuide(place))) return
       if (!topDialog() || !(leavesDialog(place) || topDialog()?.question))
         latest.current.openPlace(place)
     }

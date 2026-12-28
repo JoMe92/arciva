@@ -35,7 +35,7 @@ import { SuggestionBadge } from '../features/ai/suggestions'
 import ProgressButton, { type ProgressSign } from '../features/hub/components/ProgressButton'
 import ImportBar from '../features/hub/components/ImportBar'
 import ScrollTimeline from '../features/hub/components/ScrollTimeline'
-import { SparkIcon } from '../features/ai/SparkIcon'
+import { AiMark } from '../features/ai/AiMark'
 import { CountBadge, OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
 import { CullingBar } from '../features/workspace/components/MobileComponents'
@@ -200,7 +200,7 @@ function Buttons() {
           Move to trash
         </button>
         <button type="button" className="btn btn--ai">
-          <SparkIcon className="h-3.5 w-3.5" />
+          <AiMark className="h-3.5 w-3.5" />
           Use AI ratings
         </button>
       </Row>
@@ -746,6 +746,14 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           </Row>
         </Case>
       </div>
+      {/* The mark of the AI, at the sizes it is used in. */}
+      <Row>
+        {['h-2.5 w-2.5', 'h-3 w-3', 'h-4 w-4', 'h-5 w-5', 'h-8 w-8'].map((size) => (
+          <span key={size} className="text-ai" title={size}>
+            <AiMark className={size} />
+          </span>
+        ))}
+      </Row>
       <Row>
         <CountBadge count={1234} />
         <span className="badge">You</span>
@@ -754,7 +762,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           <span className="badge badge--photo">RAW</span>
         </span>
         <span className="badge badge--ai">
-          <SparkIcon className="h-2.5 w-2.5" />
+          <AiMark className="h-2.5 w-2.5" />
           Suggestion
         </span>
         <StateSign word="Ready" tone="good" />

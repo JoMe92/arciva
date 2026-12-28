@@ -21,7 +21,7 @@ Users who have switched on the AI functions SHALL be able to open a chat on ever
 - **THEN** the chat names this photo, the answer is about it, and it stays visible
 
 ### Requirement: Chat beside dialogs
-Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. On screens from 1024 px width and 500 px height, the dialog SHALL move aside for the chat. On smaller ones, the chat SHALL lie over the dialog. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost SHALL cover the chat until it is answered.
+Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. The dialog SHALL move aside for the chat like the page: beside it on screens from 1024 px width and 500 px height and on screens lower than 500 px, and above it on other ones. Nothing of the dialog SHALL lie under the chat, and all of it SHALL stay in reach by scrolling. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost SHALL cover the chat until it is answered.
 
 A request SHALL include the title of the dialog, its part, and the message about a failure it shows. It SHALL NOT include what is in fields, and passwords, tokens and keys SHALL be taken out of the message. The chat SHALL name the dialog and the part. A failure in the settings for sharing SHALL offer to ask the assistant, which prepares the question and leaves it to the user to send it.
 
@@ -31,7 +31,7 @@ A request SHALL include the title of the dialog, its part, and the message about
 
 #### Scenario: On a phone
 - **WHEN** a user opens the chat in a dialog at 390 px width and closes it with "back"
-- **THEN** the chat is closed, and the dialog is as it was
+- **THEN** the dialog was in the upper half and the chat in the lower one, and afterwards the chat is closed, and the dialog is as it was
 
 #### Scenario: Question before deleting
 - **WHEN** a dialog asks whether a gallery should be deleted while the chat is open
@@ -57,14 +57,18 @@ Users SHALL be able to select and copy the text of the chat, also in the window 
 - **THEN** the text is selected, and the chat says that it can be copied from there
 
 ### Requirement: Room for the chat
-On screens from 1024 px width and 500 px height, users SHALL be able to set the width of the chat freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. The device SHALL keep the chosen width. On every screen, the chat SHALL also be able to fill the whole screen. When the chat then leads to a photo or a page, it SHALL make way for it.
+While the chat is open, it and the page SHALL share the screen: nothing of the page SHALL lie under the chat, and the chat SHALL NOT fill the whole screen. On screens from 1024 px width and 500 px height, the chat SHALL be beside the page, and users SHALL be able to set its width freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. A button SHALL give the chat and the page half of the screen each, and SHALL give the chat the width from before when it is pressed again. The device SHALL keep the chosen width, and whether each has a half. On smaller screens, the page SHALL be above the chat, each with half of the height, and beside it on screens lower than 500 px. The navigation and the bars of the page SHALL stay in reach there.
 
 #### Scenario: Half of the screen
 - **WHEN** a user drags the edge of the chat to the middle of a screen of 1440 px width or further
 - **THEN** the chat is 720 px wide, and the page is fully usable in the other half
 
+#### Scenario: Button for the half
+- **WHEN** a user with a chat of 400 px presses "Half of the screen" on a screen of 1440 px width, and presses it again later
+- **THEN** the chat and the page are 720 px wide each, and afterwards the chat is 400 px wide again
+
 #### Scenario: Come back
-- **WHEN** a user has made the chat wider and opens Arciva again
+- **WHEN** a user has made the chat wider, or has given it half of the screen, and opens Arciva again
 - **THEN** the chat has the chosen width, but at most half of the window
 
 #### Scenario: Wide chat beside an open project
@@ -75,13 +79,17 @@ On screens from 1024 px width and 500 px height, users SHALL be able to set the 
 - **WHEN** the chat takes half of a screen of 1280 px width
 - **THEN** the header of the page shows icons instead of names, or has the actions in its menu, and nothing overlaps or lies under the chat
 
-#### Scenario: Full screen
-- **WHEN** a user fills the screen with the chat and opens a photo of an answer
-- **THEN** the photo is visible, with the chat beside it on a desktop
+#### Scenario: Small desktop
+- **WHEN** a user opens the chat on a screen of 1024 px width
+- **THEN** the page is in the room beside the chat, and no part of it lies under the chat
 
-#### Scenario: Escape
-- **WHEN** a user presses Escape in the full screen on a desktop
-- **THEN** the chat is beside the page again, and is not closed
+#### Scenario: Phone
+- **WHEN** a user opens the chat in the library on a phone
+- **THEN** the library has the upper half of the screen with its navigation at its lower edge, and the chat has the lower half
+
+#### Scenario: No full screen
+- **WHEN** a user looks for a way to fill the screen with the chat
+- **THEN** there is none, and Escape closes the chat
 
 ### Requirement: Whole tasks
 The assistant SHALL finish tasks for many photos on its own, such as sorting a library into projects by subject, and SHALL use the descriptions and scores photos have already instead of looking at each photo. Sorting more than 50 photos into several projects SHALL show the projects with their numbers of photos and wait for the user. While the chat is closed, its button SHALL show that the assistant works and that it has finished.

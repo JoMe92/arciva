@@ -11,7 +11,6 @@ import { ThemeProvider } from '../../../shared/theme'
 import { AI_KEY } from '../../ai/useAi'
 import Agent from '../Agent'
 import '../AgentPanel'
-import { setAgentFull } from '../agentSize'
 import {
   forgetRequests,
   isAgentOpen,
@@ -166,7 +165,6 @@ describe('the assistant beside a dialog', () => {
     act(() => {
       setAgentOpen(false)
       setAgentSettings(false)
-      setAgentFull(false)
       forgetRequests()
     })
     vi.unstubAllGlobals()

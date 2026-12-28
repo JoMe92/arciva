@@ -1,6 +1,6 @@
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { t } from '../../shared/i18n'
-import { SparkIcon } from '../ai/SparkIcon'
+import { AiMark } from '../ai/AiMark'
 import { setAgentOpen, useAgentNews, useAgentOpen, useAgentReady } from './agentStore'
 
 /** Opens and closes the chat, once the AI functions are switched on. */
@@ -34,7 +34,7 @@ export default function OpenAgentButton({
               }`
       }
     >
-      <SparkIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+      <AiMark className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
       {compact ? null : t('Assistant')}
       {!open && news ? (
         <span

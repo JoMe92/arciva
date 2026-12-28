@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { SparkIcon } from '../../ai/SparkIcon'
+import { AiMark } from '../../ai/AiMark'
 import { useAi } from '../../ai/useAi'
 import { useServerCan } from '../../../shared/hooks/useServerCan'
 import { t } from '../../../shared/i18n'
@@ -25,7 +25,7 @@ export default function DiscardFilter({
           onClick={() => onChange(!active)}
           className="chip"
         >
-          <SparkIcon className="h-3 w-3 text-ai" />
+          <AiMark className="h-3 w-3 text-ai" />
           {t('Suggested to delete')}
         </button>
       ) : null}

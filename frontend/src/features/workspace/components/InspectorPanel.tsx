@@ -1,4 +1,4 @@
-import { SparkIcon } from '../../ai/SparkIcon'
+import { AiMark } from '../../ai/AiMark'
 import type { AiSuggestion } from '../../../shared/api/ai'
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
@@ -207,7 +207,7 @@ export function InspectorPanel({
               label: t('AI suggests'),
               value: (
                 <span className="inline-flex items-center gap-1 text-[var(--ai,#2C5B58)]">
-                  <SparkIcon className="h-3.5 w-3.5" />
+                  <AiMark className="h-3.5 w-3.5" />
                   {suggestion.rating} / 5{suggestion.pick ? t(', pick') : ''}
                 </span>
               ),

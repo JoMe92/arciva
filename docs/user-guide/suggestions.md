@@ -102,7 +102,7 @@ The pictures below show example values.
 
 The AI describes in English and in detail what a photo shows, so that the search also finds small things in it, and suggests one to five stars. Only the best photos of your whole library get a suggested pick.
 
-![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and a ✦. Your own stars look different.")
+![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and the sign of the AI. Your own stars look different.")
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
 
@@ -194,7 +194,7 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 
 ### Assistant
 
-**Assistant** (✦) or the key `A` opens a chat beside every page. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
+**Assistant** or the key `A` opens a chat beside every page. Its sign is the frame a camera shows around what it has found, and it marks everything that comes from the AI. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
 
 ![The assistant beside an open photo](images/ai-assistant.webp "The assistant suggests what you could ask.")
 
@@ -216,9 +216,9 @@ For a part of a photo, the assistant selects the sky, a person, an animal or an 
 
 To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
 
-**Make it larger:** drag the left edge of the chat to make it as wide as you like, up to half of the screen. A double click on the edge resets it. The button with the two arrows fills the whole screen, also on a phone. Escape leads back.
+**Share the screen:** the chat never covers the page. On a computer it is beside the page: drag its left edge to make it as wide as you like, up to half of the screen, and double-click the edge to reset it. **Half of the screen** gives the chat and the page a half each, and the width from before when you press it again. On a phone the page is in the upper half and the chat in the lower one. Escape closes the chat.
 
-**In the settings and other dialogs:** the button **Assistant** at the top opens the chat beside the dialog, on a phone over it. What you have entered stays. The assistant learns which dialog and which part is open, shown as **About:** above the field, and the error message that is there. It never gets what is in the fields, and passwords, tokens and keys are taken out of the message. Below an error in **Settings → Sharing**, **Ask the assistant** prepares the question for you. To let the assistant open another page, close the dialog first.
+**In the settings and other dialogs:** the button **Assistant** at the top opens the chat beside the dialog, on a phone below it. What you have entered stays. The assistant learns which dialog and which part is open, shown as **About:** above the field, and the error message that is there. It never gets what is in the fields, and passwords, tokens and keys are taken out of the message. Below an error in **Settings → Sharing**, **Ask the assistant** prepares the question for you. To let the assistant open another page, close the dialog first.
 
 **Copy:** **Copy** below an answer copies all of it. Commands for a terminal stand in a block of their own, with **Copy command**. If your browser does not allow this, for example without HTTPS, the text is selected, and you copy it yourself.
 

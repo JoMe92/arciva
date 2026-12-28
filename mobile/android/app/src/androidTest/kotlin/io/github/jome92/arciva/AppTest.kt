@@ -409,11 +409,12 @@ class AppTest {
 
     @Test
     fun nothingLeavesAPhoneWithoutAServer() = Outside().use { outside ->
-        // With a server, every way out is seen. Otherwise an empty list would say nothing.
+        // With a server, every way out is seen. Otherwise an empty list would say nothing. Only a
+        // frame is missing here, because the page may never have one, see `build.gradle.kts`.
         openSignedIn()
         askFor("http://page.example")
         runCatching { (URL("http://code.example/").openConnection() as HttpURLConnection).responseCode }
-        for (host in listOf("picture", "fetch", "beacon", "frame", "socket").map { "$it.page.example" } + "code.example") {
+        for (host in listOf("picture", "fetch", "beacon", "socket").map { "$it.page.example" } + "code.example") {
             val end = System.currentTimeMillis() + 60_000
             while (outside.asked.none { host in it } && System.currentTimeMillis() < end) Thread.sleep(250)
             assertTrue("$host is not among ${outside.asked}", outside.asked.any { host in it })

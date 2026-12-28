@@ -121,12 +121,8 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         private const val NOT_ALLOWED = "Arciva may not use mobile data."
         private const val NO_SERVER = "Arciva has no server. Nothing leaves this phone."
 
-        /**
-         * The page may only ask the app itself. A script inside of the page is how Capacitor reaches
-         * it in an old WebView.
-         */
-        private const val ONLY_HERE = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; " +
-            "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        /** The page may only ask the app itself. This adds to the rules in `build.gradle.kts`, which always hold. */
+        private const val ONLY_HERE = "default-src 'self' blob: data:; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'"
         private const val ASK_FIRST = "This would use mobile data, and nobody has allowed it."
 
         fun isForServer(path: String) =

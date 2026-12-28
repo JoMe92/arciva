@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
-import { areQuickFixStatesEqual, cloneQuickFixState, type QuickFixState } from '../quickFixState'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { createShared } from '../../../shared/hooks/useShared'
+import { useSteady } from '../../../shared/hooks/useSteady'
+import {
+  areQuickFixStatesEqual,
+  cloneQuickFixState,
+  keepSame,
+  type QuickFixState,
+} from '../quickFixState'
 
 type LiveEditsOptions = {
   /** The edits as they are saved, or null without a photo. */
@@ -25,161 +32,111 @@ export function useLiveEdits({
   onLiveStateChange,
   onAdjustingChange,
 }: LiveEditsOptions) {
-  const [liveState, setLiveState] = useState<QuickFixState | null>(null)
-  const liveStateRef = useRef<QuickFixState | null>(null)
-  useEffect(() => {
-    liveStateRef.current = liveState
-  }, [liveState])
+  // Not a state of the panel, which would draw all of its tools with every movement.
+  const [live] = useState(() => createShared<QuickFixState | null>(null))
   const commitTimeoutRef = useRef<number | null>(null)
   const activePointerRef = useRef<number | null>(null)
 
-  const change = (updater: (state: QuickFixState) => QuickFixState, description?: string) => {
-    if (disabled) return
-    onChange(updater, description)
-  }
+  const tell = useSteady((draft: QuickFixState | null) => {
+    const adjusting = Boolean(draft && stored)
+    onAdjustingChange?.(adjusting)
+    onLiveStateChange?.(adjusting && !areQuickFixStatesEqual(draft, stored) ? draft : null)
+  })
+  const show = useSteady((next: QuickFixState | null) => {
+    live.set(next && keepSame(live.get() ?? saved, next))
+    tell(live.get())
+  })
 
-  const clearCommitTimeout = useCallback(() => {
+  const change = useSteady(
+    (updater: (state: QuickFixState) => QuickFixState, description?: string) => {
+      if (!disabled) onChange(updater, description)
+    }
+  )
+
+  const clearCommitTimeout = useSteady(() => {
     if (commitTimeoutRef.current !== null) {
       window.clearTimeout(commitTimeoutRef.current)
       commitTimeoutRef.current = null
     }
-  }, [])
+  })
 
-  const commitLiveState = useCallback(
-    (resetDraft: boolean) => {
-      if (disabled) return
-      const draft = liveStateRef.current
-      if (!draft || !stored) {
-        if (resetDraft) setLiveState(null)
-        return
-      }
-      if (areQuickFixStatesEqual(draft, stored)) {
-        if (resetDraft) setLiveState(null)
-        return
-      }
-      change(() => cloneQuickFixState(draft))
-      if (resetDraft) setLiveState(null)
-    },
-    [disabled, change, stored]
-  )
-
-  const scheduleLiveCommit = useCallback(() => {
+  const commit = useSteady(() => {
     if (disabled) return
+    const draft = live.get()
+    if (draft && stored && !areQuickFixStatesEqual(draft, stored))
+      onChange(() => cloneQuickFixState(draft))
+    show(null)
+  })
+
+  const slideWhole = useSteady((updater: (draft: QuickFixState) => QuickFixState) => {
+    if (disabled) return
+    show(updater(cloneQuickFixState(live.get() ?? saved)))
     clearCommitTimeout()
     commitTimeoutRef.current = window.setTimeout(() => {
       commitTimeoutRef.current = null
       // A drag is one step to undo, also with a rest on the way.
-      if (activePointerRef.current === null) commitLiveState(true)
+      if (activePointerRef.current === null) commit()
     }, 350)
-  }, [clearCommitTimeout, commitLiveState, disabled])
+  })
 
-  useEffect(
-    () => () => {
-      clearCommitTimeout()
-    },
-    [clearCommitTimeout]
-  )
+  const pressSlider = useSteady((event: PointerEvent<Element>) => {
+    if (disabled) return
+    activePointerRef.current = event.pointerId
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // Ignore if the browser does not support pointer capture on range inputs
+    }
+  })
 
-  const slideWhole = useCallback(
-    (updater: (draft: QuickFixState) => QuickFixState) => {
-      if (disabled) return
-      setLiveState((prev) => {
-        const base = prev ? cloneQuickFixState(prev) : cloneQuickFixState(saved)
-        return updater(base)
-      })
-      scheduleLiveCommit()
-    },
-    [disabled, saved, scheduleLiveCommit]
-  )
+  const releaseSlider = useSteady((event: PointerEvent<Element>) => {
+    const { pointerId, currentTarget } = event
+    if (activePointerRef.current !== pointerId) return
+    if (currentTarget.hasPointerCapture?.(pointerId)) {
+      currentTarget.releasePointerCapture(pointerId)
+    }
+    activePointerRef.current = null
+    clearCommitTimeout()
+    commit()
+  })
 
-  const handleSliderPointerDown = useCallback(
-    (event: PointerEvent<Element>) => {
-      if (disabled) return
-      activePointerRef.current = event.pointerId
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId)
-      } catch {
-        // Ignore if the browser does not support pointer capture on range inputs
-      }
-    },
-    [disabled]
-  )
-
-  const releasePointer = useCallback(
-    (event?: PointerEvent<Element>) => {
-      const pointerId = event?.pointerId
-      if (typeof pointerId === 'number' && activePointerRef.current !== pointerId) return
-      const target = event?.currentTarget
-      if (typeof pointerId === 'number' && target?.hasPointerCapture?.(pointerId)) {
-        target.releasePointerCapture(pointerId)
-      }
-      activePointerRef.current = null
-      clearCommitTimeout()
-      commitLiveState(true)
-    },
-    [clearCommitTimeout, commitLiveState]
-  )
-
-  const handleSliderBlur = useCallback(() => {
+  const leaveSlider = useSteady(() => {
     if (activePointerRef.current !== null) return
     clearCommitTimeout()
-    commitLiveState(true)
-  }, [clearCommitTimeout, commitLiveState])
-
-  const adjusting = Boolean(liveState && stored)
+    commit()
+  })
 
   useEffect(() => {
-    onAdjustingChange?.(adjusting)
-  }, [adjusting, onAdjustingChange])
+    const draft = live.get()
+    const goesOn =
+      stored &&
+      draft &&
+      (areQuickFixStatesEqual(draft, stored) || activePointerRef.current !== null)
+    if (goesOn) tell(draft)
+    else show(null)
+  }, [live, show, stored, tell])
 
   useEffect(() => {
-    if (!onLiveStateChange) return
-    if (!stored || !liveState) {
-      onLiveStateChange(null)
-      return
-    }
-    if (areQuickFixStatesEqual(liveState, stored)) {
-      onLiveStateChange(null)
-    } else {
-      onLiveStateChange(liveState)
-    }
-  }, [liveState, onLiveStateChange, stored])
-
-  useEffect(() => {
-    if (!stored) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Drop any in-progress slider draft when the selection changes.
-      setLiveState(null)
-      return
-    }
-    const draft = liveStateRef.current
-    if (draft && areQuickFixStatesEqual(draft, stored)) {
-      return
-    }
-    if (activePointerRef.current !== null) return
-    setLiveState(null)
-  }, [stored])
-
-  useEffect(() => {
-    if (!disabled) return
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Controls are disabled, so discard any stale draft values.
-    setLiveState(null)
-    onLiveStateChange?.(null)
-  }, [disabled, onLiveStateChange])
-
-  const sliderEvents = {
-    onPointerDown: handleSliderPointerDown,
-    onPointerUp: (event: PointerEvent<Element>) => releasePointer(event),
-    onPointerCancel: (event: PointerEvent<Element>) => releasePointer(event),
-    onBlur: handleSliderBlur,
-  }
+    if (disabled) show(null)
+  }, [disabled, show])
 
   useEffect(
     () => () => {
-      onLiveStateChange?.(null)
-      onAdjustingChange?.(false)
+      clearCommitTimeout()
+      tell(null)
     },
-    [onAdjustingChange, onLiveStateChange]
+    [clearCommitTimeout, tell]
   )
 
-  return { whole: liveState ?? saved, change, slideWhole, sliderEvents }
+  const sliderEvents = useMemo(
+    () => ({
+      onPointerDown: pressSlider,
+      onPointerUp: releaseSlider,
+      onPointerCancel: releaseSlider,
+      onBlur: leaveSlider,
+    }),
+    [leaveSlider, pressSlider, releaseSlider]
+  )
+
+  return { live, change, slideWhole, sliderEvents }
 }

@@ -42,7 +42,7 @@ import type { QuickFixAction } from './autoActions'
 import { Sidebar } from './components/Sidebar'
 import { InspectorPanel, type InspectorTab } from './components/InspectorPanel'
 import { CropControls } from './components/CropControls'
-import { GridView, DetailView } from './components/Views'
+import { LiveDetailView, LiveGridView, type LiveEdits } from './components/LiveViews'
 import {
   commonCulling,
   CullingBar,
@@ -95,6 +95,7 @@ import {
 import PhotoWarnings from '../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
+import { createShared } from '../../shared/hooks/useShared'
 import { useSteady } from '../../shared/hooks/useSteady'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
@@ -944,10 +945,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ),
   }
 
-  const [liveQuickFix, setLiveQuickFix] = useState<{
-    assetId: string | null
-    state: QuickFixState
-  } | null>(null)
+  // Changes with every movement of a slider, so it must not be a state of the whole project.
+  const [liveQuickFix] = useState(() => createShared<ReturnType<LiveEdits['get']>>(null))
 
   // While true, the open photo is shown without its edits.
   const [comparing, setComparing] = useState(false)
@@ -959,9 +958,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ratio?: number | null
   } | null>(null)
 
-  const handleLiveQuickFixChange = useCallback((state: QuickFixState | null) => {
-    setLiveQuickFix(state ? { assetId: currentPhotoIdRef.current, state } : null)
-  }, [])
+  const handleLiveQuickFixChange = useCallback(
+    (state: QuickFixState | null) =>
+      liveQuickFix.set(state ? { assetId: currentPhotoIdRef.current, state } : null),
+    [liveQuickFix]
+  )
 
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(() => new Set<string>())
   const lastSelectedPhotoIdRef = useRef<string | null>(null)
@@ -2106,14 +2107,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const currentPhoto = detailItems[current] ?? baseCurrentPhoto ?? null
 
-  // Persisted adjustments of the open photo, or the slider state while dragging.
-  const effectiveQuickFixState = useMemo(() => {
+  // Persisted adjustments of the open photo. `LiveDetailView` knows those of a moving slider.
+  const shownQuickFixState = useMemo(() => {
     if (!currentAssetId) return null
-    if (liveQuickFix?.assetId === currentAssetId) return liveQuickFix.state
     const saved = quickFixStateByPhoto[currentAssetId] ?? null
     if (!comparing || !saved) return saved
     return withoutLook(saved)
-  }, [comparing, currentAssetId, liveQuickFix, quickFixStateByPhoto])
+  }, [comparing, currentAssetId, quickFixStateByPhoto])
 
   useEffect(() => {
     if (!currentPhoto?.id) return
@@ -2310,7 +2310,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       latestQuickFixRef.current = followKey(latestQuickFixRef.current, from, to)
       setQuickFixStateByPhoto((states) => followKey(states, from, to))
-      setLiveQuickFix((live) => (live?.assetId === from ? { ...live, assetId: to } : live))
+      const live = liveQuickFix.get()
+      if (live?.assetId === from) liveQuickFix.set({ ...live, assetId: to })
       setCropDraft((draft) => (draft?.assetId === from ? { ...draft, assetId: to } : draft))
       const detail = queryClient.getQueryData<AssetDetail>(['asset-detail', from, id])
       if (detail) {
@@ -2322,7 +2323,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         )
       }
     },
-    [id, queryClient]
+    [id, liveQuickFix, queryClient]
   )
   useEffect(() => onPhotoId(followPhotoId), [followPhotoId])
   // The changes of the phone have arrived, and the server knows more about the photos.
@@ -2613,15 +2614,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   /** What the grid shows. A slider that is moved changes all photos it will apply to. */
   const gridAdjustmentsOf = useCallback(
-    (id: string) => {
+    (id: string, moving: QuickFixState | null) => {
       const saved = quickFixStateByPhoto[id] ?? null
-      if (!currentAssetId || liveQuickFix?.assetId !== currentAssetId) return saved
-      if (id === currentAssetId) return liveQuickFix.state
+      if (!currentAssetId || !moving) return saved
+      if (id === currentAssetId) return moving
       if (!editedTogether.has(id)) return saved
       const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
-      return withChangeOfOpen(id, before, liveQuickFix.state)
+      return withChangeOfOpen(id, before, moving)
     },
-    [currentAssetId, editedTogether, liveQuickFix, quickFixStateByPhoto, withChangeOfOpen]
+    [currentAssetId, editedTogether, quickFixStateByPhoto, withChangeOfOpen]
   )
   const applyQuickFixChange = useCallback(
     (
@@ -3770,7 +3771,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           className={`absolute right-2 top-2 z-20 ${histogramInPanel ? 'left-2' : 'left-16'}`}
         />
       )}
-      <DetailView
+      <LiveDetailView
+        live={liveQuickFix}
+        photoId={currentAssetId}
         items={detailItems}
         index={current}
         setIndex={setCurrent}
@@ -3785,13 +3788,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         zoomStep={DETAIL_ZOOM_FACTOR}
         local={localShown ? local : null}
         photoRatio={currentDetailAspectRatio}
-        quickFixState={
-          // The edge of the film is outside of the crop, but black is taken from it.
-          localShown && localTool?.type === 'film' && effectiveQuickFixState
-            ? { ...effectiveQuickFixState, crop: createDefaultQuickFixState().crop }
-            : effectiveQuickFixState
-        }
-        adjusting={liveQuickFix?.assetId === currentAssetId}
+        edits={shownQuickFixState}
+        // The edge of the film is outside of the crop, but black is taken from it.
+        uncropped={localShown && localTool?.type === 'film'}
         editing={editorShown}
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
@@ -4122,7 +4121,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           key={finder.listKey}
           className={`min-h-0 flex-1 overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
         >
-          <GridView
+          <LiveGridView
+            live={liveQuickFix}
+            photoId={currentAssetId}
             items={visible}
             place={gridPlaceRef}
             handle={gridRef}

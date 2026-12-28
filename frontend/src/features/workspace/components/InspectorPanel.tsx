@@ -177,17 +177,12 @@ export function InspectorPanel({
   const [keyDataOpen, setKeyDataOpen] = useState(true)
   const [projectsOpen, setProjectsOpen] = useState(true)
   const [metadataOpen, setMetadataOpen] = useState(false)
-  const [liveQuickFixState, setLiveQuickFixState] = useState<QuickFixState | null>(null)
-  const liveQuickFixDraftRef = useRef<QuickFixState | null>(null)
-  const lastPreviewBusyRef = useRef(quickFixControls?.previewBusy ?? false)
   const pendingTargetRef = useRef<RightPanelTarget | null>(null)
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
   const panelShellClass = isMobilePanel
     ? 'flex h-full min-h-0 flex-col'
     : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
-
-  const quickFixPreviewBusy = quickFixControls?.previewBusy ?? false
 
   const keyDataRows = useMemo(
     () => [
@@ -229,43 +224,6 @@ export function InspectorPanel({
     else if (target === 'projects') setProjectsOpen(true)
     else setMetadataOpen(true)
   }, [])
-
-  useEffect(() => {
-    if (!hasSelection) {
-      liveQuickFixDraftRef.current = null
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset optimistic preview immediately when there is no selection.
-      setLiveQuickFixState(null)
-    }
-  }, [hasSelection])
-
-  const handleLiveQuickFixState = useCallback(
-    (state: QuickFixState | null) => {
-      onLiveQuickFixChange?.(state) // Notify parent
-      if (state) {
-        liveQuickFixDraftRef.current = state
-        setLiveQuickFixState(state)
-        return
-      }
-      if (quickFixPreviewBusy) {
-        setLiveQuickFixState(liveQuickFixDraftRef.current)
-        onLiveQuickFixChange?.(liveQuickFixDraftRef.current)
-      } else {
-        liveQuickFixDraftRef.current = null
-        setLiveQuickFixState(null)
-        onLiveQuickFixChange?.(null)
-      }
-    },
-    [quickFixPreviewBusy, onLiveQuickFixChange]
-  )
-
-  useEffect(() => {
-    if (lastPreviewBusyRef.current && !quickFixPreviewBusy) {
-      liveQuickFixDraftRef.current = null
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear optimistic layer once server preview catches up.
-      setLiveQuickFixState(null)
-    }
-    lastPreviewBusyRef.current = quickFixPreviewBusy
-  }, [quickFixPreviewBusy])
 
   const scrollToTarget = useCallback((target: RightPanelTarget) => {
     const refMap: Record<RightPanelTarget, React.RefObject<HTMLDivElement | null>> = {
@@ -463,7 +421,7 @@ export function InspectorPanel({
                 onUseChart={quickFixControls?.onUseChart}
                 versions={quickFixControls?.versions}
                 previewBusy={quickFixControls?.previewBusy ?? false}
-                onLiveStateChange={handleLiveQuickFixState}
+                onLiveStateChange={onLiveQuickFixChange}
                 onAdjustingChange={quickFixControls?.onAdjustingChange}
                 editedCount={quickFixControls?.editedCount}
                 canReset={quickFixControls?.canReset}

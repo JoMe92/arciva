@@ -514,7 +514,7 @@ export function LayerMask({
   ...rest
 }: Omit<MaskToolsProps, 'layer' | 'onSlide'> & {
   /** With the values of a slider that is moving. */
-  state: QuickFixState
+  state: Pick<QuickFixState, 'layers'>
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
 }) {
   const layer = state.layers.find(({ id }) => id === local.layer?.id)

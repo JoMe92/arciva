@@ -1,10 +1,11 @@
 import { t } from '../../../../shared/i18n'
-import { useEditPanel } from '../editContext'
+import { useEditPanel, useWholeEdits } from '../editContext'
 import { LooksTool } from '../LooksTool'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 export function LooksGroup() {
-  const { stored, whole, photo, disabled, sliderEvents, slideWhole, onApplyLook } = useEditPanel()
+  const { stored, photo, disabled, sliderEvents, slideWhole, onApplyLook } = useEditPanel()
+  const whole = useWholeEdits((edits) => edits)
   if (!onApplyLook) return null
 
   return (

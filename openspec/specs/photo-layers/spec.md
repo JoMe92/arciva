@@ -60,6 +60,10 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **AND** a layer for the whole photo opens its sliders instead, as it has no mask to change
 - **AND** both parts are in sight without scrolling
 
+#### Scenario: Waiting for the tap on an object
+- **WHEN** a new layer needs a tap on an object
+- **THEN** only the photo says so, and the panel offers to cancel
+
 #### Scenario: An object is searched
 - **WHEN** a new layer waits for the object to be found
 - **THEN** only the photo says so, with the time and a way to cancel

@@ -561,16 +561,11 @@ export function LayerMask({
   )
 }
 
-/** In the place of the tools as long as there is no layer to use them on. */
+/** In the place of the tools as long as there is no layer to use them on. The photo says what to do. */
 function FindObject({ local }: { local: LocalEdits }) {
   if (local.tool?.type !== 'object') return null
   return (
     <div className="layer-tools-placeholder">
-      <p className="text-footnote text-text-muted">
-        {local.tool.background
-          ? t('Tap the object. Everything around it gets edited.')
-          : t('Tap the object that you want to edit.')}
-      </p>
       <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
         {t('Cancel')}
       </button>

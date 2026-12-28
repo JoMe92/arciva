@@ -70,7 +70,13 @@ import {
   type WorkspaceFilterControls,
 } from './types'
 import { activeFilters } from './activeFilters'
-import { createCropDraft, cropFromDraft, type CropDraft, type MirrorAxis } from './cropUtils'
+import {
+  createCropDraft,
+  cropFromDraft,
+  withinPicture,
+  type CropDraft,
+  type MirrorAxis,
+} from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
@@ -3344,6 +3350,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const savedCrop = currentQuickFixState?.crop
   const savedGeometry = currentQuickFixState?.geometry
   const geometryLoaded = useGeometryReady()
+  const savedFilm = Boolean(currentQuickFixState?.film)
   /** The controls stay in the panel, also before the frame is on the photo. */
   const cropInPanel = useMemo(() => {
     if (!currentAssetId || !savedCrop) return undefined
@@ -3351,11 +3358,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       draft:
         cropping && cropDraft
           ? cropDraft
-          : createCropDraft(
-              currentAssetId,
-              savedCrop,
-              currentDetailAspectRatio,
-              geometryLoaded ? savedGeometry : undefined
+          : (savedFilm ? withinPicture : (draft: CropDraft) => draft)(
+              createCropDraft(
+                currentAssetId,
+                savedCrop,
+                currentDetailAspectRatio,
+                geometryLoaded ? savedGeometry : undefined
+              ),
+              savedCrop
             ),
       onChange: cropping ? setCropDraft : startCropWith,
       onCancel: cancelCrop,
@@ -3371,6 +3381,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     geometryLoaded,
     savedCrop,
     savedGeometry,
+    savedFilm,
     startCropWith,
   ])
 
@@ -3839,7 +3850,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
-        showFilmstrip={showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))}
+        showFilmstrip={
+          showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))
+        }
         photoOnly={photoOnly}
         onPhotoOnlyChange={photoShown && !cropping ? setPhotoOnly : undefined}
         assetDimensions={currentAssetDimensions}

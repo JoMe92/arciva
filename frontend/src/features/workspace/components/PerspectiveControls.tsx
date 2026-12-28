@@ -132,13 +132,22 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
  * Ends drawing at the lower edge of the panel, where it stays in sight while the tools scroll.
  * On a phone it is there before, so that nothing moves when it starts.
  */
-export function LinesBar({ tool, disabled }: { tool: LineTool; disabled: boolean }) {
+export function LinesBar({
+  tool,
+  disabled,
+  fixed,
+}: {
+  tool: LineTool
+  disabled: boolean
+  /** With little room, it scrolls along with the tools instead of covering them. */
+  fixed: boolean
+}) {
   const { active, lines } = tool
   return (
     <div
       role="group"
       aria-label={t('Lines')}
-      className="wide-bar @container sticky bottom-0 z-10 flex-shrink-0 border-t border-border bg-surface px-3 py-2"
+      className={`wide-bar @container flex-shrink-0 border-t border-border bg-surface px-3 py-2 ${fixed ? 'sticky bottom-0 z-10' : ''}`}
     >
       <div className="flex items-center justify-between gap-1">
         {active ? (
@@ -158,7 +167,7 @@ export function LinesBar({ tool, disabled }: { tool: LineTool; disabled: boolean
             type="button"
             disabled={disabled}
             onClick={tool.open}
-            className="btn btn--secondary w-full"
+            className="btn btn--secondary w-full px-2"
           >
             {lines.length ? t('Change lines') : t('Draw lines')}
           </button>

@@ -163,6 +163,39 @@ describe('QuickFixPanel', () => {
     expect(crop.onDone).toHaveBeenCalled()
   })
 
+  it.each([
+    [290, 32, false],
+    [440, 32, false],
+    [440, 16, true],
+  ])('covers no tools with the bar on a phone: %s px, text %s px', (height, text, fixed) => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      }
+    )
+    const size = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height)
+    document.documentElement.style.fontSize = `${text}px`
+    try {
+      const { container } = renderPanel(true)
+      openTab('Crop')
+      const tools = container.querySelector('#workspace-edit-tools')!
+      const bar = screen.getByRole('group', { name: 'Crop' })
+      expect(tools.contains(bar)).toBe(!fixed)
+      // Then the parts, the tools and the bar scroll together.
+      expect(tools.classList.contains('overflow-y-auto')).toBe(fixed)
+      expect(tools.parentElement!.classList.contains('overflow-y-auto')).toBe(!fixed)
+      expect(bar.classList.contains('sticky')).toBe(fixed)
+      const angle = screen.getByRole('slider', { name: 'Angle' })
+      expect(angle.compareDocumentPosition(bar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    } finally {
+      document.documentElement.style.fontSize = ''
+      size.mockRestore()
+      vi.unstubAllGlobals()
+    }
+  })
+
   it.each([true, false])('begins every part and photo at its top (compact: %s)', (compact) => {
     const tools = () => document.querySelector('#workspace-edit-tools')!
     const { rerender } = renderPanel(compact, undefined, { photo: photo('JPEG') })

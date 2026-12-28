@@ -266,6 +266,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-12 | Edits can be copied from one photo to all chosen ones, as one step | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-13 | "Auto" changes what it stands beside, also in place of own values, and says so with "Undo" if the photo jumps. "All corrections" leaves an own crop. What is not certain is left out and said | [Auto](interactions.md#auto) | `useAutoAdjust.test.tsx` |
 | EDIT-14 | A part of the edits begins at its top when it or the photo changes, and nothing moves while a tool starts, ends or gets other words | [Order](interactions.md#order) | `QuickFixPanel.test.tsx` |
+| EDIT-18 | With large text, a fixed bar never takes the room of the tools: at least two controls stay visible above it, or it scrolls along | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
 
 ## Layers and masks
 

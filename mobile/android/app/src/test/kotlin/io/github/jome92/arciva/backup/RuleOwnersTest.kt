@@ -56,6 +56,30 @@ class RuleOwnersTest {
     }
 
     @Test
+    fun `the rules of the phone follow its library to one account, and wait there`() {
+        val phone = RuleOwners(null, emptyList(), mapOf(RuleOwners.PHONE to listOf(party, alps, camera)))
+        val taken = phone.takePhoneRules("s me", mapOf("7" to "70"))
+        // Only what is in the library now.
+        val mine = listOf(party.copy(project = "70"), alps.copy(project = null, title = null), camera)
+        assertEquals(mine, taken.of("s me"))
+        assertEquals(false, taken.active)
+        assertTrue(taken.of(RuleOwners.PHONE)!!.all { it.project == null && it.title == null })
+        assertTrue(taken.shownTo("s you").all { it.project == null && it.title == null })
+        assertEquals(taken, taken.takePhoneRules("s me", mapOf("7" to "70")))
+        assertEquals(taken, taken.takePhoneRules("s you", mapOf("7" to "70")))
+    }
+
+    @Test
+    fun `rules of the phone change neither those that an account has nor its backup`() {
+        val both = mine.with(RuleOwners.PHONE, listOf(alps))
+        val taken = both.takePhoneRules("s me", mapOf("8" to "8"))
+        assertEquals(Triple("s me", listOf(party, camera), true), Triple(taken.owner, taken.rules, taken.active))
+        val yours = both.takePhoneRules("s you", mapOf("8" to "8"))
+        assertEquals(listOf(alps), yours.of("s you"))
+        assertEquals(Triple("s me", listOf(party, camera), true), Triple(yours.owner, yours.rules, yours.active))
+    }
+
+    @Test
     fun `rules without a known owner have no projects for anybody, and are kept`() {
         val old = RuleOwners(null, listOf(party))
         assertNull(old.shownTo("s me").single().project)

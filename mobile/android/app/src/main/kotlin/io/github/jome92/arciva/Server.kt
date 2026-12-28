@@ -33,6 +33,9 @@ object Server {
     /** Whether the user has decided to use the app without a server. */
     fun isAlone(context: Context) = saved(context) == null && settings(context).getBoolean(ALONE, false)
 
+    /** Whether it was used without one before, and will be again if the server is left. */
+    fun wasAlone(context: Context) = saved(context) != null && settings(context).getBoolean(ALONE, false)
+
     fun startAlone(context: Context) = settings(context).edit(commit = true) { putBoolean(ALONE, true) }
 
     /** The public key of the server. Null if it has not shown one, such as an older version. */

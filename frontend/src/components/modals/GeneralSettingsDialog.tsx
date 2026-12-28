@@ -15,6 +15,7 @@ import AppearanceSettings from '../AppearanceSettings'
 import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
+import ConnectForm from '../../features/auth/ConnectForm'
 import InstallSettings from '../InstallSettings'
 import LanguageSettings from '../LanguageSettings'
 import GalleryHostSettings from '../../features/galleries/GalleryHostSettings'
@@ -109,6 +110,16 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <AppLockSettings />
         <InstallSettings />
         <PairSettings />
+        {alone ? (
+          <Section
+            title={t('Connect with your server')}
+            hint={t(
+              'Your photos, projects and edits stay on this phone. After the login, you decide whether the account gets them.'
+            )}
+          >
+            <ConnectForm className="space-y-3" />
+          </Section>
+        ) : null}
       </Part>
       {alone ? null : (
         <>

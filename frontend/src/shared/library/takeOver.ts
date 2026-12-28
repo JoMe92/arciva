@@ -1,3 +1,4 @@
+import { callNative } from '../native'
 import type { Library } from './library'
 import { FIELDS } from './projects'
 import { loginMark, NEW_ID, type Step } from './rows'
@@ -24,6 +25,9 @@ export type OtherLibrary = {
 const COPIED = 'copied.at/'
 /** And which project became which. */
 const COPIED_PROJECT = 'copied.project/'
+
+/** The rules of the phone have not followed its library yet. */
+const RULES = 'copied.rules'
 
 /** Whose library it is, in `facts`. Without it, nobody hears of the library. */
 const LOGIN = 'login'
@@ -299,4 +303,29 @@ const putAway = (to: string, now: number): Step[] => [
   ...moveSteps('', `${to}/phone-${now}`),
   { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
   { sql: 'DELETE FROM facts WHERE scope = ? AND name = ?', values: [to, COPIED] },
+  {
+    sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, '1')",
+    values: [to, RULES],
+  },
 ]
+
+/**
+ * The rules of the phone follow its library, with the projects as they are called now. They wait
+ * there until the user turns the backup on. If the app ends before, the next start does it.
+ */
+export async function bringRules(lib: Library): Promise<void> {
+  const waits = await lib.one('SELECT 1 FROM facts WHERE scope = ? AND name = ?', lib.scope, RULES)
+  if (!waits) return
+  const rows = await lib.allRows<{ old: string; id: string }>(
+    `SELECT id AS old, id FROM projects WHERE scope = ?
+     UNION ALL SELECT substr(name, ${COPIED_PROJECT.length + 1}), value FROM facts
+       WHERE scope = ? AND name LIKE '${COPIED_PROJECT}%'`,
+    lib.scope,
+    lib.scope
+  )
+  const projects = Object.fromEntries(rows.map(({ old, id }) => [old, id]))
+  await callNative('ArcivaBackup', 'takePhoneRules', { projects })
+  await lib.write([
+    { sql: 'DELETE FROM facts WHERE scope = ? AND name = ?', values: [lib.scope, RULES] },
+  ])
+}

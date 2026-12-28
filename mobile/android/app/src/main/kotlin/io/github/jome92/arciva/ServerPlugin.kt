@@ -55,9 +55,14 @@ class ServerPlugin : Plugin() {
         )
     }
 
-    /** What the interface shows while there is no server: the library of this phone, or the form for the address. */
+    /**
+     * What the interface shows while there is no server: the library of this phone, or the form for the
+     * address. With a server, `before` says that the library of this phone is what comes without it.
+     */
     @PluginMethod
-    fun state(call: PluginCall) = call.resolve(JSObject().put("alone", Server.isAlone(context)))
+    fun state(call: PluginCall) = call.resolve(
+        JSObject().put("alone", Server.isAlone(context)).put("before", Server.wasAlone(context)),
+    )
 
     /** From now on, the app works without a server. The page asks for `state` again. */
     @PluginMethod

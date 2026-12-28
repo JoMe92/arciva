@@ -470,6 +470,9 @@ describe('the library of the phone, which never had an account', () => {
     const list = (await first.ask('/v1/image-hub/assets?mode=all')).body
     expect(list.total).toBe(1)
     expect(list.assets[0]).toMatchObject({ asset_id: hasPhoto ? TWO : ONE, rating: 5 })
+    const [project] = list.assets[0].projects
+    expect(phone.rulesTaken).toHaveLength(1)
+    expect(phone.rulesTaken[0]).toMatchObject({ [Q]: project.project_id })
     // Neither the phone without an account nor the next account has anything of it.
     expect(left()).toEqual([])
     phone.scope = 'server other'
@@ -478,6 +481,20 @@ describe('the library of the phone, which never had an account', () => {
     phone.scope = ''
     const alone = await start(phone, server)
     expect((await alone.ask('/v1/projects')).body).toEqual([])
+  })
+
+  it('brings its rules later if the app ends before', async () => {
+    const first = await start(phone, server)
+    const taken = phone.rulesTaken
+    // The page of a newer server in an app that does not know it, or an app that has ended.
+    phone.rulesTaken = null as never
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await first.takeOverLibrary('')
+    phone.rulesTaken = taken
+    await start(phone, server)
+    expect(taken).toEqual([{ [Q]: Q }])
+    await start(phone, server)
+    expect(taken).toHaveLength(1)
   })
 
   it('is asked about again if the phone was used without an account once more', async () => {

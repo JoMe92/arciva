@@ -169,6 +169,17 @@ class BackupPlugin : Plugin() {
     @PluginMethod
     fun confirmRules(call: PluginCall) = answer(call) { settings.connect(whoIsThere()) }
 
+    /** After the library of the phone was taken over. Nothing is sent before `confirmRules`. */
+    @PluginMethod
+    fun takePhoneRules(call: PluginCall) {
+        val account = viewer?.takeIf { it != RuleOwners.PHONE } ?: return call.reject("Nobody is logged in.")
+        val projects = call.getObject("projects") ?: return call.reject("No projects")
+        val known = projects.keys().asSequence().associateWith { projects.optString(it) }
+        if (!known.values.all { PROJECT.matches(it) }) return call.reject("Unknown project")
+        settings.takePhoneRules(account, known)
+        call.resolve()
+    }
+
     private class Refused(message: String) : Exception(message)
 
     /** What runs at the moment still has the old settings, so it starts again. */

@@ -106,8 +106,14 @@ export async function openLibrary(account: string, email?: string): Promise<void
       .noteLogin(lib, email)
       .catch((error) => console.warn('Nobody knows whose library this is', error))
   await openOutbox(account, found.keptChanges(lib))
+  await followRules(found, lib)
   void found.look()
 }
+
+const followRules = (found: Parts, lib: Library) =>
+  found
+    .bringRules(lib)
+    .catch((error) => console.warn('The rules of the phone wait for the next start', error))
 
 /** After a logout, nothing of the account is shown. Its rows stay on the phone, and locked. */
 export async function closeLibrary(): Promise<void> {
@@ -198,6 +204,7 @@ export const takeOverLibrary = (scope: string, email?: string) =>
   withLibrary<void>(undefined, async (found, lib) => {
     await found.takeOver(lib, scope, email)
     await (await import('./apart')).decide(lib, scope, 'taken')
+    await followRules(found, lib)
     await found.look()
   })
 

@@ -55,6 +55,8 @@ export class FakePhone {
   alone: boolean | undefined
   /** How often the page asked for it. */
   askedAlone = 0
+  /** The projects that the page has named after a library was taken over. */
+  rulesTaken: Record<string, string>[] = []
   /** What the plugin answers next instead of writing. */
   failure: Error | null = null
   private readonly listeners = new Map<string, Set<(data: never) => void>>()
@@ -131,12 +133,17 @@ export class FakePhone {
   private call(
     plugin: string,
     method: string,
-    options: { steps: Step[]; ids: string[]; email: string }
+    options: { steps: Step[]; ids: string[]; email: string; projects: Record<string, string> }
   ) {
     if (plugin === 'ArcivaServer') {
       this.askedAlone++
       if (this.alone === undefined) throw new Error('not implemented')
       return { alone: this.alone }
+    }
+    if (plugin === 'ArcivaBackup' && method === 'takePhoneRules') {
+      if (this.failure) throw this.failure
+      this.rulesTaken.push(options.projects)
+      return
     }
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf

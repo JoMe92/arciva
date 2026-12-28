@@ -542,6 +542,7 @@ const texts: Texts = {
   'Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this server, the owner can set a new password for you. If you are the owner, <0>set it on the server</0>.':
     'Arciva verschickt keine E-Mails. Frag, wer diesen Server betreibt: Unter Einstellungen, Konten dieses Servers, lässt sich ein neues Passwort für dich festlegen. Wenn du ihn selbst betreibst, <0>lege es auf dem Server fest</0>.',
   '{host} · Change server': '{host} · Server wechseln',
+  '{host} · Back to this phone without a server': '{host} · Zurück zu diesem Handy ohne Server',
   // features/auth/AuthPage.tsx
   'Organize once, find forever.': 'Einmal ordnen, immer finden.',
   // features/auth/Devices.tsx

@@ -7,11 +7,12 @@ import { keptChanges } from './outboxRows'
 import { isOnServer } from './projects'
 import { status } from './rows'
 import { onSync, stopSync, sync, syncSoon, waitingChanges } from './sync'
-import { noteLogin, otherLibraries, takeOver } from './takeOver'
+import { bringRules, noteLogin, otherLibraries, takeOver } from './takeOver'
 
 /** The library that is open now, one at a time. Loaded only in an app that has the plugin. */
 
 export {
+  bringRules,
   dropChanges,
   isOnServer,
   keptChanges,

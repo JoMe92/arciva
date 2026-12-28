@@ -43,6 +43,24 @@ data class RuleOwners(
         return if (left.of(account).isNullOrEmpty()) left.disconnect(account) else left
     }
 
+    /**
+     * The library of the phone belongs to this account from now on, so its rules do as well, with the
+     * projects that are in `projects` by their ID on the phone. They wait until the user confirms them.
+     * The phone keeps the albums only. Called again, it changes nothing.
+     */
+    fun takePhoneRules(account: String, projects: Map<String, String>): RuleOwners {
+        val phone = others[PHONE]?.takeIf { it.isNotEmpty() } ?: return this
+        val left = copy(others = others + (PHONE to phone.map { it.copy(project = null, title = null) }))
+        if (of(account) != null || phone.all { it.project == null }) return left
+        return left.with(
+            account,
+            phone.map { rule ->
+                val project = rule.project?.let(projects::get)
+                rule.copy(project = project, title = rule.title.takeIf { project != null })
+            },
+        )
+    }
+
     /** The backup of this account is on now, and that of anybody else waits with its rules. */
     fun connect(account: String, new: List<Rule>): RuleOwners =
         if (account == owner) {

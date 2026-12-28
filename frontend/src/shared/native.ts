@@ -61,12 +61,12 @@ export const isAlone = () =>
     () => false
   )
 
-/** Afterwards, the app opens again with the address of the server. */
-export const connectServer = (address: string) =>
-  bridge()!.nativePromise<void>('ArcivaServer', 'connect', {
-    address,
-    settings: settingsToMove(),
-  })
+/** Whether the app was used without a server before this one, and will be again after it. */
+export const wasAlone = () =>
+  callNative<{ before?: boolean }>('ArcivaServer', 'state').then(
+    ({ before }) => before === true,
+    () => false
+  )
 
 export const disconnectServer = () =>
   bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', { settings: settingsToMove() })

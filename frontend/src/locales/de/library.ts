@@ -396,6 +396,10 @@ const texts: Texts = {
   Address: 'Adresse',
   'Connecting…': 'Wird verbunden…',
   Connect: 'Verbinden',
+  'Not every change is saved on this phone yet. Try again in a moment.':
+    'Noch ist nicht jede Änderung auf diesem Handy gespeichert. Versuch es gleich noch einmal.',
+  'Your photos, projects and edits stay on this phone. After the login, you decide whether the account gets them.':
+    'Deine Fotos, Projekte und Bearbeitungen bleiben auf diesem Handy. Nach der Anmeldung entscheidest du, ob das Konto sie bekommt.',
   'Connect with your server': 'Mit deinem Server verbinden',
   'Enter the address that opens Arciva in a browser.':
     'Gib die Adresse ein, unter der du Arciva im Browser öffnest.',

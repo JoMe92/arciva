@@ -1,12 +1,23 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-/** More of the panel would be the bar instead of what it is for. See FORM-11 in the rules. */
+/** More of the panel would be the bar instead of what it is for. See SCREEN-10 in the rules. */
 const LARGEST_SHARE = 1 / 4
 
 const scrollerOf = (element: HTMLElement) => {
   for (let up = element.parentElement; up; up = up.parentElement)
     if (/auto|scroll/.test(getComputedStyle(up).overflowY)) return up
   return null
+}
+
+function keepAtEdge(bar: HTMLElement, panel: HTMLElement) {
+  // What gets the focus must not be behind the bar.
+  panel.style.scrollPaddingBottom = `${bar.offsetHeight + 8}px`
+  // The list would show below the bar if the panel has a padding.
+  bar.style.bottom = `-${getComputedStyle(panel).paddingBottom || '0px'}`
+  return () => {
+    panel.style.removeProperty('scroll-padding-bottom')
+    bar.style.removeProperty('bottom')
+  }
 }
 
 /**
@@ -37,15 +48,7 @@ export default function PanelBar({
   useLayoutEffect(() => {
     const bar = barRef.current
     const panel = bar && scrollerOf(bar)
-    if (!fixed || !panel) return
-    // What gets the focus must not be behind the bar.
-    panel.style.scrollPaddingBottom = `${bar.offsetHeight + 8}px`
-    // The list would show below the bar if the panel has a padding.
-    bar.style.bottom = `-${getComputedStyle(panel).paddingBottom || '0px'}`
-    return () => {
-      panel.style.removeProperty('scroll-padding-bottom')
-      bar.style.removeProperty('bottom')
-    }
+    if (fixed && panel) return keepAtEdge(bar, panel)
   }, [fixed])
   return (
     <div

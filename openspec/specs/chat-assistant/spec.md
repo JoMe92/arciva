@@ -94,6 +94,10 @@ The assistant SHALL change photos only through the adjustments users have too. I
 - **WHEN** a user asks for one of their saved looks on a photo with own edits
 - **THEN** the photo gets the look as a step with a strength, and the other edits stay
 
+#### Scenario: Save a photo with a look
+- **WHEN** a user asks to save a photo as a look, and the photo has a look with a strength below 100 % and own edits
+- **THEN** the new look contains both as the photo shows them, as if it was saved in the editor
+
 ### Requirement: Develop a part of a photo
 The assistant SHALL be able to develop only a part of a photo, on a layer the user can see, change and remove. It SHALL NOT need exact places: it says roughly where something is, and the server finds the exact edge. It SHALL be able to select the sky, an object by a box or points, an area it draws around and strokes of a brush, both fitted to the edges in the photo if it wishes, gradients, and ranges of brightness or color, and to combine them. It SHALL be able to read places from a grid over the photo, also in an enlarged part. Each new mask SHALL be shown to the assistant together with the share of the photo it covers, and it SHALL correct a mask that misses. If nothing is found, nothing SHALL change.
 

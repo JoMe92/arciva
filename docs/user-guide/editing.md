@@ -143,14 +143,14 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 
 A look is a finished style that lies over your own edits. Open **Edit → Looks**: each look is shown on your photo. Tap one to use it, and tap **None** to take it away again. All your sliders stay where they are, and you can go on editing afterwards.
 
-- **Strength**, below the pictures, makes the look weaker, down to nothing.
+- **Strength**, below the pictures, makes the look weaker, down to nothing. It is there as soon as you have chosen a look. On a very small screen, scroll to the end of the looks.
 - **All**, **Own**, **Color**, **Black & White** and **Film** show only the looks of this group.
-- If a look has a camera profile, Arciva also sets it in **Develop** for a RAW photo, and tells you. The profile stays when you take the look away.
+- If a look has a camera profile, Arciva also sets it in **Develop** for a RAW photo, and tells you. When you take the look away, the profile from before comes back, unless you have chosen another one.
 - If you have set grain or a vignette yourself, yours count, and not those of the look.
 
-**Save your own look:** when you like a result, choose **+ Save…**. Enter a name, choose a group, and tick what belongs to the look, for example without the vignette. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, noise reduction and layers are not part of a look, because they belong to a single photo. If you then tap the look on the same photo, the photo stays as it is: its values move from the sliders into the look.
+**Save your own look:** when you like a result, choose **+ Save…**. Enter a name, choose a group or **New group…**, and tick what belongs to the look, for example without the vignette. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, noise reduction and layers are not part of a look, because they belong to a single photo. If you then tap the look on the same photo, the photo stays as it is: its values move from the sliders into the look. If the photo has a look already, it becomes part of the new one, just as you see it.
 
-**Change it later:** **⋮** on the picture of your look changes its name and group, updates it with the edits of the open photo, or deletes it. Photos that have the look already stay as they are.
+**Change it later:** **⋮** on the picture of your look changes its name and group, updates it with the edits of the open photo, or deletes it. Photos that have the look already stay as they are, and a deleted look is marked there with **Only in this photo**.
 
 If the [assistant](suggestions.md#assistant) is switched on, **Look from the assistant…** develops your photo like another picture, or in the style of a photographer.
 

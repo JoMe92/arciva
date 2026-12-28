@@ -167,7 +167,7 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 ### Requirement: Looks
 A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well, for color, black and white and film, and cannot be deleted.
 
-A look SHALL be a step of its own over the edits of the user, with a strength. Applying it, changing it for another one, making it weaker or taking it away MUST NOT change the values of any other tool, except for the camera profile of a RAW photo and for values that the photo has already. The preview, the enlarged photo, the small pictures and all exports SHALL show the same. If the user has set grain or a vignette, these SHALL count and not those of the look. Photos that got a look before it was a step SHALL keep their values and look as before.
+A look SHALL be a step of its own over the edits of the user, with a strength. Applying it, changing it for another one, making it weaker or taking it away MUST NOT change the values of any other tool, except for the camera profile of a RAW photo and for values that the photo has already. The preview, the enlarged photo, the small pictures and all exports SHALL show the same. If the user has set grain or a vignette, these SHALL count and not those of the look. A look that is saved from a photo SHALL give another photo what this one shows, also if it has a look already. Photos that got a look before it was a step SHALL keep their values and look as before.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -183,7 +183,12 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 
 #### Scenario: Save on top of a look
 - **WHEN** a photo has a look and own edits, and the user saves both as a look
-- **THEN** the own values count, and the other tools have the values of the look, as strong as they are
+- **THEN** the new look contains both as the photo shows them, with the strength of the look: the own values, and the colors of the look after them
+- **AND** if the look has sharpness or clarity and there are own edits or less strength, fine details can differ, and the dialog says so
+
+#### Scenario: Name of a built-in look
+- **WHEN** a user gives a look a name that a built-in look has in any language
+- **THEN** it is refused, because both could not be told apart
 
 #### Scenario: Groups and names
 - **WHEN** a look gets another name, another group or other values
@@ -197,7 +202,7 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **WHEN** a user saves the edits of a photo as a look and taps it on the same photo
 - **THEN** the photo does not change: the values move from the sliders into the look at 100 %, edits that are not part of the look stay, and one undo brings the sliders back
 - **AND** if the look has only some of the edits, differences that cannot be seen are allowed, because the others now work before the look
-- **AND** if the photo had another look with values in the same tool as its own edits, the own ones count, as in the saved look
+- **AND** if the photo had another look when it was saved, only the part that came from the sliders is compared, whatever look the photo has now
 
 #### Scenario: Values that differ
 - **WHEN** a photo has other values than the look in one of the parts that the look has
@@ -214,6 +219,11 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 #### Scenario: Look with a camera profile
 - **WHEN** a look with a camera profile is applied to a RAW photo
 - **THEN** the profile is set in "Develop", and a message says so. Other photos keep what they have
+- **AND** it leaves together with the look, and the one before comes back, unless the user chose another one since
+
+#### Scenario: Deleted look
+- **WHEN** a photo has a look that was deleted
+- **THEN** it does not change, and the look is still shown for it, with "Only in this photo"
 
 #### Scenario: Find a look
 - **WHEN** the user chooses the group "Black & White"
@@ -222,6 +232,11 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 #### Scenario: See before choosing
 - **WHEN** the user opens the looks for a photo
 - **THEN** each look is shown on this photo with its other edits, and the photo itself does not wait for these pictures
+- **AND** after a change of the photo or of its edits, a tile is empty until its new picture is there, and those in sight come first
+
+#### Scenario: Looks in sight
+- **WHEN** the looks are open at 1024×768 or on a phone with 390×844 pixels, and one is chosen
+- **THEN** at least one whole row of looks with their names and the strength are in sight, and choosing a look moves none of them
 
 #### Scenario: Weaker look
 - **WHEN** a look is applied and its strength is set to 50 %

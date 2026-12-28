@@ -61,6 +61,7 @@ type QuickFixControlsProps = {
   editedCount?: number
   canReset?: boolean
   onApplyLook?: (look: Look | null) => void
+  onNotify?: (message: string) => void
   onUseChart?: () => void
   versions?: VersionsOf
   previewBusy: boolean
@@ -461,6 +462,7 @@ export function InspectorPanel({
                 onQuickFixGroupReset={quickFixControls?.onQuickFixGroupReset ?? (() => {})}
                 onQuickFixGlobalReset={quickFixControls?.onQuickFixGlobalReset ?? (() => {})}
                 onApplyLook={quickFixControls?.onApplyLook}
+                onNotify={quickFixControls?.onNotify}
                 onUseChart={quickFixControls?.onUseChart}
                 versions={quickFixControls?.versions}
                 previewBusy={quickFixControls?.previewBusy ?? false}

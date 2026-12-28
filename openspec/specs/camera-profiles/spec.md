@@ -60,7 +60,7 @@ The profile SHALL be saved, undone, reset, copied and exported like the other ed
 
 #### Scenario: Look with a profile
 - **WHEN** a look that has a profile is applied to a RAW photo, and taken away again
-- **THEN** the profile is set in "Develop" and a message says so, and it stays there afterwards, as the user can see and change it there
+- **THEN** the profile is set in "Develop" and a message says so, and the profile from before the look comes back. If the user chose another one in between, that one stays
 
 ### Requirement: Own profiles and calibrations
 The tool SHALL list the finished film profiles of the user beside the built-in ones. Calibrating SHALL be a tool of its own below it, closed at first. A calibration and a white balance from a color chart SHALL be applied before the profile, so that all can be chosen independently. The edits SHALL contain their values.

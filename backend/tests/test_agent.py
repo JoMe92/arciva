@@ -110,7 +110,8 @@ async def program(tmp_path, app, test_settings, TestSessionLocal, monkeypatch):
     yield Program
     for turn in list(agent._running.values()):
         turn.stop()
-        await turn.task
+        # As in test_agent_orders.
+        await asyncio.wait([turn.task])
     await switch(False)
 
 

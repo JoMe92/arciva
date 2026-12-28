@@ -115,7 +115,9 @@ async def chat(client, test_settings, TestSessionLocal, monkeypatch):
     yield chat
     for turn in list(agent._running.values()):
         turn.stop()
-        await turn.task
+        # An error here would keep pytest from putting back what is replaced, and the
+        # tests after it would fail.
+        await asyncio.wait([turn.task])
     await switch(False)
 
 
@@ -316,6 +318,38 @@ async def test_goes_on_after_a_stop(chat, library, halfway):
     # It had announced that all are done.
     assert last["text"] == ""
     assert len(await library.exposures()) == 30
+    await _check_the_rest(chat, library, path)
+
+
+@pytest.mark.asyncio
+async def test_is_over_only_when_it_is_saved(chat, library, halfway, monkeypatch):
+    reached, gate = halfway
+    path = await chat.ask(FOUR_STARS, EDIT)
+    await chat.decide(path)
+    await reached.wait()
+    [turn] = agent._running.values()
+    save, saving, free = turn.save, asyncio.Event(), asyncio.Event()
+
+    async def slowly():
+        if turn.answer.state != "working":
+            saving.set()
+            await free.wait()
+        await save()
+
+    monkeypatch.setattr(turn, "save", slowly)
+    turn.stop()
+    gate.set()
+    await saving.wait()
+    end = asyncio.create_task(chat.end(path))
+    # Such as from a tool that has just ended.
+    turn.tell()
+    await asyncio.sleep(0.3)
+    assert not end.done()
+    # Somebody presses the button again.
+    assert (await chat.client.post(f"{path}:stop")).status_code == 204
+    free.set()
+    assert (await end)["state"] == "stopped"
+    # The page offers it at once.
     await _check_the_rest(chat, library, path)
 
 

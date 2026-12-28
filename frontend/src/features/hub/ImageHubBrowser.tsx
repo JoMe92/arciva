@@ -1886,9 +1886,11 @@ export default function ImageHubBrowser({
                 <option value="export">{t('Exports only')}</option>
               </select>
             </label>
-            {canSource ? (
+            {canSource || !canDo('server') ? (
               <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-                <span className="font-medium">{t('Phone photos')}</span>
+                <span className="font-medium">
+                  {canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}
+                </span>
                 <SourceSelect
                   value={filters.source}
                   onChange={chooseSource}

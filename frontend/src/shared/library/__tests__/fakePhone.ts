@@ -41,6 +41,7 @@ export type PhotoSeed = {
   size?: number
   width?: number
   height?: number
+  kind?: string | null
   rule?: string | null
   replacedBy?: string | null
   onServer?: boolean
@@ -57,6 +58,8 @@ export class FakePhone {
   askedAlone = 0
   /** The projects that the page has named after a library was taken over. */
   rulesTaken: Record<string, string>[] = []
+  /** And the one that the app had made for rules without a project. */
+  ownTaken: { project: string; title?: string }[] = []
   /** What the plugin answers next instead of writing. */
   failure: Error | null = null
   private readonly listeners = new Map<string, Set<(data: never) => void>>()
@@ -133,7 +136,14 @@ export class FakePhone {
   private call(
     plugin: string,
     method: string,
-    options: { steps: Step[]; ids: string[]; email: string; projects: Record<string, string> }
+    options: {
+      steps: Step[]
+      ids: string[]
+      email: string
+      projects: Record<string, string>
+      project?: string
+      title?: string
+    }
   ) {
     if (plugin === 'ArcivaServer') {
       this.askedAlone++
@@ -143,6 +153,8 @@ export class FakePhone {
     if (plugin === 'ArcivaBackup' && method === 'takePhoneRules') {
       if (this.failure) throw this.failure
       this.rulesTaken.push(options.projects)
+      const { project, title } = options
+      if (project) this.ownTaken.push({ project, title })
       return
     }
     if (plugin === 'ArcivaBackup' && method === 'partRules') return

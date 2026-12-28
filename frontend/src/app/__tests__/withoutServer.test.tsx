@@ -220,6 +220,24 @@ it('opens a photo of the library and of a project, and the filters', async () =>
   nothingAsked()
 })
 
+it('knows screenshots by their album, and no other kind', async () => {
+  phone.photo({ id: idOf('2222'), kind: 'screenshot' })
+  await open('/library')
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+  const kind = await screen.findByRole('combobox', { name: 'Kind' })
+  expect(
+    within(kind)
+      .getAllByRole('option')
+      .map((option) => option.textContent)
+  ).toEqual(['All kinds of photos', 'Without screenshots', 'Only screenshots'])
+  const shown = () => screen.queryAllByRole('button', { name: /^\d{4}\.jpg/ }).length
+  await waitFor(() => expect(shown()).toBe(2))
+  fireEvent.change(kind, { target: { value: 'phone:screenshot' } })
+  await waitFor(() => expect(shown()).toBe(1))
+  expect(screen.getByRole('button', { name: /^2222\.jpg/ })).toBeInTheDocument()
+  nothingAsked()
+})
+
 it('keeps a rating on the phone, and asks nobody about the login', async () => {
   await open(`/projects/${PROJECT}`)
   fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])

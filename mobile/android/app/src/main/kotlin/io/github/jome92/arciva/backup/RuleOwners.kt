@@ -46,17 +46,19 @@ data class RuleOwners(
     /**
      * The library of the phone belongs to this account from now on, so its rules do as well, with the
      * projects that are in `projects` by their ID on the phone. They wait until the user confirms them.
-     * The phone keeps the albums only. Called again, it changes nothing.
+     * Those without a project lead to `own`, the one that the app has made for them. Without any rule,
+     * the phone has begun with the camera. The phone keeps the albums only. Called again, it changes nothing.
      */
-    fun takePhoneRules(account: String, projects: Map<String, String>): RuleOwners {
-        val phone = others[PHONE]?.takeIf { it.isNotEmpty() } ?: return this
+    fun takePhoneRules(account: String, projects: Map<String, String>, own: Pair<String, String?>? = null): RuleOwners {
+        val first = Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)
+        val phone = others[PHONE]?.takeIf { it.isNotEmpty() } ?: if (own == null) return this else listOf(first)
         val left = copy(others = others + (PHONE to phone.map { it.copy(project = null, title = null) }))
-        if (of(account) != null || phone.all { it.project == null }) return left
+        if (of(account) != null || (own == null && phone.all { it.project == null })) return left
         return left.with(
             account,
             phone.map { rule ->
                 val project = rule.project?.let(projects::get)
-                rule.copy(project = project, title = rule.title.takeIf { project != null })
+                if (project == null) rule.copy(project = own?.first, title = own?.second) else rule.copy(project = project)
             },
         )
     }

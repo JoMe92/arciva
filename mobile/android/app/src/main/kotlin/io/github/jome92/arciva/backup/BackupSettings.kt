@@ -121,8 +121,8 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
     fun save(account: String, rules: List<Rule>) = change { it.with(nameOf(account), rules) }
 
     /** See [RuleOwners.takePhoneRules]. */
-    fun takePhoneRules(account: String, projects: Map<String, String>) =
-        change { it.takePhoneRules(nameOf(account), projects) }
+    fun takePhoneRules(account: String, projects: Map<String, String>, own: Pair<String, String?>?) =
+        change { it.takePhoneRules(nameOf(account), projects, own) }
 
     /** See [RuleOwners.givePhoneRules]. */
     fun givePhoneRules(account: String) = change { it.givePhoneRules(nameOf(account)) }

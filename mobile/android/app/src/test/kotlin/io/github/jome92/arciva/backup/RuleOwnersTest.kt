@@ -70,6 +70,18 @@ class RuleOwnersTest {
     }
 
     @Test
+    fun `rules without a project lead to the one that the app has made`() {
+        val phone = RuleOwners(null, emptyList(), mapOf(RuleOwners.PHONE to listOf(party, camera)))
+        val taken = phone.takePhoneRules("s me", mapOf("7" to "7"), "9" to "Phone photos")
+        assertEquals(listOf(party, camera.copy(project = "9", title = "Phone photos")), taken.of("s me"))
+        // Nobody has made a rule, so it was the camera.
+        val none = RuleOwners(null, emptyList()).takePhoneRules("s me", emptyMap(), "9" to "Phone photos")
+        assertEquals(listOf("first" to "9"), none.of("s me")!!.map { it.id to it.project })
+        assertNull(none.of(RuleOwners.PHONE)!!.single().project)
+        assertEquals(RuleOwners(null, emptyList()), RuleOwners(null, emptyList()).takePhoneRules("s me", emptyMap()))
+    }
+
+    @Test
     fun `rules of the phone change neither those that an account has nor its backup`() {
         val both = mine.with(RuleOwners.PHONE, listOf(alps))
         val taken = both.takePhoneRules("s me", mapOf("8" to "8"))

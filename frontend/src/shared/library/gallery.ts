@@ -1,5 +1,6 @@
 import { fetchBackup, type BackupRule, type BackupStatus } from '../backup'
 import type { Library } from './library'
+import { withPhoneProject } from './phoneProject'
 import { MADE_HERE } from './projects'
 import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
 import { adopt, DROPPED } from './writes'
@@ -170,7 +171,8 @@ export async function lookAtGallery(
   }
   if (!isOpen()) return all
   const rules = rulesFor(lib, await fetchBackup().catch(() => null))
-  if (rules && isOpen()) await joinRules(lib, rules)
+  if (rules && isOpen())
+    await joinRules(lib, lib.alone ? await withPhoneProject(lib, rules) : rules)
   return all
 }
 

@@ -175,8 +175,9 @@ class BackupPlugin : Plugin() {
         val account = viewer?.takeIf { it != RuleOwners.PHONE } ?: return call.reject("Nobody is logged in.")
         val projects = call.getObject("projects") ?: return call.reject("No projects")
         val known = projects.keys().asSequence().associateWith { projects.optString(it) }
-        if (!known.values.all { PROJECT.matches(it) }) return call.reject("Unknown project")
-        settings.takePhoneRules(account, known)
+        val own = call.getString("project")?.let { it to call.getString("title") }
+        if (!(known.values + listOfNotNull(own?.first)).all { PROJECT.matches(it) }) return call.reject("Unknown project")
+        settings.takePhoneRules(account, known, own)
         call.resolve()
     }
 

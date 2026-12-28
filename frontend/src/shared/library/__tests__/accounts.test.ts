@@ -597,3 +597,79 @@ describe('a logout', () => {
     ])
   })
 })
+
+describe('the project that the app makes on a phone alone', () => {
+  const project = () =>
+    phone.rows<{ id: string; title: string; scope: string }>(
+      'SELECT id, title, scope FROM projects'
+    )
+  beforeEach(() => {
+    phone.scope = ''
+    phone.photo({ id: ONE, rule: 'first' })
+    phone.photo({ id: TWO, rule: null })
+  })
+  const alone = async () => {
+    const page = await start(phone, server, 'this-phone')
+    await page.lookAtGallery()
+    return page
+  }
+  const login = () => {
+    phone.scope = 'server account'
+    phone.rulesOf = null
+    return start(phone, server)
+  }
+
+  it('has the photos of all rules without one, and is made once', async () => {
+    const page = await alone()
+    await page.lookAtGallery()
+    const [{ id, title }, ...more] = project()
+    expect([title, more]).toEqual(['Phone photos', []])
+    expect(phone.rows('SELECT project, photo FROM inProjects')).toEqual([
+      { project: id, photo: ONE },
+    ])
+    phone.photo({ id: THREE, rule: 'mine' })
+    phone.rules = [ruleFor(P, { id: 'mine', title: 'Trip' })]
+    await page.lookAtGallery()
+    expect(project().map(({ title }) => title)).toEqual(['Phone photos', 'Trip'])
+  })
+
+  it('is not made while the app sees no photos', async () => {
+    phone.db.exec('DELETE FROM photos')
+    await alone()
+    expect(project()).toEqual([])
+  })
+
+  it('is no work of the user as long as nobody has touched it', async () => {
+    await alone()
+    const { otherLibraries } = await login()
+    expect(await otherLibraries()).toEqual([])
+  })
+
+  type Change = (id: string) => readonly [url: string, method: string, body: object]
+  it.each<[string, Change]>([
+    ['a star', (id: string) => mark(id, [ONE], { rating: 4 })],
+    ['a new name', (id: string) => [`/v1/projects/${id}`, 'PATCH', { title: 'Mine' }] as const],
+  ])('counts with %s, and its rule leads to it', async (_, change) => {
+    const page = await alone()
+    const [{ id }] = project()
+    await new Promise((later) => setTimeout(later, 5))
+    await page.ask(...change(id))
+    const mine = await login()
+    expect(await mine.otherLibraries()).toMatchObject([{ scope: '' }])
+    await mine.takeOverLibrary('')
+    const [{ title }] = project()
+    expect(phone.rulesTaken).toMatchObject([{ [id]: id }])
+    expect(phone.ownTaken).toEqual([{ project: id, title }])
+    await mine.sendLibrary()
+    expect(server.projects.get(id)?.title).toBe(title)
+  })
+
+  it('does not come along if only something else was made', async () => {
+    const page = await alone()
+    await page.ask('/v1/projects', 'POST', { id: Q, title: 'Trip' })
+    const mine = await login()
+    await mine.takeOverLibrary('')
+    expect(project()).toEqual([{ id: Q, title: 'Trip', scope: 'server account' }])
+    expect(phone.ownTaken).toEqual([])
+  })
+})

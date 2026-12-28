@@ -1,4 +1,5 @@
 import type { PhotoKind } from '../shared/api/photoKind'
+import { canDo } from '../shared/library'
 import { useServerCan } from '../shared/hooks/useServerCan'
 import { kindIn, needsKinds, NO_PAPERS, type SourceFilter } from '../shared/sourceFilter'
 import { t } from '../shared/i18n'
@@ -15,7 +16,8 @@ export function sourceLabelOf(source: SourceFilter) {
   const kind = kindIn(source)
   if (kind) return new Map(KINDS()).get(kind)!
   if (source === 'unknown') return t('Only photos of unknown origin')
-  if (source === NO_PAPERS) return t('Without screenshots and documents')
+  if (source === NO_PAPERS)
+    return canDo('server') ? t('Without screenshots and documents') : t('Without screenshots')
   return source === 'phone' ? t('Only phone photos') : t('Without phone photos')
 }
 
@@ -33,6 +35,8 @@ export default function SourceSelect({
   label?: string
 }) {
   const canKinds = useServerCan('photo-kinds')
+  // All photos are of the phone, and it only knows screenshots, by their album.
+  const alone = !canDo('server')
   return (
     <select
       aria-label={label}
@@ -40,18 +44,20 @@ export default function SourceSelect({
       onChange={(event) => onChange((event.target.value || undefined) as SourceFilter)}
       className={className}
     >
-      <option value="">{t('With phone photos')}</option>
-      <option value="not-phone">{sourceLabelOf('not-phone')}</option>
-      {canKinds || needsKinds(value) ? (
+      <option value="">{alone ? t('All kinds of photos') : t('With phone photos')}</option>
+      {alone ? null : <option value="not-phone">{sourceLabelOf('not-phone')}</option>}
+      {alone || canKinds || needsKinds(value) ? (
         <option value={NO_PAPERS}>{sourceLabelOf(NO_PAPERS)}</option>
       ) : null}
-      <option value="phone">{sourceLabelOf('phone')}</option>
-      {canKinds || kindIn(value)
-        ? KINDS().map(([kind, name]) => (
-            <option key={kind} value={`phone:${kind}`}>
-              {name}
-            </option>
-          ))
+      {alone ? null : <option value="phone">{sourceLabelOf('phone')}</option>}
+      {alone || canKinds || kindIn(value)
+        ? KINDS()
+            .filter(([kind]) => !alone || kind === 'screenshot')
+            .map(([kind, name]) => (
+              <option key={kind} value={`phone:${kind}`}>
+                {name}
+              </option>
+            ))
         : null}
       {/* The view to sort out leads here. Most libraries have no such photo. */}
       {value === 'unknown' ? <option value="unknown">{sourceLabelOf('unknown')}</option> : null}

@@ -1,5 +1,6 @@
 import { callNative } from '../native'
 import type { Library } from './library'
+import { PHONE_PROJECT, settlePhoneProject, UNTOUCHED } from './phoneProject'
 import { FIELDS } from './projects'
 import { loginMark, NEW_ID, type Step } from './rows'
 
@@ -101,10 +102,13 @@ async function copiedAt(lib: Library): Promise<Map<string, number>> {
  */
 async function hasNews(lib: Library, from: string, since: number): Promise<boolean> {
   const row = await lib.one<{ news: number }>(
-    `SELECT EXISTS (SELECT 1 FROM projects WHERE scope = ? AND coalesce(updatedAt, createdAt) > ?)
+    `SELECT EXISTS (SELECT 1 FROM projects WHERE scope = ? AND coalesce(updatedAt, createdAt) > ?
+         AND NOT (scope = '' AND ${UNTOUCHED}))
        OR EXISTS (SELECT 1 FROM changes WHERE scope = ? AND at > ?)
        OR EXISTS (SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
-                  WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?) AS news`,
+                  LEFT JOIN projects ON projects.id = i.project
+                  WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?
+                  AND NOT (photos.scope = '' AND ${UNTOUCHED})) AS news`,
     ...[1, 2, 3].flatMap(() => [from, since])
   )
   return Boolean(row?.news)
@@ -308,7 +312,9 @@ async function bringOver(lib: Library, from: string): Promise<void> {
   const now = Date.now()
   const copied = () => copySteps(from, lib.scope, since, now)
   const steps = !own?.n && from === '' ? moveSteps(from, lib.scope) : copied()
-  await lib.write(from === '' ? [...steps, ...putAway(lib.scope, now)] : steps)
+  await lib.write(
+    from === '' ? [...settlePhoneProject(), ...steps, ...putAway(lib.scope, now)] : steps
+  )
   lib.held.clear()
   lib.noteAll()
 }
@@ -339,7 +345,7 @@ const putAway = (to: string, now: number): Step[] => [
   {
     // What this account has decided about other libraries before it left this one to the phone.
     sql: `INSERT OR IGNORE INTO facts (scope, name, value) SELECT ?, name, value FROM facts
-          WHERE scope = '' AND (name LIKE 'copied.%' OR name LIKE 'library.%')`,
+          WHERE scope = '' AND (name LIKE 'copied.%' OR name LIKE 'library.%' OR name = '${PHONE_PROJECT}')`,
     values: [to],
   },
   ...moveSteps('', putAwayName(to, now)),
@@ -366,7 +372,19 @@ export async function bringRules(lib: Library): Promise<void> {
     lib.scope
   )
   const projects = Object.fromEntries(rows.map(({ old, id }) => [old, id]))
-  await callNative('ArcivaBackup', 'takePhoneRules', { projects })
+  const own = await lib.one<{ value: string }>(
+    'SELECT value FROM facts WHERE scope = ? AND name = ?',
+    lib.scope,
+    PHONE_PROJECT
+  )
+  const made = own && projects[own.value]
+  const row = made
+    ? await lib.one<{ title: string }>('SELECT title FROM projects WHERE id = ?', made)
+    : undefined
+  await callNative('ArcivaBackup', 'takePhoneRules', {
+    projects,
+    ...(row ? { project: made, title: row.title } : {}),
+  })
   await lib.write([
     { sql: 'DELETE FROM facts WHERE scope = ? AND name = ?', values: [lib.scope, RULES] },
   ])

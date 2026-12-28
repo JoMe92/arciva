@@ -26,7 +26,7 @@ function iconButtons(path: string, text: string): IconButton[] {
     // Any text, or a value that could be one. A comment is none, and a photo needs no word.
     const shown = content.replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
     const hasText =
-      /<img\b|\b(t|say|count\w*)\(|>\s*[A-Za-z]/.test(shown) ||
+      /<(img|StripImage)\b|\b(t|say|count\w*)\(|>\s*[A-Za-z]/.test(shown) ||
       /[{:]\s*(children|content|text|tag|(only|fact)\.\w+|\w*[tT]itle|\w*\.?name|(\w+ \?\? )?\w*[lL]abel)\s*\}/.test(
         shown
       )

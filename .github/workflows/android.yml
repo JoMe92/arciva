@@ -87,13 +87,20 @@ jobs:
           working-directory: mobile/android
           # Android shows a dialog over the app if another app of the slow emulator does not
           # respond, such as its launcher, and the app gets no keys then. Android reads the
-          # setting with the next change of its configuration. The last line closes a dialog
+          # setting with the next change of its configuration. `force-stop` closes a dialog
           # that is there already.
+          #
+          # The Wi-Fi of the emulator is dead now and then. If nothing else is there, Android
+          # starts no work that needs a network, although the server of the tests is in the
+          # emulator itself. Without its check for the internet, a dead Wi-Fi is enough. The
+          # log shows the networks, in case a test fails because of them.
           script: |
+            adb shell settings put global captive_portal_mode 0
             adb shell settings put global hide_error_dialogs 1
             adb shell cmd uimode night yes
             adb shell cmd uimode night no
             adb shell am force-stop com.google.android.apps.nexuslauncher
+            adb shell dumpsys connectivity | grep -aE '^ *NetworkAgentInfo|^Active default' || true
             ./gradlew --no-daemon connectedDebugAndroidTest
 
       - name: Show which tests ran

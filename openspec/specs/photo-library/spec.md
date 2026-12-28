@@ -129,6 +129,11 @@ The library SHALL show on a map where photos were taken, from the metadata of th
 - **WHEN** several photos are so close that their markers would cover each other
 - **THEN** one marker shows their number, and choosing it goes closer
 
+#### Scenario: Names of towns
+- **WHEN** the interface is in German
+- **THEN** the map says "Rom" and "München"
+- **AND** searching for a town finds it by its German and by its English name, in every language
+
 #### Scenario: From the map to the library
 - **WHEN** a user chooses "Show in library"
 - **THEN** the library shows only the photos of the visible part, until the user removes this filter

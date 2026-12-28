@@ -122,7 +122,7 @@ Separate keywords with commas. The search finds titles, captions and keywords, a
 
 **Show in library** opens the library with only these photos, for example to add them to a project or to export them. The filter **Area on the map** can be combined with the other filters and saved as a [smart album](#smart-albums).
 
-The map with coasts, borders and towns is part of Arciva: nobody else learns where you took your photos. It shows regions, not streets. Whoever runs the server can choose [another map](../configuration.md#map) with more detail.
+The map with coasts, borders and towns is part of Arciva: nobody else learns where you took your photos. The names of towns are in the language of Arciva. It shows regions, not streets. Whoever runs the server can choose [another map](../configuration.md#map) with more detail.
 
 Exported photos contain the place only [if you want it](exporting.md).
 

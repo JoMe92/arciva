@@ -16,6 +16,7 @@ vi.mock('../../features/hub/components/useMap', () => ({
     towns: [
       ['São Paulo', -23.55, -46.63, 3],
       ['Saopa', 1, 1, 9],
+      ['Geneva', 46.21, 6.14, 3, 'Genf'],
     ],
   }),
 }))
@@ -75,6 +76,14 @@ it('takes a place from the map and can undo it', async () => {
   expect(message).toBe('Place of 1 photo changed.')
   await step.undo()
   expect(bodies[1]).toEqual({ photos: [{ asset_id: 'a', place: null }] })
+})
+
+it('finds a town by both of its names', async () => {
+  show(['a', 'b'])
+  fireEvent.change(await screen.findByLabelText('Town or coordinates'), {
+    target: { value: 'genf' },
+  })
+  expect(await screen.findByRole('button', { name: 'Geneva' })).toBeInTheDocument()
 })
 
 it('finds towns without their accents', async () => {

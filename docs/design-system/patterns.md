@@ -19,7 +19,7 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 - **Frame of a page:** content that scrolls lies in `.page`, which has the width and the edges, and begins with `PageTitle.tsx`. Never set a width, an edge or the size of a title yourself. `.page--reading` keeps texts and forms narrow. A page that fills the screen, such as the map, has its `h1` as `sr-only`.
 - **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
 - **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
-- **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it.
+- **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it. Never center it with `justify-center` alone: with large letters or little room, the top would be cut where nobody can scroll to. With `m-auto`, it begins at the top then.
 - Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
 - The most important action on a phone is in reach of the thumb, at the bottom.

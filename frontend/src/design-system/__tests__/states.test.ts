@@ -143,6 +143,11 @@ describe('waiting', () => {
     expect(own).toEqual({ 'components/NoResults.tsx': 1 })
     expect(source('pages/Share.tsx')).toContain('<EmptyState')
   })
+
+  it('begin at the top without enough room, instead of being cut there', () => {
+    for (const name of ['EmptyState', 'ProgressState'])
+      expect(source(`components/${name}.tsx`), name).toContain('className="m-auto flex')
+  })
 })
 
 describe('selected photos', () => {

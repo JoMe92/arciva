@@ -3,7 +3,7 @@ import L from 'leaflet'
 import './PlacesMap.css'
 import worldMapUrl from '../../../assets/world-map.json?url'
 import type { MapArea, PhotoPlaces } from '../../../shared/api/hub'
-import { clampArea, visibleTowns, type Town } from '../photoMap'
+import { clampArea, townName, visibleTowns, type Town } from '../photoMap'
 import { t } from '../../../shared/i18n'
 import { loadFile } from '../../../shared/api/files'
 
@@ -70,8 +70,8 @@ function addWorldMap(map: L.Map, world: WorldMap): () => void {
     const towns = visibleTowns(world.towns, zoom, areaOf(map), (latitude, longitude) =>
       map.project([latitude, longitude], zoom)
     )
-    for (const [name, latitude, longitude] of towns)
-      L.marker([latitude, longitude], {
+    for (const town of towns)
+      L.marker([town[1], town[2]], {
         interactive: false,
         keyboard: false,
         // Under the photos.
@@ -79,7 +79,7 @@ function addWorldMap(map: L.Map, world: WorldMap): () => void {
         icon: L.divIcon({
           className: 'photo-map-town',
           iconSize: [0, 0],
-          html: `<span>${escapeHtml(name)}</span>`,
+          html: `<span>${escapeHtml(townName(town))}</span>`,
         }),
       }).addTo(names)
   }

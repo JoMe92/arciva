@@ -1,4 +1,5 @@
 import type { MapArea, PhotoPlace } from '../../shared/api/hub'
+import { LANGUAGE } from '../../shared/language'
 
 export type PlaceGroup = {
   latitude: number
@@ -75,7 +76,12 @@ export const clampArea = ({ south, west, north, east }: MapArea): MapArea => ({
 })
 
 /** Name, latitude, longitude, and the zoom from which the town is shown. */
-export type Town = [string, number, number, number]
+/** Name, latitude, longitude, the zoom from which it is shown, and the German name if it differs. */
+export type Town = [string, number, number, number, string?]
+
+/** As the town is called in the language of the interface. */
+export const townName = ([name, , , , german]: Town, language = LANGUAGE): string =>
+  (language === 'de' && german) || name
 
 /** The most important towns whose names do not cover each other. */
 export function visibleTowns(
@@ -88,7 +94,7 @@ export function visibleTowns(
   const shown: Town[] = []
   const boxes: { x: number; y: number; width: number }[] = []
   for (const town of towns) {
-    const [name, latitude, longitude, from] = town
+    const [, latitude, longitude, from] = town
     // The most important come first.
     if (from > zoom || shown.length >= most) break
     if (
@@ -99,7 +105,7 @@ export function visibleTowns(
     )
       continue
     const { x, y } = toPixels(latitude, longitude)
-    const width = 16 + name.length * 7
+    const width = 16 + townName(town).length * 7
     if (boxes.some((box) => Math.abs(box.y - y) < 18 && x < box.x + box.width && box.x < x + width))
       continue
     boxes.push({ x, y, width })

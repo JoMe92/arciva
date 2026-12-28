@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { clampArea, groupPlaces, visibleTowns, type Town } from '../photoMap'
+import { readFileSync } from 'node:fs'
+import { clampArea, groupPlaces, townName, visibleTowns, type Town } from '../photoMap'
 import { buildFilters, createDefaultFilters, filtersOfAlbum, sameFilters } from '../utils'
 
 const place = (latitude: number, longitude: number, asset_count = 1) => ({
@@ -54,6 +55,25 @@ it('leaves out towns that are small, outside or covered', () => {
     'Bern',
     'Village',
   ])
+})
+
+it('has the towns in the language of the interface', () => {
+  const { towns } = JSON.parse(readFileSync('src/assets/world-map.json', 'utf8')) as {
+    towns: Town[]
+  }
+  const german = (name: string) =>
+    townName(
+      towns.find(([own]) => own === name)!,
+      'de'
+    )
+  expect(['Rome', 'Munich', 'Prague', 'Berlin', 'New York'].map(german)).toEqual([
+    'Rom',
+    'München',
+    'Prag',
+    'Berlin',
+    'New York',
+  ])
+  expect(townName(['Rome', 42, 12, 2, 'Rom'], 'en')).toBe('Rome')
 })
 
 it('keeps the area within the world', () => {

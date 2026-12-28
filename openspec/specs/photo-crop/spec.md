@@ -24,6 +24,10 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 - **WHEN** a user opens the part "Crop", on any device
 - **THEN** ratio and angle are in the panel, the first change shows the frame on the photo, and neither the controls nor the parts of the edits move
 
+#### Scenario: Photo keeps its place
+- **WHEN** a user starts to crop on a wide screen
+- **THEN** the film strip and the ratings below the photo keep their room, and cannot be used until the crop ends
+
 #### Scenario: Low screen
 - **WHEN** a user crops on a phone of 360×640 pixels, or on one that lies on its side
 - **THEN** "Cancel" and "Done" are in sight at the lower edge of the panel, while ratio and angle scroll above them

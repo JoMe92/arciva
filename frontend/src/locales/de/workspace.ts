@@ -358,8 +358,9 @@ const texts: Texts = {
   'Your server can develop this photo as soon as it has it.':
     'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
   'Is this a scan? Then develop it here.': 'Ist das ein Scan? Dann entwickle ihn hier.',
-  'This photo is finished. There is nothing to develop.':
-    'Dieses Foto ist fertig. Hier gibt es nichts zu entwickeln.',
+  'Is this a scan of film? Turn on “Analog photography” to develop it. The switch is also in the menu ⋮.':
+    'Ist das ein Scan von Film? Schalte „Analoge Fotografie“ ein, um ihn zu entwickeln. Der Schalter ist auch im Menü ⋮.',
+  'Turn on Analog photography': 'Analoge Fotografie einschalten',
   'Arciva found no clear lines that are tilted. The photo stays as it is.':
     'Arciva hat keine deutlichen schiefen Linien gefunden. Das Foto bleibt, wie es ist.',
   'Straightened by {angle}.': 'Um {angle} begradigt.',

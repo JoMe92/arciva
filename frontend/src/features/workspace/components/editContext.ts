@@ -36,6 +36,8 @@ export type EditPanel = {
   photo: ProfilePhoto | null
   /** Whether to offer the development of film. */
   hasFilm: boolean
+  /** Turns on the tools for scans of film. Undefined if they are on or cannot be changed. */
+  onUseAnalogTools?: () => void
   local?: LocalEdits
   versions?: VersionsOf
   /** For everything that is dragged: a drag is one step to undo. */

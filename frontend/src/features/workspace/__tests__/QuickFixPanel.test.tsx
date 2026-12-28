@@ -90,10 +90,10 @@ describe('QuickFixPanel', () => {
     const { unmount: close } = renderPanel(compact, undefined, { photo: photo('JPEG') })
     expect(names()).toEqual(parts)
     expect(screen.getByRole('tab', { name: 'Develop' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText(/There is nothing to develop/)).toBeInTheDocument()
+    expect(screen.getByText(/Is this a scan of film/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Camera profile/ })).toBeNull()
     openTab('Light')
-    expect(screen.queryByText(/There is nothing to develop/)).toBeNull()
+    expect(screen.queryByText(/Is this a scan of film/)).toBeNull()
     close()
 
     renderPanel(compact, undefined, { photo: photo('RAW', true) })
@@ -199,6 +199,14 @@ describe('QuickFixPanel', () => {
     openTab('Develop')
     expect(screen.getByText('Is this a scan? Then develop it here.')).toBeInTheDocument()
     expect(screen.queryByText(/finished/)).toBeNull()
+  })
+
+  it.each([true, false])('turns on the tools for a scan of film (compact: %s)', (compact) => {
+    const onUseAnalogTools = vi.fn()
+    renderPanel(compact, undefined, { photo: photo('JPEG'), onUseAnalogTools })
+    openTab('Develop')
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on Analog photography' }))
+    expect(onUseAnalogTools).toHaveBeenCalledOnce()
   })
 
   it('shows one tool at a time on phones and marks the changed ones', () => {

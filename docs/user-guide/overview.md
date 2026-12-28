@@ -124,7 +124,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![A project on a phone](images/phone-grid.webp "Photos") ![Editing on a phone](images/phone-edit.webp "Editing") ![The export on a phone](images/phone-export.webp "Export")
 
-- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, by rules for albums and projects, and opens the projects you have kept without a connection. Photos that only the phone has can be rated and edited at once. [Arciva on the phone](phone.md)
+- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, by rules for albums and projects, and opens the projects you have kept without a connection. Photos that only the phone has can be rated and edited at once. On mobile data it saves, and asks before anything large. It can free up space on the phone. [Arciva on the phone](phone.md)
 - **Windows and Linux:** as a program in its own window. [Desktop application](../desktop.md)
 - **Raspberry Pi or server:** for all devices in your network. [Installation on a server](../installation.md)
 - **Several computers:** a fast one does the slow work for a small server. [Several devices](devices.md)

@@ -109,17 +109,40 @@ describe('QuickFixPanel', () => {
     ['JPEG', true, 'Develop'],
     ['JPEG', false, 'Light'],
   ] as const)(
-    'begins with the part that suits the first photo: %s, film %s',
-    (type, film, part) => {
-      const { unmount } = renderPanel(false, undefined, { photo: photo(type), film })
+    'begins with the part that suits the first photo: %s, scan %s',
+    (type, scan, part) => {
+      const { unmount } = renderPanel(false, undefined, { photo: photo(type), film: true, scan })
       const selected = () => screen.getByRole('tab', { selected: true }).textContent?.trim()
       expect(selected()).toBe(part)
       openTab('Color')
       unmount()
-      renderPanel(false, undefined, { photo: photo(type), film })
+      renderPanel(false, undefined, { photo: photo(type), film: true, scan })
       expect(selected()).toBe('Color')
     }
   )
+
+  it('waits for the edits before it decides that a photo is no scan', () => {
+    const props = { hasSelection: true, selectionCount: 1, cropping: false, film: true }
+    const panel = (more: Partial<React.ComponentProps<typeof QuickFixPanel>>) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <QuickFixPanel
+            {...props}
+            photo={photo('JPEG')}
+            quickFixState={null}
+            onQuickFixChange={vi.fn()}
+            onQuickFixGroupReset={vi.fn()}
+            onQuickFixGlobalReset={vi.fn()}
+            previewBusy={false}
+            {...more}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(panel({}))
+    rerender(panel({ quickFixState: createDefaultQuickFixState(), scan: true }))
+    expect(screen.getByRole('tab', { name: 'Develop' })).toHaveAttribute('aria-selected', 'true')
+  })
 
   it.each([true, false])('keeps the keyboard when cropping ends (compact: %s)', (compact) => {
     const bar = (active: boolean) => (

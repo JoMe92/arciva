@@ -213,15 +213,16 @@ TOPICS: dict[str, Topic] = {
     "share gallery": Topic(
         "Shows photos to others with a link; they need no account. In a project “Share” "
         "at the top, in the library select photos first, on phones “More actions”: "
-        "“Share gallery”. Then the title, “The link works” (30 days unless changed), a "
-        "password if wanted, and what visitors may do; “Create link” makes it. “Where "
-        "visitors find it” appears once a gallery host is connected: “On the internet” "
-        "opens for everybody with a browser, “On this server” only for people who reach "
-        "this Arciva, so in a home network not for clients. Stars, comments, marked "
-        "places and downloads in full size are only possible on the internet. A gallery "
-        "cannot be moved: to have it on the internet, share the photos again, which "
-        "gives another link. “Shared galleries” in the library lists all, with “Copy "
-        "link”.",
+        "“Share gallery”. “What is the gallery for?” turns on what visitors need, and "
+        "every option can be changed below. “Who should be able to open it?”: “Everybody "
+        "with the link, on the internet” needs a gallery host, which the owner of the "
+        "server connects once with “Set up now”. The other choice reaches only this "
+        "computer, the own network or the address of this server, so mostly not "
+        "clients. Then the title, “The link works” (30 days unless changed) and a "
+        "password if wanted; “Create link” makes it. Visitors can do the same in both. "
+        "“Put on the internet…” moves a gallery there later: the link changes, visitors "
+        "begin anew, and what they said before stays visible for the owner. “Shared "
+        "galleries” in the library lists all, with “Copy link”.",
         "project",
         (_SHARE, _GALLERY),
     ),
@@ -264,8 +265,7 @@ TOPICS: dict[str, Topic] = {
         "When sharing, tick “Let visitors choose photos”, and if wanted “Let visitors "
         "write comments and mark places”. Visitors press “Send selection” when they are "
         "done. “Shared galleries” in the library then shows “New feedback”. Open the "
-        "gallery and choose “Use the selection”; for one on the own server, “Selection” "
-        "in the list does the same. “Mark as picks in the "
+        "gallery and choose “Use the selection…”. “Mark as picks in the "
         "project” gives these photos the mark of a pick, and “Filters” in the project "
         "shows only them; “Make a new project” collects them. “Let them change it again” "
         "or “Let visitors change it again” opens a sent selection.",
@@ -274,10 +274,9 @@ TOPICS: dict[str, Topic] = {
     ),
     "deliver finished photos": Topic(
         "Select the finished photos in the project, for example with “Filters” and the "
-        "picks, then “Share gallery” with “Offer a download button”. On the internet, "
-        "“Size of the downloads” has “Full size”, and visitors can load all at once; on "
-        "the own server they load single photos, 2048 pixels wide or high. The gallery "
-        "host has 1 GB of storage, about 60 photos in full size, and sends 2 GB a day; "
+        "picks, then “Share gallery” with “Deliver finished photos”, which turns on "
+        "downloads in “Full size”. Visitors can load all at once. On the internet, the "
+        "gallery host has 1 GB of storage, about 60 photos in full size, and sends 2 GB a day; "
         "after that all galleries are closed until midnight (UTC). For more photos: “For "
         "screens”, several galleries one after the other, or “Export” and send the files "
         "in another way. After later edits, “Update photos” in the gallery shows them "

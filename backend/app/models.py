@@ -536,6 +536,11 @@ class Upload(Base):
     duplicate_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # After this, nobody is expected to send it any more, see `unfinished_uploads`.
+    # Without it, the time when the photo was announced decides.
+    arriving_until: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class KnownFile(Base):

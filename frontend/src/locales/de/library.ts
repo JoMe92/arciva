@@ -104,6 +104,7 @@ const texts: Texts = {
   ', video': ', Video',
   ', export': ', Export',
   ', could not be read': ', nicht lesbar',
+  ', not uploaded': ', nicht hochgeladen',
   ', only on this phone': ', nur auf diesem Handy',
   ', not at home yet': ', noch nicht zu Hause',
   ', already in this project': ', schon in diesem Projekt',

@@ -462,6 +462,10 @@ const texts: Texts = {
   'Import date': 'Importdatum',
   'could not be processed': 'Verarbeitung fehlgeschlagen',
   'file is incomplete': 'Datei unvollständig',
+  'not uploaded': 'nicht hochgeladen',
+  'Not uploaded': 'Nicht hochgeladen',
+  'The import ended before this photo arrived. Import the file again to fill this place, or move it to the trash.':
+    'Der Import endete, bevor dieses Foto ankam. Importiere die Datei noch einmal, dann füllt sie diesen Platz. Oder lege ihn in den Papierkorb.',
   'The file is empty. If you still have the photo, import it again.':
     'Die Datei ist leer. Falls du das Foto noch hast, importiere es erneut.',
   'macOS makes such files next to photos for its own notes. There is no picture in it, so you can delete it.':

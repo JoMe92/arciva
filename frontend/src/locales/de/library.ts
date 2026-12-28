@@ -351,10 +351,17 @@ const texts: Texts = {
     'Die Farbprofile konnten nicht geladen werden. {message}',
   'Loading the color profiles…': 'Farbprofile werden geladen…',
   Cameras: 'Kameras',
-  'Calibrations with a color chart, for true colors in RAW photos.':
-    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos.',
-  'Take a RAW photo of a ColorChecker Classic, open it in a project, and choose Edit, Profile, “Use a color chart”.':
-    'Mach ein RAW-Foto von einem ColorChecker Classic, öffne es in einem Projekt und wähle unter Bearbeiten, Profil den Eintrag „Farbtafel verwenden“.',
+  'How your cameras and films see colors, and your lookup tables.':
+    'Wie deine Kameras und Filme Farben sehen, und deine Farbtabellen.',
+  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Color, Profile.':
+    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos. Du wendest sie in einem Projekt unter Bearbeiten, Farbe, Profil an.',
+  'Take a RAW photo of a ColorChecker Classic in the light you work in, import it, and choose “Calibrate a camera”.':
+    'Mach ein RAW-Foto von einem ColorChecker Classic in dem Licht, in dem du arbeitest, importiere es und wähle „Kamera kalibrieren“.',
+  'Calibrate a camera…': 'Kamera kalibrieren…',
+  'Calibrate a camera': 'Kamera kalibrieren',
+  'Choose the RAW photo that shows the color chart.':
+    'Wähle das RAW-Foto, das die Farbtafel zeigt.',
+  'Calibration “{name}” saved.': 'Kalibrierung „{name}“ gespeichert.',
   Films: 'Filme',
   'Profiles that give photos the colors of a film that you use.':
     'Profile, die Fotos die Farben eines Films geben, den du verwendest.',
@@ -394,6 +401,8 @@ const texts: Texts = {
   'Not saved': 'Nicht gespeichert',
   'Could not open the draft. {message}': 'Der Entwurf konnte nicht geöffnet werden. {message}',
   'To all drafts': 'Zu allen Entwürfen',
+  'All collages, books and films': 'Alle Collagen, Bücher, Filme',
+  'Back to “{name}”': 'Zurück zu „{name}“',
   'Loading the draft…': 'Entwurf wird geladen…',
   'New page': 'Neue Seite',
   'Duplicate page': 'Seite duplizieren',
@@ -430,8 +439,10 @@ const texts: Texts = {
   'Loading the drafts…': 'Entwürfe werden geladen…',
   'No collages, books or films': 'Keine Collagen, Fotobücher oder Filme',
   'To the library': 'Zur Mediathek',
-  'Select photos in the library or in a project, and choose “New collage, book or film”. Or start with an empty page.':
-    'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Collage, Fotobuch oder Film erstellen“. Oder beginne mit einer leeren Seite.',
+  'To the projects': 'Zu den Projekten',
+  'Project: {title}': 'Projekt: {title}',
+  'Pages with several photos and text, photo books for printing, and films. Start one in a project with its photos, or here with an empty page.':
+    'Seiten mit mehreren Fotos und Text, Fotobücher für den Druck und Filme. Beginne in einem Projekt mit dessen Fotos oder hier mit einer leeren Seite.',
   // pages/Devices.tsx
   'Connect a computer': 'Computer verbinden',
   'Could not load the devices. {message}': 'Die Geräte konnten nicht geladen werden. {message}',
@@ -639,6 +650,13 @@ const texts: Texts = {
   Clear: 'Aufheben',
   'Could not move the photos.': 'Die Fotos konnten nicht verschoben werden.',
   'Could not compare the photos. {message}': 'Die Fotos konnten nicht verglichen werden. {message}',
+  'Loading similar photos…': 'Ähnliche Fotos werden geladen…',
+  '{compared} of {photos} compared': '{compared} von {photos} verglichen',
+  'Compared photos': 'Verglichene Fotos',
+  'Arciva goes on in the background. More groups may follow.':
+    'Arciva macht im Hintergrund weiter. Es können noch Gruppen dazukommen.',
+  'Arciva goes on in the background. Groups appear here as they are found.':
+    'Arciva macht im Hintergrund weiter. Gruppen erscheinen hier, sobald sie gefunden sind.',
   'Loading people and things…': 'Personen und Dinge werden geladen…',
   'Comparing your photos…': 'Deine Fotos werden verglichen…',
   '1 group of photos that show nearly the same. Open a photo to look closely, and select what can go.':

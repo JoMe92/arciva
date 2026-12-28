@@ -50,6 +50,7 @@ import type { PhotoOrder } from '../../shared/api/assets'
 import SortSelect from '../workspace/components/SortSelect'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
+import type { ImgType } from '../workspace/types'
 import {
   ALBUMS_KEY,
   buildFilters,
@@ -234,6 +235,10 @@ const inMenuOrder = (actions: BarAction[]) => {
 type ImageHubBrowserProps = {
   /** `page` opens photos in the viewer, `select` picks them for a project. */
   mode: 'page' | 'select'
+  /** One photo is wanted, so all of them cannot be selected. */
+  single?: boolean
+  /** Shown at first. The user can take this filter away like any other. */
+  startWith?: ImgType
   selectedIds?: Set<string>
   /** Adds the tiles to the selection, or takes them out of it. */
   onSelect?: (tiles: HubTile[], selected: boolean) => void
@@ -319,6 +324,8 @@ const someUnknown = (list: HubTile[]) => list.some(({ primary }) => primary.sour
 
 export default function ImageHubBrowser({
   mode,
+  single = false,
+  startWith,
   selectedIds,
   onSelect,
   onTilesLoaded,
@@ -347,7 +354,11 @@ export default function ImageHubBrowser({
   const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
   const [search, setSearch] = useState(last?.search ?? '')
   const [chosenFilters, setFilters] = useState<HubFilterState>(
-    () => last?.filters ?? { ...createDefaultFilters(), ...(asked ?? rememberedFilters()) }
+    () =>
+      last?.filters ?? {
+        ...createDefaultFilters(),
+        ...(startWith ? { types: new Set([startWith]) } : (asked ?? rememberedFilters())),
+      }
   )
   const canSource = useServerCan('photo-source')
   const canDiscard = useServerCan('phone-ai')
@@ -702,20 +713,21 @@ export default function ImageHubBrowser({
         : tiles,
     [currentProjectId, mode, tiles]
   )
-  const pickAll = selectable.length
-    ? () => {
-        // Those that are still loading would be missing, and nobody would know.
-        if (hasNextPage)
-          setNotice({
-            message: t(
-              '{loaded} of {total} are loaded. You can select all of them once the rest is there.',
-              { loaded: formatNumber(tiles.length), total: countLabel(total) }
-            ),
-          })
-        else if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
-        else setPicked(new Set(tiles.map((tile) => tile.id)))
-      }
-    : undefined
+  const pickAll =
+    selectable.length && !single
+      ? () => {
+          // Those that are still loading would be missing, and nobody would know.
+          if (hasNextPage)
+            setNotice({
+              message: t(
+                '{loaded} of {total} are loaded. You can select all of them once the rest is there.',
+                { loaded: formatNumber(tiles.length), total: countLabel(total) }
+              ),
+            })
+          else if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
+          else setPicked(new Set(tiles.map((tile) => tile.id)))
+        }
+      : undefined
   const allSelected = useMemo(
     () =>
       mode === 'select' &&
@@ -1486,7 +1498,7 @@ export default function ImageHubBrowser({
           {t('Select all')}
         </button>
       ) : null}
-      {mode === 'select' && tiles.length ? (
+      {mode === 'select' && !single && tiles.length ? (
         <button
           type="button"
           onClick={allSelected ? () => onSelect?.(selectable, false) : pickAll}

@@ -230,6 +230,7 @@ import UprightIcon from '../../components/UprightIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
+import ProjectDrafts from '../creations/ProjectDrafts'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate, scaleOf } from '../../shared/dateScale'
 import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
@@ -3924,20 +3925,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ]
         .filter(Boolean)
         .join(' · ')
+  const forDraft = (photos: Photo[]): ChosenPhoto[] =>
+    photos.map(({ id, aspectRatio, type }) => ({
+      id,
+      video: type === 'VIDEO',
+      ratio: aspectRatio ?? undefined,
+    }))
+  // In the panel of the project, where no photo is meant unless several are selected.
+  const drafts = projectId ? (
+    <ProjectDrafts
+      projectId={projectId}
+      selectedCount={actionCount > 1 ? actionCount : 0}
+      onNew={() => setComposing(actionCount > 1 ? forDraft(selectedPhotos) : [])}
+    />
+  ) : null
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
     shownCount: photosComplete ? visible.length : undefined,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
     onCompose:
       onServer(composedPhotos).length && !cropping
-        ? () =>
-            setComposing(
-              onServer(composedPhotos).map(({ id, aspectRatio, type }) => ({
-                id,
-                video: type === 'VIDEO',
-                ratio: aspectRatio ?? undefined,
-              }))
-            )
+        ? () => setComposing(forDraft(composedPhotos))
         : undefined,
     onCopyEdits: canCopyEdits ? copyEdits : undefined,
     onPasteEdits: canPasteEdits ? pasteEdits : undefined,
@@ -4205,6 +4213,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     projectOverviewPending={projectInfoMutation.isPending}
                     projectOverviewError={projectInfoErrorMessage}
                     onOpenImport={() => setImportOpen(true)}
+                    drafts={drafts}
                     onSelectDate={handleDateSelect}
                     selectedDateKey={selectedDateKey}
                     collapsed={false}
@@ -4297,6 +4306,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 projectOverviewPending={projectInfoMutation.isPending}
                 projectOverviewError={projectInfoErrorMessage}
                 onOpenImport={() => setImportOpen(true)}
+                drafts={drafts}
                 onSelectDate={handleDateSelect}
                 selectedDateKey={selectedDateKey}
                 collapsed={leftPanelCollapsed}
@@ -4467,6 +4477,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onChangeFilmData:
                 analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
               onExport: () => setExportDialogOpen(true),
+              onCompose: photoActions.onCompose,
               onToProject: askForProject,
               onRemove: removeChosen,
             }}

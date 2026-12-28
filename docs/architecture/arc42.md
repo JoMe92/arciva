@@ -59,6 +59,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `layer_presets` | Own templates for layers |
 | `color_profiles` | Own calibrations of cameras and profiles of films |
 | `lookup_tables` | The names of the lookup tables of an account |
+| `photo_looks` | What a photo looks like, as a few bytes, and the group of similar photos it belongs to |
 | `smart_albums` | Saved filters of the library |
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |

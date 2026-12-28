@@ -138,18 +138,18 @@ TOPICS: dict[str, Topic] = {
     "color chart": Topic(
         "For true colors, photograph a ColorChecker Classic as a RAW photo. Open it in a "
         "project, “Edit”, “Profile”, “Use a color chart…”: the camera is calibrated, for "
-        "this photo, the selected ones, or all of this camera. “New film profile” on the "
-        "page “Color profiles” of the library compares photos of the chart by a camera "
-        "and on film, and gives other photos the colors of the film. Nothing changes "
-        "until it is applied.",
+        "this photo, the selected ones, or all of this camera. “Calibrate a camera…” on "
+        "the page “Color profiles” saves a calibration without a project. “New film "
+        "profile” there compares photos of the chart by a camera and on film, and gives "
+        "other photos the colors of the film. Nothing changes until it is applied.",
         "library",
         ("Color profiles",),
     ),
     "lookup tables": Topic(
         "Open a photo in a project, “Edit”, “Lookup Table”: “Import a lookup table…” "
         "takes .cube, .3dl and HaldCLUT files (LUTs), “Strength” makes them weaker, and "
-        "the colors of the photo can be saved as a table. “Color profiles” in the "
-        "library renames, deletes and downloads them.",
+        "the colors of the photo can be saved as a table. The page “Color profiles” "
+        "renames, deletes and downloads them.",
         "photo",
         ("Edit", "Lookup Table"),
     ),

@@ -5,13 +5,15 @@ from io import BytesIO
 
 import pytest
 from PIL import Image
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 
 from backend.app import models
+from backend.app.services import similar
 from backend.app.storage import PosixStorage
 
 from test_galleries import _account, stranger  # noqa: F401
 from test_image_pipeline import USER_ID, add_photo  # noqa: F401
+from test_things import as_other  # noqa: F401
 
 
 def _scene(seed: int, shift: int = 0) -> bytes:
@@ -44,19 +46,30 @@ PHOTOS = [
 ]
 
 
-@pytest.mark.asyncio
-async def test_similar_photos(
-    client, add_photo, stranger, TestSessionLocal  # noqa: F811
-):
-    storage = PosixStorage.from_env()
+@pytest.fixture(autouse=True)
+def database(TestSessionLocal, monkeypatch):
+    monkeypatch.setattr(similar, "SessionLocal", TestSessionLocal)
+
+
+async def _compare() -> None:
+    """What the worker does beside its jobs."""
+    while await similar.describe_waiting():
+        pass
+    while await similar.compare_waiting():
+        pass
+
+
+@pytest.fixture
+def add_shot(add_photo, TestSessionLocal):  # noqa: F811
+    """A photo with its small picture, as after an import."""
     mark = uuid.uuid4().hex[:8]
-    ids = {}
-    for name, scene, values in PHOTOS:
+
+    async def _add(name, scene, small=True, **values):
         data = _scene(*scene)
         asset = await add_photo(data, f"{mark}-{name}")
-        ids[name] = str(asset.id)
-        path = storage.derivative_path(asset.sha256, "thumb_256", "jpg")
-        path.write_bytes(data)
+        if small:
+            storage = PosixStorage.from_env()
+            storage.derivative_path(asset.sha256, "thumb_256", "jpg").write_bytes(data)
         async with TestSessionLocal() as db:
             await db.execute(
                 update(models.Asset)
@@ -64,69 +77,204 @@ async def test_similar_photos(
                 .values(taken_at=datetime(2031, 5, 1, 12, 0), **values)
             )
             await db.commit()
+        return str(asset.id)
 
-    async def similar(**params):
-        response = await client.get(
-            "/v1/image-hub/similar", params={"limit": 100, **params}
-        )
-        assert response.status_code == 200
-        body = response.json()
-        assert body["total"] == len(body["groups"])
-        own = set(ids.values())
-        return [
-            group
-            for group in body["groups"]
-            if own & {shot["asset"]["asset_id"] for shot in group["shots"]}
-        ]
+    return _add
 
-    [group] = await similar()
-    assert [shot["asset_ids"] for shot in group["shots"]] == [
-        [ids["a1.jpg"]],
-        [ids["a2.jpg"], ids["a2.nef"]],
-        [ids["a3.jpg"]],
+
+async def _similar(client, own, **params):
+    params = {"limit": 100, **params}
+    response = await client.get("/v1/image-hub/similar", params=params)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == len(body["groups"])
+    groups = [
+        [shot["asset_ids"] for shot in group["shots"]]
+        for group in body["groups"]
+        if set(own) & {shot["asset"]["asset_id"] for shot in group["shots"]}
+    ]
+    return body, groups
+
+
+@pytest.mark.asyncio
+async def test_similar_photos(client, add_shot, add_photo):  # noqa: F811
+    ids = {
+        name: await add_shot(name, scene, **values) for name, scene, values in PHOTOS
+    }
+    own = set(ids.values())
+
+    # Nothing is compared while the page waits for its answer.
+    body, groups = await _similar(client, own)
+    assert groups == []
+    assert body["photos"] - body["compared"] >= len(PHOTOS)
+
+    await _compare()
+    body, groups = await _similar(client, own)
+    assert groups == [
+        [[ids["a1.jpg"]], [ids["a2.jpg"], ids["a2.nef"]], [ids["a3.jpg"]]]
+    ]
+    assert body["compared"] == body["photos"]
+    [group] = [
+        group
+        for group in body["groups"]
+        if group["shots"][0]["asset"]["asset_id"] == ids["a1.jpg"]
     ]
     assert group["shots"][0]["asset"]["thumb_url"]
     assert group["best_asset_id"] == ids["a2.jpg"]
-
-    # A group that stays as it is needs no second look.
-    keep = "/v1/image-hub/similar/keep"
-    everything = [id_ for shot in group["shots"] for id_ in shot["asset_ids"]]
-    with stranger:
-        assert (await client.post(keep, json={"asset_ids": everything})).is_success
-    assert len(await similar()) == 1
-    assert (await client.post(keep, json={"asset_ids": everything[:-1]})).is_success
-    # One photo of it is new.
-    assert len(await similar()) == 1
-    assert (await client.post(keep, json={"asset_ids": everything})).is_success
-    assert await similar() == []
-    back = {"asset_ids": everything, "kept": False}
-    assert (await client.post(keep, json=back)).is_success
-    [group] = await similar()
 
     # What somebody liked is better than a larger file.
     url = f"/v1/projects/{add_photo.project_id}/assets/interactions:apply"
     rated = await client.post(url, json={"asset_ids": [ids["a1.jpg"]], "rating": 4})
     assert rated.is_success, rated.text
-    [group] = await similar()
-    assert group["best_asset_id"] == ids["a1.jpg"]
+    body, _ = await _similar(client, own)
+    assert ids["a1.jpg"] in {group["best_asset_id"] for group in body["groups"]}
+
+    # Without the others there is no group, and with them it is back at once.
+    others = [ids["a2.jpg"], ids["a2.nef"], ids["a3.jpg"]]
+    assert (await client.post("/v1/trash", json={"asset_ids": others})).is_success
+    assert (await _similar(client, own))[1] == []
+    restored = await client.post("/v1/trash/restore", json={"asset_ids": others})
+    assert restored.is_success, restored.text
+    assert len((await _similar(client, own))[1]) == 1
+
+
+@pytest.mark.asyncio
+async def test_new_photos_join_what_is_known(
+    client, add_shot, TestSessionLocal, monkeypatch
+):
+    first = [await add_shot(f"b{i}.jpg", (3, i)) for i in range(2)]
+    alone = await add_shot("c0.jpg", (7, 0))
+    await _compare()
+    assert (await _similar(client, first))[1] == [[[first[0]], [first[1]]]]
+
+    # Only the new ones are compared, in parts that an import can interrupt.
+    monkeypatch.setattr(similar, "CHUNK", 1)
+    starts = []
+    pairs = similar.arciva_imaging.similar_pairs
+
+    def watched(photos, first_new):
+        starts.append(first_new)
+        return pairs(photos, first_new)
+
+    monkeypatch.setattr(similar.arciva_imaging, "similar_pairs", watched)
+    third = await add_shot("b2.jpg", (3, 2))
+    partner = await add_shot("c1.jpg", (7, 1))
+    while await similar.describe_waiting():
+        pass
+    assert await similar.compare_waiting(lambda: False)
+    body, _ = await _similar(client, [third, partner])
+    assert body["photos"] - body["compared"] == 1
+    assert await similar.compare_waiting()
+    assert not await similar.compare_waiting()
+    assert len(starts) == 2 and starts[0] > 0 and starts[1] == starts[0] + 1
+
+    _, groups = await _similar(client, [*first, alone])
+    assert sorted(groups) == sorted(
+        [[[first[0]], [first[1]], [third]], [[alone], [partner]]]
+    )
+    async with TestSessionLocal() as db:
+        look = models.PhotoLook
+        rows = await db.execute(
+            select(look.group_id).where(look.asset_id.in_([*first, third]))
+        )
+        assert len(set(rows.scalars())) == 1
+
+
+@pytest.mark.asyncio
+async def test_small_picture_that_comes_later(client, add_shot, TestSessionLocal):
+    known = await add_shot("d0.jpg", (4, 0))
+    late = await add_shot("d1.jpg", (4, 1), small=False)
+    await _compare()
+    body, groups = await _similar(client, [known, late])
+    # It does not hold up the others.
+    assert groups == [] and body["compared"] == body["photos"]
+
+    async with TestSessionLocal() as db:
+        sha = await db.scalar(
+            select(models.Asset.sha256).where(models.Asset.id == uuid.UUID(late))
+        )
+    storage = PosixStorage.from_env()
+    storage.derivative_path(sha, "thumb_256", "jpg").write_bytes(_scene(4, 1))
+    assert await similar.describe_again() >= 1
+    await _compare()
+    assert (await _similar(client, [known, late]))[1] == [[[known], [late]]]
+
+
+@pytest.mark.asyncio
+async def test_group_that_stays_and_source(
+    client, add_shot, stranger, TestSessionLocal  # noqa: F811
+):
+    ids = [await add_shot(f"k{i}.jpg", (1, i)) for i in range(3)]
+    await _compare()
+
+    async def groups(**params):
+        return (await _similar(client, ids, **params))[1]
+
+    # A group that stays as it is needs no second look.
+    keep = "/v1/image-hub/similar/keep"
+    with stranger:
+        assert (await client.post(keep, json={"asset_ids": ids})).is_success
+    assert len(await groups()) == 1
+    assert (await client.post(keep, json={"asset_ids": ids[:-1]})).is_success
+    # One photo of it is new.
+    assert len(await groups()) == 1
+    assert (await client.post(keep, json={"asset_ids": ids})).is_success
+    assert await groups() == []
+    back = {"asset_ids": ids, "kept": False}
+    assert (await client.post(keep, json=back)).is_success
+    assert await groups() == [[[id_] for id_ in ids]]
 
     async with TestSessionLocal() as db:
         await db.execute(
             update(models.Asset)
-            .where(models.Asset.id == uuid.UUID(ids["a3.jpg"]))
+            .where(models.Asset.id == uuid.UUID(ids[2]))
             .values(source="phone")
         )
         await db.commit()
     # Only one of them is left, which is similar to nothing.
-    assert await similar(source="phone") == []
-    [group] = await similar(source="not-phone")
-    shown = {id_ for shot in group["shots"] for id_ in shot["asset_ids"]}
-    assert shown == {ids["a1.jpg"], ids["a2.jpg"], ids["a2.nef"]}
+    assert await groups(source="phone") == []
+    assert await groups(source="not-phone") == [[[id_] for id_ in ids[:2]]]
 
-    # Without the others there is no group.
-    others = [ids["a2.jpg"], ids["a2.nef"], ids["a3.jpg"]]
-    assert (await client.post("/v1/trash", json={"asset_ids": others})).is_success
-    assert await similar() == []
+
+@pytest.mark.asyncio
+async def test_other_account(
+    client, add_shot, as_other, TestSessionLocal  # noqa: F811
+):
+    mine = [await add_shot(f"e{i}.jpg", (5, i)) for i in range(2)]
+    other = as_other()
+    theirs = models.Asset(
+        id=uuid.uuid4(),
+        user_id=other.id,
+        format="JPEG",
+        original_filename="e2.jpg",
+        mime="image/jpeg",
+        size_bytes=1,
+        status=models.AssetStatus.READY,
+        sha256=uuid.uuid4().hex * 2,
+        taken_at=datetime(2031, 5, 1, 12, 0),
+    )
+    storage = PosixStorage.from_env()
+    storage.derivative_path(theirs.sha256, "thumb_256", "jpg").write_bytes(_scene(5, 2))
+    async with TestSessionLocal() as db:
+        db.add(theirs)
+        await db.commit()
+    await _compare()
+
+    # The other account sees neither the photos nor how many there are.
+    body = (await client.get("/v1/image-hub/similar")).json()
+    assert body == {"groups": [], "total": 0, "photos": 1, "compared": 1}
+    async with TestSessionLocal() as db:
+        groups = dict(
+            (
+                await db.execute(
+                    select(models.PhotoLook.asset_id, models.PhotoLook.group_id)
+                )
+            ).all()
+        )
+    # It looks like mine, and still is in no group with them.
+    assert groups[theirs.id] is None
+    one, two = (groups[uuid.UUID(id_)] for id_ in mine)
+    assert one and one == two
 
 
 @pytest.mark.asyncio
@@ -155,10 +303,12 @@ async def test_every_account_sees_only_its_own_groups(app, client, TestSessionLo
             ]
             for shift, photo in enumerate(photos):
                 path = storage.derivative_path(photo.sha256, "thumb_256", "jpg")
-                path.write_bytes(_scene(4, shift))
+                # No other test has this scene: photos stay in the account.
+                path.write_bytes(_scene(8, shift))
             db.add_all(photos)
             ids[user_id] = {str(photo.id) for photo in photos}
         await db.commit()
+    await _compare()
 
     async def shown(**params) -> list[set[str]]:
         params = {"limit": 100, **params}

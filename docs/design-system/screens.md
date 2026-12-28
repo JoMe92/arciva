@@ -13,7 +13,7 @@ Desktop                                   Phone                  Phone on its si
 ┌───────────────────────────────────────┐ ┌──────────────────┐   ┌───┬──────────────────────┐
 │ header: places · state · actions · ⋮  │ │ ‹ title    ◔ ✦ ⋮ │   │ n │ ‹ title        ◔ ✦ ⋮ │
 ├───────────────────────────────────────┤ ├──────────────────┤   │ a ├──────────────────────┤
-│ second row: pages of the library      │ │ news             │   │ v │ content              │
+│ second row: pages of the place        │ │ news             │   │ v │ content              │
 ├───────────────────────────────────────┤ ├──────────────────┤   │   │                      │
 │ news that waits for an answer         │ │ content          │   │   │                      │
 ├──────┬─────────────────────────┬──────┤ │                  │   │   │                      │
@@ -28,7 +28,7 @@ Desktop                                   Phone                  Phone on its si
 | Region | Holds | Built with |
 | --- | --- | --- |
 | Header | Where the user is, the state of the app, and what can be done with the page | `AppHeader` in `AppNav.tsx`; in a project `TopBar.tsx` |
-| Second row | The pages below a place, on a desktop | `libraryPages.ts` |
+| Second row | The pages below a place, on a desktop | `navPages.ts` |
 | News | What waits for an answer. It takes its height from the page | `PageNotices.tsx` |
 | Panels | What belongs to the content and is not always needed. On a phone, one at a time takes the place of the content | `Sidebar.tsx`, `InspectorPanel.tsx` |
 | Content | The photos, or the page in `.page` with its `PageTitle.tsx` | |
@@ -43,7 +43,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 
 | What | Desktop | Phone | Rule |
 | --- | --- | --- | --- |
-| Places of the app: Projects, Library, Archive | Header, after the logo | Bar at the bottom; on its side at the left | NAV-3 |
+| Places of the app: Projects, Library, Archive, Color profiles | Header, after the logo | Bar at the bottom; on its side at the left | NAV-3 |
 | Way back | The navigation; in a project the word "Projects" before its name | Arrow at the left of the header | LAY-5 |
 | Title | Marked place of the navigation, and the title of the page | In the header | LAY-4, LAY-11 |
 | State of the app: progress of an import, saving | Header, between the title and the actions | The same; saving only when there is a problem | SCREEN-1, FB-5 |
@@ -133,13 +133,13 @@ Desktop, open photo                           Phone, grid          Phone, open p
 
 ## Library
 
-`Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, collages, shared galleries, colour profiles, trash) share the header and its second row, and have their content in `.page`.
+`Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, shared galleries, trash) share the header and its second row, and have their content in `.page`.
 
 ```text
 Desktop                                                    Phone
 ┌────────────────────────────────────────────────────────┐ ┌────────────────────┐
 │ ◍ Projects Library Archive          ◔ [Import] ✦ ⚙ ⋮   │ │ ◍ Library   ◔ ⇪ ✦ ⋮│
-│ All photos · Map · People · Similar · Collages · … Trash│ ├────────────────────┤
+│ All photos · Map · People · Similar · Shared · … Trash │ ├────────────────────┤
 ├────────────────────────────────────────────────────────┤ │ [All|Projects|…]   │
 │ [All|Projects|Dates|Folders]  Search… [Grid|List] ⇅ Filters│ │ 5,412 photos Select│
 │ Smart albums…                                          │ │ Search…       ⇅ ⚲ 2│

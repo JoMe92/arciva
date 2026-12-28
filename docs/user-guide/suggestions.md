@@ -35,7 +35,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ## Best of similar photos
 
-**Library → Similar photos** groups shots that show nearly the same and marks one as **Suggested**. Photos that you rated or picked come first, then those with more to show, for example a higher resolution.
+**Library → Similar photos** groups shots that show nearly the same and marks one as **Suggested**. The comparison runs in the background, and the page says [how far it is](library.md#similar-photos). Photos that you rated or picked come first, then those with more to show, for example a higher resolution.
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 

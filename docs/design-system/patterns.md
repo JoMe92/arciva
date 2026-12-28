@@ -17,7 +17,7 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 
 - A page is `.app-screen`: header, content that scrolls, navigation. Only the content scrolls.
 - **Frame of a page:** content that scrolls lies in `.page`, which has the width and the edges, and begins with `PageTitle.tsx`. Never set a width, an edge or the size of a title yourself. `.page--reading` keeps texts and forms narrow. A page that fills the screen, such as the map, has its `h1` as `sr-only`.
-- **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
+- **Where am I:** every page belongs to a place of the navigation, which marks it. The pages below a place are in `navPages.ts`, and the title of a page is its name there, on a phone as well. A page stands where its things come from: what is made of the photos of a project is found in the project, and what belongs to the equipment is not a page of the library.
 - **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
 - **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it.
 - Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
@@ -149,6 +149,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Archive, Unarchive | Move back to the projects |
 | Keep (in a question before deleting) | Keep it, No |
 | Selected, "12 selected" | Marked, chosen |
+| Collage, photo book, film (drafts that the user arranges) | Creation, post; "collage" for one image that Arciva arranges by itself |
+| Color profiles (calibrations, film profiles and lookup tables) | Presets, looks |
 
 ## Dates and numbers
 

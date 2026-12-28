@@ -42,6 +42,7 @@ describe('AppMenu', () => {
       'New project',
       'Library',
       'Archive',
+      'Color profiles',
       'Keyboard shortcuts',
       'Settings',
     ])

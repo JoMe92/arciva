@@ -21,21 +21,24 @@ import { useNewSelections } from '../features/galleries/useNewSelections'
 import { ChevronLeftIcon, FolderIcon } from '../features/workspace/components/icons'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
-import { LIBRARY_PAGES, libraryPageOf } from './libraryPages'
+import PaletteIcon from '../shared/icons/PaletteIcon'
+import { pagesAround } from './navPages'
 import { count, t } from '../shared/i18n'
 
 const PAGES = [
   { to: '/', label: t('Projects'), Icon: FolderIcon },
   { to: '/library', label: t('Library'), Icon: LibraryIcon },
   { to: '/archive', label: t('Archive'), Icon: ArchiveIcon },
+  { to: '/color-profiles', label: t('Color profiles'), Icon: PaletteIcon },
 ]
 
 function usePages() {
   const { pathname } = useLocation()
-  const inLibrary = Boolean(libraryPageOf(pathname))
+  const place = pagesAround(pathname)?.place
   return PAGES.map((page) => ({
     ...page,
-    active: pathname === page.to || (page.to === '/library' && inLibrary),
+    // Also on the pages below a place, and on those that open from one of its pages.
+    active: pathname === page.to || place === page.to || pathname.startsWith(`${page.to}/`),
     current: pathname === page.to ? ('page' as const) : undefined,
   }))
 }
@@ -54,20 +57,19 @@ const newsLabel = (label: string, news: number) =>
     ? count(news, '{label}, {n} new selection', '{label}, {n} new selections', { label })
     : undefined
 
-/** Where the user is in the library, and the way to its other pages. */
-function LibraryNav() {
-  const here = libraryPageOf(useLocation().pathname)
+/** Where the user is below a place of the navigation, and the way to its other pages. */
+function PagesNav({ name, pages, here }: NonNullable<ReturnType<typeof pagesAround>>) {
   const news = useNewSelections()
   return (
     <nav
-      aria-label={t('Library')}
+      aria-label={name}
       className="no-scrollbar flex h-12 items-center gap-1 overflow-x-auto border-t border-border px-3 lg:px-6"
     >
-      {LIBRARY_PAGES.map(({ to, label, Icon }) => (
+      {pages.map(({ to, label, Icon }) => (
         <Link
           key={to}
           to={to}
-          aria-current={here?.to === to ? 'page' : undefined}
+          aria-current={here.to === to ? 'page' : undefined}
           aria-label={to === '/galleries' ? newsLabel(label, news) : undefined}
           className="nav-link"
         >
@@ -125,9 +127,9 @@ export function BottomNav({ className = '' }: { className?: string }) {
 }
 
 /**
- * Header of the pages Projects, Library and Archive. Wide layouts show the main navigation
- * here, and below it the pages of the library. Compact layouts show the page title and the
- * way back, use `BottomNav`, and have the pages of the library in the menu.
+ * Header of the pages of the main navigation. Wide layouts show it here, and below it the
+ * pages of the place, see `navPages.ts`. Compact layouts show the page title and the way
+ * back, use `BottomNav`, and have the pages of the place in the menu.
  */
 export function AppHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -138,19 +140,21 @@ export function AppHeader({ title, children }: { title: string; children?: React
   const pages = usePages()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const here = libraryPageOf(pathname)
+  const around = pagesAround(pathname)
   const news = useNewSelections()
   usePageTitle(title)
 
   const small = compact || narrow
-  const libraryItems: OverflowMenuItem[] =
-    compact && here
-      ? LIBRARY_PAGES.filter(({ to }) => to !== here.to).map(({ to, label, Icon }) => ({
-          key: to,
-          label: to === '/galleries' && news ? t('{label} ({news} new)', { label, news }) : label,
-          icon: <Icon className="h-5 w-5" />,
-          onSelect: () => navigate(to),
-        }))
+  const pageItems: OverflowMenuItem[] =
+    compact && around
+      ? around.pages
+          .filter(({ to }) => to !== around.here.to)
+          .map(({ to, label, Icon }) => ({
+            key: to,
+            label: to === '/galleries' && news ? t('{label} ({news} new)', { label, news }) : label,
+            icon: <Icon className="h-5 w-5" />,
+            onSelect: () => navigate(to),
+          }))
       : []
   const settings: OverflowMenuItem = {
     key: 'settings',
@@ -158,7 +162,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
     icon: <SettingsIcon className="h-4 w-4" />,
     onSelect: () => setSettingsOpen(true),
     // The pages above it are places to go to.
-    separated: libraryItems.length > 0,
+    separated: pageItems.length > 0,
   }
 
   return (
@@ -166,11 +170,11 @@ export function AppHeader({ title, children }: { title: string; children?: React
       <div
         className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? '' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
       >
-        {compact && here && pathname !== '/library' ? (
+        {compact && around && around.here.to !== around.place ? (
           <Link
-            to="/library"
-            aria-label={t('Back to the library')}
-            title={t('Back to the library')}
+            to={around.place}
+            aria-label={around.back}
+            title={around.back}
             className="icon-button"
           >
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -214,7 +218,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
           )}
           <OverflowMenu
             items={[
-              ...libraryItems,
+              ...pageItems,
               ...(hasPlugin('ArcivaBackup')
                 ? [
                     {
@@ -251,7 +255,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
           />
         </div>
       </div>
-      {!compact && here ? <LibraryNav /> : null}
+      {!compact && around ? <PagesNav {...around} /> : null}
       {logoutProblem ? (
         <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />
       ) : null}

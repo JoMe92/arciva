@@ -1920,7 +1920,7 @@ export default function ImageHubBrowser({
           </div>
         ) : null}
 
-        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:flex-row lg:gap-4">
+        <div className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-1 lg:flex-row lg:gap-4">
           {tab === 'all' ? null : (
             <aside
               className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:max-h-none lg:w-72 ${compact && (!sourceOpen || filtersOpen) ? 'hidden' : 'flex'}`}
@@ -1979,7 +1979,7 @@ export default function ImageHubBrowser({
 
           <section
             aria-label={t('Photos')}
-            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+            className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-1"
           >
             {titleRow && !libraryEmpty ? (
               <div

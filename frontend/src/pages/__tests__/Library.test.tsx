@@ -490,6 +490,15 @@ describe('Library', () => {
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
   })
 
+  it('keeps "Select" in its place, disabled, while a search loads', async () => {
+    renderLibrary()
+    await tile('one')
+    expect(screen.getByRole('button', { name: 'Select' })).toBeEnabled()
+    fetchAssets.mockReturnValue(new Promise(() => {}))
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'zoo' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select' })).toBeDisabled())
+  })
+
   it('adds selected photos to a project and offers to open it', async () => {
     const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])

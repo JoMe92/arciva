@@ -428,3 +428,72 @@ describe('a library that was taken over', () => {
     ])
   })
 })
+
+describe('the library of the phone, which never had an account', () => {
+  const left = () =>
+    ['photos', 'projects', 'changes', 'facts'].flatMap((table) =>
+      phone.rows(`SELECT * FROM ${table} WHERE scope = ''`)
+    )
+
+  beforeEach(async () => {
+    phone.scope = ''
+    phone.photo({ id: ONE, scope: '', sha256: 'one' })
+    phone.db
+      .exec(`INSERT INTO projects (id, scope, title, createdAt) VALUES ('${Q}', '', 'Mine', 1);
+      INSERT INTO inProjects (project, photo) VALUES ('${Q}', '${ONE}')`)
+    const { ask } = await start(phone, server)
+    await ask(...mark(Q, [ONE], { rating: 5 }))
+    phone.scope = 'server account'
+  })
+
+  it('sends nothing before the answer, and is all there if it is kept apart', async () => {
+    const before = left()
+    const first = await start(phone, server)
+    await first.sendLibrary()
+    expect(server.projects.has(Q)).toBe(false)
+    expect((await first.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
+    await first.leaveLibrary('')
+    await first.sendLibrary()
+    expect(server.projects.has(Q)).toBe(false)
+    expect(left()).toEqual(before)
+    // This account can still take it over, and is not asked again.
+    expect(await first.otherLibraries()).toMatchObject([{ scope: '', apart: true }])
+  })
+
+  it.each([
+    ['into an empty library', false],
+    ['into one with the same photo', true],
+  ])('belongs to one account once it is taken over %s', async (_, hasPhoto) => {
+    if (hasPhoto) phone.photo({ id: TWO, scope: 'server account', sha256: 'one' })
+    const first = await start(phone, server)
+    await first.takeOverLibrary('')
+    const list = (await first.ask('/v1/image-hub/assets?mode=all')).body
+    expect(list.total).toBe(1)
+    expect(list.assets[0]).toMatchObject({ asset_id: hasPhoto ? TWO : ONE, rating: 5 })
+    // Neither the phone without an account nor the next account has anything of it.
+    expect(left()).toEqual([])
+    phone.scope = 'server other'
+    const next = await start(phone, server, 'other', 'other@example.com')
+    expect(await next.otherLibraries()).toEqual([])
+    phone.scope = ''
+    const alone = await start(phone, server)
+    expect((await alone.ask('/v1/projects')).body).toEqual([])
+  })
+
+  it('is asked about again if the phone was used without an account once more', async () => {
+    phone.photo({ id: TWO, scope: 'server account', sha256: 'one' })
+    const first = await start(phone, server)
+    await first.takeOverLibrary('')
+    phone.photo({ id: THREE, scope: '', sha256: 'three' })
+    // Also with a clock that was wrong.
+    phone.db.exec(
+      `INSERT INTO projects (id, scope, title, createdAt) VALUES ('${P}', '', 'New', 1);
+       INSERT INTO inProjects (project, photo, rating, updatedAt) VALUES ('${P}', '${THREE}', 3, 2)`
+    )
+    const again = await start(phone, server)
+    expect(await again.otherLibraries()).toMatchObject([{ scope: '', apart: false, photos: 1 }])
+    await again.takeOverLibrary('')
+    const { assets } = (await again.ask('/v1/image-hub/assets?mode=all')).body
+    expect(assets.map(({ rating }: { rating: number }) => rating).sort()).toEqual([3, 5])
+  })
+})

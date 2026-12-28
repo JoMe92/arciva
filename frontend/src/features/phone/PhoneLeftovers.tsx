@@ -310,7 +310,7 @@ export default function PhoneLeftovers() {
     ...libraries.map((other) => (
       <Card
         key={other.scope}
-        title={other.server ? t('Photos of another server') : t('Photos from before')}
+        title={other.server ? t('Photos of another server') : t('Photos of this phone')}
         actions={
           <button type="button" className="btn btn--secondary" onClick={() => setLibrary(other)}>
             {other.apart ? t('Take over…') : t('Decide…')}
@@ -326,8 +326,8 @@ export default function PhoneLeftovers() {
               )
             : count(
                 other.photos,
-                'Arciva has {n} photo from the time without a server. It is locked.',
-                'Arciva has {n} photos from the time without a server. They are locked.'
+                'Arciva has {n} photo from the time without an account. Nothing of it goes to the server.',
+                'Arciva has {n} photos from the time without an account. Nothing of them goes to the server.'
               )}
         </p>
       </Card>

@@ -86,21 +86,25 @@ const texts: Texts = {
     'Arciva hat {n} Foto aus der Zeit mit einem anderen Server. Es ist gesperrt.',
   'Arciva has {n} photos from the time with another server. They are locked.':
     'Arciva hat {n} Fotos aus der Zeit mit einem anderen Server. Sie sind gesperrt.',
-  'Arciva has {n} photo from the time without a server. It is locked.':
-    'Arciva hat {n} Foto aus der Zeit ohne Server. Es ist gesperrt.',
-  'Arciva has {n} photos from the time without a server. They are locked.':
-    'Arciva hat {n} Fotos aus der Zeit ohne Server. Sie sind gesperrt.',
+  'Arciva has {n} photo from the time without an account. Nothing of it goes to the server.':
+    'Arciva hat {n} Foto aus der Zeit ohne Konto. Nichts davon geht an den Server.',
+  'Arciva has {n} photos from the time without an account. Nothing of them goes to the server.':
+    'Arciva hat {n} Fotos aus der Zeit ohne Konto. Nichts davon geht an den Server.',
 
   // features/phone/OtherLibraryDialog.tsx
   'Photos of another server': 'Fotos eines anderen Servers',
-  'Photos from before': 'Fotos von früher',
+  'Keep apart': 'Getrennt lassen',
   'Begin empty': 'Leer beginnen',
   'Taking over…': 'Wird übernommen…',
   'Take over': 'Übernehmen',
   'Arciva on this phone was connected with another server.':
     'Arciva auf diesem Handy war mit einem anderen Server verbunden.',
-  'Arciva on this phone was used without a server.':
-    'Arciva auf diesem Handy wurde ohne Server benutzt.',
+  'Arciva on this phone was used without an account.':
+    'Arciva auf diesem Handy wurde ohne Konto benutzt.',
+  'Projects, stars and edits belong to {email} from now on, and go to this server with the photos that are backed up.':
+    'Projekte, Sterne und Bearbeitungen gehören ab jetzt zu {email} und kommen mit den gesicherten Fotos auf diesen Server.',
+  'Nothing of it goes to the server, and nothing is deleted. You can still take it over under “This phone”.':
+    'Nichts davon geht an den Server, und nichts wird gelöscht. Unter „Dieses Handy“ kannst du es später noch übernehmen.',
   '{n} photo of that time has stars or edits.':
     '{n} Foto aus dieser Zeit hat Sterne oder Bearbeitungen.',
   '{n} photos of that time have stars or edits.':
@@ -136,7 +140,9 @@ const texts: Texts = {
   // features/phone/PhoneQuestions.tsx
   'Decide…': 'Entscheiden…',
   'This phone has photos of another server': 'Dieses Handy hat Fotos eines anderen Servers',
-  'This phone has photos from before': 'Dieses Handy hat Fotos von früher',
+  'This phone has projects without an account': 'Dieses Handy hat Projekte ohne Konto',
+  'Nothing of them goes to the server until you decide.':
+    'Bis du entscheidest, geht nichts davon an den Server.',
   'Take over their projects, stars and edits, or begin empty.':
     'Übernimm ihre Projekte, Sterne und Bearbeitungen, oder beginne leer.',
   'Another app has changed a photo': 'Eine andere App hat ein Foto geändert',

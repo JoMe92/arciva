@@ -17,6 +17,9 @@ import OtherLogin from '../OtherLogin'
 import PhoneLeftovers from '../PhoneLeftovers'
 import PhoneQuestions from '../PhoneQuestions'
 
+vi.mock('../../auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'account', email: 'me@example.com' } }),
+}))
 configure({ asyncUtilTimeout: 10_000 })
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -232,4 +235,34 @@ it('says that deleted edits are gone for good', async () => {
   show(<PhoneQuestions />)
   fireEvent.click(await screen.findByRole('button', { name: 'Decide…' }))
   expect(screen.getByRole('dialog')).toHaveTextContent('This cannot be undone.')
+})
+
+it('asks whose the photos of the phone become, and suggests no answer', async () => {
+  phone.db.exec(`UPDATE projects SET scope = ''`)
+  rated(ONE, {}, '')
+  const news = 'This phone has projects without an account'
+  const page = show(<PhoneQuestions />)
+  expect(await screen.findByText(news)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Decide…' }))
+  const dialog = screen.getByRole('dialog', { name: 'Photos of this phone' })
+  expect(dialog).toHaveTextContent('belong to me@example.com from now on')
+  const answers = ['Keep apart', 'Take over'].map((name) =>
+    within(dialog).getByRole('button', { name })
+  )
+  for (const button of answers) {
+    expect(button).toHaveClass('btn--secondary')
+    expect(button).not.toHaveFocus()
+  }
+  expect(count('photos', "scope = ''")).toBe(1)
+  fireEvent.click(answers[0])
+  await waitFor(() => expect(screen.queryByText(news)).not.toBeInTheDocument())
+  expect(count('photos', "scope = ''")).toBe(1)
+  page.unmount()
+
+  show(<PhoneLeftovers />)
+  const card = await screen.findByRole('region', { name: 'Photos of this phone' })
+  fireEvent.click(within(card).getByRole('button', { name: 'Take over…' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take over' }))
+  await waitFor(() => expect(count('photos', "scope = 'server account'")).toBe(1))
+  expect(count('photos', "scope = ''")).toBe(0)
 })

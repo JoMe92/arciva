@@ -1,12 +1,13 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import path from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { MOVES, settingsToMove, STAYS } from '../movedSettings'
 
-const root = path.resolve(__dirname, '../..')
-const files = readdirSync(root, { recursive: true, encoding: 'utf8' })
-  .filter((file) => /\.tsx?$/.test(file) && !/__tests__|\.test\./.test(file))
-  .map((file) => ({ file, text: readFileSync(path.join(root, file), 'utf8') }))
+const files = Object.entries(
+  import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**', '!/src/**/*.test.*'], {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  })
+).map(([file, text]) => ({ file: file.replace('/src/', ''), text }))
 const everything = files.map(({ text }) => text).join('\n')
 
 /** The text of a key as far as the code says it. An ID at the end is not part of it. */
@@ -43,9 +44,7 @@ const written = files.flatMap(({ file, text }) =>
 it('knows for each key of the storage whether it moves to another server', () => {
   // The hook gets its key from where it is used.
   const unread = written.filter(({ key }) => key === null)
-  expect(unread.map(({ file }) => file.replaceAll('\\', '/'))).toEqual([
-    'shared/hooks/useRemembered.ts',
-  ])
+  expect(unread.map(({ file }) => file)).toEqual(['shared/hooks/useRemembered.ts'])
   const keys = [...new Set(written.flatMap(({ key }) => key ?? []))]
   expect(keys.length).toBeGreaterThan(30)
   const unknown = keys.filter(

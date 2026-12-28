@@ -282,11 +282,21 @@ export async function takeOver(lib: Library, from: string, email?: string): Prom
     lib.scope
   )
   const since = (await copiedAt(lib)).get(from) ?? -1
-  await lib.write(
-    from === '' && !own?.n
-      ? moveSteps(from, lib.scope)
-      : copySteps(from, lib.scope, since, Date.now())
-  )
+  const now = Date.now()
+  const copied = () => copySteps(from, lib.scope, since, now)
+  const steps = !own?.n && from === '' ? moveSteps(from, lib.scope) : copied()
+  await lib.write(from === '' ? [...steps, ...putAway(lib.scope, now)] : steps)
   lib.held.clear()
   lib.noteAll()
 }
+
+/**
+ * The library of the phone belongs to the account from now on. So nothing of it may be left where
+ * the phone looks without an account, or where the next account is asked about it. Its rows stay
+ * under a name that no login has. With a new library of the phone, everything is new again.
+ */
+const putAway = (to: string, now: number): Step[] => [
+  ...moveSteps('', `${to}/phone-${now}`),
+  { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
+  { sql: 'DELETE FROM facts WHERE scope = ? AND name = ?', values: [to, COPIED] },
+]

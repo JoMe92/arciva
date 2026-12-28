@@ -42,7 +42,7 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
 | **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
-| **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
+| **Color Grading** | A colour for the dark, the middle and the bright tones, and for all, each on a colour wheel. See [Color grading](#color-grading). |
 | **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
@@ -74,6 +74,14 @@ For a post or a story, turn the frame with the button at the end of the list: th
 ![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
 ![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
+
+## Color grading
+
+**Color Grading** shows four colour wheels at once: **Shadows**, **Midtones**, **Highlights** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
+
+- **For fine colours:** press the name of a wheel to make it large. There you can type hue and saturation as numbers. **All wheels** leads back.
+- **Blending** says how much the tones overlap, and **Balance** whether more of them count as dark or as bright.
+- **With the keyboard:** go to a wheel with `Tab`. `←` and `→` change the hue, `↑` and `↓` the saturation, with `Shift` ten times as far.
 
 ## Change a single colour
 

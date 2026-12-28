@@ -10,6 +10,8 @@ export type SliderEvents = Pick<
 
 export type SliderControlProps = SliderEvents & {
   label: string
+  /** For screen readers, where several sliders have the same label. Contains the label. */
+  spokenLabel?: string
   value: number
   min: number
   max: number
@@ -155,6 +157,7 @@ const digitsOf = (position: number) => (Number.isInteger(Number(position.toFixed
 
 export function SliderControl({
   label,
+  spokenLabel = label,
   value,
   min,
   max,
@@ -202,14 +205,14 @@ export function SliderControl({
   return (
     <div>
       <div className="flex h-8 items-center justify-between text-xs">
-        <span className="font-medium text-[var(--text,#1F1E1B)]">{label}</span>
-        <span className="flex h-full items-center">
+        <span className="min-w-0 truncate font-medium text-[var(--text,#1F1E1B)]">{label}</span>
+        <span className="flex h-full flex-shrink-0 items-center">
           {changed ? (
             <button
               type="button"
               onClick={() => onChange(initial)}
               disabled={disabled}
-              aria-label={t('Reset {label}', { label })}
+              aria-label={t('Reset {label}', { label: spokenLabel })}
               title={t('Reset')}
               className="touch-compact flex h-full items-center rounded-full px-2 text-text-muted hover:bg-[var(--surface-muted,#F3EBDD)]"
             >
@@ -217,7 +220,7 @@ export function SliderControl({
             </button>
           ) : null}
           <ValueField
-            label={label}
+            label={spokenLabel}
             text={text}
             signed={centered}
             changed={changed}
@@ -260,7 +263,7 @@ export function SliderControl({
             event.preventDefault()
             moveTo(position + direction * step * (event.shiftKey ? 10 : 0.1))
           }}
-          aria-label={label}
+          aria-label={spokenLabel}
           aria-valuetext={text}
           data-testid={testId}
           className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"

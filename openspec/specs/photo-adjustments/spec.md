@@ -367,10 +367,6 @@ The server SHALL refuse edits with values that are no finite numbers or far outs
 ### Requirement: Tones and colors
 Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
 
-#### Scenario: Color wheel
-- **WHEN** a user drags the mark on the color wheel
-- **THEN** the photo follows, hue and saturation are shown as numbers as well, and one undo takes the whole movement back
-
 #### Scenario: Levels
 - **WHEN** a user moves the black point beyond the white point
 - **THEN** the black point stays below it
@@ -378,6 +374,33 @@ Users SHALL be able to change whites, blacks and brightness, levels for all colo
 #### Scenario: Switch off black and white
 - **WHEN** a user switches black and white off and on again
 - **THEN** the photo has its colors in between, and the mix is the same as before
+
+### Requirement: Color wheels
+Color grading SHALL show the wheels for shadows, midtones, highlights and all tones, with the names these have in all other tools, at the same time, all in sight without scrolling at every supported screen size with text of normal size, and blending and balance once for all. With enough room, each SHALL have its brightness and a reset; otherwise these MAY be only at the large wheel, and a mark SHALL show that a brightness is changed. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed, its brightness and its reset, all in sight. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
+
+#### Scenario: Drag
+- **WHEN** a user drags the mark on a color wheel
+- **THEN** the photo follows, the other wheels stay as they are, and one undo takes the whole movement back
+
+#### Scenario: Finger
+- **WHEN** a finger moves on a wheel
+- **THEN** the color changes, and the tools do not scroll
+
+#### Scenario: Touching the mark
+- **WHEN** a user presses on the mark without moving it
+- **THEN** the color stays the same
+
+#### Scenario: Keyboard
+- **WHEN** a wheel has the focus and an arrow key is pressed
+- **THEN** left and right change the hue by 1° and up and down the saturation by 1, with Shift ten times as much, and the open photo stays the same
+
+#### Scenario: Large wheel
+- **WHEN** a user presses the name of a wheel
+- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels", Escape or, in the app, the back of the phone leads back, without leaving the edit
+
+#### Scenario: Reset one wheel
+- **WHEN** a user resets one wheel
+- **THEN** its color and its brightness are as without edits, and the other wheels keep theirs
 
 ### Requirement: Point colors
 Users SHALL be able to take up to eight colors from a photo and change only colors similar to them: hue, saturation, brightness and how alike they are. The range of similar colors SHALL be adjustable.

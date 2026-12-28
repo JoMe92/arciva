@@ -519,6 +519,19 @@ const texts: Texts = {
   '“{name}” was created, but the photos could not be added. {error}':
     '„{name}“ wurde erstellt, aber die Fotos konnten nicht hinzugefügt werden. {error}',
   'This project': 'Dieses Projekt',
+  // features/workspace/components/ColorWheel.tsx
+  'Hue {hue}°, saturation {saturation}': 'Farbton {hue}°, Sättigung {saturation}',
+  'Left and right change the hue, up and down the saturation.':
+    'Links und rechts ändern den Farbton, hoch und runter die Sättigung.',
+  // features/workspace/components/ColorGradingTool.tsx
+  Midtones: 'Mitteltöne',
+  'Color, {tones}': 'Farbe, {tones}',
+  'Brightness, {tones}': 'Helligkeit, {tones}',
+  'Enlarge {label}': '{label} vergrößern',
+  'All wheels': 'Alle Räder',
+  'Press a name for brightness and exact numbers.':
+    'Tippe auf einen Namen für Helligkeit und genaue Zahlen.',
+  Blending: 'Überblendung',
   // features/workspace/components/ToneTools.tsx
   Range: 'Bereich',
   'All ¦ tones': 'Gesamt',
@@ -538,9 +551,6 @@ const texts: Texts = {
   Magentas: 'Magentatöne',
   'Show in black and white': 'In Schwarz-Weiß anzeigen',
   'How bright each color becomes.': 'Wie hell jede Farbe wird.',
-  Bright: 'Hell',
-  'Tones to color': 'Welche Töne eingefärbt werden',
-  Blending: 'Überblendung',
   'Chosen colors': 'Gewählte Farben',
   'Take a color from the photo, and change only colors that are similar to it.':
     'Nimm eine Farbe aus dem Foto auf und ändere nur Farben, die ihr ähnlich sind.',

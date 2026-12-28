@@ -889,9 +889,7 @@
   .color-wheel {
     position: relative;
     width: 100%;
-    max-width: 176px;
     aspect-ratio: 1;
-    margin-inline: auto;
     border: 1px solid var(--border-strong);
     border-radius: 9999px;
     background:
@@ -899,6 +897,13 @@
       conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
     cursor: crosshair;
     touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .color-wheel[aria-disabled='true'] {
+    opacity: 0.5;
+    pointer-events: none;
   }
 
   .color-wheel__mark {
@@ -926,7 +931,7 @@
       0 0 0 4px var(--primary);
   }
 
-  :is(.btn, .field, .chip, .switch, .color-swatch):focus-visible {
+  :is(.btn, .field, .chip, .switch, .color-swatch, .color-wheel):focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }

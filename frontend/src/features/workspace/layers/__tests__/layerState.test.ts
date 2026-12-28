@@ -23,8 +23,12 @@ import {
   MAX_LAYERS,
   MAX_MASK_PARTS,
   moveLayer,
+  MAX_STROKES,
+  paintMask,
   partFor,
+  partOfTool,
   withNewPart,
+  withPartAt,
 } from '../layerState'
 import type { Layer, MaskPart, MaskType, RetouchStep } from '../types'
 
@@ -104,6 +108,7 @@ describe('the list of layers', () => {
   it('gives each layer a name of its own', () => {
     expect(freeName('Brush', [])).toBe('Brush')
     expect(freeName('Brush', [layer('Brush'), layer('Brush 2')])).toBe('Brush 3')
+    expect(freeName('Brush 2', [layer('Brush'), layer('Brush 2')])).toBe('Brush 3')
   })
 
   it('never holds more layers than the server takes', () => {
@@ -154,32 +159,134 @@ describe('the part with which a tool goes on', () => {
     createMaskPart('brush'),
     createMaskPart('radial'),
   ]
-  const painted: MaskPart = { type: 'brush', strokes: heal.type === 'heal' ? heal.strokes : [] }
   const takes = (part: MaskPart): MaskPart => ({ ...part, op: 'subtract' })
 
   it('is the one that does the same already', () => {
-    expect(partFor([gradient, painted], 'linear', false)).toEqual({ at: 0 })
-    expect(partFor([gradient, takes(circle)], 'radial', true)).toEqual({ at: 1 })
-    // What only the brush has made, the brush also erases.
-    expect(partFor([painted], 'brush', true)).toEqual({ at: 0 })
-  })
-
-  it('is a new one on top if a later part would undo the strokes', () => {
-    expect(partFor([painted, takes(circle)], 'brush', false)).toEqual({
-      mask: [painted, takes(circle), { ...brush, op: 'add' }],
-    })
-    expect(partFor([gradient], 'brush', true)).toEqual({ mask: [gradient, takes(brush)] })
+    expect(partFor([gradient, circle], 'linear', false)).toEqual({ at: 0, isNew: false })
+    expect(partFor([gradient, takes(circle)], 'radial', true)).toEqual({ at: 1, isNew: false })
+    expect(partFor([gradient], 'radial', true)).toEqual({ at: 1, isNew: true })
   })
 
   it('takes the place of a brush that has painted nothing', () => {
-    expect(partFor([gradient, takes(brush)], 'radial', true)).toEqual({
-      mask: [gradient, takes(circle)],
-    })
+    expect(partFor([gradient, takes(brush)], 'radial', true)).toEqual({ at: 1, isNew: true })
+    expect(withPartAt([gradient, takes(brush)], 1, circle)).toEqual([gradient, circle])
   })
 
   it('is missing if the mask is full', () => {
     const full = Array.from({ length: MAX_MASK_PARTS }, () => gradient)
     expect(partFor(full, 'radial', false)).toBeNull()
-    expect(partFor(full, 'linear', false)).toEqual({ at: MAX_MASK_PARTS - 1 })
+    expect(partFor(full, 'linear', false)).toEqual({ at: MAX_MASK_PARTS - 1, isNew: false })
+  })
+
+  it('is a draft until it is used, which never replaces another one', () => {
+    const tool = { part: 1, draft: circle }
+    expect(partOfTool([gradient], tool)).toBe(circle)
+    const moved = { ...circle, center: [0.1, 0.1] } as MaskPart
+    const used = withPartAt([gradient], 1, moved)
+    expect(partOfTool(used, tool)).toBe(moved)
+    expect(withPartAt([gradient, gradient], 1, circle)).toEqual([gradient, gradient, circle])
+  })
+})
+
+/**
+ * What the renderer makes of a mask at one place of the photo, where every stroke has the
+ * strength `opacity`, and the first part of another kind is worth `under`.
+ */
+function strength(mask: MaskPart[], under: number) {
+  let total = !mask.length || (mask[0].op ?? 'add') !== 'add' ? 1 : 0
+  for (const part of mask) {
+    let value = under
+    if (part.type === 'brush') {
+      value = 0
+      for (const { opacity, erase } of part.strokes) value += ((erase ? 0 : 1) - value) * opacity
+    }
+    if (part.invert) value = 1 - value
+    if (part.op === 'subtract') total *= 1 - value
+    else if (part.op === 'intersect') total *= value
+    else total = Math.max(total, value)
+  }
+  return total
+}
+
+describe('painting on a mask', () => {
+  const stroke = (opacity: number) => ({
+    ...{ points: [0.5, 0.5], radius: 0.1, hardness: 1, erase: false },
+    opacity,
+  })
+  const linear = createMaskPart('linear')
+  /** Adds and takes away in turn, with strokes of different strength. */
+  const strokes: [number, boolean][] = [
+    [0.5, true],
+    [0.3, false],
+    [1, true],
+    [0.6, false],
+    [0.25, true],
+    [0.5, false],
+    [1, false],
+    [0.4, true],
+  ]
+  const starts: [string, MaskPart[]][] = [
+    ['the whole photo', []],
+    ['an empty brush', emptyMask()],
+    ['a gradient', [linear]],
+    ['an inverted gradient', [{ ...linear, invert: true }]],
+    ['two gradients', [linear, { ...linear, op: 'subtract' }]],
+  ]
+
+  it.each(starts)('has the result of painting on what is there: %s', (_, start) => {
+    for (const under of [0, 1]) {
+      let mask = start
+      let wanted = strength(start, under)
+      for (const [opacity, remove] of [...strokes, ...strokes, ...strokes, ...strokes]) {
+        mask = paintMask(mask, stroke(opacity), remove)!.mask
+        wanted += ((remove ? 0 : 1) - wanted) * opacity
+        expect(strength(mask, under)).toBeCloseTo(wanted, 6)
+      }
+      // However often both change, no more than one of each is needed.
+      expect(mask.length).toBeLessThanOrEqual(start.length + 2)
+    }
+  })
+
+  it('keeps all strokes of a brush in one area, in their order', () => {
+    const first = paintMask(emptyMask(), stroke(1), false)!
+    const second = paintMask(first.mask, stroke(1), true)!
+    expect(second.mask).toMatchObject([{ strokes: [{ erase: false }, { erase: true }] }])
+    // Inverted, the brush has to do the opposite.
+    const inverted = paintMask(invertMask(second.mask), stroke(1), true)!
+    expect(inverted.mask).toMatchObject([{ strokes: [{}, {}, { erase: false }] }])
+    expect(strength(inverted.mask, 0)).toBe(0)
+  })
+
+  it('goes on with masks of before that changed often, and leaves their areas alone', () => {
+    const brush = (op: 'add' | 'subtract'): MaskPart => ({
+      ...{ type: 'brush', op },
+      strokes: [stroke(1)],
+    })
+    const old = [linear, brush('subtract'), brush('add'), brush('subtract'), brush('add')]
+    const { mask, at } = paintMask(old, stroke(0.5), true)!
+    expect(mask.slice(0, 3)).toEqual(old.slice(0, 3))
+    expect(mask).toHaveLength(5)
+    expect(at).toBe(3)
+    expect(strength(mask, 0)).toBeCloseTo(0.5, 6)
+  })
+
+  it('stays inside of what limits the mask', () => {
+    const luma: MaskPart = { ...createMaskPart('luma'), op: 'intersect' }
+    const { mask } = paintMask([...emptyMask(), luma], stroke(1), false)!
+    expect(mask).toMatchObject([{ type: 'brush', strokes: [{}] }, { type: 'luma' }])
+  })
+
+  it('never does the opposite when there is no room', () => {
+    const full = Array.from({ length: MAX_MASK_PARTS }, () => linear)
+    expect(paintMask(full, stroke(1), false)).toBeNull()
+    expect(paintMask(full, stroke(1), true)).toBeNull()
+    // The server takes only so many strokes in one area.
+    const many: MaskPart = {
+      type: 'brush',
+      strokes: Array.from({ length: MAX_STROKES }, () => stroke(1)),
+    }
+    const next = paintMask([many], stroke(1), true)!
+    expect(next.mask).toMatchObject([many, { op: 'subtract' }])
+    expect(strength(next.mask, 0)).toBe(0)
   })
 })

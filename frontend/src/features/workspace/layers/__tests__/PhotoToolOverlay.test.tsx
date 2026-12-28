@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { createDefaultQuickFixState, createLayerLook } from '../../quickFixState'
 import type { PhotoMap } from '../photoMap'
@@ -170,15 +170,20 @@ describe('work at the photo', () => {
 })
 
 describe('what to do on the photo', () => {
-  const show = (mask: MaskPart[], values: object = {}) => {
-    const layer = { id: 'l', name: 'l', enabled: true, opacity: 1, look: createLayerLook(), mask }
+  const show = (mask: MaskPart[], values: object = {}, enabled = true) => {
+    const layer = { id: 'l', name: 'l', enabled, opacity: 1, look: createLayerLook(), mask }
     const local = {
       tool: { type: 'mask', part: 0 },
       brush: { size: 0.5, softness: 0.5, opacity: 1 },
       ...{ layer, points: [], works: [], step: null, failure: null, outcome: null },
+      part: mask[0],
+      limit: null,
+      changeLayer: vi.fn(),
+      pickObject: vi.fn(),
+      paint: vi.fn(),
       ...values,
     }
-    return render(
+    const shown = render(
       <PhotoToolOverlay
         map={map}
         state={{ ...createDefaultQuickFixState(), layers: [layer] }}
@@ -191,6 +196,7 @@ describe('what to do on the photo', () => {
         adjusting={false}
       />
     )
+    return { ...shown, local }
   }
   const hint = () => screen.queryByTestId('tool-hint')?.textContent ?? null
 
@@ -210,5 +216,72 @@ describe('what to do on the photo', () => {
     const place = { point: [0.5, 0.5] }
     show([], { tool: background, works: [{ id: 1, title: 'Finding…', place, since: null }] })
     expect(hint()).toBeNull()
+  })
+  it('says that the layer is hidden, and shows it', () => {
+    const { local } = show([createMaskPart('brush')], {}, false)
+    expect(hint()).toMatch(/^This layer is hidden\./)
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    const [, change] = local.changeLayer.mock.calls[0]
+    expect(change({ enabled: false })).toEqual({ enabled: true })
+  })
+
+  it('says why the brush cannot paint, and does not', () => {
+    const { local } = show([createMaskPart('brush')], { limit: 'No room.' })
+    expect(hint()).toBe('No room.')
+    const area = screen.getByTestId('brush-area')
+    fireEvent.pointerDown(area, { button: 0, pointerId: 1, isPrimary: true })
+    fireEvent.pointerUp(area, { pointerId: 1 })
+    expect(local.paint).not.toHaveBeenCalled()
+  })
+
+  it('can be done with the keyboard: a cross that the arrow keys move, and Enter', () => {
+    const { local } = show([], { tool: { type: 'object', op: null } })
+    const area = screen.getByRole('button', { name: 'Choose the object at a place' })
+    fireEvent.keyDown(area, { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyDown(area, { key: 'ArrowUp' })
+    fireEvent.keyDown(area, { key: 'Enter' })
+    const [[x, y]] = local.pickObject.mock.calls[0]
+    expect(x).toBeCloseTo(0.55)
+    expect(y).toBeCloseTo(0.49)
+  })
+
+  it('marks truly what an object adds and what it leaves out', () => {
+    const image: MaskPart = { type: 'image', image: 'a', quarters: 0, feather: 0 }
+    const points = [{ x: 0.5, y: 0.5, keep: true }]
+    const { unmount } = show([image], { points })
+    expect(screen.getByText('+')).toBeInTheDocument()
+    unmount()
+    show([{ ...image, op: 'subtract' }], { points })
+    expect(screen.getByText('−')).toBeInTheDocument()
+  })
+  it('shows the brush while its size changes, as a finger has no cursor', () => {
+    const mask = [createMaskPart('brush')]
+    const layer = { id: 'l', name: 'l', enabled: true, opacity: 1, look: createLayerLook(), mask }
+    const at = (size: number) => (
+      <PhotoToolOverlay
+        map={map}
+        state={{ ...createDefaultQuickFixState(), layers: [layer] }}
+        width={400}
+        height={300}
+        adjustments={null}
+        source={{ url: '/photo', assetId: 'a' }}
+        local={
+          {
+            ...{ tool: { type: 'mask', part: 0 }, layer, part: mask[0], limit: null, works: [] },
+            brush: { size, softness: 0.5, opacity: 1 },
+          } as unknown as LocalEdits
+        }
+        viewer={{ left: 0, top: 0, right: 400, bottom: 300 }}
+        adjusting={false}
+      />
+    )
+    vi.useFakeTimers()
+    const { rerender } = render(at(0.5))
+    expect(screen.queryByTestId('brush-preview')).toBeNull()
+    rerender(at(0.6))
+    expect(screen.getByTestId('brush-preview')).toHaveStyle({ left: '200px', top: '150px' })
+    act(() => void vi.runAllTimers())
+    expect(screen.queryByTestId('brush-preview')).toBeNull()
+    vi.useRealTimers()
   })
 })

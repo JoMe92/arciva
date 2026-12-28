@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   prepareFilling: vi.fn(),
   encodePng: vi.fn(),
   storedMask: vi.fn(),
+  renderLayerMask: vi.fn(),
 }))
 vi.mock('../../../../shared/api/editTools', async (original) => ({
   ...(await original<object>()),
@@ -40,6 +41,7 @@ vi.mock('../objectPlaces', async (original) => ({
 vi.mock('../../worker/client', () => ({
   findHealSource: vi.fn(),
   renderColor: mocks.renderColor,
+  renderLayerMask: mocks.renderLayerMask,
 }))
 vi.mock('../photoPixels', () => ({
   colorAt: vi.fn(),
@@ -170,6 +172,26 @@ describe('objects', () => {
       expect(hook.current.local.layer?.mask).toEqual([{ ...part, image: 'image-1', quarters: 0 }])
     )
     expect(mocks.storedMask.mock.lastCall?.slice(0, 2)).toEqual(['a', part])
+  })
+
+  it('are taken away where the layer covers the place, and added where it does not', async () => {
+    const hook = open()
+    act(() => hook.current.local.addLayer('linear'))
+    act(() => hook.current.local.startMask('image', true))
+    // A tree in front of the sky, which a gradient covers.
+    mocks.renderLayerMask.mockResolvedValue({ width: 4, height: 4, data: mask(16) })
+    act(() => hook.current.local.pickObject([0.1, 0.1]))
+    await waitFor(() => expect(hook.current.local.layer?.mask).toHaveLength(2))
+    await waitFor(() => expect(hook.current.local.working).toBe(false))
+    expect(hook.current.local.part).toMatchObject({ type: 'image', op: 'subtract' })
+
+    // One that the gradient does not reach.
+    mocks.renderLayerMask.mockResolvedValue({ width: 4, height: 4, data: mask(0) })
+    act(() => hook.current.local.pickObject([0.9, 0.9]))
+    await waitFor(() => expect(hook.current.local.layer?.mask).toHaveLength(3))
+    await waitFor(() => expect(hook.current.local.working).toBe(false))
+    expect(hook.current.local.part).toMatchObject({ type: 'image', op: 'add' })
+    expect(hook.current.local.layer?.mask[1]).toMatchObject({ op: 'subtract' })
   })
 
   it('make no layer if there is nothing', async () => {

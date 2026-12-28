@@ -35,7 +35,7 @@ import {
 import Tabs from '../../../components/Tabs'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
-import { MaskIcon } from '../../../shared/icons/EditPartIcons'
+import { MaskIcon, RetouchIcon } from '../../../shared/icons/EditPartIcons'
 import { EditPanelContext, type CropInPanel, type EditPanel } from './editContext'
 import { useLiveEdits } from './useLiveEdits'
 import { HistogramIcon } from './PhotoTonesPanel'
@@ -459,8 +459,10 @@ function QuickFixPanelComponent({
         ...(hasMask ? [{ value: 'mask' as const, label: t('Mask'), icon: MaskIcon }] : []),
         ...tabs.map(({ value, label, icon }) => ({
           value,
-          label,
-          icon,
+          // The layers are not in it on a wide screen, so it has only one tool.
+          ...(value === 'local' && !compact
+            ? { label: t('Retouch'), icon: RetouchIcon }
+            : { label, icon }),
           changed: changedTools.some(
             (changed) => changed.tab === value && offered.includes(changed)
           ),

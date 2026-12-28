@@ -143,6 +143,7 @@ import { useFilmDeveloper, type FilmPart } from './film/useFilmDeveloper'
 import type { FilmKind } from './film/types'
 import { useAutoAdjust } from './useAutoAdjust'
 import { useLayerKeys } from './layers/useLayerKeys'
+import { isDrawn } from './layers/layerState'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useRoomBesideAgent } from '../agent/agentSize'
@@ -3508,7 +3509,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!canCopyEdits || !copySource) return
     const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
     setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
-    setNotice({ message: t('Edits copied.') })
+    const left = copySource.layers.filter(isDrawn).length
+    // They belong to places of this photo.
+    const without = count(
+      left,
+      '{n} painted layer was not copied.',
+      '{n} painted layers were not copied.'
+    )
+    setNotice({ message: left ? `${t('Edits copied.')} ${without}` : t('Edits copied.') })
   }
   // Part of the history, so that the back gesture leaves the comparison.
   const comparedIds = (location.state as { compare?: string[] } | null)?.compare

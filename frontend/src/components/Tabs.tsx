@@ -50,10 +50,14 @@ export default function Tabs<T extends string>({
     [watchEdges]
   )
   useEffect(() => {
-    // On a narrow phone, the chosen one may be outside.
-    barRef.current
-      ?.querySelector('[aria-selected="true"]')
-      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    // On a narrow phone, the chosen one may be outside, also after the phone was turned.
+    const show = () =>
+      barRef.current
+        ?.querySelector('[aria-selected="true"]')
+        ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    show()
+    window.addEventListener('resize', show)
+    return () => window.removeEventListener('resize', show)
   }, [value])
 
   return (

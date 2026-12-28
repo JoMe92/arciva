@@ -7,8 +7,8 @@ import {
   DevelopIcon,
   LightIcon,
   LooksIcon,
-  RetouchIcon,
 } from '../../../shared/icons/EditPartIcons'
+import { LayersIcon } from './maskIcons'
 
 export type ToolTab = 'develop' | 'light' | 'color' | 'crop' | 'detail' | 'looks' | 'local'
 
@@ -35,7 +35,8 @@ export const TOOL_TABS: { value: ToolTab; label: string; icon: typeof LightIcon 
   { value: 'detail', label: t('Detail'), icon: DetailIcon },
   // Belongs after "Develop" as soon as a look no longer replaces the values of the other tools.
   { value: 'looks', label: t('Looks'), icon: LooksIcon },
-  { value: 'local', label: t('Retouch'), icon: RetouchIcon },
+  // Beside a photo, the layers are above the tools, and only retouching is left.
+  { value: 'local', label: t('Layers'), icon: LayersIcon },
 ]
 
 /**

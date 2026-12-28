@@ -61,7 +61,10 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 "look": {
   "id": "uuid or name of a built-in one", "name": "Evening",  // only to show which one it is
   "strength": 0.8,          // 0 to 1
-  "adjustments": { … }      // those of a layer, and lut, grain and vignette
+  "adjustments": { … },     // those of a layer, and lut, grain and vignette
+  // Only for a look with a camera profile. `before` comes back when the look leaves,
+  // unless the user chose another profile since.
+  "profiles": { "set": { "profile": "…" }, "before": { "profile": "…" } }
 }
 ```
 
@@ -77,6 +80,7 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 ## Saved looks and templates
 
 - `looks` gets `category` (text, up to 40, may be empty). `PATCH /v1/looks/{id}` changes name, category and adjustments. Built-in ones use `color`, `bw` and `film`, users their own text.
+- Saving a look from a photo that has one: `over` is the present step, and the server makes one look of both. `own` is what the photo had in its own sliders then; it is answered, and can be sent to bring back a look that was deleted.
 - `layer_presets`: account, name (unique for the account), settings, position. `GET`, `POST`, `PATCH`, `DELETE` under `/v1/layer-presets`; `PATCH` also takes `position`. A name that is taken gives 409, and an account can have 200.
 
 ```jsonc
@@ -90,6 +94,8 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 }
 ```
 
+- A template of several layers has `group`, a list of 2 to 16 layers, each with the fields above.
+- Soft hyphens are not stored in names, and names count as the same without regard to capital letters.
 - A layer may have `preset` (text, up to 40): from which template it is. Dodge & Burn finds its two layers by `dodge` and `burn`.
 - Painted parts and found objects are never saved in a template. The server leaves them out, and the interface says so before saving.
 

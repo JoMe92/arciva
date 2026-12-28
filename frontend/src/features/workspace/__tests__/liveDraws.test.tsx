@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,34 +20,39 @@ vi.mock('../components/QuickFixSlider', async (load) => {
   }
 })
 
+/** The slider for the exposure, in the panel. */
+function openPanel(onChange: () => void, onLive?: () => void) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <QuickFixPanel
+          compact={false}
+          hasSelection
+          selectionCount={1}
+          cropping={false}
+          quickFixState={createDefaultQuickFixState()}
+          onQuickFixChange={onChange}
+          onQuickFixGroupReset={vi.fn()}
+          onQuickFixGlobalReset={vi.fn()}
+          onLiveStateChange={onLive}
+          previewBusy={false}
+          onUndo={vi.fn()}
+          onRedo={vi.fn()}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  fireEvent.click(screen.getByRole('tab', { name: 'Light' }))
+  return screen.getByRole('slider', { name: 'Exposure' })
+}
+
 describe('while a slider moves', () => {
   beforeEach(() => window.localStorage.clear())
 
   it('draws only the tools whose values change', () => {
     const onChange = vi.fn()
     const onLive = vi.fn()
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <QuickFixPanel
-            compact={false}
-            hasSelection
-            selectionCount={1}
-            cropping={false}
-            quickFixState={createDefaultQuickFixState()}
-            onQuickFixChange={onChange}
-            onQuickFixGroupReset={vi.fn()}
-            onQuickFixGlobalReset={vi.fn()}
-            onLiveStateChange={onLive}
-            previewBusy={false}
-            onUndo={vi.fn()}
-            onRedo={vi.fn()}
-          />
-        </MemoryRouter>
-      </QueryClientProvider>
-    )
-    fireEvent.click(screen.getByRole('tab', { name: 'Light' }))
-    const slider = screen.getByRole('slider', { name: 'Exposure' })
+    const slider = openPanel(onChange, onLive)
     fireEvent.change(slider, { target: { value: '1' } })
     // The first movement also marks the tool and its part as changed.
     drawn.length = 0
@@ -61,6 +66,19 @@ describe('while a slider moves', () => {
     expect(drawn.filter((label) => label === 'Exposure')).toHaveLength(1)
     for (const other of ['Temperature', 'Saturation', 'Sharpening', 'Amount'])
       expect(drawn).not.toContain(other)
+  })
+
+  it('makes one step to undo of a drag', () => {
+    const onChange = vi.fn()
+    const slider = openPanel(onChange)
+    fireEvent.pointerDown(slider, { pointerId: 1 })
+    fireEvent.change(slider, { target: { value: '2' } })
+    // Both end the drag, before the panel is drawn again.
+    act(() => {
+      fireEvent.pointerUp(slider, { pointerId: 1 })
+      fireEvent.blur(slider)
+    })
+    expect(onChange).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the values that did not change', () => {

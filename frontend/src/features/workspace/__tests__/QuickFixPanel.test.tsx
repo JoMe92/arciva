@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -565,13 +565,20 @@ describe('QuickFixPanel', () => {
     const several = { selectionCount: 3, onApplyToSelectionChange: vi.fn() }
     const { unmount } = renderPanel(compact, undefined, several)
     expect(screen.getByRole('switch', { name: 'Edit all 3 selected photos' })).not.toBeChecked()
-    expect(screen.getByText('Changes apply only to the open photo.')).toBeInTheDocument()
+    // Once is enough.
+    expect(screen.queryByText(/^Changes apply/)).toBeNull()
     if (!compact) expect(screen.getByRole('button', { name: 'Reset all' })).toBeEnabled()
     unmount()
 
     renderPanel(compact, undefined, { ...several, applyToSelection: true, editedCount: 3 })
-    expect(screen.getByText('Changes apply to 3 photos.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Edit all 3 selected photos' })).toBeChecked()
+    expect(screen.queryByText(/^Changes apply/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reset all' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reset 3 photos' })).toBeInTheDocument()
+    cleanup()
+
+    // The open photo is none of the selected ones, and changes with them.
+    renderPanel(compact, undefined, { ...several, applyToSelection: true, editedCount: 4 })
+    expect(screen.getByText('Changes apply to 4 photos.')).toBeInTheDocument()
   })
 })

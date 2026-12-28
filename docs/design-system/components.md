@@ -202,8 +202,8 @@ A mark at the edge stands out of the wheel: leave 12 px, also with `scroll-margi
 
 Without its slider, a dot beside the name says that the brightness is changed, and a sentence says where it is. With text at 200 % the wheels keep their size in px, and the tools scroll.
 
-- The name is a button that makes the wheel large. The large one takes the place of all of them, and the area is always as high as the higher of both, so nothing below it moves. It has hue and saturation as numbers that can be typed, and the brightness, in a low area beside it.
-- "All wheels", Escape or the back of the phone (`useBack`) leads back, and the focus returns to the name.
+- The name is a button that makes the wheel large. The large one takes the place of all of them, and the area is always as high as the higher of both, so nothing below it moves. It has hue and saturation as numbers that can be typed, and the brightness, in a low area beside it. Beside it, its name has a line of its own. In the lowest area it shares it with "All wheels", which is only an icon then, so the name is never cut.
+- "All wheels", Escape or, in the app, the back of the phone (`useBack`) leads back, and the focus returns to the name.
 - Only the wheel that changes is drawn again: a drag does this for every picture of the screen.
 
 `.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.

@@ -182,7 +182,8 @@ function LargeWheel({ layout, ...props }: WheelProps & { layout: WheelLayout['la
     // Only as far as needed: on a phone, a part may lie outside of what is in sight.
     block.current?.scrollIntoView?.({ block: 'nearest' })
   }, [])
-  const isBeside = layout.controls === 'beside'
+  const isLow = layout.controls === 'low'
+  const isBeside = isLow || layout.controls === 'beside'
   const numbers = [
     {
       name: t('Hue'),
@@ -203,7 +204,7 @@ function LargeWheel({ layout, ...props }: WheelProps & { layout: WheelLayout['la
       role="group"
       aria-label={label}
       // The mark stands out of the wheel at its edge.
-      className={`scroll-my-3 [grid-area:1/1] ${isBeside ? 'flex items-center gap-3' : ''}`}
+      className={`${isLow ? 'scroll-my-px' : 'scroll-my-3'} [grid-area:1/1] ${isBeside ? 'flex items-center gap-3' : ''}`}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.preventDefault()
@@ -216,22 +217,25 @@ function LargeWheel({ layout, ...props }: WheelProps & { layout: WheelLayout['la
         <Wheel {...props} />
       </div>
       <div className="min-w-0 flex-1">
+        {isBeside && !isLow ? <p className="text-footnote font-semibold">{label}</p> : null}
         <div className={`wide-bar flex items-center gap-1 ${isBeside ? '' : 'mt-1 flex-wrap'}`}>
-          <span
-            className={`min-w-0 truncate text-footnote font-semibold ${
-              isBeside ? 'flex-1' : 'flex-auto'
-            }`}
-          >
-            {label}
-          </span>
+          {isBeside && !isLow ? null : (
+            <span className="min-w-0 flex-auto truncate text-footnote font-semibold">{label}</span>
+          )}
           <button
             ref={back}
             type="button"
             onClick={() => onEnlarge(null)}
-            className="btn btn--plain btn--compact gap-1.5 px-2"
+            aria-label={isLow ? t('All wheels') : undefined}
+            title={isLow ? t('All wheels') : undefined}
+            className={
+              isLow
+                ? 'icon-button icon-button--plain'
+                : `btn btn--plain btn--compact gap-1.5 px-2 ${isBeside ? '-ml-2 mr-auto' : ''}`
+            }
           >
-            {isBeside ? null : <AllFourIcon className="h-4 w-4 text-text-muted" />}
-            {t('All wheels')}
+            <AllFourIcon className="h-4 w-4 flex-shrink-0 text-text-muted" />
+            {isLow ? null : t('All wheels')}
           </button>
           <ResetWheel {...props} />
         </div>
@@ -240,9 +244,11 @@ function LargeWheel({ layout, ...props }: WheelProps & { layout: WheelLayout['la
             <span
               key={name}
               className={`flex min-w-0 ${
-                isBeside
-                  ? 'h-13 flex-col items-start [&>button]:-ml-2 [&>button]:min-w-11 [&>button]:text-left'
-                  : 'h-8 items-center gap-2 pointer-coarse:h-11'
+                isLow
+                  ? 'h-7 items-center gap-1 pointer-coarse:h-13 pointer-coarse:flex-col pointer-coarse:items-start pointer-coarse:gap-0 [&>input]:w-11 pointer-coarse:[&>button]:-ml-2 pointer-coarse:[&>button]:min-w-11 pointer-coarse:[&>button]:text-left'
+                  : isBeside
+                    ? 'h-13 flex-col items-start [&>button]:-ml-2 [&>button]:min-w-11 [&>button]:text-left'
+                    : 'h-8 items-center gap-2 pointer-coarse:h-11'
               }`}
             >
               {name}

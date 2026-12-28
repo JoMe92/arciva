@@ -43,7 +43,7 @@ beforeEach(() => rememberGroup('Color Grading', true))
 describe('the four wheels', () => {
   it('are there at once, each with its brightness, and blending and balance once', () => {
     show()
-    for (const name of ['Dark', 'Midtones', 'Bright', 'All']) {
+    for (const name of ['Shadows', 'Midtones', 'Highlights', 'All']) {
       const group = within(screen.getByRole('group', { name }))
       expect(group.getByRole('slider', { name: `Color, ${name}` })).toBeInTheDocument()
       expect(group.getByRole('slider', { name: `Brightness, ${name}` })).toBeInTheDocument()
@@ -69,12 +69,12 @@ describe('the four wheels', () => {
 
   it('do not jump when the mark is touched, and ignore a second finger', () => {
     const state = show({ shadows: { hue: 90, saturation: 0.5, luminance: 0 } })
-    fireEvent.pointerDown(wheel('Dark'), { ...at(80, 50), pointerType: 'touch' })
+    fireEvent.pointerDown(wheel('Shadows'), { ...at(80, 50), pointerType: 'touch' })
     expect(state.current.shadows).toMatchObject({ hue: 90, saturation: 0.5 })
-    fireEvent.pointerDown(wheel('Dark'), at(10, 10, 2))
-    fireEvent.pointerMove(wheel('Dark'), at(10, 10, 2))
+    fireEvent.pointerDown(wheel('Shadows'), at(10, 10, 2))
+    fireEvent.pointerMove(wheel('Shadows'), at(10, 10, 2))
     expect(state.current.shadows).toMatchObject({ hue: 90, saturation: 0.5 })
-    fireEvent.pointerMove(wheel('Dark'), at(90, 50))
+    fireEvent.pointerMove(wheel('Shadows'), at(90, 50))
     expect(state.current.shadows).toMatchObject({ hue: 90, saturation: 0.7 })
   })
 
@@ -97,7 +97,7 @@ describe('the four wheels', () => {
       )
     }
     render(<Panel />)
-    const dark = wheel('Dark')
+    const dark = wheel('Shadows')
     fireEvent.pointerDown(dark, at(75, 50))
     act(() => {
       const event = (type: string, x: number) =>
@@ -111,9 +111,9 @@ describe('the four wheels', () => {
 
   it('keep the hue when the mark crosses the middle', () => {
     const state = show({ shadows: { hue: 200, saturation: 0.5, luminance: 0 } })
-    fireEvent.pointerDown(wheel('Dark'), at(50, 5))
-    fireEvent.pointerMove(wheel('Dark'), at(5, 50))
-    fireEvent.pointerMove(wheel('Dark'), at(50, 50))
+    fireEvent.pointerDown(wheel('Shadows'), at(50, 5))
+    fireEvent.pointerMove(wheel('Shadows'), at(5, 50))
+    fireEvent.pointerMove(wheel('Shadows'), at(50, 50))
     expect(state.current.shadows).toMatchObject({ hue: 270, saturation: 0 })
   })
 
@@ -122,10 +122,13 @@ describe('the four wheels', () => {
     show()
     expect(drawn).toHaveBeenCalledTimes(4)
     drawn.mockClear()
-    fireEvent.pointerDown(wheel('Bright'), at(75, 50))
-    fireEvent.pointerMove(wheel('Bright'), at(80, 50))
+    fireEvent.pointerDown(wheel('Highlights'), at(75, 50))
+    fireEvent.pointerMove(wheel('Highlights'), at(80, 50))
     fireEvent.change(screen.getByRole('slider', { name: 'Balance' }), { target: { value: 20 } })
-    expect(drawn.mock.calls.map(([{ label }]) => label)).toEqual(['Color, Bright', 'Color, Bright'])
+    expect(drawn.mock.calls.map(([{ label }]) => label)).toEqual([
+      'Color, Highlights',
+      'Color, Highlights',
+    ])
     drawn.mockRestore()
   })
 
@@ -133,14 +136,14 @@ describe('the four wheels', () => {
     const tint = { hue: 40, saturation: 0.3, luminance: 0.2 }
     const state = show({ shadows: tint, highlights: tint })
     expect(screen.getByRole('button', { name: 'Reset Midtones' })).toBeDisabled()
-    fireEvent.click(screen.getByRole('button', { name: 'Reset Dark' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Shadows' }))
     expect(state.current).toMatchObject({ shadows: plain.shadows, highlights: tint })
   })
 
   it('get the focus when a key reset them, as the button is gone', () => {
     show({ shadows: { hue: 40, saturation: 0.3, luminance: 0 } })
-    fireEvent.click(screen.getByRole('button', { name: 'Reset Dark' }), { detail: 0 })
-    expect(screen.getByRole('slider', { name: 'Color, Dark' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Shadows' }), { detail: 0 })
+    expect(screen.getByRole('slider', { name: 'Color, Shadows' })).toHaveFocus()
   })
 })
 
@@ -167,7 +170,7 @@ describe('the keys of a wheel', () => {
 describe('the large wheel', () => {
   it('has hue and saturation as numbers that can be typed', () => {
     const state = show()
-    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Bright' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Highlights' }))
     const enter = (name: RegExp, value: string) => {
       fireEvent.click(screen.getByRole('button', { name }))
       const field = screen.getByRole('textbox')

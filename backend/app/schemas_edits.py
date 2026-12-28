@@ -822,6 +822,15 @@ PresetStart = Literal[
 ]
 
 
+def plain_name(value: Any) -> Any:
+    """Without soft hyphens. Translations have them, nobody sees them, and they would
+    make two names of one."""
+    return value.replace("\u00ad", "") if isinstance(value, str) else value
+
+
+PresetName = Annotated[SavedName, BeforeValidator(plain_name)]
+
+
 class PresetBrush(BaseModel):
     size: Length
     hardness: Share = 0.0
@@ -841,7 +850,7 @@ class PresetLayerSettings(BaseModel):
 
 
 class PresetLayer(PresetLayerSettings):
-    name: SavedName
+    name: PresetName
 
 
 class LayerPresetSettings(PresetLayerSettings):
@@ -852,13 +861,13 @@ class LayerPresetSettings(PresetLayerSettings):
 
 
 class LayerPresetIn(LayerPresetSettings):
-    name: SavedName
+    name: PresetName
 
 
 class LayerPresetPatch(BaseModel):
     """What is missing stays."""
 
-    name: Optional[SavedName] = None
+    name: Optional[PresetName] = None
     opacity: Optional[Share] = None
     adjustments: Optional[LayerAdjustments] = None
     start: Optional[PresetStart] = None

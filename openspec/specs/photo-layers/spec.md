@@ -180,6 +180,7 @@ Where a new layer begins, the editor SHALL also offer templates, in sight at onc
 - **THEN** there is one layer that lightens and one that darkens, and a soft and weak brush is ready, with which every stroke adds a little
 - **AND** one press or `O` changes between both, and they can be limited to shadows, midtones or highlights without losing what was painted
 - **AND** the color of the mask is not shown until the user asks for it
+- **AND** choosing one of the two again turns the brush on
 
 #### Scenario: Dodge & Burn again
 - **WHEN** the photo has both layers already

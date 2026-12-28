@@ -484,7 +484,8 @@
   }
 
   .action-row > span:last-child {
-    overflow-wrap: break-word;
+    /* Also a long word leaves the menu beside it its room. */
+    overflow-wrap: anywhere;
   }
 
   .action-row:hover {
@@ -551,10 +552,13 @@
 
   /* The menu beside it, or the field for its name. */
   .action-list--tiles > li > :not(.action-row) {
+    flex-shrink: 0;
     align-self: center;
   }
 
   .action-list--tiles .action-row {
+    min-width: 0;
+    flex: 1;
     border-radius: inherit;
   }
 

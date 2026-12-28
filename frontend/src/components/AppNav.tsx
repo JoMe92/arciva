@@ -16,7 +16,7 @@ import SettingsIcon from '../shared/icons/SettingsIcon'
 import SettingsDialog from './modals/SettingsDialog'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { AgentButton } from '../features/agent/Agent'
-import { useNarrowPage } from '../features/agent/agentSize'
+import { useNarrowPage, usePageFrom } from '../features/agent/agentSize'
 import { useNewSelections } from '../features/galleries/useNewSelections'
 import { ChevronLeftIcon, FolderIcon } from '../features/workspace/components/icons'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
@@ -138,6 +138,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
   const { user, logout } = useAuth()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
+  // Beside a wide chat, the names of the places would push the actions out of the page.
+  const named = usePageFrom(760)
   const pages = usePages()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -183,16 +185,20 @@ export function AppHeader({ title, children }: { title: string; children?: React
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         ) : (
           <nav aria-label={t('Main')} className="flex flex-1 gap-1">
-            {pages.map(({ to, label, active, current }) => (
+            {pages.map(({ to, label, Icon, active, current }) => (
               <Link
                 key={to}
                 to={to}
                 aria-current={current}
                 data-active={active || undefined}
-                aria-label={to === '/library' ? newsLabel(label, news) : undefined}
+                aria-label={
+                  (to === '/library' ? newsLabel(label, news) : undefined) ??
+                  (named ? undefined : label)
+                }
+                title={named ? undefined : label}
                 className="nav-link"
               >
-                {label}
+                {named ? label : <Icon className="h-5 w-5" aria-hidden="true" />}
                 {to === '/library' ? <News>{news}</News> : null}
               </Link>
             ))}

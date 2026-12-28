@@ -2,7 +2,7 @@ import DeleteQuestion from '../../components/DeleteQuestion'
 import Disclosure from '../../components/Disclosure'
 import List, { ListRow } from '../../components/List'
 import OptionCards from '../../components/OptionCards'
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import { SkippedPhotos } from './SkippedPhotos'
@@ -44,6 +44,8 @@ export type ExportablePhoto = Pick<Photo, 'id' | 'thumbSrc' | 'pairedAssetType' 
 type ExportDialogProps = {
   isOpen: boolean
   photos: ExportablePhoto[]
+  /** The small picture of a photo with its edits. The library has only the files. */
+  pictureOf?: (id: string) => ReactNode
   /** The photos are all that are shown, not a selection. */
   everything?: boolean
   /** More photos are on their way. The export waits for them. */
@@ -69,6 +71,7 @@ export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
 
 function ExportContent({
   photos,
+  pictureOf,
   everything = false,
   incomplete = false,
   projectId,
@@ -313,9 +316,9 @@ function ExportContent({
           {photos.slice(0, SHOWN_PHOTOS).map((photo) => (
             <span
               key={photo.id}
-              className="h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
+              className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
             >
-              <SmallPicture src={photo.thumbSrc} />
+              {pictureOf ? pictureOf(photo.id) : <SmallPicture src={photo.thumbSrc} />}
             </span>
           ))}
         </div>

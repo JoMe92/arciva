@@ -437,8 +437,8 @@ function useEditedThumb(
   )
 }
 
-/** A photo in the filmstrip with its edits. It takes the picture of the grid if there is one. */
-function StripImage({ photo, state }: { photo: Photo; state?: QuickFixState | null }) {
+/** A small photo with its edits, as in the filmstrip. It takes the picture of the grid if there is one. */
+export function StripImage({ photo, state }: { photo: Photo; state?: QuickFixState | null }) {
   const file = cachedThumb(photo)
   const image = useEditedThumb(photo, state, file ?? null, true)
   const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'

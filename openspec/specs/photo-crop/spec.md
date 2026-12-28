@@ -141,6 +141,10 @@ A user SHALL be able to correct the perspective of a photo with two to four line
 - **THEN** it is chosen, looks different from the others, and its ends can be dragged until another place is tapped or a new line is drawn
 - **AND** with four lines, every end can be dragged at once, as no new line can begin there
 
+#### Scenario: Another photo comes while a line is held
+- **WHEN** a user drags the end of a line or draws a new one, and a key or a click opens another photo
+- **THEN** the moved end, or the new line if it is longer than a tap, is saved for the photo it was made on
+
 #### Scenario: Leaning walls on a wide screen
 - **WHEN** a user opens the crop at 1440×900 pixels
 - **THEN** the title of "Geometry" is in sight, and "Leaning walls?" beside the angle leads there also where the screen is lower

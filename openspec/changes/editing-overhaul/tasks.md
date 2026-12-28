@@ -5,9 +5,9 @@ Each part is a pull request of its own.
 - [x] 0.2 Formats on the server: perspective, grain, look, templates. With a second account
 
 ## A. Order
-- [ ] A.1 Develop as its own part, and the bar with a symbol and a word
+- [x] A.1 Develop as its own part, and the bar with a symbol and a word
 - [x] A.2 Color or Black & White first
-- [ ] A.3 One "Auto" for the crop
+- [x] A.3 One "Auto" for the crop
 - [x] A.4 Waiting at the place that is worked on, with "Cancel"
 
 ## B. Layers
@@ -28,7 +28,7 @@ Each part is a pull request of its own.
 
 ## F. Perspective
 - [x] F.1 Renderer: corners from lines, covered part
-- [ ] F.2 Lines on the photo, "Auto", crop without empty corners
+- [x] F.2 Lines on the photo, "Auto", crop without empty corners
 
 ## G. Grain
 - [x] G.1 Renderer: profiles, size by the picture

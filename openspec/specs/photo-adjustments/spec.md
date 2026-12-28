@@ -40,6 +40,10 @@ Edits, ratings, colour labels and picks SHALL be kept on the device until the se
 - **WHEN** a photo was removed from the project meanwhile
 - **THEN** a notice says that its changes could not be saved, and why
 
+#### Scenario: Older answer arrives after the edit
+- **WHEN** the page has asked for the open photo again, and the answer from before an edit arrives after that edit was saved
+- **THEN** the photo keeps the edit on the screen, the next edit is based on it, and the page asks again
+
 #### Scenario: Changed on another device meanwhile
 - **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
 - **THEN** the later edit stays, the other one is among the versions of the photo, and a notice says so

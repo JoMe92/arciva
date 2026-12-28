@@ -8,21 +8,82 @@ export default {
   'Galleries on the internet': 'Galerien im Internet',
   'For clients who only have a browser. Arciva sends copies of the shared photos to a small server on the internet. Your own server stays closed, and nobody reaches it from there.':
     'Für Kunden, die nur einen Browser haben. Arciva schickt Kopien der geteilten Fotos an einen kleinen Server im Internet. Dein eigener Server bleibt geschlossen, und von dort kommt niemand an ihn heran.',
-  'Where the gallery host runs': 'Wo der Galerie-Server läuft',
-  'Fly.io': 'Fly.io',
+  'Gallery host': 'Galerie-Server',
+  'Set up a new gallery host': 'Neuen Galerie-Server einrichten',
+  'Arciva does it for you, in your account at Fly.io.':
+    'Das macht Arciva für dich, in deinem Konto bei Fly.io.',
+  'I have a gallery host already': 'Ich habe schon einen Galerie-Server',
+  'At Fly.io. Arciva connects to it and updates it.':
+    'Bei Fly.io. Arciva verbindet sich damit und aktualisiert ihn.',
+  'For a gallery host that you run yourself.': 'Für einen Galerie-Server, den du selbst betreibst.',
   'Another server': 'Anderer Server',
   'Log in at <0>fly.io</0>. You need an account with a way to pay or credit. Without visitors, it costs about 15 cents a month.':
     'Melde dich bei <0>fly.io</0> an. Du brauchst ein Konto mit Zahlungsmittel oder Guthaben. Ohne Besucher kostet es etwa 15 Cent im Monat.',
-  'Create a token under <0>Access Tokens</0>, and copy it.':
-    'Erstelle unter <0>Access Tokens</0> ein Token, und kopiere es.',
-  'Paste it here. Arciva then sets up everything in your account.':
-    'Füge es hier ein. Arciva richtet dann alles in deinem Konto ein.',
+  'Checking whether Fly.io can load the gallery host…':
+    'Es wird geprüft, ob Fly.io den Galerie-Server laden kann…',
+  'Nothing can be set up at Fly.io right now, and you need no token yet: the gallery host of this version of Arciva is not public, so Fly.io cannot load it. Try again after the next update of Arciva, or <0>publish your own build</0>.':
+    'Bei Fly.io lässt sich gerade nichts einrichten, und du brauchst noch kein Token: Der Galerie-Server dieser Version von Arciva ist nicht öffentlich, deshalb kann Fly.io ihn nicht laden. Versuch es nach der nächsten Aktualisierung von Arciva noch einmal, oder <0>veröffentliche deinen eigenen Build</0>.',
+  'Check again': 'Noch einmal prüfen',
+  'Create a token that works for one hour. Run this in a terminal in which <0>flyctl</0> is logged in:':
+    'Erstelle ein Token, das eine Stunde lang gilt. Führe das in einem Terminal aus, in dem <0>flyctl</0> angemeldet ist:',
+  'The command is selected. Copy it from here.': 'Der Befehl ist markiert. Kopiere ihn von hier.',
+  'Without a terminal:': 'Ohne Terminal:',
+  'choose your organisation at fly.io, and create it under “Tokens”.':
+    'Wähle bei fly.io deine Organisation, und erstelle es unter „Tokens“.',
+  'open the application at fly.io, and create it under “Tokens”.':
+    'Öffne die Anwendung bei fly.io, und erstelle es unter „Tokens“.',
+  'Paste all of the token below. The word <0>FlyV1</0> at the beginning belongs to it.':
+    'Füge das ganze Token unten ein. Das Wort <0>FlyV1</0> am Anfang gehört dazu.',
+  'Does Fly.io demand single sign-on?': 'Fly.io verlangt Single Sign-on?',
+  'Fly.io gives you no personal token as soon as one organisation of your account demands single sign-on. That is not your mistake.':
+    'Fly.io gibt dir kein persönliches Token, sobald eine Organisation deines Kontos Single Sign-on verlangt. Das ist kein Fehler von dir.',
+  'You do not need a personal token. The one described here is only for your own organisation or gallery host.':
+    'Du brauchst kein persönliches Token. Das hier beschriebene gilt nur für deine eigene Organisation oder deinen Galerie-Server.',
+  'If Fly.io refuses this one as well, check with which account you are logged in. You can also create an account of its own for the galleries, outside of that organisation.':
+    'Verweigert Fly.io auch dieses, prüfe, mit welchem Konto du angemeldet bist. Du kannst auch ein eigenes Konto für die Galerien anlegen, das nicht zu dieser Organisation gehört.',
+  'Name of your gallery host': 'Name deines Galerie-Servers',
+  'The part before “.fly.dev” in its address.': 'Der Teil vor „.fly.dev“ in seiner Adresse.',
+  'Its galleries stay, and it gets the version that fits this Arciva.':
+    'Seine Galerien bleiben, und er bekommt die Version, die zu diesem Arciva passt.',
+  'Its galleries stay. Fly.io cannot load a newer version at the moment, so it keeps the one it has.':
+    'Seine Galerien bleiben. Fly.io kann gerade keine neuere Version laden, deshalb behält er seine.',
+  'Another Arciva that uses it has to be connected again afterwards.':
+    'Ein anderes Arciva, das ihn benutzt, musst du danach neu verbinden.',
+
+  // Storage and downloads
+  'Storage and downloads': 'Speicher und Downloads',
+  'Photos to look at need little. Finished photos in full size need much more.':
+    'Fotos zum Ansehen brauchen wenig. Fertige Fotos in voller Größe brauchen viel mehr.',
+  'Asking the gallery host…': 'Der Galerie-Server wird gefragt…',
+  'This gallery host is too old to say how much fits. Choose “Update or connect again” first.':
+    'Dieser Galerie-Server ist zu alt, um zu sagen, wie viel hineinpasst. Wähle zuerst „Aktualisieren oder neu verbinden“.',
+  '{free} of {total} are free.': '{free} von {total} sind frei.',
+  'The storage was enlarged. It can take a moment until this is shown here.':
+    'Der Speicher wurde vergrößert. Es kann einen Moment dauern, bis das hier zu sehen ist.',
+  'Enlarge storage…': 'Speicher vergrößern…',
+  'Limit for one day, in GB': 'Grenze für einen Tag, in GB',
+  'After that, downloads pause until midnight (UTC). Visitors can still look at the photos, choose and comment.':
+    'Danach pausieren Downloads bis Mitternacht (UTC). Besucher können die Fotos weiter ansehen, auswählen und kommentieren.',
+  'If this much is loaded every day, Fly.io charges about {price} a month.':
+    'Wird jeden Tag so viel geladen, berechnet Fly.io etwa {price} im Monat.',
+  'Loaded today: {size}.': 'Heute geladen: {size}.',
+  'Change limit': 'Grenze ändern',
+  'Arciva cannot enlarge it further. Do it at Fly.io instead.':
+    'Weiter kann Arciva ihn nicht vergrößern. Mach es stattdessen bei Fly.io.',
+  'New size of the storage': 'Neue Größe des Speichers',
+  'Prices of December 2026, see <0>Fly.io</0>. The storage can never be made smaller again.':
+    'Preise vom Dezember 2026, siehe <0>Fly.io</0>. Der Speicher lässt sich nie wieder verkleinern.',
+  '{size} GB, {price} a month': '{size} GB, {price} im Monat',
+  'I agree that Fly.io charges me about {price} a month for the storage, instead of about {before}.':
+    'Ich bin einverstanden, dass Fly.io mir für den Speicher etwa {price} im Monat berechnet, statt etwa {before}.',
+  'Enlarging…': 'Wird vergrößert…',
+  'Enlarge to {size} GB': 'Auf {size} GB vergrößern',
   'Token of Fly.io': 'Token von Fly.io',
-  'Arciva uses it only for the setup, and does not keep it. You can delete it at Fly.io afterwards.':
-    'Arciva benutzt es nur zum Einrichten und speichert es nicht. Danach kannst du es bei Fly.io löschen.',
+  'Arciva uses it only this once, and does not keep it. You can delete it at Fly.io afterwards.':
+    'Arciva benutzt es nur dieses eine Mal und speichert es nicht. Danach kannst du es bei Fly.io löschen.',
   'Name of the address': 'Name der Adresse',
-  'Clients see it in the link: https://{name}.fly.dev. If you have a gallery host already, enter its name.':
-    'Kunden sehen ihn im Link: https://{name}.fly.dev. Wenn du schon einen Galerie-Server hast, gib seinen Namen ein.',
+  'Clients see it in the link: https://{name}.fly.dev':
+    'Kunden sehen ihn im Link: https://{name}.fly.dev',
   'Connect with Fly.io': 'Mit Fly.io verbinden',
   'For a gallery host that you run yourself, see <0>the documentation</0>.':
     'Für einen Galerie-Server, den du selbst betreibst, siehe <0>die Dokumentation</0>.',
@@ -68,8 +129,7 @@ export default {
   '2048 pixels wide or high.': '2048 Pixel breit oder hoch.',
   'Large photos take longer to upload, and need more space on the gallery host. About 60 fit into 1 GB.':
     'Große Fotos laden länger hoch und brauchen mehr Platz auf dem Galerie-Server. Etwa 60 passen in 1 GB.',
-  'As large as your photos, with your edits.':
-    'So groß wie deine Fotos, mit deinen Bearbeitungen.',
+  'As large as your photos, with your edits.': 'So groß wie deine Fotos, mit deinen Bearbeitungen.',
   'Visitors see it, but can choose more.': 'Besucher sehen sie, können aber mehr auswählen.',
   'Let visitors give stars': 'Besucher dürfen Sterne vergeben',
   'Let visitors write comments and mark places':
@@ -78,6 +138,17 @@ export default {
     'Jeder mit dem Link kann die Fotos sehen, außer du setzt ein Passwort.',
   'The gallery goes offline within a minute, or as soon as the gallery host can be reached, with everything visitors wrote. The link cannot be brought back. Your photos stay in the library.':
     'Die Galerie geht innerhalb einer Minute offline, oder sobald der Galerie-Server erreichbar ist, mit allem, was Besucher geschrieben haben. Der Link lässt sich nicht zurückholen. Deine Fotos bleiben in der Mediathek.',
+
+  // What a gallery needs
+  'These photos probably do not fit. They need about {size}, and the gallery host has {free} left. Choose fewer photos or a smaller size, or delete old galleries. The owner of the server can enlarge the storage in the settings, under Sharing.':
+    'Diese Fotos passen wahrscheinlich nicht. Sie brauchen etwa {size}, und auf dem Galerie-Server sind noch {free} frei. Nimm weniger Fotos oder eine kleinere Größe, oder lösche alte Galerien. Der Besitzer des Servers kann den Speicher in den Einstellungen unter „Teilen“ vergrößern.',
+  'Needs about {size} on the gallery host.': 'Braucht etwa {size} auf dem Galerie-Server.',
+  'Needs about {size} on the gallery host, which has {free} left.':
+    'Braucht etwa {size} auf dem Galerie-Server. Dort sind noch {free} frei.',
+  'All photos together are about {size}. After {n} complete download, downloads pause until the next day, because the limit is {limit} GB a day. The owner of the server can change it in the settings, under Sharing.':
+    'Alle Fotos zusammen sind etwa {size} groß. Nach {n} vollständigem Download pausieren Downloads bis zum nächsten Tag, denn die Grenze ist {limit} GB am Tag. Der Besitzer des Servers kann sie in den Einstellungen unter „Teilen“ ändern.',
+  'All photos together are about {size}. After {n} complete downloads, downloads pause until the next day, because the limit is {limit} GB a day. The owner of the server can change it in the settings, under Sharing.':
+    'Alle Fotos zusammen sind etwa {size} groß. Nach {n} vollständigen Downloads pausieren Downloads bis zum nächsten Tag, denn die Grenze ist {limit} GB am Tag. Der Besitzer des Servers kann sie in den Einstellungen unter „Teilen“ ändern.',
 
   // State
   'Only {finished} of {total} photos could be prepared. Open the gallery, choose “Update photos”, and add the missing ones again.':

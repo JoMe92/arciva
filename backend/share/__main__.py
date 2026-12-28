@@ -6,7 +6,8 @@
                              nobody can
     GALLERY_ADDRESS_HEADER   Header in which the proxy names the visitor, for example
                              Fly-Client-IP. Only if nobody can go around the proxy
-    GALLERY_GB_A_DAY         What may be sent on one day (UTC), 2
+    GALLERY_GB_A_DAY         After so much on one day (UTC), downloads pause, 2. What is set
+                             in Arciva comes first
     PORT                     8000
 """
 

@@ -11,12 +11,7 @@ const texts: Texts = {
   Name: 'Name',
   'Others with this link see it beside your comments. No account is needed.':
     'Andere mit diesem Link sehen ihn neben deinen Kommentaren. Ein Konto brauchst du nicht.',
-  'Send {n} selected photo': '{n} ausgewähltes Foto senden',
-  'Send {n} selected photos': '{n} ausgewählte Fotos senden',
   'Sending…': 'Wird gesendet…',
-  Send: 'Senden',
-  'Afterwards, your selection cannot be changed, unless the photographer allows it again. Comments stay possible.':
-    'Danach kannst du deine Auswahl nicht mehr ändern, außer sie wird wieder für dich geöffnet. Kommentieren geht weiterhin.',
   'Message (optional)': 'Nachricht (optional)',
   'Marked place {value}': 'Markierte Stelle {value}',
   'New place': 'Neue Stelle',
@@ -52,7 +47,6 @@ const texts: Texts = {
   'Next photo (→)': 'Nächstes Foto (→)',
   Comments: 'Kommentare',
   'Close comments': 'Kommentare schließen',
-  'Your selection was sent. Thank you.': 'Deine Auswahl wurde gesendet. Vielen Dank.',
   'No comments yet. Write one, or mark a place on the photo.':
     'Noch keine Kommentare. Schreib einen, oder markiere eine Stelle auf dem Foto.',
   'No comments.': 'Keine Kommentare.',
@@ -77,7 +71,8 @@ const texts: Texts = {
   '{n} photo · more are being added': '{n} Foto · weitere kommen noch',
   '{n} photos · more are being added': '{n} Fotos · weitere kommen noch',
   'available until {date}': 'verfügbar bis {date}',
-  'Download all photos': 'Alle Fotos herunterladen',
+  'Much was loaded today. You can download the photos again tomorrow.':
+    'Heute wurde viel geladen. Morgen kannst du die Fotos wieder herunterladen.',
   'Which photos': 'Welche Fotos',
   'Nothing selected yet. Tap the circle on a photo.':
     'Noch nichts ausgewählt. Tippe auf den Kreis an einem Foto.',
@@ -88,7 +83,6 @@ const texts: Texts = {
   Imprint: 'Impressum',
   Privacy: 'Datenschutz',
   'Shared with Arciva': 'Geteilt mit Arciva',
-  'Send selection': 'Auswahl senden',
   '<0>{chosen}</0> selected': '<0>{chosen}</0> ausgewählt',
   '<0>{chosen} of {limit}</0> selected': '<0>{chosen} von {limit}</0> ausgewählt',
   '<0>{chosen} of {limit}</0> selected, {value} more than agreed':
@@ -104,5 +98,75 @@ const texts: Texts = {
   'Close dialog': 'Dialog schließen',
   Done: 'Fertig',
   'The preview is not ready yet.': 'Die Vorschau ist noch nicht fertig.',
+  'Send selection to {sender}': 'Auswahl an {sender} senden',
+  'Send selection to the photographer': 'Auswahl an den Fotografen senden',
+  'Open a photo to give it stars, write a wish or mark a place.':
+    'Öffne ein Foto, um ihm Sterne zu geben, einen Wunsch dazuzuschreiben oder eine Stelle zu markieren.',
+  'Open a photo to write a wish or mark a place.':
+    'Öffne ein Foto, um einen Wunsch dazuzuschreiben oder eine Stelle zu markieren.',
+  'Open a photo to give it stars.': 'Öffne ein Foto, um ihm Sterne zu geben.',
+  'How to select': 'So wählst du aus',
+  '{n} photo is agreed.': 'Vereinbart ist {n} Foto.',
+  '{n} photos are agreed.': 'Vereinbart sind {n} Fotos.',
+  'Tap the circle on each photo that you like.':
+    'Tippe bei jedem Foto, das dir gefällt, auf den Kreis.',
+  'Tap <0>{button}</0> at the bottom.': 'Tippe unten auf <0>{button}</0>.',
+  'How to give feedback': 'So gibst du Rückmeldung',
+  'Everything arrives at {sender} at once. You do not have to send anything.':
+    'Alles kommt sofort bei {sender} an. Du musst nichts absenden.',
+  'Everything arrives at once. You do not have to send anything.':
+    'Alles kommt sofort an. Du musst nichts absenden.',
+  'The comment has arrived.': 'Der Kommentar ist angekommen.',
+  'Selection sent': 'Auswahl gesendet',
+  'Sent on {date}: {n} photo.': 'Gesendet am {date}: {n} Foto.',
+  'Sent on {date}: {n} photos.': 'Gesendet am {date}: {n} Fotos.',
+  'Sent on {date}.': 'Gesendet am {date}.',
+  'You do not have to do anything else.': 'Du musst nichts weiter tun.',
+  'Send {n} photo': '{n} Foto senden',
+  'Send {n} photos': '{n} Fotos senden',
+  'Send without photos': 'Ohne Fotos senden',
+  'You have selected no photos. {who} has your comments and stars already. Send to say that you are done.':
+    'Du hast keine Fotos ausgewählt. {who} hat deine Kommentare und Sterne schon. Sende, um zu sagen, dass du fertig bist.',
+  '{who} then sees your {n} photo and your comments, and knows what to work on.':
+    '{who} sieht dann dein Foto ({n}) und deine Kommentare und weiß, was bearbeitet werden soll.',
+  '{who} then sees your {n} photos and your comments, and knows what to work on.':
+    '{who} sieht dann deine {n} Fotos und deine Kommentare und weiß, was bearbeitet werden soll.',
+  '{who} then sees your {n} photo, and knows what to work on.':
+    '{who} sieht dann dein Foto ({n}) und weiß, was bearbeitet werden soll.',
+  '{who} then sees your {n} photos, and knows what to work on.':
+    '{who} sieht dann deine {n} Fotos und weiß, was bearbeitet werden soll.',
+  'The photographer': 'Der Fotograf',
+  'Agreed: {limit}. Selected: {chosen}.': 'Vereinbart: {limit}. Ausgewählt: {chosen}.',
+  'Afterwards, you cannot change the selection any more.':
+    'Danach kannst du die Auswahl nicht mehr ändern.',
+  'Comments stay possible.': 'Kommentare gehen weiterhin.',
+  'Select (Space)': 'Auswählen (Leertaste)',
+  'Your selection was sent.': 'Deine Auswahl wurde gesendet.',
+  'Selection sent on {date}.': 'Auswahl gesendet am {date}.',
+  '{n} photo.': '{n} Foto.',
+  '{n} photos.': '{n} Fotos.',
+  'Select all ({n})': 'Alle auswählen ({n})',
+  'Clear selection ({n})': 'Auswahl aufheben ({n})',
+  'How it works': 'So geht’s',
+  'Tap the photos that you like.': 'Tippe auf die Fotos, die dir gefallen.',
+  'With Shift, a click selects all in between.':
+    'Mit der Umschalttaste wählt ein Klick alle dazwischen aus.',
+  '{n} photo is no longer selected.': '{n} Foto ist nicht mehr ausgewählt.',
+  '{n} photos are no longer selected.': '{n} Fotos sind nicht mehr ausgewählt.',
+  Undo: 'Rückgängig',
+  'Download all ({what})': 'Alle herunterladen ({what})',
+  'Download selected ({what})': 'Ausgewählte herunterladen ({what})',
+  'Several photos come as one ZIP file. You find it in the app Files, under Downloads. Tap it there to unpack it.':
+    'Mehrere Fotos kommen als eine ZIP-Datei. Du findest sie in der App „Dateien“ unter „Downloads“. Tippe sie dort an, um sie zu entpacken.',
+  'Several photos come as one ZIP file. You find it in the app for files, under Downloads. Tap it there to unpack it.':
+    'Mehrere Fotos kommen als eine ZIP-Datei. Du findest sie in der App für Dateien unter „Downloads“. Tippe sie dort an, um sie zu entpacken.',
+  'For a single photo, open it and tap Download.':
+    'Für ein einzelnes Foto öffne es und tippe auf „Herunterladen“.',
+  'Your photos are ready': 'Deine Fotos sind fertig',
+  'Download all at once, or select only some of them.':
+    'Lade alle auf einmal herunter, oder wähle einzelne aus.',
+  'You can also download the photos, above. That sends nothing.':
+    'Oben kannst du die Fotos auch herunterladen. Damit sendest du nichts.',
+  'Available until {date}.': 'Verfügbar bis {date}.',
 }
 export default texts

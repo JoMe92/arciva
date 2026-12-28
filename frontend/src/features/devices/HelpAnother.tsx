@@ -160,7 +160,7 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
     {
       key: 'graphics',
       name: t('Use the graphics card'),
-      text: data.graphics ? card : t('Recognises people and things faster. New, so off at first.'),
+      text: data.graphics ? card : t('Recognises people and things faster. It is tried with the first photo.'),
       checked: wanted.graphics ?? data.graphics,
     },
   ] as const

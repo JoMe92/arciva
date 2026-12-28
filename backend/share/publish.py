@@ -75,6 +75,10 @@ class Done(Strict):
     done: bool
 
 
+class DayLimit(Strict):
+    gb_a_day: Annotated[int, Field(ge=1, le=1000)]
+
+
 def _home(
     request: Request,
     authorization: Annotated[str, Header()] = "",
@@ -132,6 +136,25 @@ def galleries(request: Request, home: str = Depends(_home)) -> list[dict[str, An
             (home,),
         )
         return [dict(row) for row in rows]
+
+
+@router.get("/space", dependencies=[Depends(_home)])
+def space(request: Request) -> dict[str, int | None]:
+    """How much still fits, and how much visitors have loaded today."""
+    disk = shutil.disk_usage(_store(request).folder)
+    traffic = getattr(request.state, "traffic", {})
+    return {
+        "total_bytes": disk.total,
+        "free_bytes": max(disk.free - RESERVED_BYTES, 0),
+        "day_bytes": traffic.get("day_bytes"),
+        "sent_bytes": traffic.get("sent_bytes"),
+    }
+
+
+@router.put("/limit", status_code=204, dependencies=[Depends(_home)])
+def limit(request: Request, body: DayLimit) -> None:
+    """Kept here, so that it survives an update of the machine."""
+    _store(request).set_bytes_a_day(body.gb_a_day * 1000**3)
 
 
 @router.put("/galleries/{gallery_id}")

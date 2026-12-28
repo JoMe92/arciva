@@ -179,6 +179,9 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
+| `GET /v1/subjects/{id}/photos`, `POST /v1/subjects/{id}/answers` | All photos of somebody, the least certain first, and which of them are right or wrong |
+| `GET /v1/subjects/unknown`, `PUT /v1/things/name` | Clear faces that belong to nobody, and one name for several |
+| `GET /v1/subjects/questions`, `POST /v1/subjects/{id}/merge` | Groups that may be the same person, and that they are |
 | `GET /v1/subjects`, `PATCH`, `DELETE /v1/subjects/{id}` | Everybody and everything with a name or in a group. The filters `things` (kinds) and `subjects` find the photos. |
 | `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
 | `GET /v1/image-hub/film-data` | What was entered for other photos on film, the most frequent first |
@@ -188,14 +191,18 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
 | `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login**. The same on the [gallery host](../gallery-host.md) |
-| `GET /v1/shared/{token}/download` | All photos as ZIP, if the owner offers downloads. 409 while photos are still added |
+| `GET /v1/shared/{token}/download` | All photos as ZIP, or those in `numbers`, such as `1,4,7`, if the owner offers downloads. Up to 30 in an hour. 409 while photos are still added |
 | `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos with everything visitors said, mark it as seen, and make the copies again with the edits of now |
 | `POST /v1/galleries/{id}/photos`, `DELETE …/photos/{number}`, `GET …/photos/{number}/{thumb, preview}` | Add and remove photos, and the copies that visitors see, for the owner also after the link has ended |
 | `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. The IDs of comments and visitors at this server are negative |
 | `GET`, `PUT`, `DELETE /v1/gallery-host`, `POST /v1/gallery-host/fly` | Connection to the gallery host, only for the owner of the server |
+| `GET /v1/gallery-host/image` | Whether Fly.io can load the image for a new gallery host. Only for the owner |
+| `POST /v1/gallery-host/need`, `GET …/space` | About how much a gallery of these photos needs, and what is free. Empty values: the gallery host does not say it |
+| `PUT /v1/gallery-host/limit`, `POST …/fly/storage` | Limit of traffic for one day, and more storage at Fly.io, which needs `price_accepted`. Only for the owner |
 | `GET /v1/galleries/{id}/selection`, `POST …/selection/reopen` | What visitors chose, and let them change it again after they have sent it |
 | `PUT /v1/shared/{token}/me` | Visitors say their name. A cookie then knows them. Without it, the rest answers 401 |
 | `PUT /v1/shared/{token}/marks/{number}`, `POST …/send` | Visitors choose a photo or give it stars, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent |
+| `PUT /v1/shared/{token}/marks` | Choose up to 2000 photos at once, with `numbers` and `chosen`. Their stars stay. 404 if one of them is not there, and then nothing changes |
 | `POST /v1/shared/{token}/comments`, `DELETE …/comments/{id}` | Visitors write about a photo or the gallery, and take it back |
 | `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
 | `GET`, `PUT /v1/looks`, `PATCH`, `DELETE /v1/looks/{id}` | Own looks. `PUT` replaces the one of the same name, `PATCH` changes `name`, `category` (the group, may be empty) and `adjustments`. 409 if the name is taken |

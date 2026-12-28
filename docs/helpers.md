@@ -85,14 +85,14 @@ A computer that was switched off may start as well, but it helps only once someb
 
 - **Help:** goes on while the window is closed. It works with low priority, and the computer does not fall asleep while photos are in work. After that it may.
 - **Start with the computer:** helps as soon as you have signed in, without opening Arciva.
-- **Use the graphics card:** recognises people and things on the graphics card. Off at first, as it is new and was not tried with many cards.
+- **Use the graphics card:** recognises people and things on the graphics card, if there is one. On at first.
 - **Only at certain hours:** for example from 22:00 to 07:00. What is in work at the end is finished. During the rest of the day the server shows the computer as *Not there*, and does the work itself.
 
 On Windows, a sign next to the clock shows what the helper does. Its menu opens Arciva, pauses the helper until you turn that off again, or ends it until the next start.
 
 It develops as many photos at once as the processor and the memory allow: one for every 4 cores and 3 GB, up to 4.
 
-Before it uses the graphics card, Arciva tries it with a picture and compares it with the processor. If it finds something else, is slower, or does not answer, the processor does the work, and the switch says why. If it breaks later, the photo is done by the processor. Developing and exporting always use the processor. On Linux, the card needs a driver for Vulkan.
+Before it uses the graphics card, Arciva tries it with a picture and compares it with the processor. If it finds something else, is slower, or does not answer, the processor does the work, and the switch says why. A server without helpers does the same with its own card, see [Configuration](configuration.md#graphics-card). If it breaks later, the photo is done by the processor. Developing and exporting always use the processor. On Linux, the card needs a driver for Vulkan.
 
 The recognition loads its models from the internet once, about 450 MB.
 
@@ -103,7 +103,7 @@ On a computer without a screen, use the terminal:
 ```bash
 ./arciva helper --server https://photos.example.com --code ABCD-EFGH
 ./arciva helper               # from then on
-./arciva helper --graphics on # uses the graphics card, also from then on
+./arciva helper --graphics off # never uses the graphics card, also from then on
 ./arciva helper --hours 22:00-07:00  # only at night, or `always`
 ./arciva helper --disconnect  # ends the connection for good
 ```

@@ -43,6 +43,13 @@ class Mark(BaseModel):
     stars: Annotated[int, Field(ge=0, le=5)] = 0
 
 
+class Choice(BaseModel):
+    """Many photos at once. Their stars stay."""
+
+    numbers: Annotated[list[int], Field(min_length=1, max_length=2000)]
+    chosen: bool
+
+
 class Shape(BaseModel):
     """A place on a photo. The points are parts of its width and height."""
 

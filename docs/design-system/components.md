@@ -33,6 +33,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | set a value on a scale | [Slider](#slider) |
 | write | [Field](#fields), built with `Field.tsx` |
 | read more about it | [Link to the guide](#link-to-the-guide) |
+| run a command in a terminal | [Command](#command) |
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
 | go to a date in a long list | [Date handle](#date-handle) |
@@ -116,6 +117,10 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 ## Link to the guide
 
 `HelpLink.tsx` leads to a page of the guide. The addresses are in `GUIDES` in `shared/help.ts` and nowhere else, so that a page that moves is changed in one place. In a sentence it is underlined; where it stands alone, such as in news above the page, it is a `button`. It opens beside Arciva and does not tell the website where Arciva runs. What somebody has to know to go on stands on the page itself, not behind the link.
+
+## Command
+
+`CommandToCopy.tsx` shows a command as it is, in a box, and **Copy command** below it. Only the command is copied, without the text around it. Where the browser offers no clipboard, because the page has no HTTPS, it selects the command and says so. Above it stands where to run it.
 
 ## Segments
 
@@ -261,7 +266,7 @@ The bar never shows more than five buttons: what is too much goes into **More** 
 
 `SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others. The frame lies above the photo. In the filmstrip, the photo that is shown has a border in `--text` around it, which is not the frame of a selected one; it can have both.
 
-`SelectedPhotos.tsx` is for pages where a photo can be selected at any time, such as **Similar photos** and **Where else?**. On a desktop, `SelectedAtTop` holds the top of the page in place while the photos scroll, with the number beside the actions. On a phone, `SelectedAtBottom` takes the place of the navigation: the number, and the [action bar](#action-bar) below it. What moves photos to the trash is last and not filled.
+`SelectedPhotos.tsx` is for pages where a photo can be selected at any time, such as **Similar photos**, **Where else?** and the page of a person. On a desktop, `SelectedAtTop` holds the top of the page in place while the photos scroll, with the number beside the actions. On a phone, `SelectedAtBottom` takes the place of the navigation: the number, and the [action bar](#action-bar) below it. What moves photos to the trash is last and not filled.
 
 Selecting works the same in the library and the trash: a click opens a photo, and the circle, `Ctrl`, `Shift` or **Select** begin a selection, in which a click selects. On a phone, a long press does it, and the actions are in the bar at the bottom. **Similar photos** is another task: there, every photo always has a button that selects it for the trash, because the photos are compared and not collected.
 

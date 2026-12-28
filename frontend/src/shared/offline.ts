@@ -189,12 +189,32 @@ let connected = true
 let lostAt = Infinity
 const listeners = new Set<() => void>()
 
+let heard = 0
+
+function noteConnection(now: boolean, since: number) {
+  if (now === connected) return
+  connected = now
+  if (!now) lostAt = since
+  listeners.forEach((listener) => listener())
+}
+
 if (typeof window !== 'undefined')
   window.addEventListener(CONNECTION, (event) => {
-    connected = (event as Event & { connected?: boolean }).connected !== false
-    if (!connected) lostAt = Date.now()
-    listeners.forEach((listener) => listener())
+    heard += 1
+    noteConnection((event as Event & { connected?: boolean }).connected !== false, Date.now())
   })
+
+/**
+ * The app only tells about changes. It cannot reach a page that is still loading, and one that
+ * opens later hears nothing of a connection that is gone already. So each page asks once.
+ */
+export async function lookAtConnection(): Promise<OfflineStatus> {
+  const before = heard
+  const status = await fetchOffline()
+  // What was heard meanwhile is newer. Nobody knows since when it is gone.
+  if (heard === before) noteConnection(status.connected !== false, -Infinity)
+  return status
+}
 
 export const isConnected = () => connected
 /** Whether what was loaded at this time may come from the phone. */

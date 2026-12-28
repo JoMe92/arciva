@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as auth from '../../shared/api/auth'
-import { noteMobileData, resetMobileData } from '../../shared/mobileData'
+import { noteMobileData, resetMobileData, startMobileData } from '../../shared/mobileData'
 import { editImages, keepFor, picturesOf, type MobileDataStatus } from '../../shared/offline'
 import * as outbox from '../../shared/saving/outbox'
 import type { AssetListItem } from '../../shared/api/assets'
@@ -56,6 +56,44 @@ it('says that photos come from the phone, and loads everything again afterwards'
   expect(isOld()).toBe(false)
   await act(async () => sent(true))
   expect(isOld()).toBe(true)
+})
+
+/** The app answers what the connection is like once the test says so. */
+function appWith(status: object) {
+  let answer = () => {}
+  const nativePromise = vi.fn(() => new Promise((resolve) => (answer = () => resolve(status))))
+  const Capacitor = {
+    isNativePlatform: () => true,
+    PluginHeaders: [{ name: 'ArcivaOffline' }],
+    isPluginAvailable: () => true,
+    nativePromise,
+  }
+  Object.assign(window, { Capacitor })
+  return () => act(async () => answer())
+}
+
+it('asks the app at the start, as the connection may be gone before the page listens', async () => {
+  const answer = appWith({ connected: false, projects: [] })
+  const client = new QueryClient()
+  client.setQueryData(['imagehub-assets'], [])
+  show(client)
+  startMobileData()
+  expect(screen.queryByRole('status')).toBeNull()
+  await answer()
+  expect(screen.getByRole('status')).toHaveTextContent('No connection.')
+  // Also what was loaded before the answer came from the phone.
+  connection(true)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(client.getQueryState(['imagehub-assets'])!.isInvalidated).toBe(true)
+})
+
+it('believes what the app has said while the question was on its way', async () => {
+  const answer = appWith({ connected: false, projects: [] })
+  show(new QueryClient())
+  startMobileData()
+  connection(true)
+  await answer()
+  expect(screen.queryByRole('status')).toBeNull()
 })
 
 it('does not speak of a missing connection if the user has turned mobile data off', () => {

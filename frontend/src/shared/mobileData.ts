@@ -3,8 +3,8 @@ import { t } from './i18n'
 import { hasPlugin } from './native'
 import {
   endPermit,
-  fetchOffline,
   loadPictures,
+  lookAtConnection,
   mayLoad,
   permitPaths,
   pathOf,
@@ -153,7 +153,7 @@ export const mayCost = () => status?.network === 'metered' || isUnknown()
 
 /** Asks the app what the network is like, for a page that has not heard of a change yet. */
 export async function lookAtNetwork() {
-  const { data } = await fetchOffline()
+  const { data } = await lookAtConnection()
   if (data) noteMobileData(data)
   else isOlderApp = true
 }

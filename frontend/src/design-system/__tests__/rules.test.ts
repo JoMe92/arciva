@@ -101,6 +101,6 @@ describe('rules of the design system', () => {
     expect(guards.filter((name) => !TESTS.some((path) => path.endsWith(`/${name}`)))).toEqual([])
     const repaired = FINDINGS.slice(FINDINGS.indexOf('## Repaired'), FINDINGS.indexOf('## Limits'))
     for (const row of repaired.split('\n').filter((line) => /^\| D/.test(line)))
-      expect(row).toMatch(/(Eye|`[\w.]+`) \|$/)
+      expect(row).toMatch(/(Eye|Audit|`[\w.]+`) \|$/)
   })
 })

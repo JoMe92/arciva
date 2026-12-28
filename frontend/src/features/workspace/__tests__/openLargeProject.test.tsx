@@ -200,6 +200,22 @@ it('does not call a project empty that could not be loaded', async () => {
   expect(screen.queryByText(EMPTY)).toBeNull()
 })
 
+it('says that a project is not on this phone if the connection is gone', async () => {
+  const connection = (connected: boolean) =>
+    window.dispatchEvent(Object.assign(new Event('arciva:connection'), { connected }))
+  serve(TOTAL)
+  open()
+  act(() => void connection(false))
+  try {
+    await act(async () => fail())
+    expect(await screen.findByText(/are not on this phone\. They load/)).toBeInTheDocument()
+    expect(screen.queryByText(/did not answer as expected/)).toBeNull()
+    expect(screen.queryByText(EMPTY)).toBeNull()
+  } finally {
+    act(() => void connection(true))
+  }
+})
+
 it('offers to try again when nothing could be loaded', async () => {
   serve(TOTAL)
   const fetch = vi.mocked(globalThis.fetch)

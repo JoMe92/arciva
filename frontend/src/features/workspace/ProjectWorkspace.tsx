@@ -1,5 +1,13 @@
 /* eslint-disable react-hooks/set-state-in-effect -- the rule could not read this file before the import moved out */
-import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
+import React, {
+  useMemo,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useCallback,
+  useSyncExternalStore,
+} from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { developedPreview, TOKENS } from './utils'
@@ -1075,6 +1083,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [photosComplete])
   const [photosMissing, setPhotosMissing] = useState(false)
   const noConnection = useNoConnection()
+  // The app has asked for it, and this phone has not kept the project.
+  const notKept = !useSyncExternalStore(subscribeConnection, isConnected)
 
   /** Takes over the adjustments of a list, so that photos do not flicker when opened. */
   const showEdits = useCallback(
@@ -4280,8 +4290,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ) : photosMissing ? (
         <div className="flex h-full items-center justify-center overflow-auto p-6">
           <LoadFailed onRetry={refreshAssets} className="max-w-xl">
-            {t('The photos could not be loaded.')}{' '}
-            {t('The server did not answer as expected. Nothing was changed or deleted.')}
+            {notKept
+              ? t(
+                  'The photos of this project are not on this phone. They load by themselves as soon as the server can be reached.'
+                )
+              : `${t('The photos could not be loaded.')} ${t(
+                  'The server did not answer as expected. Nothing was changed or deleted.'
+                )}`}
           </LoadFailed>
         </div>
       ) : (

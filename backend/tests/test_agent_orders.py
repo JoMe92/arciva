@@ -681,3 +681,45 @@ async def test_answers_that_nobody_sees_any_more_go(
     assert len(await library.exposures()) == 60
     async with TestSessionLocal() as db:
         assert await db.get(models.AgentTurn, theirs.id)
+
+
+@pytest.mark.asyncio
+async def test_a_turned_photo_gets_a_frame(chat, library, TestSessionLocal):
+    wide, tall, framed, unknown = library.own[:4]
+    async with TestSessionLocal() as db:
+        for photo, size in ((wide, (6000, 4000)), (tall, (4000, 6000))):
+            asset = await db.get(models.Asset, photo)
+            asset.width, asset.height = size
+        asset = await db.get(models.Asset, framed)
+        asset.width, asset.height = 6000, 4000
+        await db.commit()
+    rect = {"x": 0.3, "y": 0.4, "width": 0.2, "height": 0.2}
+    path = f"/v1/projects/{library.project}/assets/{{}}/quick-fix"
+    saved = await chat.client.patch(
+        path.format(framed), json={"crop": {"rotation": 0, "rect": rect}}
+    )
+    assert saved.status_code == 200
+    turned = {"photos": "found-1", "advanced": {"crop": {"rotation": 4}}}
+    asked = await chat.ask(FOUR_STARS, ("adjust_photos", turned))
+    await chat.decide(asked)
+    await chat.end(asked)
+
+    async with TestSessionLocal() as db:
+        link, state = models.ProjectAsset, models.MetadataState
+        rows = await db.execute(
+            select(link.asset_id, state.edits)
+            .join(state, state.link_id == link.id)
+            .where(link.asset_id.in_([wide, tall, framed, unknown]))
+        )
+        crops = {
+            photo: ((edits or {}).get("quick_fix") or {}).get("crop")
+            for photo, edits in rows
+        }
+    # The same part of both, as they have the same shape.
+    for photo in (wide, tall):
+        assert crops[photo]["rotation"] == 4
+        assert crops[photo]["rect"]["width"] == pytest.approx(0.90723, abs=1e-4)
+        assert crops[photo]["rect"]["height"] == pytest.approx(0.90723, abs=1e-4)
+    assert crops[framed]["rect"] == rect
+    # Nobody can say where its corners are.
+    assert crops[unknown] is None

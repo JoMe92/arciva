@@ -1,6 +1,5 @@
 package io.github.jome92.arciva.backup
 
-import android.app.job.JobInfo
 import android.content.Context
 import androidx.work.WorkerParameters
 import io.github.jome92.arciva.R
@@ -16,7 +15,7 @@ open class BackupWorker(
     parameters,
     R.string.backup_running,
     notificationId,
-    if (mobile) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED,
+    if (mobile) WorkNetwork.ANY else WorkNetwork.forAll(context),
 ) {
     // WorkManager looks for this one.
     constructor(context: Context, parameters: WorkerParameters) : this(context, parameters, false)

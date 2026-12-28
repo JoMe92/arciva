@@ -14,7 +14,7 @@ import { formatBytes, formatDateTime, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import RuleDialog from './RuleDialog'
 import { useBackupChange } from './useBackup'
-import { ruleTitle, waitsText } from './waits'
+import { ruleTitle, waitsHint, waitsText } from './waits'
 
 /** From here on, a backup takes long enough to say so. */
 const LARGE_BYTES = 20e9
@@ -34,6 +34,7 @@ export default function RuleCard({
   const change = useBackupChange()
   const names = albums.filter(({ id }) => rule.albums.includes(id)).map(({ name }) => name)
   const title = ruleTitle(rule)
+  const hint = waitsHint(rule.waitsFor)
   const share = rule.photos ? rule.done / rule.photos : 0
   return (
     <section
@@ -83,6 +84,7 @@ export default function RuleCard({
         ) : rule.waitsFor ? (
           <p className="text-text-muted">{waitsText(rule.waitsFor)}</p>
         ) : null}
+        {hint ? <p className="text-footnote text-text-muted">{hint}</p> : null}
         {rule.lastAt ? (
           <p className="text-text-muted">
             {t('Last photo: {time}', { time: formatDateTime(rule.lastAt) })}

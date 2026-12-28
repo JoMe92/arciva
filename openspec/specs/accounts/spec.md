@@ -157,7 +157,7 @@ A user SHALL see the devices that are logged in, SHALL be able to log out each o
 - **THEN** the user gets none of them
 
 ### Requirement: Logout in the app for phones
-A logout SHALL count from the tap on, also if the app ends before the server has heard of it. The app SHALL then show nothing of the account at its next start, with or without a connection, and SHALL NOT back up with its login. It SHALL end the login on the server as soon as there is a connection. Changes that were not sent SHALL wait for the next login of the same account. If the server does not end the login while the app is open, the user SHALL see that, and SHALL stay logged in. A login and a logout SHALL be kept at once, so that an app that ends right after it does not forget it. An answer to a question from before a logout SHALL NOT log anybody in, and nothing of it SHALL be kept.
+A logout SHALL count from the tap on, also if the app ends before the server has heard of it. The app SHALL then show nothing of the account at its next start, with or without a connection, and SHALL NOT back up or download with its login. It SHALL end the login on the server as soon as there is a connection. Changes that were not sent SHALL wait for the next login of the same account. If the server does not end the login while the app is open, the user SHALL see that, and SHALL stay logged in. A login and a logout SHALL be kept at once, so that an app that ends right after it does not forget it. An answer to a question from before a logout SHALL NOT log anybody in, and nothing of it SHALL be kept.
 
 #### Scenario: The app ends right after the tap
 - **WHEN** a user taps on "Log out", the app is ended at once, and is opened without a connection

@@ -78,7 +78,7 @@ it('asks nobody but the owner', () => {
 
 it('names folders that others can open, once', async () => {
   const { unmount } = show({ updates: false, folders: ['D:/Photos'] })
-  await goOn()
+  // At once, as it is about the safety of the photos.
   expect((await screen.findByRole('status')).textContent).toContain('D:/Photos')
   fireEvent.click(screen.getByRole('button', { name: 'Close message' }))
   expect(screen.queryByRole('status')).toBeNull()

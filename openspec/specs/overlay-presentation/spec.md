@@ -52,9 +52,13 @@ A message about what just happened SHALL stay long enough to use its action, SHA
 - **WHEN** a question to the owner or a new version of the app comes while a page is shown
 - **THEN** the page stays where it is, and the message is shown above the next page
 
+#### Scenario: Message about safety
+- **WHEN** somebody has logged in on a new device, or other people can open the photos
+- **THEN** the message is shown at once
+
 #### Scenario: Message with large letters
 - **WHEN** a message above the page is longer than 45 % of the window
-- **THEN** it can be scrolled, and the page keeps the rest of the window
+- **THEN** its text can be scrolled, its answers stay in sight, and the page keeps the rest of the window
 
 #### Scenario: Slow reader
 - **WHEN** photos were removed and the user moves the pointer onto the message

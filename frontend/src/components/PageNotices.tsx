@@ -69,14 +69,19 @@ export function PageNotice({
             <strong className="font-semibold">{title}</strong>
             {children ? <div className="text-footnote text-text-muted">{children}</div> : null}
           </div>
-          {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+          {/* If the text is too long for the area, only the text scrolls. */}
+          {actions ? (
+            <div className="sticky bottom-0 -my-1 flex flex-wrap gap-2 bg-surface py-1">
+              {actions}
+            </div>
+          ) : null}
         </div>
         <button
           type="button"
           aria-label={closeLabel}
           title={closeLabel}
           onClick={onClose}
-          className="icon-button icon-button--plain"
+          className="icon-button icon-button--plain sticky top-1 bg-surface"
         >
           <CloseIcon className="h-5 w-5" aria-hidden="true" />
         </button>

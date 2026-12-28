@@ -31,12 +31,13 @@ export default function OwnerQuestions() {
     enabled: Boolean(user?.is_owner),
     staleTime: Infinity,
   })
-  const shown = useOnNextPage(Boolean(data?.updates || data?.open_folders.length))
-  if (!data || !shown) return null
+  // Only the question can wait. That others can open the photos is about their safety.
+  const asks = useOnNextPage(Boolean(data?.updates))
+  if (!data) return null
   return (
     <>
       {data.open_folders.length ? <OpenFolders folders={data.open_folders} /> : null}
-      {data.updates ? <AskAboutUpdates /> : null}
+      {asks ? <AskAboutUpdates /> : null}
     </>
   )
 }

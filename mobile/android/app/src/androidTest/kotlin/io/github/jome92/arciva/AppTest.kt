@@ -34,6 +34,7 @@ import io.github.jome92.arciva.card.MediaKinds
 import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
@@ -234,6 +235,22 @@ class AppTest {
         open()
         waitFor("page of the server", "location.origin", "\"$origin\"")
         assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+        waitForThePagesOwnQuestions()
+    }
+
+    /**
+     * The page asks who is logged in, too, and its answer can come later than the one above. The
+     * app would then learn the account again, although a test has let it leave meanwhile.
+     */
+    private fun waitForThePagesOwnQuestions() {
+        waitFor("page of the account", "!!document.querySelector('a[href=\"/library\"]')")
+        // The page can have asked a second time, while the app still waits for the first answer.
+        val isAsking = {
+            Thread.getAllStackTraces().values.any { calls -> calls.any { it.className == OfflineServer::class.java.name } }
+        }
+        val end = System.currentTimeMillis() + 60_000
+        while (isAsking() && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertFalse("the app still waits for an answer", isAsking())
     }
 
     /**

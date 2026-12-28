@@ -293,7 +293,6 @@ const texts: Texts = {
   'Loading the profiles…': 'Profile werden geladen…',
   'This RAW file cannot be developed. You see and edit the picture the camera made.':
     'Diese RAW-Datei kann nicht entwickelt werden. Du siehst und bearbeitest das Bild, das die Kamera erzeugt hat.',
-  'set in the camera': 'in der Kamera eingestellt',
   'In camera': 'Kamera',
   'Camera profile': 'Kameraprofil',
   'Arciva does not know the {camera} yet. The colors are those of a similar camera and may be a little off.':
@@ -317,7 +316,7 @@ const texts: Texts = {
   'Reset channel': 'Kanal zurücksetzen',
   // features/workspace/components/QuickFixGroup.tsx
   changed: 'geändert',
-  'Auto {title}': '{title} automatisch',
+  'Auto {title}': 'Auto: {title}',
   Auto: 'Auto',
   Changed: 'Geändert',
   'Only for the whole photo': 'Nur für das ganze Foto',

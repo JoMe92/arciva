@@ -8,6 +8,8 @@ class WebCookies(private val origin: String) : Cookies {
 
     override fun read(): String? = manager.getCookie(origin)
 
+    override fun refused() = OldCookies.cleanAfterRefusal(origin)
+
     override fun write(header: String) {
         manager.setCookie(origin, header)
         manager.flush()

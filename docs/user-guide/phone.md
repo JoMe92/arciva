@@ -117,6 +117,7 @@ On the way, Arciva sends your stars, edits and other changes and loads the lists
 - An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
 - Before a video, an import by hand, a memory card, a download or anything else that is large, Arciva asks you.
 - What you began on Wi-Fi does not go on with mobile data: an import, a memory card and a download wait for the next Wi-Fi and then continue by themselves. For an import, **Go on** or **Use mobile data** continues it at once.
+- If your server has no HTTPS, the app for Android asks once whether it may show notifications when you download something. They say how far the download is, and have a button to cancel it. Logging out ends open downloads.
 - While pictures are saved, zooming in shows the picture that is on the phone, without the sharp part of the original. Finding objects and filling gaps in the editor runs on your server, so that no model has to be loaded.
 
 Under **This phone → With mobile data**, you choose what is loaded: **Nothing** (also no maps), **Changes and lists** (as at first), **Also pictures, up to an amount** a month, or **Everything**. It also shows how much Arciva has used this month. The rules of the backup have their own choice, and what they send counts too. A metered Wi-Fi counts as mobile data.

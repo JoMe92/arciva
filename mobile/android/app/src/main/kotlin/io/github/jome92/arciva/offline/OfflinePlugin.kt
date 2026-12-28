@@ -13,6 +13,7 @@ import io.github.jome92.arciva.card.CardWorker
 import io.github.jome92.arciva.data.Choice
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.data.State
+import io.github.jome92.arciva.download.Downloads
 import io.github.jome92.arciva.number
 import io.github.jome92.arciva.pageClock
 import io.github.jome92.arciva.pageThread
@@ -245,9 +246,10 @@ class OfflinePlugin : Plugin() {
 
     /**
      * The backup and the import of a card look only at their start who is logged in. Without a
-     * new start, they would send the photos to whoever logs in next.
+     * new start, they would send the photos to whoever logs in next. A download ends with its login.
      */
     private fun lookWhoIsThere() {
+        Downloads.endOthers(context, Offline.account(context))
         BackupSchedule.run(context, policy = ExistingWorkPolicy.REPLACE)
         val card = CardSettings(context)
         if (card.current != null && !card.finished) CardWorker.start(context)

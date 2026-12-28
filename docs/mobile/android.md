@@ -171,7 +171,7 @@ With HTTPS, the system loads files of the server (`DownloadManager`), as in a br
 | `Downloads.kt` | Starts and ends them, and takes over those that older versions gave to the system |
 
 - **Going on:** the app asks for the rest with `Range` and `If-Range`. If the server has another version by now, it sends the whole file, and the app begins anew. A project that changes on the way is such a case. After five times, the download ends with a message.
-- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing.
+- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing. If the app has ended in the middle of the logout, the download gets no login any more, ends, and says so.
 - **Refused:** if the server says that there is no such file, the app does not ask again. If it cannot be reached, the app tries for six days, as Android removes incomplete files after a week.
 - **After the update** from a version before, the app ends what the system had not completed yet, and begins it anew on Wi-Fi. Android does not say which account began it. So it only does this if somebody is logged in, and the server refuses files of others. If nobody is, a notification says that the download has ended.
 - **When it is complete,** the app first notes that and then makes the file visible. If it ends between the two, the next run loads nothing again.

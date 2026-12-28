@@ -21,7 +21,7 @@ const CARD =
  * With large letters, a phone has little room beside the place: less space and smaller words, and
  * buttons only go below them if that does not help.
  */
-const INSIDE = 'p-3 @max-[14rem]:p-2'
+const INSIDE = 'p-3 @max-[14rem]:px-2 @max-[14rem]:py-1'
 const ROW = 'flex flex-wrap items-center gap-x-3 gap-y-1 @max-[14rem]:gap-x-2'
 
 /**

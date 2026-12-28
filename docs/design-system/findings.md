@@ -7,7 +7,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - An entry stays when it is repaired, and moves to the second table. Its number is never used again.
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
-- D181 to D203 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out.
+- D181 to D201 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 and D203 come from the review after it, of the edit panel in a project.
 
 ## Open
 

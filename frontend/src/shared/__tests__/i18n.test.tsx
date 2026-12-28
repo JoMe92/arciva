@@ -80,6 +80,7 @@ describe('fromServer', () => {
         '60 Fotos bearbeitet: Belichtung +0,3, Kontrast -1, Teiltonung',
       'Prepared “Darken, Lighten” in 1 photo': '„Darken, Lighten“ in 1 Foto vorbereitet',
       'Developed 1 photo as “Ilford Delta 3200”': '1 Foto als „Ilford Delta 3200“ entwickelt',
+      '3 photos do not look like scans of film.': '3 Fotos sehen nicht nach Scans von Film aus.',
       'Developed 24 photos: Lab print': '24 Fotos entwickelt: Laborabzug',
       'Marked 2 photos: 1 star, red label': '2 Fotos markiert: 1 Stern, Farbmarkierung Rot',
       'Searched for “sea (1 of 2)” in “Trip”: 3 photos, read 1 to 2':

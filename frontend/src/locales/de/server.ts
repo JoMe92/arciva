@@ -442,6 +442,8 @@ const texts: Texts = {
   '{n} photos had these values already.': '{n} Fotos hatten diese Werte schon.',
   '1 photo could not be changed.': '1 Foto ließ sich nicht ändern.',
   '{n} photos could not be changed.': '{n} Fotos ließen sich nicht ändern.',
+  '1 photo does not look like a scan of film.': '1 Foto sieht nicht nach einem Scan von Film aus.',
+  '{n} photos do not look like scans of film.': '{n} Fotos sehen nicht nach Scans von Film aus.',
   'The steps above say what else was done.': 'Was sonst passiert ist, steht in den Schritten oben.',
   '“Continue” goes on with the rest.': '„Weiter“ macht mit dem Rest weiter.',
   '“Continue” goes on with your request.': '„Weiter“ macht mit deiner Anfrage weiter.',

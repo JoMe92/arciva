@@ -1,9 +1,11 @@
 """The assistant develops scans as known films, and gives photos the grain of film."""
 
 import pytest
+from sqlalchemy import update
 
-from backend.app import schemas
-from backend.app.services import film_profiles, suggestions
+from backend.app import db as database
+from backend.app import models, schemas
+from backend.app.services import agent, film_profiles, suggestions
 from backend.app.services.agent_orders import put_advanced
 
 from test_agent_tools import chat  # noqa: F401
@@ -66,8 +68,7 @@ async def test_develops_a_scan_as_a_known_film(chat, add_photo, found):  # noqa:
     assert after["film"]["paper"] == gold.paper
     assert after["film"]["kind"] == "color" and after["film"]["brightness"] == 0.1
     assert after["crop"]["rect"]["x"] == 0.1
-    # It was looked for as the kind of this film.
-    assert found.asked == [(asset.id, "color")]
+    assert found.asked == [(asset.id, None)]
     assert (await call.undo()).kept == 0
     assert await edits() == {}
 
@@ -96,7 +97,7 @@ async def test_another_film_keeps_the_values_of_the_scan(
     film = (await edits())["film"]
     assert (film["kind"], film["profile"]) == ("bw", "film-tri-x-400")
     assert (film["contrast"], film["brightness"]) == (0.3, 0.1)
-    assert found.asked[asked:] == [(asset.id, "bw")]
+    assert found.asked[asked:] == [(asset.id, None), (asset.id, "bw")]
 
 
 @pytest.mark.asyncio
@@ -109,6 +110,70 @@ async def test_a_print_style_looks_again_if_the_kind_does_not_fit(
     assert "Developed 1 photo: Lab print" in _steps(call)
     assert (await edits())["film"]["kind"] == "color"
     assert found.asked == [(asset.id, None), (asset.id, "color")]
+
+
+async def _set(asset, **values):
+    async with database.SessionLocal() as db:
+        await db.execute(
+            update(models.Asset).where(models.Asset.id == asset.id).values(**values)
+        )
+        await db.commit()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name, data, kind",
+    [
+        ("shot.raf", {"camera": "X-T5"}, "color"),
+        ("shot.jpg", {"camera": "Pixel 10", "lens": "Main"}, "color"),
+        # No base of a negative. A slide looks the same.
+        ("shot.jpg", {}, "slide"),
+    ],
+)
+async def test_asks_before_it_develops_a_digital_photo(
+    chat, add_photo, found, name, data, kind  # noqa: F811
+):
+    asset, call, edits = await _scan(chat, add_photo)
+    await _set(asset, original_filename=name, **data)
+    found.kind = kind
+    said = await call("develop_film", photos="open", film="Gold 200")
+    assert "probably no scan" in said and "is_film" in said
+    assert await edits() == {} and call.turn.undo == []
+
+    # The user says that it is one. The picture has to be readable for the answer.
+    await _set(asset, original_filename="shot.jpg", lens="Main")
+    await call("develop_film", photos="open", film="Gold 200", is_film=True)
+    assert (await edits())["film"]["profile"] == "film-gold-200"
+
+
+@pytest.mark.asyncio
+async def test_develops_the_scans_among_digital_photos(
+    chat, add_photo, found  # noqa: F811
+):
+    asset, call, edits = await _scan(chat, add_photo)
+    digital = await _with_preview(add_photo, _photo((800, 600)), "digital.jpg")
+    await _set(digital, camera="X-T5", lens="XF 35")
+    # A scanner has no lens.
+    await _set(asset, camera="Epson V600")
+    numbers = f"{call.n(asset.id)}, {call.n(digital.id)}"
+    said = await call("develop_film", photos=numbers)
+    assert said.startswith("Developed 1 photo. 1 photo stayed: ")
+    assert (await edits())["film"]["profile"] == "lab"
+    other = (await call.details(digital.id))["in_project"].get("adjustments")
+    assert not other
+    assert found.asked == [(asset.id, None)]
+    # The user reads it as well, whatever the assistant writes.
+    agent._close(call.turn.answer, call.turn.orders)
+    assert "1 photo does not look like a scan of film." in call.turn.answer.outcome
+
+
+@pytest.mark.asyncio
+async def test_film_data_says_that_it_is_film(chat, add_photo, found):  # noqa: F811
+    asset, call, edits = await _scan(chat, add_photo)
+    await _set(asset, camera="X-T5", lens="Macro", film={"film": "Ektar 100"})
+    found.kind = "slide"
+    await call("develop_film", photos="open")
+    assert (await edits())["film"]["kind"] == "slide"
 
 
 @pytest.mark.asyncio

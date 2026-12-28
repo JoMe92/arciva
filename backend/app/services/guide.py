@@ -103,8 +103,9 @@ TOPICS: dict[str, Topic] = {
         "only this layer. Templates such as “Dodge & Burn”, “Darken the sky” or "
         "“Softer skin” are below: one press makes the layer, and the photo says what "
         "to do. To paint, choose the layer, on a large screen then “Mask”, and "
-        "“Brush”; “Add” and “Remove” change what it does. “Save as a template…” in "
-        "the menu of a layer keeps it for other photos.",
+        "“Brush”; “Add” and “Remove” change what it does. The layers of “Dodge & Burn” "
+        "turn the brush on when they are chosen. “Save as a template…” in the menu of a "
+        "layer keeps it for other photos.",
         "photo",
         ("Edit", "Layers"),
     ),

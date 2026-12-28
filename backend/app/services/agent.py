@@ -774,7 +774,8 @@ def _close(shown: Shown, orders: Iterable[Order] = ()) -> None:
     numbers: Counter[str] = Counter()
     for order in orders:
         numbers.update(order.numbers)
-    if ended or shown.left or numbers[State.REFUSED] or (numbers and not shown.changed):
+    stayed = numbers[State.REFUSED] or numbers[State.NO_SCAN]
+    if ended or shown.left or stayed or (numbers and not shown.changed):
         shown.outcome = _outcome(shown, numbers, ended)
     else:
         # The steps say it already.
@@ -809,6 +810,12 @@ def _outcome(shown: Shown, numbers: Counter[str], ended: bool) -> list[str]:
             "1 photo could not be changed."
             if refused == 1
             else f"{refused:,} photos could not be changed."
+        )
+    if digital := numbers[State.NO_SCAN]:
+        said.append(
+            "1 photo does not look like a scan of film."
+            if digital == 1
+            else f"{digital:,} photos do not look like scans of film."
         )
     if ended and shown.undo == "possible" and not shown.changed:
         said.append("The steps above say what else was done.")

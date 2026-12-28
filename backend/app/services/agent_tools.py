@@ -340,6 +340,12 @@ def summary_of(order: Order) -> str:
             f"{count(refused)} could not be changed: they are in no project, or have no "
             "preview."
         )
+    if digital := order.numbers[State.NO_SCAN]:
+        parts.append(
+            f"{count(digital)} stayed: no film base was found, or a digital camera took "
+            "it, so this is probably no scan. Ask the user whether it is a scan or photo "
+            "of film. Only if they say so, call this again for these with is_film."
+        )
     return " ".join(parts)
 
 
@@ -701,7 +707,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     async def developed(order: Order, places: list[tuple[str, str]]) -> Any:
         """For the assistant: what came of it, and the picture of a single photo."""
-        if len(places) > 1:
+        if len(places) > 1 or order.numbers[State.NO_SCAN]:
             return summary_of(order)
         # Spares the assistant another look.
         after = await api.adjustments(*places[0])
@@ -1370,12 +1376,19 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             ]
             answer: list[Any] = [f"{step.label}."]
             if waiting:
+                # As `selectLayer` in useLocalEdits.ts.
+                tone = any(layer.get("preset") in ("dodge", "burn") for layer in layers)
+                brush = (
+                    "which turns the brush on, and then paint."
+                    if tone
+                    else "press “Brush” and then paint. On a large screen, “Brush” is "
+                    "under “Mask”."
+                )
                 answer[0] += (
                     f" {', '.join(waiting)} changes nothing until the user paints, which "
                     "you cannot do. So do not say that the photo is changed there. Tell "
                     "the user to open “Edit” and “Layers”, choose this layer in the list, "
-                    "press “Brush” and then paint. On a large screen, “Brush” is under "
-                    "“Mask”. What the template says about it: "
+                    f"{brush} What the template says about it: "
                     f"{template.next}"
                 )
             if len(waiting) == len(layers):
@@ -1466,12 +1479,13 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         photos: _Photos | None = None,
         film: str | None = None,
         kind: film_profiles.Kind | None = None,
+        is_film: bool = False,
         project: str | None = None,
     ) -> Any:
-        """Develop scans of film, with values measured for each. Never for photos of a
-        digital camera, which would become negatives. film: such as Kodak Gold 200, or a
-        print style such as Lab print. Developed scans only change to it. kind: only if
-        it was taken for the wrong one. Without photos: lists all films."""
+        """Develop scans of film, each measured. Not for digital photos. is_film: only if
+        the user said it. film: like Kodak Gold 200, or a print style like Lab print.
+        Developed scans only change to it. kind: only if it was taken for the wrong one.
+        No photos: lists all films."""
         if not photos:
             async with turn.step("Looked at the films"):
                 return "\n".join(
@@ -1494,14 +1508,16 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             "kind": "film",
             "kinds": [kind] if kind else list(profile.kinds) if profile else [],
             "profile": profile.id if profile else None,
+            "is_film": is_film,
         }
+        # Whole sentences, as the page translates them.
         done = "Developed {}"
         if profile and profile.is_stock:
-            done += f" as {_quoted(profile.name)}"
+            done = f"Developed {{}} as {_quoted(profile.name)}"
         elif profile:
             # The page translates this one. Alone, "Portrait" is a format there.
             style = "Portrait print" if profile.id == "portrait" else profile.name
-            done += f": {style}"
+            done = f"Developed {{}}: {style}"
         words = {
             "doing": "Developing {}",
             "asking": "Develop {} as film?",

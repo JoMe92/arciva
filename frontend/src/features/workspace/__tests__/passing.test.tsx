@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { DetailView } from '../components/Views'
-import { noteLoaded, waitFor } from '../passing'
+import { noteLoaded, pauseFor, waitFor } from '../passing'
 import type { Photo } from '../types'
 
 const PHOTOS = ['one', 'two', 'three', 'four'].map(
@@ -72,4 +72,14 @@ it('asks nothing about a photo that has been left', async () => {
   const asked = waitFor('b', left.signal)
   left.abort()
   await expect(asked).rejects.toBe(left.signal.reason)
+})
+
+it('does not wait longer when the time of day is set back', async () => {
+  pauseFor('c')
+  await pass(80)
+  expect(pauseFor('d')).toBe(150)
+  vi.setSystemTime(Date.now() - 3_600_000)
+  expect(pauseFor('d')).toBe(150)
+  await pass(150)
+  expect(pauseFor('d')).toBe(0)
 })

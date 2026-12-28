@@ -26,8 +26,8 @@ const LOAD_AHEAD_MS = 150
 export type RenderedPreview = {
   assetId: string
   image: ImageData
-  /** Smaller, and the whole one follows. */
-  draft: boolean
+  /** The first small one of a photo. The whole one follows. */
+  first: boolean
   cropped: boolean
 }
 
@@ -102,7 +102,7 @@ export function useQuickFixRenderer(
           setRendered({
             assetId,
             image,
-            draft: small,
+            first,
             cropped: Boolean(request.adjustments.crop),
           })
           setError(null)

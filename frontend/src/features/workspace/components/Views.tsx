@@ -1170,7 +1170,7 @@ export function DetailView({
     enabled:
       !cropModeActive &&
       !adjusting &&
-      !rendered?.draft &&
+      !rendered?.first &&
       !cur?.onPhone &&
       !holdsBack &&
       zoomValue > 1 &&

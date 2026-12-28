@@ -46,7 +46,7 @@ Tests are next to the file they test, as `Name.test.tsx`.
 
 ## The workspace
 
-`features/workspace/ProjectWorkspace.tsx` holds the state of an open project. The visible parts are in `components/`. `quickFixState.ts` describes all edits. The folder `worker/` runs the renderer in a web worker, so that the page stays responsive.
+`features/workspace/ProjectWorkspace.tsx` holds the state of an open project. The visible parts are in `components/`. In the edit panel, `components/parts/` has a file for each part, such as Light, with its tools, and `components/tools/` has the tools. They get what they share from `components/editContext.ts`. `quickFixState.ts` describes all edits, with a module for each topic in `edits/`. The folder `worker/` runs the renderer in a web worker, so that the page stays responsive.
 
 ## Add a page
 

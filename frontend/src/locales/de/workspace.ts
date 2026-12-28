@@ -324,7 +324,7 @@ const texts: Texts = {
   Hue: 'Farbton',
   Saturation: 'Sättigung',
   Luminance: 'Luminanz',
-  // features/workspace/components/QuickFixPanel.tsx
+  // features/workspace/components/QuickFixPanel.tsx, parts/ and tools/
   Coarse: 'Grob',
   Fine: 'Fein',
   'B&W': 'S/W',

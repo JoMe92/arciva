@@ -30,7 +30,11 @@ vi.mock('../components/LookPreview', () => ({ LookPreview: () => null }))
 vi.mock('../components/LooksTool', () => ({ LooksTool: () => null }))
 
 const render = (page: React.ReactElement) =>
-  renderPlain(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>)
+  renderPlain(page, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    ),
+  })
 
 const layer = (name: string, change: Partial<Layer> = {}): Layer => ({
   id: name,
@@ -492,7 +496,7 @@ it.each([true, false])('has the strength of Dodge & Burn at one place (compact: 
     .map((slider) => slider.getAttribute('aria-label'))
   expect(names).toEqual(['Strength', 'Size', 'Soft edge', 'Opacity of the layer'])
   const strength = within(mask).getByRole('slider', { name: 'Strength' })
-  const lighten = within(mask).getByRole('radio', { name: 'Lighten' })
+  const lighten = within(mask).getByRole('button', { name: 'Lighten' })
   expect(lighten.compareDocumentPosition(strength)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   expect(strength.compareDocumentPosition(tool('Brush'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })

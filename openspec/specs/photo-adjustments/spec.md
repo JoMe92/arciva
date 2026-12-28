@@ -289,6 +289,10 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 - **WHEN** a user moves "Amount" while the grain comes from the look
 - **THEN** the photo gets the same film with this strength as its own grain
 
+#### Scenario: Amount of another film
+- **WHEN** a user chooses another film and has not changed the amount
+- **THEN** the photo gets the standard amount of this film, with which its grain can be seen at 100 %, and an amount that the user has changed stays
+
 #### Scenario: No grain, and back
 - **WHEN** a user chooses "None"
 - **THEN** there is no slider for the strength, and choosing the same film again brings back its strength, size and all other values

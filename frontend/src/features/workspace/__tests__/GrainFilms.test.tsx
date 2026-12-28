@@ -89,12 +89,16 @@ describe('the library of grain', () => {
     expect(pressed()).toEqual(['None'])
     press('Portrait 400')
     const { seed, ...grain } = state.grain
-    expect(grain).toEqual({ amount: 0.35, size: 'medium', profile: 'neg-portrait-400' })
+    expect(grain).toEqual({ amount: 0.5, size: 'medium', profile: 'neg-portrait-400' })
     expect(seed).toEqual(expect.any(Number))
     update()
     expect(pressed()).toEqual(['Portrait 400'])
 
-    // The next film keeps strength, size and pattern, and has colors of its own.
+    // Nobody has changed the amount, so each film has the one that suits it.
+    expect(drawn.grains.at(-1)!['neg-portrait-160']).toMatchObject({ amount: 0.55 })
+    expect(drawn.grains.at(-1)!['neg-lowlight-800']).toMatchObject({ amount: 0.4 })
+
+    // After that, the next film keeps strength, size and pattern, and has colors of its own.
     state = { ...state, grain: { ...state.grain, amount: 0.2, scale: 1.5, color: 0.9 } }
     update()
     press('Low light 800')
@@ -182,7 +186,7 @@ describe('the library of grain', () => {
     expect(screen.getByText('Choose a grain, then set its strength here.')).toBeTruthy()
     press('Fine 50')
     update()
-    expect(amount()!.value).toBe('35')
+    expect(amount()!.value).toBe('60')
     // The slider of the simple grain stays while it is moved to 0.
     state = { ...state, grain: { amount: 0.3, size: 'coarse' } }
     update()

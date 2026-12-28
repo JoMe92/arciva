@@ -21,8 +21,9 @@ import { FILM_GROUPS, filmOf, GRAIN_FILMS, grainName, SIMPLE_SIZES, type FilmGro
 import { isGray } from './photoPart'
 import { useGrainPart, useGrainSamples } from './useGrainSamples'
 
-/** What a film gets if the photo had no grain. */
+/** What the simple grain gets if the photo had none. Each film has an amount of its own. */
 const START_AMOUNT = 0.35
+const startAmountOf = (grain: QuickFixGrainState) => filmOf(grain)?.amount ?? START_AMOUNT
 
 type Group = FilmGroup | 'simple'
 const GROUPS: { value: Group; label: string }[] = [
@@ -109,26 +110,37 @@ export function GrainFilms() {
   const choices = useMemo(() => {
     const before = takenAway.get(photoId)
     const from = kept.amount > 0 || kept.profile ? kept : (before ?? kept)
-    const amount = from.amount || before?.amount || START_AMOUNT
+    // As long as nobody changed the amount, the next film has its own.
+    const set = [from.amount, before?.amount].find(Boolean)
+    const changed = set !== undefined && Math.abs(set - startAmountOf(from)) > 1e-3
+    const amountOr = (standard: number) => (changed ? set : standard)
     const seed = from.seed ?? kept.seed
     if (group === 'simple')
       return SIMPLE_SIZES.map(({ value, label }) => ({
         id: value as string,
         name: label,
         note: undefined,
-        grain: { amount, size: value, seed } as QuickFixGrainState,
+        grain: { amount: amountOr(START_AMOUNT), size: value, seed } as QuickFixGrainState,
       }))
     // Each film has colors of its own.
     const { color: _color, ...rest } = from
-    return GRAIN_FILMS.filter((film) => film.group === group).map(({ id, name, note, color }) => ({
-      id,
-      name,
-      note,
-      grain:
-        id === from.profile
-          ? { ...from, amount, seed }
-          : { ...rest, amount, seed, profile: id, ...(grayPart && color > 0 && { color: 0 }) },
-    }))
+    return GRAIN_FILMS.filter((film) => film.group === group).map(
+      ({ id, name, note, color, amount }) => ({
+        id,
+        name,
+        note,
+        grain:
+          id === from.profile
+            ? { ...from, amount: amountOr(amount), seed }
+            : {
+                ...rest,
+                amount: amountOr(amount),
+                seed,
+                profile: id,
+                ...(grayPart && color > 0 && { color: 0 }),
+              },
+      })
+    )
   }, [group, kept, photoId, grayPart])
   const samples = useGrainSamples(
     part,
@@ -282,7 +294,9 @@ export function GrainFilms() {
             value={now.amount}
             min={0}
             max={1}
-            initial={ofLook ? grainNow({ ...saved, grain: GRAIN_DEFAULTS }).amount : START_AMOUNT}
+            initial={
+              ofLook ? grainNow({ ...saved, grain: GRAIN_DEFAULTS }).amount : startAmountOf(now)
+            }
             onChange={(amount) => {
               if (isSimple) setAtZero(true)
               set({ amount })

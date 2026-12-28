@@ -232,7 +232,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
                 type="button"
                 title={t('Straighten buildings with lines')}
                 onClick={panel.onShowLines}
-                className="touch-compact flex h-full items-center rounded-full px-2 text-text-muted underline underline-offset-2 hover:text-text"
+                className="btn btn--plain btn--compact min-h-8 min-w-0 shrink px-2 text-xs font-normal underline underline-offset-2"
               >
                 {t('Leaning walls?')}
               </button>

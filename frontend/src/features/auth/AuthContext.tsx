@@ -5,13 +5,14 @@ import React, {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
 import { forgetRequests } from '../agent/agentStore'
 import { forgetImport, setImportOwner } from '../hub/importPhotos'
-import { forgetSharedPhotos } from '../hub/sharedPhotos'
+import { forgetSharedPhotos, setSharedOwner } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
 import { isNative } from '../../shared/native'
 import { untilNextTry } from '../../shared/api/server'
@@ -45,6 +46,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<authApi.AuthUser | null>(null)
   const [initializing, setInitializing] = useState(true)
   const [waitsFor, setWaitsFor] = useState<AuthContextValue['waitsFor']>(null)
+  /** Also after the login has expired. */
+  const lastAccount = useRef<string | null>(null)
 
   useEffect(() => {
     const stop = new AbortController()
@@ -103,10 +106,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user) void closeLibrary()
   }, [initializing, user])
 
-  // Earlier than the paint, so that nobody sees the names of photos of another account.
+  // Earlier than the paint, so that nobody sees the names of photos of another account, or what
+  // it has written to the assistant.
+  const account = user?.id ?? null
   useLayoutEffect(() => {
-    if (!initializing) setImportOwner(user?.id ?? null)
-  }, [initializing, user])
+    if (initializing) return
+    setImportOwner(account)
+    setSharedOwner(account)
+    if (!account) return
+    if (lastAccount.current && lastAccount.current !== account) {
+      forgetVisits()
+      forgetRequests()
+    }
+    lastAccount.current = account
+  }, [initializing, account])
 
   // The session expired, or another device changed the password.
   useEffect(() => {

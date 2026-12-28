@@ -99,6 +99,18 @@
     transition-duration: var(--duration-fast);
   }
 
+  /* With large text, the words would squeeze it to a dot. */
+  .btn > svg {
+    flex-shrink: 0;
+  }
+
+  /* Buttons in pairs, below each other where the words would not fit beside each other. */
+  .button-pairs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.25rem, 50% - 0.3rem)), 1fr));
+    gap: 0.5rem;
+  }
+
   .btn--primary {
     background-color: var(--primary);
     color: var(--primary-contrast);

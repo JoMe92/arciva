@@ -66,6 +66,8 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 `.btn--compact` makes it 36 px high for a mouse. On touch screens it stays 44 px.
 
+The icon in a button never shrinks: with large text, the word gets less room and not the icon. Two or four buttons beside each other in a panel are in `.button-pairs`, which puts them below each other as soon as one gets narrower than 8.25 rem, so that every word stays inside of its button.
+
 ```html
 <button type="button" class="btn btn--primary">Create project</button>
 <button type="button" class="btn btn--secondary btn--compact">Filters</button>

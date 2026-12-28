@@ -35,7 +35,7 @@ export function CropGroup() {
         />
       ) : null}
       {onTurn ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="button-pairs mt-2">
           {([3, 1] as const).map((quarters) => (
             <button
               key={quarters}
@@ -52,7 +52,7 @@ export function CropGroup() {
         </div>
       ) : null}
       {onMirror ? (
-        <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="button-pairs mt-2">
           {(['horizontal', 'vertical'] as const).map((axis) => (
             <button
               key={axis}

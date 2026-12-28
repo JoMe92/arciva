@@ -75,6 +75,41 @@ describe('useSharpPart', () => {
     expect(fetchPart).toHaveBeenCalledTimes(2)
   })
 
+  it('is sharp while a slider rests that is held, and stays so when it is released', async () => {
+    const slide = { ...usual, held: true, adjustments: { size: 1 } }
+    const { result, rerender } = renderHook((props) => useSharpPart(props), {
+      initialProps: { ...slide, held: false, adjustments: { size: 0 } },
+    })
+    await settle()
+    for (const size of [1, 2, 3]) {
+      rerender({ ...slide, adjustments: { size } })
+      expect(result.current).toBeNull()
+      await settle()
+    }
+    // Not for each movement.
+    expect(fetchPart).toHaveBeenCalledTimes(1)
+    await settle()
+    expect(fetchPart).toHaveBeenCalledTimes(2)
+    expect(fetchPart.mock.calls[1][1]).toMatchObject({ adjustments: { size: 3 } })
+    const { url } = result.current!
+    rerender({ ...slide, held: false, adjustments: { size: 3 } })
+    await settle()
+    expect(result.current!.url).toBe(url)
+    expect(fetchPart).toHaveBeenCalledTimes(2)
+
+    // Released while the part is on its way.
+    let arrive = (_: Blob) => {}
+    fetchPart.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)))
+    rerender({ ...slide, adjustments: { size: 4 } })
+    await settle()
+    await settle()
+    rerender({ ...slide, held: false, adjustments: { size: 4 } })
+    await act(async () => arrive(new Blob(['x'])))
+    await settle()
+    expect(result.current).not.toBeNull()
+    expect(fetchPart).toHaveBeenCalledTimes(3)
+  })
+
   it('takes a preview that is a little too small only below 100 %', async () => {
     const photo = { ...usual, fullWidth: 2200, photoWidth: 2150, photoHeight: 1433 }
     const { rerender } = renderHook((props) => useSharpPart(props), { initialProps: photo })

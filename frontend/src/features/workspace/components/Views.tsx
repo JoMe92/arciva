@@ -1201,9 +1201,9 @@ export function DetailView({
     photoWidth: scaledWidth * window.devicePixelRatio,
     photoHeight: scaledHeight * window.devicePixelRatio,
     fullWidth: finishedWidth,
+    held: adjusting,
     enabled:
       !cropModeActive &&
-      !adjusting &&
       !cur?.onPhone &&
       !holdsBack &&
       zoomValue > 1 &&

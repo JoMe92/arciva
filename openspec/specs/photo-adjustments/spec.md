@@ -281,6 +281,10 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 - **WHEN** a user moves the slider for the size or the roughness of a film
 - **THEN** the photo follows in steps of 5 %, which need no new pattern each time, and has the exact value once the slider rests or is released
 
+#### Scenario: Judge a value while its slider is held
+- **WHEN** a user holds a slider still while the photo is zoomed in
+- **THEN** the visible part becomes as sharp as after the release, and stays so when the slider is released without another movement
+
 #### Scenario: Each photo has its own pattern
 - **WHEN** the grain of a photo is copied to three others
 - **THEN** all have the same film, but none has its grains at the places of another, and a photo that had a pattern keeps it

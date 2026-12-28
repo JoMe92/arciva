@@ -23,6 +23,8 @@ export const PREVIEW_LONG_EDGE = 2048
 
 /** The photo has come to rest. */
 const SETTLED_MS = 150
+/** The same for a slider that is still held. Each rest costs the server a picture. */
+const HELD_MS = 350
 /** Loaded around the visible part, so that small movements need nothing new. */
 const MARGIN = 0.2
 /** The preview may be enlarged by this, except at 100 %. */
@@ -69,6 +71,7 @@ export function useSharpPart({
   photoWidth,
   photoHeight,
   fullWidth = 0,
+  held = false,
   enabled,
   onLoading,
 }: {
@@ -84,6 +87,8 @@ export function useSharpPart({
   photoHeight: number
   /** Pixels that the finished photo has, or 0 if nobody knows. */
   fullWidth?: number
+  /** Whether a slider is held that changes the photo. */
+  held?: boolean
   enabled: boolean
   /** Whether a part is on its way. Always the same function. */
   onLoading?: (loading: boolean) => void
@@ -106,37 +111,45 @@ export function useSharpPart({
   const enough =
     !needed || (fits && covers(part, visible) && Math.abs(sharpWidth - part.photoWidth) < 0.5)
   const { x, y, width, height } = visible
+  // Not a reason to ask again: the part that is on its way stays right when the slider is released.
+  const heldRef = useRef(held)
+  useEffect(() => {
+    heldRef.current = held
+  }, [held])
 
   useEffect(() => {
     if (enough || !assetId) return
     const controller = new AbortController()
-    const timer = setTimeout(async () => {
-      onLoading?.(true)
-      const wanted = onPixels(withMargin({ x, y, width, height }), sharpWidth, sharpHeight)
-      let url: string | undefined
-      try {
-        const file = await fetchPhotoPart(
-          assetId,
-          { ...wanted, photo_width: Math.ceil(sharpWidth - 1e-3), adjustments },
-          controller.signal
-        )
-        url = URL.createObjectURL(file)
-        // Shown only when it is complete.
-        const image = new Image()
-        image.src = url
-        await image.decode()
-        if (controller.signal.aborted)
-          throw new DOMException(t('Not needed any more'), 'AbortError')
-        const ratio =
-          (image.naturalWidth * wanted.height) / (image.naturalHeight * wanted.width) || 1
-        const pixels = { width: image.naturalWidth, height: image.naturalHeight }
-        setPart({ ...wanted, key, url, photoWidth: sharpWidth, ratio, pixels })
-      } catch {
-        // The preview is good enough, and the next movement asks again.
-        if (url) URL.revokeObjectURL(url)
-      }
-      if (!controller.signal.aborted) onLoading?.(false)
-    }, SETTLED_MS)
+    const timer = setTimeout(
+      async () => {
+        onLoading?.(true)
+        const wanted = onPixels(withMargin({ x, y, width, height }), sharpWidth, sharpHeight)
+        let url: string | undefined
+        try {
+          const file = await fetchPhotoPart(
+            assetId,
+            { ...wanted, photo_width: Math.ceil(sharpWidth - 1e-3), adjustments },
+            controller.signal
+          )
+          url = URL.createObjectURL(file)
+          // Shown only when it is complete.
+          const image = new Image()
+          image.src = url
+          await image.decode()
+          if (controller.signal.aborted)
+            throw new DOMException(t('Not needed any more'), 'AbortError')
+          const ratio =
+            (image.naturalWidth * wanted.height) / (image.naturalHeight * wanted.width) || 1
+          const pixels = { width: image.naturalWidth, height: image.naturalHeight }
+          setPart({ ...wanted, key, url, photoWidth: sharpWidth, ratio, pixels })
+        } catch {
+          // The preview is good enough, and the next movement asks again.
+          if (url) URL.revokeObjectURL(url)
+        }
+        if (!controller.signal.aborted) onLoading?.(false)
+      },
+      heldRef.current ? HELD_MS : SETTLED_MS
+    )
     return () => {
       clearTimeout(timer)
       controller.abort()

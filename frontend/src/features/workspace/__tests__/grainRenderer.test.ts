@@ -64,7 +64,9 @@ describe.skipIf(!knowsFilms)('the films of the renderer', () => {
       color: Number(color),
       formats: formats === 'true',
     }))
-    expect(GRAIN_FILMS.map(({ name: _name, note: _note, ...film }) => film)).toEqual(listed)
+    expect(
+      GRAIN_FILMS.map(({ name: _name, note: _note, amount: _amount, ...film }) => film)
+    ).toEqual(listed)
   })
 
   it('look the same in a sample as in the photo', async () => {

@@ -84,7 +84,7 @@ The films under **Black & White** also suit a color photo: only their grain is u
 
 | Setting | What it does |
 | --- | --- |
-| **Amount** | How strong the grain is. |
+| **Amount** | How strong the grain is. Each film starts with an amount that suits it. Once you have changed it, other films keep yours. |
 | **Size** | How large it is, compared with that of the film. |
 | **Roughness** | From even to uneven, with clumps. Under **More**, like all below. |
 | **Film format** | 35 mm, medium or large. On a larger film, the same grain is smaller in the photo. |

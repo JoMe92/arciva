@@ -207,7 +207,7 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 
 For a part of a photo, the assistant selects the sky, a person, an animal or an object, draws around an area, paints with a brush or uses a gradient. It checks the edge of the mask before it answers. The result is a normal layer with a name, which you can change or remove under **Edit → Layers**.
 
-The assistant also knows the [templates for layers](editing.md#templates-ready-layers), including your own. Those with a gradient, a circle or an object it applies by itself. Those with a brush, such as **Dodge & Burn** or **Softer skin**, it only prepares: choose the layer under **Edit → Layers**, then **Brush**, and paint. The photo does not change before that.
+The assistant also knows the [templates for layers](editing.md#templates-ready-layers), including your own. Those with a gradient, a circle or an object it applies by itself. Those with a brush, such as **Dodge & Burn** or **Softer skin**, it only prepares: choose the layer under **Edit → Layers**, then **Brush**, and paint. On a computer, **Brush** is under **Mask**. The photo does not change before that.
 
 To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
 

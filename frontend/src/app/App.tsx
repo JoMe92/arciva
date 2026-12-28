@@ -24,6 +24,7 @@ import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportNotice from '../features/hub/components/ImportNotice'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash, { PageLoading } from '../components/Splash'
+import StartWaits from '../features/auth/StartWaits'
 import { lazyFile } from '../components/lazyFile'
 import PageWaits from './PageWaits'
 import { pages, sharedToken } from './pages'
@@ -100,10 +101,10 @@ const AppRoutes: React.FC = () => (
 )
 
 const ProtectedApp: React.FC = () => {
-  const { user, initializing } = useAuth()
+  const { user, initializing, waitsFor } = useAuth()
 
   if (initializing) {
-    return <Splash />
+    return waitsFor ? <StartWaits for={waitsFor} /> : <Splash />
   }
 
   if (!user) {

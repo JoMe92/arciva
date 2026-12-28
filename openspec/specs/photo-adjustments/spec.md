@@ -396,7 +396,7 @@ The hue of a color range SHALL be shifted by at most 30 degrees to both sides.
 - **THEN** the shift is 30 degrees
 
 ### Requirement: Automatic corrections that suit the photo
-The app SHALL derive automatic corrections of exposure, white balance and horizon from the photo itself, and SHALL leave parts alone that need no correction or that offer nothing to go by. Other edits SHALL stay. A photo SHALL only be straightened if its upright lines, or parallel level ones, clearly say by how much, and by at most 7.5 degrees: the lines of a wall seen from the side, or those that run together because the camera looked up, are not a tilted horizon.
+The app SHALL derive automatic corrections of exposure, white balance and horizon from the photo itself, and SHALL leave parts alone that need no correction or that offer nothing to go by. Other edits SHALL stay. A photo SHALL only be straightened if its upright lines, parallel level ones, or a single straight line across the photo between two areas of different brightness, like a horizon, clearly say by how much, and by at most 7.5 degrees: the lines of a wall seen from the side, or those that run together because the camera looked up, are not a tilted horizon.
 
 A crop that somebody chose SHALL be replaced only by "Auto" of the crop tool and by "Straighten", for scans of film as for any other photo, and one step SHALL bring it back. "All corrections" and developing a scan SHALL leave it.
 
@@ -408,9 +408,24 @@ A crop that somebody chose SHALL be replaced only by "Auto" of the crop tool and
 - **WHEN** a user straightens a photo with clear lines that are slightly tilted
 - **THEN** the lines are level or upright, and the photo has no empty corners
 
+#### Scenario: Tilted sea
+- **WHEN** a user straightens a photo with a tilted horizon above waves and below clouds
+- **THEN** the horizon is level
+
+#### Scenario: Waves alone
+- **WHEN** a user straightens a photo in which only waves or a mountain slope form a line
+- **THEN** it stays as it is
+
 #### Scenario: Photo with a crop
 - **WHEN** a user applies all corrections to a photo that is already cropped
 - **THEN** its crop stays as it is
+
+### Requirement: Room for the tools
+The tools SHALL have room also with large text and in a low window: on a wide screen, everything in the panel SHALL scroll together before a tool gets less than 15 rem of height, and on a phone the row with the tools of a part SHALL scroll along with the buttons beside it.
+
+#### Scenario: Text at 200 %
+- **WHEN** a user edits with text at 200 %, on a phone or on a computer
+- **THEN** every tool can be reached and used
 
 ### Requirement: Automatic corrections within reach
 The tools for exposure, color and crop SHALL offer "Auto" beside their title, on every device. In the crop tool, it crops a developed scan of film to its picture and straightens it, and straightens the horizon of any other photo.

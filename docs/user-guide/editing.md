@@ -54,7 +54,7 @@ The tools are in seven parts, in the order in which most photos are edited:
 
 | Part | Tools |
 | --- | --- |
-| **Develop** | Camera profile and Calibration (for RAW photos), Film development (for scans). Any other photo is finished, and there is nothing to do here |
+| **Develop** | Camera profile and Calibration (for RAW photos), Film development (for scans). For any other photo, there is nothing to do here |
 | **Looks** | Looks, Lookup Table |
 | **Light** | Exposure, Levels, Curves |
 | **Color** | For colour: Color, HSL, Point Color, Color Grading. For black and white: Black & White, Toning |

@@ -70,6 +70,8 @@ type QuickFixPanelProps = {
   note?: React.ReactNode
   /** Whether to offer the development of film. What it works with is in a context. */
   film?: boolean
+  /** Turns on the tools for scans of film. Undefined if they are on or cannot be changed. */
+  onUseAnalogTools?: () => void
   /** Counts how often the user asked for it with its key. See `openFilmTool`. */
   filmAsked?: number
   /** The controls for the crop. */
@@ -123,6 +125,7 @@ function QuickFixPanelComponent({
   photo = null,
   note,
   film = false,
+  onUseAnalogTools,
   filmAsked = 0,
   crop,
   onTurn,
@@ -347,6 +350,7 @@ function QuickFixPanelComponent({
     onLayer,
     photo,
     hasFilm: film,
+    onUseAnalogTools,
     local,
     versions,
     sliderEvents,
@@ -367,8 +371,8 @@ function QuickFixPanelComponent({
     <div
       ref={panelRef}
       id={TOOLS_ID}
-      className={`flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden ${
-        compact ? 'gap-3 px-1 py-3' : ''
+      className={`flex flex-1 flex-col overflow-y-auto overflow-x-hidden ${
+        compact ? 'min-h-0 gap-3 px-1 py-3' : 'min-h-60'
       }`}
     >
       {note && !disableMessage ? (
@@ -493,7 +497,8 @@ function QuickFixPanelComponent({
 
   if (!compact)
     return withContext(
-      <div className="flex min-h-0 flex-1 flex-col">
+      // With little height or large text, all of it scrolls, so that a tool always has room.
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
         <EditActions
           canUndo={canUndo}
           canRedo={canRedo}
@@ -525,14 +530,15 @@ function QuickFixPanelComponent({
   return withContext(
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex-shrink-0">{tabBar}</div>
-      {/* Always there, so that the tools do not move when another part is chosen. */}
-      <div className="flex flex-shrink-0 items-center border-b border-border">
+      {/* Always there, so that the tools do not move when another part is chosen. With large text,
+          the whole line scrolls: the tools would only get the rest beside the buttons. */}
+      <div className="no-scrollbar flex flex-shrink-0 items-center overflow-x-auto border-b border-border">
         {tools.length > 1 && !stacked ? (
           <div
             ref={toolsRef}
             role="group"
             aria-label={t('Tools')}
-            className="scrolls-on flex min-w-0 flex-1 gap-1 overflow-x-auto"
+            className="scrolls-on flex min-w-36 flex-1 gap-1 overflow-x-auto"
           >
             {tools.map(({ title, label }) => (
               <button
@@ -540,7 +546,7 @@ function QuickFixPanelComponent({
                 type="button"
                 aria-pressed={tool === title}
                 onClick={(event) => chooseTool(title, event.currentTarget)}
-                className={`relative h-11 flex-shrink-0 px-3 text-[13px] font-semibold ${
+                className={`relative h-11 flex-shrink-0 px-3 text-[0.8125rem] font-semibold ${
                   tool === title
                     ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
                     : 'text-text-muted'

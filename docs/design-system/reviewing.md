@@ -32,6 +32,10 @@ A review compares what is on the screen with the [rules](rules.md). It does not 
 
 Every size and theme that [LAY-14](rules.md#frame-of-a-page) names: 360 and 390 px wide, 844×390 (phone on its side), 1024 and 1440 px, each in the light and the dark theme. On a desktop also with the assistant open (LAY-13), with the keyboard alone (KEY-1), and once with text at 200 %.
 
+**How to set 200 %:** with the size of letters of the browser itself: in Chrome under **Settings → Appearance → Font size → Customize**, 32 instead of 16. A script with Playwright does it through the DevTools of Chromium, before the page is opened: `Page.setFontSizes` with `{ fontSizes: { standard: 32, fixed: 32 } }`. The headless browser does not read the setting from its profile. A style on the page, such as `html { font-size: 200% }`, is not the same: `@media` with `rem` does not notice it, and you review a layout that nobody ever gets. The zoom of the browser is another thing as well.
+
+**Fonts:** look with a normal font for texts. A small server such as a Raspberry Pi has none and takes a wide one instead, so that words seem to be cut that fit everywhere else. Install Liberation Sans (`fonts-liberation`), and check with `fc-match sans-serif`.
+
 Walk through tasks, not through pages. A task is what somebody came for:
 
 - Import a folder and wait until the photos are there

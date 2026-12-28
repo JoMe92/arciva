@@ -17,6 +17,7 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 
 - A page is `.app-screen`: header, content that scrolls, navigation. Only the content scrolls.
 - **Frame of a page:** content that scrolls lies in `.page`, which has the width and the edges, and begins with `PageTitle.tsx`. Never set a width, an edge or the size of a title yourself. `.page--reading` keeps texts and forms narrow. A page that fills the screen, such as the map, has its `h1` as `sr-only`.
+- **Large letters:** `large-letters:` stands for a phone whose user has set letters so large that two things do not fit beside each other. They then stand below each other: search and filters in two rows, projects in one column. Sizes of text are in `rem`; where a word has to fit, as below an icon in the bar at the bottom (`.bar-word`), it grows as far as there is room. Words on a button take a second line.
 - **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
 - **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
 - **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it.

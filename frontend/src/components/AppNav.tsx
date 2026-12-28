@@ -119,7 +119,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
             to={to}
             aria-current={current}
             aria-label={to === '/library' ? newsLabel(label, news) : undefined}
-            className={`relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold ${
+            className={`bar-word bar-word--few relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl ${
               short ? '' : 'flex-1'
             } ${
               active

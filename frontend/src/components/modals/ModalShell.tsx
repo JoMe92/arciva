@@ -136,7 +136,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
           {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-sm">
             {renderFooterRight()}
           </div>
         </div>

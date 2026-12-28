@@ -71,6 +71,11 @@ describe('rules of the design system', () => {
       () => true,
     ],
     ['texts below 11 px', /text-\[(\d|10)px\]/g, () => true],
+    [
+      'words in the bars of a phone that do not grow with the letters',
+      /rounded-xl[^"'`]*text-\[\d+px\]/g,
+      () => true,
+    ],
     ['a look of its own for progress', /<progress[^>]*className/g, () => true],
     ['the pale focus ring', /(outline|ring)-\[var\(--focus-ring/g, () => true],
     ['"image" where a photo is meant', /\} images? selected|> ?Batch ?</g, () => true],

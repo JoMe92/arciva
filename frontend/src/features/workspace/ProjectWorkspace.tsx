@@ -54,6 +54,7 @@ import {
 import { NoResults } from './components/Common'
 import { LoadingNotice, PhotoGridSkeleton } from './components/LoadingPhotos'
 import { ProjectGone } from './components/ProjectGone'
+import { keepProjectList, leftProjectList } from './leftProjects'
 import { computeCols } from './utils'
 import {
   type DateTreeYearNode,
@@ -1124,11 +1125,36 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (signal.aborted) return
         console.error(err)
         // Later requests only bring news about photos that are already shown.
-        if (!photosCompleteRef.current) setPhotosMissing(true)
+        if (photosCompleteRef.current) return
+        setPhotosMissing(true)
+        const { status } = err as { status?: number }
+        const answered = status !== undefined && status < 500
+        const left =
+          answered || prevPhotosRef.current.length ? null : leftProjectList(queryClient, id)
+        if (!left) return
+        shownOrderRef.current = left.order
+        setPhotos(left.photos.map((photo) => withWaitingMarks(id, photo)))
+        const states = { ...left.edits }
+        for (const photo of left.photos) {
+          // A change from another page.
+          const waiting = quickFixStateFromApi(waitingEdits(id, photo.id) ?? null)
+          if (waiting) states[photo.id] = waiting
+        }
+        setQuickFixStateByPhoto((prev) => ({ ...states, ...prev }))
+        // All photos were there when the project was left.
+        setCompleteListOf(id)
       }
     },
-    [id, showEdits]
+    [id, showEdits, queryClient]
   )
+  useEffect(() => {
+    if (!id || !photosComplete) return
+    keepProjectList(queryClient, id, {
+      photos: prevPhotosRef,
+      edits: latestQuickFixRef,
+      order: shownOrderRef,
+    })
+  }, [id, photosComplete, queryClient])
   const { refresh: refreshAssets, stop: stopLoading } = useListRequests(loadAssets)
 
   const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
@@ -4191,7 +4217,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         )}
         {photosMissing && photos.length ? (
           <LoadFailed onRetry={refreshAssets} className="m-2 shrink-0">
-            {t('Older photos could not be loaded.')}
+            {photosComplete
+              ? t('You see the project as you left it. What is new could not be loaded yet.')
+              : t('Older photos could not be loaded.')}
           </LoadFailed>
         ) : null}
 

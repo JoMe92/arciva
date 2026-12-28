@@ -972,12 +972,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ratio?: number | null
   } | null>(null)
 
-  const handleLiveQuickFixChange = useCallback(
-    (state: QuickFixState | null) =>
-      liveQuickFix.set(state ? { assetId: currentPhotoIdRef.current, state } : null),
-    [liveQuickFix]
-  )
-
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(() => new Set<string>())
   const lastSelectedPhotoIdRef = useRef<string | null>(null)
   const selectionAnchorRef = useRef<string | null>(null)
@@ -2099,6 +2093,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const baseCurrentPhoto = visible[current] ?? null
   const currentAssetId = baseCurrentPhoto?.id ?? null
+  // Those of the photo that is drawn. The next one may be chosen already.
+  const handleLiveQuickFixChange = useSteady((state: QuickFixState | null) =>
+    liveQuickFix.set(state && { assetId: currentAssetId, state })
+  )
   // With mobile data, the open photo starts with the largest picture that is on this phone.
   const wantedPicture = baseCurrentPhoto
     ? developedPreview(baseCurrentPhoto, quickFixStateByPhoto[baseCurrentPhoto.id])

@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultQuickFixState, type QuickFixState } from '../../quickFixState'
-import type { ImageMask, Patch, Stroke } from '../types'
+import type { ImageMask, LinearMask, Patch, Stroke } from '../types'
 import { useLocalEdits } from '../useLocalEdits'
 
 const mocks = vi.hoisted(() => ({
@@ -73,6 +73,39 @@ beforeEach(() => {
   mocks.removeFromPhoto.mockReset()
   mocks.prepareFinding.mockReset().mockResolvedValue(undefined)
   mocks.prepareFilling.mockReset().mockResolvedValue(undefined)
+})
+
+describe('an area that is drawn while another photo comes', () => {
+  it('is saved for its own photo only', () => {
+    let saved: Record<string, QuickFixState> = {}
+    const onLive = vi.fn()
+    const { result, rerender } = renderHook(
+      ({ assetId }) => {
+        const [states, setStates] = useState<Record<string, QuickFixState>>(() => ({
+          a: createDefaultQuickFixState(),
+          b: createDefaultQuickFixState(),
+        }))
+        saved = states
+        const of = useMemo(() => ({ url: '/photo', assetId }), [assetId])
+        return useLocalEdits({
+          source: of,
+          state: states[assetId],
+          onChange: (update) =>
+            setStates((prev) => ({ ...prev, [assetId]: update(prev[assetId]) })),
+          onLive,
+        })
+      },
+      { initialProps: { assetId: 'a' } }
+    )
+    act(() => result.current.addLayer('linear'))
+    const part: LinearMask = { ...(result.current.part as LinearMask), to: [0.1, 0.2] }
+    act(() => result.current.changePart(0, part, false))
+    expect(saved.a.layers[0].mask[0]).not.toEqual(part)
+    rerender({ assetId: 'b' })
+    expect(onLive).toHaveBeenLastCalledWith(null)
+    expect(saved.a.layers[0].mask[0]).toEqual(part)
+    expect(saved.b.layers).toEqual([])
+  })
 })
 
 describe('point colors', () => {

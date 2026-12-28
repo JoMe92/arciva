@@ -267,6 +267,7 @@ function QuickFixPanelComponent({
   const disableMessage = !hasSelection ? t('Select a photo to start adjusting it.') : null
   const hasAdjustments = canReset ?? (quickFixState ? hasQuickFixAdjustments(quickFixState) : false)
   const { live, change, slideWhole, sliderEvents } = useLiveEdits({
+    photoId: photoId ?? null,
     stored: quickFixState,
     saved: quickFix,
     disabled: controlsDisabled,

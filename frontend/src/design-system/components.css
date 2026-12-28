@@ -529,6 +529,11 @@
     background-color: var(--surface);
   }
 
+  /* The menu beside it, or the field for its name. */
+  .action-list--tiles > li > :not(.action-row) {
+    align-self: center;
+  }
+
   .action-list--tiles .action-row {
     border-radius: inherit;
   }

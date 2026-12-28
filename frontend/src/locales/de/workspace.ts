@@ -174,7 +174,7 @@ const texts: Texts = {
     'Das gefundene Objekt gehört zu diesem Foto und wird nicht gespeichert.',
   '“{name}” is under “New layer” now.': '„{name}“ ist jetzt unter „Neue Ebene“.',
   // features/workspace/layers/templates.ts
-  // With a place to break the word, as a tile on a phone is narrower than it.
+  // With places to break long words, as a tile on a phone is narrower than they are.
   'Dodge & Burn': 'Abwedeln & Nach\u00ADbelichten',
   'Lighten and darken with the brush': 'Mit dem Pinsel aufhellen und abdunkeln',
   'Paint softly. Every stroke adds a little.': 'Male sanft. Jeder Strich verstärkt ein wenig.',
@@ -194,7 +194,7 @@ const texts: Texts = {
   'Clearer eyes': 'Augen betonen',
   'With a small brush': 'Mit einem kleinen Pinsel',
   'Paint over the colored part of the eyes.': 'Male über den farbigen Teil der Augen.',
-  'Bring back highlights': 'Lichter zurückholen',
+  'Bring back highlights': 'Lichter zurück\u00ADholen',
   'Only where it is bright': 'Nur wo es hell ist',
   'Paint roughly over the bright places. The dark ones stay.':
     'Male grob über die hellen Stellen. Die dunklen bleiben.',

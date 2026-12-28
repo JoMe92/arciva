@@ -60,6 +60,15 @@ const TURN = {
   new_projects: [],
   kept: 0,
 }
+const CHAT = {
+  id: 'c1',
+  title: 'Help',
+  project_id: null,
+  project_title: null,
+  archived: false,
+  created_at: '2026-12-27T10:00:00Z',
+  updated_at: '2026-12-27T10:00:00Z',
+}
 const TOKEN = 'FlyV1 fm2_lJPECAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 
 let followed: { onmessage?: (event: { data: string }) => void }
@@ -117,7 +126,11 @@ function show(shown: 'form' | 'settings' = 'form', turns: object[] = []) {
   vi.stubGlobal('EventSource', Events)
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (url.endsWith('/v1/ai')) return Response.json(AI)
-    if (!init?.method) return Response.json({ turns })
+    if (url.endsWith('/v1/agent/chats')) {
+      const working = turns.length ? { chat_id: 'c1', turn_id: 't1' } : null
+      return Response.json({ chats: turns.length ? [CHAT] : [], working })
+    }
+    if (!init?.method) return Response.json({ turns, earlier: 0 })
     asked.push(JSON.parse(init.body as string) as (typeof asked)[number])
     return Response.json({ ...TURN, id: 't2', state: 'working', text: '' })
   })

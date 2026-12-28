@@ -599,21 +599,63 @@ class AgentAnswer(BaseModel):
     outcome: list[str] = Field(default_factory=list)
     # The page has to load its photos again when this number changes.
     changes: int = 0
-    undo: Literal["none", "possible", "done"] = "none"
+    # "expired": the answer is too old, and what was needed to take it back is gone.
+    undo: Literal["none", "possible", "done", "expired"] = "none"
     # Taking it back removes these new projects.
     new_projects: List[str] = Field(default_factory=list)
     # After it was taken back: changes that somebody has changed again since.
     kept: int = 0
+    # Too old to go on with or to take back: what that needs is gone.
+    old: bool = False
 
 
 class AgentTurnOut(AgentAnswer):
     id: UUID
+    chat_id: Optional[UUID] = None
     request: str
     created_at: UtcDatetime
 
 
 class AgentChat(BaseModel):
     turns: List[AgentTurnOut]
+    # Older requests of the chat that are not in the list.
+    earlier: int = 0
+
+
+class AgentChatOut(BaseModel):
+    id: UUID
+    title: str
+    # Where the list shows the chat. Its requests are about the page that is open.
+    project_id: Optional[UUID] = None
+    project_title: Optional[str] = None
+    archived: bool = False
+    created_at: UtcDatetime
+    # When the last request was asked.
+    updated_at: UtcDatetime
+
+
+class AgentWorking(BaseModel):
+    chat_id: UUID
+    turn_id: UUID
+
+
+class AgentChats(BaseModel):
+    chats: List[AgentChatOut]
+    # The request the assistant works on. An account has one at a time.
+    working: Optional[AgentWorking] = None
+
+
+class AgentChatChange(BaseModel):
+    """Only what is given changes. `project_id: null` takes the chat out of its project."""
+
+    title: Optional[str] = Field(None, min_length=1, max_length=120)
+    project_id: Optional[UUID] = None
+    archived: Optional[bool] = None
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _strip_title(cls, value: Any) -> Any:
+        return " ".join(value.split()) if isinstance(value, str) else value
 
 
 class AgentContext(BaseModel):
@@ -633,6 +675,9 @@ class AgentRequest(BaseModel):
     # Chosen by the page. If the answer to a request got lost, the page sends it again
     # with the same id, and nothing is done twice.
     id: Optional[UUID] = None
+    # Also chosen by the page: a chat begins with its first request. Without it, the
+    # request goes to the chat that was used last.
+    chat_id: Optional[UUID] = None
     text: str = Field(min_length=1, max_length=4000)
     context: AgentContext = Field(default_factory=AgentContext)
     pictures: List[UUID] = Field(default_factory=list, max_length=4)

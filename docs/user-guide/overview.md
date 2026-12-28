@@ -100,7 +100,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 
-- **Assistant**: edit, sort, rate and export by asking, transfer the look of a picture, or learn how something works. It asks before large changes, and every answer can be undone. [Assistant](suggestions.md#assistant)
+- **Assistant**: edit, sort, rate and export by asking, transfer the look of a picture, or learn how something works. It asks before large changes, and an answer can be undone. You can keep several chats, sorted by project. [Assistant](suggestions.md#assistant)
 
 ![The assistant asks before it moves two photos to the trash](images/ai-task.webp "You decide about the trash.")
 

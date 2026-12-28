@@ -5,8 +5,8 @@ import { loadFile } from '../../shared/api/files'
 const CACHE_NAME = 'arciva-shared'
 
 export type SharedPhoto = { key: string; file: File }
-/** `missing` could not be read. */
-export type SharedPhotos = { photos: SharedPhoto[]; missing: number }
+/** `missing` cannot be read now, and `lost` were not kept, which is only said once. */
+export type SharedPhotos = { photos: SharedPhoto[]; missing: number; lost: number }
 
 /** In the app for phones, there is no service worker, and the app itself keeps them. */
 const inApp = () => hasPlugin('ArcivaShare')
@@ -36,7 +36,7 @@ async function loadFromApp(): Promise<SharedPhotos> {
     const response = await loadFile(`/_phone/shared/${key}`)
     if (response.ok) loaded.push({ key, file: new File([await response.blob()], name, { type }) })
   }
-  return { photos: loaded, missing: failed + photos.length - loaded.length }
+  return { photos: loaded, missing: photos.length - loaded.length, lost: failed }
 }
 
 /**
@@ -108,14 +108,16 @@ export function setSharedOwner(userId: string | null) {
   }).catch(console.error)
 }
 
+const NOTHING: SharedPhotos = { photos: [], missing: 0, lost: 0 }
+
 /** Photos that other apps shared and that are not imported yet, oldest first. */
 export async function loadSharedPhotos(): Promise<SharedPhotos> {
   if (inApp()) return loadFromApp()
-  if (!inBrowser()) return { photos: [], missing: 0 }
+  if (!inBrowser()) return NOTHING
   return inOrder(async () => {
     const owner = account
     // Another tab may have another account by now.
-    if (!owner || (await readNote()) !== owner) return { photos: [], missing: 0 }
+    if (!owner || (await readNote()) !== owner) return NOTHING
     // Shared just before the login was noted.
     await adopt(owner)
     const { cache, entries } = await entriesOf()
@@ -131,7 +133,7 @@ export async function loadSharedPhotos(): Promise<SharedPhotos> {
     // An earlier version did not write down whose they are. The user hears that they are gone.
     const ofNobody = entries.filter((entry) => !entry.owner)
     await Promise.all(ofNobody.map(({ url }) => cache.delete(url)))
-    return { photos, missing: ofNobody.length }
+    return { photos, missing: 0, lost: ofNobody.length }
   })
 }
 

@@ -52,8 +52,8 @@ function Waiting() {
   const [names, setNames] = useState('…')
   useEffect(() => {
     loadSharedPhotos().then(
-      ({ photos, missing }) =>
-        setNames(`${photos.map(({ file }) => file.name).join(' ')}, ${missing} missing`),
+      ({ photos, lost }) =>
+        setNames(`${photos.map(({ file }) => file.name).join(' ')}, ${lost} lost`),
       () => setNames('failed')
     )
   }, [])
@@ -133,7 +133,7 @@ it('shows them to the account that was logged in when they were shared', async (
   await login('a')
   await share('of-a.jpg')
   open()
-  await sees('of-a.jpg, 0 missing')
+  await sees('of-a.jpg, 0 lost')
 })
 
 it('does not show them to another account after the login has expired', async () => {
@@ -143,15 +143,15 @@ it('does not show them to another account after the login has expired', async ()
   expire()
   await share('later-of-a.jpg')
   await login('b')
-  await sees(', 0 missing')
+  await sees(', 0 lost')
   await share('of-b.jpg')
   open()
-  await sees('of-b.jpg, 0 missing')
+  await sees('of-b.jpg, 0 lost')
 
   // They are not lost for the account that shared them, also if the other one logs out.
   fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
   await login('a')
-  await sees('of-a.jpg later-of-a.jpg, 0 missing')
+  await sees('of-a.jpg later-of-a.jpg, 0 lost')
 })
 
 it('does not show them to another account that logged in elsewhere, after a new start', async () => {
@@ -160,7 +160,7 @@ it('does not show them to another account that logged in elsewhere, after a new 
   await share('of-a.jpg')
   account = 'b'
   open()
-  await sees(', 0 missing')
+  await sees(', 0 lost')
 })
 
 it('keeps what is shared without a login for the next one, and only for that', async () => {
@@ -169,10 +169,10 @@ it('keeps what is shared without a login for the next one, and only for that', a
   await waitFor(() => expect(stored.get('arciva-shared-owner')?.size).toBe(1))
   await share('early.jpg')
   await login('a')
-  await sees('early.jpg, 0 missing')
+  await sees('early.jpg, 0 lost')
   expire()
   await login('b')
-  await sees(', 0 missing')
+  await sees(', 0 lost')
 })
 
 it('keeps nothing for the next account after a logout', async () => {
@@ -184,7 +184,7 @@ it('keeps nothing for the next account after a logout', async () => {
   expect(names()).toEqual([])
   await share('after.jpg')
   await login('b')
-  await sees('after.jpg, 0 missing')
+  await sees('after.jpg, 0 lost')
 })
 
 it('shows nobody what an earlier version has kept, and says that it is missing', async () => {
@@ -194,7 +194,7 @@ it('shows nobody what an earlier version has kept, and says that it is missing',
   await waitFor(() => expect(stored.get('arciva-shared-owner')?.size).toBe(1))
   expect(names()).toEqual(['old.jpg'])
   await login('b')
-  await sees(', 1 missing')
+  await sees(', 1 lost')
   expect(names()).toEqual([])
 })
 
@@ -205,7 +205,7 @@ it('forgets after a week what nobody came back for', async () => {
   const later = Date.now() + 8 * 24 * 60 * 60 * 1000
   const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
   open()
-  await sees(', 0 missing')
+  await sees(', 0 lost')
   clock.mockRestore()
   expect(names()).toEqual([])
 })

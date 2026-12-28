@@ -3,6 +3,8 @@ package io.github.jome92.arciva
 import android.content.Context
 import android.content.Intent
 import android.provider.DocumentsContract
+import android.util.AndroidRuntimeException
+import android.webkit.CookieManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ExistingWorkPolicy
@@ -23,6 +25,8 @@ import io.github.jome92.arciva.card.CardSettings
 import io.github.jome92.arciva.card.CardWorker
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -50,6 +54,10 @@ class PauseTest {
     @Volatile
     private var status = 200
 
+    /** Who is logged in, as the server knows it. */
+    @Volatile
+    private var account: String? = "me"
+
     @Volatile
     private var delayMs = 0L
 
@@ -66,12 +74,13 @@ class PauseTest {
                 return when {
                     path == "/health" -> json.setBody("""{"ok": ${!isAway}}""")
                     status != 200 -> json.setResponseCode(status).setBody("""{"detail": "Too much to do."}""")
-                    path == "/auth/me" -> json.setBody("""{"id": "me"}""")
+                    path == "/auth/me" && account != null -> json.setBody("""{"id": "$account"}""")
                     else -> json.setResponseCode(500).setBody("{}")
                 }
             }
         }
         server.start()
+        login("me")
         Server.save(context, "http://127.0.0.1:${server.port}")
         BackupSettings(context).connect("me", listOf(Rule("r", setOf("nothing"), null, null, false, null)))
     }
@@ -87,6 +96,8 @@ class PauseTest {
         TestCard.root(context).deleteRecursively()
         Server.save(context, null)
         Server.forgetAnswers()
+        WebCookies.open = CookieManager::getInstance
+        logout()
         context.getSharedPreferences("backup", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
@@ -94,6 +105,23 @@ class PauseTest {
     fun stop() {
         tidy()
         server.shutdown()
+    }
+
+    private val origin get() = "http://127.0.0.1:${server.port}"
+
+    private fun login(who: String) {
+        account = who
+        WebCookies(origin).write("session=$who; HttpOnly; Path=/; Max-Age=3600")
+        assertEquals("session=$who", WebCookies(origin).read())
+    }
+
+    private fun logout() {
+        val isDone = CountDownLatch(1)
+        // It needs a thread with a looper.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            CookieManager.getInstance().removeAllCookies { isDone.countDown() }
+        }
+        assertTrue(isDone.await(10, TimeUnit.SECONDS))
     }
 
     private fun open(name: String) = work.getWorkInfosForUniqueWork(name).get().filterNot { it.state.isFinished }
@@ -151,13 +179,20 @@ class PauseTest {
 
     /** The server is there and has a problem. Then WorkManager counts, from the beginning. */
     @Test
-    fun countsAsUsualIfTheServerHasAProblem() {
+    fun countsAsUsualIfTheServerHasAProblem() = countsAsUsual(503)
+
+    /** With 507, there is no space left. That an upload ends like this is in `SenderTest`. */
+    @Test
+    fun countsAsUsualIfTheServerIsFull() = countsAsUsual(507)
+
+    private fun countsAsUsual(answer: Int) {
         isAway = false
-        status = 503
+        status = answer
         begin(BackupSchedule.RUN, OneTimeWorkRequestBuilder<BackupWorker>())
         val (info, minutes) = waiting(BackupSchedule.RUN)
         assertEquals(1, info.runAttemptCount)
         assertTrue("$minutes", minutes <= 0.51)
+        assertEquals("Too much to do.", problem)
     }
 
     @Test
@@ -233,10 +268,55 @@ class PauseTest {
     fun aLogoutTakesTheNextRunAway() {
         pauseBackup()
         isAway = false
+        account = null
         status = 401
         // As the app does after a login and a logout.
         BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
         waitFor("signed out") { problem == Conditions.SIGNED_OUT && open(BackupSchedule.RUN).isEmpty() }
+    }
+
+    /** The app has forgotten the login, and the server is not there to say so. */
+    private fun signOutWithoutServer() {
+        pauseBackup()
+        logout()
+        asked.clear()
+        BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
+        waitFor("signed out") { problem == Conditions.SIGNED_OUT && open(BackupSchedule.RUN).isEmpty() }
+        assertEquals(emptyList<String>(), asked)
+        isAway = false
+    }
+
+    @Test
+    fun asksNobodyAfterALogoutUntilTheSameAccountIsBack() {
+        signOutWithoutServer()
+        login("me")
+        BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
+        // It goes on with the photos.
+        waitFor("run") { "/v1/features" in asked }
+        assertTrue("$problem", problem != Conditions.SIGNED_OUT)
+    }
+
+    @Test
+    fun sendsNothingToTheNextAccount() {
+        signOutWithoutServer()
+        login("other")
+        BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
+        waitFor("end") { problem == Conditions.OTHER_ACCOUNT && open(BackupSchedule.RUN).isEmpty() }
+        assertEquals(setOf("/health", "/auth/me"), asked.toSet())
+    }
+
+    /** As while Android updates its WebView. That is no logout. */
+    @Test
+    fun triesAgainIfTheLoginCannotBeRead() {
+        isAway = false
+        WebCookies.open = { throw AndroidRuntimeException("There is no WebView.") }
+        BackupSchedule.run(context)
+        waitFor("pause") { open(BackupSchedule.RUN).singleOrNull()?.let { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 1 } == true }
+        assertEquals(emptyList<String>(), asked)
+        assertEquals(null, problem)
+        WebCookies.open = CookieManager::getInstance
+        BackupSchedule.endPauses(context)
+        waitFor("run") { "/auth/me" in asked }
     }
 
     @Test

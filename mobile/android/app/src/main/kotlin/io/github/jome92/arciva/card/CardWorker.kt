@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.LoginUnreadable
 import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.UnreadableFile
@@ -85,6 +86,8 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             end("no-space")
         } catch (_: OtherAccount) {
             end("other-account")
+        } catch (_: LoginUnreadable) {
+            Result.retry()
         } catch (_: Server.OtherServer) {
             settings.problem = "other-server"
             waitForServer()
@@ -179,7 +182,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             // While somebody uses the app, its interface asks the same server.
             Server.check(applicationContext, origin, mayLearn = isAppOpen || !UncheckedWifi.isUnchecked(applicationContext))
         }
-        if (api.account(ArcivaApi.FIRST_MS) != card.account) throw OtherAccount()
+        if (api.accountInBackground() != card.account) throw OtherAccount()
         if (card.project != null && card.title != null) api.createProject(card.project, card.title)
         val log = BackupLog(BackupDatabase.of(applicationContext), "$origin ${card.account} card")
         val entries = log.entries()

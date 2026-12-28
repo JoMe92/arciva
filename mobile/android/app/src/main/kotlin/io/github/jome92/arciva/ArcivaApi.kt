@@ -11,6 +11,7 @@ import org.json.JSONObject
 
 /** The login that the interface has got. */
 interface Cookies {
+    /** Null only if there is surely none. Otherwise it fails with [LoginUnreadable]. */
     fun read(): String?
 
     /** Takes a `Set-Cookie` header: the server prolongs the login while it is used. */
@@ -28,6 +29,9 @@ internal fun JSONObject.number(name: String): Long? = (opt(name) as? Number)?.to
 
 /** The server answered, but not with what was asked for. */
 class ApiError(val status: Int, message: String) : IOException(message)
+
+/** Nobody knows at the moment whether somebody is logged in. */
+class LoginUnreadable(cause: Throwable) : IOException("The login cannot be read at the moment.", cause)
 
 /** An upload that was announced. The server keeps what arrived for a day. */
 data class OpenUpload(
@@ -54,11 +58,18 @@ class ArcivaApi(
 ) {
     class Received(val bytes: Long, val complete: Boolean)
 
+    /** The ID of the account that is logged in. */
+    fun account(): String = request("GET", "/auth/me").getString("id")
+
     /**
-     * The ID of the account that is logged in. Work in the background asks this first. In the network
-     * of somebody else, nobody answers at the address of the server, so it waits only for a moment.
+     * The same, as the first question of work in the background. In the network of somebody else, nobody
+     * answers at the address of the server, so it waits only for a moment. Without a login, every
+     * server gives the same answer, so nobody has to ask one.
      */
-    fun account(connectMs: Int = CONNECT_MS): String = request("GET", "/auth/me", connectMs = connectMs).getString("id")
+    fun accountInBackground(): String {
+        if (cookies.read().isNullOrEmpty()) throw ApiError(401, "Nobody is logged in.")
+        return request("GET", "/auth/me", connectMs = FIRST_MS).getString("id")
+    }
 
     /** What the account has of these files: `new`, `present`, `trashed` or `deleted`. */
     fun check(checksums: List<String>): Map<String, KnownFile> {
@@ -237,7 +248,7 @@ class ArcivaApi(
         private const val CONNECT_MS = 15_000
 
         /** Enough for a connection whose first two packets were lost. As long as [Server] waits. */
-        const val FIRST_MS = 5_000
+        private const val FIRST_MS = 5_000
 
         /** What an account can have of a file. */
         const val NEW = "new"

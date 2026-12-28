@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.LoginUnreadable
 import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
@@ -59,6 +60,8 @@ class BackupWork(
         } catch (error: ApiError) {
             if (error.status == 401) return waits(Conditions.SIGNED_OUT)
             later(error.message)
+        } catch (_: LoginUnreadable) {
+            later(null)
         } catch (_: Server.OtherServer) {
             away(Conditions.OTHER_SERVER)
         } catch (_: Server.UnknownServer) {
@@ -91,7 +94,7 @@ class BackupWork(
         val api = ArcivaApi(origin, WebCookies(origin)) {
             Server.check(context, origin, mayLearn = !UncheckedWifi.isUnchecked(context))
         }
-        val account = api.account(ArcivaApi.FIRST_MS)
+        val account = api.accountInBackground()
         val log = BackupLog.of(context, origin, account)
         files.picked.tidy("$origin $account", log)
         val others = settings.imports.any { it.account == account } || files.picked.waiting("$origin $account").isNotEmpty()

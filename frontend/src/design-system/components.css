@@ -322,6 +322,13 @@
   }
 
   /* See PanelBar.tsx. The room below belongs to the button of the slider. */
+  /* Three in a row, and two if large text would leave no room for the names. */
+  .tile-choice {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(4.25rem, (100% - 1rem) / 3 - 1px), 1fr));
+    gap: 0.5rem;
+  }
+
   .panel-bar {
     margin-inline: -0.25rem;
     padding: 0.25rem 0.25rem 0.625rem;

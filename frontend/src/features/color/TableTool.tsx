@@ -123,7 +123,7 @@ export function TableTool({
   return (
     <div className="space-y-4 text-text">
       {shown.length ? (
-        <div role="radiogroup" aria-label={t('Lookup table')} className="grid grid-cols-3 gap-2">
+        <div role="radiogroup" aria-label={t('Lookup table')} className="tile-choice">
           {[null, ...shown].map(option)}
         </div>
       ) : (

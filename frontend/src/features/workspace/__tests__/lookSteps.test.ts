@@ -5,7 +5,9 @@ import {
   applyLook,
   categoryOf,
   isBlackAndWhite,
+  canMix,
   mixesDetails,
+  onlySetsProfile,
   LOOK_CATEGORIES,
   partsOf,
   previewOf,
@@ -284,6 +286,16 @@ describe('what a saved look has', () => {
 })
 
 describe('the camera profile of a look', () => {
+  it('is all that some looks have, which then change nothing but RAW photos', () => {
+    const only = look({ profile: 'velvia' })
+    const before = applyLook(photo(), warm, false)
+    expect(applyLook(before, only, false)).toBe(before)
+    expect(applyLook(photo(), only, true).profile).toEqual({ id: 'velvia' })
+    expect(canMix(only)).toBe(false)
+    expect(onlySetsProfile(look({ profile: 'velvia', layers: [layer('Sky')] }))).toBe(false)
+    expect([canMix(warm), onlySetsProfile(warm)]).toEqual([true, false])
+  })
+
   const profiled = (profile: string, id = profile) =>
     look({ profile, clarity: { amount: 0.1 } }, id)
   const own = () => photo((state) => (state.profile = { id: 'acros' }))

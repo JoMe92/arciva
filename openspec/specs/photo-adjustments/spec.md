@@ -220,6 +220,7 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **WHEN** a look with a camera profile is applied to a RAW photo
 - **THEN** the profile is set in "Develop", and a message says so. Other photos keep what they have
 - **AND** it leaves together with the look, and the one before comes back, unless the user chose another one since
+- **AND** a look with nothing but a camera profile has no strength. For photos that are no RAW files, it changes nothing and a message says why
 
 #### Scenario: Deleted look
 - **WHEN** a photo has a look that was deleted
@@ -238,6 +239,8 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 #### Scenario: Looks in sight
 - **WHEN** the looks are open at 1024×768 or on a phone with 390×844 pixels, and one is chosen
 - **THEN** at least one whole row of looks with their names and the strength are in sight, and choosing a look moves none of them
+- **AND** in a panel too low for that, the strength is at the end of the looks, and a button with its value in the title leads there
+- **AND** with text of 200 % on a phone, there are two looks in a row
 
 #### Scenario: Weaker look
 - **WHEN** a look is applied and its strength is set to 50 %

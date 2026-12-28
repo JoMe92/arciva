@@ -26,10 +26,13 @@ function keepAtEdge(bar: HTMLElement, panel: HTMLElement) {
  */
 export default function PanelBar({
   shown = true,
+  onFarAway,
   children,
 }: {
   /** Without it, the bar keeps its place at the end and shows nothing, so that nothing moves. */
   shown?: boolean
+  /** Whether it is only at the end of the list, so that something else has to lead there. */
+  onFarAway?: (farAway: boolean) => void
   children: ReactNode
 }) {
   const barRef = useRef<HTMLDivElement | null>(null)
@@ -50,6 +53,11 @@ export default function PanelBar({
     const panel = bar && scrollerOf(bar)
     if (fixed && panel) return keepAtEdge(bar, panel)
   }, [fixed])
+  const farAway = shown && !fits
+  useLayoutEffect(() => {
+    onFarAway?.(farAway)
+    return () => onFarAway?.(false)
+  }, [farAway, onFarAway])
   return (
     <div
       ref={barRef}

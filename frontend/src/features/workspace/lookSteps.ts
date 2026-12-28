@@ -52,6 +52,16 @@ export const categoryOf = ({ category, adjustments }: Look) =>
 export const setsProfile = ({ adjustments }: Pick<Look, 'adjustments'>) =>
   Boolean(adjustments.profile || adjustments.ownProfile)
 
+/** Whether a strength changes anything: a camera profile and layers are there or not. */
+export const canMix = ({ adjustments }: Pick<Look, 'adjustments'>) =>
+  Object.keys(stepValues(adjustments)).length > 0
+
+/** Such a look does nothing for a photo that is no RAW file. */
+export const onlySetsProfile = (look: Pick<Look, 'adjustments'>) =>
+  setsProfile(look) &&
+  !canMix(look) &&
+  !(look.adjustments.layers as unknown[] | undefined | null)?.length
+
 /** The noise reduction depends on the photo, and is never part of a look. */
 const NOISE = { denoiseLuminance: 0, denoiseColor: 0, defringePurple: 0, defringeGreen: 0 }
 /** As it is after saving, so that both sides are rounded in the same way. */
@@ -114,6 +124,7 @@ function withoutValuesOf(look: Look, own: QuickFixState, isRaw: boolean): QuickF
  */
 export function applyLook(own: QuickFixState, look: Look | null, isRaw: boolean): QuickFixState {
   if (!look) return withoutStep(own)
+  if (!isRaw && onlySetsProfile(look)) return own
   const again = own.look?.id === look.id ? own.look : null
   const whole = quickFixStateFromApi(look.adjustments) ?? createDefaultQuickFixState()
   // Older looks can have layers for the whole photo or with a gradient.

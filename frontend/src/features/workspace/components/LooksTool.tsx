@@ -13,7 +13,7 @@ import { askInAgent } from '../../agent/agentStore'
 import { useAi } from '../../ai/useAi'
 import { BUILT_IN_LOOKS } from '../builtInLooks'
 import type { PreviewPhoto } from '../utils'
-import { categoryOf, LOOK_CATEGORIES, partsOf, previewOf, type Look } from '../lookSteps'
+import { canMix, categoryOf, LOOK_CATEGORIES, partsOf, previewOf, type Look } from '../lookSteps'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
 import { LookDialog, type LookTask } from './LookDialog'
 import { LookPreview } from './LookPreview'
@@ -32,6 +32,7 @@ export function LooksTool({
   onApply,
   onNotify,
   onSlide,
+  onStrengthFarAway,
   sliderEvents,
 }: {
   /** The edits to show, also while a slider moves. */
@@ -46,6 +47,8 @@ export function LooksTool({
   /** Says something without moving the looks. */
   onNotify?: (message: string) => void
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
+  /** Whether the strength is only at the end of the looks. */
+  onStrengthFarAway?: (farAway: boolean) => void
   sliderEvents?: SliderEvents
 }) {
   const queryClient = useQueryClient()
@@ -203,7 +206,7 @@ export function LooksTool({
   const canSave = partsOf(state).length > 0
   return (
     <div ref={rootRef} className="space-y-2 text-text">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="@container flex flex-wrap items-center justify-end gap-2">
         <div
           ref={groupsRef}
           role="group"
@@ -233,7 +236,8 @@ export function LooksTool({
           onClick={() => setTask({ kind: 'new' })}
           className="btn btn--secondary btn--compact flex-none"
         >
-          {t('+ Save…')}
+          <span className="@min-[21rem]:hidden">{t('+ Save…')}</span>
+          <span className="hidden @min-[21rem]:inline">{t('+ Save look…')}</span>
         </button>
       </div>
 
@@ -259,7 +263,7 @@ export function LooksTool({
         <LoadFailed onRetry={refetch}>{t('Your looks could not be loaded.')}</LoadFailed>
       ) : null}
 
-      <div role="group" aria-label={t('Looks')} className="grid grid-cols-3 gap-2">
+      <div role="group" aria-label={t('Looks')} className="tile-choice">
         {tile(null)}
         {isWaiting
           ? Array.from({ length: 8 }, (_, index) => (
@@ -302,7 +306,7 @@ export function LooksTool({
         />
       ) : null}
 
-      <PanelBar shown={Boolean(used)}>
+      <PanelBar shown={Boolean(used && canMix(used))} onFarAway={onStrengthFarAway}>
         <SliderControl
           label={used?.name ? t('Strength: {name}', { name: used.name }) : t('Strength')}
           value={used?.strength ?? 1}
@@ -311,7 +315,7 @@ export function LooksTool({
           initial={1}
           steps={100}
           format={(value) => formatPercent(value)}
-          disabled={disabled || !used}
+          disabled={disabled || !used || !canMix(used)}
           onChange={(value) =>
             onSlide((prev) =>
               prev.look

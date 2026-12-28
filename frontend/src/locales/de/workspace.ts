@@ -260,6 +260,9 @@ const texts: Texts = {
   'Only in this photo': 'Nur in diesem Foto',
   'Strength: {name}': 'Stärke: {name}',
   '+ Save…': '+ Speichern…',
+  '+ Save look…': '+ Look speichern…',
+  'Go to the strength': 'Zur Stärke',
+  'Strength {value}. Go to the slider': 'Stärke {value}. Zum Regler',
   'Edit the photo first, then save its edits as a look.':
     'Bearbeite zuerst das Foto und speichere dann die Bearbeitung als Look.',
   'Change name and group…': 'Name und Gruppe ändern…',

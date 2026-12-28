@@ -91,7 +91,10 @@ async def list_changes(
         db, user_id=user_id, since=since, project_id=project_id
     )
     total = await db.scalar(
-        select(func.count()).where(models.ProjectAsset.project_id == project_id)
+        select(func.count()).where(
+            models.ProjectAsset.project_id == project_id,
+            assets_service.not_a_stand_in(models.ProjectAsset.asset_id),
+        )
     )
     items = b"[]"
     if changes.ids:

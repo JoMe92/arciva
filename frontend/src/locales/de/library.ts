@@ -225,8 +225,13 @@ const texts: Texts = {
   'All photos are ready': 'Alle Fotos sind fertig',
   'It was already in your library': 'Es war schon in deiner Mediathek',
   'All were already in your library': 'Alle waren schon in deiner Mediathek',
-  '{n} of them was already in your library': '{n} davon war schon in deiner Mediathek',
-  '{n} of them were already in your library': '{n} davon waren schon in deiner Mediathek',
+  '{n} more was already in your library': '{n} weiteres war schon in deiner Mediathek',
+  '{n} more were already in your library': '{n} weitere waren schon in deiner Mediathek',
+  '{n} photo was already here': '{n} Foto war schon da',
+  '{n} photos were already here': '{n} Fotos waren schon da',
+  'already here': 'schon da',
+  'It is in your library and in the project.': 'Es ist in deiner Mediathek und im Projekt.',
+  'They are in your library and in the project.': 'Sie sind in deiner Mediathek und im Projekt.',
   'You can go on working: the import continues while this is closed. Only keep Arciva open until all photos are imported.':
     'Du kannst weiterarbeiten: Der Import läuft weiter, auch wenn diese Karte zu ist. Lass nur Arciva geöffnet, bis alle Fotos importiert sind.',
   'The storage with the originals is not connected. Your photos are safe and continue once it is back.':

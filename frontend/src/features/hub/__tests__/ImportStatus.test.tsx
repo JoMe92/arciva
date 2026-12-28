@@ -166,7 +166,7 @@ it('does not send a file that the account already has', async () => {
   const photo = file('1.jpg')
   photo.arrayBuffer = async () => new TextEncoder().encode('1.jpg').buffer as ArrayBuffer
   await act(async () => startImport([photo], client, 'project'))
-  expect(await ring('1 photo imported')).toBeInTheDocument()
+  expect(await ring('1 photo was already here')).toBeInTheDocument()
   expect(putUpload).not.toHaveBeenCalled()
   expect(completeUpload).not.toHaveBeenCalled()
   expect(vi.mocked(initUpload).mock.lastCall?.[1].sha256).toMatch(/^[0-9a-f]{64}$/)
@@ -190,8 +190,16 @@ it('says which photos the library already had', async () => {
   vi.mocked(completeUpload).mockResolvedValueOnce({ status: 'DUPLICATE', assetId: 'old' })
   show()
   await start(['1.jpg', '2.jpg'])
-  const details = await openRing('2 photos imported')
-  expect(details.getByText('1 of them was already in your library')).toBeInTheDocument()
+  const details = await openRing('1 photo imported')
+  expect(details.getByText('1 more was already in your library')).toBeInTheDocument()
+})
+
+it('does not call photos imported that were already here', async () => {
+  vi.mocked(completeUpload).mockResolvedValue({ status: 'DUPLICATE', assetId: 'old' })
+  show()
+  await start(['1.jpg', '2.jpg'])
+  const details = await openRing('2 photos were already here')
+  expect(details.getByText('They are in your library and in the project.')).toBeInTheDocument()
 })
 
 it('adds photos to an import that is running, at most three at a time', async () => {

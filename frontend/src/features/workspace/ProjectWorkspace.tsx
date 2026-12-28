@@ -2569,7 +2569,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setPhotos((prev) => mergeChanges(prev, items, shownOrderRef.current, mapAssetToPhoto))
         showEdits(items, askedAt)
       }
-      return true
+      // Asked again until the whole list is due. Otherwise a photo that was merged into another
+      // one would stay here, and could not be opened.
+      return !differs
     },
     importing || analyzing
   )

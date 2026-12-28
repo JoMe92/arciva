@@ -193,7 +193,13 @@ it('has only settings of the phone', async () => {
   const titles = within(dialog)
     .getAllByRole('heading')
     .map((title) => title.textContent)
-  expect(titles).toEqual(['Appearance', 'Around an open photo', 'Language', 'RAW and JPEG'])
+  expect(titles).toEqual([
+    'Appearance',
+    'Around an open photo',
+    'Language',
+    'RAW and JPEG',
+    'Connect with your server',
+  ])
   nothingAsked()
 })
 

@@ -859,13 +859,18 @@ function MinStarRow({
 }) {
   const stars = [0, 1, 2, 3, 4, 5] as const
   return (
-    <div className="flex gap-1.5" role="group" aria-label={t('Minimum rating')}>
+    <div
+      // On a phone on its side, the column has no room for six choices of 44 px in a row.
+      className="grid grid-cols-6 gap-1.5 max-lg:short:grid-cols-3"
+      role="group"
+      aria-label={t('Minimum rating')}
+    >
       {stars.map((s) => (
         <button
           key={s}
           type="button"
           aria-pressed={value === s}
-          className="chip min-w-0 flex-1 justify-center gap-0.5 px-1 max-lg:min-h-control"
+          className="chip min-w-0 justify-center gap-0.5 px-1 max-lg:min-h-control"
           onClick={() => onChange(s)}
           aria-label={
             s === 0 ? t('Any rating') : count(s, 'At least {n} star', 'At least {n} stars')

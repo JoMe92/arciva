@@ -255,6 +255,8 @@ One line, on a desktop with the pages below the place as a second one: back or l
 
 `ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. Below 1400 px, the library keeps only "Add to project" and "Export" beside **More**, so that the filters that are set have their room in the same row. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
 
+The bar never shows more than five buttons: what is too much goes into **More** by itself.
+
 ## Selection
 
 `SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others. The frame lies above the photo. In the filmstrip, the photo that is shown has a border in `--text` around it, which is not the frame of a selected one; it can have both.
@@ -312,7 +314,7 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. `second` is another thing to do now, such as opening the project that got the photos; "Undo" stays the first one. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. `second` is another thing to do now, such as opening the project that got the photos; "Undo" stays the first one. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important, and never covers controls: what stands at the bottom has `data-keep-clear`, and the notice stands above it.
 
 ## News above the page
 

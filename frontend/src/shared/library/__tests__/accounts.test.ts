@@ -491,7 +491,7 @@ describe('the library of the phone, which never had an account', () => {
     const alone = await start(phone, server)
     await alone.setRemoved([ONE], true)
     expect((await alone.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
-    expect((await alone.ask(`/v1/projects/${Q}/assets`)).body.items ?? []).toEqual([])
+    expect((await alone.ask(`/v1/projects/${Q}/assets`)).body).toEqual([])
     phone.scope = 'server account'
     if (hasPhoto) phone.photo({ id: TWO, scope: 'server account', sha256: 'one' })
     const first = await start(phone, server)

@@ -23,9 +23,9 @@ export type OtherLibrary = {
 }
 
 /** Remembers in the open library when another one was copied, by the scope of that one. */
-const COPIED = 'copied.at/'
+export const COPIED = 'copied.at/'
 /** And which project became which. */
-const COPIED_PROJECT = 'copied.project/'
+export const COPIED_PROJECT = 'copied.project/'
 
 /** The rules of the phone have not followed its library yet. */
 const RULES = 'copied.rules'
@@ -158,11 +158,38 @@ function renameSteps(from: string, to: string, since: number): Step[] {
   ]
 }
 
+const MARKS = ['rating', 'label', 'flag', 'editsJson']
+/** Of the row `k` here and the new one `n`. */
+const IS_LATER = 'coalesce(k.updatedAt, -1) < coalesce(n.updatedAt, 0)'
+
+/** `editsJson` always has this form, see `jsonOf` in writes.ts. */
+const EDITS = '{"quick_fix":'
+
+/** Before the copy: edits here that are older than others of the same photo there. */
+const keepReplaced = (from: string, to: string, now: number, name: string): Step => ({
+  sql: `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
+        SELECT ${NEW_ID}, ?, 'version', k.project, k.photo,
+          ? || substr(k.editsJson, ${EDITS.length + 1}), ?
+        FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
+        JOIN inProjects k ON k.project = ${mapped('project', 'i.project')}
+          AND k.photo = ${mapped('photo', 'i.photo')}
+        WHERE i.editsJson IS NOT NULL AND i.editsJson <> k.editsJson
+          AND k.editsJson LIKE '${EDITS}%' AND coalesce(k.updatedAt, -1) < coalesce(i.updatedAt, 0)`,
+  values: [to, `{"name":${JSON.stringify(name)},"adjustments":`, now, from, to, to],
+})
+
 /**
  * Copies with new IDs. The other library keeps its rows, and stays locked. `since` is the time of
- * an earlier copy: its projects are used again, and only what is newer is copied and sent.
+ * an earlier copy: its projects are used again, and only what is newer is copied and sent. Edits
+ * that are replaced stay as a version with the name `keepAs`, if there is one.
  */
-function copySteps(from: string, to: string, since: number, now: number): Step[] {
+export function copySteps(
+  from: string,
+  to: string,
+  since: number,
+  now: number,
+  keepAs?: string
+): Step[] {
   const keepFact = (name: string, value: string): Step => ({
     sql: 'INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, ?)',
     values: [to, name, value],
@@ -235,12 +262,14 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
             FROM projects WHERE scope = ?`,
       values: [to, to, from],
     },
+    ...(keepAs ? [keepReplaced(from, to, now, keepAs)] : []),
     {
-      // A photo of an earlier copy takes over what was said later there.
+      // The same photo in the same project: what was said later counts. What was never set on one side
+      // comes from the other, as the app itself puts photos into projects.
       sql: `INSERT OR REPLACE INTO inProjects (project, photo, rating, label, flag, editsJson, addedAt, updatedAt)
-            SELECT n.project, n.photo, coalesce(n.rating, k.rating), coalesce(n.label, k.label),
-              coalesce(n.flag, k.flag), coalesce(n.editsJson, k.editsJson),
-              coalesce(k.addedAt, n.addedAt), n.updatedAt
+            SELECT n.project, n.photo, ${MARKS.map((name) => `CASE WHEN ${IS_LATER} THEN coalesce(n.${name}, k.${name}) ELSE coalesce(k.${name}, n.${name}) END`).join(', ')},
+              coalesce(k.addedAt, n.addedAt),
+              CASE WHEN ${IS_LATER} THEN n.updatedAt ELSE k.updatedAt END
             FROM (SELECT ${mapped('project', 'i.project')} AS project,
                 ${mapped('photo', 'i.photo')} AS photo, i.rating, i.label, i.flag, i.editsJson,
                 i.addedAt, i.updatedAt
@@ -248,7 +277,7 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
               JOIN projects ON projects.id = i.project AND projects.scope = ?
               WHERE coalesce(i.updatedAt, i.addedAt, 0) > ?) n
             LEFT JOIN inProjects k ON k.project = n.project AND k.photo = n.photo
-            WHERE coalesce(k.updatedAt, -1) < coalesce(n.updatedAt, 0)`,
+            WHERE ${IS_LATER} OR ${MARKS.map((name) => `(k.${name} IS NULL AND n.${name} IS NOT NULL)`).join(' OR ')}`,
       values: [to, to, from, from, since],
     },
     {

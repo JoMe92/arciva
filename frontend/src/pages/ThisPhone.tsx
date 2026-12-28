@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
 import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
+import EditsFileCard from '../features/phone/EditsFileCard'
 import MobileDataCard from '../features/phone/MobileDataCard'
 import OtherLogin from '../features/phone/OtherLogin'
 import PhoneAlbums from '../features/phone/PhoneAlbums'
@@ -186,6 +187,7 @@ function OnlyHere() {
         )}
       </EmptyState>
       <PhoneAlbums />
+      <EditsFileCard />
       <PhoneLeftovers />
     </>
   )

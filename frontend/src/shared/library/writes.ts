@@ -30,7 +30,16 @@ const GONE = 'The photo is no longer in this project.'
 const NO_IMAGE = 'A file of these edits is missing.'
 
 /** Stay if they are not mentioned, see `quick_fixes.py`. */
-const KEPT = ['film', 'layers', 'retouch', 'lut', 'ownProfile', 'calibration', 'neutral', 'look']
+const KEPT = [
+  'film',
+  'layers',
+  'retouch',
+  'lut',
+  'ownProfile',
+  'calibration',
+  'neutral',
+  'look',
+]
 
 /** What the server keeps of adjustments: everything that is set. */
 export function cleaned(adjustments: Adjustments): Adjustments {

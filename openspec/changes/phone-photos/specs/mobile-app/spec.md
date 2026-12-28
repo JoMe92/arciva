@@ -227,6 +227,22 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** an account takes over a library from which photos were removed, and turns the backup on
 - **THEN** no removed photo is sent or shown, until the user brings it back
 
+#### Scenario: Edits on a new phone
+- **WHEN** a user saves the edits as a file, and reads it on another phone that has some of the photos
+- **THEN** these photos have their projects, stars and edits again, and the others get them when they come
+
+#### Scenario: Newer edits on this phone
+- **WHEN** a user reads a file, and a photo was edited on this phone after the file was saved
+- **THEN** the newer edits stay
+
+#### Scenario: Broken file
+- **WHEN** a user reads a file that is broken, cut off or not of Arciva
+- **THEN** the app says so, and nothing changes
+
+#### Scenario: First edit
+- **WHEN** a user without a server gives a photo its first stars or edits
+- **THEN** the app says that they are only on this phone, and offers to save them as a file
+
 #### Scenario: Only some photos allowed
 - **WHEN** a user without a server allows only selected photos
 - **THEN** the app shows exactly these, says so, and offers to select more or to allow all

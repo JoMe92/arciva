@@ -1072,7 +1072,11 @@
   }
 
   .histogram-bar__facts {
+    overflow: hidden;
+    min-height: 1.5rem;
     padding: 0 0.75rem 0.5rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   @media (max-height: 56.25rem) {

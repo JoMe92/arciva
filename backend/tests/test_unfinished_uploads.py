@@ -1,5 +1,6 @@
 """Photos whose import was left: what is said about them, and how they are filled."""
 
+import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -219,6 +220,60 @@ async def test_a_large_file_in_parts_stays_on_its_way(
     url = f"/v1/uploads/{upload['asset_id']}"
     assert (await client.put(url, content=data[:9], headers=headers)).is_success
     assert await listed() == {upload["asset_id"]: []}
+    # The rest as well: other tests look for files that were left behind.
+    headers["Upload-Offset"] = "9"
+    rest = await client.put(url, content=data[9:], headers=headers)
+    assert rest.json()["complete"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("end", ["a day later", "trash", "the photo is there"])
+async def test_what_arrived_does_not_stay_forever(
+    client,
+    begin,  # noqa: F811
+    put,  # noqa: F811
+    queued,  # noqa: F811
+    project,
+    leave,
+    grow_old,
+    TestSessionLocal,
+    end,
+):
+    data, storage = _photo(), PosixStorage.from_env()
+    files = [_info(data)] * (2 if end == "the photo is there" else 1)
+    left, *sent = await _announce(begin, project, *files)
+    id_ = left["asset_id"]
+    headers = {"X-Upload-Token": left["upload_token"], "Upload-Offset": "0"}
+    url = f"/v1/uploads/{id_}"
+    assert (await client.put(url, content=data[:9], headers=headers)).is_success
+    await leave(id_)
+    async with TestSessionLocal() as db:
+        await trash.tidy_unfinished_uploads(db, storage)
+    # The same file goes on from there, so it stays at first.
+    part = storage.part_path_for(id_)
+    assert part.stat().st_size == 9
+
+    if end == "a day later":
+        await grow_old(id_, timedelta(days=2))
+        then = datetime.now(timezone.utc) - timedelta(days=2)
+        os.utime(part, (then.timestamp(), then.timestamp()))
+        async with TestSessionLocal() as db:
+            await db.execute(
+                update(models.Upload)
+                .where(models.Upload.asset_id == uuid.UUID(id_))
+                .values(arriving_until=then)
+            )
+            await db.commit()
+            await trash.tidy_unfinished_uploads(db, storage)
+    elif end == "trash":
+        await client.post("/v1/trash", json={"asset_ids": [id_]})
+        async with TestSessionLocal() as db:
+            await trash.empty_trash(db, storage, asset_ids=[uuid.UUID(id_)])
+    else:
+        await put(sent[0], data)
+        [answer] = await begin([_info(data)], project)
+        assert answer["existing_id"] == sent[0]["asset_id"]
+    assert not part.exists()
 
 
 @pytest.mark.asyncio

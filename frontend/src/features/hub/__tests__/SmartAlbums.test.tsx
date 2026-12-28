@@ -13,11 +13,13 @@ const best: SmartAlbum = {
   filters: { search: 'sea', ratings: [4], types: ['RAW', 'JPEG'], cameras: ['X-T5'] },
 }
 
+const onNaming = vi.fn()
+
 function show(props: Partial<Parameters<typeof SmartAlbums>[0]>) {
   const onOpen = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SmartAlbums albums={[best]} onOpen={onOpen} {...props} />
+      <SmartAlbums albums={[best]} naming={false} onNaming={onNaming} onOpen={onOpen} {...props} />
     </QueryClientProvider>
   )
   return onOpen
@@ -42,12 +44,10 @@ describe('smart albums', () => {
     const onOpen = show({})
     fireEvent.click(screen.getByRole('button', { name: 'Best RAW' }))
     expect(onOpen).toHaveBeenLastCalledWith(best)
-    expect(screen.queryByRole('button', { name: 'Save as album…' })).toBeNull()
   })
 
   it('saves the filters under a name', async () => {
-    show({ filters: { ratings: [5] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save as album…' }))
+    show({ filters: { ratings: [5] }, naming: true })
     const input = screen.getByRole('textbox', { name: 'Name of the album' })
     fireEvent.change(input, { target: { value: 'Best RAW' } })
     expect(screen.getByRole('button', { name: 'Replace' })).toBeEnabled()
@@ -58,6 +58,12 @@ describe('smart albums', () => {
       name: 'Five stars',
       filters: { ratings: [5] },
     })
+    await waitFor(() => expect(onNaming).toHaveBeenCalledWith(false))
+  })
+
+  it('takes no row of its own while a filter is set', () => {
+    show({ albums: [], filters: { ratings: [5] } })
+    expect(document.querySelector('.flex')).toBeNull()
   })
 
   it('asks before it deletes the open album', async () => {

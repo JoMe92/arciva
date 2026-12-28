@@ -84,7 +84,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 | **On this server** | Whoever can reach your Arciva. In your home network or with Tailscale, that is only you and your own people. |
 | **On the internet** | Everybody with a browser, also while your server is off. Arciva sends copies to a small server on the internet, the [gallery host](../gallery-host.md). |
 
-For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: paste a token and choose a name. [Gallery host](../gallery-host.md) has all steps, and says what must be done before while the images of Arciva are private. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
+For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: the settings show each step, and how to connect a gallery host that you have already. [Gallery host](../gallery-host.md) has all steps, and says what must be done before while the images of Arciva are private. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
 
 **If the settings say "The gallery host does not accept the key",** connect it again with **Update or connect again**, a new token and the same name. This is needed after each `fly deploy` by hand, which takes the key away. Until then, visitors still see the galleries, but Arciva cannot publish, change or delete any, and gets no feedback. Galleries and feedback stay.
 
@@ -112,13 +112,21 @@ To add photos, select them in the project or the library, choose **Share gallery
 
 Turn on what you want when you share the gallery, or later with **Change gallery** in its menu.
 
-- **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. With **Send selection**, they tell you that they are done, and then nothing changes until you let them change it again.
+- **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. At the end they tap **Send selection to** with your name. Before that, the page says what it means, and afterwards on which day it was sent. Then nothing changes until you let them change it again. Who only wrote comments can send as well, to say that nothing should be selected.
 - **Let visitors give stars:** one to five for each photo.
 - **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean.
 
 Before they say anything, visitors enter a name, and **each has a selection of their own**. Galleries on your own server from version 0.54 or earlier had one selection for all, without names. It is still there: whoever enters a name first goes on with it, and notes have become comments.
 
 When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** in the gallery marks the selected photos as picks in the project you shared them from, or collects them in a new project. For a gallery on your own server, it is under **Selection** in the list. Stars and comments of visitors never change your own.
+
+### What the page explains
+
+A box above the photos says in a few steps what to do. It depends on what you allow, and names you if you entered your name. Whoever closes it finds it again under **How it works**.
+
+- **Select** above the photos: then a tap anywhere on a photo selects it, until **Done**. **Select all** and **Clear selection** are for the photos that are shown. The circle on a photo always works
+- **Download all**, if you offer downloads: at the top, with number and size. **Download selected** is there as soon as photos are selected. Downloading never sends anything to you. Several photos come as one ZIP file, and on a phone the page says where to find it
+- **On a computer:** Shift and a click select all photos in between, Ctrl and a click select one, and the space bar selects the open photo
 
 ### Good to know
 

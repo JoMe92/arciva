@@ -94,6 +94,7 @@ async def test_visitors_see_edited_copies(client, visitor, add_photo):  # noqa: 
         "text": "",
         "cover": 1,
         "downloads": None,
+        "downloads_paused": False,
         "complete": True,
         "ends_at": end,
         "photos": [

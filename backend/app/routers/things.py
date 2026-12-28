@@ -46,7 +46,10 @@ _NOT_THE_SAME = "A person and a thing cannot be the same."
 async def _state(db: AsyncSession, user: models.User) -> schemas.RecognitionState:
     settings = await photo_scan.load_settings(db, user.id)
     counts = await photo_scan.count_photos(db, user.id, settings)
-    return schemas.RecognitionState(**settings._asdict(), **counts._asdict())
+    graphics = await photo_scan.load_graphics(db)
+    return schemas.RecognitionState(
+        **settings._asdict(), **counts._asdict(), graphics=graphics
+    )
 
 
 @router.get("/recognition", response_model=schemas.RecognitionState)
@@ -64,7 +67,11 @@ async def switch(
     user: models.User = Depends(get_current_user),
 ) -> schemas.RecognitionState:
     """Turns the recognition on or off. What is turned off is deleted."""
-    settings = photo_scan.ScanSettings(things=body.things, people=body.people)
+    settings = (await photo_scan.hold_settings(db, user.id))._replace(
+        things=body.things, people=body.people, problem=None
+    )
+    if body.tell_names is not None:
+        settings = settings._replace(tell_names=body.tell_names)
     await photo_scan.save_settings(db, user.id, settings)
     if not settings.enabled:
         await photo_scan.forget_all(db, user.id)
@@ -428,6 +435,24 @@ async def answer_matches(
     return await _one_out(db, thing)
 
 
+@router.put("/things/name", response_model=schemas.SubjectRef)
+async def name_things(
+    body: schemas.NameThings,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.SubjectRef:
+    """Says that all of these are the one with this name, and nobody else."""
+    settings = await photo_scan.hold_settings(db, user.id)
+    things = await _own_things(db, body.things, user)
+    _require(settings, things[0].kind)
+    try:
+        subject = await subjects.name_all(db, things, body.name)
+    except subjects.NotTheSame:
+        raise HTTPException(422, _NOT_THE_SAME) from None
+    await db.commit()
+    return _ref(subject)
+
+
 @router.put("/things/{thing_id}/name", response_model=schemas.ThingOut)
 async def name_thing(
     thing_id: UUID,
@@ -478,6 +503,137 @@ async def list_subjects(
     ]
 
 
+async def _page_out(
+    db: AsyncSession, page: subjects.Page, start: int, subject: models.Subject | None
+) -> schemas.ThingPhotos:
+    ids = [one.asset_id for one in page.shown]
+    rows = await db.scalars(select(models.Asset).where(models.Asset.id.in_(ids)))
+    assets = {asset.id: asset for asset in rows}
+    storage = PosixStorage.from_env()
+    after = start + len(page.shown)
+    return schemas.ThingPhotos(
+        subject=_ref(subject),
+        kind=subject.kind if subject else thing_kinds.PERSON,
+        hidden=bool(subject and subject.hidden),
+        total=page.total,
+        confirmed=page.confirmed,
+        photos=[
+            schemas.ThingPhoto(
+                thing_id=one.thing_id,
+                asset=library.hub_asset(assets[one.asset_id], storage),
+                confirmed=one.confirmed,
+            )
+            for one in page.shown
+            if one.asset_id in assets
+        ],
+        next_cursor=after if after < page.total else None,
+    )
+
+
+@router.get("/subjects/questions", response_model=list[schemas.SubjectQuestion])
+async def list_questions(
+    limit: int = Query(5, ge=1, le=20),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> list[schemas.SubjectQuestion]:
+    """Groups of faces that are probably the same person, for the user to decide."""
+    questions = await subjects.list_questions(db, user.id, limit)
+    ids = {id_ for one in questions for id_ in (one.known, one.other)}
+    rows = await db.scalars(select(models.Subject).where(models.Subject.id.in_(ids)))
+    known = {subject.id: subject for subject in rows}
+    return [
+        schemas.SubjectQuestion(
+            known=_ref(known[one.known]),
+            other=_ref(known[one.other]),
+            known_thing_id=one.known_face,
+            other_thing_id=one.other_face,
+        )
+        for one in questions
+        if one.known in known and one.other in known
+    ]
+
+
+@router.get("/subjects/unknown", response_model=schemas.ThingPhotos)
+async def list_unknown(
+    cursor: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.ThingPhotos:
+    """Clear faces that belong to nobody, the newest first."""
+    page = await subjects.list_unknown(db, user.id, cursor, limit)
+    return await _page_out(db, page, cursor, None)
+
+
+@router.get("/subjects/{subject_id}/photos", response_model=schemas.ThingPhotos)
+async def list_photos(
+    subject_id: UUID,
+    cursor: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.ThingPhotos:
+    """All photos of one. What nobody has confirmed first, the least certain on top."""
+    subject = await _own_subject(db, subject_id, user)
+    page = await subjects.list_photos(db, subject, cursor, limit)
+    return await _page_out(db, page, cursor, subject)
+
+
+@router.post("/subjects/{subject_id}/answers", response_model=schemas.AnswersTaken)
+async def answer_photos(
+    subject_id: UUID,
+    body: schemas.ThingAnswers,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AnswersTaken:
+    """Says which photos show this one, and which do not.
+
+    Faces that are closer to a refused one are taken out as well.
+    """
+    settings = await photo_scan.hold_settings(db, user.id)
+    subject = await _own_subject(db, subject_id, user)
+    _require(settings, subject.kind)
+    if set(body.same) & set(body.different):
+        raise HTTPException(422, "A photo cannot be both.")
+    same = await _own_things(db, body.same, user)
+    different = await _own_things(db, body.different, user)
+    try:
+        others = await subjects.answer(db, subject, same, different)
+    except subjects.NotTheSame:
+        raise HTTPException(422, _NOT_THE_SAME) from None
+    await db.commit()
+    return schemas.AnswersTaken(others=others)
+
+
+@router.post("/subjects/{subject_id}/merge", response_model=schemas.SubjectRef)
+async def merge_subject(
+    subject_id: UUID,
+    body: schemas.MergeSubject,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.SubjectRef:
+    """Both are the same. The name of this one stays."""
+    settings = await photo_scan.hold_settings(db, user.id)
+    target = await _own_subject(db, subject_id, user)
+    source = await _own_subject(db, body.other, user)
+    _require(settings, target.kind)
+    seen = await _own_things(db, body.seen, user)
+    if any(thing.subject_id not in (source.id, target.id) for thing in seen):
+        raise HTTPException(409, "This has changed in the meantime.")
+    try:
+        await subjects.merge(db, source, target)
+        # The faces the user has compared. They are examples from now on.
+        for thing in seen:
+            await db.refresh(thing)
+            await subjects.assign(db, thing, target)
+    except subjects.NotTheSame:
+        raise HTTPException(422, _NOT_THE_SAME) from None
+    if target.kind == thing_kinds.PERSON:
+        await subjects.gather_faces(db, target)
+    await db.commit()
+    return _ref(target)
+
+
 @router.patch("/subjects/{subject_id}", response_model=schemas.SubjectRef)
 async def change_subject(
     subject_id: UUID,
@@ -490,7 +646,8 @@ async def change_subject(
     if body.hidden is not None:
         subject.hidden = body.hidden
     if body.name:
-        subject = await subjects.rename(db, subject, body.name)
+        _require(await photo_scan.hold_settings(db, user.id), subject.kind)
+        subject = await subjects.name_group(db, subject, body.name)
     await db.commit()
     return _ref(subject)
 

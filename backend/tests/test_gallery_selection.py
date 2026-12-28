@@ -123,6 +123,37 @@ async def test_visitors_choose_and_send(client, people, add_photo):  # noqa: F81
 
 
 @pytest.mark.asyncio
+async def test_many_photos_at_once(client, people, add_photo):  # noqa: F811
+    photos = [await add_photo(_jpeg(), f"{n}.jpg") for n in range(3)]
+    gallery = await _share(client, *photos, **ALL)
+    anna, ben = await people(gallery, "Anna"), await people(gallery, "Ben")
+
+    async def choose(browser, numbers, chosen=True) -> int:
+        body = {"numbers": numbers, "chosen": chosen}
+        return (await browser.put("/marks", json=body)).status_code
+
+    async def seen(browser) -> list[tuple[bool, int]]:
+        photos = (await _look(browser)).json()["photos"]
+        return [(photo["chosen"], photo["stars"]) for photo in photos]
+
+    await _choose(anna, 2, False, 4)
+    assert await choose(anna, [1, 2, 2]) == 204
+    assert await seen(anna) == [(True, 0), (True, 4), (False, 0)]
+    assert await seen(ben) == [(False, 0)] * 3
+    assert await choose(anna, [3, 4]) == 404
+    assert await choose(anna, [1, 2], False) == 204
+    assert await seen(anna) == [(False, 0), (False, 4), (False, 0)]
+    # A photo in the trash is not there for visitors.
+    moved = {"asset_ids": [str(photos[2].id)]}
+    assert (await client.post("/v1/trash", json=moved)).status_code < 300
+    assert await choose(anna, [3]) == 404
+    await anna.post("/send", json={})
+    assert await choose(anna, [1]) == 409
+    other = await _share(client, photos[0], comments_allowed=True)
+    assert await choose(await people(other, "Anna"), [1]) == 403
+
+
+@pytest.mark.asyncio
 async def test_talk_with_the_owner(client, people, add_photo):  # noqa: F811
     gallery = await _share(client, await add_photo(_jpeg()), **ALL, sender="Studio")
     other = await _share(client, await add_photo(_jpeg()), **ALL)

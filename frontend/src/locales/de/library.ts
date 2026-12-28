@@ -767,6 +767,36 @@ const texts: Texts = {
   'Could not delete the photos.': 'Die Fotos konnten nicht gelöscht werden.',
   '{value} will be deleted from the disk, with ratings and edits. This cannot be undone.':
     'Du löschst {value} mit Bewertungen und Bearbeitungen von der Festplatte. Das lässt sich nicht rückgängig machen.',
+  // pages/Person.tsx, features/things/SamePerson.tsx
+  'Unknown faces': 'Unbekannte Gesichter',
+  'Is this the same person?': 'Ist das dieselbe Person?',
+  'Each answer helps Arciva to recognise people better.':
+    'Mit jeder Antwort erkennt Arciva Personen besser.',
+  'Not sure': 'Weiß nicht',
+  '{count} taken out.': '{count} herausgenommen.',
+  '{count} taken out, and {others} with similar faces.':
+    '{count} herausgenommen, dazu {others} mit ähnlichen Gesichtern.',
+  '{count} now belong to {name}.': '{count} jetzt bei {name}.',
+  'Say who this is…': 'Sagen, wer das ist…',
+  'This is somebody else…': 'Das ist jemand anderes…',
+  'Somebody else': 'Jemand anderes',
+  'Not this person': 'Nicht diese Person',
+  'Does not belong': 'Gehört nicht dazu',
+  'Belongs here': 'Gehört dazu',
+  'Please check': 'Bitte prüfen',
+  'Arciva thinks so. The least certain come first.':
+    'Das vermutet Arciva. Die unsichersten stehen vorn.',
+  '{count}, {confirmed} of them confirmed': '{count}, davon {confirmed} bestätigt',
+  'Clear faces that belong to nobody yet. Select those of one person and give a name.':
+    'Deutliche Gesichter, die noch zu niemandem gehören. Wähle die Gesichter einer Person aus und gib ihr einen Namen.',
+  'Give a name…': 'Namen geben…',
+  'No unknown faces': 'Keine unbekannten Gesichter',
+  'No photos': 'Keine Fotos',
+  'Every clear face that Arciva has found belongs to somebody.':
+    'Jedes deutliche Gesicht, das Arciva gefunden hat, gehört zu jemandem.',
+  'Nobody is recognised in any photo under this name at the moment.':
+    'Unter diesem Namen wird gerade auf keinem Foto jemand erkannt.',
+  'Who is in these photos?': 'Wer ist auf diesen Fotos?',
   // pages/WhereElse.tsx
   Back: 'Zurück',
   '{count} confirmed.': '{count} bestätigt.',

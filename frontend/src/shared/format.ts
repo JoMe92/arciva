@@ -108,6 +108,15 @@ export function formatPercent(share: number, digits = 0): string {
   })
 }
 
+/** "$1.50", what a provider charges. */
+export const formatDollars = (value: number) =>
+  value.toLocaleString(LOCALE, {
+    style: 'currency',
+    currency: 'USD',
+    // British English would write "US$1.50".
+    currencyDisplay: 'narrowSymbol',
+  })
+
 /** "6000 × 4000", or "21 × 29.7 cm" with a unit. No groups: these are not amounts. */
 export function formatSize(width: number, height: number, unit?: 'px' | 'cm'): string {
   return `${formatRounded(width, 1)} × ${formatRounded(height, 1)}${unit ? ` ${unit}` : ''}`

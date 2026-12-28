@@ -171,6 +171,7 @@ class Turn(Protocol):
     lists: dict[str, list[str] | Found]
     photos: Numbers
     projects: Numbers
+    people: Numbers
     #: Files of example pictures by their names, such as example-1.
     pictures: dict[str, str]
     #: One change after the other.
@@ -202,6 +203,10 @@ class Turn(Protocol):
     async def supersede(self, action: dict[str, Any]) -> None: ...
 
 
+#: The most frequent people and things are the ones somebody asks about.
+_MAX_PEOPLE = 150
+#: Each is compared with the whole library.
+_MAX_COMPARED = 5
 #: In place of what a description says.
 NOT_TOLD = (
     "left out: the user has not allowed the AI to see this photo of the phone. It can be "
@@ -749,7 +754,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     @tool
     async def overview() -> str:
         """The projects and what the library has: numbers by year, stars and camera, looks,
-        and what is still to do. A good start for open tasks such as tidying up."""
+        and what is still to do."""
         async with turn.step("Looked at your library"):
             projects = await api.json("GET", "/v1/projects")
             library = await api.page({}, limit=0, mode="date")
@@ -785,6 +790,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     async def find_photos(
         meaning: str | None = None,
         words: str | None = None,
+        who: list[str] | None = None,
         project: str | None = None,
         only: (
             Literal[
@@ -810,18 +816,19 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Photos of the library, the newest first. Without a condition: all.
 
         The answer names a list that stands for ALL results, and has a line for each of
-        the first ones. show=0 if you only need the list. The lines tell what photos
-        show.
+        the first ones. show=0 if you only need the list.
 
         meaning: what photos show, in any language, such as "children by the water". Not
         for what is missing; read the lines of all photos for that.
         words: each must occur in file name, camera, date, project or description.
+        who: names or S-numbers from people, all in one photo.
         Dates look like 2026-05-31. best_first: by the AI score instead of the date.
         minimum_stars: also counts stars the AI suggests for unrated photos. Lines show
         those of the user. own_stars: true only these, false both, if the user said it.
         """
         filters: dict[str, Any] = {
             "search": words,
+            "subjects": who and [await subject_of(one) for one in who],
             "ratings": minimum_stars and [minimum_stars],
             "ratedBy": minimum_stars and own_stars and "user",
             "labels": color_labels,
@@ -884,6 +891,73 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         if photos and end < total:
             summary += f" Lines {start + 1} to {end}, more with start={end}."
         return f"{summary}\n{lines}".strip()
+
+    async def subject_of(who: str) -> str:
+        if number := re.fullmatch(r"S(\d{1,6})", who.strip()):
+            return turn.people.id(int(number[1]))
+        for one in await api.json("GET", "/v1/subjects"):
+            if (one["name"] or "").casefold() == who.strip().casefold():
+                return one["id"]
+        raise ToolError(f"Nobody is called {who!r}. See people.")
+
+    @tool
+    async def people(photo: _Photos | None = None) -> str:
+        """Who Arciva recognised, also pets and things: all, or those in one photo with
+        lists of their other photos. Can be wrong."""
+        async with turn.step("Looked at who Arciva recognises"):
+            state = await api.json("GET", "/v1/recognition")
+            if not (state["people"] or state["things"]):
+                return "The user has not turned this on: settings, AI."
+            tells = state["tell_names"]
+
+            def called(who: dict[str, Any] | None) -> str:
+                if not who or not who["name"]:
+                    return "no name yet"
+                return who["name"] if tells else "has a name you may not know"
+
+            if photo is None:
+                known = await api.json("GET", "/v1/subjects")
+                lines = [
+                    f"S{turn.people.of(who['id'])}|{called(who)}|{who['kind']}|"
+                    f"{who['asset_count']}"
+                    for who in known
+                    if not who["hidden"]
+                ]
+                shown = "\n".join(lines[:_MAX_PEOPLE])
+                return f"number|name|kind|photos\n{shown}" if lines else "Nobody yet."
+            photo_id = await one(photo)
+            seen = await api.json("GET", f"/v1/assets/{photo_id}/things")
+            lines = ["name|kind|where in the photo|other photos"]
+            compared = 0
+            for thing in seen["things"]:
+                left, top, width, height = thing["box"]
+                place = f"{left + width / 2:.0%} from left, {top + height / 2:.0%} down"
+                subject = thing["subject"]
+                kind = thing["label"] or thing["kind"]
+                if subject:
+                    others = f"find_photos who S{turn.people.of(subject['id'])}"
+                elif compared < _MAX_COMPARED:
+                    compared += 1
+                    path = f"/v1/things/{thing['id']}/matches"
+                    found = (await api.json("GET", path))["matches"]
+                    sure = [m["asset"]["asset_id"] for m in found if m["probable"]]
+                    maybe = [m["asset"]["asset_id"] for m in found if not m["probable"]]
+                    others = ", ".join(
+                        f"{word}: {count(len(ids))} in {remember('same', ids)}"
+                        for word, ids in (("probably", sure), ("only similar", maybe))
+                        if ids
+                    )
+                else:
+                    others = "not compared"
+                sign = "" if not subject or thing["confirmed"] else " (a guess)"
+                lines.append(
+                    f"{called(subject)}{sign}|{kind}|{place}|{others or 'none'}"
+                )
+        if len(lines) == 1:
+            return (
+                f"Nobody was found in it (state: {seen['status'] or 'not looked at'})."
+            )
+        return "\n".join(lines)
 
     @tool
     async def find_similar_photos() -> str:
@@ -1103,7 +1177,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         is warmer. Black and white: blackWhite {enabled: true}.
 
         relative: adds the values to those each photo has now. Use it for "a bit
-        brighter", and for several photos.
+        brighter".
 
         advanced has the other tools. A single curve or color not given stays, null
         removes a group. curves {intensity, master|luminance|red|green|blue {points [{x,
@@ -1348,8 +1422,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Add layers from a template to one photo. Without name: lists all, with what
         each needs. Some apply at once. Some need an area, as in adjust_part, but only
         linear, radial, sky, object or outline; for a background, the object that stays.
-        Others are only prepared, as the user has to paint. names: of the new layers, in
-        the language of the user."""
+        Others are only prepared. names: of the new layers, in the language of the user.
+        """
         if name is None:
             return await list_templates()
         template = await find_template(name)
@@ -1472,7 +1546,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         straighten: bool = True,
     ) -> Any:
         """Measure each photo and correct exposure, white balance and horizon with values
-        that suit it. The best way to make many photos look good, without looking."""
+        that suit it."""
         action = {
             "kind": "correct",
             "exposure": exposure,
@@ -1579,8 +1653,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         project: str | None = None,
     ) -> Any:
         """Develop photos until they look like an example or like the work of a
-        photographer. The answer shows the example, the photo before and now, and what is still
-        different. It replaces the adjustments of the photos except for their crop.
+        photographer. The answer shows the example, the photo before and now, and what
+        is still different. It replaces the adjustments of the photos except for their
+        crop.
 
         example: example-1, or a photo of the library with its adjustments; several, such
         as "example-1,example-2", are averaged. photographer: a name of the library, see
@@ -2265,8 +2340,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             list[Literal[tuple(knowledge.photography())]], Field(max_length=4)
         ],
     ) -> str:
-        """Checked facts about photography. Read the topics that fit before you answer a
-        question about it."""
+        """Checked facts about photography."""
         async with turn.step(f"Looked up: {', '.join(topics)}"):
             parts = []
             for topic in dict.fromkeys(topics):
@@ -2325,7 +2399,15 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     @tool
     async def open_page(
         page: (
-            Literal["projects", "library", "archive", "trash", "similar", "settings"]
+            Literal[
+                "projects",
+                "library",
+                "people",
+                "archive",
+                "trash",
+                "similar",
+                "settings",
+            ]
             | None
         ) = None,
         project: str | None = None,
@@ -2365,9 +2447,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def how_to(topic: Literal[tuple(TOPICS)], show: bool = False) -> str:
-        """How the application works and where its controls are. Read this before you
-        explain anything about it. show: also lead the user there and highlight what to
-        press, for questions such as "where is" and "show me"."""
+        """How the application works and where its controls are. show: also lead the user
+        there and highlight what to press, for questions such as "where is" and "show
+        me"."""
         guide = TOPICS[topic]
         async with turn.step(f"Looked at the guide: {topic}") as step:
             text = guide.text
@@ -2550,6 +2632,7 @@ _THEMES = {
 _PAGES = {
     "projects": "Opened the projects",
     "library": "Opened the library",
+    "people": "Opened people and things",
     "archive": "Opened the archive",
     "trash": "Opened the trash",
     "similar": "Opened the similar photos",

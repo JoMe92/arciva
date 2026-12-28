@@ -1,25 +1,18 @@
 import Section from '../components/Section'
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
 import SettingsDialog from '../components/modals/SettingsDialog'
-import DeleteQuestion from '../components/DeleteQuestion'
-import ModalShell from '../components/modals/ModalShell'
 import { countLabel } from '../features/hub/utils'
-import { refreshThings, SUBJECTS_KEY } from '../features/things/keys'
-import NameForm from '../features/things/NameForm'
+import Cover from '../features/things/Cover'
+import { SUBJECTS_KEY } from '../features/things/keys'
+import SamePerson from '../features/things/SamePerson'
 import { useRecognition } from '../features/things/useRecognition'
-import {
-  changeSubject,
-  fetchSubjects,
-  forgetSubject,
-  thingPicture,
-  type Subject,
-} from '../shared/api/things'
+import { fetchSubjects, type Subject } from '../shared/api/things'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import PeopleIcon from '../shared/icons/PeopleIcon'
 import { t } from '../shared/i18n'
@@ -34,7 +27,6 @@ export default function People() {
   const navigate = useNavigate()
   const recognition = useRecognition(true).data
   const query = useQuery({ queryKey: SUBJECTS_KEY, queryFn: fetchSubjects })
-  const [open, setOpen] = useState<Subject | null>(null)
   const [hiddenToo, setHiddenToo] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const all = query.data ?? []
@@ -52,6 +44,7 @@ export default function People() {
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-6">
           <PageTitle>{t('People and things')}</PageTitle>
+          {recognition?.people ? <SamePerson /> : null}
           {query.error ? (
             <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not load people and things. {message}', { message: query.error.message })}
@@ -64,9 +57,8 @@ export default function People() {
                 <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
                   {subjects.map((subject) => (
                     <li key={subject.id}>
-                      <button
-                        type="button"
-                        onClick={() => setOpen(subject)}
+                      <Link
+                        to={`/people/${subject.id}`}
                         aria-label={`${titleOf(subject)}, ${countLabel(subject.asset_count)}`}
                         className={`group flex w-full flex-col items-center gap-1 rounded-item p-1 hover:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${subject.hidden ? 'opacity-60' : ''}`}
                       >
@@ -78,7 +70,7 @@ export default function People() {
                           {countLabel(subject.asset_count)}
                           {subject.hidden ? t(', hidden') : ''}
                         </span>
-                      </button>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -105,118 +97,27 @@ export default function People() {
               </EmptyState>
             </div>
           )}
-          {all.some((subject) => subject.hidden) ? (
-            <button
-              type="button"
-              aria-pressed={hiddenToo}
-              onClick={() => setHiddenToo(!hiddenToo)}
-              className="chip self-start"
-            >
-              {t('Show hidden')}
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {recognition?.people ? (
+              <Link to="/people/unknown" className="btn btn--secondary">
+                {t('Unknown faces')}
+              </Link>
+            ) : null}
+            {all.some((subject) => subject.hidden) ? (
+              <button
+                type="button"
+                aria-pressed={hiddenToo}
+                onClick={() => setHiddenToo(!hiddenToo)}
+                className="chip"
+              >
+                {t('Show hidden')}
+              </button>
+            ) : null}
+          </div>
         </div>
       </main>
       {compact ? <BottomNav /> : null}
-      {open ? <SubjectDialog subject={open} onClose={() => setOpen(null)} /> : null}
       {settingsOpen ? <SettingsDialog section="ai" onClose={() => setSettingsOpen(false)} /> : null}
     </div>
-  )
-}
-
-function Cover({ subject, className }: { subject: Subject; className: string }) {
-  const shape = subject.kind === 'person' ? 'rounded-full' : 'rounded-card'
-  return subject.cover_thing_id ? (
-    <img
-      src={thingPicture(subject.cover_thing_id)}
-      alt=""
-      loading="lazy"
-      className={`${className} ${shape} border border-border object-cover`}
-    />
-  ) : (
-    <span
-      aria-hidden="true"
-      className={`${className} ${shape} flex items-center justify-center bg-surface-muted text-text-muted`}
-    >
-      <PeopleIcon className="h-8 w-8" />
-    </span>
-  )
-}
-
-function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => void }) {
-  const queryClient = useQueryClient()
-  const [forgetting, setForgetting] = useState(false)
-  const act = useMutation({
-    mutationFn: (action: () => Promise<unknown>) => action(),
-    onSuccess: () => {
-      onClose()
-      return refreshThings(queryClient)
-    },
-  })
-  return (
-    <ModalShell
-      title={titleOf(subject)}
-      subtitle={countLabel(subject.asset_count)}
-      onClose={onClose}
-      done
-    >
-      <div className="flex flex-col gap-4 sm:flex-row">
-        <Cover subject={subject} className="h-32 w-32 shrink-0 self-center sm:self-start" />
-        <div className="min-w-0 flex-1 space-y-4">
-          <NameForm
-            kind={subject.kind}
-            name={subject.name}
-            busy={act.isPending}
-            onSave={(name) => act.mutate(() => changeSubject(subject.id, { name }))}
-          />
-          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            <Link to="/library" state={{ subjects: [subject.id] }} className="btn btn--secondary">
-              {t('Show in the library')}
-            </Link>
-            {subject.cover_thing_id ? (
-              <Link to={`/where-else/${subject.cover_thing_id}`} className="btn btn--secondary">
-                {t('Where else?')}
-              </Link>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn--plain"
-              disabled={act.isPending}
-              onClick={() =>
-                act.mutate(() => changeSubject(subject.id, { hidden: !subject.hidden }))
-              }
-            >
-              {subject.hidden ? t('Do not hide') : t('Hide')}
-            </button>
-            {forgetting ? null : (
-              <button
-                type="button"
-                className="btn btn--danger-plain"
-                onClick={() => setForgetting(true)}
-              >
-                {t('Forget…')}
-              </button>
-            )}
-          </div>
-          {forgetting ? (
-            <DeleteQuestion
-              deleteLabel={t('Forget {value}', { value: subject.name ?? t('this group') })}
-              busy={act.isPending}
-              onDelete={() => act.mutate(() => forgetSubject(subject.id))}
-              onKeep={() => setForgetting(false)}
-            >
-              {t(
-                'The name and what belongs together will be deleted. The photos stay. This cannot be undone.'
-              )}
-            </DeleteQuestion>
-          ) : null}
-          {act.error ? (
-            <p role="alert" className="field-error">
-              {act.error.message}
-            </p>
-          ) : null}
-        </div>
-      </div>
-    </ModalShell>
   )
 }

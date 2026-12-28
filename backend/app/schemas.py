@@ -546,7 +546,9 @@ class AgentPlace(BaseModel):
     """Where to lead the user. A project or a photo has a page of its own."""
 
     page: Optional[
-        Literal["projects", "library", "archive", "trash", "similar", "settings"]
+        Literal[
+            "projects", "library", "people", "archive", "trash", "similar", "settings"
+        ]
     ] = None
     # The part of the settings, if it is about one.
     section: Optional[
@@ -2054,6 +2056,10 @@ class RecognitionState(BaseModel):
     waiting: int
     done: int
     failed: int
+    #: The assistant may learn the names.
+    tell_names: bool = True
+    #: The graphics card of the server, if it is used.
+    graphics: Optional[str] = None
 
 
 class RecognitionSwitch(BaseModel):
@@ -2061,6 +2067,8 @@ class RecognitionSwitch(BaseModel):
 
     things: bool
     people: bool
+    #: Empty: as before.
+    tell_names: Optional[bool] = None
 
 
 ThingBox = Tuple[float, float, float, float]
@@ -2142,8 +2150,52 @@ class ThingAnswers(BaseModel):
     different: List[UUID] = Field(default=[], max_length=500)
 
 
+class ThingPhoto(BaseModel):
+    thing_id: UUID
+    asset: HubAsset
+    #: The user said so. Otherwise it is a guess.
+    confirmed: bool
+
+
+class ThingPhotos(BaseModel):
+    """The photos of a person or thing, or of faces that belong to nobody."""
+
+    subject: Optional[SubjectRef]
+    kind: Literal["person", "animal", "thing"]
+    hidden: bool
+    total: int
+    confirmed: int
+    photos: List[ThingPhoto]
+    next_cursor: Optional[int]
+
+
+class AnswersTaken(BaseModel):
+    #: Others that were taken out, as they are closer to a refused one.
+    others: int
+
+
+class SubjectQuestion(BaseModel):
+    """Are these two the same person?"""
+
+    known: SubjectRef
+    other: SubjectRef
+    known_thing_id: UUID
+    other_thing_id: UUID
+
+
+class MergeSubject(BaseModel):
+    #: The one that becomes a part of this one.
+    other: UUID
+    #: What the user saw of both when saying so.
+    seen: List[UUID] = Field(default=[], max_length=10)
+
+
 class NameIn(BaseModel):
     name: SubjectName
+
+
+class NameThings(NameIn):
+    things: List[UUID] = Field(min_length=1, max_length=500)
 
 
 class SubjectOut(SubjectRef):
@@ -2976,6 +3028,46 @@ class FlySetupIn(BaseModel):
     token: SecretStr = Field(..., min_length=20, max_length=20_000)
     name: str = Field(..., max_length=30)
     organisation: str = Field(default="personal", pattern=r"^[a-z0-9-]{1,60}$")
+    #: Only connect to a gallery host that is there, and create nothing.
+    existing: bool = False
+
+
+class GalleryHostImage(BaseModel):
+    """Whether Fly.io could load the image for a new gallery host."""
+
+    state: Literal["ready", "missing", "unknown"]
+
+
+class GalleryHostSpace(BaseModel):
+    """Empty where the gallery host does not say it, such as an older one."""
+
+    total_bytes: Optional[int] = None
+    free_bytes: Optional[int] = None
+    day_bytes: Optional[int] = None
+    sent_bytes: Optional[int] = None
+
+
+class GalleryHostLimit(BaseModel):
+    gb_a_day: int = Field(..., ge=1, le=1000)
+
+
+class GalleryHostStorage(BaseModel):
+    token: SecretStr = Field(..., min_length=20, max_length=20_000)
+    size_gb: int = Field(..., ge=2, le=100)
+    #: Fly.io charges for it each month, so nobody enlarges it by accident.
+    price_accepted: Literal[True]
+
+
+class GalleryNeedIn(BaseModel):
+    photo_ids: list[UUID] = Field(..., min_length=1, max_length=500)
+    full_size: bool = False
+
+
+class GalleryNeed(BaseModel):
+    """Estimated, because the copies are not made yet."""
+
+    stored_bytes: int
+    download_bytes: int
 
 
 class GalleryChosenPhoto(BaseModel):

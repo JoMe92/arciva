@@ -1,6 +1,7 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  Send: 'Senden',
   // features/agent/OpenAgentButton.tsx
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',
@@ -487,6 +488,10 @@ const texts: Texts = {
   // features/things/ThingDialog.tsx
   'Arciva thinks that this is {name}. Is that right?': 'Arciva meint, das ist {name}. Stimmt das?',
   'This is not {name}': 'Das ist nicht {name}',
+  'Tell the assistant the names': 'Dem Assistenten die Namen nennen',
+  'It then finds “Anna by the lake” in the chat. The names go to Claude or ChatGPT with your request, what Arciva knows about faces never does.':
+    'Dann findet er im Chat „Anna am See“. Die Namen gehen mit deiner Anfrage an Claude oder ChatGPT, was Arciva über Gesichter weiß, nie.',
+  'Runs on the graphics card: {name}': 'Läuft auf der Grafikkarte: {name}',
   'It does not appear in this photo any more. Mark it to get it back.':
     'Erscheint dann nicht mehr auf diesem Foto. Markiere es, um es zurückzuholen.',
   // features/things/names.ts

@@ -39,6 +39,7 @@ const ThisPhone = lazyFile(pages.thisPhone, PageWaits)
 const Similar = lazyFile(pages.similar, PageWaits)
 const SortOut = lazyFile(pages.sortOut, PageWaits)
 const People = lazyFile(pages.people, PageWaits)
+const Person = lazyFile(pages.person, PageWaits)
 const WhereElse = lazyFile(pages.whereElse, PageWaits)
 const PhotoMap = lazyFile(pages.map, PageWaits)
 const Switch = lazyFile(pages.switch, PageWaits)
@@ -76,6 +77,7 @@ const AppRoutes: React.FC = () => (
           <Route path="/similar" element={<Similar />} />
           <Route path="/sort-out" element={<SortOut />} />
           <Route path="/people" element={<People />} />
+          <Route path="/people/:subjectId" element={<Person />} />
           <Route path="/where-else/:thingId" element={<WhereElse />} />
           <Route path="/map" element={<PhotoMap />} />
           <Route path="/switch" element={<Switch />} />

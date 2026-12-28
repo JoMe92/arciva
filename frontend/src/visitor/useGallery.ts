@@ -3,6 +3,16 @@ import { ask, Refused, type Comment, type Gallery, type Photo, type Shape } from
 
 const POLL_MS = 3000
 
+/** The server does not know what was picked for a download only. */
+const withPicks = (loaded: Gallery, now: Gallery | null): Gallery => {
+  if (loaded.selection || !now) return loaded
+  const picked = new Set(now.photos.filter(({ chosen }) => chosen).map(({ number }) => number))
+  return {
+    ...loaded,
+    photos: loaded.photos.map((photo) => ({ ...photo, chosen: picked.has(photo.number) })),
+  }
+}
+
 /** The gallery of a link, and everything a visitor can do with it. */
 export function useGallery(token: string) {
   const [gallery, setGallery] = useState<Gallery | null>(null)
@@ -16,7 +26,7 @@ export function useGallery(token: string) {
     () =>
       ask<Gallery>(token).then(
         (loaded) => {
-          setGallery(loaded)
+          setGallery((now) => withPicks(loaded, now))
           setFailure(null)
         },
         (reason: Refused) => setFailure(reason)
@@ -36,7 +46,7 @@ export function useGallery(token: string) {
       const before = changes.current
       // If this fails, the next one tries again.
       ask<Gallery>(token).then(
-        (loaded) => changes.current === before && setGallery(loaded),
+        (loaded) => changes.current === before && setGallery((now) => withPicks(loaded, now)),
         () => undefined
       )
     }, POLL_MS)
@@ -64,8 +74,21 @@ export function useGallery(token: string) {
     waiting.current = null
   }
 
+  /** What is only for a download stays in this window. */
+  const pick = (numbers: number[], chosen: boolean) =>
+    setGallery(
+      (now) =>
+        now && {
+          ...now,
+          photos: now.photos.map((photo) =>
+            numbers.includes(photo.number) ? { ...photo, chosen } : photo
+          ),
+        }
+    )
+
   /** Shows it at once, and takes it back if the host does not accept it. */
   const mark = async (photo: Photo, patch: Partial<Pick<Photo, 'chosen' | 'stars'>>) => {
+    if (!gallery?.selection && patch.chosen !== undefined) return pick([photo.number], patch.chosen)
     if (!(await named())) return
     const next = { ...photo, ...patch }
     const put = (value: Photo) =>
@@ -81,12 +104,38 @@ export function useGallery(token: string) {
     put(next)
     try {
       await ask(token, `/marks/${photo.number}`, 'PUT', {
-        chosen: next.chosen,
+        chosen: !!gallery?.selection && next.chosen,
         stars: next.stars,
       })
     } catch (reason) {
       put(photo)
       setNotice((reason as Error).message)
+    } finally {
+      changes.current++
+    }
+  }
+
+  /** Many photos in one request. Resolves to those that changed. */
+  const choose = async (numbers: number[], chosen: boolean): Promise<number[]> => {
+    if (gallery?.selection && !(await named())) return []
+    const changing = (gallery?.photos ?? [])
+      .filter((photo) => numbers.includes(photo.number) && photo.chosen !== chosen)
+      .map(({ number }) => number)
+    if (!changing.length) return []
+    if (!gallery?.selection) {
+      pick(changing, chosen)
+      return changing
+    }
+    setNotice(null)
+    changes.current++
+    pick(changing, chosen)
+    try {
+      await ask(token, '/marks', 'PUT', { numbers: changing, chosen })
+      return changing
+    } catch (reason) {
+      pick(changing, !chosen)
+      setNotice((reason as Error).message)
+      return []
     } finally {
       changes.current++
     }
@@ -110,7 +159,13 @@ export function useGallery(token: string) {
   const send = async (message: string) => {
     await ask(token, '/send', 'POST', { message })
     changes.current++
-    setGallery((now) => now && { ...now, me: now.me && { ...now.me, sent: true } })
+    setGallery(
+      (now) =>
+        now && {
+          ...now,
+          me: now.me && { ...now.me, sent: true, sent_at: new Date().toISOString() },
+        }
+    )
   }
 
   return {
@@ -123,6 +178,7 @@ export function useGallery(token: string) {
     named,
     answerName,
     mark,
+    choose,
     comment,
     takeBack,
     send,

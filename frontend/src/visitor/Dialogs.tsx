@@ -2,7 +2,10 @@ import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Field from '../components/Field'
 import ModalShell from '../components/modals/ModalShell'
+import { formatDate } from '../shared/format'
 import { count, t } from '../shared/i18n'
+import type { Gallery } from './api'
+import { sendLabel } from './Guide'
 import type { Visit } from './useGallery'
 
 /** A form in a dialog that says what went wrong, and stays open then. */
@@ -71,35 +74,83 @@ export function NameDialog({ visit, sender }: { visit: Visit; sender?: string })
   )
 }
 
+/** What sending means, and afterwards that it has worked. */
 export function SendDialog({
   visit,
+  gallery,
   chosen,
   onClose,
 }: {
   visit: Visit
+  gallery: Gallery
   chosen: number
   onClose: () => void
 }) {
   const formId = useId()
   const [message, setMessage] = useState('')
-  const { pending, error, submit } = useSending(async () => {
-    await visit.send(message.trim())
-    onClose()
-  })
+  const { pending, error, submit } = useSending(() => visit.send(message.trim()))
+  const { sender, selection_limit: limit, comments_allowed, me } = gallery
+  const who = sender || t('The photographer')
+
+  if (me?.sent)
+    return createPortal(
+      <ModalShell title={t('Selection sent')} onClose={onClose} done>
+        <div role="status" className="space-y-3 text-body">
+          <p>
+            {chosen
+              ? count(chosen, 'Sent on {date}: {n} photo.', 'Sent on {date}: {n} photos.', {
+                  date: formatDate(me.sent_at),
+                })
+              : t('Sent on {date}.', { date: formatDate(me.sent_at) })}
+          </p>
+          <p>{t('You do not have to do anything else.')}</p>
+        </div>
+      </ModalShell>,
+      document.body
+    )
+
   return createPortal(
     <ModalShell
-      title={count(chosen, 'Send {n} selected photo', 'Send {n} selected photos')}
+      title={sendLabel(sender)}
       onClose={onClose}
       closeDisabled={pending}
       formId={formId}
-      primaryLabel={pending ? t('Sending…') : t('Send')}
+      primaryLabel={
+        pending
+          ? t('Sending…')
+          : chosen
+            ? count(chosen, 'Send {n} photo', 'Send {n} photos')
+            : t('Send without photos')
+      }
       primaryDisabled={pending}
     >
       <form id={formId} onSubmit={submit} className="space-y-3">
         <p className="text-body">
-          {t(
-            'Afterwards, your selection cannot be changed, unless the photographer allows it again. Comments stay possible.'
-          )}
+          {!chosen
+            ? t(
+                'You have selected no photos. {who} has your comments and stars already. Send to say that you are done.',
+                { who }
+              )
+            : comments_allowed
+              ? count(
+                  chosen,
+                  '{who} then sees your {n} photo and your comments, and knows what to work on.',
+                  '{who} then sees your {n} photos and your comments, and knows what to work on.',
+                  { who }
+                )
+              : count(
+                  chosen,
+                  '{who} then sees your {n} photo, and knows what to work on.',
+                  '{who} then sees your {n} photos, and knows what to work on.',
+                  { who }
+                )}
+        </p>
+        {limit && chosen && chosen !== limit ? (
+          <p className="message">{t('Agreed: {limit}. Selected: {chosen}.', { limit, chosen })}</p>
+        ) : null}
+        <p className="text-body">
+          {t('Afterwards, you cannot change the selection any more.')}
+          {comments_allowed ? ` ${t('Comments stay possible.')}` : null}
         </p>
         <Field label={t('Message (optional)')}>
           {(field) => (

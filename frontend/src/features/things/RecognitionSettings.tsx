@@ -108,6 +108,21 @@ export default function RecognitionSettings() {
         </div>
       ))}
       {state?.things || state?.people ? (
+        <SwitchRow
+          label={t('Tell the assistant the names')}
+          hint={t(
+            'It then finds “Anna by the lake” in the chat. The names go to Claude or ChatGPT with your request, what Arciva knows about faces never does.'
+          )}
+          checked={state.tell_names ?? false}
+          disabled={act.isPending}
+          onChange={(on) =>
+            act.mutate(() =>
+              switchRecognition({ things: state.things, people: state.people, tell_names: on })
+            )
+          }
+        />
+      ) : null}
+      {state?.things || state?.people ? (
         <div className="space-y-2">
           <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-footnote">
             <StateSign {...sign(state)} />
@@ -122,6 +137,11 @@ export default function RecognitionSettings() {
           </p>
           {state.waiting ? (
             <progress aria-label={t('Photos that were looked at')} max={total} value={state.done} />
+          ) : null}
+          {state.graphics ? (
+            <p className="text-footnote text-text-muted">
+              {t('Runs on the graphics card: {name}', { name: state.graphics })}
+            </p>
           ) : null}
           {state.problem ? (
             <p role="status" className="message message--warning">

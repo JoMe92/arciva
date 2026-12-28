@@ -7,7 +7,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - An entry stays when it is repaired, and moves to the second table. Its number is never used again.
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
-- D181 to D201 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out.
+- D181 to D203 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out.
 
 ## Open
 
@@ -46,6 +46,8 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D81 | Low | The list of keys behind `?` and the user guide differ: some keys are only in the guide, and the keys for a new project, for lines and for handles are in neither | KEY-5 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) |
 | D166 | High | In the desktop application, closing the window ends a running import without asking. A browser asks | DLG-4 · [Dialogs](patterns.md#dialogs) |
 | D182 | Medium | The button of the assistant appears after the page and moves its neighbours: 136 px on a page, 140 px in a project, 52 px on a phone. The last state of the AI could be remembered on the device | LAY-17 · [What stays in place](patterns.md#what-stays-in-place) |
+| D202 | High | With text at 200 % on an upright phone, the row with the parts of the edit panel is 45 px wide at 390 px and 16 px at 360 px, so another part cannot be opened with a finger | LAY-14, SPACE-2 · [Distances](foundations.md#distances) |
+| D203 | Medium | "Copy edits", "Paste edits", "Pick" and "Reject" show only an icon | BTN-8 · [Icons](foundations.md#icons) |
 
 ## Repaired
 
@@ -180,7 +182,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D193 | Medium | 16 buttons with only an icon had no `title`, so nobody learned with the mouse what they do | BTN-8 · [Icons](foundations.md#icons) | `iconButtons.test.ts` |
 | D194 | Medium | While somebody typed in the search of the library, two rows came one after the other and moved the photos by 66 and 48 px | LAY-17 · [What stays in place](patterns.md#what-stays-in-place) | `SmartAlbums.test.tsx` |
 | D195 | Low | Without a result, the library had a message and a button of its own, and it said "0 photos" while it was still loading | FB-12 · [Empty page](components.md#empty-page) | Eye |
-| D196 | Medium | Whoever chose another photo in a project saw the info jump by up to 68 px, and every 4 seconds while the photo was processed | FB-4, LAY-17 · [What stays in place](patterns.md#what-stays-in-place) | `photoFacts.test.ts` |
+| D196 | Medium | Whoever chose another photo in a project saw the info jump by up to 188 px if it had camera data, and every 4 seconds while the photo was processed | FB-4, LAY-17 · [What stays in place](patterns.md#what-stays-in-place) | `photoFacts.test.ts`, `useHeldHeight.test.tsx` |
 | D197 | Medium | With text at 200 % on a desktop, the header of a project ran over the edge, because the styles counted in `rem` and the layout in px | LAY-14, LAY-1 · [Layout](patterns.md#layout) | `useCompactLayout.test.ts` |
 | D198 | Medium | While the code of a page was loading, the window was blank | FB-14 · [Progress](components.md#progress) | `PageLoading.test.tsx` |
 | D199 | Low | The empty archive stood directly below its title | LAY-10 · [Layout](patterns.md#layout) | Eye |

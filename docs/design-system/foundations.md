@@ -149,7 +149,7 @@ Icons are drawn in the code, as lines in the colour of the text: 24×24, line 1.
 - Search in `frontend/src/features/workspace/components/icons.tsx` and `frontend/src/shared/icons/` first. New icons belong in `shared/icons/`.
 - 20 px (`h-5 w-5`) in round buttons and navigation, 16 px (`h-4 w-4`) beside text.
 - One icon has one meaning everywhere. The spark of `SparkIcon.tsx` only marks the AI.
-- An icon alone is enough for what everybody knows: back, close, more, turn, zoom. Everything else needs a word.
+- An icon alone is enough for what everybody knows: back, close, more, turn, zoom. Everything else shows its word all the time, beside the icon or below it. A `title` is an addition and never the word: it only appears for a mouse that waits. Where there is no room, the less frequent tools go under "More" with their words, and the words do not go. Three places may drop the word for want of room: a header where the name of the page would be cut otherwise (LAY-11), its round buttons on a phone (LAY-12), and the button for filters (BTN-10).
 - Beside a text, an icon is `aria-hidden`. Alone, its button has an `aria-label` and the same `title`.
 
 ## On photos

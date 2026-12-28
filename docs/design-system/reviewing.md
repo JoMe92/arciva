@@ -51,6 +51,8 @@ The rules with **Eye** as their check need a person. These questions lead throug
 | --- | --- |
 | Do I know where I am, and how to get back? | P8, LAY-4, LAY-5, NAV-2 |
 | Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-9, LAY-9, LAY-11, LAY-12 |
+| Does something move away while I press it, or after it? | LAY-17, FB-4 |
+| Is there a second button or a second value for the same thing, and how many levels lead to it? | LAY-18, LAY-19, FORM-17, FORM-18 |
 | What is the one main thing I can do here? | P2, BTN-1, BTN-3, LAY-8 |
 | Does every button say what it does, and what it works on? | BTN-4, BTN-6, BTN-8, SEL-6, WORD-4 |
 | Is every entry of a menu in the menu where I look for it? | MENU-1, MENU-5, MENU-6, MENU-7 |

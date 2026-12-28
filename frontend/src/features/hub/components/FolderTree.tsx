@@ -72,6 +72,7 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
                   type="button"
                   aria-expanded={open}
                   aria-label={t('Folders in {name}', { name })}
+                  title={t('Folders in {name}', { name })}
                   onClick={() => setToggled({ ...toggled, [path]: !open })}
                   className="flex h-control w-9 flex-shrink-0 items-center justify-center lg:h-control-compact"
                 >

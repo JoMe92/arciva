@@ -329,6 +329,7 @@ export function InspectorPanel({
                 <button
                   type="button"
                   aria-label={t('Collapse photo panel')}
+                  title={t('Collapse photo panel')}
                   aria-controls={RIGHT_PANEL_CONTENT_ID}
                   onClick={onCollapse}
                   className="icon-button"

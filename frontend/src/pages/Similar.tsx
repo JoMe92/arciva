@@ -232,7 +232,9 @@ export default function Similar() {
                         </button>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 lg:gap-2">
+                    {/* Fewer columns with large letters: the badge and the circle need room beside
+                        each other. The 1px is for a third that is rounded up. */}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(5rem,(100%-0.75rem)/3-1px)),1fr))] gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(max(5rem,(100%-1.125rem)/4-1px),1fr))] lg:grid-cols-[repeat(auto-fill,minmax(max(5rem,(100%-2.5rem)/6-1px),1fr))] lg:gap-2">
                       {group.shots.map(({ asset }) => {
                         const leaves = leaving.has(asset.asset_id)
                         return (

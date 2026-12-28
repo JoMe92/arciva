@@ -156,7 +156,7 @@ function MaskTools(props: MaskToolsProps) {
           )}
         </div>
       </div>
-      <div className="layer-controls">
+      <div className={`layer-controls ${isTone(layer) ? 'layer-controls--tones' : ''}`}>
         {part?.type === 'image' ? <ObjectReach {...{ local, disabled }} /> : null}
         {sliders.map((slider) => (
           <SliderControl key={slider.label} inline {...slider} />

@@ -538,14 +538,25 @@ async def _links(
 async def _sizes(
     db: AsyncSession, user_id: UUID, batch: Sequence[models.AgentOrderPhoto]
 ) -> dict[UUID, tuple[int, int]]:
-    asset = models.Asset
-    found = await db.execute(
-        select(asset.id, asset.width, asset.height).where(
-            asset.id.in_([row.asset_id for row in batch]),
-            belongs_to(asset.user_id, user_id),
-        )
+    asset, small = models.Asset, models.Derivative
+    own = (
+        asset.id.in_([row.asset_id for row in batch]),
+        belongs_to(asset.user_id, user_id),
     )
-    return {photo: (wide, high) for photo, wide, high in found if wide and high}
+    # Older photos only have a size once somebody has opened them. Their largest
+    # preview has the same shape.
+    previews = await db.execute(
+        select(asset.id, small.width, small.height)
+        .join(small, small.asset_id == asset.id)
+        .where(*own)
+        .order_by(small.width)
+    )
+    photos = await db.execute(select(asset.id, asset.width, asset.height).where(*own))
+    return {
+        photo: (width, height)
+        for photo, width, height in (*previews, *photos)
+        if width and height
+    }
 
 
 async def _take(

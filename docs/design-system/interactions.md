@@ -114,7 +114,7 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | Start | A button in the panel, which stays pressed while the tool is on (BTN-9). Only one tool is on at a time |
 | What the pointer will do | Is shown before the press: a ring in the size of the brush, a cross for picking, handles of 44 px for what can be dragged |
 | Meanwhile | The pointer does nothing else on the photo: no menu, no swipe to the next photo. Zooming still works. Keys that would change the photo are off |
-| End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
+| End | Escape, the same button again, opening another photo, or leaving the edits or the photo. The tool is then off when somebody comes back, and what was drawn stays. The controls of a tool that is on are always in sight |
 | Result | Every stroke or drag counts at once and is one step for undo |
 
 Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls of the crop stand where the rating was.

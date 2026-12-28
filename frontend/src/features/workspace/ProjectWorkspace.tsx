@@ -3248,12 +3248,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const localTool = local.tool
   const selectLocalTool = local.selectTool
-  // Handles and brushes need the photo itself.
+  const endLocalTool = local.endTool
+  const toolPossible = photoInWork && editing
+  // Handles and brushes need the photo itself. Without the edits, nobody could end the tool, and
+  // it would open the photo again and again.
   useEffect(() => {
-    if (localTool) setView('detail')
-  }, [localTool, setView])
+    if (localTool && editing) setView('detail')
+  }, [editing, localTool, setView])
+  useEffect(() => (toolPossible ? endLocalTool : undefined), [endLocalTool, toolPossible])
   useEffect(() => {
-    if (!localTool || !photoInWork) return
+    if (!localTool || !toolPossible) return
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target instanceof HTMLElement ? event.target : null
       if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
@@ -3262,8 +3266,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [localTool, photoInWork, selectLocalTool])
-  useBack(Boolean(localTool) && photoInWork, () => selectLocalTool(null))
+  }, [localTool, toolPossible, selectLocalTool])
+  useBack(Boolean(localTool) && toolPossible, () => selectLocalTool(null))
 
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {

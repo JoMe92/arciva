@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   createLayerLook,
   focusLayer,
@@ -160,6 +160,19 @@ export function useLocalEdits({
     },
     [session]
   )
+
+  /** Leaves the chosen layer as it is. What was drawn is saved already. */
+  const endTool = useCallback(
+    () => setSession((prev) => (prev?.tool ? { ...prev, tool: null, showMask: false } : prev)),
+    []
+  )
+  // Otherwise it would be on again as soon as somebody comes back to its photo.
+  const openedPhoto = useRef(assetId)
+  useEffect(() => {
+    if (!assetId || openedPhoto.current === assetId) return
+    openedPhoto.current = assetId
+    endTool()
+  }, [assetId, endTool])
 
   const changeLayer = useCallback(
     (id: string, change: (layer: Layer) => Layer, description = t('Change layer')) =>
@@ -330,6 +343,7 @@ export function useLocalEdits({
           step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
           showMask: next?.type === 'mask' || (next?.type === 'object' && session.showMask),
         }),
+      endTool,
       selectStep: (step: number | null) => update({ step }),
       addLayer,
       changeLayer,

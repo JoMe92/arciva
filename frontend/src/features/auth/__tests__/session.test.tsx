@@ -215,6 +215,24 @@ describe('a logout in the app for phones', () => {
     expect(steps).toEqual(['leaving true', 'server', 'clear'])
   })
 
+  // With another account, the app would keep everything for that one from then on.
+  it.each(['1', '2'])('is not undone by an answer from before it, for %s', async (id) => {
+    phone(done)
+    await screen.findByText('me@example.com')
+    // The phone has shown the account of last time, and asks the server who is there now.
+    let answer = (_: Response) => {}
+    const now = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
+    vi.stubGlobal('fetch', async (url: string) => (url.endsWith('/auth/me') ? now() : done()))
+    act(() => void window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: '/auth/me' })))
+    await waitFor(() => expect(now).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText('Log in')).toBeTruthy()
+    await act(async () => answer(Response.json({ id, email: 'me@example.com' })))
+    await act(() => new Promise((settled) => setTimeout(settled, 50)))
+    expect(screen.getByText('Log in')).toBeTruthy()
+    expect(steps).toEqual(['leaving true', 'clear'])
+  })
+
   it('is taken back if the server does not end the session', async () => {
     alert.mockClear()
     phone(noConnection)

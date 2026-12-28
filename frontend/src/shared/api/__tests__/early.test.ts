@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NEWER_ANSWER, read, requestEarly, requestKept } from '../early'
+import { NEWER_ANSWER, read, requestEarly, requestKept, endEarlyQuestions } from '../early'
 
 const answer = (text: string, status = 200) => new Response(text, { status })
 
@@ -117,6 +117,16 @@ describe('in the app for phones', () => {
     answerNow(answer('new'))
     await settled()
     expect(await text('/v1/projects')).toBe('new')
+    expect(newer).not.toHaveBeenCalled()
+  })
+
+  it('brings nothing back after a logout', async () => {
+    const { answerNow } = phone()
+    requestKept('/v1/projects')
+    await text('/v1/projects')
+    endEarlyQuestions()
+    answerNow(answer('new'))
+    await settled()
     expect(newer).not.toHaveBeenCalled()
   })
 

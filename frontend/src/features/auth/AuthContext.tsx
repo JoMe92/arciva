@@ -12,6 +12,7 @@ import * as authApi from '../../shared/api/auth'
 import { forgetRequests } from '../agent/agentStore'
 import { forgetImport, setImportOwner } from '../hub/importPhotos'
 import { forgetSharedPhotos } from '../hub/sharedPhotos'
+import { endEarlyQuestions, watchLogouts } from '../../shared/api/early'
 import { SESSION_ENDED } from '../../shared/api/request'
 import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
@@ -66,6 +67,7 @@ function finishLogout(): Promise<void> {
     if (!(await isLogoutUnfinished())) return
     forgetTraces()
     await endSession()
+    endEarlyQuestions()
     await forgetAccount()
   })().finally(() => (finishing = undefined))
   return finishing
@@ -123,11 +125,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // The app for phones starts with the account of last time. If the session is over,
   // `SESSION_ENDED` shows the login.
   useNewerAnswer('/auth/me', () => {
+    const isOver = watchLogouts()
     authApi.me().then(
       async (current) => {
+        if (isOver()) return
         // The app ended in the middle of a login. What it kept is that of the account before.
         if (user?.id !== current.id) await keepFor(current.id)
+        if (isOver()) return
         await openLibrary(current.id, current.email)
+        if (isOver()) return
         if (user && user.id !== current.id) queryClient.clear()
         setUser(current)
       },
@@ -198,6 +204,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await cancelLogout()
       throw error
     }
+    endEarlyQuestions()
     // The app for phones can end at any moment, and then it must not start with this account.
     const forgotten = forgetAccount()
     await closeLibrary()

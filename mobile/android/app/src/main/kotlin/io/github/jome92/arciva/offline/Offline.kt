@@ -163,8 +163,13 @@ object Offline {
             get() = settings(context).getString(ENDED, null)
             set(value) = settings(context).edit(commit = true) { putString(ENDED, value) }
 
+        @Volatile
+        override var logouts = 0
+            private set
+
         override fun leave() {
             known = null
+            logouts++
             settings(context).edit(commit = true) {
                 remove(ACCOUNT)
                 remove(ENDED)

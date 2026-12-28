@@ -15,9 +15,9 @@ import { useBack } from '../../../shared/back'
 import { t } from '../../../shared/i18n'
 
 const PARTS: { value: GradingPart; label: string }[] = [
-  { value: 'shadows', label: t('Dark') },
-  { value: 'midtones', label: t('Mids') },
-  { value: 'highlights', label: t('Bright') },
+  { value: 'shadows', label: t('Shadows') },
+  { value: 'midtones', label: t('Midtones') },
+  { value: 'highlights', label: t('Highlights') },
   { value: 'global', label: t('All', undefined, 'tones') },
 ]
 const UNCHANGED: GradingWheel = { hue: 0, saturation: 0, luminance: 0 }

@@ -35,6 +35,8 @@ class OfflineServerTest {
     private val server = MockWebServer()
     private var there = true
     private var status = 200
+    private var refusals = 0
+    private var helps = false
     private var type = "application/json"
     /** What happens while the server answers. */
     private var meanwhile = {}
@@ -109,6 +111,11 @@ class OfflineServerTest {
             override fun write(header: String) {
                 written += header
             }
+            override fun refused(): Boolean {
+                refusals++
+                if (helps) status = 200
+                return helps && refusals == 1
+            }
         }
         offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }, { if (isOther) throw IOException() }, { looks(); crosses }, { path, bytes, isKept -> pictures += Triple(path, bytes, isKept) }) { changes += it }
     }
@@ -161,6 +168,18 @@ class OfflineServerTest {
         owner.account = "other"
         text = "third"
         assertEquals("[\"third\"]", first(list))
+    }
+
+    @Test
+    fun `asks once more after too large cookies are gone`() {
+        get("/auth/me")
+        status = 431
+        assertEquals(431, get("/v1/image-hub/assets/compact?mode=all").first)
+        assertEquals(1, refusals)
+        refusals = 0
+        helps = true
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+        assertEquals(1, refusals)
     }
 
     @Test

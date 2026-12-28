@@ -1,5 +1,6 @@
 package io.github.jome92.arciva.offline
 
+import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Cookies
 import io.github.jome92.arciva.data.State
 import io.github.jome92.arciva.sayWhoAsks
@@ -189,6 +190,7 @@ class OfflineServer(
             connection.instanceFollowRedirects = false
             cookies.read()?.let { connection.setRequestProperty("Cookie", it) }
             val status = connection.responseCode
+            if (status == ArcivaApi.TOO_LARGE && owner.logouts == asker.logouts && cookies.refused()) return ask(path, asker, quick)
             // After a logout, this would bring back the old login, or replace a new one.
             synchronized(owner.lock) {
                 if (owner.logouts == asker.logouts) {

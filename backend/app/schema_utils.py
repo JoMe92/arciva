@@ -57,6 +57,7 @@ ADDED_COLUMNS = {
         "feedback",
         "feedback_number",
         "feedback_new",
+        "delivers_id",
     ),
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (

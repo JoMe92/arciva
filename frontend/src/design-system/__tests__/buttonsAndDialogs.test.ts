@@ -245,7 +245,7 @@ describe('dialogs', () => {
       'features/creations/PageOverview.tsx',
       'features/devices/ConnectDialog.tsx',
       'features/galleries/GallerySelectionDialog.tsx',
-      'features/galleries/ShareGalleryDialog.tsx',
+      'features/galleries/SharedGalleryDialog.tsx',
       'features/hub/components/ImportQueueDialog.tsx',
       'features/things/ThingDialog.tsx',
       'features/workspace/PrintDialog.tsx',

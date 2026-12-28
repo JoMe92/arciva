@@ -16,6 +16,77 @@ A user SHALL be able to share up to 500 photos of a project or of the library as
 - **WHEN** a request names a photo that belongs to another account
 - **THEN** no gallery is created
 
+### Requirement: Purpose first
+Before a gallery is made, the user SHALL be asked what it is for: a client selects photos, finished photos are delivered, or photos are only shown. The answer SHALL set what visitors may do, and every option SHALL stay changeable. Without an answer, the photos are only shown.
+
+#### Scenario: Client selects
+- **WHEN** the user chooses that a client selects photos
+- **THEN** selecting and comments are on, and downloads are off
+
+#### Scenario: Delivery
+- **WHEN** the user chooses to deliver finished photos
+- **THEN** downloads in full size are on, and selecting is off
+
+#### Scenario: Changed afterwards
+- **WHEN** the user chooses a purpose and then turns an option on or off
+- **THEN** the gallery is made with this option
+
+### Requirement: Who can open it
+Before a gallery is made, the user SHALL choose between the internet and this server, and SHALL read who can open the link in each case: at `localhost` only this computer, in a private network or with Tailscale only the own network. If no gallery host is connected, the owner of the server SHALL be able to set one up in the same dialog without losing anything that was entered, and other users SHALL read that only the owner can do so.
+
+#### Scenario: Set up in between
+- **WHEN** the owner has entered a title and options, chooses to set up the internet, and the gallery host is connected
+- **THEN** the dialog shows the gallery again with title, options and photos, and creates it on the internet
+
+#### Scenario: Not the owner
+- **WHEN** a user who is not the owner shares photos and no gallery host is connected
+- **THEN** the internet cannot be chosen, and the dialog says who can set it up
+
+### Requirement: The main action follows from the state
+After a gallery was made, in the list and on its page, the main action SHALL be to copy the link if others can open it. If it can only be opened on this computer, the main action SHALL be to put it on the internet, and its link SHALL NOT be offered to be copied. While photos are uploaded, the number of those that have arrived SHALL be shown. The share sheet of the device SHALL only be offered on touch devices; others get a message to copy with the link and its end, which says that there is a password, but not which one.
+
+#### Scenario: Only on this computer
+- **WHEN** a gallery was made at `localhost`
+- **THEN** the user reads that clients cannot open it, and the main button puts it on the internet
+
+#### Scenario: Message with a password
+- **WHEN** the user copies the message of a gallery with a password
+- **THEN** the message says that the password follows separately, and does not contain it
+
+### Requirement: Put a gallery on the internet later
+The owner of a gallery SHALL be able to move it from this server to the gallery host. Title, photos, end and options SHALL stay. The gallery SHALL get a new link, the old one SHALL stop working at once, and the user SHALL be told before. Visitors, selections, stars, comments and messages from before SHALL stay with the owner, together with those that follow, and SHALL be marked as from before. Nothing that is fetched from the gallery host SHALL replace them. Visitors SHALL begin anew with the new link, and the user SHALL be told. The password SHALL stay. If its hash is of an earlier version, which the gallery host cannot check, it SHALL be entered again, and the gallery SHALL never be published without one instead.
+
+#### Scenario: Feedback from before
+- **WHEN** visitors have selected, rated and commented photos, and the owner puts the gallery on the internet
+- **THEN** the owner still sees all of it with the names, also after feedback was fetched from the gallery host, and can close and delete the comments
+
+#### Scenario: The same name in both places
+- **WHEN** a visitor from before enters the same name with the new link
+- **THEN** the owner sees two visitors, and can tell which of them used the old link
+
+#### Scenario: Selection that nobody can go on with
+- **WHEN** a visitor from before had not sent the selection, or the owner wants to open one from before again
+- **THEN** the gallery does not wait for this visitor, and opening it again is refused, so that a sent selection stays sent
+
+#### Scenario: Password of an earlier version
+- **WHEN** a gallery whose password was set with an earlier version is put on the internet without entering it
+- **THEN** nothing changes, and the gallery stays closed at this server
+
+#### Scenario: Another account
+- **WHEN** a second account asks to put this gallery on the internet
+- **THEN** the gallery is not found
+
+### Requirement: Progress of a gallery
+The page of a gallery SHALL show whether it was shared, was opened, a selection was received and the finished photos were delivered, with the next step. The last two SHALL only be shown if visitors select photos. A selection that arrives after the delivery SHALL be the next step again.
+
+#### Scenario: Selection received
+- **WHEN** a visitor has sent a selection
+- **THEN** the page offers to take it into the project, and to deliver the finished photos
+
+#### Scenario: Delivered
+- **WHEN** the owner has shared the finished photos of a selection from there, and visitors can open them
+- **THEN** the page of the first gallery says so with the day, and leads to the second one
+
 ### Requirement: Visitors see only the gallery
 A gallery SHALL be open to everybody who has its link, without a login. The link SHALL be too long to be guessed, and SHALL give access to nothing but the copies in this gallery.
 

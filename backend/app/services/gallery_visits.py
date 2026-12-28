@@ -370,6 +370,10 @@ async def feedback_of(
         }
         for gallery in shown
     }
+    # Galleries only move from here to the gallery host, so these were written before.
+    later = {id_: said["comments"] for id_, said in found.items()}
+    for said in found.values():
+        said["comments"] = []
     visitors = await db.scalars(
         select(GalleryVisitor)
         .where(GalleryVisitor.gallery_id.in_(found))
@@ -416,6 +420,8 @@ async def feedback_of(
                 "visitor_id": None if by is None else -by,
             }
         )
+    for id_, comments_there in later.items():
+        found[id_]["comments"] += comments_there
     return found
 
 

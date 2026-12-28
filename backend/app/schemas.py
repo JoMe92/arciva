@@ -2942,6 +2942,13 @@ class GalleryCreate(GalleryIn):
     # Without a project, photos have the edits of the project they were added to last.
     project_id: Optional[UUID] = None
     photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
+    #: The own gallery whose selection these finished photos are.
+    delivers_id: Optional[UUID] = None
+
+
+class GalleryPublishIn(BaseModel):
+    #: For visitors. Needed if `password_again`. Otherwise the one of before stays.
+    password: Optional[str] = Field(default=None, max_length=200)
 
 
 class GalleryFirstPhoto(BaseModel):
@@ -2962,6 +2969,8 @@ class GalleryOut(BaseModel):
     status: Literal["rendering", "ready", "failed"]
     error_message: Optional[str]
     has_password: bool
+    #: To put the gallery on the internet, the password has to be entered again.
+    password_again: bool = False
     # How often the gallery was opened, and when last.
     views: int
     last_viewed_at: Optional[UtcDatetime]
@@ -2979,6 +2988,8 @@ class GalleryOut(BaseModel):
     link: Optional[str] = None
     #: Whether visitors see the present state.
     published: bool = True
+    #: How many photos have arrived there, while a gallery is uploaded.
+    uploaded: Optional[int] = None
     publish_problem: Optional[str] = None
     text: str = ""
     sender: str = ""
@@ -2998,6 +3009,8 @@ class GalleryVisitorOut(BaseModel):
     sent_at: Optional[UtcDatetime]
     message: str
     chosen: int
+    #: From before the gallery was put on the internet. Cannot go on with the selection.
+    earlier: bool = False
 
 
 class GalleryPhotoOut(BaseModel):
@@ -3024,11 +3037,25 @@ class GalleryCommentOut(BaseModel):
     done: bool
     by_owner: bool
     name: Optional[str]
+    #: From before the gallery was put on the internet. Visitors do not see it there.
+    earlier: bool = False
+
+
+class GalleryDeliveryOut(BaseModel):
+    """The gallery with the finished photos of a selection."""
+
+    id: UUID
+    created_at: UtcDatetime
+    on_host: bool
+    #: Whether visitors can open it.
+    ready: bool
 
 
 class GalleryDetail(GalleryOut):
     #: None if the photos were not shared from a project, or it is gone.
     project_id: Optional[UUID]
+    #: The newest one, if the finished photos were delivered.
+    delivery: Optional[GalleryDeliveryOut] = None
     photos: List[GalleryPhotoOut]
     visitors: List[GalleryVisitorOut]
     comments: List[GalleryCommentOut]

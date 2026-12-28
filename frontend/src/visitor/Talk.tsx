@@ -114,6 +114,7 @@ export function Composer({
   onTool,
   onShape,
   onSend,
+  filled = true,
 }: {
   label: string
   tool?: ShapeKind | null
@@ -122,6 +123,8 @@ export function Composer({
   onTool?: (tool: ShapeKind | null) => void
   onShape?: (shape: null) => void
   onSend: (text: string) => Promise<boolean>
+  /** Not where the view has another main button. */
+  filled?: boolean
 }) {
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
@@ -199,7 +202,11 @@ export function Composer({
           {error}
         </p>
       ) : null}
-      <button type="submit" disabled={!text.trim() || pending} className="btn btn--primary w-full">
+      <button
+        type="submit"
+        disabled={!text.trim() || pending}
+        className={`btn ${filled ? 'btn--primary' : 'btn--secondary'} w-full`}
+      >
         {pending ? t('Sending…') : t('Send comment')}
       </button>
       <p role="status" className="field-hint empty:hidden">

@@ -83,7 +83,7 @@ export default function GalleryHostSettings() {
             </p>
           ) : (
             <p className="message message--success">
-              {t('Choose “On the internet” when you share photos.')}
+              {t('Choose “Everybody with the link, on the internet” when you share photos.')}
             </p>
           )}
           <AskAssistant about={data.setup_error ?? data.problem} />

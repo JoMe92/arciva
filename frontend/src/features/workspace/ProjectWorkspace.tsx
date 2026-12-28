@@ -253,6 +253,7 @@ import {
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
+import { CloudIcon } from '../../shared/icons/CloudIcon'
 import NoConnection from '../../components/NoConnection'
 import { useNoConnection } from '../../shared/hooks/useNoConnection'
 import WarningIcon from '../../shared/icons/WarningIcon'
@@ -4287,16 +4288,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <div className="flex h-full overflow-auto">
           <NoConnection />
         </div>
+      ) : photosMissing && notKept ? (
+        <div className="flex h-full overflow-auto p-6">
+          <div role="status" className="m-auto">
+            <EmptyState icon={<CloudIcon />} title={t('Not on this phone')}>
+              {t('The photos load by themselves as soon as the server can be reached.')}
+            </EmptyState>
+          </div>
+        </div>
       ) : photosMissing ? (
         <div className="flex h-full items-center justify-center overflow-auto p-6">
           <LoadFailed onRetry={refreshAssets} className="max-w-xl">
-            {notKept
-              ? t(
-                  'The photos of this project are not on this phone. They load by themselves as soon as the server can be reached.'
-                )
-              : `${t('The photos could not be loaded.')} ${t(
-                  'The server did not answer as expected. Nothing was changed or deleted.'
-                )}`}
+            {t('The photos could not be loaded.')}{' '}
+            {t('The server did not answer as expected. Nothing was changed or deleted.')}
           </LoadFailed>
         </div>
       ) : (

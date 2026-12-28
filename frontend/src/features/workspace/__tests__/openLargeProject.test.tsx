@@ -208,7 +208,7 @@ it('says that a project is not on this phone if the connection is gone', async (
   act(() => void connection(false))
   try {
     await act(async () => fail())
-    expect(await screen.findByText(/are not on this phone\. They load/)).toBeInTheDocument()
+    expect(await screen.findByText('Not on this phone')).toBeInTheDocument()
     expect(screen.queryByText(/did not answer as expected/)).toBeNull()
     expect(screen.queryByText(EMPTY)).toBeNull()
   } finally {

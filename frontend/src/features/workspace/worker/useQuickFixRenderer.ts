@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadPhoto, renderPhoto } from './client'
+import { pauseFor } from '../passing'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 
 type WorkerAsset = {
@@ -49,6 +50,8 @@ export function useQuickFixRenderer(
   const runningRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
 
+  const assetId = asset?.id ?? null
+  // The photo that has been left is not loaded to its end.
   useEffect(() => {
     const controller = new AbortController()
     abortRef.current = controller
@@ -57,9 +60,8 @@ export function useQuickFixRenderer(
       pendingRef.current = null
       runningRef.current = false
     }
-  }, [])
+  }, [assetId])
 
-  const assetId = asset?.id ?? null
   const url = asset?.preview_url || asset?.thumb_url || null
 
   useEffect(() => {
@@ -103,13 +105,18 @@ export function useQuickFixRenderer(
       runningRef.current = false
       setIsProcessing(false)
     }
-    void run()
-    if (!draft) return
+    const pause = pauseFor(asset.id)
+    const start = pause ? setTimeout(() => void run(), pause) : undefined
+    if (!pause) void run()
+    if (!draft) return () => clearTimeout(start)
     const timer = setTimeout(() => {
       pendingRef.current = { asset, url, adjustments, draft: false }
       void run()
     }, REST_MS)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(start)
+      clearTimeout(timer)
+    }
     // `asset` is rebuilt whenever photo data changes; its id and url identify the image.
   }, [assetId, url, adjustments, draft])
 

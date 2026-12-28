@@ -465,7 +465,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         </LoadFailed>
       )}
       {apiProjects && !filtered.length && !checking ? (
-        <div className="grid min-h-[50vh] place-items-center short:min-h-0">
+        <div className="grid flex-1 place-items-center">
           {activeFilters.length ? (
             <StateHint
               message={say('No projects match your current filters.')}
@@ -571,11 +571,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
-    <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="flex min-h-[calc(100dvh-var(--notices-height,0px))] flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
       <main
         // The frame of the other pages has the room beside the buttons of the phone around it.
-        className={`page pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
+        className={`page flex flex-1 flex-col pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
       >
         {nothingToFilter ? null : (
           <div role="search" className="mb-4 flex max-w-2xl items-center gap-2">

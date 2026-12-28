@@ -48,6 +48,10 @@ Edits, ratings, colour labels and picks SHALL be kept on the device until the se
 - **WHEN** an edit that has waited is sent, and the same photo was edited later on another device
 - **THEN** the later edit stays, the other one is among the versions of the photo, and a notice says so
 
+#### Scenario: Sent twice
+- **WHEN** a device sends such an edit again because the answer got lost
+- **THEN** the photo still has one version for it, however long the edit was on its way
+
 #### Scenario: Waited, but nobody else edited
 - **WHEN** an edit that has waited is sent, and the server still has what it was based on
 - **THEN** it is saved, however long it has waited, and no version is added

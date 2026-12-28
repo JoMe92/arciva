@@ -804,7 +804,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         The answer names a list that stands for ALL results, and has a line for each of
         the first ones. show=0 if you only need the list. The lines tell what photos
-        show, so sort and choose with them instead of looking at each.
+        show.
 
         meaning: what photos show, in any language, such as "children by the water". Not
         for what is missing; read the lines of all photos for that.
@@ -1078,8 +1078,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         vignette: float | None = None,
         advanced: dict[str, Any] | None = None,
     ) -> Any:
-        """Develop photos with sliders. Everything not given stays as it is. For a single
-        photo the answer has the finished picture, so no other look is needed.
+        """Develop photos with sliders. Everything not given stays as it is.
 
         exposure: -4 to 4 stops, 0.3 is a bit brighter. contrast: 0.2 to 2, neutral 1.
         Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
@@ -1107,13 +1106,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
         k2}, look {strength}.
-        grain {amount: 0 to 1, profile: the grain of a kind of film, bw- for black and
-        white, neg- for color negatives, slide- or cine-, such as bw-classic-400 or
-        cine-super8; a wrong one lists all}. Only with it: scale 0.5 to 2, format of the
-        film small|medium|large, a larger one looks finer, roughness, color, shadows,
-        midtones, highlights: 0 to 1. A gray photo needs color 0, edits in black and
-        white do that themselves. Without profile, a simple grain has size
-        fine|medium|coarse, which does nothing with one.
+        grain {amount: 0 to 1, profile: a film, bw-, neg-, slide- or cine-, such as
+        bw-classic-400; a wrong one lists all}. Only with it: scale 0.5 to 2, format
+        small|medium|large (larger is finer), roughness, color (0 for a gray photo),
+        shadows, midtones, highlights: 0 to 1. Only without it: size fine|medium|coarse.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
@@ -1472,12 +1468,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         kind: film_profiles.Kind | None = None,
         project: str | None = None,
     ) -> Any:
-        """Develop scans of film: turns negatives into photos and crops them to the
-        picture, with values measured for each. Never for photos of a digital camera,
-        which would become negatives. film: a known film such as Kodak Gold 200, or a
+        """Develop scans of film, with values measured for each. Never for photos of a
+        digital camera, which would become negatives. film: such as Kodak Gold 200, or a
         print style such as Lab print. Developed scans only change to it. kind: only if
-        the user says what it is, or it was taken for the wrong one. Without photos:
-        lists all films."""
+        it was taken for the wrong one. Without photos: lists all films."""
         if not photos:
             async with turn.step("Looked at the films"):
                 return "\n".join(
@@ -1557,8 +1551,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         project: str | None = None,
     ) -> Any:
         """Develop photos until they look like an example or like the work of a
-        photographer. The look is measured, and each photo gets the values that suit it.
-        The answer shows the example, the photo before and now, and what is still
+        photographer. The answer shows the example, the photo before and now, and what is still
         different. It replaces the adjustments of the photos except for their crop.
 
         example: example-1, or a photo of the library with its adjustments; several, such

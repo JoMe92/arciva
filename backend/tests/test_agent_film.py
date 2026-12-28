@@ -134,9 +134,13 @@ async def test_does_not_develop_photos_of_others(
 ):
     asset, call, edits = await _scan(chat, add_photo)
     number = call.n(asset.id)
-    with second_account():
+    # Somebody else's chat, which has somehow heard of this photo.
+    mine = call.turn.user_id
+    with second_account() as other:
+        call.turn.user_id = other
         with pytest.raises(Exception):
             await call("develop_film", photos=number, film="Gold 200")
+    call.turn.user_id = mine
     assert found.asked == [] and await edits() == {}
 
 

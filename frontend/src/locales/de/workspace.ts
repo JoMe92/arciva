@@ -825,6 +825,9 @@ const texts: Texts = {
   'At least {n} star': 'Mindestens {n} Stern',
   'At least {n} stars': 'Mindestens {n} Sterne',
   'No color label': 'Keine Farbmarkierung',
+  // features/workspace/ProjectWorkspace.tsx
+  'You see the project as you left it. What is new could not be loaded yet.':
+    'Du siehst das Projekt so, wie du es verlassen hast. Neues konnte noch nicht geladen werden.',
   // features/workspace/components/VersionsTool.tsx
   'The version could not be saved. {message}':
     'Die Version konnte nicht gespeichert werden. {message}',

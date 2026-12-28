@@ -235,6 +235,12 @@ A page whose content waits for the network SHALL say that there is no connection
 - **AND** it asks again by itself, and goes on with the account that the server names
 - **AND** the login only appears when the server says that nobody is logged in
 
+#### Scenario: Come back to a project without a connection
+- **WHEN** a user leaves a project, and comes back to it while the server cannot be reached
+- **THEN** its photos and edits are shown as they were left, with a notice that new ones are missing
+- **AND** the current list is loaded by itself when the server can be reached
+- **AND** nothing of it is kept after a logout
+
 #### Scenario: Go to a page whose code is not here yet
 - **WHEN** a user without a connection goes to a page or opens a dialog that this window has not loaded yet
 - **THEN** the application stays, says "No connection" in its place, and keeps the way to the other pages

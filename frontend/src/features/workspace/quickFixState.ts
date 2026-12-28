@@ -69,6 +69,7 @@ export {
 export {
   mirrorEdits,
   copyChangedGroups,
+  differsInFineDetail,
   withFraming,
   groupsToCopy,
   describeChange,

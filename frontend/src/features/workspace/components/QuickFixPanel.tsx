@@ -546,7 +546,11 @@ function QuickFixPanelComponent({
             ? { label: t('Retouch'), icon: RetouchIcon }
             : { label, icon }),
           changed: changedTools.some(
-            (changed) => changed.tab === value && offered.includes(changed)
+            (changed) =>
+              changed.tab === value &&
+              offered.includes(changed) &&
+              // What only the whole photo has is no change of a layer.
+              (!onLayer || isLayerTool(changed.group))
           ),
         })),
       ]}

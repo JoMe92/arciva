@@ -3,7 +3,12 @@ import { queryOptions, useQuery } from '@tanstack/react-query'
 import { listAssetProjects } from '../../../shared/api/assets'
 import { useShared, type Shared } from '../../../shared/hooks/useShared'
 import { waitFor } from '../passing'
-import { createDefaultQuickFixState, geometryEqual, type QuickFixState } from '../quickFixState'
+import {
+  createDefaultQuickFixState,
+  differsInFineDetail,
+  geometryEqual,
+  type QuickFixState,
+} from '../quickFixState'
 import { InspectorPanel } from './InspectorPanel'
 import { DetailView, GridView } from './Views'
 
@@ -18,7 +23,7 @@ const NO_EDITS = createDefaultQuickFixState()
 
 type LiveDetailViewProps = Omit<
   ComponentProps<typeof DetailView>,
-  'quickFixState' | 'adjusting' | 'gridShown'
+  'quickFixState' | 'adjusting' | 'judgesDetail' | 'gridShown'
 > & {
   live: LiveEdits
   assetId: string | null
@@ -45,11 +50,16 @@ export function LiveDetailView({
     () => (uncropped && edits ? { ...edits, crop: NO_EDITS.crop } : edits),
     [edits, uncropped]
   )
+  const judgesDetail = useMemo(
+    () => moving !== null && differsInFineDetail(saved ?? NO_EDITS, moving),
+    [moving, saved]
+  )
   return (
     <DetailView
       {...view}
       quickFixState={state}
       adjusting={Boolean(moving)}
+      judgesDetail={judgesDetail}
       // A slider changes the perspective right now, so straight lines help.
       gridShown={Boolean(moving && !geometryEqual(moving.geometry, (saved ?? NO_EDITS).geometry))}
     />

@@ -628,7 +628,7 @@ const texts: Texts = {
   'Developed {photos}: {list}': '{photos} entwickelt: {list}',
   Flat: 'Flach',
   'Lab print': 'Laborabzug',
-  Portrait: 'Porträt',
+  'Portrait print': 'Porträtabzug',
   Vivid: 'Kräftig',
   Golden: 'Golden',
   'Cool green': 'Kühles Grün',

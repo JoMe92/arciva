@@ -1500,13 +1500,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             "profile": profile.id if profile else None,
         }
         done = "Developed {}"
-        if profile:
-            # A list gets translated, and the name of a film does not need that.
-            done += (
-                f" as {_quoted(profile.name)}"
-                if profile.is_stock
-                else (f": {profile.name}")
-            )
+        if profile and profile.is_stock:
+            done += f" as {_quoted(profile.name)}"
+        elif profile:
+            # The page translates this one. Alone, "Portrait" is a format there.
+            style = "Portrait print" if profile.id == "portrait" else profile.name
+            done += f": {style}"
         words = {
             "doing": "Developing {}",
             "asking": "Develop {} as film?",

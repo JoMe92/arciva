@@ -159,6 +159,7 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **Limits** are said before they are reached: the button to add is disabled and says why (LAYER-8, BTN-6).
 - A mask is made of areas that add, take away or intersect. The kinds are object, brush, gradient, circle, brightness and colour (specification `photo-layers`). Beside the tools there is only "Add" and "Remove"; the list of areas is under "More".
 - An object is found with one click on it. A click adds what the layer does not cover, and takes away what it covers, so "Add" and "Remove" are gone meanwhile. "+" and "−" on the photo say what the layer covers since then, also for an object that it leaves out. With the keyboard, the arrow keys move a cross, and Enter taps. "Only this part" and "The whole object" say how much was meant.
+- With the keyboard, the focus goes to the photo when a tool is chosen, to its cross or its first handle, and back to the tool when it ends (`useToolFocus` in `toolFocus.ts`). After a click it stays where it is, so that the arrow keys still show other photos.
 - Deleting, duplicating and inverting are in the menu of the layer, as they are needed rarely.
 - The order of layers is changed by dragging the handle of a row, or with the arrow keys on it.
 - Keys: B paints with the brush, E takes away with it, and Alt changes between both while it is held. M shows or hides the mask, and [ and ] change the size of the brush (`useLayerKeys.ts`).

@@ -8,7 +8,16 @@ import { hintOf } from './hints'
 import { isReversed, partOfTool } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
-import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
+import type {
+  LinearMask,
+  MaskPart,
+  MaskType,
+  Position,
+  RadialMask,
+  RetouchStep,
+  Stroke,
+} from './types'
+import { useToolFocus } from './toolFocus'
 import type { LocalEdits } from './useLocalEdits'
 import { WorkOnPhoto } from './WorkOnPhoto'
 import { t } from '../../../shared/i18n'
@@ -62,6 +71,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {part?.type === 'color' || tool?.type === 'point' || tool?.type === 'film' ? (
         <TapArea
           {...{ width, height, map, viewer }}
+          tool={part?.type === 'color' ? 'color' : 'other'}
           label={
             tool?.type === 'film'
               ? tool.end === 'black'
@@ -79,6 +89,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {tapping ? (
         <TapArea
           {...{ width, height, map, viewer }}
+          tool={removing ? 'other' : 'image'}
           label={removing ? t('Remove the object at a place') : t('Choose the object at a place')}
           busy={local.working}
           onTap={(place) => {
@@ -152,15 +163,19 @@ function TapArea({
   height,
   map,
   viewer,
+  tool,
   label,
   busy = false,
   onTap,
 }: FrameProps & {
   viewer: Box
+  tool: MaskType | 'other'
   label: string
   busy?: boolean
   onTap: (place: Position) => void
 }) {
+  const areaRef = useRef<HTMLDivElement>(null)
+  useToolFocus(areaRef, tool)
   const seen = shared({ left: 0, top: 0, right: width, bottom: height }, viewer)
   const [moved, setMoved] = useState<Position | null>(null)
   const at: Position = moved ?? [
@@ -172,6 +187,7 @@ function TapArea({
   }
   return (
     <div
+      ref={areaRef}
       role="button"
       tabIndex={0}
       aria-label={label}
@@ -284,6 +300,7 @@ function Handle({
   small = false,
   size = small ? 28 : TOUCH,
   bare = false,
+  first,
   onPress,
 }: {
   at: Position
@@ -297,10 +314,14 @@ function Handle({
   size?: number
   /** Something else is the mark, which a dot would hide. */
   bare?: boolean
+  /** The tool that begins with this handle. */
+  first?: MaskType
   /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
   const dragRef = useRef<{ id: number; dx: number; dy: number; moved: boolean } | null>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  useToolFocus(buttonRef, first)
   const [left, top] = screenOf(frame, at)
   if (!Number.isFinite(left) || !Number.isFinite(top)) return null
   const place = (event: React.PointerEvent<HTMLElement>): Position => {
@@ -311,6 +332,7 @@ function Handle({
   }
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-label={label}
       title={label}
@@ -395,6 +417,7 @@ function LinearHandles({ part, change, ...frame }: PartProps<LinearMask>) {
         at={middle}
         frame={frame}
         label={t('Move the gradient')}
+        first="linear"
         active={false}
         onMove={([u, v], done) => {
           const [du, dv] = [u - middle[0], v - middle[1]]
@@ -460,6 +483,7 @@ function RadialHandles({ part, change, ...frame }: PartProps<RadialMask>) {
         at={center}
         frame={frame}
         label={t('Move the ellipse')}
+        first="radial"
         active={false}
         onMove={(place, done) => change({ ...part, center: place }, done)}
       />

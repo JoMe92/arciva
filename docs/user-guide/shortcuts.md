@@ -86,6 +86,8 @@ While a layer is chosen, its mask has keys of its own. To see the photo without 
 
 While a mask or a repair is being made, `Esc` puts the tool away.
 
+If you choose **Object**, **Gradient** or **Circle** with `Enter`, you go on at the photo at once: move the cross or the handle with the arrow keys. `Tab` leads to the next handle, and `Esc` back to the tool.
+
 While cropping: arrow keys move the frame, `Shift` with arrow keys changes its size, `Enter` confirms, `Esc` cancels. To use the arrow keys, press `Tab` until the frame has the focus, or click it.
 
 ## Sliders and curves

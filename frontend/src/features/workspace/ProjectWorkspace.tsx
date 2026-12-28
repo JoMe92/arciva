@@ -71,6 +71,7 @@ import {
   cropFromDraft,
   type CropDraft,
   type MirrorAxis,
+  withinPicture,
 } from './cropUtils'
 import {
   QuickFixState,
@@ -3311,6 +3312,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     selectMobilePanel(panel)
   }
   const savedCrop = currentQuickFixState?.crop
+  const savedFilm = Boolean(currentQuickFixState?.film)
   /** The controls stay in the panel, also before the frame is on the photo. */
   const cropInPanel = useMemo(() => {
     if (!currentAssetId || !savedCrop) return undefined
@@ -3318,7 +3320,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       draft:
         cropping && cropDraft
           ? cropDraft
-          : createCropDraft(currentAssetId, savedCrop, currentDetailAspectRatio),
+          : savedFilm
+            ? withinPicture(
+                createCropDraft(currentAssetId, savedCrop, currentDetailAspectRatio),
+                savedCrop
+              )
+            : createCropDraft(currentAssetId, savedCrop, currentDetailAspectRatio),
       onChange: cropping ? setCropDraft : startCropWith,
       onCancel: cancelCrop,
       onDone: confirmCrop,
@@ -3331,6 +3338,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     currentAssetId,
     currentDetailAspectRatio,
     savedCrop,
+    savedFilm,
     startCropWith,
   ])
 
@@ -3794,7 +3802,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}
-        showFilmstrip={showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))}
+        showFilmstrip={
+          showFilmstrip && !photoOnly && (!cropping || (cropsInPanel && !isMobileLayout))
+        }
         photoOnly={photoOnly}
         onPhotoOnlyChange={photoShown && !cropping ? setPhotoOnly : undefined}
         assetDimensions={currentAssetDimensions}

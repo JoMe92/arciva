@@ -98,7 +98,8 @@ function CropActions({
 
 /**
  * How the crop starts and ends, at the lower edge of the panel, where it stays in sight while
- * the tools scroll. It is there before the frame is, so that nothing moves.
+ * the tools scroll. It is there before the frame is, so that nothing moves. Where it would take
+ * the room of the tools, it follows after them.
  */
 export function CropBar({
   draft,
@@ -108,17 +109,20 @@ export function CropBar({
   active,
   disabled,
   cropped,
+  fixed,
 }: Omit<CropControlsProps, 'panel'> & {
   /** Whether the frame is on the photo. */
   active: boolean
   disabled: boolean
   cropped: boolean
+  /** With little room, it scrolls along with the tools instead of covering them. */
+  fixed: boolean
 }) {
   return (
     <div
       role="group"
       aria-label={t('Crop')}
-      className="wide-bar sticky bottom-0 z-10 flex-shrink-0 border-t border-border bg-surface px-3 py-2"
+      className={`wide-bar flex-shrink-0 border-t border-border bg-surface px-3 py-2 ${fixed ? 'sticky bottom-0 z-10' : ''}`}
     >
       {active ? (
         <CropActions
@@ -131,7 +135,7 @@ export function CropBar({
           type="button"
           disabled={disabled}
           onClick={() => onChange(draft)}
-          className="btn btn--secondary w-full"
+          className="btn btn--secondary w-full px-2"
         >
           {cropped ? t('Change crop') : t('Crop photo')}
         </button>
@@ -145,6 +149,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
   const [turns, setTurns] = useState(0)
   const reset = () => onChange(resetCropDraft(draft))
   const row = panel ? '' : 'lg:w-[640px]'
+  const wraps = Boolean(panel && !panel.narrow)
   return (
     <section
       // In the panel, the tool around it has a name.
@@ -155,11 +160,14 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
           : 'touch-panel flex flex-shrink-0 flex-col gap-2 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] border-t px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2 lg:items-center'
       }
     >
-      <div className={`flex items-center gap-2 ${row}`}>
+      {/* On a desktop, the button beside them is part of the last line, which saves one. */}
+      <div className={`flex items-center ${wraps ? 'flex-wrap gap-1' : 'gap-2'} ${row}`}>
         <div
           role="group"
           aria-label={t('Aspect ratio')}
-          className={`flex min-w-0 flex-1 gap-1 ${panel && !panel.narrow ? 'flex-wrap' : 'no-scrollbar overflow-x-auto py-0.5'}`}
+          className={
+            wraps ? 'contents' : 'no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto py-0.5'
+          }
         >
           {CROP_RATIO_OPTIONS.map(({ id, label }) => (
             <button
@@ -168,7 +176,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
               aria-pressed={ratioId === id}
               disabled={panel?.disabled}
               onClick={() => onChange(chooseRatio(draft, id))}
-              className={`btn btn--secondary px-3 ${panel ? 'btn--compact' : ''} ${
+              className={`btn btn--secondary ${wraps ? 'px-2.5' : 'px-3'} ${panel ? 'btn--compact' : ''} ${
                 ratioId === id ? 'border-text bg-surface-muted' : ''
               }`}
             >

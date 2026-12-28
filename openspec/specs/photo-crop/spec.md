@@ -32,12 +32,21 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 - **WHEN** a user crops on a phone of 360×640 pixels, or on one that lies on its side
 - **THEN** "Cancel" and "Done" are in sight at the lower edge of the panel, while ratio and angle scroll above them
 
+#### Scenario: Large text
+- **WHEN** a user crops on a phone with text at 200 %
+- **THEN** the parts, the tools and the bar with "Cancel" and "Done" scroll together, the bar comes after the tools, and at least two controls can be seen
+
 #### Scenario: Panel without the edits
 - **WHEN** a user collapses the panel or shows the information while cropping on a wide screen
 - **THEN** the controls are below the photo until the crop is confirmed or canceled
 
 ### Requirement: Keep an aspect ratio
 The frame SHALL keep a chosen aspect ratio until another one is chosen.
+
+#### Scenario: Scan of film
+- **WHEN** a user chooses a ratio for a developed scan that was cropped to its picture
+- **THEN** the frame is the largest of this shape inside of the picture, so that nothing of the holder shows
+- **AND** another ratio starts from the whole picture again, and only dragging the frame or "Reset" makes it larger
 
 #### Scenario: Portrait photo
 - **WHEN** a user chooses 4:3 for a portrait photo

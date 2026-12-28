@@ -33,6 +33,7 @@ import {
 } from './editTools'
 import Tabs from '../../../components/Tabs'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
+import { useLowHeight } from '../../../shared/hooks/useLowHeight'
 import { useScrollEdges } from '../../../shared/hooks/useScrollEdges'
 import { EditPanelContext, type CropInPanel, type EditPanel } from './editContext'
 import { useLiveEdits } from './useLiveEdits'
@@ -55,6 +56,10 @@ import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
 const TOOLS_ID = 'workspace-edit-tools'
+
+/** In rem. Below, the parts, a fixed bar and two controls do not fit below each other. */
+const LOW_ON_PHONE = 18
+const LOW_ON_DESKTOP = 12
 
 type QuickFixPanelProps = {
   /** One tool at a time, chosen in a bar. For phones. */
@@ -198,11 +203,16 @@ function QuickFixPanelComponent({
   const stacked = isStacked(tab)
   const tool = (tools.find(({ title }) => title === chosenTools[tab]) ?? tools[0]).title
   const panelRef = useRef<HTMLDivElement>(null)
+  const [scrollerRef, low] = useLowHeight<HTMLDivElement>(compact ? LOW_ON_PHONE : LOW_ON_DESKTOP)
   const photoId = photo?.id
   // What somebody reads next begins at the top, before the browser draws it.
   useLayoutEffect(() => {
-    if (panelRef.current) panelRef.current.scrollTop = 0
-  }, [tab, tool, photoId])
+    const panel = panelRef.current
+    if (!panel) return
+    panel.scrollTop = 0
+    // On a phone with large text, all of it scrolls.
+    if (compact && panel.parentElement) panel.parentElement.scrollTop = 0
+  }, [compact, tab, tool, photoId])
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
@@ -337,11 +347,24 @@ function QuickFixPanelComponent({
     onResetGroup: onPhotoGroupReset,
   }
 
+  const cropBar =
+    crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
+      <CropBar
+        {...crop}
+        active={inCrop}
+        fixed={!low}
+        disabled={controlsDisabled}
+        cropped={!isQuickFixGroupDefault(quickFix, 'crop')}
+      />
+    ) : null
+  // Without room, the bar comes right after the tools, and all of it scrolls.
+  const barInside = compact && low
+
   const panel = (
     <div
       ref={panelRef}
       id={TOOLS_ID}
-      className={`flex flex-1 flex-col overflow-y-auto overflow-x-hidden ${
+      className={`flex flex-col ${barInside ? 'flex-none' : 'flex-1 overflow-y-auto overflow-x-hidden'} ${
         compact ? 'min-h-0 gap-3 px-1 py-3' : 'min-h-60'
       }`}
     >
@@ -394,6 +417,7 @@ function QuickFixPanelComponent({
       <LooksPart />
       <LocalPart />
 
+      {barInside ? cropBar : null}
       {compact && !onLayer ? <VersionsGroup /> : null}
       {compact && !onLayer ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 py-3 text-xs text-text-muted">
@@ -410,16 +434,6 @@ function QuickFixPanelComponent({
       ) : null}
     </div>
   )
-
-  const cropBar =
-    crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
-      <CropBar
-        {...crop}
-        active={inCrop}
-        disabled={controlsDisabled}
-        cropped={!isQuickFixGroupDefault(quickFix, 'crop')}
-      />
-    ) : null
 
   const changedTools = TOOLS.filter(
     ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
@@ -456,7 +470,10 @@ function QuickFixPanelComponent({
   if (!compact)
     return withContext(
       // With little height or large text, all of it scrolls, so that a tool always has room.
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+      <div
+        ref={scrollerRef}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden"
+      >
         <EditActions
           canUndo={canUndo}
           canRedo={canRedo}
@@ -486,7 +503,11 @@ function QuickFixPanelComponent({
     )
 
   return withContext(
-    <div className="flex min-h-0 flex-1 flex-col">
+    // With large text, a fixed bar and the parts would leave no room for a tool: all of it scrolls.
+    <div
+      ref={scrollerRef}
+      className={`flex min-h-0 flex-1 flex-col ${barInside ? 'overflow-y-auto overflow-x-hidden' : ''}`}
+    >
       <div className="flex-shrink-0">{tabBar}</div>
       {/* Always there, so that the tools do not move when another part is chosen. With large text,
           the whole line scrolls: the tools would only get the rest beside the buttons. */}
@@ -528,7 +549,7 @@ function QuickFixPanelComponent({
       <ActiveGroupContext.Provider value={stacked ? null : tool}>
         {panel}
       </ActiveGroupContext.Provider>
-      {cropBar}
+      {barInside ? null : cropBar}
     </div>
   )
 }

@@ -372,46 +372,49 @@ function Stack({
                 items={menuOf(entry, at)}
               />
             </span>
-            <button
-              type="button"
-              disabled={disabled || rows.length < 2}
-              aria-label={t('Move {name}', { name })}
-              title={t('Drag, or use the arrow keys')}
-              onKeyDown={(event) => {
-                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-                // Otherwise they would open another photo.
-                event.preventDefault()
-                event.stopPropagation()
-                local.moveLayer(entry.id, event.key === 'ArrowUp' ? 1 : -1)
-              }}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return
-                event.currentTarget.setPointerCapture?.(event.pointerId)
-                startRef.current = event.clientY
-                const height = event.currentTarget.closest('li')?.offsetHeight || 44
-                scrolledRef.current = listRef.current?.scrollTop ?? 0
-                setDrag({ id: entry.id, by: 0, height: height + 4 })
-              }}
-              onPointerMove={(event) => {
-                if (drag?.id !== entry.id) return
-                const list = listRef.current
-                const box = list?.getBoundingClientRect()
-                // At its edge, the list shows what comes next.
-                if (list && box && event.clientY < box.top + 12) list.scrollTop -= 6
-                else if (list && box && event.clientY > box.bottom - 12) list.scrollTop += 6
-                const scrolled = (list?.scrollTop ?? 0) - scrolledRef.current
-                setDrag({ ...drag, by: event.clientY - startRef.current + scrolled })
-              }}
-              onPointerUp={() => {
-                if (drag?.id !== entry.id) return
-                setDrag(null)
-                if (to !== from) local.placeLayer(entry.id, rows.length - 1 - to)
-              }}
-              onPointerCancel={() => setDrag(null)}
-              className="layer-row__handle grid h-full w-7 flex-shrink-0 cursor-grab touch-none place-items-center text-text-muted disabled:invisible pointer-coarse:w-11"
-            >
-              <LineIcon path={PATHS.grip} className="h-4 w-4" />
-            </button>
+            {/* Alone, a layer has nowhere to go, and its name gets the room. */}
+            {rows.length > 1 ? (
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label={t('Move {name}', { name })}
+                title={t('Drag, or use the arrow keys')}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+                  // Otherwise they would open another photo.
+                  event.preventDefault()
+                  event.stopPropagation()
+                  local.moveLayer(entry.id, event.key === 'ArrowUp' ? 1 : -1)
+                }}
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return
+                  event.currentTarget.setPointerCapture?.(event.pointerId)
+                  startRef.current = event.clientY
+                  const height = event.currentTarget.closest('li')?.offsetHeight || 44
+                  scrolledRef.current = listRef.current?.scrollTop ?? 0
+                  setDrag({ id: entry.id, by: 0, height: height + 4 })
+                }}
+                onPointerMove={(event) => {
+                  if (drag?.id !== entry.id) return
+                  const list = listRef.current
+                  const box = list?.getBoundingClientRect()
+                  // At its edge, the list shows what comes next.
+                  if (list && box && event.clientY < box.top + 12) list.scrollTop -= 6
+                  else if (list && box && event.clientY > box.bottom - 12) list.scrollTop += 6
+                  const scrolled = (list?.scrollTop ?? 0) - scrolledRef.current
+                  setDrag({ ...drag, by: event.clientY - startRef.current + scrolled })
+                }}
+                onPointerUp={() => {
+                  if (drag?.id !== entry.id) return
+                  setDrag(null)
+                  if (to !== from) local.placeLayer(entry.id, rows.length - 1 - to)
+                }}
+                onPointerCancel={() => setDrag(null)}
+                className="layer-row__handle grid h-full w-7 flex-shrink-0 cursor-grab touch-none place-items-center text-text-muted disabled:invisible pointer-coarse:w-11"
+              >
+                <LineIcon path={PATHS.grip} className="h-4 w-4" />
+              </button>
+            ) : null}
           </li>
         )
       })}

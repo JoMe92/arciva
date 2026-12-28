@@ -59,6 +59,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 - After a slider was moved or a choice of a group was made with the mouse or a finger, the keys belong to the photos again. A slider or a group that was reached with Tab keeps the arrow keys, and then no other key of the page does anything that cannot be seen there (EDIT-6).
 - One letter means the same on every page (KEY-6). Before a letter gets a meaning, look into `shared/shortcuts.ts`: E exports, I is the info, R turns, L adds to a project, Q edits, F shows only the photo, A is the assistant.
 - Lines that can be dragged (between panels, between before and after), and handles on the photo, can be focused and moved with the arrow keys.
+- The same counts for tabs: after a click, the arrow keys go through the photos, and only whoever came with Tab goes through the tabs with them.
 
 ## Files from the computer
 

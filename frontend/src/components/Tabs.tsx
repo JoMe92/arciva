@@ -78,6 +78,7 @@ export default function Tabs<T extends string>({
           key={tab.value}
           type="button"
           role="tab"
+          onMouseUp={leaveTab}
           id={`tab-${tab.value}`}
           aria-selected={tab.value === value}
           aria-controls={panelId}
@@ -100,4 +101,12 @@ export default function Tabs<T extends string>({
       ))}
     </div>
   )
+}
+
+/**
+ * After a mouse or a finger, the arrow keys belong to the photos again. Whoever comes with the Tab
+ * key keeps them for the tabs. A dialog keeps the focus inside.
+ */
+function leaveTab({ currentTarget }: React.MouseEvent<HTMLElement>) {
+  if (!currentTarget.closest('[role="dialog"]')) currentTarget.blur()
 }

@@ -30,6 +30,7 @@ import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { useHeldHeight } from '../../../shared/hooks/useHeldHeight'
 import { t } from '../../../shared/i18n'
+import { useRailFocus } from '../../../shared/hooks/useRailFocus'
 
 const RIGHT_PANEL_ID = 'workspace-image-details-panel'
 const RIGHT_PANEL_CONTENT_ID = `${RIGHT_PANEL_ID}-content`
@@ -192,6 +193,7 @@ export function InspectorPanel({
   const rowsArea = useHeldHeight<HTMLDivElement>(metadataLoading, true)
   const isMobilePanel = mode === 'mobile'
   const collapsedState = isMobilePanel ? false : collapsed
+  const panelRef = useRailFocus<HTMLElement>(collapsedState)
   const panelShellClass = isMobilePanel
     ? 'flex h-full min-h-0 flex-col'
     : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
@@ -277,6 +279,7 @@ export function InspectorPanel({
 
   return (
     <aside
+      ref={panelRef}
       id={RIGHT_PANEL_ID}
       role="complementary"
       aria-label={t('Photo panel')}
@@ -285,7 +288,8 @@ export function InspectorPanel({
     >
       <div
         data-panel="body"
-        aria-hidden={collapsedState}
+        // Nobody sees what is in it, so the Tab key does not go there either.
+        inert={collapsedState}
         className={`h-full min-h-0 ${isMobilePanel ? '' : `transition-opacity duration-150 ${collapsedState ? 'pointer-events-none opacity-0' : 'opacity-100'}`} `}
       >
         <div className={panelShellClass}>

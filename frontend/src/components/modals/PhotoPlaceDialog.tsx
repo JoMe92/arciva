@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Suspense, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import { fetchPhotoPlaces, type PhotoPlacesChange, type Place } from '../../shared/api/hub'
@@ -8,10 +8,19 @@ import SegmentedChoice from '../SegmentedChoice'
 import Loading from '../Loading'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
+import NoConnection from '../NoConnection'
+import { lazyFile } from '../lazyFile'
 import { countPhotos } from '../../shared/countPhotos'
 import { formatDateTime } from '../../shared/format'
 
-const PlacePicker = lazy(() => import('../../features/hub/components/PlacePicker'))
+const PlacePicker = lazyFile(
+  () => import('../../features/hub/components/PlacePicker'),
+  () => (
+    <div className="flex h-64">
+      <NoConnection />
+    </div>
+  )
+)
 // With the map, because both need its towns.
 const loadTowns = async () =>
   (await (await import('../../features/hub/components/useMap')).fetchWorldMap()).towns

@@ -212,3 +212,8 @@ A page whose content waits for the network SHALL say that there is no connection
 #### Scenario: The connection is back
 - **WHEN** the browser has a connection again
 - **THEN** the page loads without a reload
+
+#### Scenario: Go to a page whose code is not here yet
+- **WHEN** a user without a connection goes to a page or opens a dialog that this window has not loaded yet
+- **THEN** the application stays, says "No connection" in its place, and keeps the way to the other pages
+- **AND** the page or dialog follows by itself when the server can be reached

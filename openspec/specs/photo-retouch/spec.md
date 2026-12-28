@@ -82,11 +82,15 @@ While something is removed, healed or copied, an object is found, or dust is sea
 - **THEN** a message at the same place says what failed and offers to try it again
 
 ### Requirement: Prepared models
-When a user opens a tool that removes or finds objects, the editor SHALL load its model, and look at the photo before an object is tapped. This SHALL end when the tool is closed. With mobile data that is limited, no model SHALL be loaded.
+When a user opens a tool that removes or finds objects, the editor SHALL load its model, and look at the photo before an object is tapped. This SHALL end when the tool is closed. A server that looks for the browser SHALL keep what it saw in the last 20 photos, also over a restart, and delete it with the photo. With mobile data that is limited, no model SHALL be loaded.
 
 #### Scenario: First object
 - **WHEN** a user opens the tool, looks for an object and taps it
 - **THEN** the time since the tool was opened counts towards finding it
+
+#### Scenario: Same photo on another day
+- **WHEN** a server has looked at a photo, and a user looks for an object in it again after a restart
+- **THEN** the server does not look at the photo again, and finds the same object
 
 ### Requirement: Originals stay
 Repairs SHALL never change the file of a photo.

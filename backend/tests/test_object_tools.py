@@ -3,6 +3,8 @@
 import asyncio
 import base64
 import hashlib
+import os
+import shutil
 import threading
 import time
 import uuid
@@ -16,7 +18,13 @@ from PIL import Image, ImageCms
 
 from backend.app import models
 from backend.app.leaving import unless_left
-from backend.app.services import edit_images, edit_models, model_files, object_tools
+from backend.app.services import (
+    edit_images,
+    edit_models,
+    model_files,
+    object_tools,
+    object_views,
+)
 from backend.app.services.edit_models import ModelFile
 from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT, THUMB_VARIANT
 from backend.app.storage import PosixStorage
@@ -66,7 +74,14 @@ class FakeModel:
 
 
 @pytest.fixture
-def model(monkeypatch):
+def no_views(client):
+    """All tests share a folder."""
+    for file in PosixStorage.from_env().object_views.glob("*"):
+        file.unlink()
+
+
+@pytest.fixture
+def model(monkeypatch, no_views):
     monkeypatch.setattr(object_tools, "_session", FakeModel)
     monkeypatch.setattr(FakeModel, "asked", [])
     object_tools._seen.clear()
@@ -124,6 +139,55 @@ async def test_prepare_before_the_first_tap(client, add_photo, model):  # noqa: 
     body = {"points": [{"x": 0.5, "y": 0.5}]}
     assert (await client.post(url, json=body)).status_code == 200
     assert [name for name, _ in model.asked].count("vision_encoder.onnx") == 1
+
+
+@pytest.mark.asyncio
+async def test_a_photo_is_looked_at_once(client, add_photo, model):  # noqa: F811
+    asset = await _with_preview(add_photo)
+    url = f"/v1/assets/{asset.id}/objects"
+    looked = lambda: [name for name, _ in model.asked].count(  # noqa: E731
+        "vision_encoder.onnx"
+    )
+    body = {"points": [{"x": 0.5, "y": 0.5}]}
+    first = (await client.post(url, json=body)).json()
+
+    # After a restart, or when other photos needed the room.
+    object_tools._seen.clear()
+    assert (await client.post(url, json=body)).json() == first
+    assert looked() == 1
+
+    # A file that was cut off is no reason to fail.
+    (file,) = PosixStorage.from_env().object_views.iterdir()
+    file.write_bytes(file.read_bytes()[:100])
+    object_tools._seen.clear()
+    assert (await client.post(url, json=body)).json() == first
+    assert looked() == 2
+
+    # It goes with the photo.
+    PosixStorage.from_env().remove_derivatives(asset.sha256)
+    assert not list(PosixStorage.from_env().object_views.iterdir())
+
+
+def test_only_the_last_views_are_kept(no_views, monkeypatch):
+    monkeypatch.setattr(object_views, "KEEP", 2)
+    seen = [np.arange(4, dtype=np.float32), np.ones((2, 2), np.float32)]
+    for age, name in enumerate(("a", "b")):
+        object_views.save(f"{name}/preview.jpg", seen)
+        file = object_views._file(f"{name}/preview.jpg")
+        os.utime(file, (1000 + age, 1000 + age))
+    loaded = object_views.load("a/preview.jpg")
+    assert loaded and all(np.array_equal(*pair) for pair in zip(loaded, seen))
+    object_views.save("c/preview.jpg", seen)
+    # "a" was used after "b".
+    assert object_views.load("b/preview.jpg") is None
+    assert object_views.load("a/preview.jpg") and object_views.load("c/preview.jpg")
+
+
+def test_a_full_disk_only_costs_time(no_views, monkeypatch):
+    usage = shutil.disk_usage("/")._replace(free=1)
+    monkeypatch.setattr(object_views.shutil, "disk_usage", lambda _: usage)
+    object_views.save("full/preview.jpg", [np.ones(3, np.float32)])
+    assert object_views.load("full/preview.jpg") is None
 
 
 @pytest.mark.asyncio

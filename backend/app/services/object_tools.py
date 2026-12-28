@@ -16,7 +16,7 @@ from typing import Any, Callable, Sequence, TypeVar
 import numpy as np
 from PIL import Image
 
-from . import edit_models, model_sessions
+from . import edit_models, model_sessions, object_views
 from .model_sessions import Stop
 
 T = TypeVar("T")
@@ -34,7 +34,7 @@ _MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 _STD = np.array([0.229, 0.224, 0.225], np.float32)
 #: How sure the model has to be for the brightest and the darkest value of a mask.
 _LIMIT = 8.0
-#: What the model saw in the last photos, 17 MB each. Further clicks are fast then.
+#: What the model saw in the last photos, 17 MB each. More are on disk, `object_views`.
 _KEEP_PHOTOS = 3
 
 # One after another, as each takes several cores and up to 1 GB.
@@ -87,10 +87,15 @@ def _view(
     stop: Stop, key: str, preview: Path, part: Box | None = None
 ) -> list[np.ndarray]:
     """What the model sees in a photo, or in a part of it."""
-    if part:
-        key = f"{key}/{part}"
-    seen = _seen.pop(key, None) or _look_at(stop, preview, part)
-    _seen[key] = seen
+    whole = part is None
+    name = key if whole else f"{key}/{part}"
+    # A part belongs to one search. Only the whole photo is needed again and again.
+    seen = _seen.pop(name, None) or (object_views.load(key) if whole else None)
+    if seen is None:
+        seen = _look_at(stop, preview, part)
+        if whole:
+            object_views.save(key, seen)
+    _seen[name] = seen
     while len(_seen) > _KEEP_PHOTOS:
         _seen.popitem(last=False)
     return seen

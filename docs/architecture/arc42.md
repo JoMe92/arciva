@@ -87,6 +87,7 @@ media/
   moving/                        originals that are on their way to another month
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
+  object-views/                  what the model for objects saw in the last 20 photos, 17 MB each
   sounds/<account>/              music for films
   lookup-tables/<sha256>.lut     lookup tables that edits refer to
   exports/                       finished exports

@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import { addLayerPreset } from '../../../shared/api/layerPresets'
 import { t } from '../../../shared/i18n'
-import { isDrawnPart } from '../layers/layerState'
+import { isDrawnPart, plainName } from '../layers/layerState'
 import { templateToSave } from '../layers/templates'
 import type { Layer } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -27,7 +27,7 @@ export function SaveTemplate({
 }) {
   const id = useId()
   const queryClient = useQueryClient()
-  const [name, setName] = useState(layer.name)
+  const [name, setName] = useState(plainName(layer.name))
   const [which, setWhich] = useState<'one' | 'all'>('one')
   const save = useMutation({
     mutationFn: addLayerPreset,

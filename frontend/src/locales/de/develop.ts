@@ -404,6 +404,7 @@ const texts: Texts = {
   '{description} did not work. Please try again.':
     '„{description}“ hat nicht geklappt. Bitte versuche es erneut.',
   'Change mask': 'Maske ändern',
+  'Change mask of “{name}”': 'Maske von „{name}“ ändern',
   'Move layer': 'Ebene verschieben',
   'Copy mask': 'Maske kopieren',
   'Layer “{name}” deleted.': 'Ebene „{name}“ gelöscht.',

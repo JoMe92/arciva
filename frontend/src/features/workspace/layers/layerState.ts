@@ -60,10 +60,14 @@ export const newId = () =>
   ).join('')
 
 /** `Sky`, or `Sky 2` if there is one already. After `Sky 2` comes `Sky 3`. */
+/** Without the places to break a word, which a translation has and nobody sees. */
+export const plainName = (name: string) => name.replace(/\u00AD/g, '')
+
 export function freeName(name: string, layers: Layer[]): string {
-  const taken = new Set(layers.map((layer) => layer.name))
-  const [, base, last] = /^(.*\S) (\d{1,3})$/.exec(name) ?? [null, name, '1']
-  let result = name
+  const taken = new Set(layers.map((layer) => plainName(layer.name)))
+  const plain = plainName(name)
+  const [, base, last] = /^(.*\S) (\d{1,3})$/.exec(plain) ?? [null, plain, '1']
+  let result = plain
   for (let number = Number(last) + 1; taken.has(result); number++) result = `${base} ${number}`
   return result
 }

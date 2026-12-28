@@ -276,6 +276,8 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
   | OnePlus 6, Redmi Note 8T, Galaxy S9+ | No picture inside: Android develops the file itself, in full size |
 
   All eight can be shown. The first picture of 1,024 px takes 0.3 to 3 s, later ones come from the store. Developed in full size, a file takes about 10 s on this slow phone. A small picture inside is not enough to judge sharpness, so the page says its size. Android forgets to turn a file if only the file itself says how, as with the Pixel 7 Pro, so the app turns RAW files itself. RAW files of cameras other than DNG, and older versions of Android, were not tried.
+- **The project "Phone photos".** Stars and edits need a project. So the interface makes one for all photos whose rule names none, and one that nobody has touched does not count as work of the user when a server is connected. Its ID is `phone.project` in `facts`.
+- **Memory cards** are always copied to the phone, into a project that the user names or into "Phone photos". The import counts as if the user had put the photos into the project by hand. So they stay in it after a login, but nothing sends them before a rule covers their album.
 - **Removing a photo** from Arciva leaves it in the gallery. Deleting it from the phone is a second question, which Android asks again.
 - **Only selected photos allowed** (Android 14 and later): the app shows these and offers to allow all.
 - **The only copy of the edits is on the phone.** The settings say so, and offer to save them as a file. They offer it again from time to time, and at the first edit the app says that a lost phone loses the edits.

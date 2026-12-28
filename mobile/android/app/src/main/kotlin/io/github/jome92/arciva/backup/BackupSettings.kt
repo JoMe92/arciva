@@ -121,8 +121,14 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
     fun save(account: String, rules: List<Rule>) = change { it.with(nameOf(account), rules) }
 
     /** See [RuleOwners.takePhoneRules]. */
-    fun takePhoneRules(account: String, projects: Map<String, String>, own: Pair<String, String?>?) =
-        change { it.takePhoneRules(nameOf(account), projects, own) }
+    fun takePhoneRules(account: String, projects: Map<String, String>, own: Pair<String, String?>?) {
+        // The rows know their projects, and nobody has asked to send them. The folders stay taken, or
+        // the next import with the same name would send what is in them.
+        val left = imports.map {
+            if (it.account == RuleOwners.PHONE) ImportFolder(it.path, NOBODY, null, null, it.isCard) else it
+        }
+        change({ putString(IMPORTS, write(left)) }) { it.takePhoneRules(nameOf(account), projects, own) }
+    }
 
     /** See [RuleOwners.givePhoneRules]. */
     fun givePhoneRules(account: String) = change { it.givePhoneRules(nameOf(account)) }
@@ -161,7 +167,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
 
     val imports: List<ImportFolder>
         get() {
-            val all = JSONArray(stored.getString("imports", "[]"))
+            val all = JSONArray(stored.getString(IMPORTS, "[]"))
             return (0 until all.length()).map(all::getJSONObject).map {
                 ImportFolder(it.getString("path"), it.getString("account"), it.text("project"), it.text("title"), it.optBoolean("card"))
             }
@@ -178,14 +184,23 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         val (same, others) = imports.partition { it.path == path }
         // Copies of an earlier import may still wait in the same folder.
         val all = others + ImportFolder(path, account, project, title, isCard && same.all { it.isCard })
-        val json = all.map {
-            JSONObject().put("path", it.path).put("account", it.account).put("project", it.project).put("title", it.title)
-                .put("card", it.isCard)
-        }
-        stored.edit(commit = true) { putString("imports", JSONArray(json).toString()) }
+        stored.edit(commit = true) { putString(IMPORTS, write(all)) }
     }
 
-    fun forgetImports() = stored.edit(commit = true) { remove("imports") }
+    private fun write(imports: List<ImportFolder>) = JSONArray(
+        imports.map {
+            JSONObject().put("path", it.path).put("account", it.account).put("project", it.project).put("title", it.title)
+                .put("card", it.isCard)
+        },
+    ).toString()
+
+    /** Copies of cards from the time without a server. */
+    val copiesOfPhone get() = imports.filter { it.account == RuleOwners.PHONE }
+
+    /** The phone leaves its server. What was never for a server stays. */
+    fun forgetImports() = stored.edit(commit = true) {
+        putString(IMPORTS, write(imports.filter { it.account == RuleOwners.PHONE || it.account == NOBODY }))
+    }
 
     /** Why the last run could not go on. */
     var problem: String?
@@ -205,6 +220,10 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
     private companion object {
         val LOCK = Any()
         const val RULES = "rules"
+        const val IMPORTS = "imports"
+
+        /** Has the copies whose library an account has taken over. No login is called like this. */
+        const val NOBODY = "?"
         const val ACCOUNT = "account"
         const val SERVER = "server"
         const val PROBLEM = "problem"

@@ -633,6 +633,42 @@ describe('the project that the app makes on a phone alone', () => {
     expect(project().map(({ title }) => title)).toEqual(['Phone photos', 'Trip'])
   })
 
+  it('leaves copies of a card in the project of their import, also after a login', async () => {
+    phone.photo({ id: THREE, rule: 'copies/Trip' })
+    phone.photo({ id: idOf('cccc'), rule: 'copies/Card' })
+    phone.copies = [
+      { id: 'copies/Trip', project: P, title: 'Trip' },
+      { id: 'copies/Card', project: null, title: null },
+    ]
+    const page = await alone()
+    await page.lookAtGallery()
+    const inside = (title: string) =>
+      phone
+        .rows<{ photo: string }>(
+          `SELECT i.photo FROM inProjects i JOIN projects p ON p.id = i.project
+           WHERE p.title = ? ORDER BY i.photo`,
+          title
+        )
+        .map(({ photo }) => photo)
+    expect(inside('Trip')).toEqual([THREE])
+    expect(inside('Phone photos')).toEqual([ONE, idOf('cccc')].sort())
+    expect(phone.rows('SELECT kind, photo FROM changes ORDER BY kind')).toEqual([
+      { kind: 'link', photo: THREE },
+      { kind: 'project', photo: null },
+    ])
+
+    phone.copies = []
+    const mine = await login()
+    expect(await mine.otherLibraries()).toMatchObject([{ scope: '' }])
+    await mine.takeOverLibrary('')
+    phone.photo({ id: idOf('dddd') })
+    await mine.lookAtGallery()
+    expect(inside('Trip')).toEqual([THREE])
+    await mine.sendLibrary()
+    expect(server.projects.get(P)?.title).toBe('Trip')
+    expect(server.projects.size).toBe(1)
+  })
+
   it('is not made while the app sees no photos', async () => {
     phone.db.exec('DELETE FROM photos')
     await alone()

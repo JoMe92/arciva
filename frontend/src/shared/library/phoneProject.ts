@@ -1,5 +1,5 @@
 import { t } from '../i18n'
-import type { BackupRule } from '../backup'
+import type { BackupRule, BackupStatus } from '../backup'
 import { newId } from '../newId'
 import type { Library } from './library'
 import { NEW_ID, type Step } from './rows'
@@ -21,9 +21,43 @@ export const UNTOUCHED = `(coalesce(projects.id = ${ITS_ID}, 0) AND projects.upd
 /** The app begins with the camera as long as there are no rules, see `Library.kt`. */
 const FIRST = 'first'
 
+type Copies = NonNullable<BackupStatus['copies']>
+
+/**
+ * The user has asked for the import of a card into a project. So these photos count as put there by
+ * hand, and stay in it if the library goes to an account, where no rule leads them there.
+ */
+export const keepCopies = (copies: Copies, now = Date.now()): Step[] =>
+  copies
+    .filter(({ project }) => project)
+    .flatMap(({ id, project }) => [
+      {
+        sql: `INSERT INTO changes (id, scope, kind, project, at)
+              SELECT ${NEW_ID}, '', 'project', id, ? FROM projects
+              WHERE scope = '' AND id = ? AND confirmed = 0 AND NOT EXISTS
+                (SELECT 1 FROM changes c WHERE c.scope = '' AND c.kind = 'project'
+                 AND c.project = projects.id AND c.dataJson IS NULL)`,
+        values: [now, project],
+      },
+      {
+        sql: `INSERT INTO changes (id, scope, kind, project, photo, at)
+              SELECT ${NEW_ID}, '', 'link', i.project, i.photo, ? FROM inProjects i
+              JOIN photos ON photos.id = i.photo AND photos.scope = '' AND photos.rule = ?
+              WHERE i.project = ? AND NOT EXISTS
+                (SELECT 1 FROM changes c WHERE c.scope = '' AND c.kind = 'link'
+                 AND c.project = i.project AND c.photo = i.photo)`,
+        values: [now, id, project],
+      },
+    ])
+
 /** The rules of a phone alone. Those without a project lead to the one of the app. */
-export async function withPhoneProject(lib: Library, rules: BackupRule[]): Promise<BackupRule[]> {
-  const all = rules.length ? rules : [{ id: FIRST } as BackupRule]
+export async function withPhoneProject(
+  lib: Library,
+  rules: BackupRule[],
+  copies: Copies = []
+): Promise<BackupRule[]> {
+  const copied = copies as BackupRule[]
+  const all = [...(rules.length ? rules : [{ id: FIRST } as BackupRule]), ...copied]
   const open = all.filter(({ project }) => !project).map(({ id }) => id)
   if (!open.length) return all
   const fact = await lib.one<{ value: string }>(`SELECT ${ITS_ID} AS value`)
@@ -35,7 +69,7 @@ export async function withPhoneProject(lib: Library, rules: BackupRule[]): Promi
       ...open
     )
     // Nothing would be in it, such as before the app may see the photos.
-    if (!photo) return rules
+    if (!photo) return [...rules, ...copied]
     project = newId()
     await lib.write([
       {

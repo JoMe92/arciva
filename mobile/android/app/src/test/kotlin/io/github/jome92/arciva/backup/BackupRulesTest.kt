@@ -76,4 +76,16 @@ class BackupRulesTest {
         assertFalse(rule.leavesOut(10_000))
         assertFalse(rule("a", null).leavesOut(0))
     }
+
+    @Test
+    fun `copies of a card belong to their import and not to a rule`() {
+        val trip = ImportFolder("DCIM/Arciva/Trip", RuleOwners.PHONE, "7", "Trip")
+        val rules = listOf(rule("a", null), rule("b", setOf("x")), BackupRules.ofCopies(trip))
+        fun of(folder: String?) = BackupRules.of(rules, "x", isCamera = false, folder)
+        assertEquals("7", of("DCIM/Arciva/Trip")?.project)
+        assertEquals("7", of("DCIM/Arciva/Trip/100")?.project)
+        assertEquals("b", of("DCIM/Arciva/Trip 2")?.id)
+        assertEquals("b", of(null)?.id)
+        assertEquals("a", BackupRules.of(rules, "cam", isCamera = true, "DCIM/Camera")?.id)
+    }
 }

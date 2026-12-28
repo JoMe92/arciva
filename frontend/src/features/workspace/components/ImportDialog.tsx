@@ -234,8 +234,9 @@ export default function ImportDialog({
   onFiles,
   onAdded,
 }: ImportDialogProps) {
-  // Without a server, it is the only place where photos come from.
-  const [fromLibrary, setFromLibrary] = useState(!canDo('import'))
+  // Without a server, photos only come from there or from a memory card.
+  const isOnlySource = !canDo('import') && !hasPlugin('ArcivaCard')
+  const [fromLibrary, setFromLibrary] = useState(isOnlySource)
   const { data: backup } = useBackup(Boolean(projectId))
   // An app that knows rules has a queue for picked files. Before, the app had to stay open.
   const byBackup = Boolean(projectId && backup?.rules)
@@ -368,7 +369,7 @@ export default function ImportDialog({
     return (
       <ImportFromLibrary
         projectId={projectId}
-        onBack={canDo('import') ? () => setFromLibrary(false) : undefined}
+        onBack={isOnlySource ? undefined : () => setFromLibrary(false)}
         onClose={onClose}
         onAdded={() => onAdded?.()}
       />
@@ -452,8 +453,9 @@ export default function ImportDialog({
       setFolderHint(t('The browser cannot open this folder. Drop it here instead.'))
     }
   }
-  const sources: ListedAction[] = [
-    {
+  const sources: ListedAction[] = []
+  if (canDo('import'))
+    sources.push({
       key: 'device',
       icon: <PhotosIcon />,
       title: t('From this device'),
@@ -461,9 +463,8 @@ export default function ImportDialog({
         ? t('Choose photos and videos. They are sent also while the app is closed')
         : t('Choose photos and videos to upload'),
       disabled: pickInApp.isPending,
-    },
-  ]
-  if (!touch)
+    })
+  if (!touch && canDo('import'))
     sources.push({
       key: 'folder',
       icon: <FolderIcon />,
@@ -617,7 +618,7 @@ export default function ImportDialog({
               actions={sources}
               onSelect={openSource}
             />
-            {touch ? null : (
+            {touch || !canDo('import') ? null : (
               <div className="drop-area min-h-20 flex-1" data-over={dragging || undefined}>
                 <ImportIcon aria-hidden="true" />
                 {dragging ? t('Drop to add the photos') : t('Drop photos, videos or folders here')}

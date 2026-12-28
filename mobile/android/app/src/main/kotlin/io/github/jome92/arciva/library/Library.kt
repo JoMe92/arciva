@@ -182,7 +182,9 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         val settings = BackupSettings(context)
         return when {
             // The app starts with the camera, until the user chooses.
-            scope.isEmpty() -> settings.rulesFor(RuleOwners.PHONE).ifEmpty { listOf(Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)) }
+            scope.isEmpty() ->
+                settings.rulesFor(RuleOwners.PHONE).ifEmpty { listOf(Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)) } +
+                    settings.copiesOfPhone.map(BackupRules::ofCopies)
             settings.account == account -> settings.rules
             else -> emptyList()
         }
@@ -200,7 +202,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
                 photo.key, photo.spot, photo.folder, photo.name, photo.type, photo.size, photo.version, photo.taken,
                 photo.added, photo.width, photo.height, photo.albumId,
                 GalleryKind.of(photo.name) ?: kinds.getOrPut(photo.folder to photo.albumName) { GalleryKind.of(photo.folder, photo.albumName) },
-                BackupRules.of(rules, photo.albumId, photo.isCamera)?.takeUnless { it.leavesOut(photo.added) }?.id,
+                BackupRules.of(rules, photo.albumId, photo.isCamera, photo.folder)?.takeUnless { it.leavesOut(photo.added) }?.id,
                 known?.sha256, known?.assetId,
             )
         }

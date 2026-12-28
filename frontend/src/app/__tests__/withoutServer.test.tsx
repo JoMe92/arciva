@@ -137,6 +137,53 @@ it.each(HERE)('asks nobody for anything on %s', async (path) => {
   nothingAsked()
 })
 
+it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', async (path) => {
+  let status = {}
+  const started: Record<string, unknown>[] = []
+  const copied = idOf('cccc')
+  phone.withCards((method, options) => {
+    if (method === 'choose')
+      return {
+        tree: 'content://card',
+        name: 'DCIM',
+        photos: 1,
+        bytes: 1,
+        freeBytes: 1e9,
+        canCopy: true,
+      }
+    if (method === 'start') {
+      started.push(options)
+      const project = options.project as string
+      phone.photo({ id: copied, rule: 'copies/x' })
+      phone.copies = [{ id: 'copies/x', project, title: 'Trip' }]
+      status = { name: 'DCIM', copy: true, photos: 1, done: 1, sending: 'a.jpg' }
+      setTimeout(() => (status = { ...status, finished: true, sending: null, failed: [] }))
+    }
+    return status
+  })
+  await open(path)
+  fireEvent.click(screen.getAllByRole('button', { name: /^(Import photos|Add photos)$/ })[0])
+  fireEvent.click(await screen.findByRole('button', { name: /Memory card or drive/ }))
+  expect(await screen.findByText(/^The photos are copied to this phone/)).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /Copy to this phone/ })).toBeNull()
+  const title = screen.queryByLabelText(/New project/)
+  if (title) fireEvent.change(title, { target: { value: 'Trip' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 photo' }))
+  expect(
+    await screen.findByText('You can take the card out. The photos are on this phone.', undefined, {
+      timeout: 5_000,
+    })
+  ).toBeInTheDocument()
+  expect(started).toMatchObject([{ account: 'this-phone', copy: true }])
+  if (!title) expect(started[0].project).toBe(PROJECT)
+  await waitFor(() =>
+    expect(phone.rows('SELECT project FROM inProjects WHERE photo = ?', copied)).toEqual([
+      { project: started[0].project },
+    ])
+  )
+  nothingAsked()
+})
+
 it('begins on the start page, and not with the welcome of a new account', async () => {
   // No photos either, as on a new phone.
   phone.remove()

@@ -71,11 +71,13 @@ An unknown value of `waitsFor` is shown as "Waits".
 | `allow({brief?})` | Asks for the photos. With `brief`, the answer is only `{permitted}` |
 | `removeRule({id})` | Nothing is deleted on the phone or on the server |
 | `partRules({remove})` | During a logout, while the app still knows the account. The phone goes on with the rules of the account, or with `remove`, its rules and the log of its backup are deleted |
-| `takePhoneRules({projects})` | After the library of the phone was taken over: its rules become those of this account, unless it has some. `projects` says for each project of the phone what it is called now, and rules of others lose theirs. Nothing is sent before `confirmRules`. The phone keeps the albums without projects. An older app does not know the call; the interface keeps `copied.rules` in `facts` until it has worked |
+| `takePhoneRules({projects, project?, title?})` | After the library of the phone was taken over: its rules become those of this account, unless it has some. `projects` says for each project of the phone what it is called now, and rules of others lose theirs. `project` and `title` are those of the project that the interface has made for rules without one, if the user has changed something in it. Copies of memory cards belong to nobody then, and nobody sends them without a rule. Nothing is sent before `confirmRules`. The phone keeps the albums without projects. An older app does not know the call; the interface keeps `copied.rules` in `facts` until it has worked |
 | `confirmRules()` | Starts the rules on another server or account. Until then they wait with `not-connected` |
 | `run({rule?})` | As today: tries failed files again. With `rule`, the first backup of it runs as a transfer that the user has started |
 | `change({enabled, mobileData, albums})` | As today, for the first rule. `enabled: true` without rules makes one for the camera |
 | `pick({project, title, mobileData})` | The picker of Android. The files wait in the queue of the backup, without `source`. Answer: `{files: 12}`, or `0` if the user went back |
+
+Without a server, the status also has `copies: [{id, project, title}]`, the folders with copies of memory cards. Photos in them have this `id` as their rule in the library.
 
 The others answer with the new status, except `pick`. `ArcivaPhone.photos` gives each photo two more optional fields: `rule` and `waitsFor`.
 

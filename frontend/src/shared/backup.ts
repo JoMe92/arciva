@@ -78,6 +78,8 @@ export type BackupStatus = {
   sending?: { name: string; sent: number; size: number }
   /** Missing if the app knows no rules, such as the one for iPhone. */
   rules?: BackupRule[]
+  /** Folders with copies of memory cards, and their projects. Only without a server. */
+  copies?: Pick<BackupRule, 'id' | 'project' | 'title'>[]
   /** Photos of the phone that no rule covers. */
   uncovered?: number
   tooLarge?: { name: string; size: number }[]

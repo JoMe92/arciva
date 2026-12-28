@@ -48,6 +48,23 @@ class BackupSettingsTest {
     }
 
     @Test
+    fun `copies without a server stay when a server is left, and no account sends them`() {
+        settings.addImport(RuleOwners.PHONE, "DCIM/Arciva/Trip", "7", "Trip", isCard = true)
+        settings.addImport("me", "DCIM/Arciva/Party", "8", "Party", isCard = true)
+        settings.forgetImports()
+        assertEquals(listOf("DCIM/Arciva/Trip"), open().imports.map(ImportFolder::path))
+        assertEquals(listOf("7"), open().copiesOfPhone.map(ImportFolder::project))
+
+        settings.takePhoneRules("me", mapOf("7" to "9"), null)
+        assertEquals(emptyList<ImportFolder>(), open().copiesOfPhone)
+        assertEquals(emptyList<ImportFolder>(), open().imports.filter { it.account == "me" })
+        // Otherwise the next import could take the same folder, and send what is in it.
+        settings.forgetImports()
+        assertEquals(listOf("DCIM/Arciva/Trip"), open().imports.map(ImportFolder::path))
+        assertNull(open().imports.single().project)
+    }
+
+    @Test
     fun `turning the backup on takes no project over, and the first one waits with its rules`() {
         settings.connect("you")
         assertEquals("you", open().account)

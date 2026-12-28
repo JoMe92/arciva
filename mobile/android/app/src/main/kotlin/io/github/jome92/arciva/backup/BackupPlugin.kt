@@ -345,6 +345,12 @@ class BackupPlugin : Plugin() {
                 },
             ),
         )
+        if (account == RuleOwners.PHONE) {
+            val copies = settings.copiesOfPhone.map(BackupRules::ofCopies).map {
+                JSObject().put("id", it.id).put("project", it.project ?: JSONObject.NULL).put("title", it.title ?: JSONObject.NULL)
+            }
+            answer.put("copies", JSArray(copies))
+        }
         // Without the permission, Android shows only what the app has copied from cards.
         if (!permitted && queue.files.isEmpty()) return answer
 

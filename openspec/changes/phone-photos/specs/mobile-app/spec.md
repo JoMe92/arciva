@@ -215,6 +215,14 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** a user removes a photo in the app
 - **THEN** it stays in the gallery, unless the user chooses to delete it there as well
 
+#### Scenario: Memory card
+- **WHEN** a user imports a memory card and names a project
+- **THEN** each file is copied to the phone and compared with the card, the photos are in this project, and nothing on the card is changed
+
+#### Scenario: Card before the first login
+- **WHEN** an account then takes the library of the phone over
+- **THEN** the photos stay in their project, and none is sent before a rule of the backup covers their album
+
 ### Requirement: A server later
 A user who works without a server SHALL be able to connect one at any time. Photos, projects, ratings and edits of the phone SHALL then reach the server as the rules of the backup allow, each once, and SHALL stay usable on the phone meanwhile.
 

@@ -50,6 +50,10 @@ export type PhotoSeed = {
 export class FakePhone {
   readonly db = new DatabaseSync(':memory:')
   rules: Partial<BackupRule>[] = []
+  /** Folders with copies of cards, without a server. */
+  copies: Pick<BackupRule, 'id' | 'project' | 'title'>[] = []
+  /** What the plugin for memory cards answers. Without it, the app has none. */
+  card: ((method: string, options: Record<string, unknown>) => object) | null = null
   /** Whose rules they are. Undefined for the account of the library. */
   rulesOf: string | null | undefined
   /** Whether the user has chosen to work without a server. Undefined in an app that is older. */
@@ -77,6 +81,12 @@ export class FakePhone {
         },
       },
     })
+  }
+
+  withCards(card: NonNullable<FakePhone['card']>) {
+    this.card = card
+    const app = (window as unknown as { Capacitor: { plugins: string[] } }).Capacitor
+    app.plugins.push('ArcivaCard')
   }
 
   /** As after a new start of the app: the page is gone, the file stays. */
@@ -145,6 +155,7 @@ export class FakePhone {
       title?: string
     }
   ) {
+    if (plugin === 'ArcivaCard') return this.card?.(method, options as never) ?? {}
     if (plugin === 'ArcivaServer') {
       this.askedAlone++
       if (this.alone === undefined) throw new Error('not implemented')
@@ -160,7 +171,7 @@ export class FakePhone {
     if (plugin === 'ArcivaBackup' && method === 'partRules') return
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
-      return { rules: this.rules, account: account || null }
+      return { rules: this.rules, copies: this.copies, account: account || null }
     }
     if (method === 'run') return { results: this.run(options.steps) }
     if (method === 'loginMark') return { mark: `mark of ${options.email.trim().toLowerCase()}` }

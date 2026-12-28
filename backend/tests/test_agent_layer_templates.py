@@ -91,10 +91,19 @@ async def test_applies_a_gradient_and_takes_it_back_in_one_step(opened):
     assert own == before["layers"][0]
     assert (sky["name"], sky["preset"]) == ("Himmel", "sky")
     assert sky["mask"][0]["from"] == ACROSS["from"]
-    assert sky["adjustments"]["exposure"]["exposure"] == -0.6
+    assert sky["adjustments"]["exposure"]["exposure"] == -0.25
     assert "Applied “Himmel” to 1 photo" in _steps(call)
     assert (await call.undo()).kept == 0
     assert await edits() == before
+
+
+@pytest.mark.asyncio
+async def test_a_circle_is_as_soft_as_one_that_is_drawn(opened):
+    call, edits = opened
+    circle = {"type": "radial", "center": [0.5, 0.5], "radius": [0.2, 0.2]}
+    for given, feather in ((circle, 0.8), ({**circle, "feather": 0.3}, 0.3)):
+        await call("layer_template", name="Brighten a face", area=[given])
+        assert (await edits())["layers"][-1]["mask"][0]["feather"] == feather
 
 
 @pytest.mark.asyncio
@@ -109,7 +118,7 @@ async def test_mutes_all_but_a_found_object(opened, monkeypatch):
     layer = (await edits())["layers"][-1]
     [part] = layer["mask"]
     assert (part["type"], part["invert"]) == ("image", True)
-    assert layer["adjustments"]["color"]["saturation"] == -0.6
+    assert layer["adjustments"]["color"]["saturation"] == -0.35
 
     async def find_nothing(*_, **__):
         return [0.5], [bytes(256 * 256)]

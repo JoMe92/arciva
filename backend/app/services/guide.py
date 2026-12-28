@@ -95,13 +95,14 @@ TOPICS: dict[str, Topic] = {
         ("Edit",),
     ),
     "layers": Topic(
-        "Open a photo in a project, choose “Edit” and “Layers”. “New layer” asks for the "
-        "part that is meant: “Object”, “Background”, “Brush”, “Gradient”, “Circle”, "
-        "“Brightness”, “Color” or “Whole photo”. Then all sliders change only this layer. "
-        "Templates such as “Dodge & Burn”, “Darken the sky” or “Softer skin” are below: "
-        "one press makes the layer, and the photo says what to do. To paint, choose the "
-        "layer, on a large screen then “Mask”, and “Brush”; “Add” and “Remove” change what it does. “Save as a "
-        "template…” in the menu of a layer keeps it for other photos.",
+        "Open a photo in a project, choose “Edit” and “Layers”. “New layer” asks for "
+        "the part that is meant: “Object”, “Background”, “Brush”, “Gradient”, "
+        "“Circle”, “Brightness”, “Color” or “Whole photo”. Then all sliders change "
+        "only this layer. Templates such as “Dodge & Burn”, “Darken the sky” or "
+        "“Softer skin” are below: one press makes the layer, and the photo says what "
+        "to do. To paint, choose the layer, on a large screen then “Mask”, and "
+        "“Brush”; “Add” and “Remove” change what it does. “Save as a template…” in "
+        "the menu of a layer keeps it for other photos.",
         "photo",
         ("Edit", "Layers"),
     ),

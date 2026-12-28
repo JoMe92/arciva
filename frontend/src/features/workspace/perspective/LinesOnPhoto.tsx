@@ -148,13 +148,11 @@ export function LinesOnPhoto({
   crop: CropRect
   image: ImageData | null
 }) {
-  const { lines, mode, full } = tool
+  const { lines, mode, full, chosen, choose } = tool
   const frame = { map, width, height }
   const [drawing, setDrawing] = useState<Drawing | null>(null)
   const drawingRef = useRef<Drawing | null>(null)
   const [moving, setMoving] = useState<Moving | null>(null)
-  /** The line that was drawn or touched last. */
-  const [used, setUsed] = useState<number | null>(null)
   const draw = (next: Drawing | null) => {
     drawingRef.current = next
     setDrawing(next)
@@ -181,9 +179,25 @@ export function LinesOnPhoto({
   const numberOf = (index: number) =>
     lines.slice(0, index + 1).filter(({ direction }) => direction === lines[index].direction).length
 
+  /** The line at this place. Where two meet, the one that is not chosen yet. */
+  const lineAt = ([x, y]: Position) => {
+    const near = shown.flatMap(({ part, index }) => {
+      if (!part) return []
+      const [[x1, y1], [x2, y2]] = part.map(pixels)
+      const [dx, dy] = [x2 - x1, y2 - y1]
+      const along = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)
+      const at = Math.max(0, Math.min(along, 1))
+      const distance = Math.hypot(x1 + dx * at - x, y1 + dy * at - y)
+      return distance < TOUCH / 2 ? { index, distance: distance + (index === chosen ? 4 : 0) } : []
+    })
+    return near.sort((a, b) => a.distance - b.distance)[0]?.index ?? null
+  }
+
   const held = moving && shown[moving.index]?.part
-  const lens = drawing
-    ? { at: drawing.to, other: drawing.from }
+  // With four lines, a press only chooses one.
+  const sketch = full ? null : drawing
+  const lens = sketch
+    ? { at: sketch.to, other: sketch.from }
     : held
       ? {
           at: pixels(held[moving.end === 'from' ? 0 : 1]),
@@ -209,7 +223,7 @@ export function LinesOnPhoto({
         data-testid="line-area"
         className={`absolute inset-0 touch-none ${full ? '' : 'cursor-crosshair'}`}
         onPointerDown={(event) => {
-          if (event.button !== 0 || full) return
+          if (event.button !== 0) return
           if (drawingRef.current) {
             // Two fingers zoom.
             if (drawingRef.current.id !== event.pointerId) draw(null)
@@ -229,17 +243,9 @@ export function LinesOnPhoto({
           if (line?.id !== event.pointerId) return
           draw(null)
           const done = { ...line, to: placeOf(event) }
-          if (Math.hypot(done.to[0] - line.from[0], done.to[1] - line.from[1]) < SHORTEST) {
-            // A tap on an end makes it easy to take.
-            const near = shown.find(({ part }) =>
-              part?.some((end) => {
-                const [x, y] = pixels(end)
-                return Math.hypot(x - done.to[0], y - done.to[1]) < TOUCH / 2
-              })
-            )
-            return setUsed(near?.index ?? null)
-          }
-          setUsed(lines.length)
+          if (Math.hypot(done.to[0] - line.from[0], done.to[1] - line.from[1]) < SHORTEST)
+            return choose(lineAt(done.to))
+          if (full) return
           tool.setLines([
             ...lines,
             { from: inPhoto(line.from), to: inPhoto(done.to), direction: directionOf(done) },
@@ -255,19 +261,19 @@ export function LinesOnPhoto({
             <line
               key={index}
               {...{ x1, y1, x2, y2 }}
-              strokeWidth="2"
+              strokeWidth={index === chosen ? 3 : 1.5}
               strokeDasharray={line.direction === 'horizontal' ? '10 4' : undefined}
             />
           )
         })}
-        {drawing ? (
+        {sketch ? (
           <line
-            x1={drawing.from[0]}
-            y1={drawing.from[1]}
-            x2={drawing.to[0]}
-            y2={drawing.to[1]}
+            x1={sketch.from[0]}
+            y1={sketch.from[1]}
+            x2={sketch.to[0]}
+            y2={sketch.to[1]}
             strokeWidth="2"
-            strokeDasharray={directionOf(drawing) === 'horizontal' ? '10 4' : undefined}
+            strokeDasharray={directionOf(sketch) === 'horizontal' ? '10 4' : undefined}
           />
         ) : null}
       </Lines>
@@ -306,8 +312,11 @@ export function LinesOnPhoto({
                 at={map.toPhoto(...part[side])}
                 frame={frame}
                 step={ARROW_STEP}
-                // Large ends would catch the next line if it begins at the same corner.
-                size={full || used === index ? TOUCH : 28}
+                active={index === chosen}
+                // The next line often begins at the corner where this one ends. With four, there
+                // is no next one.
+                untouched={index !== chosen && !full}
+                onPress={() => choose(index)}
                 label={
                   line.direction === 'vertical'
                     ? side
@@ -320,13 +329,15 @@ export function LinesOnPhoto({
                 onRemove={() => tool.removeLine(index)}
                 onMove={(to, done) => {
                   const place = to.map(within) as Position
-                  setUsed(index)
+                  choose(index)
                   if (!done) return setMoving({ index, end, place })
                   setMoving(null)
                   tool.setLines(
                     lines.map((entry, other) =>
                       other === index ? { ...entry, [end]: place } : entry
-                    )
+                    ),
+                    mode,
+                    index
                   )
                 }}
               />

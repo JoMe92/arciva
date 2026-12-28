@@ -29,6 +29,20 @@ function read(): Record<string, boolean> {
 export const isGroupOpen = (name: string, byDefault = !CLOSED_AT_FIRST.includes(name)) =>
   read()[name] ?? byDefault
 
+const listeners = new Set<(name: string) => void>()
+
+/** Opens a tool that is further down and brings it into sight. */
+export function showGroup(name: string) {
+  rememberGroup(name, true)
+  listeners.forEach((listen) => listen(name))
+}
+
+/** For the tools, until they are gone. */
+export function onShowGroup(listen: (name: string) => void) {
+  listeners.add(listen)
+  return () => void listeners.delete(listen)
+}
+
 /** This device remembers which tools the user works with. */
 export function rememberGroup(name: string, open: boolean) {
   try {

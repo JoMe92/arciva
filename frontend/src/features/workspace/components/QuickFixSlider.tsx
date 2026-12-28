@@ -23,6 +23,8 @@ export type SliderControlProps = SliderEvents & {
   onChange: (value: number) => void
   /** By default 0 to 100, or -100 to 100 around the center. */
   format?: (value: number) => string
+  /** Between the label and the value. It has to be low enough for their line. */
+  aside?: React.ReactNode
   ['data-testid']?: string
 }
 
@@ -164,6 +166,7 @@ export function SliderControl({
   disabled,
   onChange,
   format,
+  aside,
   'data-testid': testId,
   ...events
 }: SliderControlProps) {
@@ -203,6 +206,7 @@ export function SliderControl({
     <div>
       <div className="flex h-8 items-center justify-between text-xs">
         <span className="font-medium text-[var(--text,#1F1E1B)]">{label}</span>
+        {aside}
         <span className="flex h-full items-center">
           {changed ? (
             <button

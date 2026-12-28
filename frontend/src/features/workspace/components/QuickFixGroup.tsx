@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ChevronRightIcon } from './icons'
 import { ResetIcon } from './QuickFixSlider'
-import { isGroupOpen, rememberGroup } from './openGroups'
+import { isGroupOpen, onShowGroup, rememberGroup } from './openGroups'
 import { holdHandlers } from '../../../shared/hold'
 import { t, inSentence } from '../../../shared/i18n'
 
@@ -122,6 +122,20 @@ export function QuickFixGroup({
   const onLayer = useContext(OnLayerContext)
   const shown = useContext(ShownGroupsContext)
   const toolActions = useContext(ToolActionsContext)(title)
+  const titleRef = useRef<HTMLButtonElement>(null)
+  useEffect(
+    () =>
+      onShowGroup((wanted) => {
+        if (wanted !== name) return
+        setOpen(true)
+        // After its controls are there, or it could not scroll far enough.
+        requestAnimationFrame(() => {
+          titleRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+          titleRef.current?.focus({ preventScroll: true })
+        })
+      }),
+    [name]
+  )
   const toggle = () => {
     setOpen(!open)
     rememberGroup(name, !open)
@@ -177,9 +191,10 @@ export function QuickFixGroup({
       <div className="wide-bar flex items-center gap-1 px-4 py-2">
         <button
           type="button"
+          ref={titleRef}
           onClick={toggle}
           aria-expanded={open}
-          className="flex flex-1 items-center gap-2 text-left"
+          className="flex flex-1 scroll-my-2 items-center gap-2 text-left"
         >
           <ChevronRightIcon
             className={`h-4 w-4 transition-transform duration-200 ${onLayer ? 'text-primary' : 'text-text-muted'} ${

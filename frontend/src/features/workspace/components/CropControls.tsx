@@ -26,7 +26,12 @@ type CropControlsProps = {
    * In the panel with the other tools, where they are also seen before cropping: the first
    * change starts it. `CropBar` with "Done" is at the lower edge of the panel then.
    */
-  panel?: { disabled: boolean; narrow: boolean }
+  panel?: {
+    disabled: boolean
+    narrow: boolean
+    /** The way to what an angle cannot do. */
+    onShowLines?: () => void
+  }
 }
 
 /** Width and height of an own ratio. The frame follows while they are typed. */
@@ -221,6 +226,18 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
           max={MAX_CROP_ANGLE}
           steps={MAX_CROP_ANGLE * 20}
           format={degrees}
+          aside={
+            panel?.onShowLines ? (
+              <button
+                type="button"
+                title={t('Straighten buildings with lines')}
+                onClick={panel.onShowLines}
+                className="touch-compact flex h-full items-center rounded-full px-2 text-text-muted underline underline-offset-2 hover:text-text"
+              >
+                {t('Leaning walls?')}
+              </button>
+            ) : null
+          }
           disabled={panel?.disabled ?? false}
           onChange={(next) => onChange({ ...draft, angle: Math.round(next * 10) / 10 })}
         />

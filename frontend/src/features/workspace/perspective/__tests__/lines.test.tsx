@@ -78,7 +78,7 @@ function Editor({
   return (
     <EditPanelContext.Provider value={panel}>
       <PerspectiveControls tool={tool} />
-      {tool.active ? <LinesBar tool={tool} disabled={false} /> : null}
+      {tool.active ? <LinesBar tool={tool} disabled={false} fixed /> : null}
       {tool.active ? (
         <LinesOnPhoto
           tool={tool}
@@ -106,6 +106,18 @@ const drag = (element: Element, from: [number, number], to: [number, number]) =>
   fireEvent.pointerMove(element, at(to))
   return () => fireEvent.pointerUp(element, at(to))
 }
+
+/** What a pointer at this place would hit: the handles above, or the area for drawing. */
+const hit = ([x, y]: [number, number]) =>
+  [...screen.getByTestId('photo-lines').querySelectorAll('button')]
+    .filter(({ style }) => {
+      const [left, top, width] = [style.left, style.top, style.width].map(parseFloat)
+      const inside = Math.max(Math.abs(left - x), Math.abs(top - y)) <= width / 2
+      return inside && style.pointerEvents !== 'none'
+    })
+    .sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0] ??
+  screen.getByTestId('line-area')
+const pull = (from: [number, number], to: [number, number]) => drag(hit(from), from, to)()
 
 describe('lines on the photo', () => {
   it('straighten the photo as soon as there are two', () => {
@@ -284,19 +296,46 @@ describe('lines on the photo', () => {
     expect(screen.getByRole('status')).toHaveTextContent('at 0 now')
   })
 
-  it('leave room for the next line at the corner where one ends', () => {
-    render(<Editor steps={vi.fn()} />)
+  it.each([0, 8, 20, 30])('begin at the corner of the last one, %s px beside it', (off) => {
+    const steps = vi.fn()
+    render(<Editor steps={steps} />)
     press('Both')
-    const area = screen.getByTestId('line-area')
-    drag(area, [120, 40], [90, 360])()
-    drag(area, [400, 40], [420, 360])()
-    const size = (name: string) => screen.getByRole('button', { name }).style.width
-    expect(size('Start of upright line 1')).toBe('28px')
-    expect(size('Start of upright line 2')).toBe('44px')
-    // A tap makes the ends of the other line easy to take.
-    drag(area, [125, 45], [125, 45])()
-    expect(size('Start of upright line 1')).toBe('44px')
-    expect(screen.getAllByRole('button', { name: /^Remove upright line/ })).toHaveLength(2)
+    pull([120, 360], [110, 60])
+    pull([110 + off, 60], [500, 70])
+    const { lines } = (steps.mock.lastCall![0] as QuickFixState).geometry.guides!
+    expect(lines.map(({ direction }) => direction)).toEqual(['vertical', 'horizontal'])
+    expect(lines[0].to).toEqual([expect.closeTo(110 / 600, 4), expect.closeTo(0.15, 4)])
+  })
+
+  it('are chosen by a tap, and then their ends can be dragged', () => {
+    const steps = vi.fn()
+    render(<Editor steps={steps} />)
+    press('Both')
+    pull([120, 40], [120, 360])
+    pull([400, 40], [400, 360])
+    const lineNow = () => (steps.mock.lastCall![0] as QuickFixState).geometry.guides!.lines
+    expect(screen.getByRole('status')).toHaveTextContent('Tap a line')
+    pull([125, 100], [125, 100])
+    expect(steps).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('status')).toHaveTextContent('chosen line')
+    pull([120, 40], [140, 60])
+    expect(lineNow()).toHaveLength(2)
+    expect(lineNow()[0].from).toEqual([expect.closeTo(140 / 600, 4), expect.closeTo(0.15, 4)])
+    // A tap beside all lines ends that, and the same place draws again.
+    pull([250, 200], [250, 200])
+    pull([140, 60], [380, 60])
+    expect(lineNow()).toHaveLength(3)
+  })
+
+  it('can be dragged at every end once there are four', () => {
+    const steps = vi.fn()
+    render(<Editor steps={steps} />)
+    press('Both')
+    for (const x of [100, 200, 400, 500]) pull([x, 50], [x, 350])
+    pull([200, 50], [220, 70])
+    const { lines } = (steps.mock.lastCall![0] as QuickFixState).geometry.guides!
+    expect(lines).toHaveLength(4)
+    expect(lines[1].from).toEqual([expect.closeTo(220 / 600, 4), expect.closeTo(0.175, 4)])
   })
 
   it('can be added in the other direction, and then both count', () => {

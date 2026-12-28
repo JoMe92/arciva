@@ -95,15 +95,6 @@ describe('a session that ended on the server', () => {
     await waitFor(() => expect(screen.getByText(left)).toBeTruthy())
   })
 
-  it('leaves no shared photos behind after "Log out"', async () => {
-    const forget = vi.fn(async () => true)
-    vi.stubGlobal('caches', { delete: forget })
-    await show()
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
-    expect(await screen.findByText('Log in')).toBeTruthy()
-    expect(forget).toHaveBeenCalledWith('arciva-shared')
-  })
-
   it('leaves no requests to the assistant behind after "Log out"', async () => {
     const problem = 'No connection'
     putUnsent({ id: 'r1', chat: 'c1', text: 'My wedding', context: {}, pictures: [], problem })

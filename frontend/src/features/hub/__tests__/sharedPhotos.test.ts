@@ -33,11 +33,11 @@ afterEach(() => {
 })
 
 it('gets the photos from the app and counts what is missing', async () => {
-  const { photos, missing } = await loadSharedPhotos()
+  const { photos, missing, lost } = await loadSharedPhotos()
   expect(photos.map(({ key, file }) => [key, file.name, file.type])).toEqual([
     ['1', '1.heic', 'image/heic'],
   ])
-  expect(missing).toBe(3)
+  expect([missing, lost]).toEqual([1, 2])
 })
 
 it('tells the app what is done', async () => {

@@ -152,7 +152,7 @@ export function QuickFixGroup({
         aria-label={title}
         className="flex shrink-0 items-center gap-2 border-b border-border py-2 pl-10 pr-4 text-text-muted"
       >
-        <span className="text-sm font-semibold opacity-60">{title}</span>
+        <h3 className="text-sm font-semibold opacity-60">{title}</h3>
         <span className="ml-auto text-right text-caption">{t('Only for the whole photo')}</span>
       </section>
     )
@@ -162,35 +162,37 @@ export function QuickFixGroup({
       className={`flex shrink-0 flex-col border-b border-border ${onLayer ? 'shadow-[inset_3px_0_0_var(--primary)]' : ''}`}
     >
       <div className="wide-bar flex items-center gap-1 px-4 py-2">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={open}
-          className="flex flex-1 items-center gap-2 text-left"
-        >
-          <ChevronRightIcon
-            className={`h-4 w-4 transition-transform duration-200 ${onLayer ? 'text-primary' : 'text-text-muted'} ${
-              open ? 'rotate-90' : ''
-            }`}
-          />
-          <div className="flex flex-col">
-            <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
-              {title}
-              {changed ? ' ' : null}
-              {changed ? (
-                <span
-                  role="img"
-                  aria-label={t('changed')}
-                  title={t('Changed')}
-                  className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle"
-                />
-              ) : null}
-            </span>
-            {subtitle && (
-              <span className="text-[11px] text-[var(--text-muted,#6B645B)]">{subtitle}</span>
-            )}
-          </div>
-        </button>
+        <h3 className="flex flex-1">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={open}
+            className="flex flex-1 items-center gap-2 text-left"
+          >
+            <ChevronRightIcon
+              className={`h-4 w-4 transition-transform duration-200 ${onLayer ? 'text-primary' : 'text-text-muted'} ${
+                open ? 'rotate-90' : ''
+              }`}
+            />
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
+                {title}
+                {changed ? ' ' : null}
+                {changed ? (
+                  <span
+                    role="img"
+                    aria-label={t('changed')}
+                    title={t('Changed')}
+                    className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle"
+                  />
+                ) : null}
+              </span>
+              {subtitle && (
+                <span className="text-[11px] text-[var(--text-muted,#6B645B)]">{subtitle}</span>
+              )}
+            </div>
+          </button>
+        </h3>
         <ToolButtons title={title} changed={changed} />
         {onAuto && (
           <button

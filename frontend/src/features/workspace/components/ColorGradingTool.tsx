@@ -152,7 +152,7 @@ const SmallWheel = memo(function SmallWheel({
           onClick={() => onEnlarge(part)}
           className={`btn btn--plain btn--compact relative gap-1 px-1 ${form === 'full' ? '' : 'text-caption'} ${
             // A long name may be a little wider than its wheel: those next to it are short.
-            isBeside || isRow ? '' : form === 'full' ? '-ml-1 max-w-full' : '-ml-1'
+            isRow ? 'flex-shrink-0' : isBeside ? '' : form === 'full' ? '-ml-1 max-w-full' : '-ml-1'
           }`}
         >
           <span className="truncate">{label}</span>

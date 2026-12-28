@@ -70,7 +70,7 @@ export function RetouchTool({
   const dustCount = state.retouch.filter(isDust).length
   return (
     <div className="space-y-3 text-[var(--text,#1F1E1B)]">
-      <div role="group" aria-label={t('Retouch tools')} className="grid grid-cols-4 gap-2">
+      <div role="group" aria-label={t('Retouch tools')} className="flex flex-wrap gap-2">
         {KINDS.map(({ type, label }) => (
           <button
             key={type}
@@ -78,7 +78,7 @@ export function RetouchTool({
             disabled={disabled}
             aria-pressed={kind?.type === type}
             onClick={() => local.selectTool(kind?.type === type ? null : { type })}
-            className={`${BUTTON} ${kind?.type === type ? CHOSEN : ''}`}
+            className={`flex-auto ${BUTTON} ${kind?.type === type ? CHOSEN : ''}`}
           >
             {label}
           </button>

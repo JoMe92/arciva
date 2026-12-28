@@ -201,10 +201,10 @@ function QuickFixPanelComponent({
   // Color grading does the same and more. Photos that were toned with it can still change it.
   const splitToned = !isQuickFixGroupDefault(focusLayer(quickFix, layerId), 'splitToning')
   const mode = focusLayer(quickFix, layerId).blackWhite.enabled ? 'gray' : 'color'
-  // A phone has the mask with the layers. Beside a photo, it is a part before the others: so the
-  // sliders of the layer have as much room as those of the photo.
+  // The mask is a part before the others: so the sliders of the layer have as much room as those of
+  // the photo, and a phone has the tools for the mask where a wide screen has them.
   const lookingFor = local?.tool?.type === 'object'
-  const hasMask = !compact && (onLayer || lookingFor)
+  const hasMask = onLayer || lookingFor
   const [maskWanted, setMaskWanted] = useState(false)
   const maskTool =
     local?.tool?.type === 'mask' || local?.tool?.type === 'object' ? local.tool : null
@@ -428,7 +428,7 @@ function QuickFixPanelComponent({
         </div>
       ) : null}
 
-      {compact && onLayer && tool !== t('Layers') ? (
+      {compact && onLayer && (showsMask || tool !== t('Layers')) ? (
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border,#EDE1C6)] bg-[var(--sand-100,#F3EBDD)] px-4 py-1 text-xs text-[var(--text,#1F1E1B)]">
           <span className="min-w-0 truncate">
             {t('Editing')} <strong>{local?.layer?.name}</strong>
@@ -452,7 +452,14 @@ function QuickFixPanelComponent({
       <CropPart />
       <DetailPart />
       <LooksPart />
-      <LocalPart />
+      <LocalPart
+        onMask={() => setMaskWanted(true)}
+        onWholePhoto={() => {
+          // It has no mask to change, and the list has no sliders.
+          setMaskWanted(false)
+          setTab('light')
+        }}
+      />
 
       {compact && !onLayer ? <VersionsGroup /> : null}
       {compact && !onLayer ? (
@@ -567,7 +574,7 @@ function QuickFixPanelComponent({
       {/* Always there, so that the tools do not move when another part is chosen. With large text,
           the whole line scrolls: the tools would only get the rest beside the buttons. */}
       <div className="no-scrollbar flex flex-shrink-0 items-center overflow-x-auto border-b border-border">
-        {tools.length > 1 && !stacked ? (
+        {tools.length > 1 && !stacked && !showsMask ? (
           <div
             ref={toolsRef}
             role="group"

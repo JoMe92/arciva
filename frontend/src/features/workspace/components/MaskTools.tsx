@@ -11,7 +11,7 @@ import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
 import { DODGE, firstFeatherOf, isTone, tonesOf, type Tones } from '../layers/templates'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
-import type { QuickFixState } from '../quickFixState'
+import { createLayerLook, type QuickFixState } from '../quickFixState'
 import { LineIcon, MASK_PATHS, PATHS } from './maskIcons'
 import { SliderControl, type SliderControlProps, type SliderEvents } from './QuickFixSlider'
 import { t } from '../../../shared/i18n'
@@ -525,6 +525,12 @@ function NewArea({
   )
 }
 
+/** For the tools as long as the object is searched that the layer will cover. */
+const NO_LAYER: Layer = {
+  ...{ id: '', name: '', enabled: true, opacity: 1, mask: [] },
+  look: createLayerLook(),
+}
+
 /** The tools for the mask of the chosen layer, or for the object that becomes a new one. */
 export function LayerMask({
   state,
@@ -537,6 +543,13 @@ export function LayerMask({
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
 }) {
   const layer = state.layers.find(({ id }) => id === local.layer?.id)
+  // The photo says that it is being found. The tools are there already, so nothing jumps then.
+  if (!layer && local.working && local.tool?.type === 'object')
+    return (
+      <fieldset disabled className="min-w-0">
+        <MaskTools {...rest} {...{ local }} layer={NO_LAYER} disabled onSlide={() => undefined} />
+      </fieldset>
+    )
   if (!layer) return <FindObject local={local} />
   return (
     <MaskTools
@@ -559,17 +572,13 @@ function FindObject({ local }: { local: LocalEdits }) {
   return (
     <div className="layer-tools-placeholder">
       <p className="text-footnote text-text-muted">
-        {local.working
-          ? t('Finding the object…')
-          : local.tool.background
-            ? t('Tap the object. Everything around it gets edited.')
-            : t('Tap the object that you want to edit.')}
+        {local.tool.background
+          ? t('Tap the object. Everything around it gets edited.')
+          : t('Tap the object that you want to edit.')}
       </p>
-      {local.working ? null : (
-        <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
-          {t('Cancel')}
-        </button>
-      )}
+      <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
+        {t('Cancel')}
+      </button>
     </div>
   )
 }

@@ -19,6 +19,10 @@ The application SHALL use the compact layout when the viewport is narrower than 
 ### Requirement: No overlapping or clipped controls
 Interactive controls MUST NOT overlap each other or extend beyond the viewport at any width from 360 px, except inside horizontally scrollable strips.
 
+#### Scenario: Pages of the library
+- **WHEN** the pages of the library do not fit beside each other
+- **THEN** their row fades out at the side where it goes on, and shows the page that is open
+
 #### Scenario: Workspace header
 - **WHEN** the workspace is opened at 360, 820, 1024, 1280 or 1440 px width
 - **THEN** every header control is fully visible and can be clicked

@@ -153,7 +153,7 @@ The names say what kind of film is meant. They follow no product, because none w
 
 A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
-On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**: it shows either the list, or the tools of the layer that you chose. The arrow with the name of the layer leads back to the list.
+On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the part **Layers** beside **Light** and **Color**.
 
 1. Press **New layer**, and choose what you want to edit:
 
@@ -169,7 +169,7 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 | **Whole photo** | Everything. |
 
 2. Do what the sentence on the photo says: tap, paint, or drag the points.
-3. Use the other tools as usual. They change only the chosen layer. On a computer, **Mask**, **Light**, **Color** and **Detail** below the list change between the mask and the sliders of the layer. The brush stays ready meanwhile. Tools with a coloured edge work on the layer, and the gray ones are only for the whole photo. Crop, looks and repairs are back as soon as you choose **Photo**.
+3. Use the other tools as usual. They change only the chosen layer. **Mask**, **Light**, **Color** and **Detail** change between the mask and the sliders of the layer. The brush stays ready meanwhile. Tools with a coloured edge work on the layer, and the gray ones are only for the whole photo. Crop, looks and repairs are back as soon as you choose **Photo**.
 
 **Photo**, below all layers, is your photo itself, with how it was developed and how many tools have changed it. It cannot be moved or hidden. A tap on it leads back to the edits of the whole photo, on a phone also **Whole photo** above the tools.
 
@@ -195,7 +195,7 @@ They are layers like all others, so you can change everything about them. Their 
 
 ### Change the mask
 
-The mask is where a layer applies. Choose the layer, on a computer also **Mask** below the list, and then a tool:
+The mask is where a layer applies. Choose the layer, then the part **Mask**, and then a tool:
 
 - **Add** and **Remove** say what the tools do. With **Remove** and **Brush**, you erase. You can change between both as often as you like.
 - **Object:** each tap decides by itself. Tap something that the layer does not cover yet to add it, and something that it covers to take it away, for example a tree in a gradient for the sky. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.

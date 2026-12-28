@@ -90,12 +90,11 @@ class KeepRunning : JobService() {
          * Does the work only while its job runs. Null if Android does not start the job. The number is
          * below 0, where neither WorkManager nor [BackupTransfer] has jobs.
          */
-        fun <R : Any> during(context: Context, number: Int, network: Int, work: (Kept<*>) -> R): R? {
+        fun <R : Any> during(context: Context, number: Int, network: WorkNetwork, work: (Kept<*>) -> R): R? {
             require(number < 0)
             val jobs = context.getSystemService(JobScheduler::class.java)
             val token = UUID.randomUUID().toString()
-            val job = JobInfo.Builder(number, ComponentName(context, KeepRunning::class.java))
-                .setRequiredNetworkType(network)
+            val job = network.addTo(JobInfo.Builder(number, ComponentName(context, KeepRunning::class.java)))
                 // Without a network, it needs another condition.
                 .setMinimumLatency(0)
                 .setExtras(PersistableBundle().apply { putString(WORK, token) })

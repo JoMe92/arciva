@@ -1,7 +1,6 @@
 package io.github.jome92.arciva.backup
 
 import android.app.Activity
-import android.app.job.JobInfo
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -22,8 +21,7 @@ abstract class LongWorker(
     parameters: WorkerParameters,
     @StringRes title: Int,
     private val notificationId: Int,
-    /** A network of [JobInfo]. If it is gone, the work stops. */
-    private val network: Int,
+    private val network: WorkNetwork,
 ) : Worker(context, parameters) {
     private val notification = ProgressNotification(context, title, notificationId)
 

@@ -55,6 +55,11 @@ You can also begin at a project: choose **Photos of this phone** in its menu **â
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
+**A Wi-Fi without internet** is enough if your server is in it. If photos wait there, **This phone** says why:
+
+- **Android does not use this Wi-Fi:** the phone uses mobile data instead. Open the Wi-Fi settings of the phone and choose to stay connected.
+- **Waits for Wi-Fi with internet:** update Arciva on your server and open the app once in your network. Then the app recognises the server. With Android 8, the backup always waits for internet.
+
 You may swipe Arciva away from the list of recent apps, and the backup goes on. Only **Force stop** in the settings of Android ends it, until you open Arciva again.
 
 - **Sort out phone photos** shows [what could go](library.md#sort-out-the-photos-of-your-phone).

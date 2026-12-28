@@ -58,6 +58,9 @@ class BackupWork(
             later(error.message)
         } catch (_: Server.OtherServer) {
             later(Conditions.OTHER_SERVER)
+        } catch (_: Server.UnknownServer) {
+            // The network has changed meanwhile. The interface sees that by itself.
+            later(null)
         } catch (_: IOException) {
             // Whoever is stopped has no connection any more, and that is no problem.
             if (stopped()) End.LATER else later(Conditions.NO_CONNECTION)
@@ -77,7 +80,9 @@ class BackupWork(
     }
 
     private fun send(origin: String): End {
-        val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
+        val api = ArcivaApi(origin, WebCookies(origin)) {
+            Server.check(context, origin, mayLearn = !UncheckedWifi.isUnchecked(context))
+        }
         val account = api.account()
         val log = BackupLog.of(context, origin, account)
         files.picked.tidy("$origin $account", log)

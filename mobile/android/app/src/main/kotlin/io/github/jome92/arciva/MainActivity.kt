@@ -19,6 +19,7 @@ import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.card.CardWorker
 import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryPlugin
@@ -38,6 +39,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before the backup is planned below: its notification shows how far it is.
         LongWorker.isOpen(this)
+        CardWorker.goOnWhileOpen(this)
         enableEdgeToEdge()
         // A grid asks for more pictures at once than the 5 connections that Android keeps open.
         System.setProperty("http.maxConnections", "16")
@@ -79,6 +81,7 @@ class MainActivity : BridgeActivity() {
     override fun onStart() {
         super.onStart()
         LongWorker.isOpen(this)
+        CardWorker.goOnWhileOpen(this)
     }
 
     override fun onStop() {

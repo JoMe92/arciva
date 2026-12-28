@@ -34,6 +34,9 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 2.8 Checked on the Redmi A3: Wi-Fi off and on, app closed, a day with mobile data only
   - Done on 2026-12-26 with generated photos and a test server: Wi-Fi off and on, app closed, restart of the phone, server out of reach, a metered Wi-Fi in place of mobile data, file over the limit, deleted photo, deleted project, second account, new installation, the picker
   - Open: a day with mobile data only (the phone has no SIM card), and a first backup of more than 6 hours
+- [x] 2.9 Wi-Fi in which Android finds no internet: the backup begins if the server is known, and the app says why photos wait
+- [ ] 2.10 Checked on the finished app: starts in an hour in a Wi-Fi without the server, compared with the version before
+- [ ] 2.11 Checked on the Redmi A3 with a SIM card, together with 6.10: Android uses mobile data instead of a Wi-Fi without internet, and the app says so
 
 ## 3. State of the backup
 - [x] 3.1 `BackupLog` keeps the rule and the time of each file

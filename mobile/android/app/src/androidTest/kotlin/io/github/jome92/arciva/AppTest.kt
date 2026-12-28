@@ -1,6 +1,5 @@
 package io.github.jome92.arciva
 
-import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
@@ -18,11 +17,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.work.ExistingWorkPolicy
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupTransfer
+import io.github.jome92.arciva.backup.BackupWork
 import io.github.jome92.arciva.backup.FileOrigin
 import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.KeepRunning
@@ -30,6 +31,7 @@ import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.backup.SourceFile
+import io.github.jome92.arciva.backup.WorkNetwork
 import io.github.jome92.arciva.card.MediaKinds
 import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
@@ -648,6 +650,83 @@ class AppTest {
         }
     }
 
+    /** A server at home without the internet, or behind a filter for names. */
+    @Test
+    fun backsUpInAWifiThatAndroidHasNotChecked() {
+        val photo = File(context.externalCacheDir, "unchecked-test.jpg")
+        photo.outputStream().use {
+            Bitmap.createBitmap(30, 20, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        val target = "/storage/emulated/0/DCIM/Camera/unchecked-test-${System.currentTimeMillis()}.jpg"
+        shell("mkdir -p /sdcard/DCIM/Camera")
+        shell("cp ${photo.path} $target")
+        for (permission in PhoneMedia.permissions()) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        key = newKey()
+        signedIn = true
+        val settings = BackupSettings(context)
+        try {
+            val found = CompletableFuture<Uri?>()
+            MediaScannerConnection.scanFile(context, arrayOf(target), null) { _, uri -> found.complete(uri) }
+            assertNotNull("not in the gallery", found.get(30, TimeUnit.SECONDS))
+            Server.save(context, origin)
+            TestWifi.unchecked {
+                settings.connect("me", listOf(Rule("first", null, null, null, mobileData = false, from = null)))
+                BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
+                Thread.sleep(8_000)
+                // The app has never seen the key of this server, so this could be anybody.
+                assertEquals(emptyList<String>(), paths.toList())
+
+                // The user opens the app. Its interface asks the server, and the app keeps the key.
+                open()
+                val end = System.currentTimeMillis() + 60_000
+                while (settings.completedAt == 0L && System.currentTimeMillis() < end) Thread.sleep(250)
+                assertTrue("not finished: ${settings.problem}, $paths", settings.completedAt > 0)
+                val number = announced.indexOfFirst { it.getString("filename") == target.substringAfterLast('/') } + 1
+                assertArrayEquals("$announced", photo.readBytes(), arrived[number])
+            }
+        } finally {
+            settings.disconnect()
+            settings.save("me", emptyList())
+            BackupSchedule.update(context)
+            shell("rm $target")
+        }
+    }
+
+    /** As in a hotel: something answers every question, also those that were meant for the server at home. */
+    @Test
+    fun aLoginPageGetsNeitherPhotosNorTheLogin() {
+        val page = MockResponse().setHeader("Content-Type", "text/html").setBody("<form>Room number</form>")
+        val pages = mapOf(
+            "page" to page,
+            "redirect" to MockResponse().setResponseCode(302).setHeader("Location", "/welcome"),
+            "says yes to everything" to MockResponse().setHeader("Content-Type", "application/json").setBody("""{"ok": true, "id": "me"}"""),
+        )
+        val seen = CopyOnWriteArrayList<RecordedRequest>()
+        val settings = BackupSettings(context)
+        Server.save(context, origin, Base64.getEncoder().encodeToString(newKey().public.encoded))
+        WebCookies(origin).write("session=secret; HttpOnly; Path=/; Max-Age=3600")
+        assertNotNull(WebCookies(origin).read())
+        try {
+            settings.connect("me", listOf(Rule("first", null, null, null, mobileData = false, from = null)))
+            for ((name, answer) in pages) {
+                seen.clear()
+                Server.forgetAnswers()
+                server.dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest) = answer.clone().also { seen += request }
+                }
+                assertEquals(name, BackupWork.End.LATER, BackupWork(context, false, { false }, {}).run())
+                assertEquals(name, 1, seen.size)
+                assertTrue(name, seen.single().path!!.startsWith("/health?nonce="))
+                assertNull(name, seen.single().getHeader("Cookie"))
+            }
+        } finally {
+            settings.disconnect()
+            settings.save("me", emptyList())
+        }
+    }
+
     /** Without a server: rows for the camera, their pictures, and what happens to a changed and a deleted file. */
     @Test
     fun keepsALibraryOfThePhone() {
@@ -1203,7 +1282,7 @@ class AppTest {
             assertEquals(0, mine())
         }
         repeat(2) {
-            val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+            val lost = KeepRunning.during(context, -9, WorkNetwork.NONE) {
                 assertEquals(1, mine())
                 it.isLost
             }
@@ -1212,11 +1291,11 @@ class AppTest {
         }
         // An error does not leave the job behind.
         assertThrows(IllegalStateException::class.java) {
-            KeepRunning.during<Unit>(context, -9, JobInfo.NETWORK_TYPE_NONE) { throw IllegalStateException() }
+            KeepRunning.during<Unit>(context, -9, WorkNetwork.NONE) { throw IllegalStateException() }
         }
         none()
         // Android takes it away, as it does after ten minutes. The work hears of it.
-        val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+        val lost = KeepRunning.during(context, -9, WorkNetwork.NONE) {
             jobs.cancel(-9)
             val end = System.currentTimeMillis() + 5_000
             while (!it.isLost && System.currentTimeMillis() < end) Thread.sleep(50)

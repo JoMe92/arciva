@@ -465,39 +465,43 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         </LoadFailed>
       )}
       {apiProjects && !filtered.length && !checking ? (
-        activeFilters.length ? (
-          <StateHint
-            message={say('No projects match your current filters.')}
-            actionLabel={say('Clear all')}
-            onAction={clearAll}
-          />
-        ) : archiveMode ? (
-          <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
-            {say(
-              'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
-            )}
-          </EmptyState>
-        ) : (
-          <EmptyState
-            icon={<FolderIcon />}
-            title={
-              baseProjects.length ? say('All projects are in the archive') : say('No projects yet')
-            }
-            action={{ label: say('Create project'), onSelect: openCreateModal }}
-            secondAction={
-              baseProjects.length
-                ? undefined
-                : { label: say('Import photos'), onSelect: choosePhotos }
-            }
-            extra={baseProjects.length ? undefined : <SwitchHint />}
-          >
-            {baseProjects.length
-              ? null
-              : say(
-                  'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
-                )}
-          </EmptyState>
-        )
+        <div className="grid flex-1 place-items-center">
+          {activeFilters.length ? (
+            <StateHint
+              message={say('No projects match your current filters.')}
+              actionLabel={say('Clear all')}
+              onAction={clearAll}
+            />
+          ) : archiveMode ? (
+            <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
+              {say(
+                'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
+              )}
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={<FolderIcon />}
+              title={
+                baseProjects.length
+                  ? say('All projects are in the archive')
+                  : say('No projects yet')
+              }
+              action={{ label: say('Create project'), onSelect: openCreateModal }}
+              secondAction={
+                baseProjects.length
+                  ? undefined
+                  : { label: say('Import photos'), onSelect: choosePhotos }
+              }
+              extra={baseProjects.length ? undefined : <SwitchHint />}
+            >
+              {baseProjects.length
+                ? null
+                : say(
+                    'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                  )}
+            </EmptyState>
+          )}
+        </div>
       ) : null}
     </>
   )
@@ -567,11 +571,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
-    <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="flex min-h-[calc(100dvh-var(--notices-height,0px))] flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
       <main
         // The frame of the other pages has the room beside the buttons of the phone around it.
-        className={`page pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
+        className={`page flex flex-1 flex-col pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
       >
         {nothingToFilter ? null : (
           <div role="search" className="mb-4 flex max-w-2xl items-center gap-2">

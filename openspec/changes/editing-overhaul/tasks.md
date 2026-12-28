@@ -2,7 +2,7 @@ Each part is a pull request of its own.
 
 ## 0. Foundation
 - [ ] 0.1 One file for each tool in the panel, and the state of the edits in modules. Nothing changes for the user
-- [ ] 0.2 Formats on the server: perspective, grain, look, templates. With a second account
+- [x] 0.2 Formats on the server: perspective, grain, look, templates. With a second account
 
 ## A. Order
 - [ ] A.1 Develop as its own part, and the bar with a symbol and a word

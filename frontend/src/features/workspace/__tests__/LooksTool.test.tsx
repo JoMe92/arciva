@@ -11,14 +11,21 @@ vi.mock('../../../shared/api/looks', () => ({
   deleteLook: vi.fn(),
 }))
 
-const evening = { id: 'l1', name: 'Evening', adjustments: { color: { temperature: 0.4, tint: 0 } } }
+const evening = {
+  id: 'l1',
+  name: 'Evening',
+  category: '',
+  adjustments: { color: { temperature: 0.4, tint: 0 } },
+}
 
 function renderTool(edit?: (state: QuickFixState) => void) {
   const state = createDefaultQuickFixState()
   edit?.(state)
   const onApply = vi.fn()
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <LooksTool state={state} disabled={false} onApply={onApply} />
     </QueryClientProvider>
   )

@@ -886,9 +886,32 @@ class Look(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: The group it is shown in, if the user chose one.
+    category: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
+
+
+class LayerPreset(Base):
+    """A template for layers that a user saved."""
+
+    __tablename__ = "layer_presets"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_layer_presets_user_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: schemas.LayerPresetSettings
+    settings: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    #: In the list of the user, from 0.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class Sound(Base):

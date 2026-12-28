@@ -196,7 +196,8 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `PUT /v1/shared/{token}/marks/{number}`, `POST …/send` | Visitors choose a photo or give it stars, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent |
 | `POST /v1/shared/{token}/comments`, `DELETE …/comments/{id}` | Visitors write about a photo or the gallery, and take it back |
 | `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
-| `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
+| `GET`, `PUT /v1/looks`, `PATCH`, `DELETE /v1/looks/{id}` | Own looks. `PUT` replaces the one of the same name, `PATCH` changes `name`, `category` (the group, may be empty) and `adjustments`. 409 if the name is taken |
+| `GET`, `POST /v1/layer-presets`, `PATCH`, `DELETE /v1/layer-presets/{id}` | Own templates for layers in their order: `name`, `opacity`, `adjustments`, `start`, `mask` and `brush`. Parts of a mask that were painted or found are left out. `PATCH` with `position` moves one. 409 if the name is taken |
 | `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
@@ -250,6 +251,10 @@ A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id
 | `GET /v1/lookup-tables/content/{sha256}` | The numbers of a table that edits refer to, as 32 bit floats |
 
 The edits of a photo (`quick_fix`) contain the values themselves: `profile` or `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
+
+`look` is a look over the photo's own light and color: `id` and `name` only say which one it is, `strength` goes from 0 to 1, and `adjustments` has the values of a layer and `lut`, `grain` and `vignette`. `geometry.corners` are the four places of the upright photo that become its corners, and `geometry.guides` says how they were found. `grain.profile` chooses grain that behaves like film.
+
+A request that saves edits replaces all of them, except for `film`, `layers`, `retouch`, `lut`, `look`, `ownProfile`, `calibration` and `neutral`. These stay if they are missing, because a page from before an update does not know them; send `null` to remove one. If `look` is missing, the corners, guides and the profile of the grain stay as well.
 
 ## Drafts
 

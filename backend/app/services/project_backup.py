@@ -122,7 +122,7 @@ class SavedPhoto(BaseModel):
     def lookup_tables(self) -> dict[str, str]:
         """The names of the tables in the edits, by their content."""
         edits = [self.adjustments, *(version.adjustments for version in self.versions)]
-        tables = [entry.lut for entry in edits if entry and entry.lut]
+        tables = [table for entry in edits if entry for table in entry.lookup_tables()]
         return {table.externalId: table.name or "Lookup table" for table in tables}
 
 

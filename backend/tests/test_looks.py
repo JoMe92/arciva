@@ -48,6 +48,40 @@ async def test_looks_need_a_name_and_an_edit(client, body):
 
 
 @pytest.mark.asyncio
+async def test_looks_have_groups_and_can_be_changed(client):
+    edits = {"clarity": {"amount": 0.2}}
+    body = {"name": "Crisp", "adjustments": edits}
+    look = (await client.put("/v1/looks", json=body)).json()
+    assert look["category"] == ""
+    url = f"/v1/looks/{look['id']}"
+    changed = await client.patch(url, json={"name": " Clear ", "category": " Travel "})
+    assert changed.status_code == 200, changed.text
+    assert changed.json() == {**look, "name": "Clear", "category": "Travel"}
+
+    # An earlier page replaces the values and does not know the group.
+    body = {"name": "Clear", "adjustments": {"clarity": {"amount": 0.5}}}
+    replaced = (await client.put("/v1/looks", json=body)).json()
+    assert (replaced["id"], replaced["category"]) == (look["id"], "Travel")
+    new = {"adjustments": {**edits, "crop": {"rotation": 5}}, "category": ""}
+    again = (await client.patch(url, json=new)).json()
+    assert again == {**look, "name": "Clear"}
+
+    other = {"name": "Other", "category": "Film", "adjustments": edits}
+    assert (await client.put("/v1/looks", json=other)).json()["category"] == "Film"
+    assert (await client.patch(url, json={"name": "Other"})).status_code == 409
+    for wrong in (
+        {"name": " "},
+        {"category": "x" * 41},
+        {"adjustments": {"crop": {"rotation": 5}}},
+    ):
+        assert (await client.patch(url, json=wrong)).status_code == 422
+    names = {item["name"]: item for item in (await client.get("/v1/looks")).json()}
+    assert names["Clear"] == again
+    for item in names.values():
+        await client.delete(f"/v1/looks/{item['id']}")
+
+
+@pytest.mark.asyncio
 async def test_looks_of_others_stay_private(client, TestSessionLocal):
     async with TestSessionLocal() as session:
         other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
@@ -57,4 +91,6 @@ async def test_looks_of_others_stay_private(client, TestSessionLocal):
         session.add(look)
         await session.commit()
     assert (await client.get("/v1/looks")).json() == []
-    assert (await client.delete(f"/v1/looks/{look.id}")).status_code == 404
+    url = f"/v1/looks/{look.id}"
+    assert (await client.patch(url, json={"name": "Mine"})).status_code == 404
+    assert (await client.delete(url)).status_code == 404

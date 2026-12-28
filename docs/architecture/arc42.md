@@ -55,7 +55,8 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `kept_similar` | Groups of similar photos that the user keeps |
 | `derivatives` | Available previews |
 | `edit_versions` | Edits of a photo in a project that were kept under a name |
-| `looks` | Own looks |
+| `looks` | Own looks, with their group |
+| `layer_presets` | Own templates for layers |
 | `color_profiles` | Own calibrations of cameras and profiles of films |
 | `lookup_tables` | The names of the lookup tables of an account |
 | `smart_albums` | Saved filters of the library |

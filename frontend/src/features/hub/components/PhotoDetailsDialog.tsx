@@ -1,12 +1,12 @@
 import Disclosure from '../../../components/Disclosure'
 import { useQuery } from '@tanstack/react-query'
-import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import RatingReasons from '../../ai/RatingReasons'
 import InThisPhoto from '../../things/InThisPhoto'
 import { captureTime } from '../../../shared/captureTime'
 import { withChanges } from '../../workspace/components/ChangeableFacts'
+import { OverlayDialog } from '../../workspace/components/Common'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
@@ -35,22 +35,26 @@ export default function PhotoDetailsDialog({
   analogTools,
   onClose,
 }: PhotoDetailsDialogProps) {
-  const { data, error, refetch } = useQuery({
+  const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['asset-detail', photo.asset_id],
     queryFn: () => getAsset(photo.asset_id),
     refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
   })
-  const facts = buildPhotoFacts(data, {
-    name: photo.original_filename,
-    type: photo.type,
-    capturedAt: captureTime(photo.taken_at),
-    importedAt: photo.created_at,
-  })
+  const facts = buildPhotoFacts(
+    data,
+    {
+      name: photo.original_filename,
+      type: photo.type,
+      capturedAt: captureTime(photo.taken_at),
+      importedAt: photo.created_at,
+    },
+    isFetching
+  )
   const canChange = canDo('details', photo)
   const rows = buildMetadataRows(data?.metadata)
 
   return (
-    <ModalShell title={t('Info')} onClose={onClose}>
+    <OverlayDialog title={t('Info')} onClose={onClose} maxWidthClass="max-w-lg">
       <div className="space-y-4">
         <PhotoWarnings
           assetId={photo.asset_id}
@@ -101,6 +105,6 @@ export default function PhotoDetailsDialog({
           </Disclosure>
         ) : null}
       </div>
-    </ModalShell>
+    </OverlayDialog>
   )
 }

@@ -63,12 +63,30 @@ async def find(
     )
 
 
-def _describe(creation: models.Creation) -> dict[str, Any]:
+async def _project_titles(
+    db: AsyncSession, user_id: UUID, creations: Iterable[models.Creation]
+) -> dict[UUID, str]:
+    ids = {creation.project_id for creation in creations if creation.project_id}
+    if not ids:
+        return {}
+    project = models.Project
+    rows = await db.execute(
+        select(project.id, project.title).where(
+            project.user_id == user_id, project.id.in_(ids)
+        )
+    )
+    return {id_: title for id_, title in rows}
+
+
+def _describe(creation: models.Creation, titles: dict[UUID, str]) -> dict[str, Any]:
     return {
         "id": creation.id,
         "kind": creation.kind,
         "title": creation.title,
         "project_id": creation.project_id,
+        "project_title": (
+            titles.get(creation.project_id) if creation.project_id else None
+        ),
         "revision": creation.revision,
         "created_at": creation.created_at,
         "updated_at": creation.updated_at,
@@ -76,17 +94,23 @@ def _describe(creation: models.Creation) -> dict[str, Any]:
 
 
 async def overview(
-    db: AsyncSession, storage: PosixStorage, user_id: UUID
+    db: AsyncSession,
+    storage: PosixStorage,
+    user_id: UUID,
+    project_id: UUID | None = None,
 ) -> list[schemas.CreationSummary]:
-    """All drafts with their first page, the last changed one first."""
+    """The drafts with their first page, the last changed one first. All of them, or
+    those that were started in a project."""
     creation = models.Creation
-    rows = list(
-        await db.scalars(
-            select(creation)
-            .where(creation.user_id == user_id, creation.trashed_at.is_(None))
-            .order_by(creation.updated_at.desc(), creation.id)
-        )
+    query = (
+        select(creation)
+        .where(creation.user_id == user_id, creation.trashed_at.is_(None))
+        .order_by(creation.updated_at.desc(), creation.id)
     )
+    if project_id:
+        query = query.where(creation.project_id == project_id)
+    rows = list(await db.scalars(query))
+    titles = await _project_titles(db, user_id, rows)
     documents = [schemas.CreationDocument.model_validate(row.document) for row in rows]
     shown = await _own_photos(
         db, user_id, photo_ids(document.pages[0] for document in documents)
@@ -94,7 +118,7 @@ async def overview(
     thumbs = {id_: derivative_urls(asset, storage) for id_, asset in shown.items()}
     return [
         schemas.CreationSummary(
-            **_describe(row),
+            **_describe(row, titles),
             size=document.size,
             page_count=len(document.pages),
             photo_count=len(photo_ids(document.pages)),
@@ -118,8 +142,9 @@ async def details(
     edits = await load_edits_of(
         db, creation.user_id, set(photos), await _project_for(db, creation, photos)
     )
+    titles = await _project_titles(db, creation.user_id, [creation])
     return schemas.CreationOut(
-        **_describe(creation),
+        **_describe(creation, titles),
         document=document,
         # In the trash or deleted: the editor leaves their places empty.
         missing=[id_ for id_ in ids if id_ not in photos],

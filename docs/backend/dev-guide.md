@@ -53,7 +53,7 @@ The API reloads after a change. **The worker does not:** restart the stack after
 
 ## Look at the page for visitors
 
-`backend/share` is the gallery host: a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md). It never imports `backend/app`. Arciva publishes to it with `services/gallery_host.py`, and `tests/test_share_from_arciva.py` runs both together. To look at its page without Arciva, use a folder of JPEG files:
+`backend/share` has everything for visitors of a gallery. It runs in two places: in Arciva for galleries at its own address, where `services/gallery_visits.py` gives it the data, and as the gallery host, a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md), where `store.py` does. `place.py` says what both have to offer. It never imports `backend/app`. Arciva publishes to it with `services/gallery_host.py`, and `tests/test_share_from_arciva.py` runs both together. To look at its page without Arciva, use a folder of JPEG files:
 
 ```bash
 pnpm --filter ./frontend build:gallery

@@ -28,18 +28,10 @@ export const pages = {
   creationEditor: () => import('../pages/CreationEditor'),
   notFound: () => import('../pages/NotFound'),
   onlyWithServer: () => import('../pages/OnlyWithServer'),
-  sharedGallery: () => import('../pages/SharedGallery'),
 }
-
-/** The secret of the gallery whose link was opened, or null in the application itself. */
-export const sharedToken = (pathname: string) => /^\/g\/([^/]+)\/?$/.exec(pathname)?.[1] ?? null
 
 /** Requests what the opened page needs at once, instead of one thing after the other. */
 export function startPage(pathname: string) {
-  if (sharedToken(pathname)) {
-    pages.sharedGallery().catch(() => undefined)
-    return
-  }
   // Nobody can have logged in since, so "not logged in" shows the login at once.
   requestKept('/auth/me', ({ ok, status }) => ok || status === 401)
   const project = /^\/projects\/([^/]+)\/?$/.exec(pathname)?.[1]

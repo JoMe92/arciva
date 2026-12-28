@@ -51,8 +51,15 @@ class MainActivity : BridgeActivity() {
             .setAppendedUserAgentString("ArcivaApp")
             // The WebView does not always tell the page about the system bars, and the clock would
             // cover it. So the app sets them as `--safe-area-inset-top` and so on, see `index.css`.
+            // The plugin for cookies would add those of the page to each request of the whole app. The app
+            // does that itself, and only after it has checked the server.
             .setPluginsConfiguration(
-                JSONObject("""{"SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"}}"""),
+                JSONObject(
+                    """{
+                        "SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"},
+                        "CapacitorCookies": {"disabled": true}
+                    }""",
+                ),
             )
             .create()
         registerPlugins(PLUGINS)

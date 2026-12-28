@@ -42,9 +42,7 @@ export default function GalleryPage() {
     refetchInterval: ({ state: { data } }) =>
       data?.status === 'rendering' || (data?.link && !data.published && !hasEnded(data))
         ? 2_000
-        : data?.on_host
-          ? 5_000
-          : false,
+        : 5_000,
   })
   const gallery = query.data
   return (
@@ -105,7 +103,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
   const general = gallery.comments
     .filter(({ number }) => number === null)
     .map((comment) => ({ ...comment, mine: comment.by_owner }))
-  const talks = Boolean(gallery.on_host && (gallery.comments_allowed || general.length))
+  const talks = Boolean(gallery.comments_allowed || general.length)
   const facts = [
     countPhotos(gallery.photos.length),
     gallery.on_host ? t('on the internet') : t('at the address of this server'),
@@ -176,7 +174,9 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface p-3"
                 >
                   <div className="min-w-0 text-body">
-                    <p className="break-words font-semibold">{visitor.name}</p>
+                    <p className="break-words font-semibold">
+                      {visitor.name || t('Visitor without a name')}
+                    </p>
                     <p className="field-hint">
                       {count(visitor.chosen, '{n} photo selected', '{n} photos selected')}
                       {' · '}

@@ -98,6 +98,14 @@ class Limits:
             times.append(at)
             return True
 
+    def forget(self, what: str, who: str) -> None:
+        with self._lock:
+            self._times.pop((what, who), None)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._times.clear()
+
     def _forget(self, at: float) -> None:
         """No limit counts longer than an hour."""
         self._times = {

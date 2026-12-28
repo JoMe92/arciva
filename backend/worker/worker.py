@@ -60,6 +60,7 @@ from backend.app.services import (
     photo_merges,
     placeholders,
     shared_work,
+    similar,
     project_backup,
     security_events,
     statistics,
@@ -1120,6 +1121,9 @@ async def startup(ctx):
     ctx["places"] = asyncio.create_task(original_places.arrange_forever(IMPORTS.pause))
     ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
     ctx["upright"] = asyncio.create_task(upright.check_forever(IMPORTS.pause))
+    ctx["similar"] = asyncio.create_task(
+        similar.compare_forever(IMPORTS.pause, lambda: IMPORTS.finished)
+    )
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
@@ -1174,6 +1178,7 @@ _LOOPS = (
     "originals",
     "places",
     "upright",
+    "similar",
     "development",
     "scan",
     "backups",

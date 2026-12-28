@@ -27,7 +27,7 @@ from ..services import (
     subjects,
     upright,
 )
-from ..services.assets import PhotoOrder, by_bytes
+from ..services.assets import PhotoOrder, by_bytes, only_uploaded
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -87,7 +87,9 @@ async def list_hub_projects(
             models.Project.id,
             models.Project.title,
             func.max(models.ProjectAsset.added_at).label("last_linked"),
-            func.count(models.ProjectAsset.asset_id).label("asset_count"),
+            func.count(models.ProjectAsset.asset_id)
+            .filter(await only_uploaded(db, current_user.id))
+            .label("asset_count"),
         )
         .join(
             models.ProjectAsset,
@@ -724,9 +726,13 @@ async def list_similar_photos(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.SimilarPhotos:
-    """Groups of photos in the library that show nearly the same, the newest first."""
+    """Groups of photos in the library that show nearly the same, the newest first.
+
+    The worker compares the photos, so this only reads what it has found so far.
+    """
     storage = PosixStorage.from_env()
-    groups = await similar.find_similar(db, current_user.id, storage, source)
+    groups = await similar.find_similar(db, current_user.id, source)
+    progress = await similar.progress(db, current_user.id)
     shown = groups[:limit]
     ids = [shot.photo.id for group in shown for shot in group.shots]
     refs = await library.project_refs(db, ids, current_user.id)
@@ -734,6 +740,8 @@ async def list_similar_photos(
     assets = {asset.id: asset for asset in rows}
     return schemas.SimilarPhotos(
         total=len(groups),
+        photos=progress.photos,
+        compared=progress.compared,
         groups=[
             schemas.SimilarPhotosGroup(
                 best_asset_id=group.best.photo.id,

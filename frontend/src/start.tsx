@@ -1,7 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { showFirstPage } from './app/firstPage'
-import { sharedToken } from './app/pages'
 import { announceNewVersion } from './shared/newVersion'
 import { applyPhotoGround } from './shared/photoGround'
 import { ThemeProvider } from './shared/theme'
@@ -11,8 +10,8 @@ import { addSharing, isNative } from './shared/native'
 applyPhotoGround()
 addSharing()
 listenForBack()
-// Visitors of a shared gallery do not install the application, and the app for phones is installed.
-if (!sharedToken(window.location.pathname) && !isNative()) {
+// The app for phones is installed already.
+if (!isNative()) {
   const shouldEnableSw =
     import.meta.env.PROD ||
     import.meta.env.ENABLE_PWA_DEV === 'true' ||

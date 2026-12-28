@@ -80,13 +80,21 @@ async def adopt_duplicate_asset(
         .with_for_update(of=models.MetadataState),
         execution_options={"include_deleted": True},
     )
+    # Two copies of a file can arrive at the same moment. The second one waits here until
+    # the first one is merged, and then finds its links and folders. Without the change,
+    # SQLite would not wait. Importing a photo again takes it out of the trash.
+    await db.execute(
+        update(models.Asset)
+        .where(models.Asset.id == existing_asset.id)
+        .values(trashed_at=None),
+        execution_options={"include_deleted": True, "synchronize_session": False},
+    )
+    await db.refresh(existing_asset)
     if duplicate_asset.edits_pending:
         existing_asset.edits_pending = True
     await ai_consent.demand(
         db, existing_asset, ai_consent.as_needs(duplicate_asset.needs_consent)
     )
-    # Importing a photo again takes it out of the trash.
-    existing_asset.trashed_at = None
     link_rows = (
         await db.execute(
             select(models.ProjectAsset, models.MetadataState)

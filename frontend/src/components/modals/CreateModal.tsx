@@ -6,6 +6,7 @@ import type { ProjectApiResponse } from '../../shared/api/projects'
 import { createDraft, finishDraft } from './projectDraft'
 import { useBackup } from '../../features/phone/useBackup'
 import { t } from '../../shared/i18n'
+import { canDo } from '../../shared/library'
 
 export interface CreateModalProps {
   open: boolean
@@ -36,7 +37,7 @@ function CreateModalContent({
   const [titleError, setTitleError] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)
   const [withPhone, setWithPhone] = useState(false)
-  const hasRules = Boolean(useBackup().data?.rules)
+  const hasRules = Boolean(useBackup().data?.rules) && canDo('server')
   const formId = useId()
 
   const submit = (event: React.FormEvent) => {
@@ -101,9 +102,11 @@ function CreateModalContent({
           </p>
         ) : null}
       </form>
-      <div className="mt-6 border-t border-border pt-4">
-        <RestoreBackup onRestored={onRestored} onBusyChange={setRestoring} />
-      </div>
+      {canDo('import') ? (
+        <div className="mt-6 border-t border-border pt-4">
+          <RestoreBackup onRestored={onRestored} onBusyChange={setRestoring} />
+        </div>
+      ) : null}
     </ModalShell>
   )
 }

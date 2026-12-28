@@ -35,7 +35,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ## Best of similar photos
 
-**Library → Similar photos** groups shots that show nearly the same and marks one as **Suggested**. Photos that you rated or picked come first, then those with more to show, for example a higher resolution.
+**Library → Similar photos** groups shots that show nearly the same and marks one as **Suggested**. The comparison runs in the background, and the page says [how far it is](library.md#similar-photos). Photos that you rated or picked come first, then those with more to show, for example a higher resolution.
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
@@ -202,6 +202,7 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Transfer a look | Attach a picture with the paper clip, or drop it: "Give my photo this look." |
 | Try the style of a photographer | "Develop this photo in the style of Saul Leiter." There are 22 to choose from. For others, attach an example. |
 | Learn how Arciva works | "How do I crop a photo? Show me." It highlights what to press. |
+| Share photos with clients | "How do I connect Fly.io?" "How do I use the selection of my client?" |
 | Ask about photography | "Which aperture do I need at 85 mm and 2 m?" |
 
 For a part of a photo, the assistant selects the sky, a person, an animal or an object, draws around an area, paints with a brush or uses a gradient. It checks the edge of the mask before it answers. The result is a normal layer with a name, which you can change or remove under **Edit → Layers**.
@@ -209,6 +210,10 @@ For a part of a photo, the assistant selects the sky, a person, an animal or an 
 To compare a series, it measures the finished photos: brightness, contrast, lost shadows and highlights, and the white balance. Ask for the numbers if you want to see them.
 
 **Make it larger:** drag the left edge of the chat to make it as wide as you like, up to half of the screen. A double click on the edge resets it. The button with the two arrows fills the whole screen, also on a phone. Escape leads back.
+
+**In the settings and other dialogs:** the button **Assistant** at the top opens the chat beside the dialog, on a phone over it. What you have entered stays. The assistant learns which dialog and which part is open, shown as **About:** above the field, and the error message that is there. It never gets what is in the fields, and passwords, tokens and keys are taken out of the message. Below an error in **Settings → Sharing**, **Ask the assistant** prepares the question for you. To let the assistant open another page, close the dialog first.
+
+**Copy:** **Copy** below an answer copies all of it. Commands for a terminal stand in a block of their own, with **Copy command**. If your browser does not allow this, for example without HTTPS, the text is selected, and you copy it yourself.
 
 You can close the chat during a long task. A dot on its button shows when it is done.
 

@@ -3,8 +3,10 @@ import type { QueryClient } from '@tanstack/react-query'
 import {
   beginUploads,
   completeUpload,
+  type CompleteUploadResponse,
   initDirectUpload,
   initUpload,
+  leaveUploads,
   putUpload,
   receivedBytes,
   type InitUploadPayload,
@@ -33,6 +35,8 @@ const LARGEST_BATCH = 24
 const BATCH_BYTES = 100 * 1024 * 1024
 /** How long to wait until a server that does not answer is asked again. */
 const PROBE_MS = 5000
+/** The server takes no more at once. Only a few are ever announced ahead. */
+const MOST_LEFT = 200
 
 /** Uploads that broke off. The next try goes on with the same photo instead of a second one. */
 const begun = new WeakMap<File, { projectId?: string; init: InitUploadResponse }>()
@@ -86,38 +90,39 @@ async function uploadPhoto(
       !about,
       signal
     )
-    return sent?.status
+    return sent?.status ? { status: sent.status, assetId: sent.assetId } : undefined
   }
   const begin = async () => {
     const info = await infoOf(file)
     const init = await (projectId ? initUpload(projectId, info) : initDirectUpload(info))
     begun.set(file, { projectId, init })
-    return { init, status: await send(init) }
+    return { init, end: await send(init) }
   }
 
   const earlier = begun.get(file)
   let init: InitUploadResponse
-  let status: string | undefined
+  let end: CompleteUploadResponse | undefined
   if (earlier && earlier.projectId === projectId) {
     init = earlier.init
     try {
       // Only what the server does not have yet is sent again.
       const offset = fresh || init.known ? 0 : await receivedBytes(init.assetId, init.uploadToken)
-      status = await send(init, offset)
+      end = await send(init, offset)
     } catch (error) {
       // The server does not know the upload any more.
       const { status: code } = error as { status?: number }
       if (code !== 403 && code !== 404) throw error
-      ;({ init, status } = await begin())
+      ;({ init, end } = await begin())
     }
   } else {
-    ;({ init, status } = await begin())
+    ;({ init, end } = await begin())
   }
   if (about) await describeUpload(init.assetId, await about())
-  status ??= (await completeUpload(init.assetId, init.uploadToken))?.status
+  end ??= await completeUpload(init.assetId, init.uploadToken)
   begun.delete(file)
   expectChanges()
-  return status === 'DUPLICATE'
+  // The second copy of a new file is merged into the first one, which may still be processed.
+  return end?.status === 'DUPLICATE' || (end?.assetId ?? init.assetId) !== init.assetId
 }
 
 const isAbort = (error: unknown) => (error as Error | null)?.name === 'AbortError'
@@ -751,6 +756,24 @@ export function forgetImport() {
   setItems([])
   publish()
 }
+
+const isUnsent = ({ state: at }: Item) => at === 'waiting' || at === 'sending' || at === 'failed'
+
+/** The photos that the server expects from this page. */
+const expected = () =>
+  [...items].flatMap((item) => (isUnsent(item) && begun.get(item.file)?.init.assetId) || [])
+
+/** Whether this page still sends the photo, for example after a long pause. */
+export const isExpected = (assetId: string) =>
+  Boolean(state?.running) && expected().includes(assetId)
+
+/** Otherwise their places would say for ten minutes that they are being processed. */
+function sayGoodbye() {
+  const left = expected().slice(0, MOST_LEFT)
+  if (left.length) void leaveUploads(left).catch(() => {})
+}
+
+if (typeof window !== 'undefined') window.addEventListener('pagehide', sayGoodbye)
 
 export const useImport = () => useSyncExternalStore(subscribe, () => state)
 

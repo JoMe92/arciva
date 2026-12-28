@@ -35,6 +35,7 @@ const draft = (patch: Partial<api.Creation> = {}): api.Creation => ({
   kind: 'post',
   title: 'Summer',
   project_id: null,
+  project_title: null,
   revision: 1,
   created_at: '2026-12-24T12:00:00Z',
   updated_at: '2026-12-24T12:00:00Z',
@@ -92,6 +93,26 @@ describe('CreationEditor', () => {
     )
   })
   afterEach(() => vi.restoreAllMocks())
+
+  it('leads back to the project it was started in, and still to all drafts', async () => {
+    open(draft({ project_id: 'p1', project_title: 'Alps' }))
+    expect(await screen.findByRole('link', { name: 'Back to “Alps”' })).toHaveAttribute(
+      'href',
+      '/projects/p1'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'All collages, books and films' }))
+    expect(await screen.findByText('All drafts')).toBeInTheDocument()
+  })
+
+  it('leads back to all drafts without a project', async () => {
+    // The project of the draft was deleted.
+    open(draft({ project_id: 'p1', project_title: null }))
+    expect(await screen.findByRole('link', { name: 'To all drafts' })).toHaveAttribute(
+      'href',
+      '/creations'
+    )
+  })
 
   it('drags a photo as one step, and saves it', async () => {
     open()

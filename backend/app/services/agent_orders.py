@@ -34,7 +34,7 @@ from .. import db as database
 from .. import models, schemas
 from ..db import belongs_to
 from ..storage import PosixStorage
-from . import edit_images, look_match, quick_fixes, suggestions
+from . import cropping, edit_images, look_match, quick_fixes, suggestions
 from .metadata_states import new_state
 
 logger = logging.getLogger(__name__)
@@ -152,6 +152,11 @@ def put_advanced(adjustments: Adjustments, advanced: Adjustments) -> None:
     for group, settings in advanced.items():
         if settings is None:
             adjustments.pop(group, None)
+        elif group == "look" and not (
+            "look" in adjustments or "adjustments" in settings
+        ):
+            # A strength alone is no look.
+            continue
         elif group in WHOLE:
             adjustments[group] = settings
             if group == "profile":
@@ -172,8 +177,23 @@ def _with_values(action: dict[str, Any], adjustments: Adjustments) -> Adjustment
     return adjustments
 
 
+def _grains(adjustments: Adjustments) -> list[dict[str, Any]]:
+    in_look = (adjustments.get("look") or {}).get("adjustments") or {}
+    return [x["grain"] for x in (adjustments, in_look) if x.get("grain")]
+
+
+def _with_own_grain(style: Adjustments, adjustments: Adjustments) -> None:
+    """Two photos with the same pattern would look like a layer of dirt."""
+    own = [x["seed"] for x in _grains(adjustments) if x.get("seed") is not None]
+    for grain in _grains(style):
+        grain.pop("seed", None)
+        if own:
+            grain["seed"] = own[0]
+
+
 def _with_style(style: Adjustments, adjustments: Adjustments) -> Adjustments:
     """Replaces everything that does not depend on the single photo."""
+    _with_own_grain(style, adjustments)
     framing = {k: v for k, v in adjustments.items() if k in FRAMING}
     copied = {k: v for k, v in style.items() if k not in FRAMING}
     # Layers that were painted or found belong to their photo.
@@ -222,6 +242,26 @@ def _unpack_look(packed: dict[str, Any]) -> look_match.Look:
             for name, value in packed.items()
         }
     )
+
+
+def _framed(
+    action: dict[str, Any],
+    before: Adjustments,
+    wanted: Adjustments,
+    size: tuple[int, int] | None,
+) -> Adjustments:
+    """The same, but a photo that the assistant turns gets no empty corners."""
+    crop = (action.get("advanced") or {}).get("crop")
+    if not crop:
+        return wanted
+    if "rect" not in crop and "aspect_ratio" not in crop:
+        # It wanted another angle, and not to lose the frame of the user.
+        crop = {**(before.get("crop") or {}), **crop}
+    if crop.get("rotation"):
+        if size is None:
+            raise ValueError("The size of the photo is not known yet.")
+        crop = cropping.without_empty_corners(crop, size)
+    return {**wanted, "crop": crop}
 
 
 class _Later(Exception):
@@ -515,6 +555,30 @@ async def _links(
     return {place: (found, states.get(found.id)) for place, found in links.items()}
 
 
+async def _sizes(
+    db: AsyncSession, user_id: UUID, batch: Sequence[models.AgentOrderPhoto]
+) -> dict[UUID, tuple[int, int]]:
+    asset, small = models.Asset, models.Derivative
+    own = (
+        asset.id.in_([row.asset_id for row in batch]),
+        belongs_to(asset.user_id, user_id),
+    )
+    # Older photos only have a size once somebody has opened them. Their largest
+    # preview has the same shape.
+    previews = await db.execute(
+        select(asset.id, small.width, small.height)
+        .join(small, small.asset_id == asset.id)
+        .where(*own)
+        .order_by(small.width)
+    )
+    photos = await db.execute(select(asset.id, asset.width, asset.height).where(*own))
+    return {
+        photo: (width, height)
+        for photo, width, height in (*previews, *photos)
+        if width and height
+    }
+
+
 async def _take(
     db: AsyncSession, turn: Turn, order: Order, numbers: Sequence[int] | None = None
 ) -> list[models.AgentOrderPhoto]:
@@ -569,6 +633,7 @@ async def _work_on_batch(
         )
         batch = await _take(db, turn, order, numbers)
         links = await _links(db, turn.user_id, batch, lock=True)
+        sizes = await _sizes(db, turn.user_id, batch)
         for row in batch:
             link, state = links.get((row.asset_id, row.project_id), (None, None))
             result = State.REFUSED
@@ -581,6 +646,8 @@ async def _work_on_batch(
                         order.action, _quick_fix(state), found.get(row.asset_id)
                     )
                     if wanted is not None:
+                        size = sizes.get(row.asset_id)
+                        wanted = _framed(order.action, _quick_fix(state), wanted, size)
                         result = _save(storage, row, state, wanted)
                 except _Later:
                     continue

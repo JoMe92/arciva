@@ -89,9 +89,7 @@ export default function Galleries() {
           (gallery.link && !gallery.published && !hasEnded(gallery))
       )
         ? 1500
-        : state.data?.some(({ on_host }) => on_host)
-          ? 5_000
-          : false,
+        : 5_000,
   })
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['galleries'] })
 
@@ -135,7 +133,7 @@ export default function Galleries() {
                         </Link>
                         {gallery.selection_new ? (
                           <span className="badge badge--news ml-2 align-middle">
-                            {gallery.on_host ? t('New feedback') : t('New selection')}
+                            {t('New feedback')}
                           </span>
                         ) : null}
                       </h2>

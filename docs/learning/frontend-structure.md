@@ -3,7 +3,7 @@
 ```text
 frontend/
 ├── index.html
-├── gallery.html         Page for visitors of a gallery host
+├── gallery.html         Page for visitors of a gallery
 ├── vite.config.ts       Build, development server, PWA
 ├── vite.gallery.config.ts  Build of the page for visitors
 ├── vitest.config.ts     Tests
@@ -29,7 +29,7 @@ frontend/
     │   ├── things/      People and things
     │   └── workspace/   A project: grid, detail, editing, export
     ├── design-system/   Tokens, classes for controls, page that shows all elements
-    ├── visitor/         What visitors of a gallery host see
+    ├── visitor/         What visitors of a gallery see, on this server and on the gallery host
     ├── locales/         Translations
     ├── components/      Parts used in several places, and dialogs in modals/
     └── shared/          Requests in api/, hooks, icons, theme
@@ -46,7 +46,7 @@ Tests are next to the file they test, as `Name.test.tsx`.
 
 ## The workspace
 
-`features/workspace/ProjectWorkspace.tsx` holds the state of an open project. The visible parts are in `components/`. `quickFixState.ts` describes all edits. The folder `worker/` runs the renderer in a web worker, so that the page stays responsive.
+`features/workspace/ProjectWorkspace.tsx` holds the state of an open project. The visible parts are in `components/`. In the edit panel, `components/parts/` has a file for each part, such as Light, with its tools, and `components/tools/` has the tools. They get what they share from `components/editContext.ts`. `quickFixState.ts` describes all edits, with a module for each topic in `edits/`. The folder `worker/` runs the renderer in a web worker, so that the page stays responsive.
 
 ## Add a page
 

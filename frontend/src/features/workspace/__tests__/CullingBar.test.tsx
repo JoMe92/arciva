@@ -33,3 +33,18 @@ it('cannot be used without a selection', () => {
   render(<CullingBar value={commonCulling([])} disabled onChange={vi.fn()} />)
   for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
 })
+
+it('compares from the menu beside the number of selected photos', () => {
+  const onCompare = vi.fn()
+  render(
+    <CullingBar
+      value={commonCulling([])}
+      position="2 of 12 selected"
+      photoActions={{ selectedCount: 2, onCompare }}
+      onChange={vi.fn()}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for these photos' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: /Compare 2 photos/ }))
+  expect(onCompare).toHaveBeenCalledOnce()
+})

@@ -45,6 +45,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | read a short fact about a row, a tile or a photo | [Badge](#badge) |
 | wait for work of known length | `<progress>` with the numbers below it: [Progress](#progress) |
 | wait for work of unknown length | A word with "…", or `.progress-unknown`: [Progress](#progress) |
+| wait for work at one place, such as a part of a photo | `WorkMessage.tsx` beside that place: [Progress](#progress) |
 | wait for a page or a list | Grey shapes of the content, or `Loading.tsx`: [Progress](#progress) |
 | know that content could not be loaded | `LoadFailed.tsx`: [Message](#message) |
 | know what an empty page is for | `EmptyState.tsx`: [Empty page](#empty-page) |
@@ -85,6 +86,8 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 - The action of a [section](#section), a card or a panel is `.btn--secondary`, also if it is the most important one there: only the main action of the page or the dialog is filled. In a section, deleting is `.btn--danger-plain`, after a `.message--warning` that asks, with "Keep" on its left.
 - A form in a section has the order of a dialog: "Cancel" on the left, the action on its right.
 - A button that opens a form or a dialog to enter more ends with "…", like an entry of a menu.
+
+**Copy:** `CopyButton.tsx` copies a text that is shown, and says "Copied." beside the button. Where the browser does not allow the clipboard, it selects the text and says so. The label is "Copy", or names what is copied if there is more: "Copy command".
 
 **Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there. On a photo or on the dark ground around it, add `.icon-button--photo`, which has the colours of `.btn--photo`. The "×" of a notice or of news has `.icon-button--plain`, without a border. A button without words is never a `.btn` with its width taken away.
 
@@ -128,7 +131,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 
 ## Tabs
 
-Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, Home and End, which then do not open another photo, and marks a tab with changes by a dot (`changed`).
 
 ## Chip
 
@@ -136,7 +139,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Active filters
 
-`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all".
+`ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all". What can be done with these filters stands beside it, as "Save as album…" in the library, not in a row of its own. Where a row above the photos is there anyway, as on a wide screen in the library, it stands in that row (`inRow`), so that the photos stay where they are.
 
 - It is one line on a phone, and the filters scroll sideways.
 - It is not needed while an open panel in the page shows the same filters.
@@ -175,13 +178,36 @@ They only choose, and nothing opens. What starts something at once is an [action
 `SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A click on the value makes it a field for a number. A changed value is bold, with a button beside it that resets it; a double click on the slider does the same. With Shift, an arrow key moves ten steps, with Alt a tenth of one.
 
 - The photo changes while the slider moves, but only the end is one step for undo.
+- Where several sliders have the same label, `spokenLabel` tells them apart for screen readers: "Brightness, Dark".
 - Give the value a unit where there is one, through `format`.
 - On touch screens the area is 44 px high; the panel has the class `.touch-panel`, and in a dialog a `div` around the sliders.
 - In a form, `initial` is the usual value, to which it resets, and `onChange` rounds to what can be saved.
 
 ## Color wheel and swatch
 
-`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It is hidden from screen readers, because the sliders for hue and saturation below it do the same.
+`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It fills the width of what is around it.
+
+- **Mouse and finger:** a press puts the mark there, and a drag moves it. A press on the mark only holds it, so the colour does not jump. The page does not scroll while a finger is on the wheel, so leave room beside and below it for scrolling. A double click resets it, as with a slider.
+- **Keys:** it is one stop for Tab, with the focus ring. Left and right turn the hue by 1°, up and down change the saturation by 1, with Shift ten times as much.
+- **Screen readers:** it is a `slider`. `label` says which colour it is, "Color, Dark", and its value has both numbers.
+- One movement is one step for undo, through `sliderEvents` (EDIT-5).
+
+A mark at the edge stands out of the wheel: leave 12 px, also with `scroll-margin`. After a reset with a key, the focus goes to the wheel, as its button is hidden.
+
+**Several wheels** are in sight together (LAY-20). `wheelLayout.ts` measures the area of the tools and takes the form in which they are largest, between 64 and 144 px:
+
+| Form | When | What a wheel has |
+| --- | --- | --- |
+| `full` | High area | Below it name, reset and brightness, in two columns |
+| `below` | Lower panel of a desktop | Below it name and reset, in two columns |
+| `beside` | Phone | Beside it name and reset, in two columns |
+| `row` | Small phone, on its side | Below it the name, all four in one line |
+
+Without its slider, a dot beside the name says that the brightness is changed, and a sentence says where it is. With text at 200 % the wheels keep their size in px, and the tools scroll.
+
+- The name is a button that makes the wheel large. The large one takes the place of all of them, and the area is always as high as the higher of both, so nothing below it moves. It has hue and saturation as numbers that can be typed, and the brightness, in a low area beside it. Beside it, its name has a line of its own. In the lowest area it shares it with "All wheels", which is only an icon then, so the name is never cut.
+- "All wheels", Escape or, in the app, the back of the phone (`useBack`) leads back, and the focus returns to the name.
+- Only the wheel that changes is drawn again: a drag does this for every picture of the screen.
 
 `.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
 
@@ -199,6 +225,7 @@ They only choose, and nothing opens. What starts something at once is an [action
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
 - The three dots always open a menu, never a dialog. Their button is `.icon-button`, which `OverflowMenu.tsx` brings. On a page it is called "More actions", at a row or a tile "Actions for {name}".
 - An entry that deletes or removes is the last one, and has `TrashIcon`.
+- In a menu, either every entry has an icon or none. "Open in new tab" has `NewTabIcon`.
 - No menus in menus. With more than about 12 entries, look for a better place. A project has three: **Share** in the header makes something out of the photos, **Actions** beside the number of selected photos changes them, and **⋮** has the project and the application. `shareItems` and `photoItems` have the entries of the first two, also for phones.
 
 `ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:
@@ -215,18 +242,20 @@ They only choose, and nothing opens. What starts something at once is an [action
 `AppHeader` and `BottomNav` in `AppNav.tsx`; inside a project `MobileNav` in `MobileComponents.tsx`.
 
 - 3 to 5 places, always the same, each with icon and word. They change the place and never do anything else.
-- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`.
-- Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`libraryPages.ts`). On a phone they are in the menu.
+- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`. A place whose page below it is open looks the same, with `aria-current="true"`.
+- Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`navPages.ts`). On a phone they are in the menu, and the arrow back leads to the first page of the place. At most 6 pages below a place: a seventh is a sign that something stands in the wrong place.
 - **Jump marks** for the parts of a long dialog: `SectionNav.tsx`, above the content that scrolls. They look like the navigation, but only scroll: all parts stay below each other on one page. The part that is read has `aria-current="true"`, never `"page"`.
 - Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.
 
 ## Header
 
-One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu.
+One line, on a desktop with the pages below the place as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu.
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. Below 1400 px, the library keeps only "Add to project" and "Export" beside **More**, so that the filters that are set have their room in the same row. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
+
+The bar never shows more than five buttons: what is too much goes into **More** by itself.
 
 ## Selection
 
@@ -248,8 +277,9 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - The header has the title and "×". `DialogHeader.tsx` brings the "×" as `.icon-button` for every dialog; nobody builds one of their own.
 - **A dialog with one task:** the footer has "Cancel" (`.btn--secondary`) on the left and the action (`.btn--primary`, or `.btn--danger`) on its right.
 - **A dialog that saves itself**, or whose answer is already given: the footer has only "Done" as `.btn--secondary`, and no "Cancel", because nothing is left to take back. `ModalShell` does this with `done`. "Done" is never filled: it starts nothing.
-- **A dialog that only shows something**, such as the info of a photo: `ModalShell` without an action has "Close".
+- **A dialog that only shows something**, such as the info of a photo: `OverlayDialog`, which has only "×".
 - The word for not doing it is "Cancel". Two buttons never do the same.
+- The button of the [assistant](#assistant) is before the "×", once the AI is switched on. A question with `danger` has none.
 - Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
 - A dialog with several views, such as `ImportDialog.tsx`, has `steady`: the same room for each of them, so that it does not jump.
 - Forms use `formId`, so that Enter sends them.
@@ -284,11 +314,11 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. `second` is another thing to do now, such as opening the project that got the photos; "Undo" stays the first one. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. `second` is another thing to do now, such as opening the project that got the photos; "Undo" stays the first one. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important, and never covers controls: what stands at the bottom has `data-keep-clear`, and the notice stands above it.
 
 ## News above the page
 
-`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. The answer is `.btn--secondary`, a second choice `.btn--plain`, both with `.btn--compact`; no button repeats what "×" does. It takes its height from the page and never covers anything. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
+`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. The answer is `.btn--secondary`, a second choice `.btn--plain`, both with `.btn--compact`; no button repeats what "×" does. It takes its height from the page and never covers anything, at most 45 % of the window: with large letters on a phone, its text grows only as far as a usual message fits, and a longer one scrolls, while the answers and "×" stay in sight. News that comes after the page and can wait, such as a question or a new version, asks `useOnNextPage` and is shown with the next page, so that nothing moves under a finger. Only what changes what the user may do now, or is about the safety of the account or the photos, comes at once. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
 
 ## State of saving
 
@@ -308,6 +338,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`. With reduced motion, it has stripes over the whole length, as a part that stands still looks like "half done".
 - **A question that Arciva does not ask itself**, such as that of the browser before it hands over a folder: say beforehand that it comes and why, and show the same view until it is answered, with **Cancel**. See `ReadingFiles.tsx`.
 - **Work that fills an empty page or dialog:** `ProgressState.tsx`, for both kinds. From top to bottom: icon, what happens (`text-headline`), the bar, the numbers in one line below it (`text-caption`), what comes next (`text-body`), and at most one button. `ImportProgress.tsx` and `ReadingFiles.tsx` use it.
+- **Work at one place that somebody waits for:** `WorkMessage.tsx`, beside that place: what happens (`text-headline`), the seconds since it began, and **Cancel**. While a model is loaded for the first time, the bar and "Loading the model, 42%" are below. The place itself keeps a white edge with a dark line around it, which is seen on every photo. Only the area inside pulses with `.work-place`, calmly and not at all with reduced motion, and only where the work runs, not where it waits. The message only appears after 300 ms, stays in the visible part, and covers the place only if there is no other room. The seconds are not announced: a `role="status"` beside it says once what happens and how it ended. **Cancel** and Escape really stop the work, and a late result is not used. With large letters on a phone, the words are smaller, so that the place stays free. If it fails, `WorkFailed` takes the same place, with the warning sign and "Try again". On a photo, `WorkOnPhoto.tsx` does all of this.
 - **A page or list that loads:** `Loading.tsx`, one sentence that names what is loading: "Loading the galleries…". It is muted and in the middle of the free room, also in a dialog.
 - **Content that arrives:** where its shape is known, grey shapes of the same size, instead of the sentence, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **A photo in a grid:** `GridPicture.tsx`, with `.photo-place` until the photo can be painted: a quiet area in the shape of the photo, or of the whole tile if the photo fills it. No shimmer: hundreds of tiles would move at once. What comes from the cache appears at once, everything else fades in. A photo whose picture does not exist yet shows `PendingPhoto.tsx` instead.
@@ -350,7 +381,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
 - **Photo that is not on this phone:** `BlurredPhoto.tsx` shows its colors, blurred, with a cloud. Only the app for phones uses it, while mobile data is saved. It is no error, so never use the sign of `BrokenPhoto.tsx` for it.
 - **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
-- **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
+- **Photo that could not be read, or was not uploaded:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
 - **Card:** recipe `rounded-card border border-border bg-surface p-4`. No shadow, no card in a card.
 
 ## Lists and data
@@ -396,6 +427,9 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 `AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).
 
 - `agentSize.ts` keeps the width and gives it to the styles. What is fixed to the screen but belongs to the page has the class `.beside-agent`.
+- **Beside a dialog:** `ModalShell` and `OverlayDialog` have its button in the header, move aside from 1024 px on, and lie below it on smaller screens. They report themselves to `shared/openDialogs.ts`, so that a request says which dialog, part and failure the user sees. A dialog with `danger` is a question: it covers the chat. `trapTab.ts` lets Tab go from one to the other.
+- **After a failure:** `<AskAssistant about={message} />` below a `.message--danger` opens the chat with a question about it. It shows nothing without a message and while the AI is off. Passwords, tokens and keys are taken out.
+- **Commands:** `AnswerText.tsx` shows what stands between lines of ``` as `.command`, with `CopyButton.tsx` below it.
 - A page has to work in half of a screen of 1280 px. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
 
 ## Controls on photos

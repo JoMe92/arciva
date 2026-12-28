@@ -13,7 +13,7 @@ Desktop                                   Phone                  Phone on its si
 ┌───────────────────────────────────────┐ ┌──────────────────┐   ┌───┬──────────────────────┐
 │ header: places · state · actions · ⋮  │ │ ‹ title    ◔ ✦ ⋮ │   │ n │ ‹ title        ◔ ✦ ⋮ │
 ├───────────────────────────────────────┤ ├──────────────────┤   │ a ├──────────────────────┤
-│ second row: pages of the library      │ │ news             │   │ v │ content              │
+│ second row: pages of the place        │ │ news             │   │ v │ content              │
 ├───────────────────────────────────────┤ ├──────────────────┤   │   │                      │
 │ news that waits for an answer         │ │ content          │   │   │                      │
 ├──────┬─────────────────────────┬──────┤ │                  │   │   │                      │
@@ -28,7 +28,7 @@ Desktop                                   Phone                  Phone on its si
 | Region | Holds | Built with |
 | --- | --- | --- |
 | Header | Where the user is, the state of the app, and what can be done with the page | `AppHeader` in `AppNav.tsx`; in a project `TopBar.tsx` |
-| Second row | The pages below a place, on a desktop | `libraryPages.ts` |
+| Second row | The pages below a place, on a desktop | `navPages.ts` |
 | News | What waits for an answer. It takes its height from the page | `PageNotices.tsx` |
 | Panels | What belongs to the content and is not always needed. On a phone, one at a time takes the place of the content | `Sidebar.tsx`, `InspectorPanel.tsx` |
 | Content | The photos, or the page in `.page` with its `PageTitle.tsx` | |
@@ -43,7 +43,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 
 | What | Desktop | Phone | Rule |
 | --- | --- | --- | --- |
-| Places of the app: Projects, Library, Archive | Header, after the logo | Bar at the bottom; on its side at the left | NAV-3 |
+| Places of the app: Projects, Library, Archive, Color profiles | Header, after the logo | Bar at the bottom; on its side at the left | NAV-3 |
 | Way back | The navigation; in a project the word "Projects" before its name | Arrow at the left of the header | LAY-5 |
 | Title | Marked place of the navigation, and the title of the page | In the header | LAY-4, LAY-11 |
 | State of the app: progress of an import, saving | Header, between the title and the actions | The same; saving only when there is a problem | SCREEN-1, FB-5 |
@@ -121,6 +121,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 
 - **Header** (`TopBar.tsx`): the word "Projects" as the way back, the name of the project (a click renames it), progress and the state of saving, then size of the tiles, the view, filters, "Auto", "Export", "Share", the assistant and the menu. On a phone only back, name, filters, progress, the assistant and the menu are left.
 - **Three menus:** "Share" makes something out of the photos, "Actions" beside the number of chosen photos changes them, and ⋮ has the project and the application (MENU-6).
+- **Comparing** two to four selected photos starts with "Compare" above the grid, left of the order, on a phone in the same row. With an open photo it is in the menu "Actions". It is not in the header, where it moved every other control.
 - **Left panel "Project"** (`Sidebar.tsx`): the days of the project, its data, and the import. On a phone it is the part "Project" of the navigation.
 - **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).
 - **Both panels** can be collapsed to a rail and made wider or narrower with the line between them, also with the keyboard. What the user chose is kept (SCREEN-9). Beside the assistant they make room, so that the photo keeps its width.
@@ -132,13 +133,13 @@ Desktop, open photo                           Phone, grid          Phone, open p
 
 ## Library
 
-`Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, collages, shared galleries, colour profiles, trash) share the header and its second row, and have their content in `.page`.
+`Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, shared galleries, trash) share the header and its second row, and have their content in `.page`.
 
 ```text
 Desktop                                                    Phone
 ┌────────────────────────────────────────────────────────┐ ┌────────────────────┐
 │ ◍ Projects Library Archive          ◔ [Import] ✦ ⚙ ⋮   │ │ ◍ Library   ◔ ⇪ ✦ ⋮│
-│ All photos · Map · People · Similar · Collages · … Trash│ ├────────────────────┤
+│ All photos · Map · People · Similar · Shared · … Trash │ ├────────────────────┤
 ├────────────────────────────────────────────────────────┤ │ [All|Projects|…]   │
 │ [All|Projects|Dates|Folders]  Search… [Grid|List] ⇅ Filters│ │ 5,412 photos Select│
 │ Smart albums…                                          │ │ Search…       ⇅ ⚲ 2│
@@ -164,7 +165,7 @@ Desktop                                                    Phone
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. They leave while it plays |
 | Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
 | Similar photos, `SimilarViewer.tsx` | Back, top left | Top: name, position, the mark for the trash. Bottom: the shots of the group |
-| Shared gallery for a visitor, `SharedGallery.tsx` | Back, top left | No header of the app, no navigation. A bar at the bottom while choosing |
+| Shared gallery for a visitor, `visitor/Viewer.tsx` | Close, top right | No header of the app, no navigation. Beside the photo, on a phone below it: select, stars, comments |
 | Preview of a film, `FilmPreview.tsx` | "Close", among the controls | Bottom: "Play", position, "Close" |
 
 The way out follows DLG-11: a view that is opened from a grid goes back with an arrow at the top left, which is `.icon-button`, and on a photo also `.icon-button--photo`. What plays by itself ends with "Close" among its controls, as `.btn--photo`. A project is no such view: it keeps its frame, and changes between "Grid" and "Detail" in the header.

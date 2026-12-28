@@ -1,7 +1,9 @@
 // @vitest-environment-options { "url": "https://arciva.invalid/" }
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import app from '../App?raw'
 import { FakePhone, idOf } from '../../shared/library/__tests__/fakePhone'
+import type { PhotoSource } from '../../features/workspace/worker/client'
 import { ThemeProvider } from '../../shared/theme'
 
 /** Every page of the app on a phone that has no server. Nothing may leave it. */
@@ -32,7 +34,9 @@ beforeEach(() => {
   phone = new FakePhone('')
   phone.photo({ id: PHOTO })
   vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
-    outside.push(String(input))
+    // The app itself answers these, also without a server.
+    if (!new URL(String(input), window.location.href).pathname.startsWith('/_phone/'))
+      outside.push(String(input))
     return Promise.reject(new TypeError('No request may leave the phone'))
   })
   // The worker for the models loads them past everything else.
@@ -50,13 +54,15 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   phone.remove()
 })
 
 /** Until nothing more happens for a moment. */
-async function settled() {
-  for (let quiet = 0; quiet < 5; quiet++) await act(() => new Promise((go) => setTimeout(go, 60)))
+async function settled(pause = 60) {
+  for (let quiet = 0; quiet < 5; quiet++)
+    await act(() => new Promise((go) => setTimeout(go, pause)))
 }
 
 async function addProject() {
@@ -113,6 +119,16 @@ const WITH_SERVER = [
   `/color-profiles/film/${PROJECT}`,
 ]
 
+it('knows every page', () => {
+  const pages = [...app.matchAll(/<Route path="([^"]+)"/g)].map(([, path]) => path)
+  // An address of before, and all others.
+  const known = [...pages.filter((path) => !['/hub', '*'].includes(path)), '/nothing-here']
+  const opened = [...HERE, ...WITH_SERVER]
+  const isLike = (page: string, path: string) =>
+    new RegExp(`^${page.replace(/:\w+/g, '[^/]+')}$`).test(path)
+  expect(known.filter((page) => !opened.some((path) => isLike(page, path)))).toEqual([])
+})
+
 it.each(HERE)('asks nobody for anything on %s', async (path) => {
   await open(path)
   expect(screen.queryByText('This page needs a server')).toBeNull()
@@ -156,6 +172,15 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
     expect(screen.queryByRole('button', { name })).toBeNull()
   expect(screen.queryByRole('link', { name: 'Trash' })).toBeNull()
   expect(screen.queryByRole('searchbox', { name: 'Search photos' })).toBeNull()
+  const places = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
+  expect(places.map((link) => link.textContent)).toEqual(['Projects', 'Library', 'Archive'])
+  // The pages below a place, of which only the first one is left.
+  for (const name of ['Projects', 'Library'])
+    expect(screen.queryByRole('navigation', { name })).toBeNull()
+  fireEvent.contextMenu(document.querySelector('main')!)
+  const general = within(await screen.findByRole('menu', { name: 'Page' }))
+  expect(general.getByRole('menuitem', { name: /Archive/ })).toBeInTheDocument()
+  expect(general.queryByRole('menuitem', { name: 'Color profiles' })).toBeNull()
 })
 
 it('has only settings of the phone', async () => {
@@ -174,12 +199,14 @@ it('opens a photo of the library and of a project, and the filters', async () =>
   await open('/library')
   fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
   await settled()
+  expect(screen.queryByRole('button', { name: 'Save as album…' })).toBeNull()
   fireEvent.click(await screen.findByRole('button', { name: /^1111\.jpg/ }))
   await settled()
   expect(screen.queryByRole('button', { name: /trash|export|turn/i })).toBeNull()
   nothingAsked()
   cleanup()
   await open(`/projects/${PROJECT}`)
+  expect(screen.queryByText('Collages, books and films')).toBeNull()
   fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
   await settled()
   nothingAsked()
@@ -200,13 +227,138 @@ it('keeps a rating on the phone, and asks nobody about the login', async () => {
 })
 
 it('does not load the models of the tools for objects', async () => {
-  const { fillGap } = await import('../../features/workspace/models/objectModels')
+  const { fillGap, prepareFilling, prepareFinding } =
+    await import('../../features/workspace/models/objectModels')
   const { startLibrary, openLibrary } = await import('../../shared/library')
   startLibrary()
   await openLibrary('this-phone')
   // Otherwise the device could not do it anyway.
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { gpu: {} }))
   const image = { data: new Uint8ClampedArray(4), width: 1, height: 1 } as ImageData
-  await fillGap(image, () => {}).catch(() => undefined)
+  const { signal } = new AbortController()
+  // The tool is only opened.
+  await prepareFilling(signal)
+  await prepareFinding({ assetId: PHOTO, url: 'photo' } as PhotoSource, signal)
+  nothingAsked()
+  await fillGap(image, () => {}, signal).catch(() => undefined)
   expect(outside).toEqual([])
 })
+
+/**
+ * Everything that can be pressed or filled in now, by its name. The ones of a kind do the same, and
+ * so do all fields for a number.
+ */
+function pressable() {
+  const found = new Map<string, HTMLElement>()
+  const all = document.querySelectorAll<HTMLElement>(
+    'button, summary, input:not([type=file], [type=range]), textarea, select, ' +
+      '[role=menuitem], [role=tab], [role=switch], [role=option]'
+  )
+  for (const element of all) {
+    if (element.matches(':disabled, [aria-disabled=true]')) continue
+    const place = element.closest('[role=dialog], [role=menu], header, nav, aside, main')
+    const label = (element as HTMLInputElement).labels?.[0]?.textContent
+    const name = element.getAttribute('aria-label') ?? label ?? element.textContent ?? ''
+    if (name.endsWith('enter a number')) continue
+    const key = `${place?.getAttribute('aria-label') ?? place?.tagName ?? ''} > ${name.trim()}`
+    if (!found.has(key)) found.set(key, element)
+  }
+  return found
+}
+
+/** Presses it, fills in a text and sends it, or chooses the next option. */
+async function press(element: HTMLElement) {
+  if (element instanceof HTMLSelectElement)
+    fireEvent.change(element, { target: { value: element.options[1]?.value ?? '' } })
+  else if (element.matches('textarea, input:not([type=checkbox], [type=radio], [type=color])')) {
+    const type = element.getAttribute('type') ?? 'text'
+    const value = { date: '2026-06-01', number: '1' }[type] ?? 'Some text'
+    fireEvent.change(element, { target: { value } })
+    fireEvent.keyDown(element, { key: 'Enter' })
+  } else fireEvent.click(element)
+  await settled(20)
+}
+
+/** Whoever asks for a file gets one. */
+function chooseFiles() {
+  const click = HTMLElement.prototype.click
+  vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(function (this: HTMLElement) {
+    if (!(this instanceof HTMLInputElement) || this.type !== 'file') return click.call(this)
+    const [kind = '.jpg'] = this.accept.split(',').filter((one) => one.startsWith('.'))
+    const file = new File(['LUT_3D_SIZE 2'], `file${kind}`, { type: 'image/jpeg' })
+    fireEvent.change(this, { target: { files: [file] } })
+  })
+}
+
+const isWithServer = (href: string) =>
+  WITH_SERVER.some((page) => new URL(href).pathname.startsWith(page.replace(/^(\/[^/]+).*/, '$1')))
+
+/** What leads to a server, as "what was pressed: what it wanted". Begins after pressing `first`. */
+async function pressEverything(path: string, first: string[]) {
+  const problems = new Set<string>()
+  const pressed = new Set<string>()
+  const look = (after: string) => {
+    for (const wish of [...outside.splice(0), ...refused.splice(0)])
+      problems.add(`${after}: ${wish}`)
+    for (const link of document.querySelectorAll('a'))
+      if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
+    if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
+  }
+  const start = async (way: string[]) => {
+    cleanup()
+    phone.remove()
+    localStorage.clear()
+    phone = new FakePhone('')
+    phone.photo({ id: PHOTO })
+    await open(path)
+    look('at the start')
+    for (const key of [...first, ...way]) {
+      const step = pressable().get(key)
+      if (step) await press(step)
+    }
+  }
+  chooseFiles()
+  await start([])
+  look(first.join(' → '))
+  // The newest first: what a menu has just shown is still there.
+  const ways = [...pressable().keys()].map((key) => [key])
+  while (ways.length) {
+    const way = ways.pop()!
+    const last = way.at(-1)!
+    if (pressed.has(last)) continue
+    if (window.location.pathname !== path || !pressable().has(last)) await start(way.slice(0, -1))
+    pressed.add(last)
+    const before = pressable()
+    const element = before.get(last)
+    // It was only there for a moment, such as the button of a notice.
+    if (!element) continue
+    await press(element)
+    look(way.join(' → '))
+    // Another page has its own turn.
+    if (window.location.pathname === path)
+      for (const key of pressable().keys()) if (!before.has(key)) ways.push([...way, key])
+  }
+  return { problems: [...problems], pressed: [...pressed] }
+}
+
+const PLACES: [path: string, first: string[], among: string[]][] = [
+  ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
+  ['/archive', [], ['HEADER > More actions']],
+  ['/library', [], ['Add to project > Create', 'HEADER > Settings']],
+  ['/this-phone', [], ['MAIN > Which photos']],
+  [
+    `/projects/${PROJECT}`,
+    ['HEADER > Detail', 'HEADER > Edit'],
+    ['Export 1 photo > Export', 'Share and print > Social media image', 'Photo panel > Retouch'],
+  ],
+]
+it.each(PLACES)(
+  'has nothing on %s that asks a server when it is pressed',
+  async (path, first, among) => {
+    const { problems, pressed } = await pressEverything(path, first)
+    expect(problems).toEqual([])
+    // Otherwise it has not seen much, and says nothing.
+    expect(pressed).toEqual(expect.arrayContaining(among))
+  },
+  900_000
+)

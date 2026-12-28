@@ -4,7 +4,7 @@ import type { AuthUser } from '../api/auth'
 import { API_BASE } from '../api/base'
 import type { ImageHubSettings, OwnerQuestions, PairSettings, UpdateCheck } from '../api/settings'
 import type { LibraryChanges } from '../api/hub'
-import type { Look } from '../api/looks'
+import type { Look, NewLook } from '../api/looks'
 import type { ProcessingState } from '../api/processing'
 import type { PhotoProfiles } from '../api/profiles'
 import { askServer as fromServer, NO_CONNECTION, type Answer } from '../api/send'
@@ -79,6 +79,7 @@ const ALONE: Record<string, unknown> = {
   '/v1/ai': NO_AI,
   '/v1/color-profiles': [],
   '/v1/lookup-tables': [],
+  '/v1/layer-presets': [],
   '/v1/image-hub/facets': { cameras: [], lenses: [], things: [] },
   '/v1/image-hub/folders': [],
   '/v1/image-hub/places': { places: [], tiles: null },
@@ -257,7 +258,7 @@ async function looks({ lib, method, ids: [id], body }: Question): Promise<Respon
         lib.scope
       )
     )
-      .map((row): Look => ({ id: row.id, ...(JSON.parse(row.dataJson) as Omit<Look, 'id'>) }))
+      .map((row): Look => ({ id: row.id, category: '', ...(JSON.parse(row.dataJson) as NewLook) }))
       .sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1))
   if (method === 'GET') return reply(await all())
   if (method === 'DELETE') {
@@ -269,11 +270,18 @@ async function looks({ lib, method, ids: [id], body }: Question): Promise<Respon
     ])
     return changed ? reply(null, 204) : refusal(404, 'Look not found')
   }
-  const { name: given, adjustments } = body<Omit<Look, 'id'>>()
-  const name = given?.trim()
+  const present = await all()
+  const changed = method === 'PATCH' ? present.find((look) => look.id === id) : undefined
+  if (method === 'PATCH' && !changed) return refusal(404, 'Look not found')
+  const given = { ...changed, ...body<Partial<NewLook>>() }
+  const name = given.name?.trim()
   if (!name) return refusal(422, 'A look needs a name.')
-  const old = (await all()).find((look) => look.name === name)
-  const dataJson = JSON.stringify({ name, adjustments: cleaned(adjustments ?? {}) })
+  const same = present.find((look) => look.name === name)
+  if (changed && same && same.id !== id)
+    return refusal(409, 'There is a look with this name already.')
+  const old = changed ?? same
+  const category = (given.category ?? old?.category ?? '').trim()
+  const dataJson = JSON.stringify({ name, category, adjustments: cleaned(given.adjustments ?? {}) })
   await lib.write([
     old
       ? {
@@ -384,7 +392,7 @@ const ROUTES: [method: string, path: string, answer: Reply][] = [
   ['GET', `/v1/assets/(${ID})`, photo],
   ['GET', `/v1/assets/(${ID})/projects`, projectsOfPhoto],
   ['GET', `/v1/assets/(${ID})/profiles`, profilesOf],
-  ['GET|PUT|DELETE', `/v1/looks(?:/(${ID}))?`, looks],
+  ['GET|PUT|PATCH|DELETE', `/v1/looks(?:/(${ID}))?`, looks],
   [
     'GET',
     '/v1/image-hub/assets',
@@ -458,6 +466,8 @@ export function answerOf(lib: Library): Answer {
     const withPath = (to: string, query: string) => `${API_BASE}${to}${query ? `?${query}` : ''}`
     const toServer = askServer(lib)
     const ask = () => toServer(withPath(path, search), next)
+    // A picture of the phone, which the app itself has, also without a server.
+    if (path.startsWith('/_phone/')) return ask()
 
     for (const [methods, pattern, answer] of PATTERNS) {
       const found = methods.test(method) && pattern.exec(path)

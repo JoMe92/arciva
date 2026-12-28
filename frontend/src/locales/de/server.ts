@@ -207,6 +207,11 @@ const texts: Texts = {
   'A photo can have {max} versions. Delete one first.':
     'Ein Foto kann {max} Versionen haben. Lösche zuerst eine.',
   'Look not found': 'Diesen Look gibt es nicht mehr.',
+  'There is a look with this name already.': 'Es gibt schon einen Look mit diesem Namen.',
+  'Template not found': 'Diese Vorlage gibt es nicht mehr.',
+  'There is a template with this name already.': 'Es gibt schon eine Vorlage mit diesem Namen.',
+  'You can have {most} templates. Delete one first.':
+    'Du kannst {most} Vorlagen haben. Lösche zuerst eine.',
   'Album not found': 'Dieses Album gibt es nicht mehr.',
   'You can have {max} albums. Delete one first.':
     'Du kannst {max} Alben haben. Lösche zuerst eins.',
@@ -277,12 +282,6 @@ const texts: Texts = {
     'Galerien können keine Videos enthalten. Nimm sie zuerst heraus.',
   'You can have {max} galleries. Delete one first.':
     'Du kannst {max} Galerien haben. Lösche zuerst eine.',
-  'This gallery does not exist any more.': 'Diese Galerie gibt es nicht mehr.',
-  'This gallery has a password.': 'Diese Galerie hat ein Passwort.',
-  'This password is wrong.': 'Dieses Passwort ist falsch.',
-  'The owner does not ask for a selection.': 'Für diese Galerie ist keine Auswahl vorgesehen.',
-  'The selection was already sent.': 'Die Auswahl wurde schon geschickt.',
-  'The owner does not offer downloads.': 'Diese Galerie bietet keine Downloads an.',
   'Not all photos could be prepared.': 'Nicht alle Fotos konnten vorbereitet werden.',
   'Enter an address such as https://my-gallery.fly.dev.':
     'Gib eine Adresse wie https://my-gallery.fly.dev ein.',
@@ -661,6 +660,7 @@ const texts: Texts = {
   levels: 'Tonwerte',
   texture: 'Struktur',
   'point color': 'Punktfarbe',
+  'strength of the look': 'Stärke des Looks',
   defringe: 'Farbsäume',
   grain: 'Körnung',
   denoise: 'Rauschen',

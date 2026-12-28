@@ -32,6 +32,8 @@ Press the ring in the header, then **Show queue**. You see:
 
 **Pause** holds the import until you press **Go on**, for example while you need the connection for something else. **Stop import** leaves out the photos that still wait. What arrived stays, and if you import the folder again later, nothing is stored twice.
 
+If you close Arciva during an import, a few photos that did not arrive keep an empty place that says **Not uploaded**. Import the same files or the whole folder again: they fill their places. You can also move such a place to the trash.
+
 If the server does not answer for a while, the import waits and goes on by itself. If its disk or your account is full, the import first sends what still fits. Then it pauses and says so. Make space and press **Go on**.
 
 If your login ends during an import, log in again and press **Go on**. If somebody else logs in instead, the photos that wait are left out.
@@ -40,7 +42,7 @@ If your login ends during an import, log in again and press **Go on**. If somebo
 
 You can start to look and rate while hundreds of photos are still on their way:
 
-- **Nothing is sent twice.** After a break, **Try again** sends only what is missing. If you open Arciva over HTTPS, photos up to 100 MB that are already in your library are recognised without sending them.
+- **Nothing is sent twice.** After a break, **Try again** sends only what is missing. If you open Arciva over HTTPS, photos up to 100 MB that are already in your library are recognised without sending them. Arciva then says how many **were already here**.
 - **JPEGs come first.** If your camera saves RAW and JPEG, you see every shot long before all RAW files are uploaded. A rating for the JPEG also counts for its RAW file.
 - **RAW photos** first show the picture of the camera. Arciva [develops them](raw.md#what-arciva-does-by-itself) afterwards.
 - **Photos without a picture yet** are at the end of the project, and move to their place once they are ready.

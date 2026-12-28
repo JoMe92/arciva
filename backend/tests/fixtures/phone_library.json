@@ -3599,6 +3599,34 @@
    "answer": {
     "id": "*",
     "name": "Soft",
+    "category": "",
+    "adjustments": {
+     "grain": {
+      "amount": 0.4,
+      "size": "fine"
+     }
+    }
+   }
+  },
+  {
+   "name": "put a look into a group",
+   "method": "PUT",
+   "path": "/v1/looks",
+   "body": {
+    "name": "Soft",
+    "category": " Film ",
+    "adjustments": {
+     "grain": {
+      "amount": 0.4,
+      "size": "fine"
+     }
+    }
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Soft",
+    "category": "Film",
     "adjustments": {
      "grain": {
       "amount": 0.4,
@@ -3624,6 +3652,7 @@
    "answer": {
     "id": "*",
     "name": "Soft",
+    "category": "Film",
     "adjustments": {
      "exposure": {
       "exposure": 0.5,
@@ -3646,6 +3675,7 @@
     {
      "id": "*",
      "name": "Soft",
+     "category": "Film",
      "adjustments": {
       "exposure": {
        "exposure": 0.5,
@@ -3661,6 +3691,18 @@
    ]
   },
   {
+   "name": "change an unknown look",
+   "method": "PATCH",
+   "path": "/v1/looks/ffffffff-0000-4000-a000-000000000000",
+   "body": {
+    "name": "New"
+   },
+   "status": 404,
+   "answer": {
+    "detail": "Look not found"
+   }
+  },
+  {
    "name": "delete an unknown look",
    "method": "DELETE",
    "path": "/v1/looks/ffffffff-0000-4000-a000-000000000000",
@@ -3668,6 +3710,13 @@
    "answer": {
     "detail": "Look not found"
    }
+  },
+  {
+   "name": "templates for layers",
+   "method": "GET",
+   "path": "/v1/layer-presets",
+   "status": 200,
+   "answer": []
   },
   {
    "name": "stacks",

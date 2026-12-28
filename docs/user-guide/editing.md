@@ -17,7 +17,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Reset everything:** **Reset all** above the tools, on a phone at the end, removes all edits of the photo with its crop. The development of a scan stays. A message offers **Undo**.
-- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
+- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
@@ -42,7 +42,7 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
 | **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
-| **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
+| **Color Grading** | A colour for the dark, the middle and the bright tones, and for all, each on a colour wheel. See [Color grading](#color-grading). |
 | **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
@@ -74,6 +74,14 @@ For a post or a story, turn the frame with the button at the end of the list: th
 ![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
 ![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
+
+## Color grading
+
+**Color Grading** shows four colour wheels at once: **Shadows**, **Midtones**, **Highlights** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
+
+- **For fine colours:** press the name of a wheel to make it large. There you can type hue and saturation as numbers. **All wheels** leads back.
+- **Blending** says how much the tones overlap, and **Balance** whether more of them count as dark or as bright.
+- **With the keyboard:** go to a wheel with `Tab`. `←` and `→` change the hue, `↑` and `↓` the saturation, with `Shift` ten times as far.
 
 ## Change a single colour
 
@@ -123,6 +131,8 @@ For **Heal** and **Clone**, Arciva finds the source itself. Drag it on the photo
 
 **Remove** works best for small and medium things in front of an even background. Large areas get a little soft. Choose the camera profile of a RAW photo before you remove something, because the new part keeps the colours of that time.
 
+While Arciva works, the place stays marked, and a message beside it says what happens and for how long already. **Cancel** or `Esc` stops it, and the photo stays as it was. If something fails, the message offers **Try again**. Meanwhile you can paint over the next place, which then waits for its turn.
+
 ### Remove dust
 
 Dust on the sensor makes soft dark spots, mostly seen in the sky and with a small aperture such as f/16.
@@ -136,7 +146,7 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 
 ### Where this is computed
 
-**Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5 the first tap in a photo then takes about 20 seconds, further ones one second, and removing something about 5 seconds. **Dust** is always searched for on your server, with a small model that comes with Arciva.
+**Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5, looking at a photo for the first time then takes up to about 20 seconds. That begins as soon as you open the tool, so part of it is over when you tap. Further taps take one second, and removing something about 5 seconds. **Dust** is always searched for on your server, with a small model that comes with Arciva.
 
 ## Looks
 

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ask, Refused, type Comment, type Gallery, type Photo, type Shape } from './api'
 
+const POLL_MS = 3000
+
 /** The gallery of a link, and everything a visitor can do with it. */
 export function useGallery(token: string) {
   const [gallery, setGallery] = useState<Gallery | null>(null)
@@ -25,7 +27,23 @@ export function useGallery(token: string) {
     void load()
   }, [load])
 
-  const introduced = !!gallery?.me
+  /** Grows with each change, so that an answer from before it is not shown. */
+  const changes = useRef(0)
+  const waits = gallery?.complete === false
+  useEffect(() => {
+    if (!waits) return
+    const timer = window.setInterval(() => {
+      const before = changes.current
+      // If this fails, the next one tries again.
+      ask<Gallery>(token).then(
+        (loaded) => changes.current === before && setGallery(loaded),
+        () => undefined
+      )
+    }, POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [token, waits])
+
+  const introduced = !!gallery?.me?.name
   /** False if the visitor did not want to say a name. */
   const named = () =>
     introduced
@@ -37,7 +55,9 @@ export function useGallery(token: string) {
   const answerName = async (name: string | null) => {
     if (name !== null) {
       await ask(token, '/me', 'PUT', { name })
-      setGallery((now) => now && { ...now, me: { name, sent: false } })
+      // A choice without a name now belongs to this visitor, or to one who was faster.
+      if (gallery?.me) await load()
+      else setGallery((now) => now && { ...now, me: { name, sent: false } })
     }
     setAsksName(false)
     waiting.current?.(name !== null)
@@ -57,6 +77,7 @@ export function useGallery(token: string) {
           }
       )
     setNotice(null)
+    changes.current++
     put(next)
     try {
       await ask(token, `/marks/${photo.number}`, 'PUT', {
@@ -66,6 +87,8 @@ export function useGallery(token: string) {
     } catch (reason) {
       put(photo)
       setNotice((reason as Error).message)
+    } finally {
+      changes.current++
     }
   }
 
@@ -73,17 +96,20 @@ export function useGallery(token: string) {
   const comment = async (number: number | null, text: string, shape: Shape | null) => {
     if (!(await named())) return false
     const added = await ask<Comment>(token, '/comments', 'POST', { number, text, shape })
+    changes.current++
     setGallery((now) => now && { ...now, comments: [...now.comments, added] })
     return true
   }
   const takeBack = async (comment: Comment) => {
     await ask(token, `/comments/${comment.id}`, 'DELETE')
+    changes.current++
     setGallery(
       (now) => now && { ...now, comments: now.comments.filter(({ id }) => id !== comment.id) }
     )
   }
   const send = async (message: string) => {
     await ask(token, '/send', 'POST', { message })
+    changes.current++
     setGallery((now) => now && { ...now, me: now.me && { ...now.me, sent: true } })
   }
 

@@ -287,23 +287,7 @@ async def _description(
         "token": gallery.token,
         "password_hash": gallery.password_hash,
         "ends_at": end.isoformat() if end else None,
-        "page": {
-            "title": gallery.title,
-            "sender": gallery.sender or "",
-            "text": gallery.text or "",
-            "cover": (
-                gallery.cover if gallery.cover in photos else next(iter(photos), None)
-            ),
-            "downloads": (
-                None
-                if not gallery.downloads
-                else "full" if gallery.full_size else "web"
-            ),
-            "selection": bool(gallery.selection),
-            "selection_limit": gallery.selection_limit,
-            "stars": bool(gallery.stars),
-            "comments_allowed": bool(gallery.comments_allowed),
-        },
+        "page": galleries.page_of(gallery, photos),
         "photos": [
             {
                 "number": number,

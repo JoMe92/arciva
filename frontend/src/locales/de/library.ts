@@ -284,7 +284,6 @@ const texts: Texts = {
   'New project…': 'Neues Projekt…',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
-  'Back to the gallery': 'Zurück zur Galerie',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
   'Select, to move it to the trash later (X)':
     'Auswählen, um es später in den Papierkorb zu verschieben (X)',
@@ -512,7 +511,6 @@ const texts: Texts = {
   'No shared galleries': 'Keine geteilten Galerien',
   'Select photos in the library or in a project, and choose “Share gallery” to show them to others by link.':
     'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Galerie teilen“, um sie anderen per Link zu zeigen.',
-  'New selection': 'Neue Auswahl',
   '{finished} of {total} photos are ready.': '{finished} von {total} Fotos sind fertig.',
   '{n} photo selected. The selection was sent on {value}.':
     '{n} Foto ausgewählt. Die Auswahl wurde am {value} gesendet.',
@@ -637,10 +635,6 @@ const texts: Texts = {
     'Wähle in der Galerie deines Handys Fotos aus und teile sie mit Arciva. Sie erscheinen dann hier.',
   'Imported photos': 'Importierte Fotos',
   'Only to the library': 'Nur in die Mediathek',
-  // pages/SharedGallery.tsx
-  'Could not load the photos.': 'Die Fotos konnten nicht geladen werden.',
-  '{n} photo · more are being added': '{n} Foto · weitere kommen noch',
-  '{n} photos · more are being added': '{n} Fotos · weitere kommen noch',
   // pages/Similar.tsx
   Clear: 'Aufheben',
   'Could not move the photos.': 'Die Fotos konnten nicht verschoben werden.',

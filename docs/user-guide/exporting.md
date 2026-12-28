@@ -75,7 +75,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 - Photos that you move to the trash disappear from the gallery too.
 - With a password, visitors see nothing before they enter it. It needs at least 8 characters and must not be easy to guess. Send it in another way than the link, for example by phone.
 
-![A shared gallery with a title, a text and three selected photos](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor, on the internet")
+![A shared gallery with a title, a text and three selected photos](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor")
 
 ### Where visitors find it
 
@@ -88,15 +88,15 @@ For **On the internet**, the owner of the server connects a gallery host once un
 
 **If the settings say "The gallery host does not accept the key",** connect it again with **Update or connect again**, a new token and the same name. This is needed after each `fly deploy` by hand, which takes the key away. Until then, visitors still see the galleries, but Arciva cannot publish, change or delete any, and gets no feedback. Galleries and feedback stay.
 
-Only galleries on the internet have a text and your name for visitors, stars, comments, marked places and downloads in full size.
+Visitors see the same page in both cases, and can do the same.
 
 ### Manage your galleries
 
-**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each. The menu opens the gallery as visitors see it, sends the link to another app, changes the gallery or deletes it. If a gallery has ended, **Change** gives it a new end, and the same link works again. **New feedback** or **New selection** marks what you have not looked at. Tap the title or the photos to see:
+**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each. The menu opens the gallery as visitors see it, sends the link to another app, changes the gallery or deletes it. If a gallery has ended, **Change** gives it a new end, and the same link works again. **New feedback** marks what you have not looked at. Tap the title or the photos to see:
 
 - **which photos you share**, and which of them visitors have selected, rated or commented. **All**, **Selected** and **With comments** choose what is shown
-- **Visitors**, on the internet: who has sent a selection. **Let them change it again** opens it once more
-- **About the whole gallery**, on the internet: comments that belong to no single photo, and a field to write to all visitors
+- **Visitors**: who has sent a selection. **Let them change it again** opens it once more
+- **About the whole gallery**: comments that belong to no single photo, and a field to write to all visitors
 - the link, with the same menu as in the list
 - **Change gallery** for the title, the end, the password and what visitors may do
 - **Update photos**, which shows the photos with the edits they have now. Link and comments stay
@@ -104,7 +104,7 @@ Only galleries on the internet have a text and your name for visitors, stars, co
 
 ![The shared photos with numbers of selections, stars and comments, and the visitor beside them](images/gallery-feedback.webp "What visitors have said")
 
-Tap a photo to see it as visitors do, with everything they said. There you can remove it from the gallery, and on the internet also answer, mark a comment as done, or choose **Use as cover**. It stays in your library.
+Tap a photo to see it as visitors do, with everything they said. There you can answer, mark a comment as done, choose **Use as cover**, or remove the photo from the gallery. It stays in your library.
 
 To add photos, select them in the project or the library, choose **Share gallery**, and then this gallery instead of a new one.
 
@@ -113,10 +113,10 @@ To add photos, select them in the project or the library, choose **Share gallery
 Turn on what you want when you share the gallery, or later with **Change gallery** in its menu.
 
 - **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. With **Send selection**, they tell you that they are done, and then nothing changes until you let them change it again.
-- **Let visitors give stars:** one to five for each photo. Only on the internet.
-- **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean. Only on the internet.
+- **Let visitors give stars:** one to five for each photo.
+- **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean.
 
-On the internet, visitors enter a name first, and **each has a selection of their own**. On your own server, all visitors of a link share one selection, and write notes instead of comments.
+Before they say anything, visitors enter a name, and **each has a selection of their own**. Galleries on your own server from version 0.54 or earlier had one selection for all, without names. It is still there: whoever enters a name first goes on with it, and notes have become comments.
 
 When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** in the gallery marks the selected photos as picks in the project you shared them from, or collects them in a new project. For a gallery on your own server, it is under **Selection** in the list. Stars and comments of visitors never change your own.
 

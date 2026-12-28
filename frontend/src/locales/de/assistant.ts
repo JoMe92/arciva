@@ -288,16 +288,6 @@ const texts: Texts = {
   'Your own rating stays for {kept}.': 'Deine eigene Bewertung bleibt bei {kept}.',
   '{without_project} must be added to a project before a rating.':
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
-  // features/galleries/Choosing.tsx
-  '<0>{value} of {limit}</0> selected, {more} more than agreed':
-    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
-  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
-  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
-  'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
-    'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
-  'Note about this photo': 'Notiz zu diesem Foto',
-  'Change note': 'Notiz ändern',
-  'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
   'for {days} days from now': 'ab jetzt {days} Tage',
   'for a year from now': 'ab jetzt ein Jahr',
@@ -314,8 +304,6 @@ const texts: Texts = {
   'Offer a download button': 'Herunterladen anbieten',
   'Let visitors choose photos': 'Besucher dürfen Fotos auswählen',
   'Number of photos to choose (optional)': 'Gewünschte Anzahl Fotos (optional)',
-  'Visitors see it, but can choose more. They can also write a note for each photo.':
-    'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
   'Send to…': 'Senden an…',
   'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':

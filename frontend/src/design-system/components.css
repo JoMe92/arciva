@@ -842,6 +842,60 @@
     .phone-bar .progress-text {
       display: none !important;
     }
+
+    /* A project has up to five of them while photos are imported. */
+    .phone-bar {
+      gap: 4px !important;
+      padding-inline: 8px !important;
+    }
+
+    .phone-bar :is(.icon-button, [data-progress]) {
+      width: 44px !important;
+      height: 44px !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+    }
+
+    .phone-bar :is(.icon-button, [data-progress]) svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .phone-title {
+      display: -webkit-box;
+      /* Not higher than two lines, or the third one would show below the "…". */
+      min-height: 0 !important;
+      padding-inline: 4px !important;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+  }
+
+  /* The title in it. It grows with the letters as far as a word such as "Papierkorb" fits. */
+  .phone-title {
+    overflow: hidden;
+    font-size: min(1.125rem, 6vw);
+    font-weight: 600;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+  }
+
+  .phone-title--project {
+    font-size: min(var(--text-subhead), 5vw);
+  }
+
+  @media (max-width: 17rem) {
+    .phone-title--project {
+      min-height: 44px !important;
+    }
+  }
+
+  @media (min-width: 17.001rem) {
+    .phone-title {
+      white-space: nowrap;
+    }
   }
 
   @media (pointer: coarse) {

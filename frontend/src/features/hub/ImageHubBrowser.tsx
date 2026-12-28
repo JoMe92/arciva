@@ -1590,7 +1590,7 @@ export default function ImageHubBrowser({
             className={`btn btn--secondary btn--compact max-lg:min-h-control ${
               // The word is below the icon, as for the order, so that the search keeps its room.
               compact
-                ? 'min-w-14 flex-col gap-0.5 rounded-item px-2 py-0 text-[11px] leading-none'
+                ? 'min-w-14 flex-col gap-0.5 rounded-item px-2 py-1 text-[0.6875rem] leading-none'
                 : ''
             } ${
               filterCount ? 'border-primary bg-surface-muted' : filtersOpen ? 'border-text' : ''

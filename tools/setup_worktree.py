@@ -19,6 +19,12 @@ CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "arci
 VENV = ROOT / ".venv"
 PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
+#: Unlike a release: a little slower to run, but built on all cores.
+FAST_BUILD = {
+    "CARGO_PROFILE_RELEASE_LTO": "off",
+    "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "16",
+}
+
 
 def run(*command: str, env: dict[str, str] | None = None) -> None:
     started = time.monotonic()
@@ -51,7 +57,7 @@ def native_wheel() -> Path:
     target = os.environ.get("CARGO_TARGET_DIR") or str(CACHE / "target")
     run(
         *("uv", "build", "--quiet", "--wheel", "--out-dir", str(building), "native"),
-        env={"CARGO_TARGET_DIR": target},
+        env={"CARGO_TARGET_DIR": target, **FAST_BUILD},
     )
     if not changed:
         folder.parent.mkdir(parents=True, exist_ok=True)

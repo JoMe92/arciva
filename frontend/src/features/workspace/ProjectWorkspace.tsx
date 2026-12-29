@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect -- the rule could not read this file before the import moved out */
 import React, {
   useMemo,
   useRef,

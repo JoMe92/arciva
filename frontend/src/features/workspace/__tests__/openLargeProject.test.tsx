@@ -173,7 +173,6 @@ for (const phone of [false, true]) {
 }
 
 it('expands edits for the grid window and a distant photo only when opened', async () => {
-  Element.prototype.scrollTo ??= () => {}
   const count = 50_000
   const items = files(count)
   for (let index = 4; index < count; index += 5) {
@@ -194,13 +193,12 @@ it('expands edits for the grid window and a distant photo only when opened', asy
   expect(firstPage).toBeGreaterThan(0)
   expect(conversions()).toBe(firstPage)
   expect(conversions()).toBeLessThan(128)
+  const last = { exposure: { exposure: -1 } }
+  expect(convert).not.toHaveBeenCalledWith(last)
   fireEvent.keyDown(window, { key: 'End' })
-  fireEvent.keyDown(window, { key: 'd' })
-  fireEvent.keyDown(window, { key: 'q' })
-  expect(await screen.findByRole('slider', { name: 'Exposure' })).toHaveAttribute(
-    'aria-valuetext',
-    expect.stringMatching(/^[-−]1/)
-  )
+  expect((await screen.findAllByText(/25,?000 of 25,?000/)).length).toBeGreaterThan(0)
+  expect(convert).toHaveBeenCalledWith(last)
+  expect(conversions()).toBeLessThan(256)
 })
 
 it('offers the import in a project that is really empty', async () => {

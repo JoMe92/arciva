@@ -11,15 +11,16 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { CommentIcon, DownloadIcon } from '../shared/icons/FeedbackIcons'
 import { count, t } from '../shared/i18n'
 import { trapTab } from '../shared/trapTab'
-import { canSelect, photoUrl, type Gallery, type Photo, type Shape, type ShapeKind } from './api'
+import { canSelect, photoUrl, type Gallery, type Photo, type ShapeKind } from './api'
 import { Shapes, type Placed } from './Shapes'
 import { Stars } from './Stars'
-import { Comments, Composer } from './Talk'
+import { Comments, Composer, usePhotoDraft, type PhotoDrafts } from './Talk'
 import type { Visit } from './useGallery'
 
 /** One photo with everything that can be said about it. */
 export function Viewer({
   visit,
+  drafts,
   gallery,
   photos,
   number,
@@ -27,6 +28,7 @@ export function Viewer({
   onClose,
 }: {
   visit: Visit
+  drafts: PhotoDrafts
   gallery: Gallery
   /** Those of the present filter, which the arrows go through. */
   photos: Photo[]
@@ -45,11 +47,12 @@ export function Viewer({
   const [photoOnly, setPhotoOnly] = useState(false)
   const [talking, setTalking] = useState(false)
   const [tool, setTool] = useState<ShapeKind | null>(null)
-  const [shape, setShape] = useState<Shape | null>(null)
   const [active, setActive] = useState<number | null>(null)
 
   const index = photos.findIndex((photo) => photo.number === number)
   const photo = gallery.photos.find((other) => other.number === number) ?? gallery.photos[0]
+  const photoDraft = usePhotoDraft(drafts, photo.number)
+  const { shape } = photoDraft.draft
   const locked = !!gallery.me?.sent
   const comments = useMemo(
     () => gallery.comments.filter((comment) => comment.number === number),
@@ -72,7 +75,6 @@ export function Viewer({
     const next = photos[index + delta]
     if (!next) return
     setTool(null)
-    setShape(null)
     setActive(null)
     onOpen(next.number)
   }
@@ -191,7 +193,7 @@ export function Viewer({
                 }}
                 tool={tool}
                 onDrawn={(drawn) => {
-                  setShape(drawn)
+                  photoDraft.update((now) => ({ ...now, shape: drawn, arrived: false }))
                   setTool(null)
                   setTalking(true)
                 }}
@@ -319,14 +321,9 @@ export function Viewer({
                 key={photo.number}
                 label={t('Comment on this photo')}
                 tool={tool}
-                shape={shape}
+                photoDraft={photoDraft}
                 onTool={setTool}
-                onShape={setShape}
-                onSend={async (text) => {
-                  const sent = await visit.comment(photo.number, text, shape)
-                  if (sent) setShape(null)
-                  return sent
-                }}
+                onSend={(text, mark) => visit.comment(photo.number, text, mark)}
               />
             </div>
           ) : null}

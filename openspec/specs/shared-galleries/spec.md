@@ -208,6 +208,10 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 - **WHEN** a visitor wants to send the selection
 - **THEN** the page names the owner if the name is known, says how many photos are sent and that the selection cannot be changed afterwards, and then shows for good that and when it was sent
 
+#### Scenario: Message with the selection
+- **WHEN** a visitor writes a message and closes the dialog before sending
+- **THEN** reopening the dialog on the same page restores the message. It is read-only while sending and editable again if sending fails
+
 #### Scenario: Only comments
 - **WHEN** a visitor has written comments or given stars but selected no photo
 - **THEN** the selection can be sent, and the page says that comments and stars have arrived already
@@ -263,6 +267,21 @@ If the owner allows it, visitors SHALL be able to give stars, to comment on phot
 #### Scenario: Different opinions
 - **WHEN** the owner gave a photo two stars and a visitor gives it five
 - **THEN** the two stars of the owner stay
+
+### Requirement: Drafts in the open gallery
+The visitor page SHALL keep unfinished comments and their marks in memory for each photo, separate from the comment on the whole gallery and the message with the selection. Drafts SHALL NOT be stored across page loads or sent without the visitor asking.
+
+#### Scenario: Return to a photo
+- **WHEN** a visitor writes a comment and marks a place, then changes photos, closes the comments or returns to the grid
+- **THEN** reopening the comments on that photo restores the text and mark together. Neither appears on another photo
+
+#### Scenario: Late confirmation
+- **WHEN** a comment arrives after the visitor has moved on or edited the draft
+- **THEN** only the unchanged draft that was sent is cleared. Newer text and marks stay
+
+#### Scenario: Failed comment
+- **WHEN** sending fails while a different photo is open
+- **THEN** the original photo shows the error, text and mark when the visitor returns and can send again
 
 ### Requirement: Client comments while editing
 The owner SHALL be able to read a photo's comments in a project, answer in the corresponding gallery, and close or reopen a visitor's comment. This SHALL work for local and hosted galleries, including earlier comments kept after a move. Answers SHALL belong to the current link. Neither loading the comments nor showing marks SHALL change any edits, ratings or picks.

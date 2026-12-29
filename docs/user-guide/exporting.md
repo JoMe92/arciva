@@ -141,6 +141,8 @@ Turn on what you want when you share the gallery, or later with **Change gallery
 - **Let visitors give stars:** one to five for each photo.
 - **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean.
 
+Visitors can close a photo or its comments and return to the same unfinished comment and mark. Closing the dialog for sending the selection also keeps the message. These drafts stay private and are lost when the gallery page is reloaded or closed.
+
 Before they say anything, visitors enter a name, and **each has a selection of their own**. Galleries on your own server from version 0.54 or earlier had one selection for all, without names. It is still there: whoever enters a name first goes on with it, and notes have become comments.
 
 When something new arrives, a number appears at **Library**, until you have looked at it. Then the page of the gallery leads you on:

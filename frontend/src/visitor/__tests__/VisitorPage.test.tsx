@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import texts from '../../locales/de/visitor'
 import { SOURCES, textsOf } from '../../locales/__tests__/sources'
@@ -46,9 +46,16 @@ const GALLERY: Gallery = {
 }
 
 let calls: [string, string, unknown][]
-let answers: Record<string, () => Response>
+let answers: Record<string, () => Response | Promise<Response>>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const done = () => new Response(null, { status: 204 })
+
+function delayPost(path: string) {
+  let finish!: (response: Response) => void
+  const pending = new Promise<Response>((resolve) => (finish = resolve))
+  answers[`POST ${path}`] = () => pending
+  return (response: Response) => act(async () => finish(response))
+}
 
 beforeEach(() => {
   calls = []
@@ -109,6 +116,16 @@ it('takes a mark back that the host refuses', async () => {
   expect(screen.getByText('0 of 1')).toBeInTheDocument()
 })
 
+function markPoint(x = 50) {
+  const viewer = within(screen.getByRole('dialog'))
+  fireEvent.click(viewer.getByRole('button', { name: 'Point' }))
+  const shapes = viewer.getByTestId('shapes')
+  shapes.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100 }) as DOMRect
+  const at = { clientX: x, clientY: 50, pointerId: 1, button: 0 }
+  fireEvent.pointerDown(shapes, at)
+  fireEvent.pointerUp(shapes, at)
+}
+
 it('sends a comment with the marked place, and shows text only as text', async () => {
   answers['GET '] = () => json({ ...GALLERY, me: { name: 'Jana', sent: false } })
   answers['POST /comments'] = () =>
@@ -117,12 +134,7 @@ it('sends a comment with the marked place, and shows text only as text', async (
   fireEvent.click(await screen.findByRole('button', { name: 'Open photo 2' }))
   const viewer = within(screen.getByRole('dialog'))
   expect(viewer.getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument()
-  fireEvent.click(viewer.getByRole('button', { name: 'Point' }))
-  const shapes = viewer.getByTestId('shapes')
-  shapes.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100 }) as DOMRect
-  const at = { clientX: 50, clientY: 50, pointerId: 1, button: 0 }
-  fireEvent.pointerDown(shapes, at)
-  fireEvent.pointerUp(shapes, at)
+  markPoint()
   fireEvent.change(viewer.getByLabelText('Comment on this photo'), { target: { value: 'Here' } })
   fireEvent.click(viewer.getByRole('button', { name: 'Send comment' }))
   await viewer.findByText('Here')
@@ -136,6 +148,140 @@ it('sends a comment with the marked place, and shows text only as text', async (
   fireEvent.keyDown(document.body, { key: 'Escape', bubbles: true })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+async function openPhoto(number = 1) {
+  answers['GET '] = () => json(named())
+  const { unmount } = render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: `Open photo ${number}` }))
+  const dialog = screen.getByRole('dialog')
+  return { dialog, viewer: within(dialog), unmount }
+}
+
+it('keeps each photo draft and mark across photo changes and closing the viewer', async () => {
+  const { dialog, viewer, unmount } = await openPhoto()
+  markPoint()
+  expect(viewer.getByRole('textbox')).toHaveFocus()
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'Left' } })
+  fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+  expect(viewer.getByRole('textbox')).toHaveValue('')
+  expect(viewer.queryByText('Place marked')).toBeNull()
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'Second' } })
+  fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+  expect(viewer.getByRole('textbox')).toHaveValue('Left')
+  expect(viewer.getByRole('textbox')).not.toHaveFocus()
+  expect(viewer.getByText('Place marked')).toBeInTheDocument()
+  fireEvent.click(viewer.getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(screen.getByRole('button', { name: 'Open photo 2' }))
+  expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('Second')
+  expect(calls).toHaveLength(1)
+  unmount()
+  const fresh = await openPhoto()
+  expect(fresh.viewer.getByRole('textbox')).toHaveValue('')
+  expect(fresh.viewer.queryByText('Place marked')).toBeNull()
+})
+
+it('keeps a photo draft when the phone comments sheet closes', async () => {
+  vi.stubGlobal('innerWidth', 390)
+  const { viewer } = await openPhoto()
+  const open = () => fireEvent.click(viewer.getByRole('button', { name: 'Comment on this photo' }))
+  open()
+  markPoint()
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'Here' } })
+  fireEvent.click(viewer.getByRole('button', { name: 'Close comments' }))
+  expect(viewer.queryByRole('textbox')).toBeNull()
+  open()
+  expect(viewer.getByRole('textbox')).toHaveValue('Here')
+  expect(viewer.getByText('Place marked')).toBeInTheDocument()
+})
+
+it('clears only the sent photo draft when its answer arrives on another photo', async () => {
+  const finish = delayPost('/comments')
+  const { dialog, viewer } = await openPhoto()
+  markPoint()
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'First' } })
+  fireEvent.click(viewer.getByRole('button', { name: 'Send comment' }))
+  fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+  markPoint(150)
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'Second' } })
+  await finish(json({ ...GALLERY.comments[0], number: 1, id: 2, text: 'First' }, 201))
+  expect(viewer.getByRole('textbox')).toHaveValue('Second')
+  expect(viewer.getByText('Place marked')).toBeInTheDocument()
+  fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+  expect(viewer.getByRole('textbox')).toHaveValue('')
+  expect(viewer.queryByText('Place marked')).toBeNull()
+  expect(viewer.getByText('First')).toBeInTheDocument()
+})
+
+it('keeps a newer photo draft and mark when sending finishes', async () => {
+  const finish = delayPost('/comments')
+  const { viewer } = await openPhoto(2)
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'First' } })
+  fireEvent.click(viewer.getByRole('button', { name: 'Send comment' }))
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'Second' } })
+  markPoint()
+  await finish(json({ ...GALLERY.comments[0], id: 2, text: 'First', shape: null }, 201))
+  expect(viewer.getByRole('textbox')).toHaveValue('Second')
+  expect(viewer.getByText('Place marked')).toBeInTheDocument()
+  expect(viewer.getByRole('button', { name: 'Send comment' })).toBeEnabled()
+})
+
+it('keeps a pending or failed comment with its photo and retries with the same mark', async () => {
+  const finish = delayPost('/comments')
+  const { dialog, viewer } = await openPhoto()
+  markPoint()
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'Here' } })
+  fireEvent.click(viewer.getByRole('button', { name: 'Send comment' }))
+  fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+  fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+  expect(viewer.getByRole('button', { name: 'Sending…' })).toBeDisabled()
+  fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+  await finish(json({}, 429))
+  expect(viewer.queryByRole('alert')).toBeNull()
+  fireEvent.keyDown(dialog, { key: 'ArrowLeft' })
+  expect(viewer.getByRole('alert')).toHaveTextContent('too often')
+  expect(viewer.getByRole('textbox')).toHaveValue('Here')
+  const body = { number: 1, text: 'Here', shape: { kind: 'point', points: [[0.25, 0.5]] } }
+  answers['POST /comments'] = () => json({ ...GALLERY.comments[0], id: 2, ...body }, 201)
+  fireEvent.click(viewer.getByRole('button', { name: 'Send comment' }))
+  await viewer.findByText('The comment has arrived.')
+  const post = ['POST', '/comments', body]
+  expect(calls.slice(1)).toEqual([post, post])
+  expect(viewer.getByRole('textbox')).toHaveValue('')
+  expect(viewer.queryByText('Place marked')).toBeNull()
+})
+
+it('keeps a newer draft about the whole gallery when a comment arrives', async () => {
+  answers['GET '] = () => json(named())
+  const finish = delayPost('/comments')
+  render(<VisitorPage token="secret" />)
+  const field = await screen.findByRole('textbox', { name: 'Write to the photographer' })
+  fireEvent.change(field, { target: { value: 'First' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send comment' }))
+  fireEvent.change(field, { target: { value: 'Second' } })
+  await finish(json({ ...GALLERY.comments[0], number: null, text: 'First', shape: null }, 201))
+  expect(screen.getByText('First')).toBeInTheDocument()
+  expect(field).toHaveValue('Second')
+})
+
+it('keeps the selection message on closing and protects it during a slow send', async () => {
+  answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }] }))
+  const finish = delayPost('/send')
+  render(<VisitorPage token="secret" />)
+  const send = await screen.findByRole('button', { name: 'Send selection to Studio' })
+  fireEvent.click(send)
+  fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: 'Thanks' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(send)
+  const message = screen.getByLabelText(/^Message/)
+  expect(message).toHaveValue('Thanks')
+  fireEvent.click(screen.getByRole('button', { name: 'Send 1 photo' }))
+  expect(message).toHaveProperty('readOnly', true)
+  await finish(json({}, 429))
+  expect(screen.getByRole('alert')).toHaveTextContent('too often')
+  expect(message).toHaveValue('Thanks')
+  expect(message).toHaveProperty('readOnly', false)
 })
 
 it('shows nothing before the password', async () => {

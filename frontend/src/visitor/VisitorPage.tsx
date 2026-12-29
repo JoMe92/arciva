@@ -18,7 +18,7 @@ import {
 import { NameDialog, SendDialog } from './Dialogs'
 import { DownloadLink, PhoneHint } from './Downloads'
 import { Guide, purposeOf, rememberClosed, sendLabel, wasClosed } from './Guide'
-import { Comments, Composer } from './Talk'
+import { Comments, Composer, usePhotoDrafts } from './Talk'
 import { useGallery, type Visit } from './useGallery'
 import { Viewer } from './Viewer'
 import LoadFailed from '../components/LoadFailed'
@@ -34,7 +34,7 @@ export default function VisitorPage({ token }: { token: string }) {
     if (title) document.title = title
   }, [title])
 
-  if (gallery) return <Open visit={visit} gallery={gallery} />
+  if (gallery) return <Open key={token} visit={visit} gallery={gallery} />
   if (failure?.status === 403) return <Entrance token={token} onEnter={visit.load} />
   return (
     <main className="app-screen flex flex-col items-center justify-center gap-2 bg-surface-subtle p-6 text-center text-text">
@@ -105,6 +105,7 @@ function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<vo
 
 function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   const { token } = visit
+  const drafts = usePhotoDrafts()
   const [open, setOpen] = useState<{ number: number; among: ReadonlySet<number> } | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [sending, setSending] = useState(false)
@@ -444,6 +445,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
       {open ? (
         <Viewer
           visit={visit}
+          drafts={drafts}
           gallery={gallery}
           photos={photos.filter((photo) => open.among.has(photo.number))}
           number={open.number}
@@ -451,14 +453,13 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           onClose={() => setOpen(null)}
         />
       ) : null}
-      {sending ? (
-        <SendDialog
-          visit={visit}
-          gallery={gallery}
-          chosen={chosen}
-          onClose={() => setSending(false)}
-        />
-      ) : null}
+      <SendDialog
+        open={sending}
+        visit={visit}
+        gallery={gallery}
+        chosen={chosen}
+        onClose={() => setSending(false)}
+      />
       {visit.asksName ? <NameDialog visit={visit} sender={gallery.sender} /> : null}
     </div>
   )

@@ -59,6 +59,8 @@ A dialog interrupts. Ask first whether it is needed:
 
 Use one dialog at a time. It does not open by itself, and never when the app starts. If closing would lose something that took effort, it is kept or the dialog asks. The [assistant](agents.md#context-and-guidance) may open Settings above a dialog while keeping the work underneath. If Settings is already open, go to the requested part in that dialog (DLG-2).
 
+Keep a draft with the item it belongs to (DLG-4, SAVE-3). In a [shared gallery](../../openspec/specs/shared-galleries/spec.md#requirement-drafts-in-the-open-gallery), visitors can close the comments sheet or the photo and come back to the same text and mark. Keep the message with the selection separately. A late reply clears only the unchanged draft that was sent. Show a failure with that draft, even if another photo was open when the reply came.
+
 ## Choosing
 
 - **On a desktop**, a click chooses in a project. In the library and trash it opens the photo until choosing begins. There, use "Select", the circle on the tile, Ctrl or Shift to start. [Grid interactions](interactions.md#a-photo-in-a-grid)

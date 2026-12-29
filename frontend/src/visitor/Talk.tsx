@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, CloseIcon } from '../features/workspace/components/icons'
 import { AreaIcon, ArrowIcon, DrawIcon, PointIcon } from '../shared/icons/FeedbackIcons'
 import { formatDateTime } from '../shared/format'
+import { createShared, useShared, type Shared } from '../shared/hooks/useShared'
 import { t } from '../shared/i18n'
 import type { Comment, Shape, ShapeKind } from './api'
 
@@ -106,49 +107,73 @@ export function Comments({
   )
 }
 
+type Draft = {
+  text: string
+  shape: Shape | null
+  pending: boolean
+  error?: string
+  arrived?: boolean
+}
+
+const empty: Draft = { text: '', shape: null, pending: false }
+export type PhotoDrafts = Shared<Record<number, Draft>>
+
+/** Lives with the open gallery, without redrawing the grid on each keystroke. */
+export function usePhotoDrafts() {
+  const [drafts] = useState(() => createShared<Record<number, Draft>>({}))
+  return drafts
+}
+
+export function usePhotoDraft(drafts: PhotoDrafts, number: number) {
+  const draft = useShared(drafts, (all) => all[number] ?? empty)
+  const update = (change: (current: Draft) => Draft) => {
+    const all = drafts.get()
+    drafts.set({ ...all, [number]: change(all[number] ?? empty) })
+  }
+  return { draft, update }
+}
+
 /** Write a comment, and mark the place it is about. */
 export function Composer({
   label,
   tool,
-  shape,
+  photoDraft,
   onTool,
-  onShape,
   onSend,
   filled = true,
 }: {
   label: string
   tool?: ShapeKind | null
-  shape?: Shape | null
+  photoDraft?: ReturnType<typeof usePhotoDraft>
   /** Missing where nothing can be marked. */
   onTool?: (tool: ShapeKind | null) => void
-  onShape?: (shape: null) => void
-  onSend: (text: string) => Promise<boolean>
+  onSend: (text: string, shape: Shape | null) => Promise<boolean>
   /** Not where the view has another main button. */
   filled?: boolean
 }) {
-  const [text, setText] = useState('')
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [arrived, setArrived] = useState(false)
+  const [local, setLocal] = useState(empty)
+  const { draft, update } = photoDraft ?? { draft: local, update: setLocal }
+  const { text, shape, pending, error, arrived } = draft
   const field = useRef<HTMLTextAreaElement>(null)
+  const previousShape = useRef(shape)
   useEffect(() => {
-    if (shape) field.current?.focus()
+    // Returning to a marked photo must leave the arrow keys with the viewer.
+    if (shape && shape !== previousShape.current) field.current?.focus()
+    previousShape.current = shape
   }, [shape])
   const send = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!text.trim() || pending) return
-    setPending(true)
-    setError(null)
-    setArrived(false)
+    const sending = { text, shape, pending: true }
+    update(() => sending)
     try {
-      if (await onSend(text.trim())) {
-        setText('')
-        setArrived(true)
-      }
+      const sent = await onSend(text.trim(), shape)
+      // The visitor may already be writing or marking the next comment.
+      update((now) =>
+        sent && now === sending ? { ...empty, arrived: true } : { ...now, pending: false }
+      )
     } catch (reason) {
-      setError((reason as Error).message)
-    } finally {
-      setPending(false)
+      update((now) => ({ ...now, pending: false, error: (reason as Error).message }))
     }
   }
   return (
@@ -160,7 +185,7 @@ export function Composer({
               {t('Place marked')}
               <button
                 type="button"
-                onClick={() => onShape?.(null)}
+                onClick={() => update((now) => ({ ...now, shape: null }))}
                 aria-label={t('Remove the mark')}
                 className="-mr-2 flex h-control-compact w-control-compact items-center justify-center"
               >
@@ -194,7 +219,10 @@ export function Composer({
         aria-label={label}
         placeholder={label}
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          const value = event.target.value
+          update((now) => ({ ...now, text: value, arrived: false }))
+        }}
         className="field w-full"
       />
       {error ? (

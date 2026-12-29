@@ -29,12 +29,17 @@ function cacheOf(name: string) {
 }
 
 /** What the service worker does when another app shares a photo. */
-async function share(name: string) {
-  let answer: Promise<Response> | undefined
+function loadWorker() {
   const listeners: ((event: unknown) => void)[] = []
   const scope = { addEventListener: (_: string, tell: () => void) => listeners.push(tell) }
   // The file of the app itself, as the browser loads it.
   new Function('self', 'caches', worker)(scope, caches)
+  return listeners
+}
+let listeners: ReturnType<typeof loadWorker>
+
+async function share(name: string) {
+  let answer: Promise<Response> | undefined
   const photos = [new File([name], name, { type: 'image/jpeg' })]
   const request = {
     method: 'POST',
@@ -107,6 +112,7 @@ beforeEach(() => {
     open: async (name: string) => cacheOf(name),
     delete: async (name: string) => stored.delete(name),
   })
+  listeners = loadWorker()
   vi.stubGlobal('fetch', async () =>
     account
       ? Response.json({ id: account, email: `${account}@example.com` })
@@ -139,9 +145,12 @@ it('shows them to the account that was logged in when they were shared', async (
 it('does not show them to another account after the login has expired', async () => {
   open()
   await login('a')
+  // Both shares can arrive in the same millisecond.
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
   await share('of-a.jpg')
   expire()
   await share('later-of-a.jpg')
+  clock.mockRestore()
   await login('b')
   await sees(', 0 lost')
   await share('of-b.jpg')

@@ -2,7 +2,7 @@
 
 [Report](README.md) · [Test setup](measurements.md) · 29 December 2026 · Measured on `develop`, `6a47146fd`
 
-**Start four threads for the first round.** T01 measures, T02 and T03 reduce existing work, and T00 defines the contract for the redesign. T04, T05, the initial analysis in T12 and T14 are independent and can take available slots. Use the measurements to decide on the larger change afterwards. The numbers identify work assignments. No tickets have been opened for them.
+**First round.** T01 measures, T03 reduces existing work, and T00 defines the contract for the redesign. T02 is implemented. See [the stack report](stack.md) for measurements and six additional tasks, T16–T21. T04, T05, the initial analysis in T12 and T14 are independent and can take available slots. Use the measurements to decide on the larger change afterwards. The numbers identify work assignments. No tickets have been opened for them.
 
 ## Hand off a task
 
@@ -22,7 +22,7 @@ Copy the prompt below and replace the ID. If the documentation is still waiting 
 | --- | --- | --- |
 | T00 Contract and specification | Now | Test scenarios, example data and versions for everyone |
 | T01 Measurements | Now | Repeatable baselines, load profiles and analysis |
-| T02 Timeline | Now | Faster date scale on the existing path |
+| T02 Timeline | Implemented | Check on devices in T01 |
 | T03 Android local list | Now | Key-based continuation for the local compact list |
 | T04 First page | Now | Breakdown of SQL costs and a targeted fix if supported by evidence |
 | T05 Thumbnails | Now | Measurement and targeted prioritisation in the grid |
@@ -53,7 +53,7 @@ Dependencies refer to integrated commits. With the example data from T00, T08 an
 
 ## T02 Determine the date scale without a full array of dates
 
-**Task** — In `frontend/src/features/hub/ImageHubBrowser.tsx` replace the call to `scaleOf(timeline.map(…))` with a sequence that produces `photoDate(tile.primary)` on demand. `frontend/src/shared/dateScale.ts` already accepts an iterable. Preserve time logic, selected periods and photo order. No API change or extra worker.
+**Implemented** in the hub and project workspace. Both pass a date accessor to `scaleOf`, which reads dates on demand. [Results and remaining device checks](stack.md#client-changes).
 
 **Acceptance** — Count getter calls in a test of a multi-year sequence that stops early. Also check dates on the same day, an import date in the middle of the list, invalid dates, a manually selected year and lists covering just one month. Preserve labels and screen reader output. Measure the stage separately in the 200k run. A full pass is acceptable when all photos were taken on one day.
 

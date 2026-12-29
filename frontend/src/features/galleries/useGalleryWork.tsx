@@ -24,6 +24,7 @@ export function useGalleryWork(gallery: GalleryDetail | undefined) {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: galleryKey(id) }),
       queryClient.invalidateQueries({ queryKey: ['galleries'] }),
+      queryClient.invalidateQueries({ queryKey: ['project-feedback'] }),
     ])
   const work = useMutation({
     mutationFn: (order: () => Promise<unknown>) => order(),
@@ -54,7 +55,10 @@ export function useGalleryWork(gallery: GalleryDetail | undefined) {
       await reload()
       return true
     },
-    commentActions: (comment: { id: number; done: boolean; by_owner: boolean }) => (
+    commentActions: (
+      comment: { id: number; done: boolean; by_owner: boolean },
+      allowDelete = true
+    ) => (
       <div className="-mb-1 -ml-3 flex flex-wrap">
         {comment.by_owner ? null : (
           <button
@@ -66,14 +70,16 @@ export function useGalleryWork(gallery: GalleryDetail | undefined) {
             {comment.done ? t('Not done yet') : t('Mark as done')}
           </button>
         )}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => work.mutate(() => deleteGalleryComment(id, comment.id))}
-          className="btn btn--danger-plain btn--compact"
-        >
-          {t('Delete')}
-        </button>
+        {allowDelete ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => work.mutate(() => deleteGalleryComment(id, comment.id))}
+            className="btn btn--danger-plain btn--compact"
+          >
+            {t('Delete')}
+          </button>
+        ) : null}
       </div>
     ),
   }

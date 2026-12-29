@@ -151,6 +151,13 @@ When something new arrives, a number appears at **Library**, until you have look
 
 If another visitor sends a selection later, the page begins with it again. Stars and comments of visitors never change your own.
 
+### Client comments in a project
+
+1. Choose **Filters → Open requests** in a project. The number in the speech bubble counts the requests still open on each photo. You also see them in a new project made from a selection.
+2. Open a photo. Under **Info** or **Edit**, tap **Open requests**. Each gallery has its own comments and answer field. Visitors with the current link can read your answer.
+3. Tap the number beside a comment to find the place on the photo. Close **Open requests** to use the tools. The eye hides the marks or brings them back. They follow the photo when you turn or crop it and never appear in an export. If the place falls outside the crop or an older copy lacks the information to locate it, the comment says so.
+4. Choose **Mark as done** when you have finished. The last open request takes the photo out of this filter. To find it again, choose **With comments** and open **Client comments**. **Not done yet** reopens the request.
+
 ### What the page explains
 
 A box above the photos says in a few steps what to do. It depends on what you allow, and names you if you entered your name. Whoever closes it finds it again under **How it works**.

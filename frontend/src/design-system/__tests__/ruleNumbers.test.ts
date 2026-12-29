@@ -113,6 +113,22 @@ describe('numbers of the rules', () => {
     expect(unknown).toEqual([])
   })
 
+  it('lead from each task to current rules and their implementation', () => {
+    const index = PAGES['README.md'].split('## Start with a task')[1].split('\n## ')[0]
+    const tasks = index
+      .split('\n')
+      .filter((line) => line.startsWith('| '))
+      .slice(2)
+    const active = new Set(rules.map(([number]) => number))
+    expect(tasks.length).toBeGreaterThan(0)
+    for (const row of tasks) {
+      const [task, start, build, references] = cells(row)
+      for (const link of [start, build])
+        expect(link, task).toMatch(/^\[[^\]]+\]\([\w-]+\.md(#[\w-]+)?\)$/)
+      for (const number of references.split(', ')) expect(active, task).toContain(number)
+    }
+  })
+
   it('stand at every finding', () => {
     const findings = PAGES['findings.md'].split('\n').filter((line) => /^\| D\d+ /.test(line))
     expect(findings.length).toBeGreaterThan(20)

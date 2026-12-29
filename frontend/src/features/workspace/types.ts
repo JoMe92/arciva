@@ -3,11 +3,13 @@ import type { SourceFilter } from '../../shared/sourceFilter'
 import type { PlaceholderRatio } from '../../shared/placeholder'
 import type { AssetStatus } from '../../shared/api/assets'
 import type { PhotoFinder } from './photoFinder'
+import type { ClientFilter, ClientFeedback } from './clientFeedback'
 
 export type ImgType = 'JPEG' | 'RAW' | 'VIDEO'
 export type ColorTag = 'None' | 'Red' | 'Green' | 'Blue' | 'Yellow' | 'Purple'
 
 export type Photo = {
+  feedback?: ClientFeedback
   id: string
   name: string
   basename?: string | null
@@ -105,6 +107,11 @@ export type GridSelectOptions = {
 }
 
 export type WorkspaceFilterControls = {
+  clientError?: string
+  clients?: {
+    filter: ClientFilter | null
+    change: (filter: ClientFilter | null) => void
+  }
   minStars: 0 | 1 | 2 | 3 | 4 | 5
   setMinStars: (value: 0 | 1 | 2 | 3 | 4 | 5) => void
   filterColor: 'Any' | ColorTag

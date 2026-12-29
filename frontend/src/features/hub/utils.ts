@@ -112,12 +112,14 @@ class SingleTile implements HubTile {
 }
 
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
-  return tilesOfPages([{ assets }], false).tiles
+  return groupLibraryPages([{ assets }]).tiles
 }
 
-/** One pass over the pages. The index that removes duplicates at page boundaries
- * also lets the viewer find either member of a pair without searching the list. */
-export function tilesOfPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], serverOnly: boolean) {
+/**
+ * Keep the positions we need to recognise duplicates across pages. Both files of a
+ * pair lead to its tile, even when the second arrives with a later page.
+ */
+export function groupLibraryPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], serverOnly = false) {
   const tiles: HubTile[] = []
   const positions = new Map<string, number>()
   let leftOut = 0
@@ -157,22 +159,24 @@ export function tilesOfPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], server
   return { tiles, positions, leftOut }
 }
 
-/** Preserve grid order even when photos were picked in reverse. For a large
- * selection a single pass is cheaper than sorting all its positions. */
-export function pickedInOrder(
-  tiles: HubTile[],
-  positions: ReadonlyMap<string, number> | undefined,
-  picked: ReadonlySet<string>
-): HubTile[] {
-  if (!positions || picked.size * Math.log2(picked.size + 1) >= tiles.length)
-    return tiles.filter((tile) => picked.has(tile.id))
-  const indices: number[] = []
-  for (const id of picked) {
-    const index = positions.get(id)
-    // An ID can now belong to a pair. Only a selected tile ID counts.
-    if (index !== undefined && tiles[index].id === id) indices.push(index)
+/** Filtering out server photos changes the positions in the viewer as well. */
+export function tilePositions(tiles: HubTile[]): Map<string, number> {
+  const positions = new Map<string, number>()
+  tiles.forEach((tile, index) => {
+    positions.set(tile.id, index)
+    if (tile.isPaired) for (const id of tile.assetIds) positions.set(id, index)
+  })
+  return positions
+}
+
+/** Count both files of a pair without passing the entire selection as arguments. */
+export function countOnPhone(tiles: HubTile[]): number {
+  let count = 0
+  for (const { primary, secondary } of tiles) {
+    if (primary.on_phone) count++
+    if (secondary?.on_phone) count++
   }
-  return indices.sort((a, b) => a - b).map((index) => tiles[index])
+  return count
 }
 
 /** Loaded pages of the library without the given photos. */

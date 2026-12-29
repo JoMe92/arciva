@@ -144,7 +144,10 @@ async def load_suggestions(
     scores = {asset_id: score for asset_id, score in rows}
     if not scores:
         return {}
-    limit = await pick_limit(db, user_id)
+    # Opening one photo should not rank the whole library unless it can be a pick.
+    limit = PICK_FROM
+    if any(score >= PICK_FROM for score in scores.values()):
+        limit = await pick_limit(db, user_id)
     return {id_: Suggestion(stars(s), s >= limit, s) for id_, s in scores.items()}
 
 

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { t } from './i18n'
 import { hasPlugin, needsServer } from './native'
 import {
@@ -55,9 +55,19 @@ export async function changeMobileData(change: Promise<OfflineStatus>) {
   noteMobileData((await change).data)
 }
 
-/** Which pictures are here, as far as somebody has asked. */
-const here = new Map<string, boolean>()
-let wanted = new Set<string>()
+/** An entry without an answer covers both queued and running requests. */
+const here = new Map<string, boolean | undefined>()
+const wanted = new Set<string>()
+const counters = new Set<(path: string, change: number) => void>()
+
+function notePicture(path: string, present: boolean) {
+  const before = here.get(path)
+  // An arrival can overtake an older answer. The phone keeps pictures until restart.
+  if (before === true || before === present) return
+  here.set(path, present)
+  if (!present || before === false) counters.forEach((adjust) => adjust(path, present ? -1 : 1))
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined
 /** A grid asks for many tiles at once. */
 const WAIT_MS = 30
@@ -65,16 +75,21 @@ const AT_ONCE = 1_000
 
 async function askForWanted() {
   timer = undefined
-  const paths = [...wanted].slice(0, AT_ONCE)
-  wanted = new Set([...wanted].slice(AT_ONCE))
+  const paths: string[] = []
+  for (const path of wanted) {
+    wanted.delete(path)
+    if (here.get(path) === undefined) paths.push(path)
+    if (paths.length === AT_ONCE) break
+  }
+  if (!paths.length) return
   if (wanted.size) timer = setTimeout(() => void askForWanted(), 0)
   try {
     const kept = new Set(await keptOf(paths))
-    paths.forEach((path) => here.set(path, kept.has(path)))
+    paths.forEach((path) => notePicture(path, kept.has(path)))
   } catch (error) {
     // The tile then tries to load the picture, and says itself if it is not there.
     console.error(error)
-    paths.forEach((path) => here.set(path, true))
+    paths.forEach((path) => notePicture(path, true))
   }
   tell()
 }
@@ -85,7 +100,8 @@ export function isHere(url: string): boolean | undefined {
   // The gallery of the phone itself.
   if (path.startsWith('/_phone/')) return true
   const known = here.get(path)
-  if (known === undefined && !wanted.has(path)) {
+  if (known === undefined && !here.has(path)) {
+    here.set(path, undefined)
     wanted.add(path)
     timer ??= setTimeout(() => void askForWanted(), WAIT_MS)
   }
@@ -116,11 +132,47 @@ export const usePictureChance = (path: string | null | undefined) =>
     () => `${holdsBack()} ${path ? (arrivals.get(pathOf(path)) ?? 0) : 0}`
   )
 
+/** A project can have many thousands of thumbnails. Only count the changed paths
+ * when another batch arrives, even if several tiles use the same picture. */
+function missingPictures(paths: readonly string[]) {
+  const copies = new Map<string, number>()
+  let missing = 0
+  for (const url of paths) {
+    const path = pathOf(url)
+    copies.set(path, (copies.get(path) ?? 0) + 1)
+    if (isHere(path) === false) missing++
+  }
+  const adjust = (path: string, change: number) => {
+    missing += (copies.get(path) ?? 0) * change
+  }
+  return {
+    read: () => missing,
+    listen(listener: () => void) {
+      // Answers may have arrived between rendering and subscribing.
+      missing = 0
+      for (const [path, count] of copies) if (here.get(path) === false) missing += count
+      counters.add(adjust)
+      const stop = subscribe(listener)
+      return () => {
+        counters.delete(adjust)
+        stop()
+      }
+    },
+  }
+}
+
 /** How many of these pictures are not on this phone. Zero if they may be loaded anyway. */
-export const useMissing = (paths: readonly string[]) =>
-  useSyncExternalStore(subscribe, () =>
-    holdsBack() ? paths.reduce((sum, path) => sum + (isHere(path) === false ? 1 : 0), 0) : 0
+export function useMissing(paths: readonly string[]) {
+  const limited = useHoldsBack()
+  const many = useMemo(
+    () => (limited && paths.length > 1 ? missingPictures(paths) : null),
+    [limited, paths]
   )
+  return useSyncExternalStore(
+    many?.listen ?? subscribe,
+    many?.read ?? (() => (limited && paths.length && isHere(paths[0]) === false ? 1 : 0))
+  )
+}
 
 /**
  * Loads what is missing of these: exactly those that `useMissing` counts. Ends when the amount of the
@@ -276,7 +328,7 @@ export function startMobileData() {
   window.addEventListener('arciva:pictures', (event) => {
     const { paths = [] } = event as Event & { paths?: string[] }
     paths.forEach((path) => {
-      here.set(path, true)
+      notePicture(path, true)
       arrivals.set(path, (arrivals.get(path) ?? 0) + 1)
     })
     if (paths.length) tell()

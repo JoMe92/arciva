@@ -64,6 +64,10 @@ Dialogs and sheets SHALL use the shared field for entering a value or choosing o
 - **WHEN** the dialog offers a custom color beside the round swatches
 - **THEN** the color input has the same corner radius as a text field
 
+#### Scenario: Design system gallery on a phone
+- **WHEN** a developer opens `/design-system.html` at 360 or 390 px, including with browser text at 200 %
+- **THEN** the examples fit without scrolling the page sideways, labels of choices do not overlap and each tab has a touch area of at least 44 by 44 px
+
 ### Requirement: Choice of the theme
 The settings SHALL let the user choose between the theme of the device, light and dark, and the choice SHALL be kept on that device.
 

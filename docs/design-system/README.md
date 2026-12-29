@@ -46,6 +46,8 @@ To see every element with the real code, in both themes, start the development s
 pnpm --filter ./frontend dev
 ```
 
+The gallery follows LAY-14 and SPACE-2. At 360 and 390 px and with [text at 200 %](reviewing.md#where-to-look), check that the examples fit their cards, the choices wrap before their labels overlap and the tabs have at least 44 px for a finger. With [Playwright installed](../../tools/ux-audit/README.md) and the server running, run `node tools/ux-audit/design-system.js` from the repository root.
+
 ## Where it comes from
 
 1. **The interface of Arciva** gives the look: the warm colours called Stone Trail, pills, rounded cards, fine lines instead of shadows.

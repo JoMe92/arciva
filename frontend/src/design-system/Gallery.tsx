@@ -133,7 +133,7 @@ const watchTheme = (changed: () => void) => {
 /** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
 function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-card border border-border bg-surface p-4 lg:p-6">
+    <section className="space-y-4 rounded-card border border-border bg-surface p-4 large-letters:px-2 lg:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-title2">{title}</h2>
         <p className="text-caption text-text-muted">Rules {rules}</p>
@@ -253,7 +253,7 @@ function Buttons() {
         />
       </Row>
       <Case when="On a photo or the dark ground around it: back at the top left, and what plays ends with “Close”">
-        <div className="flex w-fit items-center gap-3 rounded-card bg-photo-backdrop p-3">
+        <div className="flex w-fit max-w-full flex-wrap items-center gap-3 rounded-card bg-photo-backdrop p-3">
           <button
             type="button"
             className="icon-button icon-button--photo"
@@ -300,7 +300,7 @@ function Buttons() {
 
 function Fields() {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Field label="Project name">
         {(field) => <input {...field} placeholder="For example, Summer 2026" />}
       </Field>
@@ -368,6 +368,7 @@ function Choices() {
       <SegmentedChoice
         label="Thumbnails"
         name="gallery-size"
+        wraps
         options={[
           { value: 'small', label: 'Small' },
           { value: 'medium', label: 'Medium' },
@@ -396,6 +397,7 @@ function Choices() {
         ))}
       </div>
       <ActiveFilters
+        className="flex-wrap [&>div]:basis-28 large-letters:[&>span]:max-w-full"
         filters={tags.map((tag) => ({
           label: tag,
           onRemove: () => setTags(tags.filter((one) => one !== tag)),
@@ -420,7 +422,7 @@ function Choices() {
 function WaysToGoOn() {
   const [over, setOver] = useState(false)
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <ActionList
         tiles
         label="What to edit"
@@ -495,7 +497,7 @@ function OneOfSeveral() {
   const [seconds, setSeconds] = useState('5 s')
   const [format, setFormat] = useState('4:5')
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 large-letters:[&_fieldset>div]:grid-cols-1 lg:grid-cols-3">
       <Case when="Another view of the same, in a bar">
         <ViewSegments label="View" options={views} value={view} onChange={setView} />
         <div className="flex gap-6">
@@ -517,6 +519,7 @@ function OneOfSeveral() {
           label="With a label above, and one that is not possible now"
           labelled
           name="gallery-several"
+          wraps
           options={[
             { value: 'series', label: 'One image each' },
             { value: 'collage', label: 'Collage', disabled: true },
@@ -537,7 +540,7 @@ function OneOfSeveral() {
           disabled
           onChange={() => {}}
         />
-        <div className="rounded-card bg-photo-backdrop p-3">
+        <div className="rounded-card bg-photo-backdrop p-3 large-letters:[&>div]:grid-flow-row large-letters:[&>div]:grid-cols-2 large-letters:[&>div]:rounded-card">
           <SegmentedChoice
             label="Time for each photo"
             name="gallery-seconds"
@@ -589,7 +592,7 @@ function OneOfSeveral() {
 function Sections() {
   const [updates, setUpdates] = useState(true)
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <div>
         <SectionNav
           label="Parts of the example"
@@ -626,7 +629,10 @@ function Sections() {
           </Section>
         </div>
       </div>
-      <div id="gallery-part-account" className="space-y-3">
+      <div
+        id="gallery-part-account"
+        className="space-y-3 large-letters:[&_li>div]:flex-col large-letters:[&_li>div]:items-stretch"
+      >
         <List label="Devices">
           <ListRow
             title="Firefox on Linux"
@@ -708,7 +714,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Could not load the photos. The server does not answer.
         </LoadFailed>
       </Case>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Case when="Known length: a bar, with the numbers in words">
           <p className="text-body font-semibold">Importing the photos…</p>
           <progress aria-label="Imported photos" max={10} value={6} />
@@ -829,7 +835,7 @@ const AUGUST = Array.from({ length: 31 }, (_, day) =>
 function DatedList() {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   return (
-    <div className="relative col-span-2 h-44 overflow-hidden rounded-card border border-border bg-surface">
+    <div className="relative col-span-full h-44 overflow-hidden rounded-card border border-border bg-surface">
       <div ref={setScroller} className="h-full overflow-y-auto">
         {AUGUST.map((day) => (
           <p key={day} className="flex h-control items-center px-4 text-body">
@@ -847,6 +853,16 @@ function DatedList() {
   )
 }
 
+// Both slider examples share the narrow card. Leave room for the reset and value buttons
+// on touch screens and put the track below them when the letters fill the row.
+const SLIDER_EXAMPLES = [
+  'pointer-coarse:[&_.touch-compact]:min-h-control pointer-coarse:[&_.touch-compact]:min-w-control',
+  'pointer-coarse:[&_.touch-compact]:justify-center',
+  'pointer-coarse:[&>div>div:first-child]:h-auto [&>div>div:first-child]:flex-wrap',
+  '[&_.slider-line]:grid-cols-[auto_minmax(0,1fr)_auto]',
+  'large-letters:[&_.slider-line]:block large-letters:[&_.slider-line]:h-auto',
+].join(' ')
+
 function Photos() {
   const [culling, setCulling] = useState({
     rating: 0 as 0 | 1 | 2 | 3 | 4 | 5,
@@ -857,8 +873,8 @@ function Photos() {
   const [exposure, setExposure] = useState(0.8)
   const [open, setOpen] = useState(true)
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <div className="grid grid-cols-2 gap-3 self-start">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 self-start large-letters:grid-cols-1">
         <ProjectTile
           project={{ id: '1', title: 'Summer 2026', client: 'Family', assetCount: 128 } as Project}
           onOpen={nothing}
@@ -870,7 +886,7 @@ function Photos() {
             <PhotoArea ratio={ratio} />
           </div>
         ))}
-        <div className="col-span-2 overflow-hidden rounded-card border border-border">
+        <div className="col-span-full overflow-hidden rounded-card border border-border">
           <CullingBar
             value={culling}
             suggestion={
@@ -883,7 +899,7 @@ function Photos() {
           />
         </div>
         <DatedList />
-        <div className="col-span-2 flex justify-end gap-2 rounded-tile bg-[var(--accent)] p-3">
+        <div className="col-span-full flex flex-wrap justify-end gap-2 rounded-tile bg-[var(--accent)] p-3">
           <button type="button" className="btn btn--photo">
             Add to project
           </button>
@@ -897,7 +913,7 @@ function Photos() {
           </button>
         </div>
       </div>
-      <div className="touch-panel self-start overflow-hidden rounded-card border border-border">
+      <div className="touch-panel self-start overflow-hidden rounded-card border border-border large-letters:[&_dt]:w-auto">
         <PanelSection
           id="gallery-exposure"
           icon={<FilterIcon className="h-4 w-4" />}
@@ -905,24 +921,26 @@ function Photos() {
           open={open}
           onToggle={() => setOpen(!open)}
         >
-          <SliderControl
-            label="Exposure"
-            value={exposure}
-            min={-2}
-            max={2}
-            disabled={false}
-            onChange={setExposure}
-          />
-          <SliderControl
-            inline
-            label="In one line"
-            value={exposure}
-            min={-2}
-            max={2}
-            disabled={false}
-            onChange={setExposure}
-          />
-          <div className="grid grid-cols-4 gap-0.5">
+          <div className={SLIDER_EXAMPLES}>
+            <SliderControl
+              label="Exposure"
+              value={exposure}
+              min={-2}
+              max={2}
+              disabled={false}
+              onChange={setExposure}
+            />
+            <SliderControl
+              inline
+              label="In one line"
+              value={exposure}
+              min={-2}
+              max={2}
+              disabled={false}
+              onChange={setExposure}
+            />
+          </div>
+          <div className="grid grid-cols-4 gap-0.5 large-letters:grid-cols-2">
             {(['brush', 'linear', 'radial', 'color'] as const).map((type) => (
               <button
                 key={type}
@@ -979,10 +997,11 @@ export default function Gallery() {
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex min-h-bar max-w-6xl flex-wrap items-center justify-between gap-3 px-3 py-2 lg:px-6">
           <StoneTrailLogo />
-          <div className="w-64">
+          <div className="w-64 max-w-full">
             <SegmentedChoice
               label="Appearance"
               name="gallery-theme"
+              wraps
               options={THEMES}
               value={preference}
               onChange={setPreference}
@@ -990,7 +1009,7 @@ export default function Gallery() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl space-y-4 p-3 lg:space-y-6 lg:p-6">
+      <main className="touch-panel mx-auto max-w-6xl space-y-4 p-3 wrap-anywhere large-letters:px-1 lg:space-y-6 lg:p-6">
         <h1 className="text-title">Design system</h1>
         <p className="max-w-3xl text-body text-text-muted">
           Every element, drawn by the code of the application. The numbers lead to the rules in
@@ -1011,7 +1030,7 @@ export default function Gallery() {
         <Part title="Dates and numbers" rules="WORD-6, WORD-9, WORD-11">
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
             {FORMATS.map(([name, value]) => (
-              <div key={name} className="flex items-baseline justify-between gap-3">
+              <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <dt className="text-caption text-text-muted">{name}</dt>
                 <dd className="text-body tabular-nums">{value}</dd>
               </div>

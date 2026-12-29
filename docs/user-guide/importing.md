@@ -9,7 +9,9 @@
 
 ![The import window with the choice between device and library](images/import.webp "Choose files, drop them, or take photos from the library.")
 
-The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep Arciva open**, as a tab of the browser or as a program, until all photos are uploaded. If you close it earlier, the photos that are not uploaded yet are left out. A browser asks before that, **the window of the [desktop application](../desktop.md) does not**. To go on, import the folder again: what arrived is not stored twice. Only the app for Android can [send photos while it is closed](phone.md#get-photos-from-the-phone-into-arciva).
+The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep Arciva open** until all photos are uploaded. If you close it earlier, the browser or the [desktop application](../desktop.md) asks first, even if the import is paused. In the desktop application, choose **Cancel** on Windows or **Keep working** on Linux, or press **Escape**. The import continues or stays paused as before.
+
+If you close Arciva anyway, photos that have not arrived are left out. Import the folder again to add them. Arciva skips the photos it already has. Only the app for Android can [send photos while it is closed](phone.md#get-photos-from-the-phone-into-arciva).
 
 Once all photos are uploaded, nothing is lost any more. The server prepares them alone, also when the browser is closed. In the desktop application, the server ends with the window, and prepares the rest at the next start.
 

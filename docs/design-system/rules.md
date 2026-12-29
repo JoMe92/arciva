@@ -173,7 +173,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | DLG-1 | A dialog is only used where nothing quieter fits: a value is changed in place, what happened is a notice, an error stands where it happened, a long task is a page | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-2 | Use one dialog at a time. The assistant may open Settings over a dialog or go to a part of Settings already open, as specified in `chat-assistant` | [Dialogs](patterns.md#dialogs) | `besideDialogs.test.tsx`, Eye |
 | DLG-3 | Nothing opens by itself, and nothing when the app starts | [Dialogs](patterns.md#dialogs) | Eye |
-| DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
+| DLG-4 | If closing a dialog or the application window would lose work, keep it or ask before closing | [Dialogs](patterns.md#dialogs) | `test_window_close.py`, `ImportStatus.test.tsx`, `outbox.test.ts`, Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
 | DLG-6 | The header has the title and "×", which `DialogHeader.tsx` brings for every dialog. The footer has "Cancel" on the left and the action on its right. The word for not doing it is "Cancel" | [Dialog](components.md#dialog) | Eye, `buttonsAndDialogs.test.ts` |
 | DLG-7 | Escape, "×" and the standard "Cancel", "Close" or "Done" button close a dialog unless it is busy. The focus goes in, and back to the button that opened it. Beside the assistant, Escape closes only what has the focus | [Dialog](components.md#dialog) | `together.test.tsx`, `ModalShell.test.tsx` |

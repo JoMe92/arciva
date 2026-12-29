@@ -65,6 +65,8 @@ Keep a draft with the item it belongs to (DLG-4, SAVE-3). In a [shared gallery](
 
 **A result shown only once needs confirmation** (DLG-4, DLG-7, SAVE-3). When turning on a [second factor](../../openspec/specs/accounts/spec.md#requirement-second-factor), keep the form and its dialog open while the server answers. If it refuses the code, keep the entry and allow another attempt or Cancel. When the recovery codes arrive, focus the instructions. Keep the dialog open and disable links that leave Settings until the user chooses **I have kept them**. On the required setup page, the same protection applies to **Log out**. Never save the codes on the device.
 
+**Closing the application window (DLG-4).** The browser and the desktop window ask in the same situations, including a paused upload. The desktop uses a question of the system, with the safe choice selected. Escape, closing the question or cancelling keeps the page and its work in place. Opening the question must never stop an upload. Once all photos have arrived, preparing previews alone needs no question.
+
 ## Choosing
 
 - **On a desktop**, a click chooses in a project. In the library and trash it opens the photo until choosing begins. There, use "Select", the circle on the tile, Ctrl or Shift to start. [Grid interactions](interactions.md#a-photo-in-a-grid)

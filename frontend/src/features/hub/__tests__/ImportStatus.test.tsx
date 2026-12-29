@@ -61,6 +61,8 @@ const openRing = async (name: string | RegExp) => {
   return within(screen.getByRole('dialog'))
 }
 const start = (names: string[]) => act(async () => startImport(names.map(file), client, 'project'))
+// The desktop window asks the same question as the browser, without leaving the page.
+const canClose = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 
 const AI = { enabled: false, problem: null, waiting: 0 }
 const aiSays = (state: object) =>
@@ -146,6 +148,27 @@ it('tells the server which photos no longer come when the page is closed', async
   window.dispatchEvent(new Event('pagehide'))
   expect(leaveUploads).toHaveBeenCalledTimes(1)
   expect(isExpected('2.jpg')).toBe(false)
+})
+
+it('keeps uploading when the user decides to keep the window open', async () => {
+  vi.mocked(leaveUploads).mockClear()
+  let finish!: () => void
+  vi.mocked(putUpload).mockImplementationOnce(
+    () => new Promise((resolve) => (finish = () => resolve({ ok: true, bytes: 1 })))
+  )
+  show()
+  expect(canClose()).toBe(true)
+  await start(['1.jpg'])
+  await waitFor(() => expect(putUpload).toHaveBeenCalledOnce())
+  expect(canClose()).toBe(false)
+  expect(canClose()).toBe(false)
+  expect(leaveUploads).not.toHaveBeenCalled()
+  expect(isExpected('1.jpg')).toBe(true)
+
+  await act(async () => finish())
+  await ring('1 photo imported')
+  expect(completeUpload).toHaveBeenCalledExactlyOnceWith('1.jpg', 't')
+  expect(canClose()).toBe(true)
 })
 
 const WAIT = { timeout: 5_000 }
@@ -497,6 +520,7 @@ it('shows the whole queue by folders, pauses it and goes on', async () => {
   await act(async () => finish.splice(0).forEach((resolve) => resolve()))
   expect(putUpload).toHaveBeenCalledTimes(sent)
   expect(dialog.getByText(/^Paused/)).toBeInTheDocument()
+  expect(canClose()).toBe(false)
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Go on' })))
   expect(vi.mocked(putUpload).mock.calls.length).toBeGreaterThan(sent)
 
@@ -506,6 +530,7 @@ it('shows the whole queue by folders, pauses it and goes on', async () => {
   const arrived = vi.mocked(putUpload).mock.calls.length
   expect(arrived).toBeLessThan(50)
   expect(await ring(`${arrived} photos imported`)).toBeInTheDocument()
+  expect(canClose()).toBe(true)
 })
 
 it('waits for a server that does not answer instead of giving up all photos', async () => {

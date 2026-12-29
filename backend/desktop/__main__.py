@@ -26,7 +26,8 @@ if sys.argv[1:2] == ["--run-exiftool"]:
 
 # Not relative: PyInstaller runs this file as a script.
 from backend.desktop import database
-from backend.desktop.check_dialog import check_dialog
+from backend.desktop.check_dialog import check_closing, check_dialog
+from backend.desktop.closing import protect_close
 from backend.desktop.environment import (
     default_data_dir,
     prepare,
@@ -197,7 +198,7 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
         # The window shows nothing but the pages of this program.
         os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
     if folders:
-        # Behind the "#", so that it is in no request and no log. The page takes it away.
+        # The fragment stays out of requests and logs. The page removes it.
         url = f"{url}/#window={folders.key}"
     window = webview.create_window(
         "Arciva",
@@ -208,6 +209,8 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
         # Otherwise pywebview forbids it on the whole page, and nothing can be copied.
         text_select=True,
     )
+    if sys.platform in ("win32", "linux"):
+        protect_close(window)
     if folders:
 
         def ask(start: str) -> str | None:
@@ -230,6 +233,9 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
         if result and folders and not check_dialog(folders.ask, data_dir):
             print("The dialog for folders does not work.", file=sys.stderr, flush=True)
             # An open dialog would keep the window.
+            os._exit(1)
+        if result and not check_closing(window):
+            print("Could not keep working after closing.", file=sys.stderr, flush=True)
             os._exit(1)
         window.destroy()
 

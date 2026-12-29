@@ -219,6 +219,15 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** a user closes the page while photos are being uploaded
 - **THEN** the browser asks before leaving
 
+#### Scenario: Keep importing in the desktop window
+- **WHEN** a user closes the window on Windows or Linux while it still has photos to upload, including while paused
+- **THEN** the window SHALL ask before closing, with keeping it open selected by default
+- **AND** dismissing the question leaves the same queue running or paused as before
+
+#### Scenario: Only processing remains
+- **WHEN** a user closes the desktop window after all photos have arrived
+- **THEN** processing on the server alone does not cause a question
+
 ### Requirement: Import queue
 While photos are uploaded, the header SHALL show how many are left. The user SHALL be able to open the queue, which shows how much is uploaded, how many photos the server still prepares, what is being sent, what comes next, each folder with its progress, and every photo that failed with its reason. The import SHALL be possible to pause, continue and stop. A library or project without photos SHALL show the progress of its import instead of saying that it is empty.
 

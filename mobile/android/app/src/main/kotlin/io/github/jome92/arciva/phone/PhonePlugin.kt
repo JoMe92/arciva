@@ -37,6 +37,7 @@ import io.github.jome92.arciva.library.LibraryEvents
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.library.PlaceRow
 import io.github.jome92.arciva.library.Spot
+import io.github.jome92.arciva.library.photosWithoutFile
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.pageThread
 import io.github.jome92.arciva.whileOpen
@@ -210,10 +211,10 @@ class PhonePlugin : Plugin() {
         }
     }
 
-    /** Photos without any file in the gallery now. None if Android does not say it. The next look finds them. */
+    /** The next look at the gallery finds those that Android does not name now. */
     private fun goneOf(files: Map<String, List<PhonePhoto>>): Set<String> {
-        val there = PhoneMedia(context).read(files.values.flatten().map { it.spot.mediaId })?.map(PhonePhoto::spot)?.toSet() ?: return emptySet()
-        return files.filterValues { list -> list.none { it.spot in there } }.keys
+        val left = PhoneMedia(context).read(files.values.flatten().map { it.spot.mediaId })
+        return photosWithoutFile(files.mapValues { (_, list) -> list.map(PhonePhoto::spot) }, left?.map(PhonePhoto::spot))
     }
 
     /** All files of a photo. None if one of them cannot go, or was changed since the library has seen it. */

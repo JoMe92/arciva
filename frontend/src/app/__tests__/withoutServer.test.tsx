@@ -478,6 +478,40 @@ it('deletes a photo from the phone only if the user chooses it and agrees', asyn
   nothingAsked()
 })
 
+it('keeps the photos that Android has not deleted', async () => {
+  const OTHER = idOf('2222')
+  phone.photo({ id: OTHER })
+  phone.trash = () => ({ photos: [PHOTO], kept: 1, cancelled: false })
+  await open('/library')
+  for (const name of [/^1111\.jpg/, /^2222\.jpg/])
+    fireEvent.click(await screen.findByRole('button', { name }), { ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  const phoneToo = within(dialog).getByRole('radio', { name: /^Also from this phone/ })
+  await waitFor(() => expect(phoneToo).toBeEnabled())
+  fireEvent.click(phoneToo)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete from this phone…' }))
+  expect(
+    await screen.findByText(/^1 photo is in the trash of this phone\. 1 photo stays/)
+  ).toBeInTheDocument()
+  expect([stateOf(PHOTO), stateOf(OTHER)]).toEqual(['gone', 'here'])
+  expect(await screen.findByRole('button', { name: /^2222\.jpg/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^1111\.jpg/ })).toBeNull()
+  nothingAsked()
+})
+
+it('says before Android 11 why photos cannot be deleted', async () => {
+  await open('/library')
+  fireEvent.click(await screen.findByRole('button', { name: /^1111\.jpg/ }), { ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  await within(dialog).findByText(
+    'Needs Android 11 or newer. Delete them in the gallery app instead.'
+  )
+  expect(within(dialog).getByRole('radio', { name: /^Also from this phone/ })).toBeDisabled()
+  nothingAsked()
+})
+
 it('keeps a rating on the phone, and asks nobody about the login', async () => {
   await open(`/projects/${PROJECT}`)
   fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])

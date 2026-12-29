@@ -209,12 +209,12 @@ function publish(patch: Partial<OutboxState> = {}) {
 
 let storing: ReturnType<typeof setTimeout> | undefined
 
-function store() {
+function store(rebased = false) {
   clearTimeout(storing)
   storing = undefined
   if (!owner) return
   if (keep) writing ??= storeInApp()
-  else browser?.save(entries)
+  else browser?.save(entries, rebased)
 }
 
 function backupApp(user: string, waiting = entries, page = PAGE) {
@@ -322,7 +322,7 @@ async function openInApp(app: KeptChanges, user: string) {
     for (const entry of found) {
       const key = keyOf(entry.kind, entry.projectId, entry.assetId)
       const other = merged.get(key)
-      merged.set(key, other ? together(other, entry) : entry)
+      merged.set(key, { ...(other ? together(other, entry) : entry), restored: true })
     }
     kept = await app.open([...merged.values()])
   } catch (error) {
@@ -498,7 +498,7 @@ function settle(sent: Entry[]) {
       rebased = true
     }
   }
-  if (browser && rebased) store()
+  if (browser && rebased) store(rebased)
   else storeSoon()
 }
 

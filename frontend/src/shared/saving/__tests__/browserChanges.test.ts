@@ -253,3 +253,25 @@ it('keeps a new edit based on the confirmed one even on immediate reload', async
     turn: 1,
   })
 })
+
+it('retires the old basis of an edit confirmed while a large legacy list is open', async () => {
+  const box = await page('other')
+  localStorage.setItem(
+    legacy,
+    JSON.stringify([
+      { ...edit('a', 1), base: { adjustments: null, turn: 1 } },
+      ...Array.from({ length: 100 }, (_, i) => edit('a' + i, i)),
+    ])
+  )
+  sendDeviceChanges.mockResolvedValueOnce([{ project_id: 'p', asset_id: 'a', result: 'saved' }])
+  void box.openOutbox('u')
+  box.queueEdits('p', { a: { grain: 2 } })
+  await box.sendNow()
+  const again = await page()
+  expect(again.outboxState().waiting).toBe(101)
+  expect(sendDeviceChanges.mock.lastCall![1][0].edits).toMatchObject({
+    base: { grain: 1 },
+    now: { grain: 2 },
+    turn: 1,
+  })
+})

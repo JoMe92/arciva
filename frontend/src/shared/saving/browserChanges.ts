@@ -122,7 +122,7 @@ export class BrowserChanges {
     this.remember({ storage: localStorage, key, text, ids })
   }
 
-  save(entries: Map<string, Entry>) {
+  save(entries: Map<string, Entry>, rebased: boolean) {
     if (!this.dirty.size) return
     const previous = new Set<Group>()
     const changed = new Set(this.dirty)
@@ -131,8 +131,14 @@ export class BrowserChanges {
         for (const group of this.groups.get(id) ?? []) {
           if (previous.has(group)) continue
           // Older releases stored one potentially huge list. Leave it in place
-          // underneath new edits until the first removal needs to split it.
-          if (group.ids.length > GROUP_SIZE && entries.has(id) && group.storage === localStorage)
+          // underneath new edits, but retire it on a removal or a new basis.
+          // Otherwise together() would restore the basis from before confirmation.
+          if (
+            !rebased &&
+            group.ids.length > GROUP_SIZE &&
+            entries.has(id) &&
+            group.storage === localStorage
+          )
             continue
           previous.add(group)
           // Another tab may already have replaced this group. Copying its
@@ -183,8 +189,9 @@ export class BrowserChanges {
         const text = JSON.stringify(waiting)
         sessionStorage.setItem(key, text)
         for (const group of previous) {
-          if (group.storage === sessionStorage && group.key === key && group.text !== text)
-            this.forget(group)
+          if (group.storage !== sessionStorage || group.key !== key) continue
+          if (group.text === text) return
+          this.forget(group)
         }
         this.remember({ storage: sessionStorage, key, text, ids: waiting.map(idOf) })
       } catch {

@@ -480,7 +480,9 @@ async def test_second_factor(browser, account, owner):
     codes = turned_on.json()["codes"]
     assert len(set(codes)) == 10
     assert (await phone.get("/auth/me")).status_code == 401
-    assert (await computer.get("/auth/me")).json()["second_factor"] is True
+    me = (await computer.get("/auth/me")).json()
+    assert me["second_factor"] is True
+    assert me["second_factor_required"] is False
 
     assert (await _login(phone, account)).status_code == 428
     assert (await _login(phone, account, code="123 456")).status_code == 401
@@ -516,14 +518,20 @@ async def test_server_can_require_a_second_factor(browser, account, owner, monke
     assert "second factor" in refused.json()["detail"]
 
     device = browser()
-    assert (await _login(device, account)).json()["second_factor_missing"] is True
+    login = (await _login(device, account)).json()
+    assert login["second_factor_required"] is True
+    assert login["second_factor_missing"] is True
     own = {"own_password": account["password"]}
     secret = (await device.post("/auth/second-factor", json=own)).json()["secret"]
     # Preparing one is not enough.
     assert (await device.get("/auth/me")).json()["second_factor_missing"] is True
     turned_on = await device.put("/auth/second-factor", json={"code": _code(secret)})
     recovery = turned_on.json()["codes"][0]
-    assert (await device.get("/auth/me")).json()["second_factor_missing"] is False
+    me = (await device.get("/auth/me")).json()
+    assert me["second_factor"] is True
+    assert me["second_factor_required"] is True
+    assert me["second_factor_missing"] is False
+    assert (await owner.get("/auth/me")).json()["second_factor_missing"] is True
     remove = {**own, "code": recovery}
     off = await device.post("/auth/second-factor:remove", json=remove)
     assert off.status_code == 409

@@ -16,6 +16,7 @@ const auth = vi.hoisted(() => ({
     email: 'me@example.com',
     is_owner: true,
     second_factor: false,
+    second_factor_required: false,
     new_devices: 0,
     login_changes: [] as string[],
   },
@@ -90,7 +91,12 @@ function watchDevices() {
 }
 
 beforeEach(() => {
-  Object.assign(auth.user, { is_owner: true, second_factor: false, new_devices: 0 })
+  Object.assign(auth.user, {
+    is_owner: true,
+    second_factor: false,
+    second_factor_required: false,
+    new_devices: 0,
+  })
   auth.user.login_changes = []
 })
 afterEach(() => {
@@ -448,6 +454,19 @@ describe('accounts of the server', () => {
 })
 
 describe('a server that requires a second factor', () => {
+  beforeEach(() => {
+    auth.user.second_factor_required = true
+  })
+
+  it('explains why the second factor must stay on in account settings', () => {
+    auth.user.second_factor = true
+    serve({})
+    show(<AccountSettings />)
+    expect(screen.getByText('On')).toHaveClass('state-sign')
+    expect(screen.queryByRole('button', { name: /Turn off second factor/ })).toBeNull()
+    expect(screen.getByText('This server requires a second factor.')).toBeTruthy()
+  })
+
   it('lets nobody go on before the recovery codes are kept', async () => {
     serve({
       'POST /auth/second-factor': { secret: 'ABCDEFGH', qr_code: 'data:image/svg+xml,x' },

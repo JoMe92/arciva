@@ -56,6 +56,7 @@ def _out(user: models.User) -> schemas.UserOut:
         email=user.email,
         is_owner=bool(user.is_owner),
         second_factor=user.totp_enabled_at is not None,
+        second_factor_required=requires_second_factor(),
         second_factor_missing=lacks_second_factor(user),
         analog_tools=bool(user.analog_tools),
     )

@@ -164,6 +164,7 @@ class UserOut(BaseModel):
     email: EmailStr
     is_owner: bool = False
     second_factor: bool = False
+    second_factor_required: bool = False
     # The server requires one, so nothing else works before it is set up.
     second_factor_missing: bool = False
     # Whether the interface offers the tools for scans of film.

@@ -46,6 +46,7 @@ export default function SecondFactor({
     void queryClient.invalidateQueries({ queryKey: ['auth'] })
   }
   const on = user?.second_factor
+  const required = user?.second_factor_required
   // Where the server demands it, this is the one thing to do on the page.
   const main = Boolean(onDone)
 
@@ -158,7 +159,7 @@ export default function SecondFactor({
         >
           <OwnPassword autoFocus />
         </AccountForm>
-      ) : step.name === 'off' ? (
+      ) : step.name === 'off' && !required ? (
         <AccountForm
           key="off"
           action={t('Turn off second factor')}
@@ -179,13 +180,17 @@ export default function SecondFactor({
       ) : (
         // Turning it on takes steps, so it is a button, and the state stands beside it.
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setStep({ name: on ? 'off' : 'start' })}
-            className="btn btn--secondary"
-          >
-            {on ? t('Turn off second factor…') : t('Turn on second factor…')}
-          </button>
+          {on && required ? (
+            <p className="text-body">{t('This server requires a second factor.')}</p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setStep({ name: on ? 'off' : 'start' })}
+              className="btn btn--secondary"
+            >
+              {on ? t('Turn off second factor…') : t('Turn on second factor…')}
+            </button>
+          )}
           <StateSign word={on ? t('On') : t('Off')} tone={on ? 'good' : 'quiet'} />
         </div>
       )}

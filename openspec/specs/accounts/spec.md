@@ -106,7 +106,7 @@ The application SHALL keep setup open while it waits for the server and until th
 - **THEN** it stays on
 
 ### Requirement: Required second factor
-The operator SHALL be able to require a second factor. An account without one SHALL then only be able to set it up and to log out, and SHALL NOT be able to turn it off.
+The operator SHALL be able to require a second factor. An account without one SHALL then only be able to set it up and to log out, and SHALL NOT be able to turn it off. The account response SHALL report whether the server requires a second factor (`second_factor_required`) separately from whether the user still needs to set it up (`second_factor_missing`).
 
 #### Scenario: Account without a second factor
 - **WHEN** a user without a second factor logs in to such a server
@@ -115,6 +115,15 @@ The operator SHALL be able to require a second factor. An account without one SH
 #### Scenario: Set up
 - **WHEN** the user has entered the first right code and has kept the recovery codes
 - **THEN** the application opens
+
+#### Scenario: Required and already on
+- **WHEN** the user opens the account settings with a required second factor set up
+- **THEN** the settings show "On" and explain that the server requires it
+- **AND** the settings offer no way to turn it off and the server refuses removal with status 409
+
+#### Scenario: Optional and already on
+- **WHEN** the user opens the account settings with an optional second factor set up
+- **THEN** the settings show "On" and offer to turn it off with the password and a code
 
 ### Requirement: Address of the visitor
 Limits and events SHALL use the address that the nearest proxy saw. A visitor SHALL NOT be able to choose it with a header. If the address is not clear, that of the proxy SHALL count.

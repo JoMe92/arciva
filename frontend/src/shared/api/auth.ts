@@ -8,6 +8,8 @@ export type AuthUser = {
   is_owner: boolean
   /** Whether a code of an app is asked for at each login. */
   second_factor: boolean
+  /** The server requires a second factor even after setup is complete. */
+  second_factor_required?: boolean
   /** The server requires one, so nothing else works before it is set up. */
   second_factor_missing?: boolean
   /** Whether to offer the tools for scans of film. Servers up to 0.52 do not know it. */

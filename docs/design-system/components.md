@@ -168,6 +168,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 - **Switch** in settings, cards and panels: it works at once and without another step. `SwitchRow.tsx` is the only way to build one: the label on the left, `.switch` at the right end of the section, and what it means as a second line below the label. An error stands below the row as `.field-error`.
 - **Switch in a menu:** the entry is what turns on, and `.switch` with `.switch--on` only shows it.
 - **Button instead of a switch:** if turning on takes steps, such as a password or a sign-in, it is a button with verb and object, "Turn on second factor…", and `StateSign.tsx` beside it says "On" or "Off".
+- **Required by the server (FORM-12, FORM-18).** Keep the state visible and explain the requirement in place of an action the server would refuse. For a required second factor, offer setup while it is off. Once it is on, show “On” and “This server requires a second factor.”
 
 The whole row is the `label` and at least 44 px high, so a tap on the second line counts as well. The label names what is on, not the state: "Reachable in this network", not "Network is off". The second line is the description of the switch for screen readers, not a part of its name.
 

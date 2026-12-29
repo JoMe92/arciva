@@ -10,7 +10,10 @@ import { FakePhone } from '../../shared/library/__tests__/fakePhone'
 /** What the app for phones shows first while no server is chosen. */
 
 vi.mock('../App', () => ({ default: () => <p>All of Arciva</p> }))
-vi.mock('../../shared/connectServer', () => ({ connectServer: vi.fn() }))
+vi.mock(import('../../shared/connectServer'), async (original) => ({
+  ...(await original()),
+  connectServer: vi.fn(),
+}))
 
 listenForBack()
 function phoneBack() {
@@ -78,8 +81,9 @@ it('keeps the form open on Android Back while connecting and allows Back after f
   expect(phoneBack()).toBe(true)
   expect(screen.getByLabelText('Address')).toHaveValue('photos.example.com')
 
-  fail(new Error('No server answers at this address.'))
+  fail(new Error('No server answers at this address. Is this device in the same network?'))
   expect(await screen.findByRole('button', { name: 'Connect' })).toBeEnabled()
+  expect(screen.getByLabelText('Address')).toHaveFocus()
   expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled()
   expect(phoneBack()).toBe(true)
   expect(screen.getByRole('button', { name: 'Use on this phone' })).toBeEnabled()

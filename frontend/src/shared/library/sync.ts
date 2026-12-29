@@ -1,8 +1,8 @@
 import type { AssetDetail } from '../api/assets'
 import { requireBase } from '../api/base'
 import type { MergedPhoto, PhotoChange, ServerMarks } from '../api/deviceChanges'
-import { needsNewLooks } from '../api/newEdits'
-import { askKeepsNewEdits } from '../api/oldServer'
+import { losesEdits } from '../api/newEdits'
+import { askKeepsNewEdits, isOldServerError } from '../api/oldServer'
 import type { ProjectApiResponse } from '../api/projects'
 import { askFeatures, askServer } from '../api/send'
 import { sessionOf } from '../api/session'
@@ -140,9 +140,6 @@ type Ready = {
   times: MarkTimes
 }
 
-/** What a version and a look have. */
-type Edited = Parameters<typeof needsNewLooks>[0]
-
 /** Tried again with each attempt, which costs a single question for all of them. */
 const PASSING: ReadonlySet<string> = new Set<WaitingFor>(['server-old', 'connection'])
 
@@ -152,6 +149,9 @@ class Sending {
   /** The ID that counts on the server, where the one here does not. */
   private readonly ids = new Map<string, string>()
   private readonly found = new Map<string, Promise<'there' | 'gone' | 'missing'>>()
+
+  /** What the server has said about newer edits. One question is enough for an attempt. */
+  private answer: Promise<WaitingFor | null> | undefined
 
   constructor(private readonly lib: Library) {}
 
@@ -163,14 +163,28 @@ class Sending {
   }
 
   /** Why these edits have to wait, although the photo is on the server. */
-  private async waitsFor(edited: Edited): Promise<WaitingFor | null> {
-    if (!needsNewLooks(edited)) return null
+  private async waitsFor(edited: unknown): Promise<WaitingFor | null> {
+    if (!losesEdits(edited)) return null
+    return (this.answer ??= this.askForEdits())
+  }
+
+  private async askForEdits(): Promise<WaitingFor | null> {
     try {
       return (await askKeepsNewEdits(askFeatures)) ? null : 'server-old'
     } catch (error) {
       // Without a connection, nothing else can be sent either.
       if (!(error as { status?: number }).status) throw error
       return 'connection'
+    }
+  }
+
+  /** Null if it was not sent, as an older server would lose a part. The others go on. */
+  private save = async (...request: Parameters<typeof ask>) => {
+    try {
+      return await this.ask(...request)
+    } catch (error) {
+      if (isOldServerError(error)) return null
+      throw error
     }
   }
 
@@ -380,16 +394,24 @@ class Sending {
       if (one) ready.push(one)
     }
     if (!ready.length) return
-    let answer: Response
+    let answer: Response | null
     for (let round = 0; ; round++) {
       const earlier = ready.flatMap(({ change, earlier }) =>
         earlier[round] ? [{ ...change, edits: undefined, marks: earlier[round] }] : []
       )
-      answer = await this.ask('/v1/device-changes', 'POST', {
+      answer = await this.save('/v1/device-changes', 'POST', {
         device: t('Phone'),
         sent_at: new Date().toISOString(),
         photos: earlier.length ? earlier : ready.map(({ change }) => change),
       })
+      if (!answer) {
+        const edited = ready.filter(({ change }) => change.edits)
+        for (const { changes } of edited.length ? edited : ready)
+          this.hold(changes[0], 'server-old')
+        // All marks are sent nevertheless.
+        const marks = edited.length ? photos.map(marksIn).filter(({ length }) => length) : []
+        return this.merge(marks, again)
+      }
       if (!accepted(answer)) {
         if (ready.length === 1) this.hold(ready[0].changes[0], 'refused')
         else
@@ -488,7 +510,7 @@ class Sending {
     const link = await linkOf(lib, project, photo)
     const change: PhotoChange = { project_id: project, asset_id: this.idOf(photo) }
     // Two rows that became one photo can have the same kind twice.
-    const marks = changes.filter(({ kind }) => kind === 'phone-marks')
+    const marks = marksIn(changes)
     const times = marks.map(timesOf).reduce(latest, {})
     const base: ServerMarks = Object.assign(
       { ...UNTOUCHED },
@@ -515,7 +537,7 @@ class Sending {
     if (edits) {
       const { base = null, drop } = keptOf(edits)
       const now = adjustmentsOf(link?.editsJson ?? null)
-      const reason = drop ? null : await this.waitsFor({ adjustments: now ?? undefined })
+      const reason = drop ? null : await this.waitsFor(now)
       // Its marks are sent nevertheless.
       if (reason) this.hold(edits, reason)
       else if ((now || base) && !drop)
@@ -543,7 +565,9 @@ class Sending {
       const { metadata_state } = (await answer.json()) as AssetDetail
       const adjustments = metadata_state?.edits?.quick_fix ?? {}
       const path = `/v1/projects/${change.project}/assets/quick-fix:batch`
-      accepted(await this.ask(path, 'POST', { items: [{ asset_id: photo, adjustments }] }))
+      const saved = await this.save(path, 'POST', { items: [{ asset_id: photo, adjustments }] })
+      if (!saved) return this.hold(change, 'server-old')
+      accepted(saved)
     } else if (!keptOf(change).drop) {
       if ((await this.worthAnother([change])).size) await this.clearNote(change)
       return
@@ -556,17 +580,16 @@ class Sending {
     const open = new Set((await this.waiting("'link', 'phone-marks', 'phone-edits'")).map(heldKey))
     for (const change of await this.waiting("'version'")) {
       if (open.has(heldKey(change))) continue
-      const reason = await this.waitsFor(dataOf<Edited>(change.dataJson))
-      if (reason) {
-        this.hold(change, reason)
-        continue
-      }
-      const answer = await this.ask(
-        `/v1/projects/${change.project}/assets/${this.idOf(change.photo)}/versions`,
-        'PUT',
-        JSON.parse(change.dataJson ?? '{}')
-      )
-      if (accepted(answer)) await lib.write(settled(lib, change))
+      const reason = await this.waitsFor(dataOf(change.dataJson))
+      const answer =
+        !reason &&
+        (await this.save(
+          `/v1/projects/${change.project}/assets/${this.idOf(change.photo)}/versions`,
+          'PUT',
+          JSON.parse(change.dataJson ?? '{}')
+        ))
+      if (!answer) this.hold(change, reason ?? 'server-old')
+      else if (accepted(answer)) await lib.write(settled(lib, change))
       else if (answer.status !== 404) this.hold(change, 'refused')
       else if ((await this.worthAnother([change])).size) {
         const next = await this.ask(
@@ -588,17 +611,17 @@ class Sending {
     )
     for (const change of changes) {
       if (lib.held.has(change.id)) continue
-      const reason = await this.waitsFor(dataOf<Edited>(change.dataJson))
-      if (reason) {
-        lib.held.set(change.id, reason)
-        continue
-      }
-      const answer = await this.ask('/v1/looks', 'PUT', JSON.parse(change.dataJson ?? '{}'))
-      if (accepted(answer)) await lib.write(settled(lib, change))
+      const reason = await this.waitsFor(dataOf(change.dataJson))
+      const answer =
+        !reason && (await this.save('/v1/looks', 'PUT', JSON.parse(change.dataJson ?? '{}')))
+      if (!answer) lib.held.set(change.id, reason ?? 'server-old')
+      else if (accepted(answer)) await lib.write(settled(lib, change))
       else lib.held.set(change.id, 'refused')
     }
   }
 }
+
+const marksIn = (changes: Change[]) => changes.filter(({ kind }) => kind === 'phone-marks')
 
 const isSame = (one: unknown, two: unknown) =>
   JSON.stringify(one ?? null) === JSON.stringify(two ?? null)

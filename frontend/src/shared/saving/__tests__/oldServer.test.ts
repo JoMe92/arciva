@@ -60,9 +60,12 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(answer))
 })
 afterEach(() => {
+  vi.doUnmock('../../api/newEdits')
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
+const questions = () =>
+  vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/v1/features')).length
 const later = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000)
 
 it.each(NEW_KINDS)('keeps %s until the server was updated', async (_, edits) => {
@@ -163,4 +166,62 @@ it('waits for a photo of the phone that the server has got meanwhile', async () 
   await later(2)
   expect(server.edits.size).toBe(0)
   expect(box.outboxState()).toMatchObject({ waiting: 1, problem: 'server-old' })
+})
+
+it.each(NEW_KINDS)('sends edits that replace %s', async (_, edits) => {
+  const before = await load()
+  before.noteServerPhotos('p', [
+    { id: 'a', rating: 0, metadata_state: { edits: { quick_fix: edits } } },
+  ] as never)
+  server.offline = true
+  before.queueEdits('p', { a: { exposure: { exposure: 1 } } })
+  await later(1)
+  server.offline = false
+  const box = await load()
+  await later(1)
+  expect([...server.edits]).toEqual([['a', { exposure: { exposure: 1 } }]])
+  expect(box.outboxState()).toMatchObject({ waiting: 0, problem: null })
+  // Nothing of it would be lost, so nobody asks.
+  expect(questions()).toBe(0)
+})
+
+it.each([
+  ['at once', false],
+  ['after another visit', true],
+])('waits with what only the request finds, and sends the rest: %s', async (_, again) => {
+  vi.doMock('../../api/newEdits', async (load) => ({
+    ...(await load<typeof import('../../api/newEdits')>()),
+    losesEdits: () => false,
+  }))
+  let box = await load()
+  box.noteServerPhotos('p', [
+    { id: 'a', rating: 0 },
+    { id: 'b', rating: 0 },
+  ] as never)
+  server.offline = again
+  box.queueEdits('p', { a: LOOK })
+  box.queueMarks('q', ['b'], { rating: 3 })
+  await later(1)
+  if (again) {
+    // This page is closed.
+    await box.openOutbox(null)
+    server.offline = false
+    vi.mocked(fetch).mockClear()
+    box = await load()
+    await later(1)
+  }
+  expect(questions()).toBe(1)
+  expect(server.edits.size).toBe(0)
+  expect(box.waitingEdits('p', 'a')).toEqual(LOOK)
+  expect(box.outboxState()).toMatchObject({ waiting: 1, problem: 'server-old', sending: false })
+  expect([...server.stars]).toEqual([['b', 3]])
+  // Once a minute, and not more.
+  await later(55)
+  expect(questions()).toBe(1)
+  await later(60)
+  expect(questions()).toBe(2)
+  server.features = [NEW_EDITS]
+  await later(60)
+  expect(server.edits.get('a')).toEqual(plain(LOOK))
+  expect(box.outboxState()).toMatchObject({ waiting: 0, problem: null })
 })

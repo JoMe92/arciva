@@ -40,6 +40,15 @@ const SAVES: [string, string, object][] = [
   ['a changed look', '/v1/looks/l', { category: 'bw' }],
 ]
 
+it.each(NEW_KINDS)('only looks at what is saved, not at what it is based on: %s', (_, edits) => {
+  const request = (base: object | null, now: object) => ({
+    body: JSON.stringify({ photos: [{ asset_id: 'a', edits: { base, now, turn: 0 } }] }),
+  })
+  expect(savesNewEdits('/v1/device-changes', request(edits, OLD_KINDS))).toBe(false)
+  expect(savesNewEdits('/v1/device-changes', request(null, edits))).toBe(true)
+  expect(savesNewEdits('/v1/device-changes', request(edits, edits))).toBe(true)
+})
+
 describe('requests with such edits', () => {
   const sent = vi.fn()
   let features: () => Response

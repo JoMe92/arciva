@@ -52,14 +52,23 @@ const SIGNS = new RegExp(
   `"(${[...new Set(PATHS.map((path) => path.at(-1))), 'over', 'category'].join('|')})":`
 )
 
-const anywhere = (value: unknown): boolean => {
-  if (Array.isArray(value)) return typeof value[0] === 'object' && value.some(anywhere)
+/**
+ * Whether an older server would lose a part of what a request saves. What waits is asked this as
+ * well before it is sent, so that both always agree. `base` is what the change is based on: it is
+ * only compared, and such a server compares it without the parts that its own state does not have.
+ */
+export const losesEdits = (value: unknown): boolean => {
+  if (Array.isArray(value)) return typeof value[0] === 'object' && value.some(losesEdits)
   if (!value || typeof value !== 'object') return false
-  return needsNewLooks(value) || needsNewEdits(value) || Object.values(value).some(anywhere)
+  return (
+    needsNewLooks(value) ||
+    needsNewEdits(value) ||
+    Object.entries(value).some(([name, inner]) => name !== 'base' && losesEdits(inner))
+  )
 }
 
 /** Whether a request would save something that an older server loses. */
 export function savesNewEdits(url: string, init?: RequestInit): boolean {
   if (typeof init?.body !== 'string' || !EDITS.test(url) || !SIGNS.test(init.body)) return false
-  return anywhere(JSON.parse(init.body))
+  return losesEdits(JSON.parse(init.body))
 }

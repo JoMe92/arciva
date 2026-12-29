@@ -6,7 +6,7 @@ import {
   type PhotoChange,
   type ServerMarks,
 } from '../api/deviceChanges'
-import { needsNewEdits } from '../api/newEdits'
+import { losesEdits } from '../api/newEdits'
 import { askKeepsNewEdits, isOldServerError, keepsNewEdits } from '../api/oldServer'
 import { askFeatures } from '../api/send'
 import { isConfirmed, sessionOf } from '../api/session'
@@ -407,7 +407,7 @@ const isStuck = () => (state.problem === 'offline' || state.problem === 'server'
 
 /** The library of the phone takes edits of its photos in any case. */
 const isTooNew = (entry: Entry) =>
-  entry.kind === 'edits' && !entry.onPhone && needsNewEdits(entry.adjustments)
+  entry.kind === 'edits' && !entry.onPhone && losesEdits(entry.adjustments)
 
 export function queueEdits(projectId: string, edits: Record<string, Adjustments>) {
   const at = Date.now()
@@ -634,11 +634,11 @@ async function askServerForEdits(): Promise<Keeps> {
 }
 
 /** Everything else is sent. These are tried again, as somebody may update the server. */
-function waitForUpdate({ answer, status }: Keeps) {
+function waitForUpdate({ answer, status }: Keeps, waits: (entry: Entry) => boolean) {
   if (answer === null) return pause(status)
   // Once, and again after "Try again": every minute would be too often.
   if (state.problem !== 'server-old')
-    new Set([...entries.values()].filter(isTooNew).map(({ projectId }) => projectId)).forEach(
+    new Set([...entries.values()].filter(waits).map(({ projectId }) => projectId)).forEach(
       (projectId) => tell({ type: 'server-old', projectId })
     )
   publish({ problem: 'server-old' })
@@ -649,15 +649,18 @@ async function sendAll() {
   const user = owner
   const attempts: Bundle[] = []
   let keeps: Keeps | null = null
+  /** Not sent for the sake of an older server. This attempt leaves them alone, whatever they are. */
+  const refused = new Set<Entry>()
+  const waits = (entry: Entry) => !keepsNewEdits() && (isTooNew(entry) || refused.has(entry))
   for (;;) {
     // Edits can come while others are sent.
     if (!keeps && isAnyTooNew()) {
       keeps = await askServerForEdits()
       if (owner !== user) return
     }
-    const bundle = attempts.shift() ?? nextBundle((entry) => !keepsNewEdits() && isTooNew(entry))
+    const bundle = attempts.shift() ?? nextBundle(waits)
     if (!bundle) {
-      if (keeps && isAnyTooNew()) waitForUpdate(keeps)
+      if (keeps && [...entries.values()].some(waits)) waitForUpdate(keeps, waits)
       return
     }
     // A local library asks this itself, as it also knows changes that need no server.
@@ -674,10 +677,17 @@ async function sendAll() {
     } catch (error) {
       if (owner !== user) return
       if (isOldServerError(error)) {
-        // The server has these photos by now, so the library has passed them on.
-        for (const entry of bundle.list) {
+        const { list } = bundle
+        const edits = list.filter(({ kind }) => kind === 'edits')
+        const isExpected = edits.some((entry) => isTooNew({ ...entry, onPhone: undefined }))
+        for (const entry of list) {
           const key = keyOf(entry.kind, entry.projectId, entry.assetId)
-          if (entries.get(key) === entry) entries.set(key, { ...entry, onPhone: undefined })
+          if (entries.get(key) !== entry) continue
+          // The server has these photos by now, so the library has passed them on.
+          const next = { ...entry, onPhone: undefined }
+          entries.set(key, next)
+          // Whatever the reason is, the same request must not come again at once.
+          if (!isExpected && (entry.kind === 'edits' || !edits.length)) refused.add(next)
         }
         keeps = { answer: false }
         continue
@@ -733,7 +743,7 @@ function sendWhileClosing() {
     (entry) =>
       entry.kind === 'edits' &&
       !isLate(entry) &&
-      (keepsNewEdits() || !needsNewEdits(entry.adjustments))
+      (keepsNewEdits() || !losesEdits(entry.adjustments))
   )
   const projects = new Set(edits.map((entry) => entry.projectId))
   for (const projectId of projects) {

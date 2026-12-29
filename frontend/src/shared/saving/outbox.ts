@@ -13,6 +13,7 @@ import { isConfirmed, sessionOf } from '../api/session'
 import { expectChanges } from '../hooks/useChanges'
 import { isNative } from '../native'
 import { t } from '../i18n'
+import { BrowserChanges, hasUnsaved, keyOf, PAGE, STORAGE_KEY } from './browserChanges'
 
 /**
  * Edits, stars, labels and picks on their way to the server.
@@ -85,13 +86,14 @@ const TIMEOUT_MS = 60_000
 const LATE_MS = 30_000
 /** Browsers send no more than 64 KB for a page that is being closed. */
 const KEEPALIVE_BYTES = 60_000
-const STORAGE_KEY = 'arciva:unsaved:'
-/** Every open page keeps its own changes, so that none removes those of another. */
-const PAGE = Math.random().toString(36).slice(2)
 
 let owner: string | null = null
-/** Photos as the server sent them last, by photo and project. */
-const known = new Map<string, Map<string, AssetListItem>>()
+let browser: BrowserChanges | null = null
+/** Only the fields used for conflict resolution. A project can contain thousands of photos. */
+type Basis = EditsBase & ServerMarks & { onPhone?: boolean }
+const known = new Map<string, Map<string, Basis>>()
+const waitingByPhoto = new Map<string, number>()
+let phoneChanges = 0
 let entries = new Map<string, Entry>()
 let state: OutboxState = { waiting: 0, sending: false, problem: null, savedAt: null }
 let sending: Promise<void> | null = null
@@ -109,8 +111,23 @@ let finishing: Promise<void> | null = null
 const listeners = new Set<() => void>()
 const eventListeners = new Set<(event: OutboxEvent) => void>()
 
-const keyOf = (kind: Entry['kind'], projectId: string, assetId: string) =>
-  `${kind}/${projectId}/${assetId}`
+function put(key: string, entry: Entry) {
+  const before = entries.get(key)
+  if (!before) waitingByPhoto.set(entry.assetId, (waitingByPhoto.get(entry.assetId) ?? 0) + 1)
+  if (before?.onPhone) phoneChanges--
+  if (entry.onPhone) phoneChanges++
+  entries.set(key, entry)
+  browser?.dirty.add(key)
+}
+
+function remove(key: string, entry: Entry) {
+  entries.delete(key)
+  const count = waitingByPhoto.get(entry.assetId)!
+  if (count === 1) waitingByPhoto.delete(entry.assetId)
+  else waitingByPhoto.set(entry.assetId, count - 1)
+  if (entry.onPhone) phoneChanges--
+  browser?.dirty.add(key)
+}
 
 export const subscribeOutbox = (listener: () => void) => {
   listeners.add(listener)
@@ -122,49 +139,70 @@ export const onOutboxEvent = (listener: (event: OutboxEvent) => void) => {
 }
 export const outboxState = () => state
 
-/** Changes from now on are based on these photos. */
-export function noteServerPhotos(projectId: string, items: AssetListItem[]) {
-  for (const item of items) {
-    const projects = known.get(item.id)
-    if (projects) projects.set(projectId, item)
-    else known.set(item.id, new Map([[projectId, item]]))
-  }
-}
-const knownPhoto = (projectId: string, assetId: string) => known.get(assetId)?.get(projectId)
-const editsBase = (projectId: string, assetId: string): EditsBase | undefined => {
-  const item = knownPhoto(projectId, assetId)
-  const edits = item?.metadata_state?.edits?.quick_fix as Adjustments | null | undefined
-  return item && { adjustments: edits ?? null, turn: item.turn ?? 0 }
-}
 const flagOf = ({ picked, rejected }: Marks): ServerMarks['flag'] =>
   rejected ? 'rejected' : picked ? 'picked' : 'none'
+const unchanged: Basis = {
+  adjustments: null,
+  turn: 0,
+  rating: 0,
+  color_label: 'None',
+  flag: 'none',
+}
+
+/** Changes from now on are based on these photos. */
+export function noteServerPhotos(projectId: string, items: AssetListItem[]) {
+  let photos = known.get(projectId)
+  if (!photos) known.set(projectId, (photos = new Map()))
+  for (const item of items) {
+    const edits = item.metadata_state?.edits?.quick_fix as Adjustments | null | undefined
+    const flag = flagOf(item)
+    const color_label = item.color_label ?? 'None'
+    photos.set(
+      item.id,
+      !edits &&
+        !item.turn &&
+        !item.rating &&
+        color_label === 'None' &&
+        flag === 'none' &&
+        !item.on_phone
+        ? unchanged
+        : {
+            adjustments: edits ?? null,
+            turn: item.turn ?? 0,
+            rating: item.rating ?? 0,
+            color_label,
+            flag,
+            onPhone: item.on_phone,
+          }
+    )
+  }
+}
+const knownPhoto = (projectId: string, assetId: string) => known.get(projectId)?.get(assetId)
+const editsBase = (projectId: string, assetId: string): EditsBase | undefined => {
+  const item = knownPhoto(projectId, assetId)
+  return item && { adjustments: item.adjustments, turn: item.turn }
+}
 const isOnPhone = (projectId: string, assetId: string) =>
-  knownPhoto(projectId, assetId)?.on_phone && { onPhone: true }
+  knownPhoto(projectId, assetId)?.onPhone && { onPhone: true }
 const marksBase = (projectId: string, assetId: string): ServerMarks | undefined => {
   const item = knownPhoto(projectId, assetId)
-  return (
-    item && {
-      rating: item.rating ?? 0,
-      color_label: item.color_label ?? 'None',
-      flag: flagOf(item),
-    }
-  )
+  return item && { rating: item.rating, color_label: item.color_label, flag: item.flag }
 }
 
 const tell = (event: OutboxEvent) => eventListeners.forEach((listener) => listener(event))
 
 /** Closing the page only loses something if the browser could not keep it. */
 const stopLeaving = (event: BeforeUnloadEvent) => {
-  if (!stored) event.preventDefault()
+  if (!stored || hasUnsaved()) event.preventDefault()
 }
 
 function publish(patch: Partial<OutboxState> = {}) {
-  const waiting = new Set([...entries.values()].map((entry) => entry.assetId)).size
+  const waiting = waitingByPhoto.size
   const next = { ...state, ...patch, waiting }
   const same = (Object.keys(next) as (keyof OutboxState)[]).every((key) => next[key] === state[key])
+  if (waiting || hasUnsaved()) window.addEventListener('beforeunload', stopLeaving)
+  else window.removeEventListener('beforeunload', stopLeaving)
   if (same) return
-  if (waiting && !state.waiting) window.addEventListener('beforeunload', stopLeaving)
-  if (!waiting && state.waiting) window.removeEventListener('beforeunload', stopLeaving)
   state = next
   listeners.forEach((listener) => listener())
 }
@@ -176,10 +214,10 @@ function store() {
   storing = undefined
   if (!owner) return
   if (keep) writing ??= storeInApp()
-  else storeInBrowser(owner)
+  else browser?.save(entries)
 }
 
-function storeInBrowser(user: string, waiting = entries, page = PAGE) {
+function backupApp(user: string, waiting = entries, page = PAGE) {
   const key = `${STORAGE_KEY}${user}:${page}`
   try {
     if (waiting.size) localStorage.setItem(key, JSON.stringify([...waiting.values()]))
@@ -218,7 +256,7 @@ async function storeInApp() {
         console.error('The app could not keep a change', error)
         if (keep !== app) continue
         // The next start brings it into the app.
-        storeInBrowser(user)
+        backupApp(user)
         return
       }
     }
@@ -241,14 +279,11 @@ async function finishWriting(app: KeptChanges, user: string) {
     await app.save(changed, removed)
   } catch (error) {
     console.error('The app could not keep a change', error)
-    storeInBrowser(user, waiting)
+    backupApp(user, waiting)
   }
 }
 
-/**
- * After something was sent. All that waits is written at once, which takes long for
- * thousands of photos. Sent twice, a change is still the same.
- */
+/** Combine removals after several requests. Sent twice, a change is still the same. */
 function storeSoon() {
   if (!entries.size) store()
   else storing ??= setTimeout(store, STORE_MS)
@@ -270,55 +305,47 @@ export function together(one: Entry, two: Entry): Entry {
   return { ...last, marks, base: first.base ?? last.base }
 }
 
-/** What this account left behind in the browser. Several pages can have changed the same photo. */
-function readBrowser(user: string): { found: Map<string, Entry>; keys: string[] } {
-  const found = new Map<string, Entry>()
-  const keys: string[] = []
-  try {
-    keys.push(
-      ...Object.keys(localStorage).filter((key) => key.startsWith(`${STORAGE_KEY}${user}:`))
-    )
-    for (const key of keys)
-      for (const entry of JSON.parse(localStorage.getItem(key) ?? '[]') as Entry[]) {
-        const id = keyOf(entry.kind, entry.projectId, entry.assetId)
-        const other = found.get(id)
-        found.set(id, { ...(other ? together(other, entry) : entry), restored: true })
-      }
-  } catch (error) {
-    console.error('Earlier changes could not be read', error)
-  }
-  return { found, keys }
+function restore(from: Entry[]) {
+  for (const entry of from) add({ ...entry, restored: true })
 }
-
-const forget = (keys: string[]) => keys.forEach((key) => localStorage.removeItem(key))
 
 /** Everything that waits is in the file of the app from now on. */
 async function openInApp(app: KeptChanges, user: string) {
-  // It may be the same account again.
+  const early = entries
   await finishing
-  const { found, keys } = readBrowser(user)
+  if (entries !== early) return
+  const source = new BrowserChanges(user)
+  const found = source.read()
   let kept: Entry[]
   try {
-    kept = await app.open([...found.values()])
+    const merged = new Map<string, Entry>()
+    for (const entry of found) {
+      const key = keyOf(entry.kind, entry.projectId, entry.assetId)
+      const other = merged.get(key)
+      merged.set(key, other ? together(other, entry) : entry)
+    }
+    kept = await app.open([...merged.values()])
   } catch (error) {
     // The browser still has its own, and keeps the next ones as well.
     console.error('The app could not read the changes that wait', error)
-    if (owner !== user) return
+    if (entries !== early) return
     keep = null
-    kept = [...found.values()]
+    kept = found
   }
-  if (owner !== user) return
-  const early = entries
-  entries = new Map(
-    kept.map((entry) => [
-      keyOf(entry.kind, entry.projectId, entry.assetId),
-      { ...entry, restored: true },
-    ])
-  )
-  if (keep) written = new Map(entries)
+  if (entries !== early) return
+  resetEntries()
+  restore(kept)
+  if (keep) {
+    written = new Map(entries)
+    source.takenOver()
+  } else browser = source
   for (const entry of early.values()) add(entry)
-  if (!keep) storeInBrowser(user)
-  forget(keys.filter((key) => keep || key !== `${STORAGE_KEY}${user}:${PAGE}`))
+}
+
+function resetEntries() {
+  entries = new Map()
+  waitingByPhoto.clear()
+  phoneChanges = 0
 }
 
 /**
@@ -328,8 +355,9 @@ async function openInApp(app: KeptChanges, user: string) {
 export async function openOutbox(user: string | null, app: KeptChanges | null = null) {
   if (user === owner) return opening ?? undefined
   clearTimeout(timer)
+  if (browser && (storing !== undefined || browser.dirty.size)) store()
   // The file is not read yet, so nobody knows what these belong to.
-  if (owner && keep && opening && entries.size) storeInBrowser(owner, entries, `${PAGE}-early`)
+  if (owner && keep && opening && entries.size) backupApp(owner, entries, `${PAGE}-early`)
   if (owner && keep && !opening) {
     const work: Promise<void> = Promise.all([finishing, finishWriting(keep, owner)]).then(() => {
       if (finishing === work) finishing = null
@@ -339,28 +367,26 @@ export async function openOutbox(user: string | null, app: KeptChanges | null = 
   owner = user
   keep = user ? app : null
   written = new Map()
-  entries = new Map()
+  browser = null
+  stored = true
+  resetEntries()
   opening = null
+  sending = null
+  known.clear()
+  failures = 0
   if (user && keep) {
     const work = openInApp(keep, user)
     opening = work
-    known.clear()
-    failures = 0
     await work
-    if (opening === work) opening = null
-    if (owner !== user) return
-    store()
-  } else {
-    if (user) {
-      const { found, keys } = readBrowser(user)
-      entries = found
-      forget(keys)
-    }
-    store()
-    known.clear()
-    failures = 0
+    if (opening !== work) return
+    opening = null
+  } else if (user) {
+    const source = new BrowserChanges(user)
+    restore(source.read())
+    browser = source
   }
-  publish({ problem: null, savedAt: null })
+  store()
+  publish({ problem: null, savedAt: null, sending: false })
   if (entries.size) void sendNow()
   if (!user && finishing) await finishing
 }
@@ -374,21 +400,22 @@ export const leaveOutbox = async (next: string) => {
 function add(entry: Entry) {
   const key = keyOf(entry.kind, entry.projectId, entry.assetId)
   const earlier = entries.get(key)
-  entries.set(key, earlier ? together(earlier, entry) : entry)
+  put(key, earlier ? together(earlier, entry) : entry)
 }
 
 /** A photo has another ID now. Nothing is written or sent for the old one any more. */
 export function renamePhoto(from: string, to: string) {
-  const projects = known.get(from)
-  known.delete(from)
-  projects?.forEach((item, projectId) => {
-    if (!knownPhoto(projectId, to)) noteServerPhotos(projectId, [{ ...item, id: to }])
-  })
+  for (const photos of known.values()) {
+    const photo = photos.get(from)
+    if (!photo) continue
+    photos.delete(from)
+    if (!photos.has(to)) photos.set(to, photo)
+  }
   const old: [string, Entry][] = []
   entries.forEach((entry, key) => entry.assetId === from && old.push([key, entry]))
   if (!old.length) return
   for (const [key, entry] of old) {
-    entries.delete(key)
+    remove(key, entry)
     add({ ...entry, assetId: to })
   }
   store()
@@ -401,7 +428,7 @@ function schedule(delay: number) {
 }
 
 const phones = () => [...entries.values()].filter(({ onPhone }) => onPhone)
-const hasPhones = () => phones().length > 0
+const hasPhones = () => phoneChanges > 0
 /** While the server does not answer, the next attempt is already planned. */
 const isStuck = () => (state.problem === 'offline' || state.problem === 'server') && !hasPhones()
 
@@ -416,7 +443,7 @@ export function queueEdits(projectId: string, edits: Record<string, Adjustments>
     const earlier = entries.get(key)
     const base = earlier?.kind === 'edits' ? earlier.base : editsBase(projectId, assetId)
     const onPhone = isOnPhone(projectId, assetId)
-    entries.set(key, { kind: 'edits', projectId, assetId, at, adjustments, base, ...onPhone })
+    put(key, { kind: 'edits', projectId, assetId, at, adjustments, base, ...onPhone })
   }
   store()
   publish()
@@ -434,7 +461,7 @@ export function queueMarks(projectId: string, assetIds: string[], marks: Marks) 
     if (marks.rejected) next.picked = false
     const base = earlier?.kind === 'marks' ? earlier.base : marksBase(projectId, assetId)
     const onPhone = isOnPhone(projectId, assetId)
-    entries.set(key, { kind: 'marks', projectId, assetId, at, marks: next, base, ...onPhone })
+    put(key, { kind: 'marks', projectId, assetId, at, marks: next, base, ...onPhone })
   }
   store()
   publish()
@@ -454,20 +481,25 @@ export const hasWaitingMarks = (projectId: string) =>
 
 /** Removes what was sent, unless it was changed again in the meantime. */
 function settle(sent: Entry[]) {
+  let rebased = false
   for (const entry of sent) {
     const key = keyOf(entry.kind, entry.projectId, entry.assetId)
     const newer = entries.get(key)
-    if (newer === entry) entries.delete(key)
+    if (newer === entry) remove(key, entry)
     // It is based on what the server has got now.
-    else if (newer?.kind === 'edits' && entry.kind === 'edits' && newer.base)
-      entries.set(key, { ...newer, base: { ...newer.base, adjustments: entry.adjustments } })
-    else if (newer?.kind === 'marks' && entry.kind === 'marks' && newer.base)
-      entries.set(key, {
+    else if (newer?.kind === 'edits' && entry.kind === 'edits' && newer.base) {
+      put(key, { ...newer, base: { ...newer.base, adjustments: entry.adjustments } })
+      rebased = true
+    } else if (newer?.kind === 'marks' && entry.kind === 'marks' && newer.base) {
+      put(key, {
         ...newer,
         base: { ...newer.base, ...marksNow(entry.marks, newer.base) },
       })
+      rebased = true
+    }
   }
-  storeSoon()
+  if (browser && rebased) store()
+  else storeSoon()
 }
 
 /** Only what the user changed. */
@@ -496,7 +528,7 @@ const isLate = (entry: Entry) =>
 /** The oldest changes that fit into one request. Edits go first, see `ageSeconds`. */
 function nextBundle(waits: (entry: Entry) => boolean): Bundle | null {
   // Those of the phone do not wait for a connection.
-  const here = phones()
+  const here = hasPhones() ? phones() : []
   const all = here.length ? here : [...entries.values()].filter((entry) => !waits(entry))
   const late = all.filter(isLate)
   if (late.length) {
@@ -512,15 +544,21 @@ function nextBundle(waits: (entry: Entry) => boolean): Bundle | null {
   const edits = all.filter((entry) => entry.kind === 'edits')
   const [first] = edits.length ? edits : all
   if (!first) return null
-  const value = first.kind === 'marks' ? JSON.stringify(first.marks) : ''
-  const list = all
-    .filter(
-      (entry) =>
-        entry.kind === first.kind &&
-        entry.projectId === first.projectId &&
-        (entry.kind === 'edits' || JSON.stringify(entry.marks) === value)
+  const list: Entry[] = []
+  for (const entry of all) {
+    if (entry.kind !== first.kind || entry.projectId !== first.projectId) continue
+    if (
+      first.kind === 'marks' &&
+      entry.kind === 'marks' &&
+      (entry.marks.rating !== first.marks.rating ||
+        entry.marks.colorLabel !== first.marks.colorLabel ||
+        entry.marks.picked !== first.marks.picked ||
+        entry.marks.rejected !== first.marks.rejected)
     )
-    .slice(0, BATCH)
+      continue
+    list.push(entry)
+    if (list.length === BATCH) break
+  }
   return { projectId: first.projectId, list }
 }
 
@@ -550,6 +588,7 @@ export function changeOf(entry: Entry): PhotoChange {
 }
 
 async function sendLate(list: Entry[]) {
+  const session = entries
   const photos = new Map<string, PhotoChange>()
   for (const entry of list) {
     const key = `${entry.projectId}/${entry.assetId}`
@@ -558,6 +597,7 @@ async function sendLate(list: Entry[]) {
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const device = isNative() ? t('Phone') : t('Browser')
   const answer = await sendDeviceChanges(device, [...photos.values()], { signal })
+  if (entries !== session) return
   settle(list)
   type Results = { merged: string[]; gone: string[]; incomplete: string[]; saved: string[] }
   const results = new Map<string, Results>()
@@ -585,6 +625,7 @@ async function sendLate(list: Entry[]) {
 
 async function send({ projectId, list, late }: Bundle) {
   if (late) return sendLate(list)
+  const session = entries
   const ids = list.map((entry) => entry.assetId)
   const [first] = list
   // Some networks never answer.
@@ -595,11 +636,13 @@ async function send({ projectId, list, late }: Bundle) {
       { assetIds: ids, ...first.marks },
       { signal }
     )
+    if (entries !== session) return
     settle(list)
     tell({ type: 'saved', projectId, items: answer.items })
     return
   }
   const answer = await saveManyEdits(projectId, toSave(list), { signal })
+  if (entries !== session) return
   settle(list)
   if (answer.items.length) tell({ type: 'saved', projectId, items: answer.items })
   const reasons = new Map<string, string[]>()
@@ -647,6 +690,8 @@ function waitForUpdate({ answer, status }: Keeps, waits: (entry: Entry) => boole
 
 async function sendAll() {
   const user = owner
+  // Even the same user can have opened another session while the request was in flight.
+  const current = entries
   const attempts: Bundle[] = []
   let keeps: Keeps | null = null
   /** Not sent for the sake of an older server. This attempt leaves them alone, whatever they are. */
@@ -656,7 +701,7 @@ async function sendAll() {
     // Edits can come while others are sent.
     if (!keeps && isAnyTooNew()) {
       keeps = await askServerForEdits()
-      if (owner !== user) return
+      if (entries !== current) return
     }
     const bundle = attempts.shift() ?? nextBundle(waits)
     if (!bundle) {
@@ -666,16 +711,16 @@ async function sendAll() {
     // A local library asks this itself, as it also knows changes that need no server.
     if (user && !keep && !isConfirmed(user)) {
       const session = await sessionOf(user)
-      if (owner !== user) return
+      if (entries !== current) return
       if (session === 'other' || session === 'unknown') return pause(session === 'other' ? 503 : 0)
     }
     try {
       await send(bundle)
-      if (owner !== user) return
+      if (entries !== current) return
       failures = 0
       publish({ problem: keeps && !keeps.answer ? state.problem : null, savedAt: Date.now() })
     } catch (error) {
-      if (owner !== user) return
+      if (entries !== current) return
       if (isOldServerError(error)) {
         const { list } = bundle
         const edits = list.filter(({ kind }) => kind === 'edits')
@@ -685,7 +730,7 @@ async function sendAll() {
           if (entries.get(key) !== entry) continue
           // The server has these photos by now, so the library has passed them on.
           const next = { ...entry, onPhone: undefined }
-          entries.set(key, next)
+          put(key, next)
           // Whatever the reason is, the same request must not come again at once.
           if (!isExpected && (entry.kind === 'edits' || !edits.length)) refused.add(next)
         }
@@ -726,8 +771,10 @@ export async function sendNow(): Promise<boolean> {
     return !entries.size
   }
   if (!owner || !entries.size) return !entries.size
+  const current = entries
   publish({ sending: true })
   sending = sendAll().finally(() => {
+    if (entries !== current) return
     sending = null
     publish({ sending: false, ...(entries.size ? {} : { problem: null }) })
   })
@@ -737,7 +784,8 @@ export async function sendNow(): Promise<boolean> {
 
 /** The browser still finishes these requests when the page is gone. */
 function sendWhileClosing() {
-  if (storing !== undefined) store()
+  const current = entries
+  if (storing !== undefined || browser?.dirty.size) store()
   if (!owner || sending || !isConfirmed(owner)) return
   const edits = [...entries.values()].filter(
     (entry) =>
@@ -751,7 +799,9 @@ function sendWhileClosing() {
     if (JSON.stringify(list).length > KEEPALIVE_BYTES) continue
     // They stay in the browser as well, and are sent again if this does not arrive.
     void saveManyEdits(projectId, toSave(list), { keepalive: true }).then(
-      () => settle(list),
+      () => {
+        if (entries === current) settle(list)
+      },
       () => {}
     )
   }

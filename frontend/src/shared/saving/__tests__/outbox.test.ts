@@ -62,7 +62,9 @@ describe('outbox', () => {
     const write = vi.spyOn(Storage.prototype, 'setItem')
     const photo = (index: number) => [`photo-${index}`, { grain: 1 }]
     box.queueEdits('p', Object.fromEntries(Array.from({ length: 170 }, (_, i) => photo(i))))
-    expect(write).toHaveBeenCalledOnce()
+    const kept = () => Object.values(localStorage).flatMap((text) => JSON.parse(text) as Entry[])
+    expect(kept()).toHaveLength(170)
+    write.mockClear()
 
     let answer = (_: unknown) => {}
     api.saveManyEdits
@@ -72,10 +74,16 @@ describe('outbox', () => {
     const sent = box.sendNow()
     await vi.advanceTimersByTimeAsync(900)
     expect(api.saveManyEdits).toHaveBeenCalledTimes(3)
-    expect(write).toHaveBeenCalledOnce()
-    // Closed now, the page keeps only what the server has not got.
+    expect(write).not.toHaveBeenCalled()
+    // Closed now, only the partially sent group needs a replacement.
     window.dispatchEvent(new Event('pagehide'))
-    expect(JSON.parse(write.mock.lastCall![1])).toHaveLength(70)
+    expect(write).toHaveBeenCalledOnce()
+    expect(JSON.parse(write.mock.lastCall![1]).length).toBeLessThan(70)
+    expect(
+      kept()
+        .map((entry) => entry.assetId)
+        .sort()
+    ).toEqual(Array.from({ length: 70 }, (_, i) => `photo-${i + 100}`))
 
     answer({ items: [], refused: [] })
     expect(await sent).toBe(true)

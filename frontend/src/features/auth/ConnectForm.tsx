@@ -4,7 +4,13 @@ import { t } from '../../shared/i18n'
 import { connectServer } from '../../shared/connectServer'
 
 /** Asks where Arciva runs. The app opens again with the address of the server. */
-export default function ConnectForm({ className }: { className: string }) {
+export default function ConnectForm({
+  className,
+  goBack,
+}: {
+  className: string
+  goBack?: () => void
+}) {
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -50,6 +56,16 @@ export default function ConnectForm({ className }: { className: string }) {
       <button type="submit" disabled={connecting} className="btn btn--primary w-full">
         {connecting ? t('Connecting…') : t('Connect')}
       </button>
+      {goBack && (
+        <button
+          type="button"
+          className="btn btn--secondary w-full"
+          disabled={connecting}
+          onClick={goBack}
+        >
+          {t('Back')}
+        </button>
+      )}
     </form>
   )
 }

@@ -49,9 +49,6 @@ class LibraryPictures(private val context: Context) {
     private val made = AnswerStore(File(context.cacheDir, "library"))
     private val written = AtomicInteger(0)
 
-    /** Whole photos need a lot of memory. */
-    private val whole = Any()
-
     /** Android cannot read this kind of file. */
     private class Unreadable : IOException()
 
@@ -78,8 +75,8 @@ class LibraryPictures(private val context: Context) {
     }
 
     /** The file of a row in the present library. An ID stands for a content, so a changed file does not count. */
-    private fun photo(id: String): PhonePhoto {
-        val scope = library.scope() ?: throw FileNotFoundException()
+    private fun photo(id: String, current: String? = library.scope()): PhonePhoto {
+        val scope = current ?: throw FileNotFoundException()
         val places = library.store.placesOf(scope, id)
         if (places.isEmpty()) throw FileNotFoundException()
         return media.read(places.map { it.spot.mediaId }).orEmpty()
@@ -157,6 +154,24 @@ class LibraryPictures(private val context: Context) {
             throw Unreadable()
         } finally {
             film.release()
+        }
+    }
+
+    /** Resolve through the current library again. Never accept a path or a content URI from the page. */
+    fun export(scope: String, id: String, edits: String, edge: Int, quality: Int, file: File): Boolean = synchronized(whole) {
+        if (!DeviceRenderer.available || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        val photo = photo(id, scope)
+        if (!photo.type.startsWith("image/") || isRaw(photo)) return false
+        val bitmap = decode(photo) { width, height ->
+            val limit = sqrt(EXPORT_PIXELS / (width.toLong() * height))
+            // A plain copy can be decoded at its final size. Edits can crop or depend on
+            // neighbouring pixels, so those must see the whole photo before resizing.
+            if (edits == "{}" && edge > 0) minOf(limit, edge.toDouble() / max(width, height)) else limit
+        }
+        try {
+            DeviceRenderer.write(bitmap, edits, edge, quality, file)
+        } finally {
+            bitmap.recycle()
         }
     }
 
@@ -281,6 +296,9 @@ class LibraryPictures(private val context: Context) {
     companion object {
         const val PATH = "/_phone/library/"
         private const val JPEG = "image/jpeg"
+        // Export and requests of the WebView share the limit even across page changes.
+        private val whole = Any()
+        private const val EXPORT_PIXELS = 24_000_000.0
         private const val GRID = 512
         private const val MEMORY_BYTES = 16 * 1024 * 1024
         private const val DISK_BYTES = 256L * 1024 * 1024

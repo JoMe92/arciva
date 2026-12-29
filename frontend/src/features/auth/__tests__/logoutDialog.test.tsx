@@ -14,7 +14,7 @@ const app = vi.hoisted(() => ({
 }))
 vi.mock('../../../shared/native', async (original) => ({
   ...(await original<object>()),
-  get ALONE_IS_OFFERED() {
+  canBeAlone() {
     return app.isOffered
   },
   disconnectServer: async (alone: boolean) => {

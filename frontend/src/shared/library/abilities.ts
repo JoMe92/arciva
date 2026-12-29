@@ -16,8 +16,6 @@ export type ServerAbility =
   | 'fill'
   | 'dust'
   | 'turn'
-  | 'masks'
-  | 'retouch'
   | 'server-export'
   | 'develop-raw'
   | 'cover'

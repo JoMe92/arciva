@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { needsPlainValues } from '../film/develop'
 import { renderPixels, type QuickFixAdjustments } from './client'
+import { isApple, isNative } from '../../../shared/native'
+import { PixelCache, previewBudget } from './previewMemory'
 import { loadFile } from '../../../shared/api/files'
 
 type Job = {
@@ -17,13 +19,15 @@ type Job = {
 }
 type Thumb = { url: string; key: string; image: ImageData }
 
-/** Without compression. Thumbnails of one photo have between half a megabyte and seven. */
-const MAX_BYTES = 200 * 1024 * 1024
+const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+const cache = new PixelCache<Thumb | ImageData>(previewBudget(isNative() && !isApple(), memory))
+const loading = new Map<string, AbortController>()
+const MAX_LOADS = 3
 
-/** Newest render of each photo, so that tiles have it at once when they come back. */
-const finished = new Map<string, Thumb>()
-/** Pixels of the unedited files. Null while they are loading. */
-const sources = new Map<string, ImageData | null>()
+const finished = (id: string) => cache.get('result:' + id) as Thumb | undefined
+const original = (source: string) => cache.get(source) as ImageData | undefined
+const keepThumb = (id: string, thumb: Thumb) =>
+  cache.put('result:' + id, thumb, thumb.image.data.byteLength)
 /**
  * One job for each tile. A newer job keeps the place of the one it replaces, and a tile
  * that was rendered goes to the end, so all photos follow a slider equally fast.
@@ -31,62 +35,70 @@ const sources = new Map<string, ImageData | null>()
 const waiting = new Map<object, Job>()
 let running = false
 
-/** Keeps what was used last, and always the newest one. */
-function keep<Value>(
-  map: Map<string, Value>,
-  key: string,
-  value: Value,
-  imageOf: (value: Value) => ImageData | null
-) {
-  map.delete(key)
-  map.set(key, value)
-  let bytes = 0
-  for (const kept of map.values()) bytes += imageOf(kept)?.data.byteLength ?? 0
-  for (const [oldest, kept] of map) {
-    if (bytes <= MAX_BYTES || oldest === key) return
-    const image = imageOf(kept)
-    // It is still loading, and needs nothing yet.
-    if (!image) continue
-    bytes -= image.data.byteLength
-    map.delete(oldest)
-  }
-}
-const keepSource = (source: string, image: ImageData | null) =>
-  keep(sources, source, image, (kept) => kept)
-
 /** What to load. The same file has other colors when it is read as film. */
 const sourceOf = ({ url, adjustments, edge }: Pick<Job, 'url' | 'adjustments' | 'edge'>) =>
   `${url}#${needsPlainValues(adjustments.film) ? 'plain' : ''}#${edge ?? ''}`
 
-async function readPixels(source: string): Promise<ImageData> {
+async function readPixels(source: string, signal: AbortSignal): Promise<ImageData> {
   const [url, plain, edge] = source.split('#')
-  const response = await loadFile(url)
+  const response = await loadFile(url, { signal })
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
   const bitmap = await createImageBitmap(await response.blob(), {
     colorSpaceConversion: plain ? 'none' : 'default',
   })
-  const scale = edge ? Math.min(1, Number(edge) / Math.max(bitmap.width, bitmap.height)) : 1
-  const width = Math.max(1, Math.round(bitmap.width * scale))
-  const height = Math.max(1, Math.round(bitmap.height * scale))
-  const context = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })
-  if (!context) throw new Error('Could not get a canvas')
-  context.imageSmoothingQuality = 'high'
-  context.drawImage(bitmap, 0, 0, width, height)
-  bitmap.close()
-  return context.getImageData(0, 0, width, height)
+  try {
+    signal.throwIfAborted()
+    const scale = edge ? Math.min(1, Number(edge) / Math.max(bitmap.width, bitmap.height)) : 1
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const context = new OffscreenCanvas(width, height).getContext('2d', {
+      willReadFrequently: true,
+    })
+    if (!context) throw new Error('Could not get a canvas')
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(bitmap, 0, 0, width, height)
+    return context.getImageData(0, 0, width, height)
+  } finally {
+    bitmap.close()
+  }
 }
 
 async function loadSource(source: string) {
-  keepSource(source, null)
+  const controller = new AbortController()
+  loading.set(source, controller)
   try {
-    keepSource(source, await readPixels(source))
+    const image = await readPixels(source, controller.signal)
+    if (!controller.signal.aborted) cache.put(source, image, image.data.byteLength)
   } catch (error) {
-    console.error('Loading a thumbnail failed:', error)
-    // The next change tries again.
-    sources.delete(source)
-    for (const [tile, job] of waiting) if (sourceOf(job) === source) waiting.delete(tile)
+    if (!controller.signal.aborted) {
+      console.error('Loading a thumbnail failed:', error)
+      for (const [tile, job] of waiting) if (sourceOf(job) === source) waiting.delete(tile)
+    }
+  } finally {
+    loading.delete(source)
+    schedule()
   }
-  void work()
+}
+
+/** A file may serve several tiles. Only cancel once the last one has left. */
+function schedule() {
+  const needed = new Set<string>()
+  const ahead = new Set<string>()
+  for (const job of waiting.values()) {
+    const source = sourceOf(job)
+    if (!cache.has(source)) (job.inSight ? needed : ahead).add(source)
+  }
+  for (const [source, controller] of loading) {
+    if (!needed.has(source) && !ahead.has(source)) controller.abort()
+  }
+  // Avoid decoding an entire screen ahead of a slow renderer and evicting its next input.
+  if (!running) {
+    void work()
+    for (const source of [...needed, ...ahead]) {
+      if (loading.size >= MAX_LOADS) break
+      if (!loading.has(source)) void loadSource(source)
+    }
+  }
 }
 
 /** The thumbnail at `url` with its edits. One that a tile has drawn already is there at once. */
@@ -97,13 +109,13 @@ export async function renderThumb(
   signal: AbortSignal
 ): Promise<ImageData> {
   const key = JSON.stringify(adjustments)
-  const known = finished.get(assetId)
+  const known = finished(assetId)
   if (known?.url === url && known.key === key) return known.image
   const source = sourceOf({ url, adjustments })
-  const pixels = sources.get(source) ?? (await readPixels(source))
-  keepSource(source, pixels)
+  const pixels = original(source) ?? (await readPixels(source, signal))
+  cache.put(source, pixels, pixels.data.byteLength)
   const image = await renderPixels(pixels, assetId, adjustments, signal)
-  keep(finished, assetId, { url, key, image }, (kept) => kept.image)
+  keepThumb(assetId, { url, key, image })
   return image
 }
 
@@ -111,30 +123,27 @@ export async function renderThumb(
 async function work() {
   if (running) return
   running = true
+  let drew = false
   for (;;) {
-    const ready = [...waiting].filter(([, job]) => sources.get(sourceOf(job)))
+    const ready = [...waiting].filter(([, job]) => cache.has(sourceOf(job)))
     const next = ready.find(([, job]) => job.inSight) ?? ready[0]
     if (!next) break
     const [tile, job] = next
+    drew = true
     waiting.delete(tile)
     const source = sourceOf(job)
-    const pixels = sources.get(source) as ImageData
-    keepSource(source, pixels)
+    const pixels = original(source)!
     try {
       const image = await renderPixels(pixels, job.assetId, job.adjustments, job.signal)
       const thumb = { url: job.url, key: job.key, image }
-      keep(finished, job.assetId, thumb, (kept) => kept.image)
+      keepThumb(job.assetId, thumb)
       if (!job.signal.aborted) job.done(thumb)
     } catch (error) {
       if (!job.signal.aborted) console.error('Rendering a thumbnail failed:', error)
     }
   }
   running = false
-  // Files that were dropped to save memory.
-  for (const job of waiting.values()) {
-    const source = sourceOf(job)
-    if (!sources.has(source)) void loadSource(source)
-  }
+  if (drew) schedule()
 }
 
 /**
@@ -155,7 +164,7 @@ export function useThumbRender(
   }: { edge?: number; inSight?: boolean; exact?: boolean } = {}
 ): ImageData | null {
   const [thumb, setThumb] = useState(() => {
-    const known = finished.get(assetId)
+    const known = finished(assetId)
     return known?.url === url ? known : null
   })
   const tileRef = useRef({})
@@ -174,6 +183,7 @@ export function useThumbRender(
     return () => {
       controller.abort()
       waiting.delete(tile)
+      schedule()
     }
   }, [])
 
@@ -181,16 +191,15 @@ export function useThumbRender(
   useEffect(() => {
     const tile = tileRef.current
     const signal = signalRef.current
-    const known = finished.get(assetId)
+    const known = finished(assetId)
     const ready = known?.url === url && known?.key === key ? known : null
-    if (!url || !key || !signal || ready) {
-      waiting.delete(tile)
+    if (!url || !key || !signal || ready || !mayRender) {
+      if (waiting.delete(tile)) schedule()
       // Without a file, the photo was turned or replaced, and the old picture is wrong.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the render was kept outside of React
       if (ready || !url) setThumb(ready)
       return
     }
-    if (!mayRender) return
     const job: Job = {
       assetId,
       url,
@@ -202,9 +211,7 @@ export function useThumbRender(
       done: setThumb,
     }
     waiting.set(tile, job)
-    const source = sourceOf(job)
-    if (sources.has(source)) void work()
-    else void loadSource(source)
+    schedule()
   }, [assetId, edge, key, mayRender, url])
 
   if (!key || !thumb || (exact && (thumb.key !== key || thumb.url !== url))) return null

@@ -22,7 +22,7 @@ The interface has the address `https://arciva.invalid` as long as there is no se
 
 | Call | Answer |
 | --- | --- |
-| `state` | `{alone}`: true if the user has chosen to use Arciva on this phone. An app that is older does not know the call. Then, and with `false`, the interface asks for the address of a server |
+| `state` | `alone` opens the local library. Otherwise Android offers the phone or a server. Older apps without this call still ask for an address. When `canConnect` is false the app opens its own library directly and has no server form |
 | `state` with a server | Only the page of the login asks: `{before}` is true if the app was used without a server and will be again after `disconnect`. The button there then leads back to this phone |
 | `connect({address, settings})`, `disconnect({settings, alone})` | `settings` are the values of the interface that move to the next address, `null` for one that is not set. The app saves them in one step with the address, and puts them into the storage of the next page before anything of it runs. With `alone`, the library of the phone is what comes next |
 | `startAlone` | The user has chosen it. Refused while the app has a server |
@@ -30,6 +30,16 @@ The interface has the address `https://arciva.invalid` as long as there is no se
 - With `alone`, `GET /auth/me` is answered by the local library with the user `this-phone`, who has no email. Nobody logs in or out. In the app, the rules and copies of this user have the owner `""`.
 - **Nothing leaves the phone.** `ServerRequests` answers 504 to everything that is not part of the app itself, whatever its address, and the WebView blocks the network. Older WebViews let a WebSocket out nevertheless, so each file of the app also carries a content security policy that only allows the app itself. The interface does not ask: `canDo()` is false for everything that needs a server, and pages that do say so. What is asked nevertheless gets 501 from the local library.
 - With a server and a login, `state` is never asked, and nothing of this is seen.
+
+## Local JPEG export
+
+`ArcivaFiles.render({photo, name, edits, edge, quality})` takes the library ID, a JPEG
+file name, JSON in the renderer format, the maximum long edge (zero for original size)
+and a quality from 1 through 100. It returns `{id}` for a private JPEG or `{}` to use
+the local page renderer. The same account can pass the ID to `save` or `share`.
+The page calls `release({ids})` on cancellation or when it leaves the dialog. An
+ID can no longer be used after that. Shared files remain readable by the receiving
+app until the normal cache cleanup.
 
 ## App to interface
 

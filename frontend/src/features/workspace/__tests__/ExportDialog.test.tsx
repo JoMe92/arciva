@@ -110,6 +110,36 @@ describe('ExportDialog', () => {
     }
   })
 
+  it('saves and shares a native JPEG without a download or a second copy', async () => {
+    const nativePromise = vi.fn(async () => ({}))
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, nativePromise })
+    const { unmount } = render(
+      <ExportDialog
+        isOpen
+        photos={[{ ...photo('a'), onPhone: true }]}
+        projectId="p"
+        onClose={() => {}}
+        onDevice={async () => [{ nativeId: 'made', name: 'view.jpg' }]}
+      />
+    )
+    start()
+    const save = await screen.findByRole('button', { name: 'Save to photos' })
+    expect(screen.queryByText(/ZIP archive/)).toBeNull()
+    fireEvent.click(save)
+    expect(await screen.findByText('Saved in the Arciva album.')).toBeInTheDocument()
+    expect(save).toBeDisabled()
+    expect(nativePromise).toHaveBeenCalledWith('ArcivaFiles', 'save', { ids: ['made'] })
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    await waitFor(() =>
+      expect(nativePromise).toHaveBeenCalledWith('ArcivaFiles', 'share', { ids: ['made'] })
+    )
+    unmount()
+    await waitFor(() =>
+      expect(nativePromise).toHaveBeenCalledWith('ArcivaFiles', 'release', { ids: ['made'] })
+    )
+    expect(triggerBrowserDownload).not.toHaveBeenCalled()
+  })
+
   it('hands several photos to the share sheet of a phone without a download', async () => {
     setPointer(true)
     open([photo('a'), photo('b'), photo('c')])

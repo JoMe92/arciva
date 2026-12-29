@@ -101,7 +101,8 @@ export function AgentButton({
 }) {
   const ai = useAi().data
   if (!ai?.enabled) {
-    if (!ai?.installed || onPhoto) return null
+    if (onPhoto || !(ai?.installed || ai?.programs?.some((program) => program.installed)))
+      return null
     return (
       <button
         type="button"

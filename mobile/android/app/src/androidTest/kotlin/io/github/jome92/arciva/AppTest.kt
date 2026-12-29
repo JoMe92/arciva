@@ -1225,7 +1225,7 @@ class AppTest {
             assertTrue(refreshed, refreshed.startsWith("ok:"))
             val id = rows("id", "jpg")
             assertEquals("here 800x1200 0", rows("state || ' ' || width || 'x' || height || ' ' || onServer", "jpg"))
-            assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === 1 && a.photos >= 3))"))
+            assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === 2 && a.photos >= 3))"))
 
             // Upright, whatever the file says.
             for ((address, expected) in listOf("?size=512" to "341x512", "?size=1024" to "682x1024", "?pixels=15000" to "100x150", "?pixels=9000000" to "800x1200")) {

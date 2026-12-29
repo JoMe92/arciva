@@ -76,6 +76,12 @@ export class FakePhone {
   ownTaken: { project: string; title?: string }[] = []
   /** What Android does with the files that go into the trash. Without it, the phone has no trash. */
   trash: ((ids: string[]) => { photos: string[]; kept: number; cancelled: boolean }) | null = null
+  /** The checksums of files, and which ones were read. */
+  contents = new Map<string, string>()
+  read: string[] = []
+  /** What was passed to the app last, and whether the user then chooses a place for it. */
+  file: { name: string; text: string } | null = null
+  savesFiles = true
   /** Photos whose files are not in the gallery now. */
   readonly withoutFile = new Set<string>()
   /** What a look at the gallery finds again after the file of the library broke. */
@@ -185,6 +191,15 @@ export class FakePhone {
         this.db.prepare("UPDATE photos SET state = 'gone' WHERE id = ?").run(id)
       return answer
     }
+    if (plugin === 'ArcivaFiles') {
+      const { name, data } = options as unknown as { name?: string; data?: string }
+      if (method === 'create') this.file = { name: name!, text: '' }
+      if (method === 'append') {
+        const bytes = Uint8Array.from(atob(data!), (one) => one.charCodeAt(0))
+        this.file!.text += new TextDecoder().decode(bytes)
+      }
+      return method === 'create' ? { id: 'file' } : { saved: this.savesFiles }
+    }
     if (plugin === 'ArcivaPhone') throw new Error('not implemented')
     if (plugin === 'ArcivaShare') return this.share?.(method, options as never) ?? {}
     if (plugin === 'ArcivaServer') {
@@ -227,9 +242,11 @@ export class FakePhone {
       return { ids: removed.map(({ id }) => id).filter((id) => !this.withoutFile.has(id)) }
     }
     if (method === 'checksum') {
+      const sumOf = (id: string) => this.contents.get(id) ?? `sha-${id}`
+      this.read.push(...options.ids)
       for (const id of options.ids)
-        this.db.prepare('UPDATE photos SET sha256 = ? WHERE id = ?').run(`sha-${id}`, id)
-      return { ids: Object.fromEntries(options.ids.map((id) => [id, `sha-${id}`])) }
+        this.db.prepare('UPDATE photos SET sha256 = ? WHERE id = ?').run(sumOf(id), id)
+      return { ids: Object.fromEntries(options.ids.map((id) => [id, sumOf(id)])) }
     }
     return { version: 1, scope: this.scope, photos: 0, waiting: 0, gone: 0, broken: 0 }
   }

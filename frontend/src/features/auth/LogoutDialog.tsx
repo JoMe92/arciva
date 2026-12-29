@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import OptionCards from '../../components/OptionCards'
 import ModalShell from '../../components/modals/ModalShell'
 import { count, t } from '../../shared/i18n'
+import { useSaveEdits } from '../phone/useEditsFile'
 import type { BeforeLogout, Goodbye } from '../../shared/library'
 
 /** Asks what happens with the library of this phone, before the login of its account ends. */
@@ -23,6 +24,7 @@ export default function LogoutDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const save = useSaveEdits()
   const leave = async () => {
     if (goodbye === 'remove' && !asksAgain) return setAsksAgain(true)
     setBusy(true)
@@ -103,13 +105,26 @@ export default function LogoutDialog({
         ) : (
           <>
             {unsent ? (
-              <p className="message message--warning">
-                {count(
-                  unsent,
-                  '{n} change is only on this phone. The server does not have it yet.',
-                  '{n} changes are only on this phone. The server does not have them yet.'
-                )}
-              </p>
+              <div className="message message--warning space-y-2">
+                <p>
+                  {count(
+                    unsent,
+                    '{n} change is only on this phone. The server does not have it yet.',
+                    '{n} changes are only on this phone. The server does not have them yet.'
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--compact"
+                  disabled={busy || save.isPending}
+                  onClick={() => save.mutate()}
+                >
+                  {save.isPending ? t('Saving…') : t('Save as a file…')}
+                </button>
+                {save.error || save.data ? (
+                  <p role={save.error ? 'alert' : 'status'}>{save.error?.message ?? save.data}</p>
+                ) : null}
+              </div>
             ) : null}
             <OptionCards
               legend={t('Projects, stars and edits on this phone')}

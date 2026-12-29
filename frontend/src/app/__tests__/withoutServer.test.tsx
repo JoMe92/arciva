@@ -433,6 +433,43 @@ it('knows screenshots by their album, and no other kind', async () => {
   nothingAsked()
 })
 
+it('reminds of a file at the first stars, and saves and reads it', async () => {
+  await open('/library')
+  expect(screen.queryByText(/^Your stars and edits are only/)).toBeNull()
+  cleanup()
+  phone.db.exec(`UPDATE photos SET sha256 = '${'a'.repeat(64)}'`)
+  phone.db.exec(`UPDATE inProjects SET rating = 4, updatedAt = 5`)
+  await open('/library', { empty: true })
+  const note = (await screen.findByText(/^Your stars and edits are only/)).closest('div')!
+  expect(note).toBeInTheDocument()
+  // Whoever goes back has saved nothing, and is still reminded.
+  phone.savesFiles = false
+  fireEvent.click(screen.getByRole('button', { name: 'Save as a file…' }))
+  await waitFor(() => expect(phone.file?.text).toMatch(/\}$/))
+  await settled()
+  expect(phone.rows("SELECT * FROM facts WHERE name LIKE 'edits.%'")).toEqual([])
+  phone.savesFiles = true
+  fireEvent.click(screen.getByRole('button', { name: 'Save as a file…' }))
+  await waitFor(() => expect(screen.queryByText(/^Your stars and edits are only/)).toBeNull())
+  expect(phone.file!.name).toMatch(/^Arciva edits \d{4}-\d\d-\d\d\.json$/)
+  const { text } = phone.file!
+  cleanup()
+
+  phone.db.exec('UPDATE inProjects SET rating = NULL')
+  await open('/this-phone', { empty: true })
+  const card = await screen.findByRole('region', { name: 'Projects, stars and edits as a file' })
+  expect(card).toHaveTextContent(/Last saved on/)
+  const input = card.querySelector('input')!
+  // The browser of the tests cannot read files.
+  const fileOf = (content: string) =>
+    Object.assign(new File([content], 'x.json'), { text: () => Promise.resolve(content) })
+  fireEvent.change(input, { target: { files: [fileOf('x')] } })
+  expect(await within(card).findByRole('alert')).toHaveTextContent(/Nothing was changed/)
+  fireEvent.change(input, { target: { files: [fileOf(text)] } })
+  expect(await within(card).findByRole('status')).toHaveTextContent('The file has 1 photo.')
+  expect(phone.rows('SELECT rating FROM inProjects')).toEqual([{ rating: 4 }])
+})
+
 it('deletes a project after its name, and keeps the photos', async () => {
   await open('/')
   fireEvent.contextMenu(await screen.findByTestId(`project-card-open-${PROJECT}`), { button: 2 })
@@ -690,7 +727,12 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   [
     '/this-phone',
     [],
-    ['MAIN > Add albums', 'MAIN > Bring back…', 'Bring photos back > Select all'],
+    [
+      'MAIN > Add albums',
+      'MAIN > Bring back…',
+      'Bring photos back > Select all',
+      'MAIN > Read a file…',
+    ],
   ],
   [
     `/projects/${PROJECT}`,

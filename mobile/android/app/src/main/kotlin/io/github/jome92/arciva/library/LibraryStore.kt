@@ -303,11 +303,18 @@ class LibraryStore(private val database: LibraryDatabase) {
         }.also { if (it != null) forgetFound(scope) }
     }
 
-    /** What was removed before the database broke is removed in the new one as well. */
+    /**
+     * What was removed before the database broke is removed in the new one as well. A row can wait there
+     * for its file already, from a file with edits, and that file is not back but was removed.
+     */
     private fun withRemoved(scope: String, plan: GalleryPlan): GalleryPlan {
         val lost = database.removed.lost(scope).ifEmpty { return plan }.mapTo(HashSet()) { it.name to it.version }
         val removed = plan.newPlaces.filter { (it.name to it.version) in lost }.mapTo(HashSet(), PlaceRow::photo)
-        return plan.withNew(plan.newPhotos.map { if (it.id in removed && it.state == PhotoRow.HERE && !it.onServer) it.copy(state = PhotoRow.REMOVED) else it })
+        fun PhotoRow.isRemoved() = id in removed && state == PhotoRow.HERE && !onServer
+        return plan.with(
+            plan.newPhotos.map { if (it.isRemoved()) it.copy(state = PhotoRow.REMOVED) else it },
+            plan.changedPhotos.map { if (it.isRemoved() && photo(scope, it.id)?.state == PhotoRow.GONE) it.copy(state = PhotoRow.REMOVED) else it },
+        )
     }
 
     private fun forgetFound(scope: String) {

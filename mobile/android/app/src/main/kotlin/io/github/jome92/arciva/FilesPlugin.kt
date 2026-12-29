@@ -1,6 +1,8 @@
 package io.github.jome92.arciva
 
 import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Intent
@@ -8,8 +10,10 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Base64
+import androidx.activity.result.ActivityResult
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import com.getcapacitor.JSObject
@@ -17,6 +21,7 @@ import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
@@ -118,6 +123,63 @@ class FilesPlugin : Plugin() {
         } catch (_: RuntimeException) {
             // An error that nobody catches would end the app.
             call.reject("This phone does not accept the file.")
+        }
+    }
+
+    /** Saves one file where the user wants it. `saved` is false if they went back. */
+    @PluginMethod
+    fun saveAs(call: PluginCall) {
+        val item = files(call)?.singleOrNull() ?: return call.reject("Unknown file")
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType(item.type).putExtra(Intent.EXTRA_TITLE, item.file.name)
+        whileOpen {
+            try {
+                startActivityForResult(call, intent, "placeChosen")
+            } catch (_: ActivityNotFoundException) {
+                call.reject("No app of this phone can save files.")
+            }
+        }
+    }
+
+    @ActivityCallback
+    private fun placeChosen(call: PluginCall?, result: ActivityResult) {
+        // The app was ended meanwhile. The empty file that Android has made would look like a saved one.
+        val place = result.data?.data?.takeIf { result.resultCode == Activity.RESULT_OK }
+        if (call == null) return place?.let(::discard) ?: Unit
+        bridge.execute {
+            val item = outgoing.remove(call.getArray("ids")?.toList<String>()?.singleOrNull())
+            try {
+                if (place != null) write(item ?: throw IOException(), place)
+                call.resolve(JSObject().put("saved", place != null))
+            } catch (_: IOException) {
+                call.reject(NO_SPACE)
+            } catch (_: RuntimeException) {
+                call.reject("This phone does not accept the file.")
+            } finally {
+                item?.file?.parentFile?.deleteRecursively()
+            }
+        }
+    }
+
+    /** All of it, or nothing. */
+    private fun write(item: Outgoing, place: Uri) {
+        var complete = false
+        try {
+            // An older file of this name may be longer.
+            context.contentResolver.openOutputStream(place, "wt")?.use { out -> item.file.inputStream().use { it.copyTo(out) } }
+                ?: throw IOException()
+            complete = true
+        } finally {
+            if (!complete) discard(place)
+        }
+    }
+
+    private fun discard(place: Uri) {
+        try {
+            DocumentsContract.deleteDocument(context.contentResolver, place)
+        } catch (_: IOException) {
+            // It stays, and is empty or broken. Reading it says so.
+        } catch (_: RuntimeException) {
         }
     }
 

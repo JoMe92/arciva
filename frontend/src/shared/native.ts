@@ -124,6 +124,13 @@ export async function saveNatively(url: string, name: string): Promise<void> {
   await app.nativePromise('ArcivaFiles', 'save', { ids })
 }
 
+/** Saves a file where the user wants it. False if they went back without saving. */
+export async function saveFileAs(file: File): Promise<boolean> {
+  const app = bridge()!
+  const ids = await pass(app, [file])
+  return (await app.nativePromise<{ saved: boolean }>('ArcivaFiles', 'saveAs', { ids })).saved
+}
+
 /** A WebView has no share sheet of its own. With this, the pages share as in a browser. */
 export function addSharing() {
   const app = bridge()

@@ -1,9 +1,9 @@
 ## ADDED Requirements
 
 ### Requirement: Zoom reserve in the direction of movement
-The viewer SHALL request only a small border on first zoom, after a jump or on
-a limited connection. It SHALL keep screen resolution throughout the visible
-area and may extend the border in the direction of a pan.
+The viewer SHALL request only a small border on first zoom or after a jump.
+It SHALL keep screen resolution throughout the visible area and may extend
+the border in the direction of a pan, less on a limited connection.
 
 #### Scenario: Check focus
 - **WHEN** a user zooms to 100 percent in the centre of a large photo

@@ -1,7 +1,7 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { ImageHistory, RecentImages } from '../../recentImages'
 import { preferPreview } from '../../imageQueue'
-import { PassingContext } from '../../hooks/useFastScroll'
+import { PassingContext, useFastScroll } from '../../hooks/useFastScroll'
 import { GridPicture } from '../GridPicture'
 
 const image = (container: HTMLElement) => container.querySelector('img')
@@ -228,4 +228,38 @@ it('does not reveal a replacement until its own decode has ended', async () => {
   expect(image(container)).not.toHaveAttribute('data-there')
   await arrive(image(container)!)
   expect(image(container)).toHaveAttribute('data-there')
+})
+
+it('gives the next reserve slot to the direction of travel inside a smaller grid', async () => {
+  vi.useFakeTimers()
+  const scroller = document.createElement('div')
+  scroller.getBoundingClientRect = () => new DOMRect(0, 100, 400, 400)
+  Object.defineProperty(scroller, 'clientHeight', { value: 400 })
+  scroller.scrollTop = 500
+  const { result } = renderHook(() => useFastScroll(scroller))
+  scroller.scrollTop = 480
+  fireEvent.scroll(scroller)
+  const active = render(
+    <>
+      {Array.from({ length: 24 }, (_, i) => (
+        <GridPicture key={i} src={`/active-${i}`} />
+      ))}
+    </>
+  )
+  const below = render(
+    <PassingContext value={result.current}>
+      <GridPicture src="/below" />
+    </PassingContext>
+  )
+  const above = render(
+    <PassingContext value={result.current}>
+      <GridPicture src="/above" />
+    </PassingContext>
+  )
+  image(below.container)!.getBoundingClientRect = () => new DOMRect(0, 501, 50, 50)
+  image(above.container)!.getBoundingClientRect = () => new DOMRect(0, 10, 50, 50)
+  await arrive(image(active.container)!)
+  await act(() => vi.advanceTimersByTimeAsync(20))
+  expect(image(above.container)).toHaveAttribute('src', '/above')
+  expect(image(below.container)).not.toHaveAttribute('src')
 })

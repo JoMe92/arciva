@@ -8,10 +8,18 @@ of a viewport or more starts again with the small border.
 
 When the previous request came back within the 150 ms settling interval, a pan
 can spend the previous 40% total reserve along the main axis of movement, 35%
-ahead and 5% behind. Across that axis the small border is enough. A busy server,
-a limited connection or a data saving request keeps the border small. A device
-can supply a local loader with the same arguments and Blob result. Its failure
-leaves the preview in place and never causes a request to the server.
+ahead and 5% behind. On a limited connection or after a slow reply, use 20%
+ahead and 5% on the other sides. For a diagonal pan use 20% in both directions
+of travel. A device can supply a local loader with the same arguments and Blob
+result. Its failure leaves the preview in place without contacting the server.
+
+The regression test moves a 1,920 × 1,080 window over 11,520 × 8,640 pixels
+at 100%, from x = 3,600 to 5,600 in 100 px steps. It waits for the region at
+each step and checks coverage. The former 20% all round took six requests for
+24,385,536 pixels. A flat 5% took 21 requests for 52,690,176 pixels. The
+directional policy takes six for 16,765,056 on a limited connection and four
+for 12,089,088 after fast replies. These are counts of requested pixels.
+Compressed bytes and time to screen depend on the picture and device.
 
 ## Grid
 

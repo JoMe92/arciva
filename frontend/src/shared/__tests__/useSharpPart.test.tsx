@@ -81,17 +81,50 @@ describe('useSharpPart', () => {
     expect(result.current!.x * 11520).toBeCloseTo(1800 - 672)
   })
 
-  it('keeps the small border on a slow connection and releases it on zoom out', async () => {
+  it('limits the reserve on a slow connection and releases it on zoom out', async () => {
     vi.stubGlobal('navigator', { connection: { effectiveType: '3g' } })
     const { result, rerender } = renderHook((props) => useSharpPart(props), { initialProps: usual })
     await settle()
     rerender({ ...usual, visible: { ...usual.visible, y: 0.45 } })
     await settle()
-    expect(result.current!.height).toBeCloseTo(0.22)
+    expect(result.current!.height).toBeCloseTo(0.25)
+    expect(result.current!.width).toBeCloseTo(0.22)
     rerender({ ...usual, enabled: false })
     expect(result.current).toBeNull()
     expect(revoke).toHaveBeenCalledWith('blob:2')
   })
+
+  it.each([
+    ['3g', 6, 16_765_056],
+    ['4g', 4, 12_089_088],
+  ] as const)(
+    'limits the pixels across a whole pan on %s',
+    async (effectiveType, requests, pixels) => {
+      vi.stubGlobal('navigator', { connection: { effectiveType } })
+      const at = (left: number) => ({
+        ...usual,
+        photoWidth: 11520,
+        photoHeight: 8640,
+        visible: { x: left / 11520, y: 3780 / 8640, width: 1920 / 11520, height: 1080 / 8640 },
+      })
+      const { result, rerender } = renderHook((props) => useSharpPart(props), {
+        initialProps: at(3600),
+      })
+      for (let left = 3600; left <= 5600; left += 100) {
+        rerender(at(left))
+        await settle()
+        const part = result.current!
+        expect(Math.round(part.x * 11520)).toBeLessThanOrEqual(left)
+        expect(Math.round((part.x + part.width) * 11520)).toBeGreaterThanOrEqual(left + 1920)
+      }
+      expect(fetchPart).toHaveBeenCalledTimes(requests)
+      const total = fetchPart.mock.calls.reduce(
+        (sum, [, part]) => sum + Math.round(part.width * 11520) * Math.round(part.height * 8640),
+        0
+      )
+      expect(total).toBe(pixels)
+    }
+  )
 
   it('cuts parts between two pixels of the photo', () => {
     const part = onPixels({ x: 0.3334, y: 0.1, width: 0.25, height: 0.95 }, 3840, 2560)

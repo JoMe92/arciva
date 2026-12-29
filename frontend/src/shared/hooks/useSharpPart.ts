@@ -32,6 +32,8 @@ const HELD_MS = 350
 const MARGIN = 0.05
 // Keep the old 40% total reserve only along the axis of a pan, mostly ahead.
 const AHEAD = 0.35
+// Repeated steps just over 5% would each cost a new request on a slow connection.
+const SHORT_AHEAD = 0.2
 /** The preview may be enlarged by this, except at 100 %. */
 const TOLERANCE = 1.1
 
@@ -41,7 +43,11 @@ const covers = (outer: PhotoPart, inner: PhotoPart) =>
   outer.x + outer.width >= inner.x + inner.width - 1e-4 &&
   outer.y + outer.height >= inner.y + inner.height - 1e-4
 
-export function withMargin({ x, y, width, height }: PhotoPart, previous?: PhotoPart): PhotoPart {
+export function withMargin(
+  { x, y, width, height }: PhotoPart,
+  previous?: PhotoPart,
+  fast = false
+): PhotoPart {
   const dx = previous ? (x - previous.x) / width : 0
   const dy = previous ? (y - previous.y) / height : 0
   // A new scale or a jump to a different area says nothing about the next movement.
@@ -50,15 +56,16 @@ export function withMargin({ x, y, width, height }: PhotoPart, previous?: PhotoP
     width === previous.width &&
     height === previous.height &&
     Math.max(Math.abs(dx), Math.abs(dy)) < 1
-  const forward = pan && Math.abs(dx) >= Math.abs(dy) ? dx : 0
-  const down = pan && Math.abs(dy) > Math.abs(dx) ? dy : 0
-  const left = Math.max(0, x - (forward < 0 ? AHEAD : MARGIN) * width)
-  const top = Math.max(0, y - (down < 0 ? AHEAD : MARGIN) * height)
+  const diagonal = Math.min(Math.abs(dx), Math.abs(dy)) > MARGIN
+  const ahead = fast && !diagonal ? AHEAD : SHORT_AHEAD
+  const border = (movement: number) => (pan && movement > MARGIN ? ahead : MARGIN)
+  const left = Math.max(0, x - border(-dx) * width)
+  const top = Math.max(0, y - border(-dy) * height)
   return {
     x: left,
     y: top,
-    width: Math.min(1, x + (1 + (forward > 0 ? AHEAD : MARGIN)) * width) - left,
-    height: Math.min(1, y + (1 + (down > 0 ? AHEAD : MARGIN)) * height) - top,
+    width: Math.min(1, x + (1 + border(dx)) * width) - left,
+    height: Math.min(1, y + (1 + border(dy)) * height) - top,
   }
 }
 
@@ -171,13 +178,10 @@ export function useSharpPart({
       async () => {
         onLoading?.(true)
         const area = { x, y, width, height }
-        const ahead =
-          fits &&
-          part.fast &&
-          Math.abs(sharpWidth - part.photoWidth) < 0.5 &&
-          (loadPart || (!limitedConnection() && mayLoadAhead()))
+        const previous = fits && Math.abs(sharpWidth - part.photoWidth) < 0.5 ? part : null
+        const extend = previous?.fast && (!!loadPart || (!limitedConnection() && mayLoadAhead()))
         const expanded = onPixels(
-          withMargin(area, ahead ? part.visible : undefined),
+          withMargin(area, previous?.visible, extend),
           sharpWidth,
           sharpHeight
         )

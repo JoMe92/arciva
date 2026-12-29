@@ -1,5 +1,6 @@
 package io.github.jome92.arciva
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -807,11 +808,11 @@ class LibraryTest {
         assertTrue(store.mediaIds("", setOf("1a2b-3c4d")).isEmpty())
     }
 
-    private fun picture(name: String, bytes: ByteArray): Uri {
+    private fun picture(name: String, bytes: ByteArray, folder: String = "DCIM/Camera/"): Uri {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/Camera/")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
         }
         return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!.also { fill(it, bytes) }
     }
@@ -863,6 +864,18 @@ class LibraryTest {
             photo("restored")
             assertTrue(refresh().whole)
             assertFalse(refresh().whole)
+            // A photo of an album without a rule, which every look so far has left out.
+            pictures += picture("$run-3.jpg", ByteArray(4_000) { 4 }, "Pictures/$run/")
+            refresh().let { assertEquals(listOf(0, 0, 0, 0) to false, counts(it) to it.whole) }
+            val shared = Spot(MediaStore.VOLUME_EXTERNAL_PRIMARY, ContentUris.parseId(pictures.last()))
+            assertNull(store.photoAt("", shared))
+            library.look("", null, setOf(shared)).let { assertEquals(listOf(1, 0, 0, 0) to false, counts(it) to it.whole) }
+            val row = store.photoAt("", shared)
+            assertNotNull(row)
+            // The next one neither takes it away nor finds it again.
+            library.look("", null, setOf(shared)).let { assertEquals(listOf(0, 0, 0, 0) to false, counts(it) to it.whole) }
+            refresh().let { assertEquals(listOf(0, 0, 0, 0) to false, counts(it) to it.whole) }
+            assertEquals(row, store.photoAt("", shared))
         } finally {
             pictures.forEach { context.contentResolver.delete(it, null, null) }
             settings.save(RuleOwners.PHONE, rules)

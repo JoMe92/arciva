@@ -40,7 +40,7 @@ Or open one of the scans and choose **Develop all … shown** in the tool. Photo
 | In the tool | What it does |
 | --- | --- |
 | **Kind of film** | **Color** and **B&W** for negatives, or **Positive** for a slide, or a scan that was inverted already. |
-| **Film** | Gives the photo the character of a known film, such as Kodak Gold 200. Each is shown with your photo. |
+| **Film** | Gives the photo the character of a kind of film, such as **Warm 200**. Each is shown with your photo. |
 | **Print style** | Instead of a film, how the photo is printed, for example **Flat** as a start for own edits. |
 | **Pick black** | Takes the film base from a place in the photo, best from the clear edge. In a positive, choose a place that should be black. |
 | **Pick white** | Takes the brightest place of the scene. Use both if the colors of a scan are far off. |
@@ -69,9 +69,11 @@ With several photos selected and **Edit all** switched on, a slider of the tool 
 
 | Kind | Films |
 | --- | --- |
-| Color negative | Kodak Gold 200, UltraMax 400, Portra 400 and Ektar 100, Fujifilm C200 and Superia 400, CineStill 800T |
-| Positive | Fujifilm Velvia 50 and Provia 100F, Kodak Ektachrome E100, Kodachrome 64 |
-| Black and white | Kodak Tri-X 400 and T-Max 100, Ilford HP5 Plus 400, FP4 Plus 125 and Delta 3200, Fujifilm Acros 100 |
+| Color negative | **Warm 200**, **Lively 400**, **Portrait 400**, **Landscape 100**, **Fresh 200**, **Green 400**, **Tungsten 800** |
+| Positive | **Vivid 50**, **Neutral 100**, **Cool 100**, **Classic 64** |
+| Black and white | **Classic 400**, **Modern 100**, **Soft 400**, **Classic 125**, **Low light 3200**, **Crisp 100** |
+
+The names say what kind of film it is, and how fast. They name no product, because none was measured. Below the pictures, the tool describes the chosen one.
 
 Print styles for color: **Flat**, **Lab print**, **Portrait**, **Vivid**, **Golden**, **Cool green**, **Cinema** and **Faded print**. For black and white: **Flat**, **Normal paper**, **Hard paper**, **Warm paper**, **Selenium**, **Sepia** and **Cyanotype**. All of them are our own approximations, not measurements, and do not come from the makers of the films.
 

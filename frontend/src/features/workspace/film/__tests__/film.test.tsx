@@ -319,14 +319,14 @@ describe('FilmTool', () => {
     expect(update(state).film).toEqual({ ...state.film, contrast: 0, saturation: 1 })
   })
 
-  it('offers known films first, and print styles behind one line', () => {
+  it('offers films first, and print styles behind one line', () => {
     const props = toolProps({ state: developed() })
     render(tool(props))
     expect(screen.queryByRole('radio', { name: 'Cinema' })).toBeNull()
     // The line says which of them the photo has.
     expect(button('Print style Lab print')).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('radio', { name: 'Tri-X 400' })).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: /Gold 200/ }))
+    expect(screen.queryByRole('radio', { name: 'Classic 400' })).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Warm 200' }))
     const [update] = vi.mocked(props.onChange).mock.calls[0]
     expect(update(props.state!).film).toMatchObject({ profile: 'film-gold-200', temperature: 0.2 })
     fireEvent.click(button('Print style Lab print'))

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import ChangeServer from '../../features/auth/ChangeServer'
+import de from '../../locales/de'
 import ConnectServer from '../../pages/ConnectServer'
 import { triggerBrowserDownload } from '../downloads'
+import { setTexts } from '../i18n'
 import { settingsToMove } from '../movedSettings'
 import { addSharing, hasPlugin, isNative, needsServer, serverOrigin } from '../native'
 import { primeTheme } from '../theme'
@@ -32,6 +34,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setTexts({})
   delete app.Capacitor
   delete (navigator as { share?: unknown }).share
   delete (navigator as { canShare?: unknown }).canShare
@@ -104,19 +107,87 @@ describe('app for phones', () => {
     expect(calls).toEqual([['SystemBars', 'setStyle', { style: 'DARK' }]])
   })
 
+  it.each([
+    [
+      'This is no address of a server.',
+      'Gib eine gültige Serveradresse ein, etwa photos.example.com.',
+    ],
+    [
+      'There is a server, but no Arciva at this address.',
+      'Unter dieser Adresse läuft kein Arciva. Prüfe die Adresse im Browser.',
+    ],
+    [
+      'No server answers at this address. Is this device in the same network?',
+      'Unter dieser Adresse antwortet kein Server. Prüfe die Adresse und die Netzwerkverbindung.',
+    ],
+    [
+      'The certificate of this server is not trusted. Install it on this device first.',
+      'Dieses Gerät vertraut dem Serverzertifikat nicht. Kläre die Adresse und das Zertifikat mit dem Betreiber.',
+    ],
+  ])('describes "%s" at the focused address in German', async (message, translated) => {
+    setTexts(de.texts, de.fromServer)
+    answer = async () => {
+      throw new Error(message)
+    }
+    render(<ConnectServer />)
+    const input = screen.getByRole('textbox', { name: 'Adresse' })
+    const connect = screen.getByRole('button', { name: 'Verbinden' })
+    fireEvent.change(input, { target: { value: 'raspberrypi:8000' } })
+    connect.focus()
+    fireEvent.click(connect)
+    expect(await screen.findByRole('alert')).toHaveTextContent(translated)
+    expect(input).toHaveAccessibleDescription(translated)
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('raspberrypi:8000')
+    expect(connect).toBeEnabled()
+    fireEvent.change(input, { target: { value: 'photos.example.com' } })
+    expect(input).not.toHaveAttribute('aria-invalid')
+    expect(input).not.toHaveAttribute('aria-describedby')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each([
+    ['This app works only on this phone.', 'Diese App funktioniert nur auf diesem Handy.'],
+    ['A new server message.', 'A new server message.'],
+  ])('keeps "%s" on the form and leaves the address valid', async (message, expected) => {
+    setTexts(de.texts, de.fromServer)
+    answer = async () => {
+      throw new Error(message)
+    }
+    render(<ConnectServer />)
+    const input = screen.getByRole('textbox', { name: 'Adresse' })
+    fireEvent.change(input, { target: { value: 'photos.example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(expected)
+    expect(alert).toHaveClass('message--danger')
+    expect(input).not.toHaveAttribute('aria-invalid')
+    expect(input).not.toHaveFocus()
+  })
+
   it('asks for the server, and says why it did not work', async () => {
     answer = async () => {
-      throw new Error('No server answers at this address.')
+      throw new Error('No server answers at this address. Is this device in the same network?')
     }
     render(<ConnectServer />)
     const input = screen.getByLabelText('Address')
     fireEvent.change(input, { target: { value: 'raspberrypi:8000' } })
     fireEvent.submit(input.closest('form')!)
+    expect(input).toHaveAttribute('readonly')
     expect(await screen.findByRole('alert')).toHaveTextContent('No server answers')
+    expect(input).not.toHaveAttribute('readonly')
+    expect(input).toHaveFocus()
     expect(calls).toEqual([
       ['ArcivaServer', 'connect', { address: 'raspberrypi:8000', settings: settingsToMove() }],
     ])
-    expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled()
+    const connect = screen.getByRole('button', { name: 'Connect' })
+    expect(connect).toBeEnabled()
+    answer = async () => undefined
+    fireEvent.click(connect)
+    await waitFor(() => expect(methods()).toEqual(['connect', 'connect']))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(input).not.toHaveAttribute('aria-invalid')
     expect(needsServer('arciva.invalid')).toBe(true)
   })
 
@@ -126,7 +197,10 @@ describe('app for phones', () => {
     const input = screen.getByLabelText('Address')
     fireEvent.change(input, { target: { value: 'raspberrypi:8000' } })
     fireEvent.submit(input.closest('form')!)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not every change is saved')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Not every change is saved')
+    expect(alert).toHaveClass('message--danger')
+    expect(input).not.toHaveAttribute('aria-invalid')
     expect(calls).toEqual([])
     allSaved = true
     fireEvent.submit(input.closest('form')!)

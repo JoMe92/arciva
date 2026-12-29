@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Field from '../../components/Field'
 import { t } from '../../shared/i18n'
-import { connectServer } from '../../shared/connectServer'
+import { connectionError, connectServer, type ConnectionError } from '../../shared/connectServer'
 
 /** Asks where Arciva runs. The app opens again with the address of the server. */
 export default function ConnectForm({
@@ -12,30 +12,40 @@ export default function ConnectForm({
   goBack?: () => void
 }) {
   const [connecting, setConnecting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ConnectionError>({})
+  const addressRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (error.address) addressRef.current?.focus()
+  }, [error])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (connecting) return
     const address = String(new FormData(event.currentTarget).get('address'))
-    setError(null)
+    setError({})
     setConnecting(true)
     try {
       // The app opens again with the address of the server.
       await connectServer(address)
     } catch (reason) {
-      setError((reason instanceof Error && reason.message) || t('That did not work.'))
+      setError(connectionError(reason))
       setConnecting(false)
     }
   }
 
   return (
     <form onSubmit={submit} className={className}>
-      <Field label={t('Address')}>
+      <Field label={t('Address')} error={error.address}>
         {(field) => (
           <input
             {...field}
+            ref={addressRef}
             name="address"
+            readOnly={connecting}
+            onChange={() => {
+              if (error.address) setError({})
+            }}
             type="text"
             inputMode="url"
             autoComplete="url"
@@ -48,9 +58,9 @@ export default function ConnectForm({
           />
         )}
       </Field>
-      {error ? (
+      {error.form ? (
         <p role="alert" className="message message--danger">
-          {error}
+          {error.form}
         </p>
       ) : null}
       <button type="submit" disabled={connecting} className="btn btn--primary w-full">

@@ -114,7 +114,7 @@ The icon in a button never shrinks: with large text, the word gets less room and
 ```
 
 - Every field has a visible label above it. The placeholder is only an example.
-- An error below a field says what to correct. This includes an answer from the server that identifies one field, such as a wrong current password. Focus that field once the message is connected, keep all entries and clear the error when that value changes (FORM-2, FORM-15, SAVE-3).
+- An error below a field says what to correct. This includes an answer from the server that identifies one field, such as a wrong current password. Focus that field once the message is connected, keep all entries and clear the error when that value changes (FORM-2, FORM-15, SAVE-3). Translate known replies where they reach the interface (WORD-2). When no Arciva answers, for example, keep the server address and focus its field.
 - If the error concerns the whole form or cannot be tied to a field in it, show it once in a `.message--danger` with `role="alert"`, just above the buttons.
 - **Searching** is `.field field--search`, a pill. It may have an `aria-label` instead of a label.
 - Set `type`, `autocomplete` and `enterkeyhint`, so that the phone shows the right keyboard.

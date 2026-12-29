@@ -409,6 +409,15 @@ const texts: Texts = {
   Connect: 'Verbinden',
   'Not every change is saved on this phone yet. Try again in a moment.':
     'Noch ist nicht jede Änderung auf diesem Handy gespeichert. Versuch es gleich noch einmal.',
+  'Enter a valid server address, such as photos.example.com.':
+    'Gib eine gültige Serveradresse ein, etwa photos.example.com.',
+  'Arciva is not at this address. Check the address in a browser.':
+    'Unter dieser Adresse läuft kein Arciva. Prüfe die Adresse im Browser.',
+  'No server answers at this address. Check the address and your network connection.':
+    'Unter dieser Adresse antwortet kein Server. Prüfe die Adresse und die Netzwerkverbindung.',
+  'This device does not trust the server certificate. Check the address and certificate with the server owner.':
+    'Dieses Gerät vertraut dem Serverzertifikat nicht. Kläre die Adresse und das Zertifikat mit dem Betreiber.',
+  'This app works only on this phone.': 'Diese App funktioniert nur auf diesem Handy.',
   'Your photos, projects and edits stay on this phone. After the login, you decide whether the account gets them.':
     'Deine Fotos, Projekte und Bearbeitungen bleiben auf diesem Handy. Nach der Anmeldung entscheidest du, ob das Konto sie bekommt.',
   'Connect with your server': 'Mit deinem Server verbinden',

@@ -42,6 +42,8 @@ The separate [Arciva Local build](../mobile/android.md#build-it) starts here aut
 1. Choose **Connect with your server** at the start or in **Settings**. Enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
 2. Choose **Connect**, and log in with your account.
 
+If the address check fails, the cursor returns to **Address**. Read the message below it, correct the address or check the connection, then choose **Connect** again.
+
 To use another server, log out and choose **Change server** on the login page.
 
 With `http://`, others in the network can read your password and photos on the way. Use [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer) if you can, for example with Tailscale. It also works when you are not at home.

@@ -91,6 +91,8 @@ A query that is fast with your photos can take minutes with 300,000. This tool f
 python -m backend.tools.benchmark_library --folder /tmp/arciva-bench --photos 300000
 ```
 
+Add `--only jumps --rounds 30` to measure direct jumps with at least 5,101 photos. After the first 100 photos, it times the first window including the directory build, then 30 windows at 90% of the list and one compact request for the rest. It checks both windows against the IDs of the compact list and reports response sizes with gzip. These are local API calls without network latency or picture files. Use a fresh folder to change the number of photos.
+
 This one does the same for the pages of one large project, with RAW and JPEG pairs. It also counts how much of the database is read, which decides about the time on a hard disk, and measures with an empty cache:
 
 ```bash

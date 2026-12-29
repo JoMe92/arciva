@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from collections.abc import Collection, Sequence
+from collections.abc import AsyncIterator, Collection, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -147,6 +147,15 @@ def _milliseconds(times: Sequence[Any]) -> np.ndarray:
 _CHUNK = 4096
 
 
+async def _batches(db: AsyncSession, query: Select) -> AsyncIterator[Sequence[Any]]:
+    rows = await db.stream(query)
+    try:
+        async for part in rows.partitions(_CHUNK):
+            yield part
+    finally:
+        await rows.close()
+
+
 def _hex(id_: Any) -> str:
     return id_ if isinstance(id_, str) else id_.hex
 
@@ -213,22 +222,22 @@ async def _all_pairs(
     """What `library_json` says about the pairs of all photos."""
     if not await stacks_pairs(db, user_id):
         return {}
-    pairs: dict[str, str] = {}
-    if not project_id:
-        found = await library_pairs(db, user_id)
-        pairs = {photo.hex: pair.hex for photo, pair in found.items()}
     link = models.ProjectAsset
     linked = select(*raw_columns(link, "asset_id pair_id")).where(
         link.user_id == user_id, link.pair_id.is_not(None)
     )
     if project_id:
         linked = linked.where(link.project_id == project_id)
-    in_projects: dict[str, str] = {}
-    for photo, pair in await db.execute(linked):
-        photo, pair = _hex(photo), _hex(pair)
-        # Both photos of a pair must agree if they are paired in two projects.
-        in_projects[photo] = min(in_projects.get(photo, pair), pair)
-    return {**pairs, **in_projects}
+    pairs: dict[str, str] = {}
+    async for rows in _batches(db, linked):
+        for photo, pair in rows:
+            photo, pair = _hex(photo), _hex(pair)
+            # Both photos must agree if they are paired in two projects.
+            pairs[photo] = min(pairs.get(photo, pair), pair)
+    if not project_id:
+        for photo, pair in (await library_pairs(db, user_id)).items():
+            pairs.setdefault(photo.hex, pair.hex)
+    return pairs
 
 
 async def compact_list(
@@ -245,24 +254,19 @@ async def compact_list(
     members: set[str] = set()
     if member_of:
         link = models.ProjectAsset
-        found = await db.scalars(
-            select(*raw_columns(link, "asset_id")).where(
-                link.user_id == user_id, link.project_id == member_of
-            )
+        linked = select(*raw_columns(link, "asset_id")).where(
+            link.user_id == user_id, link.project_id == member_of
         )
-        members = {_hex(id_) for id_ in found}
+        async for rows in _batches(db, linked):
+            members.update(_hex(row[0]) for row in rows)
     pairs = await _all_pairs(db, user_id, project_id)
     packed = _Packed()
     total = 0
-    rows = await db.stream(photos.with_only_columns(*columns))
-    try:
-        async for part in rows.partitions(_CHUNK):
-            skip = max(0, offset - total)
-            total += len(part)
-            if skip < len(part):
-                await asyncio.to_thread(
-                    packed.append, part[skip:] if skip else part, pairs, members
-                )
-    finally:
-        await rows.close()
+    async for part in _batches(db, photos.with_only_columns(*columns)):
+        skip = max(0, offset - total)
+        total += len(part)
+        if skip < len(part):
+            await asyncio.to_thread(
+                packed.append, part[skip:] if skip else part, pairs, members
+            )
     return await asyncio.to_thread(packed.finish, total)

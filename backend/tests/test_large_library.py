@@ -289,6 +289,47 @@ async def test_compact_list_knows_pairs_and_the_photos_of_a_project(
 
 
 @pytest.mark.asyncio
+async def test_compact_list_keeps_project_pairs_across_blocks(
+    client, library, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import library_lists
+
+    monkeypatch.setattr(library_lists, "_CHUNK", 1)
+    photos = [library["photos"][3], library["raw"]]
+    async with TestSessionLocal() as db:
+        project = models.Project(user_id=USER, title="Pair")
+        db.add(project)
+        await db.flush()
+        for photo in photos:
+            db.add(
+                models.ProjectAsset(
+                    user_id=USER, project_id=project.id, asset_id=photo.id
+                )
+            )
+        await pairing.set_stacks_pairs(db, USER, True)
+        await db.commit()
+    try:
+        async with TestSessionLocal() as db:
+            await pairing.sync_project_pairs(db, project.id)
+        all_photos = await _compact(client, member_of=str(project.id))
+        pair = await _compact(client, mode="project", project_id=str(project.id))
+        assert pair["paired"] == [0, 1]
+        assert pair["pairs"][0] == pair["pairs"][1] != str(library["raw"].id)
+        assert all_photos["pairs"] == pair["pairs"]
+        assert all_photos["members"] == all_photos["paired"]
+        assert {all_photos["ids"][i] for i in all_photos["members"]} == {
+            str(photo.id) for photo in photos
+        }
+    finally:
+        async with TestSessionLocal() as db:
+            await pairing.set_stacks_pairs(db, USER, False)
+            await db.execute(
+                delete(models.Project).where(models.Project.id == project.id)
+            )
+            await db.commit()
+
+
+@pytest.mark.asyncio
 async def test_other_accounts_are_not_in_the_compact_list(
     client, library, TestSessionLocal
 ):

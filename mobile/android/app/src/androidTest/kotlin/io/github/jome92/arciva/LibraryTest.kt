@@ -603,6 +603,56 @@ class LibraryTest {
         assertTrue(again.first.isEmpty)
     }
 
+    /** Android throws nearly anything for a broken file, and this must not end the app at each start. */
+    @Test
+    fun aFileThatCannotBeReadDoesNotKeepOthersFromTheirDate() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        for (permission in PhoneMedia.permissions()) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        val run = "dates-${System.currentTimeMillis()}"
+        val pictures = mutableListOf<Uri>()
+        try {
+            for (name in listOf("good", "broken", "refused", "last")) pictures += picture("$run-$name.jpg", ByteArray(1_000) { 1 })
+            val files = PhoneMedia(context).read(pictures.map { it.lastPathSegment!!.toLong() })!!
+            assertEquals(4, files.size)
+            // The first are the newest.
+            val items = files.map {
+                val added = 10L - pictures.indexOfFirst { picture -> picture.lastPathSegment == "${it.spot.mediaId}" }
+                GalleryItem(it.key, it.spot, "DCIM/Camera", it.name, it.type, it.size, it.version, 9, added, 4, 3, "7", null, "r", isDated = false)
+            }
+            val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+            store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
+
+            val read = mutableListOf<String>()
+            var isRefused = true
+            fun dateOf(file: PhonePhoto): Long? {
+                val name = file.name.removePrefix("$run-").removeSuffix(".jpg").also(read::add)
+                if (name == "broken") throw IllegalArgumentException("setDataSource failed")
+                if (name == "refused" && isRefused) throw SecurityException("not this one")
+                return 5
+            }
+            fun dates() = rows("SELECT name, taken FROM photos").let { all ->
+                (0 until all.length()).map(all::getJSONObject).associate { it.getString("name").removePrefix("$run-").removeSuffix(".jpg") to it.getLong("taken") }
+            }
+            val library = Library(context, store)
+            library.readDates("", ::dateOf)
+            assertEquals(listOf("good", "broken", "refused", "last"), read)
+            assertEquals(mapOf("good" to 5L, "broken" to 9L, "refused" to 9L, "last" to 5L), dates())
+            // The broken one is done with. The other one can be allowed by now.
+            read.clear()
+            isRefused = false
+            library.readDates("", ::dateOf)
+            assertEquals(listOf("refused"), read)
+            assertEquals(5L, dates()["refused"])
+            read.clear()
+            library.readDates("", ::dateOf)
+            assertEquals(emptyList<String>(), read)
+        } finally {
+            pictures.forEach { context.contentResolver.delete(it, null, null) }
+        }
+    }
+
     @Test
     fun aComparisonIsNotWrittenOverAStar() {
         val items = listOf(GalleryItem("1", Spot("external_primary", 1), "DCIM/Camera", "1.jpg", "image/jpeg", 1, "1", 1, 1, 4, 3, "7", null, "r"))

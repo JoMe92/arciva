@@ -55,11 +55,7 @@ describe('rules of the design system', () => {
       // Files are loaded by the editor and its workers, which say themselves what failed.
       (path: string) => /shared\/api\/(?!send|files)/.test(path),
     ],
-    [
-      'alerts of the browser',
-      /window\.(alert|confirm)\(/g,
-      (path: string) => !path.endsWith('shared/downloads.ts'),
-    ],
+    ['alerts of the browser', /window\.(alert|confirm)\(/g, () => true],
     [
       'dates in the language of the browser instead of the interface',
       /(DateTimeFormat|toLocale(Date|Time)?String)\((undefined|'default'|\))/g,

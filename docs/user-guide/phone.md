@@ -33,6 +33,8 @@ If you download the app on a computer first, you can check that the file is comp
 3. Open a photo in a project. With Android 10 or later you can crop it, adjust light and colour, paint a mask on a layer and repair a spot with **Heal** or **Clone**.
 4. Choose **Export** to save a separate JPEG or share it with another app. Your original stays as it was. An app you share with can send the copy elsewhere.
 
+When you choose **Download** for a file already on this phone, Arciva confirms the save after Android finishes. If saving fails, check the free space and permissions, then choose **Try again** in the message.
+
 Your projects and edits live in this installation of Arciva. Save them before you clear its data or uninstall it. A JPEG shows the result. It cannot restore individual edits.
 
 The separate [Arciva Local build](../mobile/android.md#build-it) starts here automatically. Android gives it no internet permission. It has its own library and cannot connect to a server later.
@@ -139,6 +141,7 @@ On the way, Arciva sends your stars, edits and other changes and loads the lists
 - The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. It stops when your amount for the month is reached. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **Only on this phone** hides all others.
 - An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
 - Before a video, an import by hand, a memory card, a download or anything else that is large, Arciva asks you.
+- If Arciva cannot start a download, choose **Try again**. Arciva checks whether it may use mobile data again. Android shows when the download finishes.
 - What you began on Wi-Fi does not go on with mobile data: an import, a memory card and a download wait for the next Wi-Fi and then continue by themselves. For an import, **Go on** or **Use mobile data** continues it at once.
 - If your server has no HTTPS, the app for Android asks once whether it may show notifications when you download something. They say how far the download is, and have a button to cancel it. Logging out ends open downloads.
 - While pictures are saved, zooming in shows the picture that is on the phone, without the sharp part of the original. Finding objects and filling gaps in the editor runs on your server, so that no model has to be loaded.

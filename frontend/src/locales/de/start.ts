@@ -750,6 +750,15 @@ const texts: Texts = {
   '{n} page': '{n} Seite',
   '{n} pages': '{n} Seiten',
   // shared/downloads.ts
+  'Could not read the file. Export it again.':
+    'Die Datei konnte nicht gelesen werden. Exportiere sie erneut.',
+  'Saved “{name}” on this device.': '„{name}“ auf diesem Gerät gespeichert.',
+  'Could not save “{name}”. Allow Arciva to save files in the device settings.':
+    '„{name}“ konnte nicht gespeichert werden. Erlaube Arciva in den Geräteeinstellungen, Dateien zu speichern.',
+  'Could not save “{name}”. Check the free space on this device.':
+    '„{name}“ konnte nicht gespeichert werden. Prüfe den freien Speicherplatz auf diesem Gerät.',
+  'Could not start the download. Check your connection or try Wi-Fi.':
+    'Der Download konnte nicht starten. Prüfe deine Verbindung oder versuche es im WLAN.',
   'The file could not be saved.': 'Die Datei konnte nicht gespeichert werden.',
   // shared/gpsTrack.ts
   'This is not a GPX file.': 'Das ist keine GPX-Datei.',

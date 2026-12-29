@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import DownloadNotice from '../../features/phone/DownloadNotice'
+import ModalShell from '../../components/modals/ModalShell'
+import german from '../../locales/de'
+import { setTexts } from '../i18n'
 import ChangeServer from '../../features/auth/ChangeServer'
 import de from '../../locales/de'
 import ConnectServer from '../../pages/ConnectServer'
@@ -39,6 +43,8 @@ afterEach(() => {
   delete (navigator as { share?: unknown }).share
   delete (navigator as { canShare?: unknown }).canShare
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  setTexts({})
 })
 
 const methods = () => calls.map(([, method]) => method)
@@ -91,13 +97,111 @@ describe('app for phones', () => {
   })
 
   it('saves files that the page has made', async () => {
+    render(<DownloadNotice />)
+    let finish!: () => void
+    const saved = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    const respond = answer
+    answer = async (method) => (method === 'save' ? saved : respond(method))
     const fetched = vi.fn(async () => ({
+      ok: true,
       blob: async () => new Blob(['x'], { type: 'image/png' }),
     }))
     vi.stubGlobal('fetch', fetched)
     triggerBrowserDownload('blob:https://photos.example.com/1', 'collage.png')
     await waitFor(() => expect(methods()).toEqual(['create', 'append', 'save']))
     expect(calls[0][2]).toEqual({ name: 'collage.png', type: 'image/png' })
+    expect(screen.queryByRole('status')).toBeNull()
+    await act(async () => finish())
+    expect(screen.getByRole('status')).toHaveTextContent('Saved “collage.png” on this device.')
+  })
+
+  it('lets the user retry a failed save after the original link has expired', async () => {
+    const view = render(
+      <>
+        <DownloadNotice />
+        <ModalShell title="Export ready" onClose={() => {}}>
+          collage.png
+        </ModalShell>
+      </>
+    )
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const fetched = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      blob: async () => new Blob(['x'], { type: 'image/png' }),
+    })
+    vi.stubGlobal('fetch', fetched)
+    const respond = answer
+    answer = async (method) => {
+      if (method === 'save') throw new Error('internal detail')
+      return respond(method)
+    }
+    triggerBrowserDownload('blob:https://photos.example.com/1', 'collage.png')
+    const dialog = within(screen.getByRole('dialog', { name: 'Export ready' }))
+    const failure = await dialog.findByRole('alert')
+    expect(alert).not.toHaveBeenCalled()
+    expect(failure).toHaveTextContent('Could not save “collage.png”')
+    expect(failure).not.toHaveTextContent('internal detail')
+    expect(within(failure).getByRole('button', { name: 'Try again' })).toBeEnabled()
+    const close = within(failure).getByRole('button', { name: 'Close message' })
+    act(() => close.focus())
+    fireEvent.keyDown(close, { key: 'Tab' })
+    expect(close).not.toHaveFocus()
+    expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement)
+    expect(screen.queryByRole('status')).toBeNull()
+    view.rerender(
+      <>
+        <DownloadNotice />
+      </>
+    )
+    answer = respond
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Saved “collage.png” on this device.'
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(methods()).toEqual(['create', 'append', 'save', 'create', 'append', 'save'])
+    expect(calls[3][2]).toEqual(calls[0][2])
+  })
+
+  it('explains an expired file in German without retrying an unreadable link', async () => {
+    setTexts(german.texts)
+    render(<DownloadNotice />)
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Failed to fetch')))
+    triggerBrowserDownload('blob:expired', 'collage.png')
+    const failure = await screen.findByRole('alert')
+    expect(failure).toHaveTextContent(
+      'Die Datei konnte nicht gelesen werden. Exportiere sie erneut.'
+    )
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull()
+    fireEvent.click(within(failure).getByRole('button', { name: 'Meldung schließen' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(calls).toEqual([])
+  })
+
+  it('keeps failures when the next file succeeds and drops retries on account change', async () => {
+    const view = render(<DownloadNotice key="first" />)
+    vi.stubGlobal('fetch', async () => ({ ok: true, blob: async () => new Blob([]) }))
+    const respond = answer
+    answer = async (method) => {
+      if (method === 'save') throw new Error('Arciva may not save files on this device.')
+      return respond(method)
+    }
+    triggerBrowserDownload('blob:first', 'first.pdf')
+    const failure = await screen.findByRole('alert')
+    expect(failure).toHaveTextContent('Could not save “first.pdf”. Allow Arciva')
+    answer = respond
+    await act(async () => {
+      triggerBrowserDownload('blob:next', 'next.pdf')
+    })
+    expect(methods()).toEqual(['create', 'save', 'create', 'save'])
+    expect(failure).toBeInTheDocument()
+    view.rerender(<DownloadNotice key="second" />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('shows icons of the system that fit the theme', () => {

@@ -2,6 +2,7 @@ import React, { Suspense, useLayoutEffect, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
+import DownloadNotice from '../features/phone/DownloadNotice'
 import MobileDataQuestion from '../features/phone/MobileDataQuestion'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
@@ -29,7 +30,7 @@ import { lazyFile } from '../components/lazyFile'
 import PageWaits from './PageWaits'
 import { pages } from './pages'
 import { createQueryClient } from './queryClient'
-import { needsServer } from '../shared/native'
+import { isNative, needsServer } from '../shared/native'
 
 const ProjectIndex = lazyFile(pages.projects, PageWaits)
 const ProjectWorkspace = lazyFile(pages.workspace, PageWaits)
@@ -139,6 +140,7 @@ const ProtectedApp: React.FC = () => {
       <ImportStatus />
       <CardStatus />
       <OfflineNotice />
+      {isNative() ? <DownloadNotice key={user.id} /> : null}
       <MobileDataQuestion />
       <LibraryUpdates />
       <PwaInstallPrompt />

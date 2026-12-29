@@ -34,7 +34,13 @@ import { ExportSettingsForm, exportSettingsError, longEdgeError } from './Export
 import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
 import { rich, count as countOf, t } from '../../shared/i18n'
-import { needsServer, deliverImages, releaseImages, type DeviceImage } from '../../shared/native'
+import {
+  needsServer,
+  deliverImages,
+  isNative,
+  releaseImages,
+  type DeviceImage,
+} from '../../shared/native'
 import { countPhotos } from '../../shared/countPhotos'
 
 /** Share sheets take no more files than this at once. */
@@ -238,7 +244,8 @@ function ExportContent({
 
   if (result) {
     const shareable = result.device ? result.device.length <= MAX_SHARED : canShare(result.images)
-    const downloaded = !result.device && !(prefersSharing() && shareable)
+    // In the app, the phone may still be asking about mobile data or saving the file.
+    const downloaded = !isNative() && !result.device && !(prefersSharing() && shareable)
     return (
       <ModalShell
         title={t('Export ready')}
@@ -274,11 +281,13 @@ function ExportContent({
                   : t('Save a copy in the Arciva album on this phone.')
                 : downloaded
                   ? t('The download has started.')
-                  : countOf(
-                      result.count - skipped.length,
-                      'Send it to an app, or save it to the photos of this device.',
-                      'Send them to an app, or save them to the photos of this device.'
-                    )}
+                  : !shareable
+                    ? t('The file is ready.')
+                    : countOf(
+                        result.count - skipped.length,
+                        'Send it to an app, or save it to the photos of this device.',
+                        'Send them to an app, or save them to the photos of this device.'
+                      )}
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (

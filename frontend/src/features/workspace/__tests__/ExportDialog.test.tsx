@@ -170,6 +170,16 @@ describe('ExportDialog', () => {
     expect(triggerBrowserDownload).toHaveBeenCalledWith('https://server/photos.zip', 'photos.zip')
   })
 
+  it('does not claim the download has started while the app still needs permission', async () => {
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true })
+    setPointer(true)
+    open(Array.from({ length: 11 }, (_, index) => photo(`p${index}`)))
+    start()
+    await screen.findByText('11 photos in a ZIP archive')
+    expect(screen.queryByText('The download has started.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Download' })).toBeEnabled()
+  })
+
   it('downloads at once on a computer', async () => {
     open([photo('a')])
     start()

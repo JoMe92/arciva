@@ -106,6 +106,21 @@ When sharing an exported draft, a social media image or a series fails, the dial
 - **WHEN** the user changes the format after a failed share
 - **THEN** the old files are no longer offered for retry or download
 
+### Requirement: Download feedback in the phone app
+The app SHALL announce a saved file only after the device confirms the save. For a download over mobile data it SHALL announce the start only after permission and the request to the device. A failure SHALL remain visible and accessible until dismissed or retried, with a way to try again when possible.
+
+#### Scenario: The phone cannot save a file
+- **WHEN** saving an exported image fails and the user chooses "Try again" after closing the export dialog
+- **THEN** the app tries to save the same image again and reports success only once the phone confirms it
+
+#### Scenario: The app cannot check the network or get permission
+- **WHEN** the user retries a download that could not start
+- **THEN** the app checks whether it may use mobile data for that file again before starting the download
+
+#### Scenario: Cancel the mobile data question
+- **WHEN** the user declines to use mobile data
+- **THEN** no download starts and the app announces neither success nor failure
+
 ### Requirement: Fast exports
 Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG, TIFF and AVIF and shown in white in JPEG.
 

@@ -40,6 +40,21 @@ describe('outbox', () => {
     expect(localStorage).toHaveLength(0)
   })
 
+  it('checks each recipe once while draining several requests to an older server', async () => {
+    const box = await load()
+    const inspect = vi.spyOn(await import('../../api/newEdits'), 'losesEdits')
+    try {
+      await box.openOutbox('u')
+      const edits = Array.from({ length: 201 }, (_, i) => ['photo-' + i, { grain: i }])
+      box.queueEdits('p', Object.fromEntries(edits))
+      expect(await box.sendNow()).toBe(true)
+      expect(api.saveManyEdits).toHaveBeenCalledTimes(5)
+      expect(inspect).toHaveBeenCalledTimes(201)
+    } finally {
+      inspect.mockRestore()
+    }
+  })
+
   it('keeps changes over a reload and sends them with their age', async () => {
     const before = await load()
     before.openOutbox('u')
@@ -276,6 +291,70 @@ describe('the outbox in the file of the app', () => {
       ])
     }
   )
+
+  it('removes a change confirmed while the file is being written even on logout', async () => {
+    const box = await load()
+    const app = file()
+    await box.openOutbox('u', app)
+    box.queueEdits('p', { a: { grain: 1 } })
+    await vi.advanceTimersByTimeAsync(5)
+    expect(await box.sendNow()).toBe(true)
+    const closed = box.openOutbox(null)
+    await vi.advanceTimersByTimeAsync(100)
+    await closed
+    expect(app.kept.size).toBe(0)
+  })
+
+  it('keeps a new edit while the app is removing the previous one', async () => {
+    const box = await load()
+    const app = file()
+    const save = vi.spyOn(app, 'save')
+    await box.openOutbox('u', app)
+    box.queueEdits('p', { a: { grain: 1 } })
+    await vi.advanceTimersByTimeAsync(35)
+    expect(await box.sendNow()).toBe(true)
+    await vi.advanceTimersByTimeAsync(5)
+    box.queueEdits('p', { a: { grain: 2 } })
+    box.queueEdits('p', { a: { grain: 3 } })
+    await vi.advanceTimersByTimeAsync(90)
+    expect(save).toHaveBeenCalledTimes(3)
+    expect(save.mock.calls[1]).toMatchObject([[], [{ assetId: 'a' }]])
+    expect(app.kept.get('edits/p/a')).toMatchObject({ adjustments: { grain: 3 } })
+  })
+
+  it('leaves browser storage alone once the app has opened its file', async () => {
+    const box = await load()
+    const app = file()
+    await box.openOutbox('u', app)
+    const remove = vi.spyOn(Storage.prototype, 'removeItem')
+    try {
+      box.queueEdits('p', { a: { grain: 1 } })
+      await vi.advanceTimersByTimeAsync(35)
+      expect(app.kept.size).toBe(1)
+      expect(remove).not.toHaveBeenCalled()
+    } finally {
+      remove.mockRestore()
+    }
+  })
+
+  it('clears the browser backup if a retry succeeds during logout', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const box = await load()
+    const app = file()
+    await box.openOutbox('u', app)
+    app.failing = true
+    box.queueEdits('p', { a: { grain: 1 } })
+    await vi.advanceTimersByTimeAsync(35)
+    expect(localStorage).toHaveLength(1)
+    app.failing = false
+    expect(await box.sendNow()).toBe(true)
+    await vi.advanceTimersByTimeAsync(5)
+    const closed = box.openOutbox(null)
+    await vi.advanceTimersByTimeAsync(100)
+    await closed
+    expect(localStorage).toHaveLength(0)
+    expect(app.kept.size).toBe(0)
+  })
 
   it('is only read again after that', async () => {
     const box = await load()

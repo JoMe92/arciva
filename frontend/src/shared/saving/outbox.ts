@@ -102,9 +102,17 @@ let failures = 0
 let stored = true
 /** Null if the browser keeps the changes. */
 let keep: KeptChanges | null = null
-/** What `keep` has got, by the same keys as `entries`. */
-let written = new Map<string, Entry>()
-let writing: Promise<void> | null = null
+/** One writing session for one open file. It can outlive a logout. */
+type AppWrites = {
+  app: KeptChanges
+  user: string
+  waiting: Map<string, Entry>
+  /** Only rows touched since the file opened or the app confirmed a write. */
+  rows: Map<string, Entry>
+  writing?: Promise<void>
+  backup?: string
+}
+let pending: AppWrites | null = null
 let opening: Promise<void> | null = null
 /** What is still written for the account before. */
 let finishing: Promise<void> | null = null
@@ -118,6 +126,7 @@ function put(key: string, entry: Entry) {
   if (entry.onPhone) phoneChanges++
   entries.set(key, entry)
   browser?.dirty.add(key)
+  pending?.rows.set(key, entry)
 }
 
 function remove(key: string, entry: Entry) {
@@ -127,6 +136,7 @@ function remove(key: string, entry: Entry) {
   else waitingByPhoto.set(entry.assetId, count - 1)
   if (entry.onPhone) phoneChanges--
   browser?.dirty.add(key)
+  pending?.rows.set(key, entry)
 }
 
 export const subscribeOutbox = (listener: () => void) => {
@@ -234,7 +244,7 @@ function store(rebased = false) {
   clearTimeout(storing)
   storing = undefined
   if (!owner) return
-  if (keep) writing ??= storeInApp()
+  if (pending?.rows.size) pending.writing ??= storeInApp(pending)
   else browser?.save(entries, rebased)
 }
 
@@ -244,63 +254,63 @@ function backupApp(user: string, waiting = entries, page = PAGE) {
     if (waiting.size) localStorage.setItem(key, JSON.stringify([...waiting.values()]))
     else localStorage.removeItem(key)
     stored = true
+    return key
   } catch {
     // Full, or switched off. Then the page asks before it is closed.
     stored = false
   }
 }
 
-const difference = (next: Map<string, Entry>, before: Map<string, Entry>) => ({
-  changed: [...next].filter(([key, entry]) => before.get(key) !== entry).map(([, entry]) => entry),
-  removed: [...before].filter(([key]) => !next.has(key)).map(([, entry]) => entry),
-})
-
-/** Writes what is different, until nothing is. */
-async function storeInApp() {
-  try {
-    for (;;) {
-      await opening
-      const app = keep
-      const user = owner
-      if (!app || !user) return
-      const { changed, removed } = difference(entries, written)
-      if (!changed.length && !removed.length) return
-      const next = new Map(entries)
-      try {
-        await app.save(changed, removed)
-        if (keep !== app) continue
-        written = next
-        // From an attempt that failed.
-        localStorage.removeItem(`${STORAGE_KEY}${user}:${PAGE}`)
-        stored = true
-      } catch (error) {
-        console.error('The app could not keep a change', error)
-        if (keep !== app) continue
-        // The next start brings it into the app.
-        backupApp(user)
-        return
-      }
-    }
-  } finally {
-    writing = null
+/** A replacement has a new identity, even when only its conflict base changed. */
+async function writeRows(writes: AppWrites) {
+  const { app, waiting, rows } = writes
+  const changed: Entry[] = []
+  const removed: Entry[] = []
+  for (const [key, entry] of rows) {
+    if (waiting.has(key)) changed.push(entry)
+    else removed.push(entry)
+  }
+  await app.save(changed, removed)
+  // A server confirmation or another edit can arrive during the write.
+  for (const entry of changed) {
+    const key = keyOf(entry.kind, entry.projectId, entry.assetId)
+    if (waiting.get(key) === entry) rows.delete(key)
+  }
+  for (const entry of removed) {
+    const key = keyOf(entry.kind, entry.projectId, entry.assetId)
+    if (!waiting.has(key)) rows.delete(key)
+  }
+  // Only a failed write leaves a browser copy. Retire it after the last row is safe.
+  if (!rows.size && writes.backup) {
+    localStorage.removeItem(writes.backup)
+    writes.backup = undefined
   }
 }
 
-/**
- * The session has ended, maybe while a change was being written. What came after it is still
- * written for its account.
- */
-async function finishWriting(app: KeptChanges, user: string) {
-  const [waiting, before, now] = [entries, written, writing]
-  await now
-  // `written` may be behind. Written twice, a change is still the same.
-  const { changed, removed } = difference(waiting, before)
-  if (!changed.length && !removed.length) return
+/** Writes what is different, until nothing is. */
+async function storeInApp(writes: AppWrites) {
   try {
-    await app.save(changed, removed)
+    // Collect changes made together. Never wait for a later account to open.
+    await Promise.resolve()
+    while (pending === writes && writes.rows.size) await writeRows(writes)
+    if (pending === writes) stored = true
   } catch (error) {
     console.error('The app could not keep a change', error)
-    backupApp(user, waiting)
+    if (pending === writes) writes.backup = backupApp(writes.user) ?? writes.backup
+  } finally {
+    writes.writing = undefined
+  }
+}
+
+/** A session can end while the file is being written. Finish only its outstanding rows. */
+async function finishWriting(writes: AppWrites) {
+  await writes.writing
+  if (!writes.rows.size) return
+  try {
+    await writeRows(writes)
+  } catch (error) {
+    console.error('The app could not keep a change', error)
+    backupApp(writes.user, writes.waiting)
   }
 }
 
@@ -357,7 +367,7 @@ async function openInApp(app: KeptChanges, user: string) {
   resetEntries()
   restore(kept)
   if (keep) {
-    written = new Map(entries)
+    pending = { app, user, waiting: entries, rows: new Map() }
     source.takenOver()
   } else browser = source
   for (const entry of early.values()) add(entry)
@@ -378,16 +388,16 @@ export async function openOutbox(user: string | null, app: KeptChanges | null = 
   clearTimeout(timer)
   if (browser && (storing !== undefined || browser.dirty.size)) store()
   // The file is not read yet, so nobody knows what these belong to.
-  if (owner && keep && opening && entries.size) backupApp(owner, entries, `${PAGE}-early`)
-  if (owner && keep && !opening) {
-    const work: Promise<void> = Promise.all([finishing, finishWriting(keep, owner)]).then(() => {
+  if (owner && keep && !pending && entries.size) backupApp(owner, entries, `${PAGE}-early`)
+  if (pending) {
+    const work: Promise<void> = Promise.all([finishing, finishWriting(pending)]).then(() => {
       if (finishing === work) finishing = null
     })
     finishing = work
   }
   owner = user
   keep = user ? app : null
-  written = new Map()
+  pending = null
   browser = null
   stored = true
   resetEntries()
@@ -453,9 +463,19 @@ const hasPhones = () => phoneChanges > 0
 /** While the server does not answer, the next attempt is already planned. */
 const isStuck = () => (state.problem === 'offline' || state.problem === 'server') && !hasPhones()
 
+// Each batch checks what an older server can keep. Inspect the recipe once per revision.
+const needsUpdateByEntry = new WeakMap<Entry, boolean>()
+
 /** The library of the phone takes edits of its photos in any case. */
-const isTooNew = (entry: Entry) =>
-  entry.kind === 'edits' && !entry.onPhone && losesEdits(entry.adjustments)
+function isTooNew(entry: Entry): boolean {
+  if (entry.kind !== 'edits' || entry.onPhone) return false
+  let needsUpdate = needsUpdateByEntry.get(entry)
+  if (needsUpdate === undefined) {
+    needsUpdate = losesEdits(entry.adjustments)
+    needsUpdateByEntry.set(entry, needsUpdate)
+  }
+  return needsUpdate
+}
 
 export function queueEdits(projectId: string, edits: Record<string, Adjustments>) {
   const at = Date.now()
@@ -691,7 +711,11 @@ function pause(status: number | undefined) {
 /** What became of the question whether the server keeps all edits. */
 type Keeps = { answer: boolean | null; status?: number }
 
-const isAnyTooNew = () => !keepsNewEdits() && [...entries.values()].some(isTooNew)
+function isAnyTooNew() {
+  if (keepsNewEdits()) return false
+  for (const entry of entries.values()) if (isTooNew(entry)) return true
+  return false
+}
 
 /** Without an answer, `answer` is null. */
 async function askServerForEdits(): Promise<Keeps> {

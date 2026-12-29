@@ -1990,7 +1990,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     async def _add(ids: list[str], project_id: str, keep_edits: bool) -> int:
         place = f"/v1/projects/{project_id}"
-        present = set(await api.json("GET", f"{place}/assets/order?sort=added"))
+        present = set(await api.project_order(place))
         new = [(photo, project_id) for photo in ids if photo not in present]
         if not new:
             return 0
@@ -2014,7 +2014,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         ids = await resolve(photos)
         found = await project_of(project)
         place, title = f"/v1/projects/{found['id']}", _quoted(found["title"])
-        present = set(await api.json("GET", f"{place}/assets/order?sort=added"))
+        present = set(await api.project_order(place))
         ids = [photo for photo in ids if photo in present]
         if not ids:
             raise ToolError("None of these photos are in the project.")
@@ -2346,8 +2346,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     if opened and turn.project_id:
                         photo_id = (await resolve("open"))[0]
                     else:
-                        order = f"/v1/projects/{project_id}/assets/order?sort=added"
-                        photo_id = next(iter(await api.json("GET", order)), None)
+                        order = await api.project_order(f"/v1/projects/{project_id}")
+                        photo_id = next(iter(order), None)
                 place |= {"project_id": project_id, "photo_id": photo_id}
                 if not project_id:
                     place = {"page": "projects"}

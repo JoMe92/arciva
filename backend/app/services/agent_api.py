@@ -23,6 +23,8 @@ class ToolError(Exception):
     """A message that the assistant may see."""
 
 
+# The assistant only calls local API routes. Pass query values via params.
+_API_PATH = re.compile(r"/v1/[a-zA-Z0-9_:/-]+")
 _PHOTO_PATH = re.compile(r"/v1/assets/([0-9a-fA-F-]{32,36})/")
 #: The photos whose pictures the present call of a tool has got.
 _shown: ContextVar[set[UUID] | None] = ContextVar("shown", default=None)
@@ -97,7 +99,12 @@ class Api:
         self._seen_by = seen_by
 
     async def __call__(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
-        response = await self._client.request(method, path, **kwargs)
+        if not _API_PATH.fullmatch(path):
+            raise ToolError("This is not a local Arciva API path.")
+        url = self._client.base_url.copy_with(path=path)
+        response = await self._client.request(
+            method, url, follow_redirects=False, **kwargs
+        )
         if response.is_error:
             try:
                 detail = response.json()["detail"]
@@ -129,6 +136,11 @@ class Api:
     async def json(self, method: str, path: str, **kwargs: Any) -> Any:
         response = await self(method, path, **kwargs)
         return response.json() if response.content else None
+
+    async def project_order(self, project: str) -> list[str]:
+        return await self.json(
+            "GET", f"{project}/assets/order", params={"sort": "added"}
+        )
 
     def _packed(self, filters: dict[str, Any]) -> str:
         # What a word finds tells what is written about a photo.

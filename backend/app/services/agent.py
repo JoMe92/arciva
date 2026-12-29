@@ -1414,7 +1414,7 @@ async def _take_back(api: Api, change: dict[str, Any], kept: int) -> bool:
         path = f"/v1/projects/{change['project_id']}"
         # Its photos are out again. More of them, or a new title, are not ours.
         # Their number leaves out photos that were not uploaded.
-        if kept or await api.json("GET", f"{path}/assets/order?sort=added"):
+        if kept or await api.project_order(path):
             return False
         body = {"confirm_title": change["title"], "delete_assets": False}
         await api("DELETE", path, json=body)

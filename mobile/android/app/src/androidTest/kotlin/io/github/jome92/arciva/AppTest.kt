@@ -4,13 +4,17 @@ import android.app.job.JobScheduler
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
+import android.net.TrafficStats
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.CookieManager
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
@@ -22,6 +26,8 @@ import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import androidx.work.ExistingWorkPolicy
+import com.getcapacitor.CapConfig
+import com.getcapacitor.Logger
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
@@ -78,6 +84,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -567,6 +574,16 @@ class AppTest {
                 override fun connectFailed(uri: URI, address: SocketAddress, error: IOException) = Unit
             })
             assertTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE))
+            listenToWebView()
+        }
+
+        /**
+         * The WebView has only one proxy, and `WayOut` sets or removes it whenever the app opens. So
+         * this is needed again after each `open`, once its page is there. Without a server, it takes
+         * the place of the proxy that is not there, which would hide what `ServerRequests` lets
+         * through. That proxy has a test of its own, `theWebViewSendsNothingWithoutAServer`.
+         */
+        fun listenToWebView() {
             val changed = CountDownLatch(1)
             // As the first test, this also starts the WebView, which only the main thread can.
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -614,6 +631,7 @@ class AppTest {
         // With a server, every way out is seen. Otherwise an empty list would say nothing. Only a
         // frame is missing here, because the page may never have one, see `build.gradle.kts`.
         openSignedIn()
+        outside.listenToWebView()
         askFor("http://page.example")
         runCatching { (URL("http://code.example/").openConnection() as HttpURLConnection).responseCode }
         for (host in listOf("picture", "fetch", "beacon", "socket").map { "$it.page.example" } + "code.example") {
@@ -629,6 +647,7 @@ class AppTest {
         waitFor("choose this phone", "!!$local")
         run("$local.click()")
         waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
+        outside.listenToWebView()
         outside.asked.clear()
         paths.clear()
         // The first page is loaded while the app still starts.
@@ -642,8 +661,151 @@ class AppTest {
             assertEquals("ok:504", await("fetch('/v1/projects').then(r => r.status)"))
             Thread.sleep(3_000)
         }
-        assertEquals(emptyList<String>(), outside.asked.toList())
+        // The WebView asks this one by itself, past `ServerRequests`. Only the proxy that is not there
+        // stops it, and `outside` is in its place here. See `theWebViewSendsNothingWithoutAServer`.
+        val forms = "CONNECT content-autofill.googleapis.com:443 "
+        assertEquals(emptyList<String>(), outside.asked.filterNot { it.startsWith(forms) })
         assertEquals(emptyList<String>(), paths.toList())
+    }
+
+    /**
+     * What the page asks the app, and what the page itself writes. `quiet-log.sh` looks at the same
+     * for an app as users get it. Then once more with the log of Capacitor on: only a test that
+     * finds the contents there can say that they are missing.
+     */
+    @Test
+    fun writesNoContentsIntoTheLogOfThePhone() {
+        val before = shell("getprop log.tag").trim()
+        try {
+            openSignedIn()
+            val quiet = logOf("quiet")
+            assertEquals(quiet, emptyList<String>(), CONTENTS.filter { "$it-quiet" in quiet })
+            assertFalse(quiet, "methodData" in quiet || "Capacitor/Console" in quiet)
+
+            Logger.init(CapConfig.Builder(context).setLoggingEnabled(true).create())
+            try {
+                logOf("loud") { log -> CONTENTS.all { "$it-loud" in log } }
+            } finally {
+                Logger.init(CapConfig.Builder(context).setLoggingEnabled(false).create())
+            }
+        } finally {
+            shell("setprop log.tag ${before.ifEmpty { "V" }}")
+        }
+    }
+
+    /**
+     * The log of this app, after the page has asked and written something with this name. The
+     * questions have the lowest level. Some phones leave it out, and set `log.tag` back by themselves
+     * after some seconds. So the page does it again until the log has the own lines of that level
+     * from before and after it.
+     */
+    private fun logOf(name: String, isEnough: (String) -> Boolean = { true }): String {
+        val end = System.currentTimeMillis() + 60_000
+        var log = ""
+        while (System.currentTimeMillis() < end) {
+            shell("setprop log.tag V")
+            val round = System.nanoTime()
+            Log.v("ArcivaTest", "before-$round")
+            assertEquals(
+                "ok:true",
+                await("Capacitor.nativePromise('ArcivaLibrary', 'loginMark', {email: 'asked-$name@example.com'}).then(x => !!x.mark)"),
+            )
+            run("console.log('said-$name'); console.error('failed-$name', new Error('picture.jpg')); 1")
+            // The page hands over its lines by itself, a little later than the script ends.
+            Thread.sleep(1_000)
+            Log.v("ArcivaTest", "after-$round")
+            Thread.sleep(500)
+            log = shell("logcat -d --pid=${Process.myPid()}")
+            if ("before-$round" in log && "after-$round" in log && isEnough(log)) return log
+        }
+        throw AssertionError("The log of $name does not show enough: ${log.takeLast(2_000)}")
+    }
+
+    /** `safeBrowsingEnabled` is off there, because the WebView only shows files of the app. */
+    @Test
+    fun linksLeaveThePageToTheBrowserOfThePhone() {
+        Server.startAlone(context)
+        open()
+        waitFor("projects of the phone", "location.origin === '${Server.NONE}' && !!document.querySelector('main') && !document.querySelector('input[name=address]')")
+        val browser = IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https"); addDataScheme("http") }
+        // The browser itself is not opened.
+        val monitor = instrumentation.addMonitor(browser, null, true)
+        try {
+            val ways = listOf(
+                "location.assign('https://page.example/1')",
+                "window.open('https://page.example/2', '_blank', 'noopener')",
+                "document.body.appendChild(Object.assign(document.createElement('a'), {href: 'http://page.example/3', target: '_blank'})).click()",
+            )
+            ways.forEachIndexed { index, way ->
+                run("$way; 1")
+                val end = System.currentTimeMillis() + 20_000
+                while (monitor.hits <= index && System.currentTimeMillis() < end) Thread.sleep(100)
+                assertEquals(way, index + 1, monitor.hits)
+                assertEquals("\"${Server.NONE}\"", run("location.origin"))
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    /**
+     * What the WebView does by itself does not come to a test as a request: it asks a server of
+     * Google how to fill in a form, and lets the services of Google Play look up each address. And a
+     * proxy as in `Outside` would take the place of the one that closes the way. So this counts what
+     * Android says that was sent for the app.
+     */
+    @Test
+    fun theWebViewSendsNothingWithoutAServer() {
+        fun sent() = TrafficStats.getUidTxBytes(Process.myUid())
+        fun packets() = TrafficStats.getUidTxPackets(Process.myUid())
+        // An address that is nowhere. The first packet to it counts, also without the internet.
+        val ask = "fetch('http://192.0.2.1/' + Math.random(), {mode: 'no-cors'}).catch(() => 0); 1"
+        // The WebView remembers what it was told, so each form is a new one.
+        val addForm = """(() => {
+            const form = document.createElement('form');
+            for (const name of ['street', 'town', 'phone', 'mail'])
+                form.append(Object.assign(document.createElement('input'), {name: name + Math.random().toString(36).slice(2)}));
+            document.body.append(form);
+            form.querySelector('input').focus();
+            return 1;
+        })()"""
+        openSignedIn()
+        val before = sent()
+        assertNotEquals("Android counts nothing", TrafficStats.UNSUPPORTED.toLong(), before)
+        run(ask)
+        val end = System.currentTimeMillis() + 30_000
+        while (sent() == before && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertTrue("What leaves the phone is not counted", sent() > before)
+
+        Server.save(context, null)
+        open()
+        val button = { name: String -> "[...document.querySelectorAll('button')].find(b => /$name/.test(b.textContent))" }
+        val (phone, address) = button("Use on this phone|Auf diesem Handy verwenden") to button("Connect with your server|Mit deinem Server verbinden")
+        waitFor("page without a server", "location.origin === '${Server.NONE}' && !!$address")
+        // What was on its way before has an end.
+        Thread.sleep(5_000)
+        val (bytes, count) = sent() to packets()
+        // Nobody has chosen anything yet, and the form for the address is one as well.
+        run("$address.click()")
+        waitFor("form for the address", "!!document.querySelector('input[name=address]')")
+        assertEquals("1", run(addForm))
+        Thread.sleep(4_000)
+        run("window.isBefore = true; location.reload()")
+        waitFor("choose this phone", "!window.isBefore && !!$phone")
+        run("$phone.click()")
+        waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
+        // Nobody has looked up the last ones before.
+        for (path in listOf("/library", "/this-phone") + List(3) { "/page-${System.nanoTime() + it}" }) {
+            run("window.isBefore = true; location.assign('$path')")
+            waitFor("page $path", "!window.isBefore && location.pathname === '$path' && !!document.querySelector('header')")
+            assertEquals("1", run(addForm))
+            run(ask)
+            Thread.sleep(4_000)
+        }
+        // A try at the proxy that is not there also counts, but has only the 60 bytes of its head.
+        // Whoever sends something has larger packets.
+        val (moreBytes, morePackets) = sent() - bytes to packets() - count
+        assertTrue("$moreBytes bytes in $morePackets packets", moreBytes <= 60 * morePackets)
     }
 
     @Test
@@ -1905,6 +2067,9 @@ class AppTest {
 
     private companion object {
         const val DNG_ORIENTATION = 126
+
+        /** What the page of `logOf` asks the app, says and complains about. */
+        val CONTENTS = listOf("asked", "said", "failed")
         val UPLOAD = Regex("/v1/uploads/([0-9]+)")
     }
 }

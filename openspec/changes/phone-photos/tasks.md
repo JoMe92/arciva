@@ -101,7 +101,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 5.14 The interface without an account: the user "this phone", changes and imports without a login
 - [x] 5.19 An app that is newer than its server sends no edits that this server would lose, on any way, and says so. On the phone with a server of version 0.55
 - [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account. The next test of an update also has a cold start with a server, with and without a connection, because the rules for requests hold from the first page on now
-- [ ] 5.11 User guide: both ways to start, and what each can do
+- [x] 5.11 User guide: both ways to start, and what each can do
 
 ## 6. On the way
 - [x] 6.1 Measure the sizes of the pictures (of 243 free photos instead of 1,000), and the size of the lists. Correct the table in design.md

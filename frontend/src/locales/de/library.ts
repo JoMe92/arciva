@@ -59,6 +59,7 @@ const texts: Texts = {
   'Search photos': 'Fotos suchen',
   'Search photos (/)': 'Fotos suchen (/)',
   'Search name, camera, May 2024…': 'Name, Kamera, Mai 2024…',
+  'Name, camera…': 'Name, Kamera…',
   'Filters ({filterCount})': 'Filter ({filterCount})',
   Filters: 'Filter',
   Type: 'Typ',

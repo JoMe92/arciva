@@ -32,6 +32,7 @@ import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.NetworkGate
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.data.UploadCounter
+import io.github.jome92.arciva.forLog
 import java.io.IOException
 
 /** Imports a memory card or drive, as [CardSettings] says. */
@@ -58,7 +59,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             // Whoever has stopped it does not wait for an answer, and another import may have begun.
             if (isStopped) throw error
             // Otherwise the interface would say forever that the import goes on.
-            Log.e("ArcivaCard", "The import has stopped", error)
+            Log.e("ArcivaCard", "The import has stopped", error.forLog())
             end("unexpected")
         }
     }

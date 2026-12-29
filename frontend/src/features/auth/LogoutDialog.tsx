@@ -26,7 +26,7 @@ export default function LogoutDialog({
   const [problem, setProblem] = useState<string | null>(null)
   const save = useSaveEdits()
   const leave = async () => {
-    if (goodbye === 'remove' && !asksAgain) return setAsksAgain(true)
+    if (goodbye === 'remove' && !asksAgain) return ask(true)
     setBusy(true)
     setError(null)
     try {
@@ -38,6 +38,11 @@ export default function LogoutDialog({
       setError(t('Could not log out. {message}', { message: (reason as Error).message }))
       setBusy(false)
     }
+  }
+  // A message is about the answer it came with.
+  const ask = (again: boolean) => {
+    setError(null)
+    setAsksAgain(again)
   }
   if (problem !== null)
     return createPortal(
@@ -63,14 +68,14 @@ export default function LogoutDialog({
       title={asksAgain ? t('Remove from Arciva') : t('Log out')}
       subtitle={asksAgain ? undefined : email}
       danger={asksAgain}
-      onClose={asksAgain ? () => setAsksAgain(false) : onClose}
+      onClose={asksAgain ? () => ask(false) : onClose}
       closeDisabled={busy}
       footerRight={
         <>
           <button
             type="button"
             disabled={busy}
-            onClick={asksAgain ? () => setAsksAgain(false) : onClose}
+            onClick={asksAgain ? () => ask(false) : onClose}
             className="btn btn--secondary"
           >
             {t('Cancel')}
@@ -131,7 +136,10 @@ export default function LogoutDialog({
               name="goodbye"
               value={goodbye}
               disabled={busy}
-              onChange={setGoodbye}
+              onChange={(next) => {
+                setError(null)
+                setGoodbye(next)
+              }}
               options={[
                 {
                   value: 'locked',
@@ -145,7 +153,7 @@ export default function LogoutDialog({
                   title: t('Open on this phone'),
                   text: canStay
                     ? t(
-                        'Arciva goes on without a server. Whoever has this phone sees them. With your next login, they belong to this account again.'
+                        'Arciva goes on without a server, and whoever has this phone sees them. Only projects with photos in the gallery of this phone appear, the others stay on the server. With your next login, all of them belong to this account again.'
                       )
                     : t(
                         'Not possible, because this phone already has projects without an account.'
@@ -161,6 +169,13 @@ export default function LogoutDialog({
             />
           </>
         )}
+        {busy && goodbye === 'phone' ? (
+          <p role="status" className="message">
+            {t(
+              'Arciva is copying your projects to this phone. With many projects, this can take a minute.'
+            )}
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="message message--danger">
             {error}

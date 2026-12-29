@@ -181,6 +181,9 @@ export const sendLibrary = () => withLibrary(true, (found, lib) => found.sync(li
 /** After a change of the rules, or for a list that should be up to date. */
 export const lookAtGallery = () => withLibrary<void>(undefined, (found) => found.look())
 
+/** Until the app has compared the library with the gallery, if it does so now. */
+export const untilLooked = () => withLibrary<void>(undefined, (found) => found.untilLooked())
+
 /** Without a server: photos that the user has brought in, without naming a project. */
 export const putIntoPhoneProject = (ids: readonly string[]) =>
   withLibrary<void>(undefined, async (_, lib) =>

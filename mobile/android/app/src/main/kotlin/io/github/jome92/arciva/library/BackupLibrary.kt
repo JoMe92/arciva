@@ -9,6 +9,7 @@ import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Queued
 import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.backup.Wish
+import io.github.jome92.arciva.forLog
 
 /**
  * The library for one run of the backup. If it cannot be written, for example because the phone
@@ -23,7 +24,7 @@ class BackupLibrary(private val store: LibraryStore, private val scope: String) 
     private fun <T> attempt(action: () -> T): T? = try {
         action()
     } catch (error: SQLiteException) {
-        Log.w(TAG, "The library cannot be used", error)
+        Log.w(TAG, "The library cannot be used", error.forLog())
         null
     }
 

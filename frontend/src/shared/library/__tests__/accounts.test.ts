@@ -178,7 +178,10 @@ describe('a list of very many projects', () => {
       INSERT INTO inProjects (project, photo, addedAt) VALUES ('${Q}', '${THEIRS}', 1)`)
     const { ask } = await start(phone, server)
     await ask('/v1/projects')
-    const native = vi.spyOn(window.Capacitor!, 'nativePromise')
+    const native = vi.spyOn(
+      (window as unknown as { Capacitor: { nativePromise: () => Promise<unknown> } }).Capacitor,
+      'nativePromise'
+    )
     const { body } = await ask('/v1/projects')
     expect(native.mock.calls.length).toBeLessThan(20)
     native.mockRestore()

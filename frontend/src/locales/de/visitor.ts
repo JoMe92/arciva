@@ -49,6 +49,10 @@ const texts: Texts = {
   'Photo {value} of {length}': 'Foto {value} von {length}',
   'Photo {value}': 'Foto {value}',
   '{value} of {length}': '{value} von {length}',
+  'Only the photo': 'Nur das Foto',
+  'Only the photo (F)': 'Nur das Foto (F)',
+  'Tap the photo or press F to show the controls.':
+    'Tippe auf das Foto oder drücke F, um die Bedienelemente anzuzeigen.',
   Download: 'Herunterladen',
   Close: 'Schließen',
   'Tap the place you mean': 'Tippe auf die Stelle, die du meinst',

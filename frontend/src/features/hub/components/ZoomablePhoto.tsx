@@ -39,6 +39,7 @@ export default function ZoomablePhoto({
   onLean,
   photoOnly,
   onPhotoOnlyChange,
+  clickToShow = false,
   adjustments = null,
   previewComplete = true,
   onPhone = false,
@@ -66,6 +67,8 @@ export default function ZoomablePhoto({
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
   onPhotoOnlyChange?: (photoOnly: boolean) => void
+  /** A viewer without zoom controls also needs a way back with the mouse. */
+  clickToShow?: boolean
   /** What the photo looks like, for its real pixels. */
   adjustments?: object | null
   /** False if the preview is so small that the real pixels are always needed. */
@@ -268,7 +271,7 @@ export default function ZoomablePhoto({
       Math.hypot(point.x - last.x, point.y - last.y) < DOUBLE_TAP_DISTANCE
     lastTap.current = twice ? null : { ...point, time: event.timeStamp }
     if (twice) zoomBy(zoomed ? 0 : TAP_ZOOM, point)
-    else if (event.pointerType === 'touch') singleTap.tapped()
+    else if (event.pointerType === 'touch' || (photoOnly && clickToShow)) singleTap.tapped()
   }
 
   const shownWidth = fitWidth * zoom

@@ -272,7 +272,6 @@ const texts: Texts = {
   'All data of the file': 'Alle Daten der Datei',
   // features/hub/components/PhotoViewer.tsx
   'Add to project (L)': 'Zum Projekt hinzufügen (L)',
-  'Only the photo': 'Nur das Foto',
   'Back to the trash': 'Zurück zum Papierkorb',
   'Change capture date': 'Aufnahmedatum ändern',
   'Change capture date…': 'Aufnahmedatum ändern…',

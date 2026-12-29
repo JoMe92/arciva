@@ -167,10 +167,12 @@ Desktop                                                    Phone
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. During playback they hide after three seconds unless a control has keyboard focus |
 | Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
 | Similar photos, `SimilarViewer.tsx` | Back, top left | Top: name, position, the mark for the trash. Bottom: the shots of the group |
-| Shared gallery for a visitor, `visitor/Viewer.tsx` | Close, top right | No header of the app, no navigation. Beside the photo, on a phone below it: select, stars, comments |
+| Shared gallery for a visitor, `visitor/Viewer.tsx` | Close, top right | Position, sender if entered and "Only the photo" at the top. Arrows at the sides, also on phones. Selection, stars and comments beside the photo, below it on a phone |
 | Preview of a film, `FilmPreview.tsx` | "Close", among the controls | Bottom: "Play", position, "Close" |
 
 The way out follows DLG-11: a view that is opened from a grid goes back with an arrow at the top left, which is `.icon-button`, and on a photo also `.icon-button--photo`. What plays by itself ends with "Close" among its controls, as `.btn--photo`. A project is no such view: it keeps its frame, and changes between "Grid" and "Detail" in the header.
+
+In the visitor view, each arrow leads to a neighbour in the current filter (INPUT-1). On a narrow phone the five stars get a row of their own so each keeps at least 44 × 44 px (SPACE-2). A tap, "Only the photo" or F hides the bars, arrows, marks and panel (INPUT-5). Put the focus on the viewer with a visible ring, and keep hidden controls out of reach of taps, Tab and screen readers (KEY-1, KEY-3). Escape brings the controls back before it leaves the photo.
 
 ## Dialogs
 

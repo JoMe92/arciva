@@ -98,6 +98,8 @@ You need not wait until all photos are ready. On the internet, the dialog counts
 
 ![A shared gallery with a title, a text and three selected photos](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor")
 
+Visitors can open a photo and use the arrows on either side, swipe or press **←** and **→** to move through the photos shown. The name above the photo is the one you entered for visitors, if any. Tap the photo, choose **Only the photo** or press **F** to hide the controls. Tap or click the photo, or press **F** or **Escape**, to bring them back.
+
 ### Who can open it
 
 | Choice | Who can open the link |

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import texts from '../../locales/de/visitor'
 import { SOURCES, textsOf } from '../../locales/__tests__/sources'
 import { setTexts } from '../../shared/i18n'
+import { DOUBLE_TAP_MS } from '../../shared/hooks/useSingleTap'
 import type { Gallery } from '../api'
 import VisitorPage from '../VisitorPage'
 
@@ -557,6 +558,103 @@ it('takes many marks back that the host refuses', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('too often')
   expect(calls).toContainEqual(['PUT', '/marks', { numbers: [7, 2], chosen: true }])
   await waitFor(() => expect(pressed()).toEqual([false, true, false]))
+})
+
+it('offers both directions and five full touch targets on a phone', async () => {
+  vi.stubGlobal('innerWidth', 360)
+  answers['GET '] = () => json(named())
+  render(<VisitorPage token="secret" />)
+  const tile = await screen.findByRole('button', { name: 'Open photo 2' })
+  tile.focus()
+  fireEvent.click(tile)
+  const dialog = screen.getByRole('dialog')
+  const viewer = within(dialog)
+  expect(dialog).toHaveFocus()
+  expect(viewer.getByText('Studio')).toBeVisible()
+  const stars = viewer.getAllByRole('button', { name: /^\d stars?$/ })
+  expect(stars).toHaveLength(5)
+  for (const star of stars) expect(star).toHaveClass('icon-button')
+  const previous = viewer.getByRole('button', { name: 'Previous photo' })
+  const next = viewer.getByRole('button', { name: 'Next photo' })
+  for (const arrow of [previous, next]) expect(arrow).not.toHaveClass('max-lg:hidden')
+  fireEvent.click(next)
+  expect(dialog).toHaveAccessibleName('Photo 3 of 4')
+  fireEvent.click(previous)
+  previous.focus()
+  fireEvent.click(previous)
+  expect(dialog).toHaveAccessibleName('Photo 1 of 4')
+  expect(viewer.queryByRole('button', { name: 'Previous photo' })).toBeNull()
+  expect(dialog).toHaveFocus()
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  await waitFor(() => expect(tile).toHaveFocus())
+})
+
+it('hides the entire viewer interface on a tap, keeping only navigation and a way back', async () => {
+  vi.stubGlobal('innerWidth', 360)
+  answers['GET '] = () => json(named())
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 2' }))
+  const dialog = screen.getByRole('dialog')
+  const viewer = within(dialog)
+  const area = viewer.getByTestId('photo-area')
+  const tap = (clientX: number, pointerType = 'touch') => {
+    const finger = { pointerType, pointerId: 1, button: 0, clientX, clientY: 100 }
+    fireEvent.pointerDown(area, finger)
+    fireEvent.pointerUp(area, finger)
+    act(() => vi.advanceTimersByTime(DOUBLE_TAP_MS))
+  }
+  vi.useFakeTimers()
+  try {
+    viewer.getByRole('button', { name: '3 stars' }).focus()
+    tap(100)
+    expect(dialog).toHaveFocus()
+    expect(viewer.queryByRole('button')).toBeNull()
+    expect(viewer.queryByRole('link')).toBeNull()
+    expect(viewer.queryByText('Studio')).toBeNull()
+    await act(async () => {
+      fireEvent.keyDown(dialog, { key: ' ' })
+    })
+    expect(calls).toHaveLength(1)
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+    expect(dialog).toHaveAccessibleName('Photo 3 of 4')
+    expect(viewer.queryByRole('button')).toBeNull()
+    tap(200)
+    expect(viewer.getByRole('button', { name: 'Next photo' })).toBeVisible()
+    fireEvent.click(viewer.getByRole('button', { name: 'Only the photo' }))
+    tap(100, 'mouse')
+    expect(viewer.getByRole('button', { name: 'Close' })).toBeVisible()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps focus in the viewer and restores the panel after Only the photo', async () => {
+  answers['GET '] = () => json(named({ sender: undefined }))
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 1' }))
+  const dialog = screen.getByRole('dialog')
+  const viewer = within(dialog)
+  expect(viewer.queryByText(/Studio|Jana|Photographer/)).toBeNull()
+  const field = viewer.getByRole('textbox')
+  fireEvent.change(field, { target: { value: 'A few words' } })
+  fireEvent.keyDown(field, { key: 'f' })
+  const only = () => viewer.getByRole('button', { name: 'Only the photo' })
+  only().focus()
+  fireEvent.click(only())
+  expect(dialog).toHaveFocus()
+  expect(viewer.queryByRole('button')).toBeNull()
+  expect(viewer.queryByRole('textbox')).toBeNull()
+  expect(field.closest('[inert]')).not.toBeNull()
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(viewer.getByRole('textbox')).toHaveValue('A few words')
+  fireEvent.keyDown(dialog, { key: 'F' })
+  expect(viewer.queryByRole('link')).toBeNull()
+  fireEvent.keyDown(dialog, { key: 'f' })
+  expect(only()).toBeVisible()
+  fireEvent.keyDown(dialog, { key: 'f' })
+  expect(fireEvent.keyDown(dialog, { key: 'Tab' })).toBe(false)
+  expect(only()).toBeVisible()
+  expect(dialog).toHaveFocus()
 })
 
 it('keeps the filtered photos in the viewer when one is deselected', async () => {

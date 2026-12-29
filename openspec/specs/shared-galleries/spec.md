@@ -125,6 +125,19 @@ A gallery SHALL be open to everybody who has its link, without a login. The link
 - **WHEN** a visitor calls any other address of the API
 - **THEN** the answer is the same as without the link
 
+### Requirement: Open photo for visitors
+On phones and computers the viewer SHALL show the position in the filtered photos and only the sender name entered for visitors, if any. It SHALL offer a button for each available direction as well as swiping and the arrow keys. Each star SHALL have a touch target of at least 44 × 44 CSS pixels.
+
+#### Scenario: Through a filtered gallery on a phone
+- **WHEN** a visitor opens the second of three filtered photos and taps the next arrow
+- **THEN** the third photo opens with a previous arrow and no next arrow
+
+#### Scenario: Only the photo
+- **WHEN** a visitor taps the photo, chooses "Only the photo" or presses F outside a text field
+- **THEN** the photo fills the viewer, focus stays visible in the viewer and hidden controls cannot be reached by touch, keyboard or screen reader
+- **AND** swiping or using the arrow keys keeps the controls hidden on the next photo
+- **AND** a tap or click on the photo, F, Escape or Tab restores the controls without leaving the photo
+
 ### Requirement: Copies without private data
 A gallery SHALL contain its own copies of the photos, with the edits they had when it was created or last updated, and a long edge of at most 2048 px. For downloads in full size, a gallery SHALL also contain edited copies in full size. The copies SHALL contain no metadata, neither place nor camera, and the gallery SHALL NOT tell the file names of the originals.
 

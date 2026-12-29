@@ -156,6 +156,11 @@ describe('a list of very many projects', () => {
     const NEW = idOf('ffff')
     for (const [id, name] of [ONE, TWO, NEW].map((id, index) => [id, `${index}`]))
       phone.photo({ id, scope: '', name: `${name}.jpg`, sha256: name })
+    const [GONE, REMOVED, THEIRS] = ['aa01', 'aa02', 'aa03'].map(idOf)
+    phone.photo({ id: GONE, scope: '', state: 'gone', sha256: 'gone' })
+    phone.photo({ id: REMOVED, scope: '', state: 'removed', sha256: 'removed' })
+    // Another account of the phone has its own library.
+    phone.photo({ id: THEIRS, scope: 'server other', sha256: 'theirs' })
     const projects = Array.from(
       { length: 300 },
       (_, index) => `${index}`.padStart(8, '0') + P.slice(8)
@@ -166,7 +171,11 @@ describe('a list of very many projects', () => {
         ('${projects[0]}', '${ONE}', NULL, 1), ('${projects[0]}', '${TWO}', NULL, 2),
         ('${projects[1]}', '${ONE}', 'picked', 1), ('${projects[1]}', '${TWO}', NULL, 2),
         ('${projects[2]}', '${NEW}', NULL, 1), ('${projects[2]}', '${ONE}', NULL, 1),
-        ('${projects[2]}', '${TWO}', 'rejected', 3), ('${projects[3]}', '${ONE}', 'rejected', 1)`)
+        ('${projects[2]}', '${TWO}', 'rejected', 3), ('${projects[3]}', '${ONE}', 'rejected', 1),
+        ('${projects[4]}', '${GONE}', 'picked', 9), ('${projects[4]}', '${REMOVED}', 'picked', 8),
+        ('${projects[4]}', '${ONE}', NULL, 1), ('${projects[5]}', '${REMOVED}', NULL, 1);
+      INSERT INTO projects (id, scope, title, createdAt) VALUES ('${Q}', 'server other', 'Theirs', 999);
+      INSERT INTO inProjects (project, photo, addedAt) VALUES ('${Q}', '${THEIRS}', 1)`)
     const { ask } = await start(phone, server)
     await ask('/v1/projects')
     const native = vi.spyOn(window.Capacitor!, 'nativePromise')
@@ -180,14 +189,18 @@ describe('a list of very many projects', () => {
         project,
       ])
     )
-    for (const id of projects.slice(0, 5)) {
+    for (const id of projects.slice(0, 7)) {
       const alone = (await ask(`/v1/projects/${id}`)).body
       expect(shown.get(id)).toEqual({
         ...alone,
         preview_images: alone.preview_images.slice(0, 1),
       })
     }
-    expect(projects.slice(0, 5).map((id) => shown.get(id)!.asset_count)).toEqual([2, 2, 3, 1, 0])
+    expect(projects.slice(0, 7).map((id) => shown.get(id)!.asset_count)).toEqual([
+      2, 2, 3, 1, 1, 0, 0,
+    ])
+    // The newest first, and nothing of the other account.
+    expect((body as { id: string }[]).map(({ id }) => id)).toEqual([...projects].reverse())
   })
 })
 

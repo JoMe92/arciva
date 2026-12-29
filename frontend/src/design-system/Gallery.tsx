@@ -203,7 +203,7 @@ function Buttons() {
         </button>
         <button type="button" className="btn btn--secondary">
           <ImportIcon className="h-4 w-4" aria-hidden="true" />
-          Import photos
+          Import photos into the library
         </button>
         <button type="button" className="btn btn--plain">
           Select all
@@ -828,7 +828,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
         icon={<FolderIcon />}
         title="No projects yet"
         action={{ label: 'Create project', onSelect: nothing }}
-        secondAction={{ label: 'Import photos', onSelect: nothing }}
+        secondAction={{ label: 'Import photos into the library', onSelect: nothing }}
       >
         A project holds the photos of one occasion.
       </EmptyState>

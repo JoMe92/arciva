@@ -1,11 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import {
-  ChevronRightIcon,
-  LayoutListIcon,
-  ImportIcon,
-  CalendarIcon,
-  ChevronLeftIcon,
-} from './icons'
+import { ChevronRightIcon, LayoutListIcon, CalendarIcon, ChevronLeftIcon } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
 import { DateTreeMonthNode, DateTreeYearNode, DateTreeNode, ProjectOverviewData } from '../types'
 import { PanelSection } from './PanelSection'
@@ -19,11 +13,10 @@ import LoadFailed from '../../../components/LoadFailed'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
-const LEFT_IMPORT_SECTION_ID = `${LEFT_PANEL_ID}-import`
 const LEFT_DATE_SECTION_ID = `${LEFT_PANEL_ID}-date`
 const LEFT_DRAFTS_SECTION_ID = `${LEFT_PANEL_ID}-drafts`
 
-type LeftPanelTarget = 'overview' | 'import' | 'date' | 'drafts'
+type LeftPanelTarget = 'overview' | 'date' | 'drafts'
 
 export function Sidebar({
   dateTree,
@@ -36,7 +29,6 @@ export function Sidebar({
   onProjectOverviewChange,
   projectOverviewPending,
   projectOverviewError,
-  onOpenImport,
   drafts,
   onSelectDate,
   selectedDateKey,
@@ -61,7 +53,6 @@ export function Sidebar({
   }) => Promise<void> | void
   projectOverviewPending?: boolean
   projectOverviewError?: string | null
-  onOpenImport: () => void
   /** The collages, books and films of the project, see `ProjectDrafts.tsx`. */
   drafts?: React.ReactNode
   /** Shows the photos of a year, a month or a day. The chosen one again shows all. */
@@ -75,12 +66,10 @@ export function Sidebar({
   const [expandedYears, setExpandedYears] = useState<Set<string>>(() => new Set())
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(() => new Set())
   const [overviewSectionOpen, setOverviewSectionOpen] = useState(true)
-  const [importSectionOpen, setImportSectionOpen] = useState(true)
   const [dateSectionOpen, setDateSectionOpen] = useState(true)
   const [draftsSectionOpen, setDraftsSectionOpen] = useState(true)
   const pendingTargetRef = useRef<LeftPanelTarget | null>(null)
   const overviewSectionRef = useRef<HTMLDivElement | null>(null)
-  const importSectionRef = useRef<HTMLDivElement | null>(null)
   const dateSectionRef = useRef<HTMLDivElement | null>(null)
   const draftsSectionRef = useRef<HTMLDivElement | null>(null)
 
@@ -100,7 +89,6 @@ export function Sidebar({
 
   const ensureSectionOpen = useCallback((target: LeftPanelTarget) => {
     if (target === 'overview') setOverviewSectionOpen(true)
-    else if (target === 'import') setImportSectionOpen(true)
     else if (target === 'date') setDateSectionOpen(true)
     else if (target === 'drafts') setDraftsSectionOpen(true)
   }, [])
@@ -108,7 +96,6 @@ export function Sidebar({
   const scrollToTarget = useCallback((target: LeftPanelTarget) => {
     const refMap: Record<LeftPanelTarget, React.RefObject<HTMLDivElement | null>> = {
       overview: overviewSectionRef,
-      import: importSectionRef,
       date: dateSectionRef,
       drafts: draftsSectionRef,
     }
@@ -313,32 +300,6 @@ export function Sidebar({
                 {drafts}
               </PanelSection>
             ) : null}
-
-            {isMobilePanel ? null : (
-              <PanelSection
-                id={LEFT_IMPORT_SECTION_ID}
-                ref={importSectionRef}
-                icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
-                label={say('Import')}
-                open={importSectionOpen}
-                onToggle={() => setImportSectionOpen((open) => !open)}
-              >
-                <div className="space-y-3">
-                  <p className="text-xs text-text-muted">
-                    {say('Add photos to this project.')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={onOpenImport}
-                    data-testid="nav-import-action"
-                    className="btn btn--secondary btn--compact w-full"
-                  >
-                    <ImportIcon className="h-4 w-4" aria-hidden="true" />
-                    {say('Import photos')}
-                  </button>
-                </div>
-              </PanelSection>
-            )}
           </div>
         </div>
       </div>
@@ -380,13 +341,6 @@ export function Sidebar({
                     ariaExpanded={draftsSectionOpen}
                   />
                 ) : null}
-                <InspectorRailButton
-                  icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
-                  label={say('Import')}
-                  onClick={() => handleRailSelect('import')}
-                  ariaControls={LEFT_IMPORT_SECTION_ID}
-                  ariaExpanded={importSectionOpen}
-                />
                 <InspectorRailButton
                   icon={<CalendarIcon className="h-4 w-4" aria-hidden="true" />}
                   label={say('Date')}

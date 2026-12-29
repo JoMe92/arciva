@@ -47,7 +47,6 @@ function sidebar({
       projectOverview={null}
       onRenameProject={vi.fn()}
       onProjectOverviewChange={vi.fn()}
-      onOpenImport={vi.fn()}
       onSelectDate={onSelectDate}
       selectedDateKey={selectedDateKey}
       collapsed={collapsed}

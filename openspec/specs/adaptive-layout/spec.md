@@ -289,7 +289,7 @@ A page without content SHALL say what it is for and offer the first step, if the
 - **THEN** it explains what a project is and offers to create one or to import photos
 
 #### Scenario: Import without a project
-- **WHEN** a user chooses "Import photos" on the start page and selects files
+- **WHEN** a user chooses "Import photos into the library" on the start page and selects files
 - **THEN** the import starts and the library is shown
 
 #### Scenario: Empty library

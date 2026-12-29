@@ -6,6 +6,7 @@ import { canDo } from '../../../shared/library'
 import Field from '../../../components/Field'
 import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
+import ImportPhotosButton from '../../hub/components/ImportPhotosButton'
 import { ProgressSlot } from '../../hub/progressSlot'
 import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
@@ -87,6 +88,7 @@ export function TopBar({
   stackTogglePending,
   nextAfterRating = false,
   onNextAfterRatingChange,
+  onOpenImport,
   onOpenExport,
   onOpenSettings,
   layout = 'desktop',
@@ -126,6 +128,7 @@ export function TopBar({
   stackTogglePending?: boolean
   nextAfterRating?: boolean
   onNextAfterRatingChange?: (next: boolean) => void
+  onOpenImport: () => void
   onOpenExport: () => void
   onOpenSettings: () => void
   layout?: 'desktop' | 'mobile'
@@ -552,33 +555,13 @@ export function TopBar({
             {title}
             <ProgressSlot />
             {photoSteps}
-            {/* Filters belong to the list of the photos. */}
-            {photoPosition ? null : (
-              <button
-                type="button"
-                ref={filtersButtonRef}
-                onClick={() => openFilters('filters')}
-                className={`icon-button relative ${filterCount ? 'border-primary! bg-surface-muted!' : ''}`}
-                aria-haspopup="dialog"
-                aria-expanded={filtersOpen}
-                aria-controls={filtersOpen ? FILTERS_DIALOG_ID : undefined}
-                aria-label={filterLabel}
-                aria-description={t('Search photos (/)')}
-                aria-keyshortcuts="/"
-                title={filterLabel}
-              >
-                <FilterIcon className="h-5 w-5" aria-hidden="true" />
-                {filterCount ? (
-                  <span className="badge badge--news absolute -right-0.5 -top-0.5">
-                    {filterCount}
-                  </span>
-                ) : null}
-              </button>
-            )}
             {resetInHeader && filterCount && !photoPosition ? (
               <ClearFiltersButton onClear={onResetFilters} />
             ) : null}
             <SaveStatus compact />
+            {photoOpen ? null : (
+              <ImportPhotosButton destination="project" iconOnly onClick={onOpenImport} />
+            )}
             <AgentButton compact />
             {moreActions()}
           </div>
@@ -713,6 +696,7 @@ export function TopBar({
             }}
           />
         ) : null}
+        <ImportPhotosButton destination="project" iconOnly={!roomy} onClick={onOpenImport} />
         <AgentButton compact={!roomy} />
         {settingsInHeader ? (
           <button
@@ -762,6 +746,47 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
     >
       <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.5 5.5h3M19 14v3M17.5 15.5h3" />
     </svg>
+  )
+}
+
+export function PhoneFilters({
+  controls,
+  count,
+  onReset,
+}: {
+  controls: WorkspaceFilterControls
+  count: number
+  onReset: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const label = count ? t('Filters, {filterCount} active', { filterCount: count }) : t('Filters')
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="icon-button relative"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+      >
+        <FilterIcon className="h-5 w-5" aria-hidden="true" />
+        {count ? (
+          <span className="badge badge--news absolute -right-0.5 -top-0.5">{count}</span>
+        ) : null}
+      </button>
+      {open ? (
+        <FiltersDialog
+          controls={controls}
+          onReset={() => {
+            onReset()
+            setOpen(false)
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
   )
 }
 

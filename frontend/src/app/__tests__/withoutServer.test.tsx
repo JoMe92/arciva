@@ -225,7 +225,9 @@ it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', as
     return status
   })
   await open(path)
-  fireEvent.click(screen.getAllByRole('button', { name: /^(Import photos|Add photos)$/ })[0])
+  const name =
+    path === '/library' ? 'Import photos into the library' : 'Import photos into this project'
+  fireEvent.click(screen.getAllByRole('button', { name })[0])
   fireEvent.click(await screen.findByRole('button', { name: /Memory card or drive/ }))
   expect(await screen.findByText(/^The photos are copied to this phone/)).toBeInTheDocument()
   expect(screen.queryByRole('checkbox', { name: /Copy to this phone/ })).toBeNull()

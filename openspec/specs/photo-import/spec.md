@@ -39,11 +39,23 @@ Every account SHALL be able to import a photo regardless of the photos of other 
 - **THEN** it is recognised as a duplicate of its own photo
 
 ### Requirement: Import where the photos are shown
-On phones, the photo grid of a project SHALL offer the import without changing the tab or scrolling.
+On phones and desktops the header SHALL offer import where available and name its destination. Files chosen from the library or the Projects page SHALL go to the library without assigning a project unless the user explicitly creates one when importing a memory card. Import from an open project SHALL add the photos to that project. An empty view SHALL offer the same destination and next step as its header.
 
 #### Scenario: Import into a project
-- **WHEN** a user opens a project on a phone
-- **THEN** an import button is visible above the photos
+- **WHEN** a user opens a project grid on a phone or desktop
+- **THEN** the header offers import without scrolling, opening a panel or changing tabs
+- **AND** the dialog names the project and lets the user review the photos before importing them
+
+#### Scenario: Start from Projects
+- **WHEN** a user opens the import menu beside "New project" or the add menu on a phone
+- **THEN** the entry names the library and explains that choosing files starts the import
+- **AND** choosing photos starts the import and opens the library
+
+#### Scenario: Library with a project filter
+- **WHEN** a user imports from the library with a project filter active
+- **THEN** the destination is still the library
+- **AND** with a mouse the dialog offers files and folders for review, even in a narrow window
+- **AND** on a touch device that can upload directly, choosing files starts the import immediately
 
 ### Requirement: Receive photos from other apps
 The installed app SHALL accept photos shared from other apps and SHALL ask for their destination before importing them. Photos that wait SHALL belong to the account that was logged in when they were shared, also after its login has expired, and MUST NOT be shown to another account. After a week, or when this account logs out, they SHALL be deleted.

@@ -558,7 +558,13 @@ export default function ImportDialog({
       }}
     >
       <ModalShell
-        title={t('Import photos')}
+        title={
+          projectId
+            ? projectName
+              ? t('Import photos into “{project}”', { project: projectName })
+              : t('Import photos into this project')
+            : t('Import photos into the library')
+        }
         steady={!touch}
         onClose={onClose}
         footerLeft={

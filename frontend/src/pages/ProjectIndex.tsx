@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNarrowPage } from '../features/agent/agentSize'
+import { useNarrowPage, usePageFrom } from '../features/agent/agentSize'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
@@ -498,7 +498,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               secondAction={
                 baseProjects.length || !canDo('import')
                   ? undefined
-                  : { label: say('Import photos'), onSelect: choosePhotos }
+                  : { label: say('Import photos into the library'), onSelect: choosePhotos }
               }
               extra={baseProjects.length || !canDo('import') ? undefined : <SwitchHint />}
             >
@@ -522,12 +522,14 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const narrow = useNarrowPage()
   const nothingToFilter = Boolean(apiProjects) && !filtered.length && !activeFilters.length
   const small = isMobileLayout || narrow
+  const showImportWord = usePageFrom(1180)
   const addItems: MenuItem[] = !canDo('import')
     ? []
     : [
         {
           key: 'import',
-          label: say('Import photos'),
+          label: say('Import photos into the library'),
+          hint: say('Choosing files starts the import.'),
           icon: <ImportIcon className="h-5 w-5" />,
           onSelect: choosePhotos,
         },
@@ -541,7 +543,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     <AppHeader title={title}>
       {archiveMode ? null : small ? (
         <OverflowMenu
-          label={say('Add')}
+          label={canDo('import') ? say('New project or import photos') : say('Add')}
           trigger={{
             className: 'icon-button',
             content: <PlusIcon className="h-5 w-5" aria-hidden="true" />,
@@ -558,7 +560,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           ]}
         />
       ) : (
-        <div className="flex items-center">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={openCreateModal}
@@ -571,10 +573,18 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           </button>
           {canDo('import') ? (
             <OverflowMenu
-              label={say('More ways to begin')}
+              label={say('Import photos or restore a backup')}
               trigger={{
-                className: 'icon-button',
-                content: <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />,
+                className: showImportWord ? 'btn btn--secondary btn--compact' : 'icon-button',
+                content: showImportWord ? (
+                  <>
+                    <ImportIcon className="h-4 w-4" aria-hidden="true" />
+                    {say('Import', undefined, 'do it')}
+                    <ChevronRightIcon className="h-4 w-4 rotate-90" aria-hidden="true" />
+                  </>
+                ) : (
+                  <ImportIcon className="h-5 w-5" aria-hidden="true" />
+                ),
               }}
               items={addItems}
             />

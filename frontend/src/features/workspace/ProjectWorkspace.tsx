@@ -41,7 +41,7 @@ import { byIdNow, followKey, followList, followSet, photoIdNow } from './photoId
 import { PhoneEditNote, RawNote } from '../phone/PhoneNotes'
 import { canDo, onPhotoId, onSync, type ServerAbility } from '../../shared/library'
 import { canEditOnPhone } from '../../shared/phone'
-import { TopBar as DrawnTopBar } from './components/TopBar'
+import { PhoneFilters, TopBar as DrawnTopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import { Slideshow } from './components/Slideshow'
 import type { QuickFixAction } from './autoActions'
@@ -4035,7 +4035,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : []),
     {
       key: 'import',
-      label: t('Import photos'),
+      label: t('Import photos into this project'),
       icon: <ImportIcon className="h-5 w-5" />,
       onSelect: () => setImportOpen(true),
     },
@@ -4436,7 +4436,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <EmptyState
             icon={<ImportIcon />}
             title={t('No photos in this project yet')}
-            action={{ label: t('Import photos'), onSelect: () => setImportOpen(true) }}
+            secondAction={{
+              label: t('Import photos into this project'),
+              onSelect: () => setImportOpen(true),
+            }}
           >
             {t('Import photos from this device, or add some from your library.')}
           </EmptyState>
@@ -4523,6 +4526,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stackTogglePending={stackToggleMutation.isPending}
             nextAfterRating={nextAfterRating}
             onNextAfterRatingChange={setNextAfterRating}
+            onOpenImport={() => setImportOpen(true)}
             onOpenExport={() => setExportDialogOpen(true)}
             keepOnPhone={keepOnPhone}
             onPhonePhotos={backup?.rules && id ? () => setPhoneRuleOpen(true) : undefined}
@@ -4610,7 +4614,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     onProjectOverviewChange={handleProjectInfoChange}
                     projectOverviewPending={projectInfoMutation.isPending}
                     projectOverviewError={projectInfoErrorMessage}
-                    onOpenImport={() => setImportOpen(true)}
                     drafts={drafts}
                     onSelectDate={handleDateSelect}
                     selectedDateKey={selectedDateKey}
@@ -4664,7 +4667,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         onToggleSelecting={toggleSelecting}
                         onSelectAll={selectAll}
                         onCompare={selectionBarShown ? compareSelected : undefined}
-                        onImport={() => setImportOpen(true)}
+                        filters={
+                          <PhoneFilters
+                            controls={filterControls}
+                            count={currentFilters.length}
+                            onReset={resetFilters}
+                          />
+                        }
                       />
                       <SortProblem finder={finder} />
                     </>
@@ -4699,7 +4708,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 onProjectOverviewChange={handleProjectInfoChange}
                 projectOverviewPending={projectInfoMutation.isPending}
                 projectOverviewError={projectInfoErrorMessage}
-                onOpenImport={() => setImportOpen(true)}
                 drafts={drafts}
                 onSelectDate={handleDateSelect}
                 selectedDateKey={selectedDateKey}
@@ -4915,7 +4923,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {importOpen && id ? (
           <ErrorBoundary
             fallback={
-              <ModalShell title={t('Import photos')} onClose={() => setImportOpen(false)}>
+              <ModalShell
+                title={t('Import photos into this project')}
+                onClose={() => setImportOpen(false)}
+              >
                 <p className="text-sm">
                   {t('Something went wrong. Please close this and try again.')}
                 </p>

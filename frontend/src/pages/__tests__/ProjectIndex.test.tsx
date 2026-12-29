@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import ProjectIndex from '../ProjectIndex'
+import * as uploads from '../../features/hub/importPhotos'
 import {
   createProject,
   getProject,
@@ -166,13 +167,41 @@ describe('ProjectIndex', () => {
     expect(await screen.findByText('Alps')).toBeInTheDocument()
   })
 
+  it.each([
+    [390, 'New project or import photos'],
+    [1440, 'Import photos or restore a backup'],
+  ] as const)('SCREEN-3 offers direct import into the library at %i px', async (width, name) => {
+    const start = vi.spyOn(uploads, 'startImport').mockImplementation(() => {})
+    const previous = window.innerWidth
+    try {
+      window.innerWidth = width
+      renderPage()
+      await screen.findByText('Alps')
+      const picker = screen.getByLabelText('Photos to import')
+      const click = vi.spyOn(picker, 'click')
+      fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name }))
+      const entry = screen.getByRole('menuitem', { name: 'Import photos into the library' })
+      expect(entry).toHaveAccessibleDescription('Choosing files starts the import.')
+      fireEvent.click(entry)
+      expect(click).toHaveBeenCalledOnce()
+      expect(start).not.toHaveBeenCalled()
+      const photo = new File(['photo'], 'one.jpg', { type: 'image/jpeg' })
+      fireEvent.change(picker, { target: { files: [photo] } })
+      expect(start).toHaveBeenCalledExactlyOnceWith([photo], expect.any(QueryClient))
+      expect(mockNavigate).toHaveBeenCalledWith('/library')
+    } finally {
+      window.innerWidth = previous
+      start.mockRestore()
+    }
+  })
+
   it('restores a backup from the menu beside "New project", and stays open meanwhile', async () => {
     let finish!: (made: ReturnType<typeof project>) => void
     vi.mocked(restoreBackup).mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve))
     )
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'More ways to begin' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import photos or restore a backup' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Restore a backup…' }))
     const dialog = screen.getByRole('dialog', { name: 'Restore a backup' })
     const file = new File(['zip'], 'Coast.arciva.zip')
@@ -298,7 +327,7 @@ describe('ProjectIndex', () => {
     expect(await screen.findByRole('heading', { name: 'No projects yet' })).toBeInTheDocument()
     const picker = screen.getByLabelText('Photos to import') as HTMLInputElement
     const click = vi.spyOn(picker, 'click')
-    fireEvent.click(screen.getByRole('button', { name: 'Import photos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Import photos into the library' }))
     expect(click).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
     expect(await screen.findByRole('dialog', { name: 'New project' })).toBeInTheDocument()

@@ -47,7 +47,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Way back | The navigation; in a project the word "Projects" before its name | Arrow at the left of the header | LAY-5 |
 | Title | Marked place of the navigation, and the title of the page | In the header | LAY-4, LAY-11 |
 | State of the app: progress of an import, saving | Header, between the title and the actions | The same; saving only when there is a problem | SCREEN-1, FB-5 |
-| What creates or brings in: "New project", "Import" | Header, the one filled button, with its word | Header, as an icon | SCREEN-3 |
+| [Importing photos](#importing-photos) | Header, with its word where it fits | Header, import icon in the library and project, "+" on Projects | SCREEN-3 |
 | Other actions of the page | Header, with words where there is room | Menu ⋮ | LAY-11, LAY-12 |
 | Assistant | Header, before the menu | The same, as an icon | SCREEN-1 |
 | Settings, user guide, logging out | Menu ⋮, last in the header. Where there is room, "Settings" moves to a button beside it | Menu ⋮. Only "Settings" stays here when a project photo is open | SCREEN-2 |
@@ -77,6 +77,18 @@ Projects, the archive, a project and the library use the same path (LAY-9, KEY-5
 - **Filters** has the funnel and the number of criteria in its panel. A search counts there only in a project, where it is inside. Open a popover at the button, or a sheet on a phone. Keep the matching count on the button back to the results, at the top on a phone on its side. Escape returns without undoing choices. When choosing photos inside another dialog, keep its filters inside it as well (DLG-2).
 - **Size** stands just before **View** in wide desktop photo grids. It sets the minimum width of a thumbnail. Library tiles need room for names and dates. Project tiles can be smaller and fit at most six across. Each grid keeps its own desktop width. On phones both use the same pinch and **Settings → Thumbnails**, leaving the space for photos. Project cards have names, project details and their own menu, so their columns follow the available width. Lists and open photos have no thumbnail slider.
 
+## Importing photos
+
+**SCREEN-3.** Use the same import icon and destination name in the header or its menu. An empty view repeats that name. A project filter in the library never changes the destination. The import queue shows progress separately.
+
+| Where | Entry | Next step |
+| --- | --- | --- |
+| Library | "Import photos into the library" | With direct uploads on a touch device, choosing files starts the import. With a mouse, review files or folders in the dialog first |
+| Projects | "Import" beside "New project", or "+" when narrow, then "Import photos into the library" | The menu says that choosing files starts the import. Open the library with no project assigned |
+| Open project | "Import photos into this project" above the grid, even with both panels closed | The dialog names the project. Choose a source and review the photos before adding them |
+
+The [import specification](../../openspec/specs/photo-import/spec.md#requirement-import-where-the-photos-are-shown) distinguishes device input from layout. A narrow window with a mouse still offers folders. A memory card uses its own review step, where the library also offers to create a project.
+
 ## Projects
 
 `ProjectIndex.tsx`, also for the archive.
@@ -84,7 +96,7 @@ Projects, the archive, a project and the library use the same path (LAY-9, KEY-5
 ```text
 Desktop                                              Phone
 ┌──────────────────────────────────────────────────┐ ┌────────────────────┐
-│ ◍ Projects Library Archive     ◔ [New] ▾ ✦ ⚙ ⋮   │ │ ◍ Projects    ＋ ✦ ⋮│
+│ ◍ Projects Library Archive ◔ [New] Import ▾ ✦ ⚙ ⋮ │ │ ◍ Projects    ＋ ✦ ⋮│
 ├──────────────────────────────────────────────────┤ ├────────────────────┤
 │ Search projects…  Filters                        │ │ Search…  Filters   │
 │ active filters                                   │ │ active filters     │
@@ -95,10 +107,10 @@ Desktop                                              Phone
                                                      └────────────────────┘
 ```
 
-- Header: "New project", which is filled, and beside it a menu with "Import photos" and "Restore a backup…". On a phone, all three are in the menu behind "+". The archive has none of them.
+- Header: "New project", which is filled, and beside it the "Import" menu with "Import photos into the library" and "Restore a backup…". On a phone, all three are in the menu behind "+". The archive has none of them.
 - Below the header: the search, which the key / leads to, and "Filters", which opens a popover, on a phone a sheet.
 - A tile opens its project with a tap anywhere. Its menu ⋮ and a right-click have the same entries: open, settings of the project, archive, backup and delete.
-- "New project" also has the key N. An empty page offers "Create project" and "Import photos".
+- "New project" also has the key N. An empty page offers "Create project" and "Import photos into the library".
 
 ## Project
 
@@ -107,22 +119,22 @@ Desktop                                              Phone
 ```text
 Desktop, grid
 ┌─────────────────────────────────────────────────────────────────────────┐
-│ ◍ Projects › Name  ◔ Saved   Size ━ [Grid|Detail] Filters Auto Export Share ✦ ⋮│
+│ ◍ Projects › Name  ◔ Saved Size [Grid|Detail] Filters Auto Export Share [Import] ✦ ⋮│
 ├──────────┬───────────────────────────────────────────────┬──────────────┤
 │ Project  │ active filters                                │ Photo        │
 │  Date    │ 128 photos · 3 rejected hidden · Show   Sort ▾│ [Info][Edit] │
 │  Overview│ ▢ ▢ ▢ ▢ ▢ ▢                                   │              │
-│  Import  │ ▢ ▢ ▢ ▢ ▢ ▢                                   │              │
+│          │ ▢ ▢ ▢ ▢ ▢ ▢                                   │              │
 │          ├───────────────────────────────────────────────┤              │
 │          │ ★★★☆☆  7 of 128  2 selected  Actions ▾  ✓ ✕ ● │              │
 └──────────┴───────────────────────────────────────────────┴──────────────┘
 
 Desktop, open photo                           Phone, grid          Phone, open photo
 ┌───────────────────────────────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-│ header as above, without "Size"           │ │ ‹ Name   ⚲ ◔ ✦ ⋮ │ │ ‹ Name      ◔ ✦ ⋮│
+│ header as above, without "Size"           │ │ ‹ Name   ◔ ⇪ ✦ ⋮ │ │ ‹ Name      ◔ ✦ ⋮│
 ├────────┬────────────────────────┬─────────┤ ├──────────────────┤ │   4 of 23        │
 │ Project│ active filters      ◐ ⇔│ Photo   │ │ active filters   │ ├──────────────────┤
-│        │                        │ [Info]  │ │ 128 photos ⇅ ＋ ☐│ │                  │
+│        │                        │ [Info]  │ │ 128 photos ⇅ ⚲ ☐│ │                  │
 │        │        photo           │ [Edit]  │ │ ▢ ▢ ▢ ▢          │ │      photo       │
 │        │                        │         │ │ ▢ ▢ ▢ ▢          │ │                  │
 │        │ ▥              − Fit + ⛶│         │ │ ▢ ▢ ▢ ▢          │ ├──────────────────┤
@@ -133,12 +145,12 @@ Desktop, open photo                           Phone, grid          Phone, open p
                                                                    └──────────────────┘
 ```
 
-- **Header** (`TopBar.tsx`): the word "Projects" as the way back, the name of the project (a click renames it), progress and the state of saving, then size of the tiles, the view, filters, "Auto", "Export", "Share", the assistant and the menu. On a phone only back, name, progress, filters, the assistant and the menu are left.
+- **Header** (`TopBar.tsx`): the word "Projects" as the way back, the name of the project (a click renames it), progress and the state of saving, then size of the tiles, the view, filters, "Auto", "Export", "Share", "Import", the assistant and the menu. On a phone the grid has "Import" in the header and filters beside the sort order. An open photo leaves both out.
 - **Selecting in the desktop grid** starts with a click on a photo. Every tile has a visible circle at the top right to add or remove that photo. The count beside "Actions" reads "1 selected", "2 selected" and so on (SCREEN-4, SEL-7).
 - **Three menus:** "Share" makes something out of the photos, "Actions" beside the number of chosen photos changes them, and ⋮ has the project and the application (MENU-6).
 - **With a photo open on a phone**, ⋮ shows [tabs by purpose](components.md#menu) for "Actions", "Photo info", "Share" and "Project". The last one includes "Settings". The user guide and logging out stay in ⋮ above the grid.
 - **Comparing** two to four selected photos starts with "Compare" above the grid, left of the order, on a phone in the same row. With an open photo it is in the menu "Actions". It is not in the header, where it moved every other control.
-- **Left panel "Project"** (`Sidebar.tsx`): the days of the project, its data, and the import. On a phone it is the part "Project" of the navigation.
+- **Left panel "Project"** (`Sidebar.tsx`): the days of the project and its data. On a phone it is the part "Project" of the navigation.
 - **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).
 - **Both panels** can be collapsed to a rail and made wider or narrower with the line between them, also with the keyboard. What the user chose is kept (SCREEN-9). Beside the assistant they make room, so that the photo keeps its width.
 - **Below the photos** (`CullingBar` in `MobileComponents.tsx`): stars, pick, reject and colour label, and on a desktop which photo of how many and the menu "Actions".
@@ -195,7 +207,7 @@ A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer
 - **Settings**, `GeneralSettingsDialog.tsx`: one page with the parts "General", "Account", "AI", "Photos", "Sharing" and "Server", and `SectionNav.tsx` above it, which leads to them. A part consists of sections with a title, one sentence, and the controls. The footer only has "Done", because every change counts at once.
 - **Connect a computer or storage** (P3, P8, DLG-9). Show and copy the address the other device can use. On iPhone and iPad this is the chosen server. In a desktop window on `localhost`, use the address under **Settings → Server → Phone and other devices**. If none is available, show the way there before asking for a password. Only the owner changes access. For a server managed outside the app, explain how to reopen Arciva at its network address.
 - **Settings of a project**, `ProjectSettingsDialog.tsx`: name, description, client, tags, cover and backup. It saves by itself and says so in the footer, beside "Done". Archiving and deleting are at the left of the footer.
-- **Import**, `ImportDialog.tsx`: first where the photos come from, then what was found, then "Import". After that the import has its place in the header (`ImportStatus.tsx`), and `ImportQueueDialog.tsx` has its details.
+- **Import**, `ImportDialog.tsx`: the title names the destination. Choose a source, review the photos and press "Import". See [Importing photos](#importing-photos) for direct file selection. After that the import has its place in the header (`ImportStatus.tsx`), and `ImportQueueDialog.tsx` has its details.
 
 ## Logging in
 
@@ -208,4 +220,3 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 | What | How it differs | Finding |
 | --- | --- | --- |
 | The next photo | Four places for the arrows | D64 |
-| Importing | Header in the library, left panel in a project, the menu beside "New project" on the page of projects | D66 |

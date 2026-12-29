@@ -235,18 +235,51 @@ describe('Library', () => {
     expect(moveToTrash).not.toHaveBeenCalled()
   })
 
+  it.each([390, 1440])('SCREEN-3 names the library in the header at %i px', async (width) => {
+    window.innerWidth = width
+    renderLibrary()
+    const header = within(screen.getByRole('banner'))
+    const button = header.getByRole('button', { name: 'Import photos into the library' })
+    const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
+    fireEvent.click(button)
+    expect(click).not.toHaveBeenCalled()
+    const dialog = await screen.findByRole('dialog', { name: 'Import photos into the library' })
+    expect(within(dialog).getByText('A whole folder')).toBeInTheDocument()
+    expect(within(dialog).queryByText('From the library')).toBeNull()
+  })
+
+  it('SCREEN-3 opens the gallery directly on a touch device, also in an empty library', async () => {
+    window.innerWidth = 390
+    fetchAssets.mockResolvedValue({ assets: [], total: 0, next_cursor: null, buckets: [] })
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: coarse)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    try {
+      renderLibrary()
+      await screen.findByRole('heading', { name: 'No photos yet' })
+      const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
+      const buttons = screen.getAllByRole('button', { name: 'Import photos into the library' })
+      expect(buttons).toHaveLength(2)
+      for (const button of buttons) fireEvent.click(button)
+      expect(click).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('offers the import instead of a search while there are no photos', async () => {
     fetchAssets.mockResolvedValue({ assets: [], total: 0, next_cursor: null, buckets: [] })
     renderLibrary()
     expect(await screen.findByRole('heading', { name: 'No photos yet' })).toBeInTheDocument()
-    const button = screen.getAllByRole('button', { name: 'Import photos' }).at(-1)!
+    const button = within(screen.getByRole('main')).getByRole('button', {
+      name: 'Import photos into the library',
+    })
     const click = vi.spyOn(screen.getByLabelText('Photos to import'), 'click')
-    vi.stubGlobal('matchMedia', () => ({ matches: true }))
     fireEvent.click(button)
-    vi.unstubAllGlobals()
-    // Phones open their gallery at once.
-    expect(click).toHaveBeenCalledOnce()
-    fireEvent.click(button)
+    expect(click).not.toHaveBeenCalled()
     expect(await screen.findByRole('button', { name: /A whole folder/ })).toBeInTheDocument()
     expect(screen.queryByText('From the library')).toBeNull()
   })

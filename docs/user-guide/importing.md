@@ -2,10 +2,13 @@
 
 ## From your device
 
-1. Open **Import** in a project, or in the library.
-2. Choose **From this device**, or on a computer **A whole folder**. You can also drop photos, videos and folders onto the window.
-3. Check the photos and take out those you do not want.
-4. Start the import.
+Where you start decides where the photos go.
+
+- **In a project**, choose **Import** in the header above the photos. The window shows the project name. You can also add photos [from the library](#from-the-library).
+- **In the library**, choose **Import** in the header. The photos go into the library without a project, even when you are looking at one project's photos. On a touch screen, choosing files starts the import right away. When importing a [memory card](phone.md#import-a-memory-card), you can also name a new project.
+- **On the Projects page**, open **Import** beside **New project**, or **+** on a phone. Choose **Import photos into the library**. As soon as you choose the files, the import starts and the library opens.
+
+When the import window opens, choose **From this device**. With a mouse you can also choose **A whole folder** or drop photos, videos and folders onto the window. Check the photos, take out any you want to leave out and start the import.
 
 If Arciva cannot read a file or folder, **Show more names** reveals any paths that did not fit in the warning. Check whether you can open them on your device and choose them again. You can import the other photos meanwhile.
 

@@ -43,13 +43,16 @@ TOPICS: dict[str, Topic] = {
         "projects",
     ),
     "import": Topic(
-        "Library: “Import photos”. In a project: “Import photos” in the sidebar, on "
-        "phones “Import” above the photos. On computers whole folders and drag and drop "
+        "In the header, choose “Import photos into the library” or, in an open "
+        "project, “Import photos into this project”. The dialog names the destination. "
+        "On Projects open “Import photos or restore a backup” or the plus menu and "
+        "choose “Import photos into the library”. There and in the library on touch "
+        "devices, choosing files starts the import. With a mouse folders and drops "
         "work too. JPEG, PNG, TIFF, HEIC, AVIF and RAW are read. Exact duplicates are "
         "kept once. The import goes on while other pages are open. With the app "
         "installed on a phone, photos can be shared to Arciva from other apps.",
         "library",
-        ("Import photos",),
+        ("Import photos into the library",),
     ),
     "projects": Topic(
         "“New project” on the start page asks for a name. The pencil on a project opens "

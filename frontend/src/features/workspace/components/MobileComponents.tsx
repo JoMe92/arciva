@@ -163,7 +163,7 @@ export function MobileGridToolbar({
   onToggleSelecting,
   onSelectAll,
   onCompare,
-  onImport,
+  filters,
   sort,
 }: {
   /** Null while a search has no answer. */
@@ -182,7 +182,7 @@ export function MobileGridToolbar({
   onSelectAll: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
-  onImport: () => void
+  filters: React.ReactNode
 }) {
   const label = selecting
     ? selectedCount
@@ -228,17 +228,9 @@ export function MobileGridToolbar({
             {t('Select all')}
           </button>
         ) : (
-          <>
-            {sort}
-            <button
-              type="button"
-              onClick={onImport}
-              className="btn btn--plain btn--compact min-h-control px-2"
-            >
-              {t('Import', undefined, 'do it')}
-            </button>
-          </>
+          sort
         )}
+        {filters}
         <button
           type="button"
           onClick={onToggleSelecting}

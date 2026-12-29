@@ -1364,7 +1364,7 @@ export default function ImageHubBrowser({
             ? [
                 {
                   key: 'import',
-                  label: t('Import photos'),
+                  label: t('Import photos into the library'),
                   icon: <ImportIcon className="h-5 w-5" />,
                   onSelect: onImport,
                 },
@@ -2265,7 +2265,9 @@ export default function ImageHubBrowser({
                   <EmptyState
                     icon={<LibraryIcon />}
                     title={t('No photos yet')}
-                    action={onImport && { label: t('Import photos'), onSelect: onImport }}
+                    secondAction={
+                      onImport && { label: t('Import photos into the library'), onSelect: onImport }
+                    }
                     extra={needsServer() ? <PhoneAccess /> : onImport && <SwitchHint />}
                   >
                     {t('All your photos will be here, whether or not they belong to a project.')}

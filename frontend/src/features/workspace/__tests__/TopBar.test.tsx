@@ -77,6 +77,7 @@ const baseProps = {
   onToggleStackPairs: vi.fn(),
   stackTogglePending: false,
   selectedCount: 3,
+  onOpenImport: vi.fn(),
   onOpenExport: vi.fn(),
   onOpenSettings: vi.fn(),
 } as const

@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import NoticeBar from '../components/NoticeBar'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
+import ImportPhotosButton from '../features/hub/components/ImportPhotosButton'
 import { startImport } from '../features/hub/importPhotos'
 import ImportDialog from '../features/workspace/components/ImportDialog'
 import { ImportIcon } from '../features/workspace/components/icons'
@@ -44,8 +45,8 @@ export default function Library() {
     setDropped(undefined)
   }
   // Phones have a gallery instead of folders, which needs no question first.
-  const askForFiles = () =>
-    canImport && isTouchDevice() ? fileInputRef.current?.click() : setImporting(true)
+  const direct = canImport && isTouchDevice()
+  const askForFiles = () => (direct ? fileInputRef.current?.click() : setImporting(true))
 
   return (
     <div
@@ -72,16 +73,12 @@ export default function Library() {
     >
       <AppHeader title={t('Library')}>
         {canImport || fromCard ? (
-          <button
-            type="button"
+          <ImportPhotosButton
+            destination="library"
+            iconOnly={small}
+            direct={direct}
             onClick={askForFiles}
-            aria-label={t('Import photos')}
-            title={t('Import photos')}
-            className={small ? 'icon-button' : 'btn btn--primary btn--compact'}
-          >
-            <ImportIcon className={small ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
-            {small ? null : t('Import', undefined, 'do it')}
-          </button>
+          />
         ) : null}
       </AppHeader>
 

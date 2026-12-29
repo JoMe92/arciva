@@ -529,6 +529,31 @@ describe('the library of the phone, which never had an account', () => {
     expect((await first.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(1)
   })
 
+  it('only offers to bring a removed photo back while its file is there', async () => {
+    phone.scope = ''
+    const alone = await start(phone, server)
+    await alone.setRemoved([ONE], true)
+    phone.withoutFile.add(ONE)
+    expect(await alone.photosInState('removed')).toEqual([])
+    phone.withoutFile.clear()
+    expect(await alone.photosInState('removed')).toMatchObject([{ id: ONE }])
+  })
+
+  it('hears of removed photos before the question, also if the library broke before', async () => {
+    phone.db.exec('DELETE FROM changes; DELETE FROM inProjects; DELETE FROM projects')
+    phone.db.exec('DELETE FROM photos')
+    phone.lost = () => {
+      phone.lost = null
+      phone.photo({ id: ONE, scope: '', state: 'removed' })
+    }
+    const first = await start(phone, server)
+    expect(await first.otherLibraries()).toMatchObject([{ scope: '' }])
+    await first.takeOverLibrary('')
+    expect(phone.rows('SELECT scope, state FROM photos')).toEqual([
+      { scope: 'server account', state: 'removed' },
+    ])
+  })
+
   it('brings its rules later if the app ends before', async () => {
     const first = await start(phone, server)
     const taken = phone.rulesTaken

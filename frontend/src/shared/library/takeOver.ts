@@ -4,7 +4,7 @@ import { copyLeft, forgetDeleted } from './leftOut'
 import type { Library } from './library'
 import { PHONE_PROJECT, settlePhoneProject, UNTOUCHED } from './phoneProject'
 import { FIELDS } from './projects'
-import { loginMark, NEW_ID, type Step } from './rows'
+import { findLost, loginMark, NEW_ID, type Step } from './rows'
 
 /**
  * The libraries of other servers and accounts on this phone. Each stays as it is, and nobody sees
@@ -59,6 +59,9 @@ const OF_NOBODY = `NOT EXISTS (SELECT 1 FROM facts WHERE scope = '' AND name IN 
  * only those of this other login, as the user knows it.
  */
 export async function otherLibraries(lib: Library, email?: string): Promise<OtherLibrary[]> {
+  // Without this, the account would find photos in the gallery that were removed, and send them.
+  if (!lib.alone)
+    await findLost().catch((error) => console.warn('Removed photos are not known', error))
   const mark = email === undefined ? null : await loginMark(email)
   const rows = await lib.allRows<{ scope: string; photos: number; changed: number }>(
     `SELECT scope, count(*) AS photos, sum(EXISTS (SELECT 1 FROM inProjects i

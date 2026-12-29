@@ -288,6 +288,21 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         return files.mapNotNull { spot -> store.photoAt(scope, spot)?.let { spot to it } }.toMap()
     }
 
+    /** The photos that the user has removed from Arciva and that are in the gallery now. */
+    fun removedInGallery(scope: String): Set<String> {
+        val places = store.removedPlaces(scope)
+        val there = media.read(places.map { it.second.mediaId }.distinct()).orEmpty().mapTo(HashSet(), PhonePhoto::spot)
+        return places.filter { it.second in there }.mapTo(LinkedHashSet()) { it.first }
+    }
+
+    /**
+     * If the file of the library broke, the one without a server knows only after a look at the
+     * gallery what the user has removed. An account that takes it over has to hear of that before.
+     */
+    fun findLost() {
+        if (store.hasLost(RuleOwners.PHONE)) refresh(RuleOwners.PHONE, null)
+    }
+
     /** Null if the file cannot be read, or was changed while it was read. */
     private fun read(photo: PhonePhoto): String? = try {
         val sha256 = Checksum.of(photo).sha256

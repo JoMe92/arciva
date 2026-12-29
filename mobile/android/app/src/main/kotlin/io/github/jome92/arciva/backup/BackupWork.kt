@@ -167,7 +167,7 @@ class BackupWork(
         library.scopeOf(account)?.let { scope ->
             // A photo that was moved since then would not find its marks. Before the interface
             // has made the first rows, there is nothing to look for.
-            if (mine && library.store.hasPhotos(scope)) library.refresh(scope, account, REFRESH_MS)
+            if (mine && (library.store.hasPhotos(scope) || library.store.hasLost(scope))) library.refresh(scope, account, REFRESH_MS)
             AccountLibrary(library, scope)
         }
     } catch (error: SQLiteException) {

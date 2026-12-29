@@ -87,6 +87,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
 - [x] 5.5 Remove from Arciva, and delete from the phone as a second question. Take photos out of a project and delete projects. With tests: the next look at the gallery neither puts a photo back nor makes a project again, also after a login. Deleting from the phone only uses the trash of Android with its own question, and is not offered before Android 11
 - [x] 5.21 An import of a shared photo waits for the first look at the whole gallery, about half a minute with 53,000 files on a slow phone. The page "Import" says that it is still working. Every later import takes about a second there, as it does not look at the whole gallery again
+- [x] 5.22 Photos that the user has removed stay removed if the file of the library breaks, for each library on its own, also after a login has taken it over. Whoever has removed nothing notices nothing
 - [x] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
 - [x] 5.16 Photos that other apps share without a server belong to the phone. They never go by themselves to an account that logs in later, with a test. Before the button of 5.1
 - [x] 5.13 Only selected photos allowed: show these, offer to allow all

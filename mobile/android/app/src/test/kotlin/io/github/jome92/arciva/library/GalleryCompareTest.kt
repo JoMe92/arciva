@@ -121,19 +121,23 @@ class GalleryCompareTest {
     }
 
     @Test
-    fun `a photo that the user has removed stays removed, until its file was gone`() {
+    fun `a photo that the user has removed stays removed, also if its file was gone`() {
         gallery += listOf(file(1), file(2))
         refresh()
         val id = idAt(1)!!
         photos = photos + (id to photos.getValue(id).copy(state = PhotoRow.REMOVED))
         refresh().expect()
         assertEquals(id to PhotoRow.REMOVED, idAt(1) to photos.getValue(id).state)
-        // Restored from the trash of the phone.
-        val file = gallery.removeAt(0)
-        refresh().expect(gone = 1)
-        gallery += file
-        refresh().expect(back = 1)
-        assertEquals(id to PhotoRow.HERE, idAt(1) to photos.getValue(id).state)
+        // Restored from the trash of the phone, first as the same file and then with another ID.
+        gallery.removeAt(0)
+        for (restored in listOf(file(1), file(9, name = "1.jpg", size = 1_001, taken = 1_000))) {
+            gallery.removeAll { it.name == restored.name }
+            refresh().expect()
+            assertEquals(PhotoRow.REMOVED, photos.getValue(id).state)
+            gallery += restored
+            refresh().expect()
+            assertEquals(id to PhotoRow.REMOVED, idAt(restored.spot.mediaId) to photos.getValue(id).state)
+        }
     }
 
     @Test

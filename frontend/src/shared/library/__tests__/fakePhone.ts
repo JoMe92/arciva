@@ -76,6 +76,10 @@ export class FakePhone {
   ownTaken: { project: string; title?: string }[] = []
   /** What Android does with the files that go into the trash. Without it, the phone has no trash. */
   trash: ((ids: string[]) => { photos: string[]; kept: number; cancelled: boolean }) | null = null
+  /** Photos whose files are not in the gallery now. */
+  readonly withoutFile = new Set<string>()
+  /** What a look at the gallery finds again after the file of the library broke. */
+  lost: (() => void) | null = null
   /** What the plugin answers next instead of writing. */
   failure: Error | null = null
   private readonly listeners = new Map<string, Set<(data: never) => void>>()
@@ -211,6 +215,17 @@ export class FakePhone {
     if (method === 'run') return { results: this.run(options.steps) }
     if (method === 'loginMark') return { mark: `mark of ${options.email.trim().toLowerCase()}` }
     if (method === 'refresh') return { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
+    if (method === 'findLost') {
+      this.lost?.()
+      return {}
+    }
+    if (method === 'removedInGallery') {
+      const removed = this.rows<{ id: string }>(
+        "SELECT id FROM photos WHERE scope = ? AND state = 'removed'",
+        this.scope
+      )
+      return { ids: removed.map(({ id }) => id).filter((id) => !this.withoutFile.has(id)) }
+    }
     if (method === 'checksum') {
       for (const id of options.ids)
         this.db.prepare('UPDATE photos SET sha256 = ? WHERE id = ?').run(`sha-${id}`, id)

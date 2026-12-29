@@ -64,6 +64,11 @@ Interactive controls MUST NOT overlap each other or extend beyond the viewport a
 - **WHEN** the workspace is opened at 360, 820, 1024, 1280 or 1440 px width
 - **THEN** every header control is fully visible and can be clicked
 
+#### Scenario: Project name with all header actions
+- **WHEN** a user opens “Studio Sommer 2025” in German with the assistant available at 360, 1280 or 1440 px and the usual font size
+- **THEN** the project grid shows the entire name, using up to two lines on the phone
+- **AND** longer names end in an ellipsis when needed, with the full name in the rename field
+
 #### Scenario: German projects header with the assistant available
 - **WHEN** a user opens Projects in German at 1024×768 with the usual font size and the option to set up the assistant
 - **THEN** the names of the main places, the assistant and settings stay visible and the entire menu button fits in the same row
@@ -291,6 +296,10 @@ The zoom buttons and the corresponding `+` and `-` keys SHALL multiply and divid
 
 ### Requirement: Cull with the mouse
 On wide screens, stars, pick, reject and colour label SHALL be available below the photo and below the grid. They SHALL apply to the selected photos, and be disabled while no photo is selected. The tiles of the grid SHALL show these values, and nothing for photos without them.
+
+#### Scenario: Resize a project grid with both panels open
+- **WHEN** the user narrows a desktop window from 1440 to 1024 px and widens it again
+- **THEN** Pick and Reject each keep a target of at least 44 by 44 px, even where only their icons fit
 
 #### Scenario: Rate a photo in the detail view
 - **WHEN** a user clicks the fourth star below a photo

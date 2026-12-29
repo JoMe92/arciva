@@ -80,7 +80,7 @@ export default function ActionBar({
         onPhoto
           ? // Red is too dark here. The line keeps it apart from the others.
             danger && buttons.length > 1
-            ? 'ml-1 rounded-l-none border-l border-white/25'
+            ? 'bar-word--separated'
             : ''
           : danger
             ? 'text-danger'

@@ -29,9 +29,8 @@ describe('SliderControl', () => {
     expect(slider).toHaveClass('bg-slider-track', 'accent-slider-fill')
     expect(slider.style.backgroundImage).toContain('var(--slider-fill)')
     fireEvent.click(screen.getByRole('button', { name: /enter a number/ }))
-    expect(screen.getByRole('textbox', { name: 'Contrast value' })).toHaveClass(
-      'border-field-border'
-    )
+    expect(screen.getByRole('textbox', { name: 'Contrast value' })).toHaveClass('field')
+    expect(components.split('.field {')[1].split('}')[0]).toContain('var(--field-border)')
   })
 
   it('reserves a full touch target even for a single digit above the track', () => {

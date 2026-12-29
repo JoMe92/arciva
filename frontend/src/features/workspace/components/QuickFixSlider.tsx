@@ -111,7 +111,7 @@ export function ValueField({
           finish(event.key === 'Enter')
           requestAnimationFrame(() => buttonRef.current?.focus())
         }}
-        className="h-7 w-20 rounded-md border border-field-border bg-surface px-2 text-right text-base tabular-nums text-text lg:text-xs"
+        className="field h-7 min-h-7 w-20 px-2 py-0 text-right text-base tabular-nums pointer-coarse:h-control pointer-fine:lg:text-xs"
       />
     )
   return (

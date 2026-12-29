@@ -61,11 +61,9 @@ describe('fields (FORM-15)', () => {
 
   it('have the look of `.field` everywhere but where others change the file', () => {
     expectNoMoreThan(counted(ownFields), {
-      // Others change these files. The value of a slider and the name in the header
-      // are written in place, the rest becomes a field afterwards.
+      // The title in the header is edited in place.
       'features/hub/ImageHubBrowser.tsx': 2,
       'features/workspace/components/PhotoFinderFields.tsx': 1,
-      'features/workspace/components/QuickFixSlider.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 4,
       'features/workspace/components/TopBar.tsx': 1,
     })

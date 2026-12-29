@@ -234,9 +234,10 @@ export function TopBar({
 
   const compact = layout === 'mobile'
   const narrow = !usePageFrom(1180) && !compact
-  // Before the name of the project is cut to a few letters.
+  // Leave room for the name with German labels, a selection and the grid size slider.
   const showSize = usePageFrom(1280)
-  const roomy = usePageFrom(1400)
+  const showMoreWords = usePageFrom(1400)
+  const roomy = usePageFrom(1600)
   const wide = usePageFrom(1680)
   const canExport = selectedCount > 0
 
@@ -458,7 +459,7 @@ export function TopBar({
       ) : null}
     </div>
   ) : (
-    <h1 className={`flex ${photoSteps ? 'min-w-1/5' : 'min-w-0'} ${compact ? 'flex-1' : ''}`}>
+    <h1 className={compact ? 'flex min-w-1/5 flex-1' : 'flex min-w-0'}>
       <button
         type="button"
         onClick={startEditing}
@@ -476,8 +477,10 @@ export function TopBar({
               {photoPosition}
             </span>
           </>
+        ) : compact ? (
+          <span className="line-clamp-2 w-full wrap-anywhere whitespace-normal">{projectName}</span>
         ) : (
-          projectName
+          <span className="block truncate">{projectName}</span>
         )}
       </button>
     </h1>
@@ -492,9 +495,7 @@ export function TopBar({
       <header className="safe-top z-40 flex-shrink-0 border-b border-border bg-surface">
         <div className="safe-x">
           {/* An import or a saving problem can need another row on a small phone. */}
-          <div
-            className={`phone-bar flex items-center gap-1.5 px-2 ${photoSteps ? 'min-h-14 flex-wrap' : 'h-14'}`}
-          >
+          <div className="phone-bar flex min-h-14 flex-wrap items-center gap-1.5 px-2">
             <button
               type="button"
               onClick={onBack}
@@ -524,16 +525,20 @@ export function TopBar({
   }
 
   const pillLabel = narrow ? 'sr-only' : undefined
-  const pillClasses = `btn btn--secondary btn--compact whitespace-nowrap ${narrow ? 'min-w-9 px-2' : ''}`
+  const secondaryLabel = showMoreWords ? undefined : 'sr-only'
+  const pill = 'btn btn--secondary btn--compact whitespace-nowrap'
+  const icon = `${pill} min-w-9 px-2 pointer-coarse:min-w-control`
+  const pillClasses = narrow ? icon : `${pill} px-3`
+  const secondaryClasses = showMoreWords ? pillClasses : icon
 
   return (
     <header className="z-40 flex-shrink-0 border-b border-border bg-surface">
-      <div className={`wide-bar flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
+      <div className="wide-bar flex min-h-16 w-full flex-wrap items-center justify-end gap-2 px-4 py-2">
         <nav
-          className="flex min-w-0 flex-1 items-center gap-2 text-sm text-text-muted"
+          className={`flex flex-1 items-center gap-2 text-sm text-text-muted ${showMoreWords ? 'min-w-[18rem]' : 'min-w-[15rem]'}`}
           aria-label={t('Breadcrumb')}
         >
-          {narrow ? null : <StoneTrailLogo className="shrink-0" showLabel={false} />}
+          {showMoreWords ? <StoneTrailLogo className="shrink-0" showLabel={false} /> : null}
           <button
             type="button"
             onClick={onBack}
@@ -596,10 +601,10 @@ export function TopBar({
               content: (
                 <>
                   <WandIcon className="h-4 w-4" aria-hidden="true" />
-                  <span className={pillLabel}>{t('Auto')}</span>
+                  <span className={secondaryLabel}>{t('Auto')}</span>
                 </>
               ),
-              className: pillClasses,
+              className: secondaryClasses,
             }}
             disabled={waiting || !canExport}
           />
@@ -628,10 +633,10 @@ export function TopBar({
               content: (
                 <>
                   <LinkIcon className="h-4 w-4" aria-hidden="true" />
-                  <span className={pillLabel}>{t('Share')}</span>
+                  <span className={secondaryLabel}>{t('Share')}</span>
                 </>
               ),
-              className: pillClasses,
+              className: secondaryClasses,
             }}
           />
         ) : null}
@@ -641,7 +646,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenSettings}
-            className={`${pillClasses} ${wide ? '' : 'w-9 px-0!'}`}
+            className={wide ? pillClasses : icon}
             aria-label={t('Settings')}
             title={t('Settings')}
           >

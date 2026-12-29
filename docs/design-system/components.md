@@ -211,6 +211,8 @@ With `tiles`, more than five of them stand in two columns without an arrow, such
 - On touch screens, the number, its field and the reset each have a target of at least 44 × 44 px (SPACE-2). In the two-row layout, give the track its own 44 px below the value so a tap on the number never moves the slider. Put `.touch-panel` on the panel or around the sliders in a dialog.
 - In a form, `initial` is the usual value, to which it resets, and `onChange` rounds to what can be saved.
 
+The number becomes a `.field` in place. It keeps the height of the line, 28 px with a mouse and 44 px on a touch screen.
+
 With `inline`, the name, the slider and the value are in one line (`.slider-line`), where the height is scarce, as for the mask of a layer. On a touch screen the line stays 44 px high and leaves room for both the number and its reset beside the track.
 
 ## Color wheel and swatch
@@ -289,9 +291,20 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 
 ## Header
 
-One line, on a desktop with the pages below the place as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu. On a phone, the row has `.phone-bar`: with large letters, its round buttons grow only as far as all of them fit on 360 px, and the logo makes room for the title. The title has `.phone-title`: it grows as far as a word such as "Papierkorb" fits, and with large letters it takes two lines before it is cut. The name of a project has `.phone-title--project` as well.
+One line, on a desktop with the pages below the place as a second one: back or logo on the left, then the title, actions on the right. On a phone, use at most three round action buttons after the title, including the menu, which is always last. Back and the previous and next photo arrows are navigation (SCREEN-7). The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu. On a phone, the row has `.phone-bar`: with large letters, its round buttons grow only as far as all of them fit on 360 px, and the logo makes room for the title. The title has `.phone-title`: it grows as far as a word such as "Papierkorb" fits, and with large letters it takes two lines before it is cut. The name of a project has `.phone-title--project` as well.
 
-For the assistant (LAY-1, LAY-11), count the other controls in the same header. A page beside the chat drops the word below 1180 px at the usual text size. A project needs room for its name, view, filters, export and sharing. It shows the word from 1400 px in both views, so changing views keeps the button in place. The grid adds the size slider from 1280 px of available width, with or without the chat. The icon keeps its accessible name.
+In the project grid on a phone, the name can use two lines inside its button even at normal text size. Clip long names with an ellipsis inside the button and keep the full name available when renaming. With a photo open, keep the second line for its position. If the chat leaves too little room for a desktop header or a saving problem needs more space, let controls wrap before the title disappears.
+
+For the assistant (LAY-1, LAY-11), count the other controls in the same header. A page beside the chat drops the word below 1180 px at the usual text size. The project uses the following widths **after** subtracting the chat. The labels stay the same between grid and detail views so the buttons stay in place. Icons retain their accessible names and titles.
+
+| Available width at the usual text size | What fits in the project header |
+| --- | --- |
+| Below 1180 px | Projects, the project name and the view keep their words. The settings are in the menu |
+| From 1180 px | Filters and Export have words. Settings has its own button |
+| From 1280 px | The grid adds the size slider before View |
+| From 1400 px | Auto and Share have words and the logo fits beside Projects |
+| From 1600 px | Import and Assistant have words |
+| From 1680 px | Settings has its word |
 
 ## Action bar
 
@@ -435,7 +448,7 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 ## Cards and tiles
 
-- **Size of photos:** `ThumbnailSize.tsx` uses `SliderControl` in one line before the view switch. Show the minimum width in px. Resizing keeps the top photo in sight (NAV-8).
+- **Size of photos:** `ThumbnailSize.tsx` uses `SliderControl` in one line before the view switch. Keep the minimum width and its unit together on one line, including on a touch screen when Reset is available. Resizing keeps the top photo in sight (NAV-8).
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
 - **Pictures to choose from:** use `.choice-tile` for the photos in the assistant, the import and pairs of colour charts. For groups of small pictures, `.tile-choice` has three in a row, and two if large text would leave no room for the names. Looks and lookup tables use it.
@@ -521,7 +534,7 @@ See [People and agents](agents.md#the-assistant-in-arciva) for what the chat kno
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.
 - `Slideshow.tsx` shows photos on the whole screen. During playback the controls fade out after three seconds of inactivity and become `inert` (KEY-1). Tab and Shift+Tab reveal them and move focus to the first or last control. The controls stay visible while one has keyboard focus (KEY-3, DLG-7).
-- `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere. `PhotoFlags.tsx` supplies the tick and cross here, in each comparison column and in the photo menu. Its [words](foundations.md#icons) fit as a pair (BTN-8). The buttons report `aria-pressed`, the menu entries `aria-checked`.
+- `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere. `PhotoFlags.tsx` supplies the tick and cross here, in each comparison column and in the photo menu. Its [words](foundations.md#icons) fit as a pair (BTN-8). Reserve two 44 px targets for the tick and cross before fitting their words. Check both targets after resizing the panels in either direction, including when the row wraps. The buttons report `aria-pressed`, the menu entries `aria-checked`.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.
 
 ## Map

@@ -16,7 +16,7 @@ export default function ThumbnailSize({
   onChange: (value: number) => void
 }) {
   return (
-    <div className="hidden w-52 shrink-0 xl:block [&_.slider-line]:min-h-control-compact [&_.slider-line]:grid-cols-[auto_minmax(0,1fr)_5.5rem]">
+    <div className="hidden w-52 shrink-0 xl:block [&_.slider-line]:min-h-control-compact [&_.slider-line]:grid-cols-[auto_minmax(0,1fr)_6.25rem]">
       <SliderControl
         inline
         label={t('Size')}

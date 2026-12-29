@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import de from '../../../locales/de'
 import { setTexts } from '../../../shared/i18n'
@@ -67,6 +67,42 @@ it('names both flags and keeps the selected state on their buttons', () => {
     expect(button).toHaveAttribute('title', name)
     expect(button).toHaveAttribute('aria-pressed', String(name === 'Pick'))
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  }
+})
+
+it('keeps both flag targets while their words come and go on resize (SCREEN-5, BTN-8)', () => {
+  const measures = new Map<Element, () => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe: (element: Element) => void
+      constructor(measure: () => void) {
+        this.observe = (element) => measures.set(element, measure)
+      }
+      disconnect() {}
+    }
+  )
+  try {
+    const onChange = vi.fn()
+    render(<CullingBar value={photo({})} position="1 of 54" onChange={onChange} />)
+    const pick = screen.getByRole('button', { name: 'Pick' })
+    const reject = screen.getByRole('button', { name: 'Reject' })
+    const pair = pick.parentElement!
+    expect(pair).toContainElement(reject)
+    for (const width of [262, 88, 256]) {
+      Object.defineProperty(pair, 'clientWidth', { configurable: true, value: width })
+      act(() => measures.get(pair)!())
+      for (const button of [pick, reject]) {
+        expect(button).toHaveClass('size-rating', 'shrink-0')
+        expect(button.querySelector('span')?.classList.contains('hidden')).toBe(width < 256)
+      }
+      fireEvent.click(pick)
+      expect(onChange).toHaveBeenLastCalledWith({ picked: true })
+      fireEvent.click(reject)
+      expect(onChange).toHaveBeenLastCalledWith({ rejected: true })
+    }
+  } finally {
+    vi.unstubAllGlobals()
   }
 })
 

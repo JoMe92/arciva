@@ -359,7 +359,7 @@ export function CullingBar({
           ) : null}
         </div>
       ) : null}
-      <div className="flex min-w-[132px] max-w-[19.5rem] flex-1 items-center @[40rem]:gap-1.5">
+      <div className="flex min-w-[132px] max-w-[19.5rem] flex-1 items-center @[40rem]:min-w-[calc(132px+0.75rem)] @[40rem]:gap-1.5">
         <PhotoFlags
           place="bar"
           value={photo}

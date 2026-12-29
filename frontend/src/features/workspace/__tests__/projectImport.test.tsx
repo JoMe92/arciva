@@ -57,6 +57,7 @@ it('SCREEN-3 keeps filters next to the sort order on the phone grid', async () =
   const filter = grid.getByRole('button', { name: /^Filters/ })
   const sort = grid.getByRole('combobox', { name: 'Sort' })
   expect(filter.previousElementSibling).toContainElement(sort)
+  filter.focus()
   fireEvent.click(filter)
   const dialog = screen.getByRole('dialog', { name: 'Filters' })
   expect(dialog).toHaveFocus()

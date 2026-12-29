@@ -111,7 +111,8 @@ describe('TopBar layout', () => {
   }
 
   it.each([
-    [1440, 'Assistant', 'Export3'],
+    [1600, 'Assistant', 'Export3'],
+    [1440, '', 'Export3'],
     [1280, '', 'Export3'],
   ])('has words where there is room for the name of the project (%s px)', (width, ...words) => {
     vi.stubGlobal('innerWidth', width)
@@ -123,6 +124,39 @@ describe('TopBar layout', () => {
     expect(screen.getByText('Export')).not.toHaveClass('sr-only')
     client.removeQueries({ queryKey: AI_KEY })
   })
+
+  it.each([1280, 1440, 1600])(
+    'keeps the German project name and the full action names at %s px (LAY-11)',
+    (width) => {
+      vi.stubGlobal('innerWidth', width)
+      setTexts(german.texts)
+      const projectName = 'Studio Sommer 2025'
+      try {
+        render(
+          <ThemeProvider>
+            <TopBar
+              {...baseProps}
+              projectName={projectName}
+              view="grid"
+              onQuickFix={vi.fn()}
+              onShareGallery={vi.fn()}
+            />
+          </ThemeProvider>
+        )
+        for (const name of ['Automatische Korrekturen', 'Teilen und drucken']) {
+          const action = screen.getByRole('button', { name })
+          expect(action).toHaveAttribute('title', name)
+          expect(Boolean(action.querySelector('.sr-only'))).toBe(width < 1400)
+        }
+        const add = screen.getByRole('button', { name: 'Fotos in dieses Projekt importieren' })
+        expect(Boolean(add.textContent)).toBe(width >= 1600)
+        fireEvent.click(screen.getByRole('button', { name: projectName }))
+        expect(screen.getByRole('textbox', { name: 'Projektname' })).toHaveValue(projectName)
+      } finally {
+        setTexts({})
+      }
+    }
+  )
 
   it('keeps the name of the project rather than words', () => {
     vi.stubGlobal('innerWidth', 1024)
@@ -211,7 +245,10 @@ describe('TopBar layout', () => {
       fireEvent(window, new Event('resize'))
       expect(size()).toBeInTheDocument()
       expect(assistant().textContent).toBe('')
-      vi.stubGlobal('innerWidth', window.innerWidth + 120)
+      vi.stubGlobal('innerWidth', window.innerWidth + 319)
+      fireEvent(window, new Event('resize'))
+      expect(assistant().textContent).toBe('')
+      vi.stubGlobal('innerWidth', window.innerWidth + 1)
       fireEvent(window, new Event('resize'))
       expect(assistant()).toHaveTextContent('Assistant')
     } finally {
@@ -525,7 +562,10 @@ describe('TopBar layout', () => {
     )
     const name = screen.getByRole('button', { name: baseProps.projectName })
     expect(name).toHaveClass('phone-title')
-    expect(name.closest('.phone-bar')).not.toBeNull()
+    expect(name.closest('.phone-bar')).toHaveClass('flex-wrap')
+    expect(screen.getByText(baseProps.projectName)).toHaveClass('line-clamp-2', 'whitespace-normal')
+    fireEvent.click(name)
+    expect(screen.getByRole('textbox', { name: 'Project name' })).toHaveValue(baseProps.projectName)
   })
 
   it.each([

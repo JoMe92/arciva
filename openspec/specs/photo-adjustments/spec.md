@@ -594,7 +594,12 @@ The app SHALL say what was corrected or that there is nothing to correct, and SH
 
 #### Scenario: No connection
 - **WHEN** the photos cannot be analysed
-- **THEN** a message says so
+- **THEN** an alert explains the failure and offers "Try again" until the user acts or dismisses it
+
+#### Scenario: Only some photos could be analysed
+- **WHEN** one photo was corrected, another needed no correction and a third could not be analysed
+- **THEN** the alert reports the correction and the failure and offers "Undo" for the correction
+- **AND** "Try again" repeats the same correction only for the third photo, even if the selection changed
 
 ### Requirement: Values have limits
 The server SHALL refuse edits with values that are no finite numbers or far outside of what the interface offers. Whatever the values are, rendering a photo SHALL NOT end the server or use memory without a limit.

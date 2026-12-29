@@ -1,4 +1,4 @@
-import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { NEW_EDITS } from '../../../shared/api/newEdits'
 import * as outbox from '../../../shared/saving/outbox'
@@ -129,6 +129,33 @@ it('resets only the open photo, or says how many', async () => {
   const [undo] = screen.getAllByRole('button', { name: 'Undo' }).filter((b) => b.textContent)
   fireEvent.click(undo)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Reset 3 photos' })).toBeEnabled())
+})
+
+it('offers undo and retry together when Auto could not analyse every photo', async () => {
+  const requests: string[][] = []
+  const suggestion = { exposure: { exposure: 1, contrast: 1, highlights: 0, shadows: 0 } }
+  await openSmallProject([file('a'), file('b')], {
+    answer: (path, init) => {
+      if (path.endsWith('/quick-fix:batch')) return { items: [], refused: [] }
+      if (path.endsWith('/suggested-adjustments')) {
+        requests.push(JSON.parse(String(init?.body)).asset_ids)
+        return requests.length === 1 ? { a: suggestion } : { b: suggestion }
+      }
+    },
+  })
+  await key('q')
+  await key('g')
+  await key('a', { ctrlKey: true })
+  fireEvent.click(await screen.findByRole('button', { name: 'Auto exposure' }))
+  const message = await screen.findByText(/could not be analysed/)
+  const alert = screen.getAllByRole('alert').find((item) => item.contains(message))!
+  const warning = within(alert)
+  expect(warning.getByRole('button', { name: 'Undo' })).toBeEnabled()
+  fireEvent.click(warning.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(requests).toHaveLength(2))
+  expect(requests[0].sort()).toEqual(['a', 'b'])
+  expect(requests[1]).toEqual(['b'])
+  expect(alert).not.toBeInTheDocument()
 })
 
 it('leaves a slider its own keys, and gives the photos all others', async () => {

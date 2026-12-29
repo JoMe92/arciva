@@ -148,17 +148,60 @@ describe('useAutoAdjust', () => {
     expect(notify.mock.lastCall![0].message).toBe('29 photos corrected. 1 did not need it.')
   })
 
-  it('reports photos that could not be analysed', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('keeps a failed request available to retry even in quiet mode', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     const failed = setup(new Error('offline'))
-    await failed.run(['a'], 'all')
-    expect(failed.notify.mock.lastCall![0].message).toMatch(/could not be analysed. Please check/)
-    const partly = setup({ a: DARK })
-    await partly.run(['a', 'b'], 'all')
-    expect(partly.apply).toHaveBeenCalledOnce()
-    expect(partly.notify.mock.lastCall![0].message).toBe(
-      '1 photo corrected. 1 could not be analysed.'
-    )
+    await failed.run(['a'], 'auto_exposure', true)
+    logged.mockRestore()
+    const notice = failed.notify.mock.lastCall![0]
+    expect(notice.message).toMatch(/could not be analysed. Please check/)
+    expect(notice.failed).toBe(true)
+    expect(notice.step).toBeUndefined()
+    failed.suggest.mockResolvedValueOnce({ a: DARK })
+    await act(async () => notice.retry())
+    expect(failed.apply.mock.lastCall![0].a.exposure.exposure).toBe(0.5)
+    expect(failed.apply.mock.lastCall![0].a.crop.rotation).toBe(0)
+    expect(failed.pushStep).toHaveBeenCalledOnce()
+  })
+
+  it('retries an interrupted batch and the photos still waiting, without an empty undo', async () => {
+    const ids = Array.from({ length: 49 }, (_, i) => String(i))
+    const { run, suggest, notify, pushStep } = setup({})
+    suggest.mockResolvedValueOnce(Object.fromEntries(ids.slice(0, 24).map((id) => [id, {}])))
+    suggest.mockRejectedValueOnce(new Error('offline'))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await run(ids, 'all')
+    logged.mockRestore()
+    const notice = notify.mock.lastCall![0]
+    expect(notice.message).toMatch(/25 photos could not be analysed. Please check/)
+    expect(notice.failed).toBe(true)
+    expect(notice.step).toBeUndefined()
+    expect(pushStep).not.toHaveBeenCalled()
+    await act(async () => notice.retry())
+    expect(suggest.mock.calls.slice(2)).toEqual([[ids.slice(24, 48)], [ids.slice(48)]])
+  })
+
+  it('offers undo for changes and retries only missing analyses, even across batches', async () => {
+    const ids = Array.from({ length: 26 }, (_, i) => String(i))
+    const { run, suggest, notify, pushStep, apply } = setup({})
+    suggest.mockResolvedValueOnce(Object.fromEntries(ids.slice(0, 23).map((id) => [id, FINE])))
+    suggest.mockResolvedValueOnce({ '24': DARK })
+    await run(ids, 'auto_white_balance')
+    const notice = notify.mock.lastCall![0]
+    expect(notice.message).toMatch(/1 photo corrected.*2 .*could not be analysed/)
+    expect(notice.failed).toBe(true)
+    expect(notice.step).toBe(pushStep.mock.lastCall![0])
+    notice.step.undo()
+    expect(apply.mock.lastCall![0]).toEqual({ '24': createDefaultQuickFixState() })
+    notice.step.redo()
+    suggest.mockResolvedValueOnce({ '23': DARK })
+    await act(async () => notice.retry())
+    expect(suggest).toHaveBeenLastCalledWith(['23', '25'])
+    expect(apply.mock.lastCall![0]['23'].color.temperature).toBe(-0.1)
+    expect(apply.mock.lastCall![0]['23'].exposure.exposure).toBe(0)
+    await act(async () => notify.mock.lastCall![0].retry())
+    expect(suggest).toHaveBeenLastCalledWith(['25'])
+    expect(notify.mock.lastCall![0].failed).toBe(true)
   })
 
   it('reports photos as corrected only when they are saved', async () => {
@@ -166,6 +209,8 @@ describe('useAutoAdjust', () => {
     save.mockResolvedValue(false)
     await run(['a', 'b'], 'all')
     expect(save).toHaveBeenCalledWith(['a', 'b'])
+    expect(notify.mock.lastCall![0].failed).toBe(true)
+    expect(notify.mock.lastCall![0].retry).toBeUndefined()
     expect(notify.mock.lastCall![0].message).toBe(
       '2 photos corrected. They are not saved yet, Arciva tries again.'
     )

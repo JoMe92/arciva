@@ -33,6 +33,8 @@ Or open one of the scans and choose **Develop all … shown** in the tool. Photo
 
 `Ctrl`+`Z` takes it all back in one step. The scans in the original files do not change.
 
+If some scans could not be analysed, choose **Try again** in the message to retry just those scans with the same settings. **Undo** takes back the changes to the other scans.
+
 **Tip:** scan a little more than the picture, so that some of the clear edge of the film is visible. Switch off automatic colors, sharpening and inversion in the scanner software, and use 16 bits if you can: a negative only fills a small part of the range.
 
 ## Change the development

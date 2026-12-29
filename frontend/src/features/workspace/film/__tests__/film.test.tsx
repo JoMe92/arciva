@@ -117,6 +117,28 @@ describe('useFilmDeveloper', () => {
     expect(apply.mock.calls[1][0]['0'].film).toBeNull()
   })
 
+  it('keeps undo for cropped scans and retries only missing scans with the same settings', async () => {
+    const analyze = vi
+      .fn()
+      .mockResolvedValueOnce({ a: found, b: { ...found, crop: null } })
+      .mockResolvedValueOnce({ c: found })
+    const { result, apply, notify, pushStep } = setup(analyze)
+    await act(async () => result.current.develop(['a', 'b', 'c'], 'color', 'frame'))
+    const notice = notify.mock.lastCall![0]
+    expect(notice.failed).toBe(true)
+    expect(notice.message).toMatch(/1 photo cropped.*1 photo could not be analysed/)
+    expect(notice.step).toBe(pushStep.mock.lastCall![0])
+    notice.step.undo()
+    expect(apply.mock.lastCall![0]).toEqual({ a: createDefaultQuickFixState() })
+    notice.step.redo()
+
+    await act(async () => notice.retry())
+    expect(analyze).toHaveBeenLastCalledWith(['c'], 'color')
+    expect(apply.mock.lastCall![0]).toMatchObject({ c: { film: null, crop: { rect: RECT } } })
+    expect(notify.mock.lastCall![0].failed).toBeFalsy()
+    expect(result.current.progress).toBeNull()
+  })
+
   it('tells a crop that fits from a scan without an edge', async () => {
     const fits = setup(async () => ({ a: found }), { a: developed() })
     await act(async () => fits.result.current.develop(['a'], 'color', 'frame'))
@@ -144,6 +166,8 @@ describe('useFilmDeveloper', () => {
     expect(apply).not.toHaveBeenCalled()
     expect(notify.mock.calls[0][0].message).toContain('check your connection')
     vi.mocked(console.error).mockRestore()
+    expect(notify.mock.lastCall![0]).toMatchObject({ failed: true, retry: expect.any(Function) })
+    expect(notify.mock.lastCall![0].step).toBeUndefined()
   })
 })
 

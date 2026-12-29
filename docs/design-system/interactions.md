@@ -124,6 +124,7 @@ A control shows what the photo has now, also if a look brought it (EDIT-17). If 
 - Whoever presses it wants new values. So it replaces those of the tool, also an own crop, for scans of film as for any other photo. "All corrections" and developing a scan concern more than the crop, and leave an own one.
 - If the photo jumps, as after straightening, a notice says by how much, and has "Undo".
 - It tells three cases apart: something changed, it fits already, nothing was found. What is not certain is not done: a photo that was turned the wrong way is worse than one that nobody turned.
+- If **Auto** or film development cannot analyse a photo, the [notice](components.md#notice) stays as an alert, even when other photos changed (FB-7, SAVE-4). Say how many changed and how many could not be analysed. Keep **Undo** for the changes alongside **Try again** for the missing results. A photo that needed no correction already has a result (EDIT-13).
 
 ### Tools on the photo
 

@@ -213,7 +213,8 @@ import { warmUpRenderer } from './worker/client'
 import { framingForPhoto, withoutGroup } from './perspective/framing'
 import { loadGeometry, useGeometryReady } from './perspective/geometry'
 import { useLineTool } from './perspective/useLineTool'
-import NoticeBar, { type Notice } from '../../components/NoticeBar'
+import NoticeBar from '../../components/NoticeBar'
+import type { EditNotice } from './analyzePhotos'
 import {
   hasWaitingMarks,
   queueEdits,
@@ -976,7 +977,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const showFilmToolRef = useRef(() => {})
   const steps = useHistory<void>()
   const { push: pushStep, undo: undoStep, redo: redoStep } = steps
-  const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
+  const [notice, setNotice] = useState<EditNotice | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
   const history = {
     ...steps,
@@ -4557,6 +4558,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onClose={closeNotice}
             // Only while nothing else was done, which undo would take back instead.
             onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
+            second={notice.retry ? { label: t('Try again'), onSelect: notice.retry } : undefined}
           />
         ) : null}
         {photosWait ? <ProcessingNotice /> : null}

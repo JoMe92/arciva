@@ -408,9 +408,6 @@ const texts: Texts = {
   // features/workspace/film/useFilmDeveloper.ts
   '{value} cropped to the picture.': '{value} auf das Bild zugeschnitten.',
   '{value} developed.': '{value} entwickelt.',
-  'The preview may not be ready yet.': 'Vielleicht ist die Vorschau noch nicht fertig.',
-  'The photo could not be analysed.{reason}': 'Das Foto konnte nicht analysiert werden.{reason}',
-  '{missed} could not be analysed.{reason}': 'Für {missed} war keine Analyse möglich.{reason}',
   'No edge was found around the picture.': 'Um das Bild herum wurde kein Rand gefunden.',
   'No edges were found.': 'Es wurden keine Ränder gefunden.',
   'The crop fits already.': 'Der Zuschnitt passt schon.',
@@ -590,15 +587,17 @@ const texts: Texts = {
   Square: 'Quadrat',
   Wide: 'Breit',
   Story: 'Story',
+  // features/workspace/analyzePhotos.ts
+  'The preview may not be ready yet.': 'Vielleicht ist die Vorschau noch nicht fertig.',
+  'The photo could not be analysed.': 'Das Foto konnte nicht analysiert werden.',
+  '{missed} could not be analysed.': 'Für {missed} war keine Analyse möglich.',
+  'Please check your connection and try again.':
+    'Bitte prüfe deine Verbindung und versuche es erneut.',
   // features/workspace/useAutoAdjust.ts
   'Correcting photos: {start} of {length}…': 'Fotos werden korrigiert: {start} von {length}…',
   'Automatic correction': 'Automatische Korrektur',
   'They are not saved yet, Arciva tries again.':
     'Noch nicht gespeichert, Arciva versucht es erneut.',
-  'Please check your connection and try again.':
-    'Bitte prüfe deine Verbindung und versuche es erneut.',
-  'The photo': 'dieses Foto',
-  '{which} could not be analysed.{reason}': 'Für {which} war keine Analyse möglich.{reason}',
   'There is nothing to correct in this photo.': 'An diesem Foto gibt es nichts zu korrigieren.',
   'There is nothing to correct in these photos.': 'An diesen Fotos gibt es nichts zu korrigieren.',
   '{rest} did not need it.': 'Bei {rest} war das nicht nötig.',

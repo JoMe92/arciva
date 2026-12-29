@@ -59,7 +59,10 @@ export default function NoticeBar({
   const [held, setHeld] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const room = useRoomBelow(ref)
+  const bottom = room ? `max(var(--notice-bottom), calc(${room}px + 0.5rem))` : undefined
   const withAction = Boolean(onUndo || second)
+  // Keep the explanation readable when a failure offers both undo and retry.
+  const stacked = notice.failed && Boolean(second)
   useEffect(() => {
     if (held || notice.failed) return
     const timer = setTimeout(onClose, withAction ? WITH_ACTION_MS : VISIBLE_MS)
@@ -69,16 +72,25 @@ export default function NoticeBar({
   return createPortal(
     <div
       ref={ref}
-      style={room ? { bottom: `max(var(--notice-bottom), calc(${room}px + 0.5rem))` } : undefined}
+      style={{
+        bottom,
+        maxHeight: stacked
+          ? `calc(100dvh - ${bottom ?? 'var(--notice-bottom)'} - 0.5rem)`
+          : undefined,
+      }}
       role={notice.failed ? 'alert' : 'status'}
       onPointerEnter={(event) => event.pointerType === 'mouse' && setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="beside-agent fixed inset-x-4 bottom-(--notice-bottom) [--notice-bottom:7.5rem] short:[--notice-bottom:4rem] z-[75] mx-auto flex max-w-md items-center gap-1 rounded-card bg-[var(--text,#1F1E1B)] py-1 pl-4 pr-1 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:[--notice-bottom:2rem]"
+      className={`beside-agent fixed inset-x-4 bottom-(--notice-bottom) [--notice-bottom:7.5rem] short:[--notice-bottom:4rem] z-[75] mx-auto flex max-w-md items-center gap-1 rounded-card bg-[var(--text,#1F1E1B)] py-1 pl-4 pr-1 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:[--notice-bottom:2rem] ${stacked ? 'flex-wrap overflow-y-auto [&>.icon-button]:ml-auto' : ''}`}
     >
-      {notice.failed ? <WarningIcon className="mr-2 h-5 w-5 flex-none" /> : null}
-      <span className="flex-1 py-2">{notice.message}</span>
+      <div
+        className={stacked ? 'flex w-full items-center gap-1 [overflow-wrap:anywhere]' : 'contents'}
+      >
+        {notice.failed ? <WarningIcon className="mr-2 h-5 w-5 flex-none" /> : null}
+        <span className="flex-1 py-2">{notice.message}</span>
+      </div>
       {onUndo ? (
         <button
           type="button"

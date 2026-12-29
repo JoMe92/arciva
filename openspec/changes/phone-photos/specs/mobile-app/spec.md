@@ -207,6 +207,13 @@ The app SHALL say that there is no connection while the phone has no network or 
 - **WHEN** Android finds no internet in the Wi-Fi, and the server answers
 - **THEN** the app shows no message
 
+### Requirement: Log of the phone
+The app SHALL NOT write contents into the log of the phone, with or without a server: no names of files, albums or projects, no addresses, no accounts, and nothing of what its page asks or answers. It MAY write what kind of error happened where.
+
+#### Scenario: Error report of the phone
+- **WHEN** a user makes an error report of Android after working with the app
+- **THEN** the lines of the app in it name no photo, no project, no server and no account
+
 ### Requirement: Server that is older than the app
 The app can be newer than its server, which leaves out fields that it does not know and answers that the edits are saved. The app SHALL ask what the server can do before it sends such fields, on every way: at once, late, while the page is closed, for many photos, and for versions and saved looks. It SHALL never leave a part out by itself without a word, and SHALL send everything that the server knows.
 

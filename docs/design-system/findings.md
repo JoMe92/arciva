@@ -224,6 +224,7 @@ Four more are not about the interface, and so have no number:
 | D219 | High | A click on a segment, such as a colour filter, pushed the whole workspace up by 69 to 110 px on low screens, and it stayed so: the hidden radio button was not held by its label | FORM-19 · [Segments](components.md#segments) | `choices.test.ts` |
 | D68 | Medium | One thing had several names: "Clear all filters", "Previous image", "Change date", "Move back to the projects", "Stack RAW pairs" beside "Clear all", "Previous photo", "Change capture date", "Unarchive", "Stack RAW and JPEG pairs" | WORD-7 · [Wording](patterns.md#wording) | `words.test.ts` |
 | D71 | Low | A collage had a button for deleting below its tile, while every other tile and row has a menu | LIST-2, MENU-1 · [Menu](components.md#menu) | `Creations.test.tsx` |
+| D263 | High | With Edit all, changing only a painted or detected mask could replace gradients on other photos | EDIT-20, SEL-9 · [Layers and masks](interactions.md#layers-and-masks) | `layerState.test.ts` |
 
 ## Which pull request repaired what
 

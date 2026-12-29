@@ -13,7 +13,14 @@ from ..db import get_db
 from ..leaving import unless_left
 from ..middleware import STREAMED
 from ..security import get_current_user
-from ..services import derivatives, edit_images, edit_models, object_tools, selections
+from ..services import (
+    derivatives,
+    edit_images,
+    edit_models,
+    object_tools,
+    portrait_masks,
+    selections,
+)
 from ..services.storage_space import room_for
 from ..storage import PosixStorage
 
@@ -110,6 +117,39 @@ async def view_mask(
         raise HTTPException(422, "This mask cannot be shown.") from None
     headers = {"Cache-Control": "no-store", "X-Covered": f"{covered:.4f}"}
     return Response(jpeg, media_type="image/jpeg", headers=headers)
+
+
+@router.post(
+    "/assets/{asset_id}/portrait-masks", response_model=schemas.PortraitMasksOut
+)
+async def find_portrait_masks(
+    asset_id: UUID,
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.PortraitMasksOut:
+    """Suggests masks for each person without saving any of them."""
+    _, preview = await _preview_of(db, asset_id, user)
+    try:
+        people = await unless_left(request, portrait_masks.find(preview))
+    except edit_models.ModelUnavailable:
+        raise HTTPException(503, _NOT_LOADED) from None
+    except (ValueError, OSError):
+        raise HTTPException(422, "This photo cannot be read.") from None
+    response.headers["Cache-Control"] = "no-store"
+    return schemas.PortraitMasksOut(
+        people=[
+            schemas.PortraitPerson(
+                box=person.box,
+                parts=[
+                    schemas.PortraitPart(kind=kind, png=base64.b64encode(png).decode())
+                    for kind, png in person.parts.items()
+                ],
+            )
+            for person in people
+        ]
+    )
 
 
 @router.post("/assets/{asset_id}/objects", response_model=schemas.FoundObjectOut)

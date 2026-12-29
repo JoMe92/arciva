@@ -15,6 +15,7 @@ import { useLayerKeys } from '../layers/useLayerKeys'
 import { useLocalEdits, type LocalEdits } from '../layers/useLocalEdits'
 import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
 import type { Layer } from '../layers/types'
+import { askLibraryFirst, type Answer } from '../../../shared/api/send'
 
 const api = vi.hoisted(() => ({
   fetchLayerPresets: vi.fn(),
@@ -655,11 +656,68 @@ it('never moves the lines of a tool sideways, also with the focus on a number', 
   expect(rule('.slider-line button:last-child')).toContain('margin-right: 0')
 })
 
+it('finds portrait areas only on request and keeps the selected areas as editable layers', async ({
+  onTestFinished,
+}) => {
+  const sendRequest = vi.fn<Answer>()
+  const server: Answer = (url, init) =>
+    url.endsWith('/features') ? Promise.resolve(Response.json({})) : sendRequest(url, init)
+  askLibraryFirst(Promise.resolve(server))
+  onTestFinished(() => askLibraryFirst(null))
+  sendRequest.mockResolvedValueOnce(
+    Response.json({
+      people: [
+        {
+          box: [0.1, 0.3, 0.2, 0.4],
+          parts: [
+            { kind: 'eyes', png: btoa('eyes') },
+            { kind: 'lips', png: btoa('lips') },
+            { kind: 'hair', png: btoa('hair') },
+          ],
+        },
+      ],
+    })
+  )
+  sendRequest.mockResolvedValueOnce(Response.json({ name: 'mask-1' }))
+  sendRequest.mockResolvedValueOnce(Response.json({ name: 'mask-2' }))
+  render(<Page layers={[layer('Eyes')]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  expect(sendRequest).not.toHaveBeenCalled()
+  openPart('Portrait')
+  const picker = within(screen.getByRole('dialog'))
+  fireEvent.click(await picker.findByRole('button', { name: 'Eyes' }))
+  fireEvent.click(picker.getByRole('button', { name: 'Lips' }))
+  expect(names()).toEqual(['Eyes'])
+  expect(sendRequest).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/\/v1\/assets\/a\/portrait-masks$/),
+    expect.objectContaining({ method: 'POST', signal: expect.any(AbortSignal) })
+  )
+  fireEvent.click(picker.getByRole('button', { name: 'Create 2 layers' }))
+  await waitFor(() => expect(names()).toEqual(['Eyes', 'Eyes 2', 'Lips']))
+  expect(sendRequest).toHaveBeenCalledTimes(3)
+  for (const [url, init] of sendRequest.mock.calls.slice(1)) {
+    expect(url).toMatch(/\/v1\/assets\/a\/edit-images$/)
+    expect(init?.body).toMatchObject({ type: 'image/png', size: 4 })
+  }
+  expect(now.local.layer?.name).toBe('Lips')
+  expect(now.local.showMask).toBe(true)
+  expect(now.local.part).toMatchObject({ type: 'image', image: 'mask-2' })
+  expect(now.state.layers[1].mask).toMatchObject([{ type: 'image', image: 'mask-1' }])
+  expect(now.state.layers[1].look).toEqual(createLayerLook())
+  fireEvent.click(tool('Brush'))
+  paint()
+  expect(now.local.layer?.mask.map(({ type }) => type)).toEqual(['image', 'brush'])
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  expect(screen.getByRole('tab', { name: 'Portrait' })).toHaveAttribute('aria-selected', 'false')
+  expect(sendRequest).toHaveBeenCalledTimes(3)
+})
+
 it('paints on a phone photo without asking for server templates or external masks', () => {
   render(<Page layers={[]} onPhone />)
   fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
   const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
   expect(within(choice).queryByRole('button', { name: /^Object/ })).toBeNull()
+  expect(within(choice).queryByRole('tab', { name: 'Portrait' })).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Templates' }))
   expect(within(choice).queryByText('Mute the background')).toBeNull()
   fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))

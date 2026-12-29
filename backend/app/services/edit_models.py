@@ -1,10 +1,13 @@
-"""The files of the models that find and remove objects.
+"""The models for object selection, object removal and portrait masks.
 
 They are loaded from Hugging Face the first time someone needs them, each at a fixed
 version. Browsers get them from here, so a device never asks another server.
 
 - SAM 2.1 Tiny finds objects (Apache-2.0),
   https://huggingface.co/onnx-community/sam2.1-hiera-tiny-ONNX
+- MediaPipe Selfie Multiclass and Face Landmarker (Apache-2.0), converted to ONNX
+  https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX
+  https://huggingface.co/senty-au/face_landmarks_detector-ONNX
 - MI-GAN fills gaps (MIT), https://huggingface.co/andraniksargsyan/migan
 """
 
@@ -62,6 +65,16 @@ FILES = {
     "prompt_encoder_mask_decoder_fp16.onnx_data": ModelFile(
         f"{_SAM}/prompt_encoder_mask_decoder_fp16.onnx_data",
         "027b457a53f5bd76bb401c59555448451d04b4eab6d2f6a6758406b40133ee2c",
+    ),
+    "portrait_parts.onnx": ModelFile(
+        "https://huggingface.co/senty-au/selfie_multiclass_256x256-ONNX/resolve/"
+        "6db8421a7150ac20558f2c24675078eb3a1a04d0/onnx/model.onnx",
+        "35ec1ecd9ee7f85073c99c00020b7f6751b69506eeacf683bc8665f6117f85b0",
+    ),
+    "portrait_landmarks.onnx": ModelFile(
+        "https://huggingface.co/senty-au/face_landmarks_detector-ONNX/resolve/"
+        "337d58218b5b1cc597ca3c67360880b920f6ce7b/onnx/model.onnx",
+        "7d6e82dee82a1dca5fbddb282b3cc74571833a530de317fc22ae325c3358beeb",
     ),
     "migan.onnx": ModelFile(
         f"{_MIGAN}/migan_pipeline_v2.onnx",

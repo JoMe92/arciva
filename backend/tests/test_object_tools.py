@@ -82,7 +82,7 @@ def no_views(client):
 
 @pytest.fixture
 def model(monkeypatch, no_views):
-    monkeypatch.setattr(object_tools, "_session", FakeModel)
+    monkeypatch.setattr(object_tools, "open_model", FakeModel)
     monkeypatch.setattr(FakeModel, "asked", [])
     object_tools._seen.clear()
     return FakeModel
@@ -193,7 +193,7 @@ def test_a_full_disk_only_costs_time(no_views, monkeypatch):
 @pytest.mark.asyncio
 async def test_model_stops_when_nobody_waits(monkeypatch):
     slow = SlowModel()
-    monkeypatch.setattr(object_tools, "_session", lambda name: slow)
+    monkeypatch.setattr(object_tools, "open_model", lambda name: slow)
     image = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
     work = asyncio.create_task(object_tools.fill(_png(image)))
     assert await asyncio.to_thread(slow.started.wait, 5)

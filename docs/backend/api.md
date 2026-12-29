@@ -134,6 +134,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/assets/{id}/edit-images` | Keep a PNG for a mask or a repair, returns its name |
 | `GET /v1/assets/{id}/edit-images/{name}` | Such an image |
 | `POST /v1/assets/{id}/objects` | Find the object at some points, for devices that cannot do it |
+| `POST /v1/assets/{id}/portrait-masks` | Suggest areas of a portrait in the upright preview, without saving them |
 | `POST /v1/assets/{id}/dust` | Find the dust on the sensor, as repairs that cover it |
 | `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
 | `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
@@ -145,6 +146,12 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 
 A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `DUPLICATE`, `MISSING_SOURCE`, `ERROR`.
+
+### Portrait masks
+
+Send an empty POST for a photo of the current account. The response has a `people` array with up to six entries from left to right, empty if no face was found. Each entry has a `box` (left, top, width and height of the face as fractions of the photo) and `parts`. Each part has a `kind` (`face`, `eyes`, `brows`, `lips`, `hair` or `clothing`) and a `png` (base64 grayscale, white inside, covering the whole preview before cropping). Only areas found are included. Send the decoded PNGs of the chosen areas to `edit-images` to get names for ordinary image masks.
+
+The answer has `Cache-Control: no-store`. A missing or inaccessible preview gives 404, an unreadable one 422 and an unavailable model 503.
 
 ## Library, looks and trash
 

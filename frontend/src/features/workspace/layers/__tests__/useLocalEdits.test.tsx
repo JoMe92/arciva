@@ -138,6 +138,71 @@ describe('point colors', () => {
   })
 })
 
+describe('portrait layers', () => {
+  const parts = [
+    { kind: 'eyes' as const, png: btoa('eyes') },
+    { kind: 'hair' as const, png: btoa('hair') },
+  ]
+
+  it('creates one history step after all the masks have arrived, including on retry', async () => {
+    const change = vi.fn()
+    const state = createDefaultQuickFixState()
+    const { result } = renderHook(() =>
+      useLocalEdits({ source, state, onChange: change, onLive: vi.fn() })
+    )
+    mocks.storeEditImage.mockResolvedValueOnce('first').mockRejectedValueOnce(new Error('offline'))
+    act(() => result.current.addPortrait(parts, 2))
+    await waitFor(() => expect(result.current.failure?.again).toBeTypeOf('function'))
+    expect(change).not.toHaveBeenCalled()
+    act(() => result.current.failure?.again?.())
+    await waitFor(() => expect(change).toHaveBeenCalledTimes(1))
+    const edited: QuickFixState = change.mock.calls[0][0](state)
+    expect(edited.layers.map(({ name }) => name)).toEqual(['Person 2 · Eyes', 'Person 2 · Hair'])
+    expect(state.layers).toEqual([])
+  })
+
+  it('numbers repeated areas without changing the person', async () => {
+    const hook = open()
+    for (let at = 0; at < 2; at++) {
+      act(() => hook.current.local.addPortrait([parts[0]], 1))
+      await waitFor(() => expect(hook.current.state.layers).toHaveLength(at + 1))
+    }
+    expect(hook.current.local.layer?.name).toBe('Person 1 · Eyes 2')
+  })
+
+  it('stops uploads when leaving the photo and never applies a late result', async () => {
+    const change = vi.fn()
+    const state = createDefaultQuickFixState()
+    const { result, rerender } = renderHook(
+      (photo) => useLocalEdits({ source: photo, state, onChange: change, onLive: vi.fn() }),
+      { initialProps: source }
+    )
+    let finish!: (name: string) => void
+    mocks.storeEditImage.mockReturnValueOnce(
+      new Promise<string>((done) => {
+        finish = done
+      })
+    )
+    act(() => result.current.addPortrait(parts, null))
+    await waitFor(() => expect(mocks.storeEditImage).toHaveBeenCalledOnce())
+    rerender({ assetId: 'b', url: '/other' })
+    expect(mocks.storeEditImage.mock.calls[0][2].aborted).toBe(true)
+    await act(async () => finish('late'))
+    expect(mocks.storeEditImage).toHaveBeenCalledOnce()
+    expect(change).not.toHaveBeenCalled()
+    expect(result.current.layer).toBeNull()
+  })
+
+  it('does not upload a partial selection when there is too little space', () => {
+    const hook = open()
+    for (let at = 0; at < 15; at++) act(() => hook.current.local.addLayer('whole'))
+    act(() => hook.current.local.addPortrait(parts, null))
+    expect(hook.current.local.working).toBe(false)
+    expect(mocks.storeEditImage).not.toHaveBeenCalled()
+    expect(hook.current.state.layers).toHaveLength(15)
+  })
+})
+
 describe('objects', () => {
   it('make a layer once one is found, and can be corrected', async () => {
     const hook = open()

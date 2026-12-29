@@ -2519,6 +2519,22 @@ class FoundObjectOut(BaseModel):
     masks: list[str]
 
 
+class PortraitPart(BaseModel):
+    kind: Literal["face", "eyes", "lips", "brows", "hair", "clothing"]
+    #: A base64-encoded grayscale PNG covering the entire upright photo.
+    png: str
+
+
+class PortraitPerson(BaseModel):
+    #: Left, top, width and height of the face as fractions of the photo.
+    box: ThingBox
+    parts: list[PortraitPart]
+
+
+class PortraitMasksOut(BaseModel):
+    people: list[PortraitPerson]
+
+
 class DustSpot(BaseModel):
     #: From 0 to 1.
     confidence: float

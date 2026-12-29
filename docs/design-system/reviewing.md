@@ -22,10 +22,12 @@ A review compares what is on the screen with the [rules](rules.md). It does not 
 
    ```bash
    pnpm --filter ./frontend test --run   # every rule with a test as its check
-   node tools/ux-audit/audit.js out mobile,desktop   # every rule with "Audit"
+   node tools/ux-audit/audit.js out   # all seven viewports
    ```
 
-   The [audit](../../tools/ux-audit/README.md) reports what is wider than the screen, outside of it or too small to touch, and takes a picture of every step.
+   The [audit](../../tools/ux-audit/README.md) checks the expected view before each picture. For example, the library and the project grid must show a photo, and the Color tab and tool must both be active in Edit (KEY-12). Count a failed step and any that follow it on that screen as unchecked. Run that size again after resolving the failure.
+
+   Check horizontal overflow and controls outside the screen at each width, including 1024 px (LAY-14). On touch screens examine every target reported below 44 px in either direction (SPACE-2). Check the whole area that accepts a tap, including any label or invisible extension.
 5. **Open the gallery** at `/design-system.html` beside the app. It shows how every element should look.
 
 ## Where to look

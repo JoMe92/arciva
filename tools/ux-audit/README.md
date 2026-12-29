@@ -1,50 +1,51 @@
 # UX audit
 
-Walks through Arciva with Playwright on phone, tablet, laptop and desktop
-viewports, takes a screenshot of every step and writes a `report.txt` per
-viewport. The report lists horizontal overflow, controls outside the viewport,
-controls that are too small to touch, page errors and failed requests. These
-are the rules with the check "Audit" in
-[the rules of the design system](../../docs/design-system/rules.md).
+Playwright walks through Arciva and writes screenshots and a `report.txt` for
+each viewport. It checks for horizontal overflow, controls outside the viewport
+and small targets. See [reviewing the interface](../../docs/design-system/reviewing.md)
+for the parts that need a person.
 
-Run it against a test instance, never against your real library:
+Run it against a test instance with a test account. The library needs visible
+thumbnails and the project needs at least three photos, including an editable
+color photo in third place. The walk opens dialogs without creating a project,
+editing a photo, importing or exporting. Use a fresh output directory. Reports
+and pictures can contain private information. Never commit them.
 
 ```bash
 npm install --no-save playwright && npx playwright install chromium
+node --test --test-concurrency=1 tools/ux-audit/audit.test.js
 ARCIVA_URL=http://127.0.0.1:8000 \
 ARCIVA_EMAIL=demo@example.com ARCIVA_PASSWORD=... ARCIVA_PROJECT_ID=... \
-  node tools/ux-audit/audit.js ux-audit-output mobile,desktop
+  node tools/ux-audit/audit.js ux-audit-output mobile,narrow
 ```
 
-The project needs at least three photos. Screenshots contain your photos, so the
-output directory is ignored by Git. Do not commit it.
+Omit `mobile,narrow` to run all seven viewports in sequence. The audit sets
+the browser language to English. Repeat critical steps in German, in both
+themes and with large text as described in the review guide.
 
 ## What it walks through
 
 | Viewports | Steps |
 | --- | --- |
-| all | login, projects, their filters, "New project", library, grid of the project, its filters, the menu "More actions" |
-| `mobile`, `small`, `landscape`, `tablet` | selecting photos, export of the selection, open photo, "Edit" with "Exposure" and "Color", "Info", "Project", back to the grid, import, "Social media image" |
-| `laptop`, `desktop` | detail view, the tab "Edit", export, import |
+| All | Login, projects, project filters, New project, library, library filters, project grid, photo filters and More actions |
+| `small` (360×640), `mobile` (390×844), `landscape` (844×390), `tablet` (820×1180) | Select two photos, export the selection, open a photo, Edit → Light → Exposure and Color → Color, Info, Project, back to the grid, import and Social media image |
+| `narrow` (1024×768), `laptop` (1280×720), `desktop` (1440×900) | Detail, the Edit tab, export and import |
 
-The viewports are named in `DEVICES` in `audit.js`. Without the second argument
-all six run, one after the other.
+The walk waits for each view to be ready. For example, a thumbnail must be
+visible in the library and project grid. In Edit the chosen tab, pressed tool
+and its controls must agree. Each wait has a limit of 60 seconds. Set
+`ARCIVA_WAIT_MS` to change it on a busy machine.
 
 ## Reading the report
 
-- `overflowX` above 0: the page scrolls sideways.
-- `small`: controls below 40 px for a finger, or below 24 px for a mouse, with
-  their size. A handle for resizing a panel and a link in a line of text are
-  listed too. They are known and no finding.
-- `offscreen`: controls that are cut by the edge of the screen.
-- `FAIL step`: the step did not find its control. Either the interface has
-  another name for it now, then adapt the step in `audit.js`. Or the control is
-  gone, which is a finding.
-- `HTTP 401 …/v1/projects` in the first line belongs to the login page and is
-  expected.
-
-A step waits 20 seconds for its control. On a slow or busy machine, set
-`ARCIVA_WAIT_MS=40000`.
-
-The walk uses the English names of the controls, so the browser of Playwright
-must not be set to German.
+- A positive `overflowX` means the page scrolls sideways. `offscreen` lists
+  controls cut off at the horizontal edges outside scrollable strips.
+- `small` lists controls under 44 CSS pixels wide or high on touch screens
+  (SPACE-2), or under 24 pixels with a mouse. Check whether a larger label
+  or a surrounding touch area makes the full target big enough.
+- `FAIL` names the step that failed. The walk stops for that viewport and
+  continues with the next one. It exits with code 1 if any step failed and
+  code 2 for invalid arguments or missing credentials. A completed walk can
+  still have layout findings.
+- Check `PAGEERROR` and `HTTP` lines for page and request errors. A 401 for
+  the list of projects before login is expected.

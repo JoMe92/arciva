@@ -5,7 +5,7 @@ Every rule of the design system in one sentence, with a number. Use the number w
 > The header of the trash has two filled buttons. Breaks BTN-1.
 
 - The pages behind **More** explain a rule and show how it is built. If a page and this list say different things, that is a [finding](findings.md).
-- **Check** says what notices a breach. A name such as `rules.test.ts` is a test that fails. *Audit* is the walk of [tools/ux-audit](../../tools/ux-audit/README.md), which measures every page on four screens. *Eye* means that only a person can see it: these are the rules a [review](reviewing.md) has to look at.
+- **Check** says what notices a breach. A name such as `rules.test.ts` is a test that fails. *Audit* is the walk of [tools/ux-audit](../../tools/ux-audit/README.md), which measures the steps it reaches at the widths in LAY-14, plus 820 and 1280 px. *Eye* means that only a person can see it. A [review](reviewing.md) has to look at these rules.
 - A number is never used again. A rule that is given up moves to [the end](#given-up). A new rule gets the next free number of its letters.
 - The [specifications](../../openspec/specs) come before these rules. A rule that repeats a specification names it.
 

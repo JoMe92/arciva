@@ -1,19 +1,7 @@
-// Walks through Arciva at several viewports, takes screenshots and reports
-// controls that are too small, off-screen or covered. See README.md.
+// Walks through Arciva at several viewports and measures each view. See README.md.
 const { chromium } = require('playwright')
 const fs = require('fs')
 const path = require('path')
-
-const BASE = process.env.ARCIVA_URL || 'http://127.0.0.1:8000'
-const { ARCIVA_EMAIL, ARCIVA_PASSWORD, ARCIVA_PROJECT_ID } = process.env
-const OUT = path.resolve(process.argv[2] || 'ux-audit-output')
-const ONLY = process.argv[3] ? process.argv[3].split(',') : null
-// A Raspberry Pi needs many seconds for the first page. A step that waits longer has failed.
-const WAIT_MS = Number(process.env.ARCIVA_WAIT_MS) || 20000
-if (!ARCIVA_EMAIL || !ARCIVA_PASSWORD || !ARCIVA_PROJECT_ID) {
-  console.error('Set ARCIVA_EMAIL, ARCIVA_PASSWORD and ARCIVA_PROJECT_ID.')
-  process.exit(2)
-}
 
 const touch = { isMobile: true, hasTouch: true, deviceScaleFactor: 1 }
 const DEVICES = {
@@ -21,11 +9,13 @@ const DEVICES = {
   small: { viewport: { width: 360, height: 640 }, ...touch },
   landscape: { viewport: { width: 844, height: 390 }, ...touch },
   tablet: { viewport: { width: 820, height: 1180 }, ...touch },
+  narrow: { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 1 },
   laptop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
 }
 
-function measure(minTarget) {
+function measure(hasTouch) {
+  const minTarget = hasTouch ? 44 : 24
   const W = innerWidth
   const H = innerHeight
   const label = (e) =>
@@ -33,13 +23,19 @@ function measure(minTarget) {
       .trim()
       .slice(0, 28)
       .replace(/\n/g, ' ')
-  const controls = [...document.querySelectorAll('button,a[href],input,select,textarea')]
-    .filter((e) => !e.closest('[aria-hidden=true]') && getComputedStyle(e).visibility !== 'hidden')
+  const targets =
+    'button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="switch"],[role="radio"]'
+  const controls = [...document.querySelectorAll(targets)]
+    .filter(
+      (e) => !e.closest('[inert],[aria-hidden=true]') && getComputedStyle(e).visibility !== 'hidden'
+    )
     .map((e) => ({ e, r: e.getBoundingClientRect() }))
     .filter(({ r }) => r.width && r.height)
+  if (!controls.length) throw new Error('No visible controls')
   const scrollable = (e) => {
     for (let n = e.parentElement; n; n = n.parentElement) {
-      if (/auto|scroll/.test(getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth) return true
+      if (/auto|scroll/.test(getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth)
+        return true
     }
     return false
   }
@@ -47,10 +43,13 @@ function measure(minTarget) {
     overflowX: document.documentElement.scrollWidth - W,
     small: controls
       .filter(({ e, r }) => {
-        if (r.top >= H || r.bottom <= 0) return false
-        // A label enlarges the target of the field inside it.
-        const box = e.closest('label')?.getBoundingClientRect() ?? r
-        return box.width < minTarget || box.height < minTarget
+        if (r.top >= H || r.bottom <= 0 || r.left >= W || r.right <= 0) return false
+        if (r.width >= minTarget && r.height >= minTarget) return false
+        // A label can also give a small field a full target.
+        return !Array.from(e.labels ?? []).some((label) => {
+          const box = label.getBoundingClientRect()
+          return box.width >= minTarget && box.height >= minTarget
+        })
       })
       .map(({ e, r }) => `${label(e)} ${r.width | 0}x${r.height | 0}`),
     offscreen: controls
@@ -59,141 +58,294 @@ function measure(minTarget) {
   }
 }
 
-async function walk(browser, name, options) {
-  const dir = path.join(OUT, name)
-  fs.mkdirSync(dir, { recursive: true })
-  const context = await browser.newContext(options)
-  const page = await context.newPage()
-  page.setDefaultTimeout(WAIT_MS)
-  const report = []
-  page.on('pageerror', (e) => report.push(`PAGEERROR ${e.message.slice(0, 200)}`))
-  page.on('response', (r) => {
-    if (r.status() >= 400 && !r.url().includes('/auth/')) report.push(`HTTP ${r.status()} ${r.url()}`)
+// GridPicture marks a decoded thumbnail with data-there. A tile with a place
+// for an image (or a tile rendered ahead of the scroll position) is not enough.
+function photoVisible(view) {
+  const selector =
+    view === 'grid'
+      ? 'main [data-grid-index] :is(img[data-there], canvas)'
+      : 'main :is(img[alt]:not([alt=""]), canvas[role="img"]):not(button *)'
+  return [...document.querySelectorAll(selector)].some((image) => {
+    if (image instanceof HTMLImageElement && (!image.complete || !image.naturalWidth)) return false
+    const box = image.getBoundingClientRect()
+    return (
+      box.width > 0 &&
+      box.height > 0 &&
+      box.right > 0 &&
+      box.bottom > 0 &&
+      box.left < innerWidth &&
+      box.top < innerHeight &&
+      image.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    )
   })
-  const compact = Boolean(options.isMobile)
-  let step = 0
-  const shot = async (title) => {
-    await page.waitForTimeout(450)
-    await page.screenshot({ path: path.join(dir, `${String(step++).padStart(2, '0')}-${title}.png`) })
-    const m = await page.evaluate(measure, compact ? 40 : 24)
-    const list = (key) => `${key}(${m[key].length})=${[...new Set(m[key])].slice(0, 12).join('|')}`
-    report.push(`${title}: overflowX=${m.overflowX} ${list('small')} ${list('offscreen')}`)
+}
+
+const button = (scope, name, state) => scope.getByRole('button', { name, exact: true, ...state })
+const dialog = (page, name) => page.getByRole('dialog', { name, exact: true })
+
+async function openFilters(scope, press) {
+  // The number of active filters can be a badge, in parentheses or spoken.
+  const name = /^Filters\b/
+  await press(button(scope, name, { expanded: false }))
+  await button(scope, name, { expanded: true }).waitFor()
+}
+
+async function chooseTool(page, part, tool) {
+  const parts = page.getByRole('tablist', { name: 'Parts of the edits' })
+  const tools = page.getByRole('group', { name: 'Tools', exact: true })
+  // Both the tab and the tool can carry the "changed" mark.
+  const named = (label) => new RegExp('^' + label + '( changed)?$')
+  await parts.getByRole('tab', { name: named(part) }).tap()
+  await parts.getByRole('tab', { name: named(part), selected: true }).waitFor()
+  await button(tools, named(tool)).tap()
+  await button(tools, named(tool), { pressed: true }).waitFor()
+  await page.getByRole('region', { name: tool, exact: true }).waitFor()
+}
+
+async function visit(page, compact, step) {
+  const { ARCIVA_EMAIL, ARCIVA_PASSWORD, ARCIVA_PROJECT_ID } = process.env
+  const base = (process.env.ARCIVA_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
+  const go = (url) => page.goto(base + url, { waitUntil: 'domcontentloaded' })
+  const press = (control) => (compact ? control.tap() : control.click())
+  const main = page.getByRole('main')
+  const header = page.getByRole('banner')
+  const tiles = page.locator('[data-grid-index]')
+  const photos = button(main, /^Open /).and(tiles)
+  const waitForGrid = async () => {
+    await photos.first().waitFor()
+    await page.waitForFunction(photoVisible, 'grid')
   }
-  const go = async (title, action) => {
-    try {
-      await action()
-      await shot(title)
-    } catch (e) {
-      report.push(`FAIL ${title}: ${e.message.split('\n')[0]}`)
+  const close = async (panel) => {
+    await press(button(panel, /^Close /))
+    await panel.waitFor({ state: 'hidden' })
+  }
+  const filters = dialog(page, 'Filters')
+  const menu = page.getByRole('menu', { name: 'More actions', exact: true })
+  const openMenu = async () => {
+    await press(button(header, 'More actions'))
+    await menu.waitFor()
+  }
+  const parts = page.getByRole('tablist', { name: 'Parts of the edits' })
+  const view = page.getByRole('group', { name: 'View', exact: true })
+
+  await step('login', async () => {
+    await go('')
+    await button(page, 'Log in').waitFor()
+  })
+  await step('projects', async () => {
+    await page.getByLabel('Email', { exact: true }).fill(ARCIVA_EMAIL)
+    await page.getByLabel('Password', { exact: true }).fill(ARCIVA_PASSWORD)
+    await press(button(page, 'Log in'))
+    await button(main.getByRole('article'), /^Open /)
+      .first()
+      .waitFor()
+  })
+  await step('projects-filters', async () => {
+    await openFilters(main.getByRole('search'), press)
+    await filters.getByRole('combobox', { name: 'Client' }).waitFor()
+  })
+  await step('projects-new', async () => {
+    await close(filters)
+    const add = button(header, 'Add')
+    const create = button(header, 'New project')
+    await add.or(create).waitFor()
+    if (await add.isVisible()) {
+      await press(add)
+      await press(page.getByRole('menuitem', { name: 'New project', exact: true }))
+    } else {
+      await press(create)
     }
-  }
-  const button = (n, scope = page) => scope.getByRole('button', { name: n })
-  const tap = (locator) => (compact ? locator.tap() : locator.click())
-  const escape = () => page.keyboard.press('Escape')
-
-  await go('login', async () => {
-    await page.goto(BASE)
-    await page.waitForSelector('input[type=email]')
+    await dialog(page, 'New project').waitFor()
   })
-  await page.fill('input[type=email]', ARCIVA_EMAIL)
-  await page.fill('input[type=password]', ARCIVA_PASSWORD)
-  await page.keyboard.press('Enter')
-  await go('projects', () => page.waitForTimeout(2000))
-  await go('projects-filters', () => tap(button(/filter/i).first()))
-  await page.goto(BASE)
-  await go('projects-new', async () => {
-    // On a phone, it is in the menu of the "+".
-    const add = button(/^add$/i).first()
-    const create = button(/new project|create/i).first()
-    await add.or(create).first().waitFor()
-    if (await create.isVisible()) return tap(create)
-    await tap(add)
-    await tap(page.getByRole('menuitem', { name: /new project/i }))
+  await step('library', async () => {
+    await close(dialog(page, 'New project'))
+    await go('/library')
+    await main.getByRole('region', { name: 'Photos', exact: true }).waitFor()
+    await page.waitForFunction(photoVisible, 'grid')
   })
-  await escape()
-  await go('library', async () => {
-    await page.goto(`${BASE}/library`)
-    await page.waitForTimeout(1200)
+  await step('library-filters', async () => {
+    await openFilters(main, press)
+    await button(main, 'JPEG').waitFor()
   })
-
-  await go('grid', async () => {
-    await page.goto(`${BASE}/projects/${ARCIVA_PROJECT_ID}`)
-    await page.waitForTimeout(1800)
-    if (!compact) await page.getByTestId('topbar-view-grid').click()
+  await step('grid', async () => {
+    await go('/projects/' + ARCIVA_PROJECT_ID)
+    if (!compact) await button(view, 'Grid', { pressed: true }).waitFor()
+    await waitForGrid()
   })
-  await go('filters', () => tap(button(/^filters/i)))
-  await escape()
-  await go('menu', () => tap(button('More actions')))
-  await escape()
+  await step('filters', async () => {
+    await openFilters(compact ? main : header, press)
+    await filters.getByRole('group', { name: 'Type', exact: true }).waitFor()
+  })
+  await step('menu', async () => {
+    await close(filters)
+    await openMenu()
+  })
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'hidden' })
 
   if (compact) {
     const nav = page.getByRole('navigation', { name: 'Workspace' })
-    await go('select', async () => {
-      await tap(button('Select'))
-      await tap(button(/^Select /).nth(1))
-      await tap(button(/^Select /).nth(2))
-    })
-    // While photos are selected, the bar of actions stands in place of the navigation.
-    await go('export', () => tap(page.getByRole('button', { name: 'Export', exact: true }).last()))
-    await escape()
-    await tap(button(/close/i).first()).catch(() => {})
-    await tap(button('Done')).catch(() => {})
-    await go('photo', async () => {
-      await tap(button(/^Open /).nth(2))
-      await page.waitForTimeout(600)
-    })
-    await go('edit', () => tap(button('Edit', nav)))
-    for (const group of ['Exposure', 'Color']) {
-      await go(`edit-${group.toLowerCase()}`, () => tap(button(new RegExp(group, 'i')).first()))
+    const panel = async (name) => {
+      const control = button(nav, name)
+      await control.tap()
+      await control.and(page.locator('[aria-current="page"]')).waitFor()
     }
-    await go('info', () => tap(button('Info', nav)))
-    await go('project', () => tap(button('Project', nav)))
-    await page.goto(`${BASE}/projects/${ARCIVA_PROJECT_ID}`)
-    await page.waitForTimeout(1200)
-    // The back gesture must return to the grid instead of leaving the project.
-    await go('back-to-grid', async () => {
-      // From a panel "Photos" leads to the open photo first, then to the grid.
-      for (let i = 0; i < 2 && !(await button(/^Open /).count()); i++) {
-        await tap(button('Photos', nav))
-        await page.waitForTimeout(300)
+    const selection = page.getByRole('group', { name: 'Selected photos' })
+    const waitForPhoto = async () => {
+      await button(header, 'Back to all photos').waitFor()
+      await page.waitForFunction(photoVisible, 'detail')
+    }
+    await step('select', async () => {
+      await button(main, 'Select', { pressed: false }).tap()
+      await button(main, 'Done', { pressed: true }).waitFor()
+      const available = button(main, /^Select /, { pressed: false }).and(tiles)
+      const selected = button(main, /^Select /, { pressed: true }).and(tiles)
+      for (let i = 0; i < 2; i++) {
+        await available.first().tap()
+        await selected.nth(i).waitFor()
       }
-      await tap(button(/^Open /).first())
-      await page.waitForTimeout(300)
-      await page.goBack()
-      await page.waitForTimeout(300)
-      if (!(await button(/^Open /).count())) throw new Error('back left the grid')
+      await main.getByText('2 selected', { exact: true }).waitFor()
     })
-    // On a phone, importing starts above the grid.
-    await go('import', () => tap(page.getByRole('button', { name: 'Import', exact: true })))
-    await escape()
-    await tap(button(/close/i).first()).catch(() => {})
-    await go('social-image', async () => {
-      await tap(button(/^Open /).first())
-      await tap(button('More actions'))
-      await tap(page.getByRole('tab', { name: 'Share', exact: true }))
-      await tap(page.getByRole('menuitem', { name: /social media image/i }))
+    await step('export', async () => {
+      await button(selection, 'Export').tap()
+      await dialog(page, 'Export 2 photos').waitFor()
+    })
+    await step('photo', async () => {
+      await close(dialog(page, 'Export 2 photos'))
+      await button(main, 'Done').tap()
+      await photos.nth(2).tap()
+      await waitForPhoto()
+    })
+    await step('edit', async () => {
+      await panel('Edit')
+      await parts.getByRole('tab', { selected: true }).waitFor()
+    })
+    await step('edit-exposure', () => chooseTool(page, 'Light', 'Exposure'))
+    await step('edit-color', () => chooseTool(page, 'Color', 'Color'))
+    await step('info', async () => {
+      await panel('Info')
+      await button(main, 'Key data').waitFor()
+    })
+    await step('project', async () => {
+      await panel('Project')
+      await button(main, 'Date').waitFor()
+    })
+    await step('back-to-grid', async () => {
+      // The panel is above the photo. Back from that photo must restore the grid.
+      await panel('Photos')
+      await waitForPhoto()
+      await page.goBack()
+      await waitForGrid()
+    })
+    await step('import', async () => {
+      await button(header, 'Import photos into this project').tap()
+      await dialog(page, /^Import photos into /).waitFor()
+    })
+    await step('social-image', async () => {
+      await close(dialog(page, /^Import photos into /))
+      await photos.first().tap()
+      await waitForPhoto()
+      await openMenu()
+      await page.getByRole('tab', { name: 'Share', exact: true }).tap()
+      await menu.getByRole('menuitem', { name: /^Social media image/ }).tap()
+      await dialog(page, 'Social media image').getByRole('img').waitFor()
     })
   } else {
-    await go('detail', () => page.getByTestId('topbar-view-detail').click())
-    await go('edit', () => page.getByRole('tab', { name: 'Edit' }).click())
-    await go('export', () => page.getByTestId('topbar-export').click())
-    await tap(button(/close/i).first()).catch(() => {})
-    await go('import', async () => {
-      // Narrow desktops start with the project panel collapsed.
-      const expand = button(/expand .*panel/i).first()
-      const start = button(/^import photos/i).first()
-      if (!(await start.isVisible()) && (await expand.count())) await expand.click()
-      await start.click()
+    await step('detail', async () => {
+      await button(view, 'Detail').click()
+      await button(view, 'Detail', { pressed: true }).waitFor()
+      await page.waitForFunction(photoVisible, 'detail')
+    })
+    await step('edit', async () => {
+      const panel = page.getByRole('complementary', { name: 'Photo panel' })
+      await panel.waitFor()
+      const expand = button(panel, 'Expand photo panel')
+      if (await expand.isVisible()) await expand.click()
+      const tabs = panel.getByRole('tablist', { name: 'Photo panel' })
+      await tabs.getByRole('tab', { name: 'Edit' }).click()
+      await tabs.getByRole('tab', { name: 'Edit', selected: true }).waitFor()
+      await parts.getByRole('tab', { selected: true }).waitFor()
+    })
+    await step('export', async () => {
+      await button(header, /^Export\s*\d*$/).click()
+      await dialog(page, 'Export 1 photo').waitFor()
+    })
+    await step('import', async () => {
+      await close(dialog(page, 'Export 1 photo'))
+      await button(header, 'Import photos into this project').click()
+      await dialog(page, /^Import photos into /).waitFor()
     })
   }
-  fs.writeFileSync(path.join(dir, 'report.txt'), report.join('\n') + '\n')
-  await context.close()
 }
 
-;(async () => {
+async function walk(browser, dir, options) {
+  fs.mkdirSync(dir, { recursive: true })
+  const context = await browser.newContext({ ...options, locale: 'en-GB' })
+  const report = []
+  let current = 'start'
+  let number = 0
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(Number(process.env.ARCIVA_WAIT_MS) || 60000)
+    page.on('pageerror', (e) => report.push(`PAGEERROR ${e.message.slice(0, 200)}`))
+    page.on('response', (r) => {
+      const url = new URL(r.url())
+      if (r.status() >= 400 && !url.pathname.includes('/auth/')) {
+        report.push(`HTTP ${r.status()} ${url.pathname}`)
+      }
+    })
+    await visit(page, options.isMobile, async (title, action) => {
+      current = title
+      await action()
+      const name = `${String(number++).padStart(2, '0')}-${title}.png`
+      await page.screenshot({ path: path.join(dir, name), animations: 'disabled' })
+      const m = await page.evaluate(measure, Boolean(options.hasTouch))
+      const list = (key) =>
+        `${key}(${m[key].length})=${[...new Set(m[key])].slice(0, 12).join('|')}`
+      report.push(`${title}: overflowX=${m.overflowX} ${list('small')} ${list('offscreen')}`)
+    })
+    return true
+  } catch (e) {
+    // All following steps depend on the view that failed to appear.
+    const failure = `FAIL ${current}: ${e.message.split('\n')[0]}`
+    report.push(failure)
+    console.error(`${path.basename(dir)}: ${failure}`)
+    return false
+  } finally {
+    fs.writeFileSync(path.join(dir, 'report.txt'), report.join('\n') + '\n')
+    await context.close()
+  }
+}
+
+async function main() {
+  const { ARCIVA_EMAIL, ARCIVA_PASSWORD, ARCIVA_PROJECT_ID } = process.env
+  if (!ARCIVA_EMAIL || !ARCIVA_PASSWORD || !ARCIVA_PROJECT_ID) {
+    console.error('Set ARCIVA_EMAIL, ARCIVA_PASSWORD and ARCIVA_PROJECT_ID.')
+    return 2
+  }
+  const out = path.resolve(process.argv[2] || 'ux-audit-output')
+  const names = process.argv[3] ? process.argv[3].split(',') : Object.keys(DEVICES)
+  if (names.some((name) => !Object.hasOwn(DEVICES, name))) {
+    console.error('Choose viewports from ' + Object.keys(DEVICES).join(', '))
+    return 2
+  }
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--disable-gpu'] })
-  const entries = Object.entries(DEVICES).filter(([name]) => !ONLY || ONLY.includes(name))
-  // One after the other: several browsers at once make a small machine miss its waits.
-  for (const [name, options] of entries) await walk(browser, name, options)
-  await browser.close()
-})()
+  try {
+    let code = 0
+    // Several browsers at once make a small machine miss its waits.
+    for (const name of new Set(names)) {
+      if (!(await walk(browser, path.join(out, name), DEVICES[name]))) code = 1
+    }
+    return code
+  } finally {
+    await browser.close()
+  }
+}
+
+if (require.main === module) {
+  main().then((code) => {
+    process.exitCode = code
+  })
+}
+
+module.exports = { DEVICES, measure, photoVisible, openFilters, chooseTool, walk }

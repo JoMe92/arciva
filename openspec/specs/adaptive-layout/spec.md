@@ -83,6 +83,21 @@ The actions in page, photo and dialog headers SHALL keep their positions while t
 - **WHEN** another account logs in after the assistant has finished a request
 - **THEN** the header shows no assistant action until the new account's status is known and carries over no news of the previous chat
 
+### Requirement: Audit of the layout
+The automated layout audit SHALL include widths of 360, 390, 844 (390 high), 1024 and 1440 px. It SHALL verify the result of each action before recording the view and report a failed run if the expected state does not appear.
+
+#### Scenario: Slow library or project
+- **WHEN** the library or project grid shows only placeholders
+- **THEN** the audit waits for a visible photo and reports a failure if the wait expires
+
+#### Scenario: Filters and editing on a phone
+- **WHEN** the audit opens the project filters and later chooses Color in Edit
+- **THEN** it checks that the filters opened and that both the Color tab and the Color tool are active in their respective views
+
+#### Scenario: Small touch targets
+- **WHEN** a touch target is 44 px wide and 43 px high or 40 px wide and 44 px high
+- **THEN** the audit reports it as small and accepts a target of 44 by 44 px
+
 ### Requirement: Words on buttons
 On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip. On a phone, the actions of an open photo in the library and the trash SHALL be at the bottom, each with a word, and moving it to the trash or deleting it SHALL be last and set apart.
 

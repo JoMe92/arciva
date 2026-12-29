@@ -275,6 +275,71 @@ describe('Library', () => {
     }
   )
 
+  it('follows the open photo by ID across a new order', async () => {
+    fetchAssets.mockResolvedValue({
+      total: 7000,
+      assets: [photo('first')],
+      next_cursor: '1',
+      window_revision: 'before',
+    })
+    vi.mocked(fetchLibraryWindow).mockImplementation(async (revision) => {
+      const moved = revision === 'after'
+      return {
+        revision,
+        start: moved ? 2 : 1,
+        total: moved ? 7001 : 7000,
+        position: moved ? 2 : undefined,
+        assets: Array.from({ length: 128 }, (_, i) => photo('older' + i)),
+        stride: 512,
+        dates: ['2025-01-01'],
+      }
+    })
+    renderLibrary()
+    fireEvent.click(await tile('older0'))
+    expect(await screen.findByText(/2 of 7,000/)).toBeInTheDocument()
+    fetchAssets.mockResolvedValue({
+      total: 7001,
+      assets: [photo('new'), photo('first')],
+      next_cursor: '2',
+      window_revision: 'after',
+    })
+    act(() => {
+      window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: libraryStartPath() }))
+    })
+    expect(await screen.findByText(/3 of 7,001/)).toBeInTheDocument()
+    expect(fetchLibraryWindow).toHaveBeenCalledWith(
+      'after',
+      'older0',
+      true,
+      expect.any(AbortSignal)
+    )
+    expect(fetchCompactPhotos).not.toHaveBeenCalled()
+  })
+
+  it('selects a loaded range across a page boundary without downloading the list', async () => {
+    fetchAssets.mockResolvedValue({
+      total: 7000,
+      assets: [photo('first')],
+      next_cursor: '1',
+      window_revision: 'current',
+    })
+    vi.mocked(fetchLibraryWindow).mockResolvedValue({
+      revision: 'current',
+      start: 1,
+      total: 7000,
+      assets: [photo('second'), photo('third')],
+      stride: 512,
+      dates: ['2025-01-01'],
+    })
+    renderLibrary()
+    fireEvent.click(await tile('first'), { ctrlKey: true })
+    fireEvent.click(await tile('third'), { shiftKey: true })
+    expect(await screen.findByText('3 selected')).toBeInTheDocument()
+    expect(fetchCompactPhotos).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['first', 'second', 'third']))
+  })
+
   it('resolves every position on Select all and stops on a stale revision', async () => {
     const total = 5200
     const bytes = new Uint8Array(total * 16)

@@ -68,6 +68,10 @@ export function addWindow(
   return { pages: [head, ...windows], pageParams: [null, ...windows.map((p) => p.start)] }
 }
 
+function firstMissing(loaded: Loaded, picked: ReadonlySet<string>) {
+  for (const id of picked) if (!loaded.positions.has(id)) return id
+}
+
 function destination(first: ImageHubAssetsPage, loaded: Loaded, range: Range) {
   const after = Math.min(range.end, first.total)
   const base = first.assets.length
@@ -96,24 +100,33 @@ export function useLibraryWindows(
   const open = openId && loaded ? loaded.positions.get(openId) : undefined
   const needed = open === undefined ? range : { start: Math.max(0, open - 5), end: open + 6 }
   const [missing, setMissing] = useState<string>()
-  const [restoring, setRestoring] = useState<string>()
   const [restoreKey, setRestoreKey] = useState(0)
-  const last = useRef<{ revision: string; id: string } | null>(null)
+  const last = useRef<{ revision: string; id: string; index: number } | null>(null)
   useLayoutEffect(() => {
     const anchor = place.current.anchor
-    if (!revision) {
+    if (!revision || !anchor || openId) {
       last.current = null
-      setRestoring(undefined)
       return
     }
-    if (last.current && last.current.revision !== revision && !openId && anchor)
-      setRestoring(last.current.id)
-    const tile = anchor && loaded?.at(anchor.index)
-    if (tile) last.current = { revision, id: tile.id }
-    else if (!anchor) last.current = null
+    // Preserve the ID from the previous revision until its new position arrives.
+    if (last.current && last.current.revision !== revision && last.current.index === anchor.index)
+      return
+    const tile = loaded?.at(anchor.index)
+    last.current = tile ? { revision, id: tile.id, index: anchor.index } : null
   }, [revision, loaded, place, range, openId])
-  const around = openId && open === undefined && openId !== missing ? openId : restoring
-  const target = first && loaded ? (around ?? destination(first, loaded, needed)) : undefined
+  // A refresh can drop a window with selected photos. Find them by ID before
+  // offering actions again. Never infer their new positions from old offsets.
+  const unplaced = loaded && picked ? firstMissing(loaded, picked) : undefined
+  // Reconfirm a large selection after a reset instead of walking the entire list
+  // one window at a time, or silently offering actions on the remaining subset.
+  const missingSelection = !!unplaced && (missing === unplaced || (picked?.size ?? 0) > WINDOW)
+  const around = openId && open === undefined ? openId : missingSelection ? undefined : unplaced
+  const target =
+    first && loaded
+      ? around && around !== missing
+        ? around
+        : destination(first, loaded, needed)
+      : undefined
   const overview = !first?.dates
   const pickedNow = useSteady(() => picked)
   const rangeNow = useSteady(() => needed)
@@ -131,29 +144,38 @@ export function useLibraryWindows(
     })
   }, [client, key, revision])
   useEffect(() => {
-    if (!revision || target === undefined || stopped) return
+    if (!revision || stopped) return
+    const restoring = last.current && last.current.revision !== revision ? last.current : null
+    const request = restoring?.id ?? target
+    if (request === undefined) return
     const controller = new AbortController()
     const { signal } = controller
-    void fetchLibraryWindow(revision, target, overview, signal)
+    void fetchLibraryWindow(revision, request, overview, signal)
       .then((page) => {
         if (signal.aborted) return
         if (
           page.revision !== revision ||
           page.total !== first?.total ||
           !page.assets.length ||
-          (typeof target === 'number' && target !== page.start) ||
+          (typeof request === 'number' && request !== page.start) ||
+          (typeof request === 'string' &&
+            (page.position == null ||
+              page.assets[page.position - page.start]?.asset_id !== request)) ||
           page.assets.some((asset) => asset.is_paired)
         ) {
           fallback()
           return
         }
         conflicts.current = 0
-        if (typeof target === 'string') {
-          if (target === restoring && page.position != null && place.current.anchor) {
-            place.current.anchor.index = page.position
-            setRestoreKey((prev) => prev + 1)
-          }
-          setRestoring(undefined)
+        if (
+          restoring &&
+          last.current === restoring &&
+          page.position != null &&
+          place.current.anchor
+        ) {
+          last.current = null
+          place.current.anchor.index = page.position
+          setRestoreKey((prev) => prev + 1)
         }
         client.setQueryData<Pages>(
           key,
@@ -165,9 +187,9 @@ export function useLibraryWindows(
         if (error.status === 409) {
           if (++conflicts.current > 2) fallback()
           else refresh()
-        } else if (error.status === 404 && typeof target === 'string') {
-          setMissing(target)
-          setRestoring(undefined)
+        } else if (error.status === 404 && typeof request === 'string') {
+          last.current = null
+          setMissing(request)
         } else if (error.status === 404 || error.status === 422) fallback()
         else setFailed(revision)
       })
@@ -182,7 +204,7 @@ export function useLibraryWindows(
     pickedNow,
     rangeNow,
     refresh,
-    restoring,
+    missing,
     revision,
     stopped,
     target,
@@ -240,5 +262,12 @@ export function useLibraryWindows(
       if ((error as { status?: number }).status === 409) refresh()
     }
   }
-  return { load, stopped, retry, select, restoreKey }
+  return {
+    load,
+    stopped,
+    retry,
+    select,
+    restoreKey,
+    missingSelection,
+  }
 }

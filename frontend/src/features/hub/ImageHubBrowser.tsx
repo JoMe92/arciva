@@ -780,21 +780,35 @@ export default function ImageHubBrowser({
         : tiles,
     [currentProjectId, mode, tiles]
   )
-  const selectRange = (from: number, to: number, all = false) => {
-    void windows.select(
-      from,
-      to,
-      (ids) => {
-        lastPickedRef.current = ids[from < to ? ids.length - 1 : 0]
-        setPicked((prev) => new Set(all ? ids : [...(prev ?? []), ...ids]))
-      },
-      () =>
-        setNotice({
-          message: t('Could not load the selection. Please select the photos again.'),
-          failed: true,
-        })
-    )
-  }
+  const selectionFailed = useSteady(() => {
+    setNotice({
+      message: t('Could not load the selection. Please select the photos again.'),
+      failed: true,
+    })
+  })
+  const clearMissingSelection = useSteady(() => {
+    setPicked(null)
+    selectionFailed()
+  })
+  useEffect(() => {
+    if (windows.missingSelection) clearMissingSelection()
+  }, [clearMissingSelection, windows.missingSelection])
+  const selectRange = useSteady((from: number, to: number, all = false) => {
+    const apply = (ids: string[]) => {
+      lastPickedRef.current = ids[from < to ? ids.length - 1 : 0]
+      setPicked((prev) => new Set(all ? ids : [...(prev ?? []), ...ids]))
+    }
+    if (!all && loaded && Math.abs(to - from) < tiles.length) {
+      const ids = []
+      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+        const tile = loaded.at(i)
+        if (!tile) break
+        ids.push(tile.id)
+      }
+      if (ids.length === Math.abs(to - from) + 1) return apply(ids)
+    }
+    void windows.select(from, to, apply, selectionFailed)
+  })
   const pickAll =
     selectable.length && !single
       ? () => {

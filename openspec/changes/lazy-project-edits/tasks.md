@@ -5,5 +5,5 @@
       RAW development for list-wide checks directly from the recipe.
 - [x] Use the same values for the open photo, grid, strip, comparison, slideshow and export.
 - [x] Keep a selection and its undo step independent of the cache window.
-- [ ] Verify delayed answers, pending changes, conflicts and recovery without a connection.
+- [x] Verify delayed answers, pending changes, conflicts and recovery without a connection.
 - [x] Count conversions in the workspace with a synthetic large project.

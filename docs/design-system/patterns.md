@@ -137,7 +137,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Zoom follows the finger or the pointer.
 - At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11), also on a screen with 1.5 or 2 pixels per point. A photo that is a pixel too wide, or starts between two pixels, is drawn anew by the browser and loses its finest detail, grain first. `photoPixels.ts` puts size and place on whole pixels.
 - "Hold to show the original" compares with the photo before the edits.
-- An open photo looks and works the same wherever it was opened from: in a project, in the library, in a shared gallery.
+- The same version of a photo looks and works the same wherever it is opened (PHOTO-9). A project shows its own edits. The library shows the original without project edits, even when filtered to one project. An imported export already includes the changes made before import.
+- If the photo belongs to a project, say which version is on view beside the controls. Name every project and mark the ones with known edits. Open the same shot in the chosen project, even when several have edits. Never pick one by order or date. Hide the explanation with the controls in "Only the photo".
 - In a strip of photos, at least two are in sight on each side of the open one. The strip moves only as far as that needs.
 
 ## Suggestions of the AI

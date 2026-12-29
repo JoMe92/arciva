@@ -57,6 +57,12 @@ A search by [meaning](suggestions.md) cannot be saved, only a search for words.
 
 If you come back within a few minutes, the library is as you left it.
 
+## See the edits of a project
+
+Open a photo in the library to see the original without project edits. This also applies when you have chosen a project as the source. If you imported an export, the changes already in that file stay visible.
+
+Each project can have its own edits. Choose its name below the photo, or on a phone choose **More** and then the project. **Edited** marks projects with saved edits. The same photo opens in the project you choose.
+
 ## Work with several photos
 
 Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects, and `Shift` with a click selects all photos on the way from the last one. The most common actions are above the photos, on a phone at the bottom, and all others under **More**. You can then:

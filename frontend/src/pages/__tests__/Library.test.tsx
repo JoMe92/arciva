@@ -797,7 +797,7 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.contextMenu(await tile('one'), { button: 2 })
     expect(screen.getByRole('menu', { name: 'Photo' })).toHaveTextContent('one.jpg')
-    expect(screen.getByRole('menuitem', { name: 'Go to Alps' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Open in Alps' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     expect(screen.queryByRole('menu')).toBeNull()

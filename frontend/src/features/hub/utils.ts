@@ -276,6 +276,10 @@ export function withTurned(
   }
 }
 
+export function hasProjectEdits(project: NonNullable<ImageHubAsset['projects']>[number]) {
+  return Object.values(project.metadata_state?.edits ?? {}).some(Boolean)
+}
+
 /** Whether the photo has edits in the project it was added to last, or may have some. */
 export function hasLatestEdits(asset: ImageHubAsset): boolean {
   if (isUnknown(asset)) return true
@@ -284,7 +288,7 @@ export function hasLatestEdits(asset: ImageHubAsset): boolean {
       Date.parse(project.linked_at) > Date.parse(last.linked_at) ? project : last,
     asset.projects[0]
   )
-  return Object.values(latest?.metadata_state?.edits ?? {}).some(Boolean)
+  return latest ? hasProjectEdits(latest) : false
 }
 
 /** Whether the photo is in a project, or may be in one. */

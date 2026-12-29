@@ -27,6 +27,7 @@ import {
 } from '../../workspace/components/icons'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
+import { projectVersions } from '../projectVersions'
 import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
@@ -95,7 +96,8 @@ export default function PhotoViewer({
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const asking = useAgentOpen()
-  const { primary: photo } = useKnownTile(tiles[index])
+  const tile = useKnownTile(tiles[index])
+  const { primary: photo } = tile
   const previous = useKnownTile(tiles[index - 1] as HubTile | undefined)
   const next = useKnownTile(tiles[index + 1] as HubTile | undefined)
   const inTrash = Boolean(onRestore)
@@ -176,8 +178,6 @@ export default function PhotoViewer({
     event.stopPropagation()
   }
 
-  // The project opens with the photo, so that it can be rated and edited at once.
-  const inEditor = photo.on_phone ? { photo: photo.asset_id } : undefined
   const deleteLabel = inTrash ? t('Delete for good') : alone ? t('Remove…') : t('Move to trash')
   const actions: ViewerAction[] = []
   if (onRestore)
@@ -261,16 +261,7 @@ export default function PhotoViewer({
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: onChangeTexts,
     })
-  const projects: ViewerAction[] = inTrash
-    ? []
-    : (photo.projects ?? []).slice(0, 3).map((project, position) => ({
-        key: project.project_id,
-        more: true,
-        separated: !position,
-        label: t('Go to {title}', { title: project.title }),
-        icon: <FolderIcon className="h-5 w-5" />,
-        onSelect: () => navigate(`/projects/${project.project_id}`, { state: inEditor }),
-      }))
+  const projects = inTrash ? [] : projectVersions(tile, navigate)
   const remove: ViewerAction = {
     key: 'trash',
     separated: true,
@@ -472,6 +463,16 @@ export default function PhotoViewer({
         </button>
       </div>
 
+      {!photoOnly && !isVideo && projects.length ? (
+        <p className="flex-shrink-0 px-4 py-1 text-footnote text-white/80">
+          {photo.exported
+            ? t('Imported export without project edits.')
+            : t('Original without project edits.')}{' '}
+          {compact
+            ? t('Choose a project under More.')
+            : t('Choose a project to see its version.')}
+        </p>
+      ) : null}
       {photo.on_phone && (photo.type === 'RAW' || !photo.projects?.length || !needsServer()) ? (
         <p className={`flex-shrink-0 px-4 pt-3 text-footnote ${photoOnly ? 'hidden' : ''}`}>
           {photo.type === 'RAW'
@@ -530,15 +531,17 @@ export default function PhotoViewer({
               </button>
             </>
           )}
-          {photo.projects?.map((project) => (
+          {projects.map(({ key, to, state, title, label, hint }) => (
             <Link
-              key={project.project_id}
-              to={`/projects/${project.project_id}`}
-              state={inEditor}
+              key={key}
+              to={to}
+              state={state}
+              title={label}
               className="btn btn--photo max-w-full bg-white/10 hover:bg-white/20"
             >
               <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-              <span className="truncate">{project.title}</span>
+              <span className="truncate">{title}</span>
+              {hint ? <span className="text-footnote text-white/80">{hint}</span> : null}
             </Link>
           ))}
         </div>

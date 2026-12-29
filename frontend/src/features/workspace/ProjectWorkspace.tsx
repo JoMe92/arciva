@@ -884,7 +884,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const prevPhotosRef = useRef<Photo[]>([])
   const currentPhotoIdRef = useRef<string | null>(null)
   const [visit] = useState(() => (id ? lastVisit(id) : undefined))
-  const [desktopView, setDesktopView] = useState<'grid' | 'detail'>(visit?.view ?? 'grid')
+  // A link may point past the first page. Do not open a different photo while it loads.
+  const askedPhotoId = (location.state as { photo?: string } | null)?.photo
+  const [desktopView, setDesktopView] = useState<'grid' | 'detail'>(
+    askedPhotoId ? 'grid' : (visit?.view ?? 'grid')
+  )
   const compactNav =
     (location.state as { workspace?: CompactNavState } | null)?.workspace ?? COMPACT_ROOT
   const activeMobilePanel = compactNav.panel
@@ -1859,9 +1863,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [exportDialogOpen, visible.length])
 
   useOpenPhotoPlace(visible, current, setCurrent, currentPhotoIdRef)
-  // Another page may ask for a photo of this project.
-  const askedPhotoId = (location.state as { photo?: string } | null)?.photo
-  const wantedPhotoId = askedPhotoId && photoIdNow(askedPhotoId)
+  // A filtered library can link to the JPEG alone while the project stacks the pair.
+  const linkedId = askedPhotoId && photoIdNow(askedPhotoId)
+  const wantedPhotoId =
+    linkedId && stackPairsEnabled && !positions.has(linkedId)
+      ? (photoById.get(linkedId)?.stackPrimaryAssetId ?? linkedId)
+      : linkedId
   const shownWantedRef = useRef<string | null>(null)
   // It may lie below others.
   const wantedStack = wantedPhotoId && stacks.byPhoto.get(wantedPhotoId)?.cover_id
@@ -1872,13 +1879,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (!wantedPhotoId || shownWantedRef.current === location.key) return
     const index = positions.get(wantedPhotoId)
-    if (index === undefined) return
+    if (index === undefined) {
+      if (photoById.get(wantedPhotoId)?.rejected) setHideRejected(false)
+      return
+    }
     shownWantedRef.current = location.key
     currentPhotoIdRef.current = wantedPhotoId
     setCurrent(index)
     setDesktopView('detail')
     setSelectedPhotoIds(new Set([wantedPhotoId]))
-  }, [location.key, positions, wantedPhotoId])
+    // Back from a link returns to the library, without an extra stop in the grid.
+    if (isMobileLayout && !compactNav.photoOpen)
+      pushCompactNav({ panel: 'photos', photoOpen: true }, true)
+  }, [
+    compactNav.photoOpen,
+    isMobileLayout,
+    location.key,
+    photoById,
+    positions,
+    pushCompactNav,
+    wantedPhotoId,
+  ])
 
   useEffect(() => {
     setSelectedPhotoIds((prev) => {

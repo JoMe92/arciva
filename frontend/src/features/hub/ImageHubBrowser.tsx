@@ -70,6 +70,7 @@ import {
   withProject,
   withTurned,
 } from './utils'
+import { projectVersions } from './projectVersions'
 import { isUnknown, knownTile, unpackPhotos, useIsMissed, useKnownTile } from './lightPhotos'
 import { selectedInOrder } from '../../shared/selectedInOrder'
 import { usePhotoPlace } from '../../shared/photoPlaces'
@@ -122,7 +123,6 @@ import { useSteady } from '../../shared/hooks/useSteady'
 import {
   CalendarIcon,
   CheckIcon,
-  FolderIcon,
   ImportIcon,
   PreviewIcon,
   LabelIcon,
@@ -1323,15 +1323,7 @@ export default function ImageHubBrowser({
               icon: <PreviewIcon className="h-5 w-5" />,
               onSelect: () => showPhoto(tile),
             },
-            ...(tile.primary.projects ?? []).slice(0, 3).map((project) => ({
-              key: project.project_id,
-              label: t('Go to {title}', { title: project.title }),
-              icon: <FolderIcon className="h-5 w-5" />,
-              onSelect: () =>
-                navigate(`/projects/${project.project_id}`, {
-                  state: { photo: tile.primary.asset_id },
-                }),
-            })),
+            ...projectVersions(tile, navigate),
           ]
         : []),
       ...(picked?.has(tile.id)

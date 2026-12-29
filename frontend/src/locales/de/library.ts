@@ -40,7 +40,11 @@ const texts: Texts = {
   'Select at most {MOST_AT_ONCE} at once, for example a year or a folder.':
     'Wähle höchstens {MOST_AT_ONCE} auf einmal aus, zum Beispiel ein Jahr oder einen Ordner.',
   'Shift + R': 'Umschalt + R',
-  'Go to {title}': 'Zu „{title}“ gehen',
+  'Open in {title}': 'In „{title}“ öffnen',
+  'Original without project edits.': 'Original ohne Bearbeitungen aus Projekten.',
+  'Imported export without project edits.': 'Importierter Export ohne weitere Bearbeitungen.',
+  'Choose a project under More.': 'Wähle unter „Mehr“ ein Projekt.',
+  'Choose a project to see its version.': 'Wähle ein Projekt, um seine Version zu sehen.',
   'Import photos': 'Fotos importieren',
   'Select photos': 'Fotos auswählen',
   'Select all': 'Alle auswählen',

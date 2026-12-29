@@ -175,11 +175,27 @@ A user SHALL be able to choose where one or many own photos were taken: on a map
 - **THEN** this photo is not changed
 
 ### Requirement: Open a photo from the library
-A photo in the library SHALL open in a large view that names its projects and leads to them.
+The library SHALL show the photo as imported, with turns that apply everywhere and without applying any project's edits. This also applies when browsing a single project in the library. For a photo that belongs to a project, the large view SHALL explain the difference, name every project and indicate known edits using the project references already loaded with the photo. It MUST NOT request individual projects or their previews to do so.
 
-#### Scenario: Go to the project
-- **WHEN** a user opens a photo and chooses its project
-- **THEN** the project opens
+#### Scenario: One project
+- **WHEN** a user opens a photo edited in a single project
+- **THEN** the viewer identifies the original without project edits and offers that project's version
+- **AND** choosing it opens that photo with the project's edits, even if another photo was open there last
+
+#### Scenario: Different edits in several projects
+- **WHEN** two of four projects have different edits of a photo
+- **THEN** the library applies neither and identifies both edited versions by project
+- **AND** all four are reachable on a phone and a desktop, including from the photo menu
+- **AND** choosing the fourth opens the same photo in that project
+
+#### Scenario: A stacked pair
+- **WHEN** a user opens a RAW and JPEG pair and chooses a project
+- **THEN** the project opens its version of the shot, even if it contains only one of the files
+
+#### Scenario: The project has not shown the photo yet
+- **WHEN** a user follows a photo link and the project has only loaded the first page
+- **THEN** it waits for the requested photo before opening the detail view
+- **AND** if the photo is hidden as rejected, the project reveals it without changing its mark
 
 #### Scenario: Back on a phone
 - **WHEN** a user uses the back gesture in the large view
@@ -555,6 +571,11 @@ A photo of a group SHALL open in a large view that steps through the shots of th
 #### Scenario: Same detail
 - **WHEN** a user magnifies a detail and goes to the next shot
 - **THEN** the same place is shown at the same size
+
+#### Scenario: The project has not shown the photo yet
+- **WHEN** a user follows a photo link and the project has only loaded the first page
+- **THEN** it waits for the requested photo before opening the detail view
+- **AND** if the photo is hidden as rejected, the project reveals it without changing its mark
 
 #### Scenario: Back on a phone
 - **WHEN** a user uses the back gesture in the large view

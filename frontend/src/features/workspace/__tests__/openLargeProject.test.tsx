@@ -111,13 +111,13 @@ function BrowserButtons() {
   return null
 }
 
-function open(address = '/projects/p') {
+function open(address = '/projects/p', photo?: string) {
   return render(
     <ThemeProvider>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter initialEntries={[address]}>
+        <MemoryRouter initialEntries={[photo ? { pathname: address, state: { photo } } : address]}>
           <BrowserButtons />
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
@@ -150,6 +150,19 @@ afterEach(() => {
 })
 
 for (const phone of [false, true]) {
+  it(`opens the exact shot from the library after it loads, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    serve(TOTAL)
+    open('/projects/p', phone ? 'jpeg-150' : 'raw-150')
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText(phone ? '100 photos so far' : /of 100 so far/)
+
+    const all = files(302)
+    all[301].rejected = true
+    await act(async () => complete(all))
+    expect((await screen.findAllByText(/151 of 151/))[0]).toBeInTheDocument()
+  })
+
   it(`never says that a project is empty while it loads, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)
     serve(TOTAL)

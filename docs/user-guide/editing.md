@@ -242,6 +242,7 @@ A look is a finished style that lies over your own edits. Open **Edit → Looks*
 
 - **Strength**, below the pictures, makes the look weaker, down to nothing. It is there as soon as you have chosen a look. On a very small screen, it is at the end of the looks: tap the value beside the title, such as **100 %**, to get there.
 - **All**, **Own**, **Color**, **Black & White** and **Film** show only the looks of this group.
+- Without a connection, you can still choose a built-in look or one that has already loaded. Your other looks appear automatically when you are back online.
 - If a look has a camera profile, Arciva also sets it in **Develop** for a RAW photo, and tells you. When you take the look away, the profile from before comes back, unless you have chosen another one.
 - If you have set grain or a vignette yourself, yours count, and not those of the look.
 

@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
 import ImportStatus from '../../features/hub/components/ImportStatus'
@@ -97,8 +97,7 @@ const photo = (id: string, projects: string[] = []): ImageHubAsset => ({
   projects: projects.map((title) => ({ project_id: title, title, linked_at: '' })),
 })
 
-function renderLibrary() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderLibrary(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
@@ -340,6 +339,52 @@ describe('Library', () => {
     // The answer about the features is there.
     expect(await screen.findByLabelText('Phone photos')).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull()
+  })
+
+  it.each([1440, 360])('waits for albums beside cached photos at %i px', async (width) => {
+    window.innerWidth = width
+    const client = new QueryClient()
+    client.setQueryData(['imagehub-assets', { mode: 'all' }, undefined], {
+      pages: [{ assets: [photo('one')], total: 1, next_cursor: null }],
+      pageParams: [null],
+    })
+    vi.mocked(fetchAlbums).mockResolvedValue([
+      { id: 'a1', name: 'Best RAW', filters: { types: ['RAW'] } },
+    ])
+    onlineManager.setOnline(false)
+    try {
+      renderLibrary(client)
+      expect(await tile('one')).toBeEnabled()
+      if (width === 360) {
+        expect(screen.queryByText('No connection')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+      }
+      expect(fetchAlbums).not.toHaveBeenCalled()
+      expect(screen.queryByText('No connection')).toBeInTheDocument()
+      expect(screen.getByText(/Your albums will load automatically/)).toBeVisible()
+
+      act(() => onlineManager.setOnline(true))
+      const album = await screen.findByRole('button', { name: 'Best RAW' })
+      expect(screen.queryByText('No connection')).not.toBeInTheDocument()
+      act(() => onlineManager.setOnline(false))
+      expect(screen.queryByText('No connection')).not.toBeInTheDocument()
+      fireEvent.click(album)
+      expect(album).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      act(() => onlineManager.setOnline(true))
+    }
+  })
+
+  it('lets the user retry a failed album list without reloading the photos', async () => {
+    vi.mocked(fetchAlbums).mockRejectedValueOnce(new Error('unavailable'))
+    renderLibrary()
+    expect(await tile('one')).toBeEnabled()
+    const message = await screen.findByText('Your albums could not be loaded.')
+    const requests = fetchAssets.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(message).not.toBeInTheDocument())
+    expect(fetchAlbums).toHaveBeenCalledTimes(2)
+    expect(fetchAssets).toHaveBeenCalledTimes(requests)
   })
 
   it.each([

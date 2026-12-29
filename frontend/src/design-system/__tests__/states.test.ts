@@ -114,7 +114,7 @@ describe('waiting', () => {
 
     const own = places((text) => {
       const all = text.match(/\b(t|say)\('Loading/g) ?? []
-      const shared = text.match(/<Loading>\{t\('Loading/g) ?? []
+      const shared = text.match(/<Loading\b[^>]*>\s*\{t\('Loading/g) ?? []
       return all.length - shared.length
     })
     expectNoMoreThan(own, {

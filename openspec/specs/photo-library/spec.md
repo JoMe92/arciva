@@ -106,6 +106,11 @@ A user SHALL be able to save a search with filters under a name, open it and del
 - **WHEN** a user with albums opens the library on a phone upright, and nothing is searched or filtered
 - **THEN** the controls above the photos take two rows, and the albums appear with "Filters"
 
+#### Scenario: Albums while the library is offline
+- **WHEN** the photos are in sight and the album row opens without a connection
+- **THEN** albums already loaded stay usable. If the first answer is missing, the row says that the albums will load automatically when the connection returns
+- **AND** the albums appear without reloading the library. If the request fails, "Try again" requests only the albums
+
 #### Scenario: New photo
 - **WHEN** a photo that matches an album is imported after the album was saved
 - **THEN** the album shows it

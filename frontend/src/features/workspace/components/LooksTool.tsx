@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import LoadFailed from '../../../components/LoadFailed'
+import Loading from '../../../components/Loading'
 import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import PanelBar from '../../../components/PanelBar'
 import { deleteLook, fetchLooks, type Look as SavedLook } from '../../../shared/api/looks'
@@ -59,12 +60,10 @@ export function LooksTool({
   const [focused, setFocused] = useState<string | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const groupsRef = useScrollEdges<HTMLDivElement>()
-  const { data, isError, isPending, failureCount, refetch } = useQuery({
+  const { data, isError, isPending, refetch } = useQuery({
     queryKey: LOOKS_KEY,
     queryFn: fetchLooks,
   })
-  // The own looks come first, so the others would move when they arrive.
-  const isWaiting = isPending && !failureCount
   const own = useMemo(() => data ?? [], [data])
   const remove = useMutation({
     mutationFn: deleteLook,
@@ -259,21 +258,19 @@ export function LooksTool({
           {t('The look could not be deleted.')}
         </p>
       ) : null}
-      {isError ? (
+      {isPending ? (
+        <Loading
+          inlineOfflineHint={t('Your looks will load automatically when you are back online.')}
+        >
+          {t('Loading your looks…')}
+        </Loading>
+      ) : isError ? (
         <LoadFailed onRetry={refetch}>{t('Your looks could not be loaded.')}</LoadFailed>
       ) : null}
 
       <div role="group" aria-label={t('Looks')} className="tile-choice">
         {tile(null)}
-        {isWaiting
-          ? Array.from({ length: 8 }, (_, index) => (
-              <span
-                key={index}
-                className="min-h-24 rounded-tile border border-border bg-surface-muted"
-                aria-hidden="true"
-              />
-            ))
-          : shown.map(tile)}
+        {shown.map(tile)}
       </div>
       {chosen === 'own' && data && !own.length ? (
         <p className="text-footnote text-text-muted">

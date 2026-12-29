@@ -306,6 +306,10 @@ const texts: Texts = {
   'Loading the storage at home…': 'Speicher zu Hause wird geladen…',
   Shots: 'Aufnahmen',
   'Show {original_filename}': '{original_filename} anzeigen',
+  'Loading your albums…': 'Deine Alben werden geladen…',
+  'Your albums will load automatically when you are back online.':
+    'Deine Alben werden automatisch geladen, sobald du wieder online bist.',
+  'Your albums could not be loaded.': 'Deine Alben konnten nicht geladen werden.',
   // features/hub/components/SmartAlbums.tsx
   'Delete “{name}”': '„{name}“ löschen',
   'The photos stay': 'Die Fotos bleiben',

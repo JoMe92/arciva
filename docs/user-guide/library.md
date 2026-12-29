@@ -51,6 +51,8 @@ A search with filters that you need again can be kept: search or set the **Filte
 
 An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters, choose **Save as album…** again, enter the same name and choose **Replace**. **Delete album** removes only the album, never photos.
 
+Without a connection, you can still choose an album that has already loaded. If the list is missing, it loads automatically when you are back online. If loading fails, **Try again** reloads just the albums.
+
 A search by [meaning](suggestions.md) cannot be saved, only a search for words.
 
 If you come back within a few minutes, the library is as you left it.

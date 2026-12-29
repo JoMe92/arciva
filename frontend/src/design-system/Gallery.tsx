@@ -14,6 +14,7 @@ import HelpLink from '../components/HelpLink'
 import List, { ListRow } from '../components/List'
 import Loading from '../components/Loading'
 import LoadFailed from '../components/LoadFailed'
+import NoConnection from '../components/NoConnection'
 import NoResults from '../components/NoResults'
 import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
@@ -742,6 +743,9 @@ function Messages({ onNotice }: { onNotice: () => void }) {
         </Case>
         <Case when="A page or list loads: one sentence where the content will be">
           <Loading>Loading the galleries…</Loading>
+        </Case>
+        <Case when="Only part of a panel needs the connection">
+          <NoConnection inlineHint="Your looks will load automatically when you are back online." />
         </Case>
         <Case when="Selected: border and tick. Its number is always in sight">
           <Row>

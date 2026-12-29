@@ -492,11 +492,12 @@ export default function ImageHubBrowser({
   // Words that are searched by their meaning, or by a photo, cannot be looked up again.
   const albumFilters = meaning.active || alike ? undefined : filtersPayload
   const [namingAlbum, setNamingAlbum] = useState(false)
-  const { data: albums = [] } = useQuery({
+  const albumQuery = useQuery({
     queryKey: ALBUMS_KEY,
     queryFn: fetchAlbums,
     enabled: canDo('search'),
   })
+  const albums = albumQuery.data ?? []
   const activeAlbum = albumFilters
     ? albums.find((album) => sameFilters(album.filters, albumFilters))
     : undefined
@@ -1663,6 +1664,9 @@ export default function ImageHubBrowser({
     !tiles.length
 
   const arriving = libraryEmpty && (importing || Boolean(server?.waiting))
+  // On a phone, the albums would take a third row while nothing is filtered.
+  const showAlbums =
+    !libraryEmpty && canDo('search') && (!compact || filtersOpen || (!short && !!filtersPayload))
 
   return (
     <>
@@ -1753,10 +1757,19 @@ export default function ImageHubBrowser({
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
-        {libraryEmpty ||
-        !canDo('search') ||
-        (compact && !filtersOpen && (short || !filtersPayload)) ? null : (
-          // On a phone, they would be a third row above the photos while nothing is filtered.
+        {/* While the whole library waits, the photo grid already says so. */}
+        {showAlbums && albumQuery.isPending && !loading ? (
+          <Loading
+            inlineOfflineHint={t('Your albums will load automatically when you are back online.')}
+          >
+            {t('Loading your albums…')}
+          </Loading>
+        ) : showAlbums && albumQuery.isError ? (
+          <LoadFailed onRetry={albumQuery.refetch} busy={albumQuery.isFetching}>
+            {t('Your albums could not be loaded.')}
+          </LoadFailed>
+        ) : null}
+        {showAlbums ? (
           <SmartAlbums
             albums={albums}
             active={activeAlbum}
@@ -1773,7 +1786,7 @@ export default function ImageHubBrowser({
               )
             }}
           />
-        )}
+        ) : null}
 
         {libraryEmpty || unanswered ? null : (
           <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />

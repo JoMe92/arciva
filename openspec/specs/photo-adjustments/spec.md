@@ -268,6 +268,12 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **WHEN** the user chooses the group "Black & White"
 - **THEN** the built-in looks and the own ones of this group are shown, and "None" stays the first picture
 
+#### Scenario: Open Looks before the saved looks arrive
+- **WHEN** a user opens Looks and the first request for their own looks is still pending
+- **THEN** the built-in looks and "None" are available, and "Own" does not claim to be empty
+- **AND** without a connection the panel says that the user's looks will load automatically when the connection returns
+- **AND** when they arrive, the chosen look stays applied. A failed request offers "Try again" beside the looks
+
 #### Scenario: See before choosing
 - **WHEN** the user opens the looks for a photo
 - **THEN** each look is shown on this photo with its other edits, and the photo itself does not wait for these pictures

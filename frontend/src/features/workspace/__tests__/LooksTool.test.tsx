@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { LooksTool } from '../components/LooksTool'
 import { applyLook, type Look } from '../lookSteps'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
@@ -76,6 +76,44 @@ describe('LooksTool', () => {
     vi.mocked(saveLook).mockResolvedValue(evening)
     vi.mocked(updateLook).mockResolvedValue(evening)
     vi.mocked(deleteLook).mockResolvedValue()
+  })
+
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true))
+  })
+
+  it('keeps built-in looks usable while the first answer waits for the network', async () => {
+    onlineManager.setOnline(false)
+    const { state } = renderTool()
+    expect(fetchLooks).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Mono' })).toBeInTheDocument()
+    expect(screen.getByText('No connection')).toBeVisible()
+    expect(screen.getByText(/Your looks will load automatically/)).toBeVisible()
+    fireEvent.click(look('Own'))
+    expect(screen.queryByText(/You have no looks/)).not.toBeInTheDocument()
+    fireEvent.click(look('All'))
+    fireEvent.click(look('Mono'))
+    expect(state().look?.id).toBe('mono')
+
+    act(() => onlineManager.setOnline(true))
+    expect(look('Mono')).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByRole('button', { name: 'Evening' })).toBeEnabled()
+    expect(screen.queryByText('No connection')).not.toBeInTheDocument()
+    act(() => onlineManager.setOnline(false))
+    expect(screen.queryByText('No connection')).not.toBeInTheDocument()
+    fireEvent.click(look('Evening'))
+    expect(state().look?.id).toBe('l1')
+  })
+
+  it('offers built-in looks while loading and lets the user retry a failed request', async () => {
+    vi.mocked(fetchLooks).mockRejectedValueOnce(new Error('unavailable'))
+    renderTool()
+    expect(screen.queryByRole('button', { name: 'Mono' })).toBeInTheDocument()
+    expect(screen.getByText('Loading your looks…')).toBeVisible()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your looks could not be loaded.')
+    fireEvent.click(look('Try again'))
+    expect(look('Mono')).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Evening' })).toBeEnabled()
   })
 
   it('marks the look in use, also after other edits, and "None" takes it away', async () => {

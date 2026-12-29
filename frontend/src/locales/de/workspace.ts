@@ -411,6 +411,9 @@ const texts: Texts = {
   'You have no looks of your own yet. Edit a photo, then save its edits as a look.':
     'Du hast noch keine eigenen Looks. Bearbeite ein Foto und speichere die Bearbeitung als Look.',
   'The look could not be deleted.': 'Der Look konnte nicht gelöscht werden.',
+  'Loading your looks…': 'Deine Looks werden geladen…',
+  'Your looks will load automatically when you are back online.':
+    'Deine Looks werden automatisch geladen, sobald du wieder online bist.',
   'Your looks could not be loaded.': 'Deine Looks konnten nicht geladen werden.',
   'Delete {name} for good': '{name} endgültig löschen',
   '“{name}” will be deleted for good.': '„{name}“ wird endgültig gelöscht.',

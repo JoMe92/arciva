@@ -361,6 +361,8 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 **Content that could not be loaded:** `LoadFailed.tsx`, in the place of the content, whether it is a page, a list or a part of a panel. One sentence says what is missing, and "Try again" is always beside it, or below it where there is no room. `.field-error` is only for what the user has just done or written.
 
+**A required preview (P7, FB-7, FB-16).** In `MergeDialog.tsx`, keep **Merge** disabled until the latest [HDR or panorama preview](../../openspec/specs/photo-merge/spec.md#requirement-preview) is visible. Even a return to the same shape starts a new request. Show progress in place and ignore earlier pictures and errors. If the preview fails, **Try again** requests just the preview and keeps the choices.
+
 ## Progress
 
 - **Known length:** what happens in words, below it `<progress>` without any class, and below that "12 of 40" in `text-footnote text-text-muted`, or the share if there is nothing to count. Never without a `value`: it would look empty. When the length is no longer known, `.progress-unknown` takes its place.

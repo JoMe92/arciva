@@ -117,7 +117,7 @@ const texts: Texts = {
   'For wide panoramas.': 'Für breite Panoramen.',
   Sphere: 'Kugel',
   'For several rows.': 'Für mehrere Reihen.',
-  'The photos could not be merged.': 'Die Fotos konnten nicht zusammengefügt werden.',
+  'Could not show the preview.': 'Die Vorschau konnte nicht angezeigt werden.',
   'The photo could not be made.': 'Das Foto konnte nicht erstellt werden.',
   'Merging…': 'Wird zusammengefügt…',
   Merge: 'Zusammenfügen',

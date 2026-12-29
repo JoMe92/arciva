@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
+import LoadFailed from '../../components/LoadFailed'
 import Loading from '../../components/Loading'
 import OptionCards from '../../components/OptionCards'
 import {
@@ -8,6 +9,7 @@ import {
   previewMerge,
   type MergeKind,
   type PanoramaShape,
+  type PhotoMerge,
 } from '../../shared/api/photoMerges'
 import type { Photo } from './types'
 import { t } from '../../shared/i18n'
@@ -26,7 +28,9 @@ const SHAPES: { value: PanoramaShape | ''; title: string; text: string }[] = [
 const messageOf = (reason: unknown, otherwise: string) =>
   (reason instanceof Error && reason.message) || otherwise
 
-type Preview = { shape: string; url?: string; error?: string }
+type Preview =
+  | { request: PhotoMerge; status: 'loading' | 'ready'; url: string }
+  | { request: PhotoMerge; status: 'failed'; reason?: string }
 
 /** Shows what several photos look like as one, and adds that photo to the project. */
 export function MergeDialog({
@@ -49,45 +53,46 @@ export function MergeDialog({
   const [stack, setStack] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  // Returning to a shape needs a new request: its previous URL was revoked on leaving.
+  const request = useMemo<PhotoMerge>(
+    () => ({ kind, asset_ids: ids, shape: shape || undefined }),
+    [projectId, kind, ids, shape, attempt]
+  )
   const [latest, setLatest] = useState<Preview | null>(null)
-  const preview = latest?.shape === shape ? latest : null
+  const preview = latest?.request === request ? latest : null
+  const canMerge = preview?.status === 'ready' && !saving
 
   useEffect(() => {
     const controller = new AbortController()
     let url: string | undefined
-    previewMerge(
-      projectId,
-      { kind, asset_ids: ids, shape: shape || undefined },
-      controller.signal
-    ).then(
+    previewMerge(projectId, request, controller.signal).then(
       (picture) => {
         if (controller.signal.aborted) return
         url = URL.createObjectURL(picture)
-        setLatest({ shape, url })
+        setLatest({ request, status: 'loading', url })
       },
       (reason) => {
         if (controller.signal.aborted) return
-        setLatest({ shape, error: messageOf(reason, t('The photos could not be merged.')) })
+        setLatest({ request, status: 'failed', reason: messageOf(reason, '') })
       }
     )
     return () => {
       controller.abort()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [projectId, kind, ids, shape])
+  }, [projectId, request])
+
+  const finishImage = (next: Preview) =>
+    setLatest((current) => (current === preview ? next : current))
 
   const merge = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!preview?.url || saving) return
+    if (!canMerge) return
     setSaving(true)
     setError(null)
     try {
-      const merged = await mergePhotos(projectId, {
-        kind,
-        asset_ids: ids,
-        shape: shape || undefined,
-        stack,
-      })
+      const merged = await mergePhotos(projectId, { ...request, stack })
       onMerged(merged.asset_id)
     } catch (reason) {
       setError(messageOf(reason, t('The photo could not be made.')))
@@ -103,22 +108,29 @@ export function MergeDialog({
       closeDisabled={saving}
       formId={formId}
       primaryLabel={saving ? t('Merging…') : t('Merge')}
-      primaryDisabled={!preview?.url || saving}
+      primaryDisabled={!canMerge}
     >
       <form id={formId} onSubmit={merge} className="space-y-3">
         <div className="flex h-56 items-center justify-center sm:h-80">
-          {preview?.url ? (
-            <img
-              src={preview.url}
-              alt={t('Preview of the merged photo')}
-              className="max-h-full max-w-full object-contain"
-            />
-          ) : preview?.error ? (
-            <p role="alert" className="field-error text-center">
-              {preview.error}
-            </p>
+          {preview?.status === 'failed' ? (
+            <LoadFailed onRetry={() => setAttempt((n) => n + 1)}>
+              {t('Could not show the preview.')} {preview.reason}
+            </LoadFailed>
           ) : (
-            <Loading>{t('Making a preview…')}</Loading>
+            <>
+              {preview && (
+                <img
+                  key={preview.url}
+                  src={preview.url}
+                  alt={t('Preview of the merged photo')}
+                  hidden={preview.status !== 'ready'}
+                  onLoad={() => finishImage({ ...preview, status: 'ready' })}
+                  onError={() => finishImage({ request, status: 'failed' })}
+                  className="max-h-full max-w-full object-contain"
+                />
+              )}
+              {preview?.status !== 'ready' && <Loading>{t('Making a preview…')}</Loading>}
+            </>
           )}
         </div>
         {error ? (

@@ -127,6 +127,8 @@ Choose **Put on the internet…** at a gallery that is only on your computer or 
 - **Update photos**, which shows the photos with the edits they have now. Link and comments stay
 - **Delete gallery**. The link stops working at once, on the internet within a minute if the gallery host can be reached
 
+In **Change gallery**, **Password for visitors** starts on **Keep** if the gallery has a password. Choose **Replace** and enter a new password of at least 8 characters to change it. Visitors will need the new password even if they opened the gallery before. Choose **Remove** and then **Save and remove password** to let anyone who can open the link see the photos without a password.
+
 ![The shared photos with numbers of selections, stars and comments, and the visitor beside them](images/gallery-feedback.webp "What visitors have said")
 
 Tap a photo to see it as visitors do, with everything they said. There you can answer, mark a comment as done, choose **Use as cover**, or remove the photo from the gallery. It stays in your library.

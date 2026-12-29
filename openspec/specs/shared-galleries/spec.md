@@ -181,6 +181,23 @@ If a gallery has a password, visitors SHALL see nothing of it, not even the titl
 - **WHEN** the owner changes the password
 - **THEN** visitors who were in the gallery have to enter the new one
 
+### Requirement: Editing password protection
+When editing a protected gallery, the owner SHALL have separate choices to keep, replace or remove the password. Keeping it SHALL be the default. Only an explicit removal confirmed on saving SHALL disable protection.
+
+#### Scenario: Keep the password
+- **WHEN** the owner saves other changes with Keep selected, even after typing a replacement
+- **THEN** the request omits `password` and visitors still need the existing password
+
+#### Scenario: Replace the password
+- **WHEN** the owner chooses Replace
+- **THEN** saving requires at least 8 characters after trimming leading and trailing whitespace, and the request sends the trimmed password
+- **AND** the server rejects a password made up of whitespace alone without changing access
+
+#### Scenario: Remove the password
+- **WHEN** the owner chooses Remove
+- **THEN** the dialog explains that anyone who can open the link will see the photos without a password
+- **AND** only confirming with Save and remove password sends `password` as an empty string
+
 ### Requirement: Selection by visitors
 If the owner asks for it, visitors SHALL be able to choose photos of a gallery, and to send the selection with a message. They SHALL enter a name first, and each SHALL have an own selection, on the own server as on the [gallery host](../gallery-host/spec.md). After it was sent, it SHALL NOT change until the owner opens it again. Only the owner SHALL see which photos of the library were chosen.
 

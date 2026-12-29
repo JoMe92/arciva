@@ -346,11 +346,14 @@ const texts: Texts = {
   'for a year': 'ein Jahr',
   'for {days} days': '{days} Tage',
   'until I delete the gallery': 'bis ich die Galerie lösche',
-  'Visitors have to enter a password.': 'Besucher müssen ein Passwort eingeben.',
-  'Change or remove': 'Ändern oder entfernen',
+  'After you save, anyone who can open the link can see the photos without a password.':
+    'Nach dem Speichern kann jeder, der den Link öffnen kann, die Fotos ohne Passwort sehen.',
+  'Use at least {min} characters. Spaces at the start and end do not count. Visitors will need the new password to open the gallery.':
+    'Verwende mindestens {min} Zeichen. Leerzeichen am Anfang und Ende zählen nicht. Besucher brauchen das neue Passwort, um die Galerie zu öffnen.',
+  'Save and remove password': 'Speichern und Passwort entfernen',
   'Password for visitors (optional)': 'Passwort für Besucher (optional)',
-  'Then the link alone is not enough. Send the password in another way than the link, and do not use one of your own.':
-    'Dann reicht der Link allein nicht aus. Schick das Passwort auf einem anderen Weg als den Link, und nimm keines, das du selbst benutzt.',
+  'Use at least {min} characters, excluding spaces at the start and end. Send the password separately from the link and do not use one of your own.':
+    'Verwende mindestens {min} Zeichen ohne die Leerzeichen am Anfang und Ende. Schick das Passwort getrennt vom Link und nimm keines, das du selbst benutzt.',
   'Offer a download button': 'Herunterladen anbieten',
   'Let visitors choose photos': 'Besucher dürfen Fotos auswählen',
   'Number of photos to choose (optional)': 'Gewünschte Anzahl Fotos (optional)',

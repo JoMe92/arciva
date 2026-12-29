@@ -46,6 +46,7 @@ At most three levels lie between a page and a control: a **part** (a tab, a jump
 - **One button for a function.** Two buttons for the same thing in one view make people look for the difference. Keep the one that stands where the thing is, for example deleting in the menu ⋮ of the row. A key and a right-click may lead there as well (MENU-7). Three pairs are meant, because the second one stands where the eye is at that moment: "Clear filters" in an empty result (FB-12) and "Clear all" above the list (FORM-10), "Undo" in the notice (UNDO-1) and the button for undo, and "×" and "Cancel" in a dialog (DLG-6).
 - **One control for a value, with one name.** Two sliders for nearly the same, such as "Brightness" and "Exposure", need names that say the difference, and a sentence. Otherwise one of them goes.
 - **What decides comes first.** Color or black and white, a file or a page, a person or everybody: this choice stands above what depends on it, and the most frequent answer stands first or is chosen already. What makes no sense after it is not there, and comes back with its values when the choice is taken back.
+- **Keep an existing password by default** (FORM-17, FORM-18). Under "Password for visitors", offer "Keep", "Replace" and "Remove". Only "Replace" shows the required field. A blank field never removes protection. For "Remove", say who will gain access and name the removal on the save button (BTN-4, P4).
 
 ## Dialogs
 

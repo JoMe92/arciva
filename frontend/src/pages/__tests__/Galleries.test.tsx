@@ -3,14 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import Galleries from '../Galleries'
+import german from '../../locales/de'
+import { setTexts } from '../../shared/i18n'
 import { ThemeProvider } from '../../shared/theme'
 import * as api from '../../shared/api/galleries'
+import { request } from '../../shared/api/request'
 
 vi.mock('../../shared/api/galleries', async (original) => ({
   ...(await original<typeof api>()),
+  fetchGalleries: vi.fn(),
   fetchFreshGalleries: vi.fn(),
-  changeGallery: vi.fn(),
   deleteGallery: vi.fn(),
+}))
+vi.mock('../../shared/api/request', async (original) => ({
+  ...(await original<object>()),
+  request: vi.fn(async () => ({})),
 }))
 vi.mock('../../shared/api/galleryHost', async (original) => ({
   ...(await original<object>()),
@@ -52,7 +59,19 @@ const choose = async (title: string, entry: string) => {
   fireEvent.click(screen.getByRole('menuitem', { name: entry }))
 }
 
+const updates = () => vi.mocked(request).mock.calls.filter(([, init]) => init?.method === 'PUT')
+
+/** Inspect the actual PUT body, including whether the password key is missing. */
+async function save(name = 'Save') {
+  fireEvent.click(screen.getByRole('button', { name }))
+  await waitFor(() => expect(updates()).toHaveLength(1))
+  const [path, init] = updates()[0]
+  expect(path).toBe('/v1/galleries/one')
+  return JSON.parse(String(init?.body)) as api.GalleryOptions
+}
+
 function show(galleries: api.Gallery[]) {
+  vi.mocked(api.fetchGalleries).mockResolvedValue(galleries)
   vi.mocked(api.fetchFreshGalleries).mockResolvedValue(galleries)
   render(
     <ThemeProvider>
@@ -94,41 +113,90 @@ describe('Galleries', () => {
     expect(screen.getByText(/The link changes/)).toBeInTheDocument()
   })
 
-  it('keeps the password until it is removed', async () => {
-    vi.mocked(api.changeGallery).mockResolvedValue(gallery())
+  it('keeps the password by default and sends no password with other changes', async () => {
     show([gallery({ has_password: true, views: 3 })])
     expect(await screen.findByText(/with password · opened 3 times/)).toBeInTheDocument()
     await choose('Norway', 'Change gallery…')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.changeGallery).toHaveBeenCalled())
-    expect(vi.mocked(api.changeGallery).mock.calls[0][1].password).toBeUndefined()
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const choice = within(screen.getByRole('radiogroup', { name: 'Password for visitors' }))
+    expect(choice.getByRole('radio', { name: 'Keep' })).toBeChecked()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Fjords' } })
+    const body = await save()
+    expect(body.title).toBe('Fjords')
+    expect(body).not.toHaveProperty('password')
+  })
+
+  it('blocks empty, blank and short replacements even on form submission', async () => {
+    show([gallery({ has_password: true })])
     await choose('Norway', 'Change gallery…')
-    fireEvent.click(screen.getByRole('button', { name: 'Change or remove' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(api.changeGallery).toHaveBeenCalledTimes(2))
-    expect(vi.mocked(api.changeGallery).mock.calls[1][1].password).toBe('')
+    fireEvent.click(screen.getByRole('radio', { name: 'Replace' }))
+    const input = screen.getByLabelText('New password')
+    expect(input).toBeRequired()
+    expect(input).toHaveAccessibleDescription(/at least 8 characters/)
+    for (const value of ['', '        \u00a0', '  seven  ']) {
+      fireEvent.change(input, { target: { value } })
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+      fireEvent.submit(input.closest('form')!)
+    }
+    expect(updates()).toHaveLength(0)
+    fireEvent.click(screen.getByRole('radio', { name: 'Keep' }))
+    expect(await save()).not.toHaveProperty('password')
+  })
+
+  it('keeps a replacement draft but sends it only when Replace is chosen', async () => {
+    show([gallery({ has_password: true })])
+    await choose('Norway', 'Change gallery…')
+    fireEvent.click(screen.getByRole('radio', { name: 'Replace' }))
+    const value = '  fjord and sea  '
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Keep' }))
+    expect(screen.queryByLabelText('New password')).toBeNull()
+    fireEvent.click(screen.getByRole('radio', { name: 'Replace' }))
+    expect(screen.getByLabelText('New password')).toHaveValue(value)
+    expect((await save()).password).toBe('fjord and sea')
+  })
+
+  it('warns before removing the password and sends an empty string only on confirmation', async () => {
+    show([gallery({ has_password: true })])
+    await choose('Norway', 'Change gallery…')
+    fireEvent.click(screen.getByRole('radio', { name: 'Remove' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/without a password/)
+    expect(updates()).toHaveLength(0)
+    expect((await save('Save and remove password')).password).toBe('')
+  })
+
+  it('lets the owner take back password removal in German on a phone', async () => {
+    const width = window.innerWidth
+    try {
+      window.innerWidth = 390
+      setTexts(german.texts, german.fromServer)
+      show([gallery({ has_password: true })])
+      fireEvent.click(await screen.findByRole('button', { name: 'Aktionen für Norway' }))
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Galerie ändern…' }))
+      const choice = within(screen.getByRole('radiogroup', { name: 'Passwort für Besucher' }))
+      fireEvent.click(choice.getByRole('radio', { name: 'Entfernen' }))
+      expect(screen.getByRole('alert')).toHaveTextContent(/ohne Passwort/)
+      expect(screen.getByRole('button', { name: 'Speichern und Passwort entfernen' })).toBeEnabled()
+      fireEvent.click(choice.getByRole('radio', { name: 'Behalten' }))
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(await save('Speichern')).not.toHaveProperty('password')
+    } finally {
+      setTexts({})
+      window.innerWidth = width
+    }
   })
 
   it('keeps the end unless it is changed', async () => {
-    vi.mocked(api.changeGallery).mockResolvedValue(gallery())
     show([gallery()])
     await choose('Norway', 'Change gallery…')
     const dialog = screen.getByRole('dialog', { name: 'Change gallery' })
     fireEvent.click(within(dialog).getByLabelText('Offer a download button'))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(api.changeGallery).toHaveBeenCalledWith(
-        'one',
-        expect.objectContaining({
-          title: 'Norway',
-          downloads: true,
-          expires_at: '2999-01-02T12:00:00Z',
-          selection: false,
-          selection_limit: null,
-        })
-      )
-    )
+    expect(await save()).toMatchObject({
+      title: 'Norway',
+      downloads: true,
+      expires_at: '2999-01-02T12:00:00Z',
+      selection: false,
+      selection_limit: null,
+    })
   })
 
   it('leads to a selection that was sent without photos', async () => {

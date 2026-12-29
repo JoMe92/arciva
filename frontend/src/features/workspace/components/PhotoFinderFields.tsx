@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchImageHubFacets } from '../../../shared/api/hub'
+import Field from '../../../components/Field'
 import MeaningSearchBar from '../../ai/MeaningSearchBar'
 import type { PhotoFinder } from '../photoFinder'
 import { t } from '../../../shared/i18n'
@@ -57,21 +58,23 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
       {choices.length ? (
         <div className="grid grid-cols-2 gap-2 short:contents">
           {choices.map(({ label, all, value, set, options }) => (
-            <label key={label} className="field-label min-w-0">
-              {label}
-              <select
-                value={value}
-                onChange={(event) => set(event.target.value)}
-                className="field field--compact"
-              >
-                <option value="">{all}</option>
-                {options.map((option) => (
-                  <option key={option.name} value={option.name}>
-                    {option.name} ({option.asset_count})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Field key={label} label={label}>
+              {(field) => (
+                <select
+                  {...field}
+                  value={value}
+                  onChange={(event) => set(event.target.value)}
+                  className="field field--compact"
+                >
+                  <option value="">{all}</option>
+                  {options.map((option) => (
+                    <option key={option.name} value={option.name}>
+                      {option.name} ({option.asset_count})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           ))}
         </div>
       ) : null}

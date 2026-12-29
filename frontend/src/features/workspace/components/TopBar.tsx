@@ -1,6 +1,7 @@
 import ViewSegments from '../../../components/ViewSegments'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import { canDo } from '../../../shared/library'
+import Field from '../../../components/Field'
 import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import { ProgressSlot } from '../../hub/progressSlot'
@@ -876,12 +877,16 @@ export function FiltersDialog({
           </div>
         ) : null}
         {controls.hasPhonePhotos || controls.source ? (
-          <SourceSelect
-            label={canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}
-            value={controls.source}
-            onChange={controls.setSource}
-            className="field field--compact"
-          />
+          <Field label={canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}>
+            {(field) => (
+              <SourceSelect
+                {...field}
+                value={controls.source}
+                onChange={controls.setSource}
+                className="field field--compact"
+              />
+            )}
+          </Field>
         ) : null}
       </div>
     </OverlayDialog>

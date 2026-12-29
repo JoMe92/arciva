@@ -53,6 +53,17 @@ In both themes, a form and a toolbar SHALL mark the chosen segment with the same
 - **WHEN** the user switches from Info to Edit in a panel
 - **THEN** Edit is the selected tab for that panel and keeps the appearance of a tab
 
+### Requirement: Fields in dialogs
+Dialogs and sheets SHALL use the shared field for entering a value or choosing one from a list. Fields and native color inputs SHALL take their corner radius from `--radius-card`. Search fields SHALL keep their pill shape.
+
+#### Scenario: Edit the texts of a photo
+- **WHEN** a user opens "Title and keywords" on a phone or a desktop
+- **THEN** the title and the multiline caption have the same corners
+
+#### Scenario: Pick a background for a social media image
+- **WHEN** the dialog offers a custom color beside the round swatches
+- **THEN** the color input has the same corner radius as a text field
+
 ### Requirement: Choice of the theme
 The settings SHALL let the user choose between the theme of the device, light and dark, and the choice SHALL be kept on that device.
 

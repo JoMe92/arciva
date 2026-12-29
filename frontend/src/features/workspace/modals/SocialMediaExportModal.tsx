@@ -412,7 +412,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 value={background}
                 disabled={busy}
                 onChange={(event) => setBackground(event.target.value)}
-                className="h-9 w-12 flex-none cursor-pointer rounded-lg border border-[var(--border,#E1D3B9)] bg-transparent p-1 pointer-coarse:h-11 short:w-9 pointer-coarse:short:w-11"
+                className="h-9 w-12 flex-none cursor-pointer border border-[var(--border,#E1D3B9)] bg-transparent p-1 pointer-coarse:h-11 short:w-9 pointer-coarse:short:w-11"
               />
             </fieldset>
           )}

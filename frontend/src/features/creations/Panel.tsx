@@ -68,7 +68,7 @@ function ColorChoice({
         title={t('Own color')}
         value={value}
         onChange={({ target }) => onChange(target.value, `color ${legend}`)}
-        className="h-control w-12 flex-none cursor-pointer rounded-lg border border-border bg-transparent p-1"
+        className="h-control w-12 flex-none cursor-pointer border border-border bg-transparent p-1"
       />
     </fieldset>
   )

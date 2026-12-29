@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import { createCreation } from '../../shared/api/creations'
@@ -148,57 +149,62 @@ export default function NewCreationDialog({
           onChange={chooseKind}
         />
         {kind !== 'pages' ? <p className="field-hint">{HINTS[kind]}</p> : null}
-        <label className="field-label">
-          {t('Format')}
-          <select
-            value={format.id}
-            onChange={({ target }) =>
-              setFormat(FORMATS.find(({ id }) => id === target.value) ?? FORMATS[0])
-            }
-            className="field"
-          >
-            {GROUPS[kind].map((group) => (
-              <optgroup key={group.label} label={group.label}>
-                {group.formats.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+        <Field label={t('Format')}>
+          {(field) => (
+            <select
+              {...field}
+              value={format.id}
+              onChange={({ target }) =>
+                setFormat(FORMATS.find(({ id }) => id === target.value) ?? FORMATS[0])
+              }
+            >
+              {GROUPS[kind].map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.formats.map(({ id, label }) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          )}
+        </Field>
         {!film && videos.size ? (
           <p className="field-hint">{t('Only a film can show videos. They are left out here.')}</p>
         ) : null}
         {photos.length > 1 ? (
-          <label className="field-label">
-            {t('Photos on a page')}
-            <select
-              value={perPage}
-              onChange={({ target }) => setPerPage(Number(target.value))}
-              className="field"
-            >
-              {book ? (
-                <option value={0}>{t('Different from page to page')}</option>
-              ) : photos.length <= MAX_ITEMS ? (
-                <option value={0}>{t('All on one page')}</option>
-              ) : null}
-              {PER_PAGE.filter((count) => count < photos.length).map((count) => (
-                <option key={count} value={count}>
-                  {count}
-                </option>
-              ))}
-            </select>
-            <span className={tooMany ? 'field-error' : 'field-hint'}>
-              {tooMany
+          <Field
+            label={t('Photos on a page')}
+            hint={tooMany ? undefined : countPages(pages)}
+            error={
+              tooMany
                 ? t('{pages} are too many. Up to {MAX_PAGES} are possible.', {
                     pages: countPages(pages),
                     MAX_PAGES,
                   })
-                : countPages(pages)}
-            </span>
-          </label>
+                : undefined
+            }
+          >
+            {(field) => (
+              <select
+                {...field}
+                value={perPage}
+                onChange={({ target }) => setPerPage(Number(target.value))}
+              >
+                {book ? (
+                  <option value={0}>{t('Different from page to page')}</option>
+                ) : photos.length <= MAX_ITEMS ? (
+                  <option value={0}>{t('All on one page')}</option>
+                ) : null}
+                {PER_PAGE.filter((count) => count < photos.length).map((count) => (
+                  <option key={count} value={count}>
+                    {count}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         ) : null}
         {photos.length && !book ? (
           <div>
@@ -213,17 +219,18 @@ export default function NewCreationDialog({
             <p className="field-hint">{t('“Fill” cuts the edges off.')}</p>
           </div>
         ) : null}
-        <label className="field-label">
-          {t('Title')}
-          <input
-            value={title}
-            maxLength={120}
-            onChange={({ target }) => setTitle(target.value)}
-            placeholder={t('Untitled')}
-            enterKeyHint="done"
-            className="field"
-          />
-        </label>
+        <Field label={t('Title')}>
+          {(field) => (
+            <input
+              {...field}
+              value={title}
+              maxLength={120}
+              onChange={({ target }) => setTitle(target.value)}
+              placeholder={t('Untitled')}
+              enterKeyHint="done"
+            />
+          )}
+        </Field>
         {create.error ? (
           <p role="alert" className="field-error">
             {t('Could not create the draft. {message}', { message: create.error.message })}

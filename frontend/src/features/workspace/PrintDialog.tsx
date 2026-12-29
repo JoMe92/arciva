@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import { SkippedPhotos } from './SkippedPhotos'
@@ -208,36 +209,40 @@ export function PrintDialog({
           {problem}
           <LeftOutNote number={leftOut} />
           <div className="grid grid-cols-2 gap-3">
-            <label className="field-label">
-              {t('Paper')}
-              <select
-                value={layout.paper}
-                onChange={(event) => change({ paper: event.target.value as PrintLayout['paper'] })}
-                className="field"
-              >
-                {Object.entries(PAPERS).map(([paper, { label }]) => (
-                  <option key={paper} value={paper}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field-label">
-              {t('Photos per page')}
-              <select
-                value={layout.perPage}
-                onChange={(event) =>
-                  change({ perPage: Number(event.target.value) as PrintLayout['perPage'] })
-                }
-                className="field"
-              >
-                {PER_PAGE.map((count) => (
-                  <option key={count} value={count}>
-                    {count}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Field label={t('Paper')}>
+              {(field) => (
+                <select
+                  {...field}
+                  value={layout.paper}
+                  onChange={(event) =>
+                    change({ paper: event.target.value as PrintLayout['paper'] })
+                  }
+                >
+                  {Object.entries(PAPERS).map(([paper, { label }]) => (
+                    <option key={paper} value={paper}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label={t('Photos per page')}>
+              {(field) => (
+                <select
+                  {...field}
+                  value={layout.perPage}
+                  onChange={(event) =>
+                    change({ perPage: Number(event.target.value) as PrintLayout['perPage'] })
+                  }
+                >
+                  {PER_PAGE.map((count) => (
+                    <option key={count} value={count}>
+                      {count}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           </div>
           <SegmentedChoice
             label={t('Format')}

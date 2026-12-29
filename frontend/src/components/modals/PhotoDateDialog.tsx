@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { PhotoDatesChange } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import SegmentedChoice from '../SegmentedChoice'
+import Field from '../Field'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
@@ -96,28 +97,30 @@ export default function PhotoDateDialog({
         {way === 'set' ? (
           <>
             <div className="grid max-w-sm grid-cols-[3fr_2fr] gap-3">
-              <label className="field-label min-w-0">
-                {t('Date')}
-                <input
-                  type="date"
-                  required
-                  min="1000-01-01"
-                  max="9998-12-31"
-                  value={day}
-                  onChange={(event) => setDay(event.target.value)}
-                  className="field"
-                />
-              </label>
-              <label className="field-label min-w-0">
-                {t('Time')}
-                <input
-                  type="time"
-                  required
-                  value={time}
-                  onChange={(event) => setTime(event.target.value)}
-                  className="field"
-                />
-              </label>
+              <Field label={t('Date')}>
+                {(field) => (
+                  <input
+                    {...field}
+                    type="date"
+                    required
+                    min="1000-01-01"
+                    max="9998-12-31"
+                    value={day}
+                    onChange={(event) => setDay(event.target.value)}
+                  />
+                )}
+              </Field>
+              <Field label={t('Time')}>
+                {(field) => (
+                  <input
+                    {...field}
+                    type="time"
+                    required
+                    value={time}
+                    onChange={(event) => setTime(event.target.value)}
+                  />
+                )}
+              </Field>
             </div>
             {count > 1 ? <p className="field-hint">{t('All photos get the same date.')}</p> : null}
           </>
@@ -133,21 +136,22 @@ export default function PhotoDateDialog({
             />
             <div className="grid max-w-sm grid-cols-3 gap-3">
               {UNITS.map(({ name, label, max }) => (
-                <label key={name} className="field-label min-w-0">
-                  {label}
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={max}
-                    value={span[name] || ''}
-                    placeholder="0"
-                    onChange={(event) =>
-                      setSpan({ ...span, [name]: Math.trunc(Number(event.target.value)) || 0 })
-                    }
-                    className="field"
-                  />
-                </label>
+                <Field key={name} label={label}>
+                  {(field) => (
+                    <input
+                      {...field}
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={max}
+                      value={span[name] || ''}
+                      placeholder="0"
+                      onChange={(event) =>
+                        setSpan({ ...span, [name]: Math.trunc(Number(event.target.value)) || 0 })
+                      }
+                    />
+                  )}
+                </Field>
               ))}
             </div>
             <p className="field-hint" aria-live="polite">

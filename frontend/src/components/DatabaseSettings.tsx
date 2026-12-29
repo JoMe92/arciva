@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../features/auth/AuthContext'
 import { chooseDatabasePlace, fetchDatabasePlace } from '../shared/api/databasePlace'
 import { fromServer, t } from '../shared/i18n'
+import Field from './Field'
 import Section from './Section'
 
 const KEY = ['database-place']
@@ -57,19 +58,20 @@ export default function DatabaseSettings() {
               {t('The database was not moved: {problem}', { problem: fromServer(data.problem) })}
             </p>
           ) : null}
-          <label className="field-label">
-            {t('New folder on a disk of this computer')}
-            <input
-              required
-              className="field"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={1000}
-              value={folder}
-              onChange={(event) => setFolder(event.target.value)}
-            />
-          </label>
+          <Field label={t('New folder on a disk of this computer')}>
+            {(field) => (
+              <input
+                {...field}
+                required
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={1000}
+                value={folder}
+                onChange={(event) => setFolder(event.target.value)}
+              />
+            )}
+          </Field>
           <button
             type="submit"
             className="btn btn--secondary"

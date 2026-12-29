@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import Field from '../../components/Field'
 import type { MenuItem } from '../../components/MenuEntries'
 import { OverflowMenu } from '../../components/OverflowMenu'
 import { galleryLink, type Gallery } from '../../shared/api/galleries'
@@ -160,17 +161,18 @@ export function GalleryLink({
   return (
     <div className="space-y-2">
       {closed ? null : (
-        <label className="field-label">
-          {t('Link')}
-          <input
-            ref={inputRef}
-            type="text"
-            readOnly
-            value={link}
-            onFocus={(event) => event.target.select()}
-            className="field"
-          />
-        </label>
+        <Field label={t('Link')}>
+          {(field) => (
+            <input
+              {...field}
+              ref={inputRef}
+              type="text"
+              readOnly
+              value={link}
+              onFocus={(event) => event.target.select()}
+            />
+          )}
+        </Field>
       )}
       <div className="flex flex-wrap items-center gap-2">
         {!closed ? (
@@ -240,14 +242,9 @@ export function GalleryLink({
         </p>
       ) : null}
       {text !== null ? (
-        <textarea
-          ref={textRef}
-          readOnly
-          rows={5}
-          aria-label={t('Message')}
-          value={text}
-          className="field"
-        />
+        <Field label={t('Message')}>
+          {(field) => <textarea {...field} ref={textRef} readOnly rows={5} value={text} />}
+        </Field>
       ) : null}
     </div>
   )

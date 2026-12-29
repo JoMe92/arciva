@@ -138,18 +138,18 @@ describe('one of several', () => {
   })
 
   it('has the look of a field where it is a list', () => {
+    const hasField = (tag: string) =>
+      tag.includes('className=') ? /className="field[ "]/.test(tag) : tag.includes('{...field}')
     const wrong = Object.keys(LISTS).flatMap((path) =>
       tags(source(path), 'select')
-        .filter((tag) => !/className="[^"]*\bfield\b/.test(tag))
+        .filter((tag) => !hasField(tag))
         .map(() => path)
     )
     expect(wrong).toEqual([])
     const bare = [
       'components/modals/PhotoDateDialog.tsx',
       'features/workspace/components/PhotoFinderFields.tsx',
-    ].flatMap((path) =>
-      tags(source(path), 'input').filter((tag) => !/className="field\b/.test(tag))
-    )
+    ].flatMap((path) => tags(source(path), 'input').filter((tag) => !hasField(tag)))
     expect(bare).toEqual([])
     expect(CSS).toContain('.field--compact {')
   })

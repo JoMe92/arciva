@@ -33,6 +33,12 @@ describe('design system', () => {
   const light = { ...colors(':root'), '--on-photo': '#ffffff', '--photo-backdrop': '#161513' }
   const dark = { ...light, ...colors(":root[data-theme='dark']") }
 
+  it('uses the card radius for fields and keeps search fields round (SHAPE-1)', () => {
+    expect(css).toMatch(/\.field\s*\{[^}]*border-radius:\s*var\(--radius-card\)/)
+    expect(css).toMatch(/input\[type='color'\]\s*\{[^}]*border-radius:\s*var\(--radius-card\)/)
+    expect(css).toMatch(/\.field--search\s*\{[^}]*border-radius:\s*9999px/)
+  })
+
   it('has no class for components in a place where it overrules the design system', () => {
     // Styles outside of a layer win, however exact those inside of it are.
     const outside = CSS['/src/index.css']

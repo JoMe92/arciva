@@ -39,6 +39,10 @@
     flex: none;
   }
 
+  input[type='color'] {
+    border-radius: var(--radius-card);
+  }
+
   /* The cross of the browser is blue in every theme. */
   input[type='search']::-webkit-search-cancel-button {
     width: 1rem;

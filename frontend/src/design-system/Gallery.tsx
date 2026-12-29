@@ -571,14 +571,15 @@ function OneOfSeveral() {
         />
       </Case>
       <Case when="One of many: the list of the browser">
-        <label className="field-label">
-          Camera
-          <select className="field">
-            <option>All cameras</option>
-            <option>X-E3</option>
-            <option>X-T5</option>
-          </select>
-        </label>
+        <Field label="Camera">
+          {(field) => (
+            <select {...field}>
+              <option>All cameras</option>
+              <option>X-E3</option>
+              <option>X-T5</option>
+            </select>
+          )}
+        </Field>
       </Case>
     </div>
   )
@@ -1020,7 +1021,7 @@ export default function Gallery() {
         <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-11">
           <Buttons />
         </Part>
-        <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16, KEY-8, COL-4">
+        <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16, SHAPE-1, KEY-8, COL-4">
           <Fields />
         </Part>
         <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
@@ -1130,10 +1131,7 @@ export default function Gallery() {
       </main>
       {dialog === 'modal' ? (
         <ModalShell title="New project" onClose={close} onPrimary={close} primaryLabel="Create">
-          <label className="field-label">
-            Project name
-            <input className="field" autoFocus />
-          </label>
+          <Field label="Project name">{(field) => <input {...field} autoFocus />}</Field>
         </ModalShell>
       ) : null}
       {dialog === 'done' ? (

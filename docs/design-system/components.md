@@ -114,6 +114,7 @@ The icon in a button never shrinks: with large text, the word gets less room and
 ```
 
 - Every field has a visible label above it. The placeholder is only an example.
+- In dialogs and sheets, spread `{...field}` on the input, text area or selection list. Its corners come from `.field` and [`--radius-card`](foundations.md#shapes) (SHAPE-1). Leave the radius alone when adding classes for layout.
 - An error below a field says what to correct. This includes an answer from the server that identifies one field, such as a wrong current password. Focus that field once the message is connected, keep all entries and clear the error when that value changes (FORM-2, FORM-15, SAVE-3). Translate known replies where they reach the interface (WORD-2). When no Arciva answers, for example, keep the server address and focus its field.
 - If the error concerns the whole form or cannot be tied to a field in it, show it once in a `.message--danger` with `role="alert"`, just above the buttons.
 - **Searching** is `.field field--search`, a pill. It may have an `aria-label` instead of a label.
@@ -235,7 +236,7 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 - "All wheels", Escape or, in the app, the back of the phone (`useBack`) leads back, and the focus returns to the name.
 - Only the wheel that changes is drawn again: a drag does this for every picture of the screen.
 
-`.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
+`.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`. Beside the swatches, the browser's colour input takes its corners from `--radius-card` in `components.css`.
 
 ## Taking a value from the photo
 

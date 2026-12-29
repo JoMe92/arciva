@@ -7,6 +7,7 @@ import { joinTracks, readCoordinates, readGpx, type TrackPoint } from '../../sha
 import { townName } from '../../features/hub/photoMap'
 import SegmentedChoice from '../SegmentedChoice'
 import Loading from '../Loading'
+import Field from '../Field'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import NoConnection from '../NoConnection'
@@ -198,21 +199,22 @@ function PlaceForm({
         />
         {way === 'map' ? (
           <>
-            <label className="field-label">
-              {t('Town or coordinates')}
-              <input
-                className="field"
-                value={text}
-                placeholder={t('Lisbon, or 38.71, -9.14')}
-                autoComplete="off"
-                onChange={(event) => type(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || !found.length) return
-                  event.preventDefault()
-                  choose({ latitude: found[0][1], longitude: found[0][2] })
-                }}
-              />
-            </label>
+            <Field label={t('Town or coordinates')}>
+              {(field) => (
+                <input
+                  {...field}
+                  value={text}
+                  placeholder={t('Lisbon, or 38.71, -9.14')}
+                  autoComplete="off"
+                  onChange={(event) => type(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' || !found.length) return
+                    event.preventDefault()
+                    choose({ latitude: found[0][1], longitude: found[0][2] })
+                  }}
+                />
+              )}
+            </Field>
             {found.length ? (
               <div role="group" aria-label={t('Towns')} className="flex flex-wrap gap-2">
                 {found.map((town) => (
@@ -273,20 +275,21 @@ function PlaceForm({
                 })}
               </p>
             ) : null}
-            <label className="field-label">
-              {t('Time zone of the camera clock')}
-              <select
-                className="field"
-                value={offset}
-                onChange={(event) => setOffset(Number(event.target.value))}
-              >
-                {[...new Set([...OFFSETS, offset])].map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {offsetLabel(minutes)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Field label={t('Time zone of the camera clock')}>
+              {(field) => (
+                <select
+                  {...field}
+                  value={offset}
+                  onChange={(event) => setOffset(Number(event.target.value))}
+                >
+                  {[...new Set([...OFFSETS, offset])].map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {offsetLabel(minutes)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
             {known ? (
               <p className="field-hint">
                 {t('First photo: {value}', { value: formatDateTime(`${known}Z`, 'UTC') })}

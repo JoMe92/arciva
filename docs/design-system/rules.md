@@ -276,7 +276,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-10 | `Ctrl+Z` takes back the last step, whatever it was, and a notice says what it was | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-11 | Nothing inside an edit asks before it deletes, because every step can be taken back | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-12 | Edits can be copied from one photo to all chosen ones, as one step | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
-| EDIT-13 | "Auto" changes what it stands beside, also in place of own values, and says so with "Undo" if the photo jumps. "All corrections" leaves an own crop. What is not certain is left out and said | [Auto](interactions.md#auto) | `useAutoAdjust.test.tsx` |
+| EDIT-13 | "Auto" changes what it stands beside, also in place of own values, and says so with "Undo" if the photo jumps. "All corrections" leaves an own crop. What is not certain is left out and said | [Auto](interactions.md#auto) | `useAutoAdjust.test.tsx`, `editSeveral.test.tsx` |
 | EDIT-14 | A part of the edits begins at its top when it or the photo changes, and nothing moves while a tool starts, ends or gets other words | [Order](interactions.md#order) | `QuickFixPanel.test.tsx` |
 | EDIT-15 | Resetting a tool sets its values back and never changes the mode the user chose, such as black and white | [A slider](interactions.md#a-slider) | `colorOrGray.test.ts`, Eye |
 | EDIT-16 | What is hidden does not act, or the panel says that it does. A control that cannot do what its name says is disabled, with the reason | [Order](interactions.md#order) | Eye |
@@ -295,7 +295,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-4 | The mask can be seen on the photo while it is made, and can be shown and hidden at any time with one press and with a key | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-5 | Painting and erasing are two states of one brush, and it never does the opposite of what is chosen. Size, soft edge and strength can be changed with the photo in sight. Keys for size and soft edge also work while another part of the layer is open | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, `PhotoToolOverlay.test.tsx`, Eye |
 | LAYER-6 | A new layer is chosen at once, its tool is on, and its mask is shown | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-7 | Layers save automatically and allow undo and copying as specified in `photo-layers`, and resetting a layer's values keeps its mask and place in the list | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, Eye |
+| LAYER-7 | Layers save automatically and allow undo and copying as specified in `photo-layers`, and resetting a layer's values keeps its mask and place in the list | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, `editSeveral.test.tsx`, Eye |
 | LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-9 | The photo is the foundation of the list and not a layer: a real picture in color, a stronger area, always last, without handle, eye and menu | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-10 | A new layer begins with the question what to edit. Each answer has a word and a short explanation | [Layers and masks](interactions.md#layers-and-masks) | Eye |

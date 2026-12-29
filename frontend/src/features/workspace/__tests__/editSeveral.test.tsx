@@ -1,5 +1,5 @@
 import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { NEW_EDITS } from '../../../shared/api/newEdits'
 import * as outbox from '../../../shared/saving/outbox'
 import { file, openSmallProject } from './smallProject'
@@ -15,10 +15,33 @@ vi.mock('../worker/client', async (original) => ({
 // The whole page takes its time on a busy computer.
 configure({ asyncUtilTimeout: 10_000 })
 vi.setConfig({ testTimeout: 60_000 })
-afterEach(() => {
+// These projects reuse photo IDs. Waiting edits take precedence over a fresh server response.
+beforeEach(() => outbox.openOutbox('user'))
+afterEach(async () => {
+  await outbox.openOutbox(null)
+  localStorage.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
+
+// A refused save reloads the project and restores the server's earlier values.
+function acceptChanges(path: string, init?: RequestInit) {
+  if (path.endsWith('/features')) return { features: [NEW_EDITS] }
+  if (path.endsWith('/interactions:apply')) {
+    const { asset_ids, ...marks } = JSON.parse(String(init?.body))
+    return { items: asset_ids.map((id: string) => ({ ...file(id), ...marks })) }
+  }
+  if (path.endsWith('/quick-fix:batch')) {
+    const { items }: { items: { asset_id: string; adjustments: object }[] } = JSON.parse(
+      String(init?.body)
+    )
+    return {
+      items: items.map(({ asset_id, adjustments }) => file(asset_id, adjustments)),
+      refused: [],
+    }
+  }
+}
+const saving = { answer: acceptChanges }
 
 const key = (name: string, init = {}) =>
   act(async () => void fireEvent.keyDown(document.body, { key: name, ...init }))
@@ -112,7 +135,10 @@ it('applies a look and turns the same photos as the sliders', async () => {
 })
 
 it('resets only the open photo, or says how many', async () => {
-  await openSmallProject(['a', 'b', 'c'].map((name) => file(name, { exposure: { exposure: 1 } })))
+  await openSmallProject(
+    ['a', 'b', 'c'].map((name) => file(name, { exposure: { exposure: 1 } })),
+    saving
+  )
   await key('q')
   await key('g')
   await key('a', { ctrlKey: true })
@@ -123,11 +149,11 @@ it('resets only the open photo, or says how many', async () => {
 
   fireEvent.click(all)
   fireEvent.click(await screen.findByRole('button', { name: 'Reset 3 photos' }))
-  expect(await screen.findByText('Edits of 3 photos removed.')).toBeInTheDocument()
+  const message = await screen.findByText('Edits of 3 photos removed.')
   expect(screen.getByTitle('These photos have no edits.')).toBeInTheDocument()
 
-  const [undo] = screen.getAllByRole('button', { name: 'Undo' }).filter((b) => b.textContent)
-  fireEvent.click(undo)
+  const notice = screen.getAllByRole('status').find((item) => item.contains(message))!
+  fireEvent.click(within(notice).getByRole('button', { name: 'Undo' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Reset 3 photos' })).toBeEnabled())
 })
 
@@ -136,18 +162,18 @@ it('offers undo and retry together when Auto could not analyse every photo', asy
   const suggestion = { exposure: { exposure: 1, contrast: 1, highlights: 0, shadows: 0 } }
   await openSmallProject([file('a'), file('b')], {
     answer: (path, init) => {
-      if (path.endsWith('/quick-fix:batch')) return { items: [], refused: [] }
       if (path.endsWith('/suggested-adjustments')) {
         requests.push(JSON.parse(String(init?.body)).asset_ids)
         return requests.length === 1 ? { a: suggestion } : { b: suggestion }
       }
+      return acceptChanges(path, init)
     },
   })
   await key('q')
   await key('g')
   await key('a', { ctrlKey: true })
   fireEvent.click(await screen.findByRole('button', { name: 'Auto exposure' }))
-  const message = await screen.findByText(/could not be analysed/)
+  const message = await screen.findByText(/1 photo corrected.*1 photo could not be analysed/)
   const alert = screen.getAllByRole('alert').find((item) => item.contains(message))!
   const warning = within(alert)
   expect(warning.getByRole('button', { name: 'Undo' })).toBeEnabled()
@@ -160,10 +186,13 @@ it('offers undo and retry together when Auto could not analyse every photo', asy
 
 it('resets copies of a layer without replacing the other layers, with one undo', async () => {
   const sky = { id: 'sky', name: 'Sky', opacity: 0.5 }
-  await openSmallProject([
-    file('a', { layers: [sky, { id: 'sea', name: 'Sea' }] }),
-    file('b', { layers: [sky, { id: 'hill', name: 'Hill' }] }),
-  ])
+  await openSmallProject(
+    [
+      file('a', { layers: [sky, { id: 'sea', name: 'Sea' }] }),
+      file('b', { layers: [sky, { id: 'hill', name: 'Hill' }] }),
+    ],
+    saving
+  )
   await key('q')
   await key('g')
   await key('a', { ctrlKey: true })
@@ -184,7 +213,7 @@ it('resets copies of a layer without replacing the other layers, with one undo',
 })
 
 it('leaves a slider its own keys, and gives the photos all others', async () => {
-  await openSmallProject([file('a'), file('b')])
+  await openSmallProject([file('a'), file('b')], saving)
   await key('q')
   const slider = await screen.findByRole('slider', { name: 'Exposure' })
   slider.focus()
@@ -236,7 +265,7 @@ it('counts the photos beside Actions as a circle adds or removes one and a norma
 })
 
 it('keeps the end of the grid as the anchor while extending and shrinking a selection', async () => {
-  await openSmallProject(['a', 'b', 'c', 'd'].map((name) => file(name)))
+  await openSmallProject(['a', 'b', 'c', 'd'].map((name) => file(name)), saving)
   await key('g')
   await key('End')
   await key('ArrowLeft', { shiftKey: true })

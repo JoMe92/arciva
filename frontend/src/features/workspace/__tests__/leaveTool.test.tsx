@@ -142,18 +142,22 @@ it('keeps the photo and its tool until Escape gives the arrow keys back', async 
   await startOnDesktop()
   const first = await button(/^View a\.jpg/)
   const second = await button(/^View b\.jpg/)
+  // The tool sees a real key on its way from the focused control to the page shortcuts.
+  const remove = await tool()
+  remove.focus()
+  const key = (event: KeyboardEventInit) => fireEvent.keyDown(document.activeElement!, event)
   for (const event of [
     { key: 'ArrowRight' },
     { key: 'End' },
     { key: '#', shiftKey: true, code: 'Digit3' },
   ]) {
-    fireEvent.keyDown(window, event)
+    key(event)
     expect(first).toHaveAttribute('aria-current', 'true')
     expect(await tool()).toHaveAttribute('aria-pressed', 'true')
   }
-  fireEvent.keyDown(window, { key: 'Escape' })
+  key({ key: 'Escape' })
   expect(await tool()).toHaveAttribute('aria-pressed', 'false')
-  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  key({ key: 'ArrowRight' })
   expect(second).toHaveAttribute('aria-current', 'true')
 })
 

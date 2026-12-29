@@ -89,7 +89,7 @@ describe('useFilmDeveloper', () => {
     const { result } = renderHook(() =>
       useFilmDeveloper({
         analyze,
-        statesRef: { current: states },
+        statesRef: { current: new Map(Object.entries(states)) },
         apply,
         inOrder: (task) => void task(),
         notify,
@@ -108,13 +108,13 @@ describe('useFilmDeveloper', () => {
     await act(async () => result.current.develop(ids))
     expect(analyze.mock.calls.length).toBeGreaterThan(1)
     expect(apply).toHaveBeenCalledTimes(1)
-    expect(Object.keys(apply.mock.calls[0][0])).toHaveLength(29)
+    expect(Object.keys(apply.mock.calls[0][0].recipes)).toHaveLength(29)
     expect(notify.mock.calls[0][0].message).toContain('1 photo could not be analysed')
     expect(result.current.progress).toBeNull()
 
     expect(pushStep).toHaveBeenCalledTimes(1)
     pushStep.mock.calls[0][0].undo()
-    expect(apply.mock.calls[1][0]['0'].film).toBeNull()
+    expect(apply.mock.calls[1][0].first.state.film).toBeNull()
   })
 
   it('tells a crop that fits from a scan without an edge', async () => {
@@ -134,7 +134,7 @@ describe('useFilmDeveloper', () => {
     const { message, step } = cropped.notify.mock.calls[0][0]
     expect(message).toBe('Cropped to the picture, in place of your crop.')
     step.undo()
-    expect(cropped.apply.mock.lastCall![0].a).toEqual(own)
+    expect(cropped.apply.mock.lastCall![0].first.state).toEqual(own)
   })
 
   it('says when nothing could be reached', async () => {

@@ -37,7 +37,7 @@ import {
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
 import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
-import { byIdNow, followKey, followList, followSet, photoIdNow } from './photoIds'
+import { byIdNow, followList, followSet, photoIdNow } from './photoIds'
 import { PhoneEditNote, RawNote } from '../phone/PhoneNotes'
 import { canDo, onPhotoId, onSync, type ServerAbility } from '../../shared/library'
 import { canEditOnPhone } from '../../shared/phone'
@@ -68,6 +68,7 @@ import {
 import { NoResults } from './components/Common'
 import { LoadingNotice, PhotoGridSkeleton } from './components/LoadingPhotos'
 import { ProjectGone } from './components/ProjectGone'
+import { EditBatch, ProjectEdits } from './edits/projectEdits'
 import { keepProjectList, leftProjectList } from './leftProjects'
 import { computeCols } from './utils'
 import { waitFor } from './passing'
@@ -98,8 +99,6 @@ import {
   cropEqual,
   geometryEqual,
   quickFixStateFromApi,
-  quickFixStateToPayload,
-  hasQuickFixAdjustments,
   hasLook,
   hasPortableLook,
   copyGroups,
@@ -942,20 +941,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [current, setCurrent] = useState(0)
   const [detailZoom, setDetailZoom] = useState(1)
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null)
-  const [quickFixStateByPhoto, setQuickFixStateByPhoto] = useState<Record<string, QuickFixState>>(
-    {}
-  )
-  const latestQuickFixRef = useRef(quickFixStateByPhoto)
+  const [projectEdits, setProjectEdits] = useState(() => new ProjectEdits())
+  const latestQuickFixRef = useRef(projectEdits)
   useEffect(() => {
-    latestQuickFixRef.current = quickFixStateByPhoto
-  }, [quickFixStateByPhoto])
+    latestQuickFixRef.current = projectEdits
+  }, [projectEdits])
+  // The detail query can still have an answer from a previous visit.
+  const listAskedAtRef = useRef(0)
   // When the adjustments and ratings of each photo were last confirmed by the server.
   const quickFixSavedAtRef = useRef(new Map<string, number>())
   const quickFixAdjustingRef = useRef(false)
-  const quickFixServerHashRef = useRef<{ assetId: string | null; hash: string | null }>({
-    assetId: null,
-    hash: null,
-  })
   const [applyToSelection, setApplyToSelection] = useState(true)
   const [activeInspectorTab, setActiveInspectorTab] = useRemembered<InspectorTab>(
     'workspace-panel-tab',
@@ -1094,26 +1089,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** Takes over the adjustments of a list, so that photos do not flicker when opened. */
   const showEdits = useCallback(
-    (items: AssetListItem[], requestedAt: number) => {
+    (items: AssetListItem[], requestedAt: number, complete = false) => {
       const current = (item: AssetListItem) =>
         (quickFixSavedAtRef.current.get(item.id) ?? 0) <= requestedAt
       noteServerPhotos(id ?? '', items.filter(current))
-      const states: Record<string, QuickFixState> = {}
-      // States are never changed in place, and most photos have none of their own.
-      const untouched = createDefaultQuickFixState()
-      items.forEach((item) => {
-        // The answer may be older than the adjustments made here.
+      const recipes = new Map<string, unknown>()
+      const newer: string[] = []
+      for (const item of items) {
+        // After a reload, the outbox may be the only one with the user's latest edit.
         const waiting = waitingEdits(id ?? '', item.id)
-        if (waiting) {
-          // After a reload, they are only known here.
-          states[item.id] = quickFixStateFromApi(waiting) ?? untouched
-          return
-        }
-        if (!current(item)) return
-        const serverPayload = item.metadata_state?.edits?.quick_fix ?? null
-        states[item.id] = quickFixStateFromApi(serverPayload) ?? untouched
-      })
-      setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+        if (waiting || current(item))
+          recipes.set(item.id, waiting ?? item.metadata_state?.edits?.quick_fix ?? null)
+        else newer.push(item.id)
+      }
+      setProjectEdits((prev) =>
+        complete ? prev.withList(recipes, newer) : prev.withChanges(recipes)
+      )
     },
     [id]
   )
@@ -1123,12 +1114,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!id) return
       let order = photoOrderRef.current
       const showAll = (items: AssetListItem[]) => {
-        show(items)
+        show(items, true)
         setCompleteListOf(id)
         setPhotosMissing(false)
       }
       let requestedAt = performance.now()
-      const show = (items: AssetListItem[]) => {
+      const show = (items: AssetListItem[], complete = false) => {
         shownOrderRef.current = order
         const prevPhotos = prevPhotosRef.current
         const prevIds = new Set(prevPhotos.map((p) => p.id))
@@ -1148,7 +1139,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         // The open photo keeps its place, see useOpenPhotoPlace.
         if (focusNewest && newItems.length) currentPhotoIdRef.current = newItems[0].id
 
-        showEdits(items, requestedAt)
+        listAskedAtRef.current = requestedAt
+        showEdits(items, requestedAt, complete)
       }
       try {
         if (!prevPhotosRef.current.length) {
@@ -1180,15 +1172,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         const left =
           answered || prevPhotosRef.current.length ? null : leftProjectList(queryClient, id)
         if (!left) return
+        listAskedAtRef.current = requestedAt
         shownOrderRef.current = left.order
         setPhotos(left.photos.map((photo) => withWaitingMarks(id, photo)))
-        const states = { ...left.edits }
+        const waiting = new Map<string, unknown>()
         for (const photo of left.photos) {
-          // A change from another page.
-          const waiting = quickFixStateFromApi(waitingEdits(id, photo.id) ?? null)
-          if (waiting) states[photo.id] = waiting
+          const edits = waitingEdits(id, photo.id)
+          if (edits) waiting.set(photo.id, edits)
         }
-        setQuickFixStateByPhoto((prev) => ({ ...states, ...prev }))
+        setProjectEdits(left.edits.withChanges(waiting))
         // All photos were there when the project was left.
         setCompleteListOf(id)
       }
@@ -2204,9 +2196,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const handleLiveQuickFixChange = useSteady((state: QuickFixState | null) =>
     liveQuickFix.set(state && { assetId: currentAssetId, state })
   )
+  const currentQuickFixState = projectEdits.open(currentAssetId)
   // With mobile data, the open photo starts with the largest picture that is on this phone.
   const wantedPicture = baseCurrentPhoto
-    ? developedPreview(baseCurrentPhoto, quickFixStateByPhoto[baseCurrentPhoto.id])
+    ? developedPreview(baseCurrentPhoto, currentQuickFixState)
     : null
   const pictureSizes = {
     thumb: baseCurrentPhoto?.thumbSrc,
@@ -2227,20 +2220,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const currentPhoto = detailItems[current] ?? baseCurrentPhoto ?? null
 
   /** The saved edits as the photo shows them. A slider that moves replaces them. */
-  const shownQuickFixState = useMemo(() => {
-    if (!currentAssetId) return null
-    const saved = quickFixStateByPhoto[currentAssetId] ?? null
-    if (!comparing || !saved) return saved
-    return withoutLook(saved)
-  }, [comparing, currentAssetId, quickFixStateByPhoto])
-
-  useEffect(() => {
-    if (!currentPhoto?.id) return
-    setQuickFixStateByPhoto((prev) => {
-      if (prev[currentPhoto.id]) return prev
-      return { ...prev, [currentPhoto.id]: createDefaultQuickFixState() }
-    })
-  }, [currentPhoto?.id])
+  const shownQuickFixState = useMemo(
+    () =>
+      comparing && currentQuickFixState ? withoutLook(currentQuickFixState) : currentQuickFixState,
+    [comparing, currentQuickFixState]
+  )
 
   const lastOpenRef = useRef(currentAssetId)
   useEffect(() => {
@@ -2343,21 +2327,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (view === 'detail') gridPlaceRef.current.opened = current
   }, [current, view])
-  const scheduleQuickFixSaves = useCallback(
-    (states: Record<string, QuickFixState>) => {
-      if (!projectId) return
-      queueEdits(
-        projectId,
-        Object.fromEntries(
-          Object.entries(states).map(([assetId, state]) => [
-            assetId,
-            quickFixStateToPayload(state) ?? {},
-          ])
-        )
-      )
-    },
-    [projectId]
-  )
   const tellMerged = useCallback(
     (photos: number) =>
       setNotice({
@@ -2385,6 +2354,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         }
         if (event.type === 'merged') {
           tellMerged(event.assetIds.length)
+          // The acknowledgement names the conflict, but only the server knows which edits won.
+          for (const assetId of event.assetIds) {
+            void queryClient.invalidateQueries({ queryKey: ['asset-detail', assetId, id] })
+            void queryClient.invalidateQueries({ queryKey: ['edit-versions', id, assetId] })
+          }
           return
         }
         if (event.type === 'server-old') {
@@ -2396,8 +2370,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           })
           return
         }
-        noteServerPhotos(id, event.items)
         const askedAt = performance.now()
+        if (event.items.length) showEdits(event.items, askedAt)
         event.assetIds?.forEach((assetId) => quickFixSavedAtRef.current.set(assetId, askedAt))
         for (const item of event.items) {
           quickFixSavedAtRef.current.set(item.id, askedAt)
@@ -2417,7 +2391,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setPhotos((prev) => mergePhotosFromItems(id, prev, event.items))
         prevPhotosRef.current = mergePhotosFromItems(id, prevPhotosRef.current, event.items)
       },
-      [id, queryClient, refreshAssets, tellMerged]
+      [id, queryClient, refreshAssets, showEdits, tellMerged]
     )
   )
   // The server gives a photo of the phone the ID that counts. Whatever is open stays open.
@@ -2436,11 +2410,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setSelectedPhotoIds((ids) => followSet(ids, from, to))
       const savedAt = quickFixSavedAtRef.current.get(from)
       if (savedAt !== undefined) quickFixSavedAtRef.current.set(to, savedAt)
-      if (quickFixServerHashRef.current.assetId === from) {
-        quickFixServerHashRef.current = { ...quickFixServerHashRef.current, assetId: to }
-      }
-      latestQuickFixRef.current = followKey(latestQuickFixRef.current, from, to)
-      setQuickFixStateByPhoto((states) => followKey(states, from, to))
+      const waiting = waitingEdits(id ?? '', to)
+      const move = (edits: ProjectEdits) => edits.follow(from, to, waiting)
+      latestQuickFixRef.current = move(latestQuickFixRef.current)
+      setProjectEdits(move)
       const live = liveQuickFix.get()
       if (live?.assetId === from) liveQuickFix.set({ ...live, assetId: to })
       setCropDraft((draft) => (draft?.assetId === from ? { ...draft, assetId: to } : draft))
@@ -2584,18 +2557,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       void queryClient.invalidateQueries({ queryKey: ['asset-detail', currentAssetId, id] })
       return
     }
+    if ((currentAssetDetail.askedAt ?? 0) < listAskedAtRef.current) return
     const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
-    const hash = JSON.stringify(serverPayload ?? null)
-    const previous = quickFixServerHashRef.current
-    if (previous.assetId === currentAssetId && previous.hash === hash) return
-    quickFixServerHashRef.current = { assetId: currentAssetId, hash }
-    const serverState = quickFixStateFromApi(serverPayload) ?? createDefaultQuickFixState()
-    setQuickFixStateByPhoto((prev) =>
-      // A new object would render the photo again.
-      prev[currentAssetId] && areQuickFixStatesEqual(prev[currentAssetId], serverState)
-        ? prev
-        : { ...prev, [currentAssetId]: serverState }
-    )
+    setProjectEdits((prev) => prev.withDetail(currentAssetId, serverPayload))
   }, [
     id,
     currentAssetDetail?.id,
@@ -2623,21 +2587,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const showTurned = useCallback(
     (items: AssetListItem[]) => {
-      noteServerPhotos(id ?? '', items)
+      const askedAt = performance.now()
       setPhotos((prev) => mergePhotosFromItems(id ?? '', prev, items))
-      const states: Record<string, QuickFixState> = {}
-      for (const item of items) {
-        // Steps that were undone in the meantime are newer.
-        if (waitingEdits(id ?? '', item.id)) continue
-        const state =
-          quickFixStateFromApi(item.metadata_state?.edits?.quick_fix ?? null) ??
-          createDefaultQuickFixState()
-        states[item.id] = state
-        quickFixSavedAtRef.current.set(item.id, performance.now())
-      }
-      setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
+      showEdits(items, askedAt)
+      for (const item of items) quickFixSavedAtRef.current.set(item.id, askedAt)
     },
-    [id]
+    [id, showEdits]
   )
   const turnBatch = useCallback(
     async (ids: string[], quarters: 1 | 2 | 3) => {
@@ -2722,23 +2677,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     importing || analyzing
   )
-  const currentQuickFixState = currentAssetId
-    ? (quickFixStateByPhoto[currentAssetId] ?? null)
-    : null
   const handleQuickFixAdjustingChange = useCallback((isAdjusting: boolean) => {
     quickFixAdjustingRef.current = isAdjusting
   }, [])
   const setQuickFixStates = useCallback(
-    (given: Record<string, QuickFixState>) => {
-      const states = byIdNow(given)
-      setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
-      scheduleQuickFixSaves(states)
+    ({ recipes, first }: EditBatch) => {
+      const edits = byIdNow(recipes)
+      const changes = new Map(Object.entries(edits))
+      if (first) {
+        const id = photoIdNow(first.id)
+        if (edits[id] === recipes[first.id])
+          latestQuickFixRef.current.remember(id, edits[id], first.state)
+      }
+      setProjectEdits((prev) => prev.withChanges(changes))
+      if (projectId) queueEdits(projectId, edits)
     },
-    [scheduleQuickFixSaves]
+    [projectId]
   )
   /** For undo and redo, which must not overtake a turn. */
   const restoreQuickFixStates = useCallback(
-    (states: Record<string, QuickFixState>) => inOrder(() => setQuickFixStates(states)),
+    (states: EditBatch) => inOrder(() => setQuickFixStates(states)),
     [inOrder, setQuickFixStates]
   )
   /** Photos that get the changes of the open one as well. */
@@ -2755,7 +2713,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** The edits of photo `id` after the open one has changed from `before` to `after`. */
   const withChangeOfOpen = useCallback(
     (id: string, before: QuickFixState, after: QuickFixState) => {
-      const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+      const own = projectEdits.get(id)
       const next = copyChangedGroups(before, after, own)
       const ratioOf = (of: string) => photoById.get(of)?.aspectRatio
       const geometry = !geometryEqual(before.geometry, after.geometry)
@@ -2773,20 +2731,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         ),
       }
     },
-    [currentAssetId, photoById, quickFixStateByPhoto]
+    [currentAssetId, photoById, projectEdits]
   )
-  const savedEditsOf = useCallback(
-    (id: string) => quickFixStateByPhoto[id] ?? null,
-    [quickFixStateByPhoto]
-  )
+  const savedEditsOf = projectEdits.get
   /** The edits of a photo while a slider moves on the open one. */
   const editsTogetherWith = useCallback(
     (id: string, live: QuickFixState) => {
-      if (!currentAssetId || !editedTogether.has(id)) return quickFixStateByPhoto[id] ?? null
-      const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      if (!currentAssetId || !editedTogether.has(id)) return projectEdits.get(id)
+      const before = projectEdits.get(currentAssetId)
       return withChangeOfOpen(id, before, live)
     },
-    [currentAssetId, editedTogether, quickFixStateByPhoto, withChangeOfOpen]
+    [currentAssetId, editedTogether, projectEdits, withChangeOfOpen]
   )
   const applyQuickFixChange = useCallback(
     (
@@ -2795,24 +2750,25 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
-      const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      const before = projectEdits.get(currentAssetId)
       const after = updater(before)
 
-      const undoStates: Record<string, QuickFixState> = { [currentAssetId]: before }
-      const redoStates: Record<string, QuickFixState> = { [currentAssetId]: after }
+      const undoStates = new EditBatch().add(currentAssetId, before)
+      const redoStates = new EditBatch().add(currentAssetId, after)
+      let changed = !areQuickFixStatesEqual(before, after)
       for (const id of editedTogether) {
         if (turningRef.current.has(id)) continue
-        undoStates[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+        const own = projectEdits.get(id)
         // Only a reset changes everything.
         const next =
           scope === 'everything'
-            ? { ...cloneQuickFixState(after), film: undoStates[id].film }
+            ? { ...cloneQuickFixState(after), film: own.film }
             : withChangeOfOpen(id, before, after)
-        redoStates[id] = possibleEdits(photoById.get(id), undoStates[id], next)
+        const result = possibleEdits(photoById.get(id), own, next)
+        changed ||= !areQuickFixStatesEqual(own, result)
+        undoStates.add(id, own)
+        redoStates.add(id, result)
       }
-      const changed = Object.keys(redoStates).some(
-        (id) => !areQuickFixStatesEqual(undoStates[id], redoStates[id])
-      )
       if (!changed) return
 
       const step = {
@@ -2832,7 +2788,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       editedTogether,
       photoById,
       pushStep,
-      quickFixStateByPhoto,
+      projectEdits,
       restoreQuickFixStates,
       setQuickFixStates,
       turningRef,
@@ -2849,14 +2805,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   /** How many photos the tools change. */
   const editedCount = editedTogether.size + 1
-  const editedHaveEdits = useMemo(
-    () =>
-      [...editedTogether, currentAssetId].some((photoId) => {
-        const state = photoId && quickFixStateByPhoto[photoId]
-        return state && hasQuickFixAdjustments(state)
-      }),
-    [currentAssetId, editedTogether, quickFixStateByPhoto]
-  )
+  const editedHaveEdits = useMemo(() => {
+    if (currentAssetId && projectEdits.hasEdits(currentAssetId)) return true
+    for (const photoId of editedTogether) if (projectEdits.hasEdits(photoId)) return true
+    return false
+  }, [currentAssetId, editedTogether, projectEdits])
   const handleQuickFixGlobalReset = useCallback(() => {
     const step = applyQuickFixChange(
       // Otherwise a negative would be all that is left.
@@ -2877,21 +2830,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       description: string,
       change: (own: QuickFixState, id: string) => QuickFixState
     ) => {
-      const undoStates: Record<string, QuickFixState> = {}
-      const redoStates: Record<string, QuickFixState> = {}
+      const undoStates = new EditBatch()
+      const redoStates = new EditBatch()
       let without = false
       for (const given of ids) {
         const id = photoIdNow(given)
         if (turningRef.current.has(id)) continue
-        const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
+        const own = projectEdits.get(id)
         const wanted = change(own, id)
         const next = possibleEdits(photoById.get(id), own, wanted)
         if (!areQuickFixStatesEqual(next, wanted)) without = true
         if (areQuickFixStatesEqual(own, next)) continue
-        undoStates[id] = own
-        redoStates[id] = next
+        undoStates.add(id, own)
+        redoStates.add(id, next)
       }
-      const changed = Object.keys(redoStates).length
+      const changed = Object.keys(redoStates.recipes).length
       let step: HistoryItem<void> | undefined
       if (changed) {
         step = {
@@ -2909,14 +2862,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         })
       return { changed, without, step }
     },
-    [
-      photoById,
-      pushStep,
-      quickFixStateByPhoto,
-      restoreQuickFixStates,
-      setQuickFixStates,
-      turningRef,
-    ]
+    [photoById, pushStep, projectEdits, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
   /** Each photo keeps its own crop and geometry. */
   const mirrorOpenPhoto = useCallback(
@@ -2999,10 +2945,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       filmOffered
         ? visible.filter(
             ({ id: photoId, type, onPhone }) =>
-              type !== 'VIDEO' && !onPhone && !quickFixStateByPhoto[photoId]?.film
+              type !== 'VIDEO' && !onPhone && !projectEdits.filmKind(photoId)
           )
         : [],
-    [filmOffered, visible, quickFixStateByPhoto]
+    [filmOffered, visible, projectEdits]
   )
   const developAll = () => {
     if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
@@ -3012,7 +2958,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (chosen.length) develop(chosen.map((photo) => photo.id))
     else setNotice({ message: t('The selected photos are developed already.') })
   }
-  const filmEdits = useCallback((id: string) => quickFixStateByPhoto[id], [quickFixStateByPhoto])
+  const filmEdits = projectEdits.get
   /** Takes over adjustments and crop of the same photo in another project. */
   const applyAdjustmentsOf = async (source: { id: string; name: string }) => {
     if (!currentAssetId) return
@@ -3023,7 +2969,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         quickFixStateFromApi(detail.metadata_state?.edits?.quick_fix ?? null) ??
         createDefaultQuickFixState()
       // The photo may have been changed while the other adjustments were loading.
-      const before = latestQuickFixRef.current[photoIdNow(assetId)] ?? createDefaultQuickFixState()
+      const before = latestQuickFixRef.current.get(photoIdNow(assetId))
       const next = possibleEdits(photoById.get(photoIdNow(assetId)), before, theirs)
       if (areQuickFixStatesEqual(before, next)) {
         setNotice({
@@ -3033,8 +2979,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       const step = {
         description: t('Use adjustments'),
-        undo: () => restoreQuickFixStates({ [assetId]: before }),
-        redo: () => restoreQuickFixStates({ [assetId]: next }),
+        undo: () => restoreQuickFixStates(new EditBatch().add(assetId, before)),
+        redo: () => restoreQuickFixStates(new EditBatch().add(assetId, next)),
       }
       pushStep(step)
       step.redo()
@@ -3076,23 +3022,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyVersion = useCallback(
     (next: QuickFixState) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
-      const own = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
+      const own = projectEdits.get(currentAssetId)
       if (areQuickFixStatesEqual(own, next)) return
       pushStep({
         description: t('Apply version'),
-        undo: () => restoreQuickFixStates({ [currentAssetId]: own }),
-        redo: () => restoreQuickFixStates({ [currentAssetId]: next }),
+        undo: () => restoreQuickFixStates(new EditBatch().add(currentAssetId, own)),
+        redo: () => restoreQuickFixStates(new EditBatch().add(currentAssetId, next)),
       })
-      setQuickFixStates({ [currentAssetId]: next })
+      setQuickFixStates(new EditBatch().add(currentAssetId, next))
     },
-    [
-      currentAssetId,
-      pushStep,
-      quickFixStateByPhoto,
-      restoreQuickFixStates,
-      setQuickFixStates,
-      turningRef,
-    ]
+    [currentAssetId, pushStep, projectEdits, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
   const versions = useMemo(
     () =>
@@ -3756,7 +3695,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     view === 'grid' && selectedPhotoIds.size === 1
       ? Array.from(selectedPhotoIds)[0]
       : currentAssetId
-  const copySource = copySourceId ? quickFixStateByPhoto[copySourceId] : null
+  const copySource = copySourceId ? projectEdits.get(copySourceId) : null
   const canCopyEdits = actionCount > 0 && groupsToCopy(copySource).length > 0
   const copyEdits = useSteady(() => {
     if (!copySource) return
@@ -4153,11 +4092,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const rollIds = useMemo(() => {
     if (!currentFilm) return []
     return roll.flatMap(({ id: photoId }) =>
-      photoId !== currentAssetId && quickFixStateByPhoto[photoId]?.film?.kind === currentFilm.kind
+      photoId !== currentAssetId && projectEdits.filmKind(photoId) === currentFilm.kind
         ? photoId
         : []
     )
-  }, [currentAssetId, currentFilm, quickFixStateByPhoto, roll])
+  }, [currentAssetId, currentFilm, projectEdits, roll])
   const filmTool: FilmToolProps | null =
     filmOffered && !openOnPhone
       ? {
@@ -4445,6 +4384,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onToggleStack={toggleStack}
             assetId={currentAssetId}
             savedOf={savedEditsOf}
+            developmentOfPhoto={projectEdits.development}
             togetherWith={editsTogetherWith}
             dateLabel={dateScale ? (photo) => nameDate(photoDate(photo), dateScale) : undefined}
           />
@@ -4988,7 +4928,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {comparedPhotos.length > 1 ? (
           <CompareDialog
             photos={comparedPhotos}
-            adjustments={quickFixStateByPhoto}
+            adjustments={projectEdits}
             onChange={(photoId, patch) => applyInteraction(new Set([photoId]), patch)}
             onRemove={(photoId) => {
               const others = comparedPhotos.flatMap((photo) =>
@@ -5005,7 +4945,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             photos={slides}
             complete={Boolean(slideshow.ids) || photosComplete}
             startId={slideshow.ids ? undefined : visible[current]?.id}
-            adjustments={quickFixStateByPhoto}
+            adjustments={projectEdits}
             onClose={() => navigate(-1)}
           />
         ) : null}
@@ -5015,7 +4955,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           photos={actedOn}
           pictureOf={(photoId) => {
             const photo = photoById.get(photoId)
-            return photo ? <StripImage photo={photo} state={quickFixStateByPhoto[photoId]} /> : null
+            return photo ? <StripImage photo={photo} state={projectEdits.get(photoId)} /> : null
           }}
           everything={actionCount === 0}
           incomplete={actionCount === 0 && !photosComplete}
@@ -5030,9 +4970,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               : undefined
           }
           onClose={() => setExportDialogOpen(false)}
-          onDevice={(settings, options) =>
-            exportOnDevice(actedOn, quickFixStateByPhoto, settings, options)
-          }
+          onDevice={(settings, options) => exportOnDevice(actedOn, projectEdits, settings, options)}
         />
         {merging && projectId ? (
           <MergeDialog
@@ -5076,7 +5014,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {socialExportOpen && socialPhotos.length ? (
           <SocialMediaExportModal
             photos={socialPhotos}
-            adjustments={quickFixStateByPhoto}
+            adjustments={projectEdits}
             onClose={() => setSocialExportOpen(false)}
           />
         ) : null}

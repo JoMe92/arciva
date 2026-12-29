@@ -32,7 +32,7 @@ function show(photos: Photo[]) {
   return render(
     <CompareDialog
       photos={photos}
-      adjustments={{}}
+      adjustments={new Map()}
       onChange={onChange}
       onRemove={onRemove}
       onClose={onClose}
@@ -105,7 +105,7 @@ describe('CompareDialog', () => {
     render(
       <CompareDialog
         photos={[photo('a', { hasEdits: true, aspectRatio: 1.5 }), photo('b')]}
-        adjustments={{ a: edits }}
+        adjustments={new Map([['a', edits]])}
         onChange={onChange}
         onRemove={onRemove}
         onClose={onClose}

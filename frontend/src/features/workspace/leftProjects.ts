@@ -1,11 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { PhotoOrder } from '../../shared/api/assets'
 import type { Photo } from './types'
-import type { QuickFixState } from './quickFixState'
+import type { ProjectEdits } from './edits/projectEdits'
 
 interface LeftProject {
   photos: { readonly current: Photo[] }
-  edits: { readonly current: Record<string, QuickFixState> }
+  edits: { readonly current: ProjectEdits }
   order: { readonly current: PhotoOrder }
 }
 

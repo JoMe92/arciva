@@ -22,7 +22,7 @@ import { useQuickFixRenderer, type RenderedPreview } from '../worker/useQuickFix
 import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
-import { profilePreviewUrl } from '../../../shared/api/profiles'
+import { profilePreviewUrl, type Development } from '../../../shared/api/profiles'
 import { finishedSize, FULL_FRAME, visibleRect, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
 import { tellPhotoZoom } from '../photoZoom'
@@ -97,6 +97,7 @@ export function GridView({
   place,
   listKey,
   adjustmentsOf,
+  developmentOfPhoto,
   handle,
 }: {
   items: Photo[]
@@ -117,6 +118,8 @@ export function GridView({
   listKey?: string
   /** The edits to show, with those of a slider that is being moved. */
   adjustmentsOf?: (photoId: string) => QuickFixState | null
+  /** The offline check visits every file, including those outside the grid window. */
+  developmentOfPhoto?: (photoId: string) => Development | null
   handle?: React.RefObject<GridHandle | null>
 }) {
   const thumbSize = useThumbSize()
@@ -128,8 +131,10 @@ export function GridView({
         : // Films are never kept.
           photo.type === 'VIDEO'
           ? null
-          : (developedPreview(photo, adjustmentsOf?.(photo.id)) ?? undefined),
-    [adjustmentsOf]
+          : photo.type === 'RAW' && !photo.reduced
+            ? (profilePreviewUrl(photo.previewSrc, developmentOfPhoto?.(photo.id)) ?? undefined)
+            : (photo.previewSrc ?? undefined),
+    [developmentOfPhoto]
   )
   const placeOf = usePhotoPlaces(items, fileOf)
   if (compact) {

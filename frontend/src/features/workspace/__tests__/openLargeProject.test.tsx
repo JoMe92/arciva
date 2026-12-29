@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
 import ProjectWorkspace from '../ProjectWorkspace'
+import * as payload from '../edits/payload'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { openOutbox, outboxState } from '../../../shared/saving/outbox'
 import { listenForBack } from '../../../shared/back'
@@ -170,6 +171,37 @@ for (const phone of [false, true]) {
     expect(screen.getByText(phone ? '300 photos' : /of 300/)).toBeInTheDocument()
   })
 }
+
+it('expands edits for the grid window and a distant photo only when opened', async () => {
+  Element.prototype.scrollTo ??= () => {}
+  const count = 50_000
+  const items = files(count)
+  for (let index = 4; index < count; index += 5) {
+    items[index].metadata_state = {
+      edits: { quick_fix: { exposure: { exposure: index === count - 1 ? -1 : 1 } } },
+    }
+  }
+  const convert = vi.spyOn(payload, 'quickFixStateFromApi')
+  const conversions = () => convert.mock.calls.filter(([edits]) => edits != null).length
+  serve(count)
+  open()
+  await act(async () => first(items.slice(0, FIRST_PHOTOS)))
+  await screen.findByText(/of 100 so far/)
+  const firstPage = conversions()
+  await act(async () => complete(items))
+  await waitFor(() => expect(screen.queryByText(/files loaded/)).toBeNull())
+  expect(screen.getAllByText(/of 25,?000/).length).toBeGreaterThan(0)
+  expect(firstPage).toBeGreaterThan(0)
+  expect(conversions()).toBe(firstPage)
+  expect(conversions()).toBeLessThan(128)
+  fireEvent.keyDown(window, { key: 'End' })
+  fireEvent.keyDown(window, { key: 'd' })
+  fireEvent.keyDown(window, { key: 'q' })
+  expect(await screen.findByRole('slider', { name: 'Exposure' })).toHaveAttribute(
+    'aria-valuetext',
+    expect.stringMatching(/^[-−]1/)
+  )
+})
 
 it('offers the import in a project that is really empty', async () => {
   serve(0)

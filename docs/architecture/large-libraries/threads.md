@@ -2,7 +2,7 @@
 
 [Report](README.md) · [Test setup](measurements.md) · 29 December 2026 · Measured on `develop`, `6a47146fd`
 
-**First round.** T01 measures, T03 reduces existing work, and T00 defines the contract for the redesign. T02 is implemented. See [the stack report](stack.md) for measurements and six additional tasks, T16–T21. T04, T05, the initial analysis in T12 and T14 are independent and can take available slots. Use the measurements to decide on the larger change afterwards. The numbers identify work assignments. No tickets have been opened for them.
+**First round.** T01 measures, T03 needs a device run, and T00 defines the contract for the redesign. T02 is implemented. See [the stack report](stack.md) for measurements and six additional tasks, T16–T21. T04, T05, the initial analysis in T12 and T14 are independent and can take available slots. Use the measurements to decide on the larger change afterwards. The numbers identify work assignments. No tickets have been opened for them.
 
 ## Hand off a task
 
@@ -23,7 +23,7 @@ Copy the prompt below and replace the ID. If the documentation is still waiting 
 | T00 Contract and specification | Now | Test scenarios, example data and versions for everyone |
 | T01 Measurements | Now | Repeatable baselines, load profiles and analysis |
 | T02 Timeline | Implemented | Check on devices in T01 |
-| T03 Android local list | Now | Key-based continuation for the local compact list |
+| T03 Android local list | Device check remaining | Key-based continuation for the local compact list |
 | T04 First page | Now | Breakdown of SQL costs and a targeted fix if supported by evidence |
 | T05 Thumbnails | Now | Measurement and targeted prioritisation in the grid |
 | T06 Database | T00, T01, T04 | Ordered windows, anchors and a consistent revision |
@@ -62,6 +62,12 @@ Dependencies refer to integrated commits. With the example data from T00, T08 an
 **Task** — Only in the local date-ordered branch of `frontend/src/shared/library/lists.ts`, replace the query in `compactPhotos` with a specialised iterator. Keep `library.ts::allRows` available for other queries. Continue in `taken DESC, id ASC` order. Explicitly handle NULL times as the last group. Respect Android 8 SQL syntax and the binding limits in `rows.ts`. Change `LibraryDatabase.kt` only after a second test with and without an extra index.
 
 **Acceptance** — Verify the same order, times, bits, memberships and pairs byte for byte or after decoding for 0, 4,999, 5,000, 5,001, 50k and 200k local photos. Test all timestamps equal, NULL, scope switch, cancellation, upload with an ID change and changes between two blocks. Restart on a revision change. Measure the number of bridge calls and elapsed time separately. An Android run is still required after the Pi experiment. T11 will later limit loading to the visible area.
+
+**Implementation and follow-up.** [The compact list](../../../frontend/src/shared/library/lists.ts) now resumes after the last date and ID. It streams blocks into the final columns, checks cancellation and retries once on a local revision change. Project links still determine the order in projects. [SQLite tests](../../../frontend/src/shared/library/__tests__/compact.test.ts) exercise date boundaries, scope, cancellation and mixing with the server.
+
+On the shared Pi 5, compare `86ecb0613` with this implementation. Run Node 22.23.2 with in-memory SQLite, the Android photos table and time index, 2% videos and three images per timestamp. Read the local list in `all` mode starting at cursor 100. Alternate the order over three runs. Median process CPU for producing the compact response fell from 1,061 to 557 ms at 50k and from 6,215 to 1,908 ms at 200k. The response bodies matched byte for byte. The number of SQL calls including the count went from 12 to 11 and 42 to 41. Most of the gain comes from doing less work per call. This test substitutes SQLite for the native bridge.
+
+**Next handoff.** Repeat on Android with the actual bridge. Include screen time to a usable first grid, mixed accounts, project order and changes during uploads. The client now indexes tiles for navigation and yields during unpacking. At 200k a separate Node run took 541 ms of CPU to unpack and group, up from 502 ms, while 21 lookups near the end fell from 368 ms to under 1 ms combined. These are medians of five runs after warm-up. T19 should measure retained memory, pauses during grouping and first scroll on devices. The complete compact list still grows with the library.
 
 ## T04 Break down the first server response and details
 

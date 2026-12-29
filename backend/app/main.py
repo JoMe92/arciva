@@ -75,6 +75,7 @@ from .resources import RENDERED_AT_ONCE
 from .services import (
     annotations,
     attempts,
+    codex_login,
     home_orders,
     identity,
     jobs,
@@ -253,6 +254,7 @@ def create_app() -> FastAPI:
         host = asyncio.create_task(gallery_host_service.look_after_forever())
         if s.redis_url:
             yield
+            await codex_login.close()
             exports.cancel()
             home.cancel()
             host.cancel()
@@ -267,6 +269,7 @@ def create_app() -> FastAPI:
         try:
             yield
         finally:
+            await codex_login.close()
             exports.cancel()
             home.cancel()
             host.cancel()

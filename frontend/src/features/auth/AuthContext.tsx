@@ -15,7 +15,7 @@ import { forgetImport, setImportOwner } from '../hub/importPhotos'
 import { forgetSharedPhotos, setSharedOwner } from '../hub/sharedPhotos'
 import { endEarlyQuestions, watchLogouts } from '../../shared/api/early'
 import { SESSION_ENDED } from '../../shared/api/request'
-import { ALONE_IS_OFFERED, disconnectServer, isNative } from '../../shared/native'
+import { canBeAlone, disconnectServer, isNative } from '../../shared/native'
 import { untilNextTry } from '../../shared/api/server'
 import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
@@ -287,7 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   /** Asks first if the phone has a library to decide about. */
   const handleLogout = useCallback(async () => {
-    const library = ALONE_IS_OFFERED ? await beforeLogout().catch(() => null) : null
+    const library = canBeAlone() ? await beforeLogout().catch(() => null) : null
     if (library?.photos || library?.unsent) setLeaving({ ...library, email: user?.email ?? '' })
     else await endLogin('locked')
   }, [endLogin, user])

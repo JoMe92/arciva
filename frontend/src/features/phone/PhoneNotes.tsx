@@ -42,10 +42,10 @@ export function PhoneEditNote({ photo }: { photo: { type: string; previewSrc?: s
       {photo.type === 'RAW' ? (
         <RawNote src={photo.previewSrc} />
       ) : needsServer() ? (
-        t('Auto, turning, masks and retouching need a server.')
+        t('Auto, turning and object recognition need a server.')
       ) : (
         t(
-          'Only this phone has it so far. Auto, turning, masks and retouching follow when your server has it.'
+          'Only this phone has it so far. Auto, turning and object recognition follow when your server has it.'
         )
       )}
     </p>

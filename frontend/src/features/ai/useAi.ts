@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getAi, type AiState } from '../../shared/api/ai'
 
 export const AI_KEY = ['ai']
+export const SEARCH_KEY = ['ai-search-settings']
 
 const FRESH_MS = 30_000
 

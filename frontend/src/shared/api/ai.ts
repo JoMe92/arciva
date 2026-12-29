@@ -49,6 +49,21 @@ export const phoneConsentOf = (state: AiState | undefined): PhoneConsent => stat
 
 const path = '/v1/ai'
 
+const codexLogin = `${path}/codex/sign-in`
+
+export const startCodexSignIn = (account: string) =>
+  request<{ id: string; code: string }>(codexLogin, {
+    method: 'POST',
+    body: JSON.stringify({ account }),
+    cache: 'no-store',
+  })
+
+export const waitingForCodex = (id: string) =>
+  request<boolean>(`${codexLogin}/${id}`, { cache: 'no-store' })
+
+export const cancelCodexSignIn = (id: string) =>
+  request<void>(`${codexLogin}/${id}`, { method: 'DELETE' })
+
 export const getAi = () => request<AiState>(path)
 /** The account is the one of the page: in another tab, somebody else can have logged in. */
 export const chooseAiProgram = (program: AiProgram, account: string) =>

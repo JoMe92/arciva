@@ -69,6 +69,30 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it('reopens manual brush masks and repairs without a server and can remove them again', async () => {
+  const page = await used()
+  const strokes = [{ points: [0.1, 0.2], radius: 0.02, hardness: 0.5, opacity: 1, erase: false }]
+  const local = {
+    layers: [
+      {
+        id: 'sky',
+        name: 'Sky',
+        enabled: true,
+        opacity: 1,
+        mask: [{ type: 'brush', strokes }],
+        adjustments: { exposure: { exposure: -0.5 } },
+      },
+    ],
+    retouch: [{ type: 'heal', strokes, offset: [0.1, 0], opacity: 1 }],
+  }
+  expect((await page.ask(...edit(P, TWO, local))).status).toBe(200)
+  const again = await load()
+  expect(JSON.parse(String(links()[1].editsJson))).toEqual({ quick_fix: local })
+  expect((await again.ask(...edit(P, TWO, { layers: [], retouch: [] }))).status).toBe(200)
+  expect(links()[1].editsJson).toBe('{}')
+  expect(server.calls).toEqual([])
+})
+
 it('brings everything to another phone, also for photos that come later', async () => {
   const saved = await save(await used())
   expect(saved).toMatchObject({ photos: 2, left: 0 })

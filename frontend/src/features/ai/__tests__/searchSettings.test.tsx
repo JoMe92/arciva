@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SearchState } from '../../../shared/api/ai'
 import SearchSettings from '../SearchSettings'
 
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'anna' } }) }))
+
 const STATE: SearchState = {
   service: 'TensorX',
   key: null,
@@ -220,6 +222,39 @@ describe('Settings of the search by meaning', () => {
     ).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }))
     expect(screen.getByText('codex login')).toBeTruthy()
+  })
+
+  it('can sign in for search alone and keeps Claude selected until a separate choice', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['server-features'], ['codex-sign-in'])
+    let ready = false
+    const changes: string[] = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method) changes.push(init.method + ' ' + new URL(url).pathname)
+      if (url.endsWith('/codex/sign-in')) return Response.json({ id: 'login', code: 'ABCD-12345' })
+      if (url.endsWith('/sign-in/login')) return Response.json(!ready)
+      return Response.json({
+        ...STATE,
+        programs: STATE.programs.map((program) => ({
+          ...program,
+          signed_in: program.signed_in || ready,
+        })),
+      })
+    })
+    render(
+      <QueryClientProvider client={client}>
+        <SearchSettings />
+      </QueryClientProvider>
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in to Codex' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with ChatGPT' }))
+    expect(await screen.findByText('ABCD-12345')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: /Codex/ })).toBeDisabled()
+    ready = true
+    await client.invalidateQueries({ queryKey: ['codex-sign-in'] })
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Codex/ })).toBeEnabled())
+    expect(screen.getByRole('radio', { name: /Claude Code/ })).toBeChecked()
+    expect(changes).toEqual(['POST /v1/ai/codex/sign-in'])
   })
 
   it('tells why the service refuses the key', async () => {

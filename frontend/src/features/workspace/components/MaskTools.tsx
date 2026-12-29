@@ -17,6 +17,8 @@ import { SliderControl, type SliderControlProps, type SliderEvents } from './Qui
 import { t } from '../../../shared/i18n'
 
 const TOOLS: MaskType[] = ['brush', 'image', 'linear', 'radial', 'luma', 'color']
+const toolsFor = (local: LocalEdits) =>
+  local.source?.onPhone ? TOOLS.filter((type) => type !== 'image') : TOOLS
 const BUTTON = 'btn btn--secondary btn--compact min-w-0'
 
 type MaskToolsProps = {
@@ -78,7 +80,7 @@ function MaskTools(props: MaskToolsProps) {
     <div className="mask-tools space-y-1.5">
       {isTone(layer) ? <ToneChoice {...{ layer, local, disabled }} /> : null}
       <div role="group" aria-label={t('Mask tools')} className="flex flex-wrap justify-between">
-        {TOOLS.map((type) => (
+        {toolsFor(local).map((type) => (
           <button
             key={type}
             type="button"
@@ -457,6 +459,7 @@ function More({
       ) : null}
       {mask.length && placeForPart(mask) ? (
         <NewArea
+          local={local}
           label={t('Only where another area is as well')}
           disabled={disabled}
           onChoose={(type) => {
@@ -492,19 +495,21 @@ function More({
 }
 
 function NewArea({
+  local,
   label,
   disabled,
   onChoose,
 }: {
   label: string
   disabled: boolean
+  local: LocalEdits
   onChoose: (type: MaskType) => void
 }) {
   return (
     <section className="space-y-1">
       <p className="field-label">{label}</p>
       <div role="group" aria-label={label} className="grid grid-cols-3 gap-2">
-        {TOOLS.map((type) => (
+        {toolsFor(local).map((type) => (
           <button
             key={type}
             type="button"

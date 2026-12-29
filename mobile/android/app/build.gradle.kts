@@ -51,6 +51,7 @@ android {
     // Java on a computer drops headers with `Sec-`, Android sends them.
     testOptions { unitTests.all { it.systemProperty("sun.net.http.allowRestrictedHeaders", "true") } }
 
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("renderer").get().asFile)
     namespace = "io.github.jome92.arciva"
     compileSdk = 37
 
@@ -79,6 +80,13 @@ android {
             keyPassword = password
         }
         buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("release") }
+    }
+    // A separate installation whose manifest removes network access, including permissions
+    // requested by libraries. Keep the release key when one was supplied.
+    buildTypes.create("localOnly") {
+        initWith(buildTypes.getByName("release"))
+        applicationIdSuffix = ".local"
+        matchingFallbacks += "release"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

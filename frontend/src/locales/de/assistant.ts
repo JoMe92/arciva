@@ -299,12 +299,28 @@ const texts: Texts = {
   // features/ai/SignIn.tsx
   'This uses your own subscription for {program}. Arciva itself costs nothing extra.':
     'Das läuft über dein eigenes Abo für {program}. Arciva selbst kostet nichts extra.',
+  'How to install Claude Code or Codex': 'Claude Code oder Codex installieren',
+  'Codex keeps your sign-in on this server. Only continue if you trust its owner.':
+    'Codex speichert deine Anmeldung auf diesem Server. Fahre nur fort, wenn du dem Betreiber vertraust.',
+  'Sign in with ChatGPT': 'Mit ChatGPT anmelden',
+  'Requesting code…': 'Code wird angefordert…',
+  'Sign in to Codex with a device code. Turn on device code login in your ChatGPT security settings first.':
+    'Melde dich mit einem Gerätecode bei Codex an. Aktiviere dafür zuerst die Anmeldung per Gerätecode in den Sicherheitseinstellungen von ChatGPT.',
+  'Use a terminal': 'Terminal verwenden',
+  'Enter this code on the OpenAI page. Only use a code you requested here. Never share it.':
+    'Gib diesen Code auf der Seite von OpenAI ein. Verwende nur einen Code, den du hier selbst angefordert hast. Gib ihn nicht weiter.',
+  'Copy code': 'Code kopieren',
+  'Open OpenAI sign-in': 'Anmeldung bei OpenAI öffnen',
+  'Cancel sign-in': 'Anmeldung abbrechen',
+  'This code is no longer active. Request a new one.':
+    'Dieser Code ist abgelaufen. Fordere einen neuen an.',
   'Copy this command.': 'Kopiere diesen Befehl.',
   'On the computer that runs Arciva, open <0>Terminal</0>, or <1>PowerShell</1> on Windows. Paste the command and press Enter.':
     'Öffne auf dem Computer, auf dem Arciva läuft, das <0>Terminal</0> oder unter Windows die <1>PowerShell</1>. Füge den Befehl ein und drücke die Eingabetaste.',
   'Open the link it shows, sign in, and come back here.':
     'Öffne den Link, der dort erscheint, melde dich an und komm hierher zurück.',
   'Copy command': 'Befehl kopieren',
+  'Could not check your sign-in.': 'Deine Anmeldung konnte nicht geprüft werden.',
   'Waiting for your sign-in…': 'Wartet auf deine Anmeldung…',
   'Is somebody else running this server? Send them the command, and sign in together. Your login stays with {program}. Arciva never sees it. <0>All steps with explanations</0>':
     'Betreibt jemand anderes diesen Server? Dann schick den Befehl dorthin, und meldet euch gemeinsam an. Deine Zugangsdaten bleiben bei {program}. Arciva bekommt sie nie zu sehen. <0>Alle Schritte mit Erklärungen</0>',

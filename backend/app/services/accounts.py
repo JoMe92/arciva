@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..deps import get_settings
 from ..storage import PosixStorage
-from . import agent_pictures, galleries, jobs, original_places, sounds
+from . import agent_pictures, codex_login, galleries, jobs, original_places, sounds
 from .moving.catalogs import catalog_path
 from .trash import BATCH, INCLUDE_DELETED, delete_for_good
 
@@ -90,6 +90,7 @@ async def mark_deleted(db: AsyncSession, user: models.User) -> None:
         )
         .execution_options(synchronize_session=False)
     )
+    await codex_login.cancel(user.id)
     await log_out(db, user.id)
     # The links of its galleries end with it.
     for gallery_id in (

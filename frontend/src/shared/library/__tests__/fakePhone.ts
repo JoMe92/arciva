@@ -68,6 +68,7 @@ export class FakePhone {
   rulesOf: string | null | undefined
   /** Whether the user has chosen to work without a server. Undefined in an app that is older. */
   alone: boolean | undefined
+  canConnect = true
   /** How often the page asked for it. */
   askedAlone = 0
   /** The projects that the page has named after a library was taken over. */
@@ -205,7 +206,8 @@ export class FakePhone {
     if (plugin === 'ArcivaServer') {
       this.askedAlone++
       if (this.alone === undefined) throw new Error('not implemented')
-      return { alone: this.alone }
+      if (method === 'startAlone') this.alone = true
+      return { alone: this.alone, canConnect: this.canConnect }
     }
     if (plugin === 'ArcivaBackup' && method === 'takePhoneRules') {
       if (this.failure) throw this.failure

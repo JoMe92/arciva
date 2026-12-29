@@ -1,7 +1,7 @@
 """Asks Claude Code or Codex: the account choice or the server default.
 
-Users sign in to the program themselves, with its own command. Arciva never sees their
-credentials: each account only has a folder of its own, in which the program keeps them.
+Users sign in with the program's own command or the Codex device flow. Each
+program stores credentials in its own folder for the account.
 """
 
 from __future__ import annotations
@@ -307,7 +307,8 @@ def _refuse(
         or "exceeded retry limit" in lower
     ):
         raise NotReady(f"{name(program)} cannot be reached at the moment.")
-    raise ValueError(text[:300] or f"{name(program)} reported an error")
+    # Provider diagnostics can contain prompts or account details.
+    raise ValueError(f"{name(program)} reported an error")
 
 
 def read_claude(output: bytes) -> dict[str, Any]:
@@ -330,7 +331,7 @@ def read_codex(output: bytes) -> dict[str, Any]:
             error = message.get("error") or message
             _refuse(str(error.get("message") or ""), "codex")
         item = message.get("item") or {}
-        if item.get("type") == "agent_message":
+        if item.get("type") == "agent_message" and item.get("phase") != "commentary":
             answer = json.loads(item.get("text") or "")
             if isinstance(answer, dict):
                 return answer
@@ -384,12 +385,20 @@ async def _ask_claude(user_id, instructions, text, schema, jpeg, timeout, model)
     return read_claude(output)
 
 
-async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout, model):
+async def _ask_codex(
+    user_id: UUID,
+    instructions: str,
+    text: str,
+    schema: dict[str, Any],
+    jpeg: bytes | None,
+    timeout: float,
+    model: str,
+) -> dict[str, Any]:
     # An empty folder of its own, as Codex reads files instead of arguments.
     with tempfile.TemporaryDirectory(prefix="arciva-codex-") as name_:
         folder = Path(name_)
         (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
-        arguments = [*_codex_arguments(), "--output-schema", "schema.json"]
+        arguments = [*_codex_arguments(instructions), "--output-schema", "schema.json"]
         if model := model or get_settings().codex_model:
             arguments += ["--model", model]
         if jpeg:
@@ -399,7 +408,7 @@ async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout, model):
             user_id,
             [*arguments, "-"],
             folder=folder,
-            stdin=f"{instructions}\n\n{text}".encode(),
+            stdin=text.encode(),
             timeout=timeout,
             program="codex",
         )
@@ -437,14 +446,15 @@ async def work(
     with tempfile.TemporaryDirectory(prefix="arciva-agent-") as name_:
         folder = Path(name_)
         if _is_codex(program):
-            arguments = _codex_work(tools_url)
-            text, read = f"{instructions}\n\n{text}", _codex_text
+            arguments = _codex_work(tools_url, instructions)
+            read = _codex_text
         else:
             arguments = _claude_work(folder, instructions, tools_url)
             read = _claude_text
         for attempt in (1, 2):
             await before()
             started, written = False, ""
+            commentary = False
             limit: dict[str, Any] | None = None
             process = await _start(
                 user_id,
@@ -464,8 +474,18 @@ async def work(
                         limit = _claude_limit(message) or limit
                         if (new := read(message, written, limit)) is not None:
                             written = new
+                            if program == "codex":
+                                commentary = (
+                                    message["item"].get("phase") == "commentary"
+                                )
                             yield written
-                if not await process.wait() or written:
+                status = await process.wait()
+                # Codex can announce a change before a tool runs. A crash or an
+                # interrupted turn must not leave that announcement as its result.
+                if program == "codex":
+                    if not status and written.strip() and not commentary:
+                        return
+                elif not status or written:
                     return
             finally:
                 await _end(process)
@@ -537,7 +557,7 @@ def _claude_text(
     return None
 
 
-def _codex_arguments() -> list[str]:
+def _codex_arguments(instructions: str) -> list[str]:
     """The read-only sandbox alone still offers web search."""
     return [
         *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
@@ -545,10 +565,13 @@ def _codex_arguments() -> list[str]:
         *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
         *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
         *("-c", 'web_search="disabled"'),
+        # Only Arciva's fixed instructions belong here. Requests, photo details
+        # and earlier messages stay on stdin, out of the list of processes.
+        *("-c", f"developer_instructions={json.dumps(instructions)}"),
     ]
 
 
-def _codex_work(tools_url: str) -> list[str]:
+def _codex_work(tools_url: str, instructions: str) -> list[str]:
     server = {
         "url": tools_url,
         "bearer_token_env_var": KEY_VARIABLE,
@@ -558,7 +581,7 @@ def _codex_work(tools_url: str) -> list[str]:
         "tool_timeout_sec": _TOOL_SECONDS,
     }
     arguments = [
-        *_codex_arguments(),
+        *_codex_arguments(instructions),
         *(
             part
             for key, value in server.items()

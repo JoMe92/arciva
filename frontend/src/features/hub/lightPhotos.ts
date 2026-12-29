@@ -5,6 +5,7 @@ import {
   type ImageHubAsset,
   type ImageHubAssetType,
 } from '../../shared/api/hub'
+import { bytesOf } from '../../shared/base64'
 import type { HubTile } from './types'
 
 /** They are part of the address, whose length is limited. */
@@ -104,17 +105,21 @@ export function changedPhoto(
 
 /** The tile with all that is known of its photos. */
 export function knownTile(tile: HubTile): HubTile {
-  const primary = knownPhoto(tile.primary)
-  const secondary = tile.secondary && knownPhoto(tile.secondary)
-  if (primary === tile.primary && secondary === tile.secondary) return tile
-  return { ...tile, primary, secondary }
+  return withKnownPhotos(
+    tile,
+    knownPhoto(tile.primary),
+    tile.secondary && knownPhoto(tile.secondary)
+  )
 }
 
-function bytesOf(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < bytes.length; index += 1) bytes[index] = binary.charCodeAt(index)
-  return bytes
+function withKnownPhotos<T extends HubTile>(
+  tile: T,
+  primary: ImageHubAsset,
+  secondary?: ImageHubAsset
+): T {
+  if (primary === tile.primary && secondary === tile.secondary) return tile
+  // The IDs of a single photo are a getter on the prototype.
+  return { ...tile, assetIds: tile.assetIds, primary, secondary }
 }
 
 const ID_LENGTH = 36
@@ -138,8 +143,18 @@ function idsOf(bytes: Uint8Array): (position: number) => string {
   return (position) => text.slice(position * ID_LENGTH, (position + 1) * ID_LENGTH)
 }
 
-export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): LightPhoto[] {
-  const idAt = idsOf(bytesOf(list.ids))
+/** Give scrolling and a change of filters a turn while decoding a long list. */
+const PHOTOS_PER_BLOCK = 8192
+const WORK_MS = 8
+
+export async function unpackPhotos(
+  list: CompactPhotoList,
+  memberOf?: string | null,
+  signal?: AbortSignal
+): Promise<LightPhoto[]> {
+  signal?.throwIfAborted()
+  let started = performance.now()
+  const ids = bytesOf(list.ids)
   const times = new Float64Array(bytesOf(list.times).buffer)
   const kinds = bytesOf(list.kinds)
   const pairIdAt = idsOf(bytesOf(list.pairs))
@@ -149,17 +164,25 @@ export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): 
   )
   const members = new Set(new Uint32Array(bytesOf(list.members).buffer))
   const membership = memberOf ? [{ project_id: memberOf, title: '', linked_at: '' }] : undefined
-  return Array.from(
-    { length: list.count },
-    (_, position) =>
-      new LightPhoto(
-        idAt(position),
+  const photos = new Array<LightPhoto>(list.count)
+  for (let first = 0; first < list.count; first += PHOTOS_PER_BLOCK) {
+    if (first && performance.now() - started >= WORK_MS) {
+      await new Promise<void>((resume) => setTimeout(resume, 0))
+      signal?.throwIfAborted()
+      started = performance.now()
+    }
+    const end = Math.min(first + PHOTOS_PER_BLOCK, list.count)
+    const idAt = idsOf(ids.subarray(first * 16, end * 16))
+    for (let position = first; position < end; position++)
+      photos[position] = new LightPhoto(
+        idAt(position - first),
         times[position],
         kinds[position],
-        pairs.get(position) ?? null,
-        members.has(position) ? membership : undefined
+        pairs.size ? (pairs.get(position) ?? null) : null,
+        membership && members.has(position) ? membership : undefined
       )
-  )
+  }
+  return photos
 }
 
 /** Photos that are shown without details, with the project whose ratings come first. */
@@ -265,10 +288,7 @@ export function useKnownTile<T extends HubTile | undefined>(
     return () => missing.forEach((photo) => wanted.delete(photo))
   }, [passing, projectId, tile])
   return useMemo(
-    () =>
-      !tile || (primary === tile.primary && secondary === tile.secondary)
-        ? tile
-        : { ...tile, primary, secondary },
+    () => (tile && primary ? withKnownPhotos(tile, primary, secondary) : tile),
     [primary, secondary, tile]
   )
 }

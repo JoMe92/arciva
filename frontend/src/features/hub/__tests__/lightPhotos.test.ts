@@ -59,8 +59,8 @@ beforeEach(() => {
     }))
 })
 
-it('reads what the server packed', () => {
-  const photos = unpackPhotos(LIST, 'project')
+it('reads what the server packed', async () => {
+  const photos = await unpackPhotos(LIST, 'project')
   expect(photos.map((photo) => photo.asset_id)).toEqual([1, 2, 3, 4].map(id))
   expect(photos.map((photo) => photo.type)).toEqual(['JPEG', 'RAW', 'VIDEO', 'JPEG'])
   expect(photos[0].taken_at).toBe('2024-05-09T10:00:00.000Z')
@@ -74,13 +74,13 @@ it('reads what the server packed', () => {
   expect(photosNotInProject(tiles[2], 'project')).toHaveLength(1)
 })
 
-it('counts an import date between two photos of the same day', () => {
-  const photos = unpackPhotos(LIST)
+it('counts an import date between two photos of the same day', async () => {
+  const photos = await unpackPhotos(LIST)
   expect(scaleOf([photos[0], photos[3], photos[1]], photoDate)).toBe('day')
 })
 
 it('asks once for the details of tiles that are shown', async () => {
-  const [pair, video] = groupAssetsByPair(unpackPhotos(LIST))
+  const [pair, video] = groupAssetsByPair(await unpackPhotos(LIST))
   const { result, rerender } = renderHook(
     ({ passing }) => [useKnownTile(pair, { passing }), useKnownTile(video, { passing })],
     { initialProps: { passing: true } }
@@ -93,11 +93,13 @@ it('asks once for the details of tiles that are shown', async () => {
   await waitFor(() => expect(result.current[0].primary.original_filename).toBe(`${id(1)}.jpg`))
   expect(result.current[0].secondary?.original_filename).toBe(`${id(2)}.jpg`)
   expect(result.current[1].primary.original_filename).toBe(`${id(3)}.jpg`)
+  expect(result.current[1].assetIds).toEqual([id(3)])
+  expect(result.current[1].id).toBe(id(3))
   expect(fetchImageHubAssets).toHaveBeenCalledOnce()
 })
 
 it('keeps what is known when photos are added to a project', async () => {
-  const photos = unpackPhotos(LIST)
+  const photos = await unpackPhotos(LIST)
   await withDetails(photos.slice(0, 1))
   const before = { pageParams: [null], pages: [{ assets: photos, total: 4 }] }
   const project = { id: 'p', title: 'Alps' }
@@ -110,8 +112,8 @@ it('keeps what is known when photos are added to a project', async () => {
   expect(page.assets[1]).toBe(photos[1])
 })
 
-it('puts a new photo between photos without details', () => {
-  const photos = unpackPhotos(LIST)
+it('puts a new photo between photos without details', async () => {
+  const photos = await unpackPhotos(LIST)
   const before = { pageParams: [null], pages: [{ assets: photos, total: 4 }] }
   const added = { ...details(id(9)), taken_at: '2024-05-08T12:00:00Z' }
   const changed = { ...details(id(3)), taken_at: '2024-05-08T10:00:00Z' }
@@ -119,4 +121,26 @@ it('puts a new photo between photos without details', () => {
   expect(after.pages[0].assets.map((photo) => photo.asset_id)).toEqual([1, 2, 9, 3, 4].map(id))
   expect(after.pages[0].assets[3]).toBe(changed)
   expect(after.pages[0].total).toBe(5)
+})
+
+it('drops an obsolete compact list at the next break in decoding', async () => {
+  const controller = new AbortController()
+  const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(100)
+  try {
+    // At least two blocks, with enough time spent on the first to let a filter change run.
+    const count = 20_000
+    const list = {
+      ...LIST,
+      count,
+      total: count,
+      ids: btoa('\0'.repeat(count * 16)),
+      times: btoa('\0'.repeat(count * 8)),
+      kinds: btoa('\0'.repeat(count)),
+    }
+    const decoding = unpackPhotos(list, null, controller.signal)
+    controller.abort()
+    await expect(decoding).rejects.toMatchObject({ name: 'AbortError' })
+  } finally {
+    clock.mockRestore()
+  }
 })

@@ -6,7 +6,7 @@ What an AI does with the photos of an account, and who decides about it.
 ## Requirements
 
 ### Requirement: Unlock with a subscription
-The settings SHALL offer the AI functions to each account. They SHALL need Claude Code or Codex on the server, and a sign-in the user completes in that program itself. Arciva SHALL NOT ask for, receive or store the credentials, and SHALL notice the sign-in without a reload. Nothing SHALL be sent before the user has switched the functions on, next to a note on who receives what.
+The settings SHALL offer the AI functions to each account. They SHALL need Claude Code or Codex on the server, and a sign-in managed by that program and completed on the provider’s page. Arciva SHALL NOT ask for, receive or store the credentials, and SHALL notice the sign-in without a reload. No photos, descriptions or requests to the assistant SHALL be sent before the user has switched the functions on, next to a note on who receives what.
 
 While the AI functions are off, users SHALL be able to choose an installed program (Claude Code or Codex) for photos and chat in the settings on every device. The choice SHALL apply to their account across devices, with the server default until a choice is made. Choosing a program SHALL NOT enable the AI. The settings SHALL show which programs are installed and who receives the photos. Checking the AI state SHALL NOT require starting both programs.
 
@@ -25,7 +25,17 @@ While the AI functions are off, users SHALL be able to choose an installed progr
 
 #### Scenario: Not signed in
 - **WHEN** a user opens the settings and has not signed in
-- **THEN** the command for the sign-in is shown and can be copied
+- **THEN** a command for the sign-in is available and can be copied
+
+#### Scenario: Sign in to Codex on a phone
+- **WHEN** a user starts a Codex sign-in in the settings for photos and chat or for search
+- **THEN** the user can open the OpenAI device page and enter the one-time code there without using a terminal
+- **AND** the sign-in alone changes neither the chosen program nor permission to send photos
+
+#### Scenario: Cancel or expire
+- **WHEN** the user cancels or the code expires
+- **THEN** Arciva stops waiting and allows a new attempt
+- **AND** another account cannot retrieve or cancel the pending attempt
 
 #### Scenario: Signed in
 - **WHEN** the user has completed the sign-in while the settings are open

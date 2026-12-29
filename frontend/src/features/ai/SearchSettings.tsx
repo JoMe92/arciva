@@ -10,7 +10,7 @@ import {
 } from '../../shared/api/ai'
 import StateSign, { type Tone } from '../../components/StateSign'
 import SignIn from './SignIn'
-import { AI_KEY, useAi } from './useAi'
+import { AI_KEY, SEARCH_KEY, useAi } from './useAi'
 import { fromServer, rich, t } from '../../shared/i18n'
 import { formatNumber } from '../../shared/format'
 import DeleteQuestion from '../../components/DeleteQuestion'
@@ -19,8 +19,6 @@ import OptionCards, { type OptionCard } from '../../components/OptionCards'
 import Section from '../../components/Section'
 import SwitchRow from '../../components/SwitchRow'
 import LoadFailed from '../../components/LoadFailed'
-
-export const SEARCH_KEY = ['ai-search-settings']
 
 const TENSORX_KEYS = 'https://app.tensorx.ai/dashboard/keys'
 /** The prices in the texts are those of this service. The server can use another one. */
@@ -303,7 +301,12 @@ export default function SearchSettings() {
           onChange={(next) => change.mutate({ chooser: next })}
         />
         {waitingFor ? (
-          <SignIn program={waitingFor.name} command={waitingFor.sign_in_command ?? ''} />
+          <SignIn
+            key={waitingFor.id}
+            codex={waitingFor.id === 'codex'}
+            program={waitingFor.name}
+            command={waitingFor.sign_in_command ?? ''}
+          />
         ) : null}
         {state.key && state.chooser === 'service' ? (
           <SwitchRow

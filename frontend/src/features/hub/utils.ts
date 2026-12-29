@@ -97,46 +97,86 @@ export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters):
   return text(a) === text(b)
 }
 
+/** Single photos need the list of IDs only for an action or a visible tile. */
+class SingleTile implements HubTile {
+  readonly id: string
+  readonly isPaired = false
+
+  constructor(readonly primary: ImageHubAsset) {
+    this.id = primary.asset_id
+  }
+
+  get assetIds() {
+    return [this.id]
+  }
+}
+
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
-  const pairMap = new Map<string, HubTile>()
-  const orderedTiles: HubTile[] = []
-  // A photo that was added while the pages were loaded moves one to the next page.
-  const seen = new Set<string>()
-  assets.forEach((asset) => {
-    if (seen.has(asset.asset_id)) return
-    seen.add(asset.asset_id)
-    if (asset.is_paired && asset.pair_id) {
-      let tile = pairMap.get(asset.pair_id)
-      if (!tile) {
-        tile = {
-          id: `pair-${asset.pair_id}`,
-          primary: asset,
-          assetIds: [asset.asset_id],
-          isPaired: true,
-        }
-        pairMap.set(asset.pair_id, tile)
-        orderedTiles.push(tile)
-      } else {
-        tile.assetIds.push(asset.asset_id)
-        if (!tile.secondary) {
-          if (asset.type === 'JPEG' && tile.primary.type === 'RAW') {
-            tile.secondary = tile.primary
-            tile.primary = asset
-          } else {
-            tile.secondary = asset
-          }
-        }
+  return groupLibraryPages([{ assets }]).tiles
+}
+
+/**
+ * Keep the positions we need to recognise duplicates across pages. Both files of a
+ * pair lead to its tile, even when the second arrives with a later page.
+ */
+export function groupLibraryPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], serverOnly = false) {
+  const tiles: HubTile[] = []
+  const positions = new Map<string, number>()
+  let leftOut = 0
+  for (const { assets } of pages) {
+    for (const asset of assets) {
+      if (serverOnly && asset.on_phone) {
+        leftOut++
+        continue
       }
-    } else {
-      orderedTiles.push({
-        id: asset.asset_id,
-        primary: asset,
-        assetIds: [asset.asset_id],
-        isPaired: false,
-      })
+      const id = asset.asset_id
+      if (positions.has(id)) continue
+      if (!asset.is_paired || !asset.pair_id) {
+        positions.set(id, tiles.length)
+        tiles.push(new SingleTile(asset))
+        continue
+      }
+      const pair = `pair-${asset.pair_id}`
+      const position = positions.get(pair)
+      if (position === undefined) {
+        positions.set(id, tiles.length)
+        positions.set(pair, tiles.length)
+        tiles.push({ id: pair, primary: asset, assetIds: [id], isPaired: true })
+        continue
+      }
+      positions.set(id, position)
+      const tile = tiles[position]
+      tile.assetIds.push(id)
+      if (tile.secondary) continue
+      if (asset.type === 'JPEG' && tile.primary.type === 'RAW') {
+        tile.secondary = tile.primary
+        tile.primary = asset
+      } else {
+        tile.secondary = asset
+      }
     }
+  }
+  return { tiles, positions, leftOut }
+}
+
+/** Filtering out server photos changes the positions in the viewer as well. */
+export function tilePositions(tiles: HubTile[]): Map<string, number> {
+  const positions = new Map<string, number>()
+  tiles.forEach((tile, index) => {
+    positions.set(tile.id, index)
+    if (tile.isPaired) for (const id of tile.assetIds) positions.set(id, index)
   })
-  return orderedTiles
+  return positions
+}
+
+/** Count both files of a pair without passing the entire selection as arguments. */
+export function countOnPhone(tiles: HubTile[]): number {
+  let count = 0
+  for (const { primary, secondary } of tiles) {
+    if (primary.on_phone) count++
+    if (secondary?.on_phone) count++
+  }
+  return count
 }
 
 /** Loaded pages of the library without the given photos. */

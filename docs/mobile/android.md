@@ -2,7 +2,7 @@
 
 How to install and use it is in the [user guide](../user-guide/phone.md#app-for-android). This page is for those who work on it.
 
-The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/releases/latest), and the app is not in a store yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/releases/latest), and the app is not in a store yet. It can work with the gallery alone or connect with a server. It shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -11,6 +11,16 @@ The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/r
 | `frontend/` | The interface, the same as in the browser |
 | `frontend/src/shared/native.ts` | What the interface uses of the app |
 | `mobile/android/` | The app, in Kotlin with [Capacitor](https://capacitorjs.com) |
+
+## Editing on the phone
+
+The grid admits up to three reads at a time. Removing the last tile of a photo cancels its pending read. Source and edited pixels share a cache of 24 to 96 MiB on Android, or 48 MiB if the WebView does not report memory. The editor uses recent render times to choose a draft of 512 to 960 pixels for the next photo. A draft is used only while a control moves.
+
+For exposure, levels, colour temperature and channel curves the worker can ask Chroma Lab for a table of 256 values per channel. It tries WebGL 2 after a slow draft. The phone must produce identical bytes and finish sooner, including the time to read the result. If it loses the graphics context the worker returns to WebAssembly.
+
+For a JPEG of a local photo the page sends the library ID, edits, size, quality and file name to `ArcivaFiles.render`. Android looks up the current version of the file in the user's library and decodes upright sRGB pixels. A single full photo at a time enters the native renderer. It uses Chroma Lab v0.9.0, like the page, on up to three worker threads. Keep both versions together when updating. The JPEG goes to a private file. The page gets an ID to save or share it. The app drops unused copies when the dialog closes. Shared copies are kept for the receiving app and cleaned up after a day on the next start.
+
+The page still handles RAW previews, scans, transparent images, inputs with separate files and builds without the library. It can only apply edits whose inputs it has. The app uses the picture embedded in a RAW file. Full RAW development needs a decoder and camera profiles. Object masks need model files and a way to keep the resulting masks with the edits. The app downloads neither when working alone.
 
 ## Backup of the phone
 
@@ -98,7 +108,7 @@ The phone keeps photos, projects and changes itself, so that they can be rated a
 
 The other half is in `frontend/src/shared/library/`: it answers the requests of the interface for these photos, merges its lists with those of the server, and sends the changes after the upload. `index.ts` is all that the pages need of it. If a request of the server changes that is in `backend/tests/fixtures/phone_library.json`, a test asks for the same change there ([contract](../../openspec/changes/phone-photos/contract.md#answers-of-the-local-library)).
 
-- **Without a server**, the page asks `state` of `ServerPlugin.kt` whether the user works on this phone alone. No button leads there yet. The local library then answers as the user `this-phone`, and `canDo()` hides what needs a server: every new page, button, menu entry and link that needs a server has to ask it. `withoutServer.test.tsx` in `frontend/src/app/__tests__` opens every page, and the files `press*.test.tsx` beside it press everything on the ones that work without a server, fill in the fields and choose files. They fail if something asks for what only a server has, or links to a page of it. They do not see what needs a RAW file, a second photo or a gesture. `nothingLeavesAPhoneWithoutAServer` in `AppTest.kt` catches every request that wants to leave the app.
+- **Without a server**, the page asks `state` of `ServerPlugin.kt` whether the user works on this phone alone. The first page offers this choice before it asks for an address. The build without the internet permission opens the library directly and hides the connection form. The local library then answers as the user `this-phone`, and `canDo()` hides what needs a server: every new page, button, menu entry and link that needs a server has to ask it. `withoutServer.test.tsx` in `frontend/src/app/__tests__` opens every page, and the files `press*.test.tsx` beside it press everything on the ones that work without a server, fill in the fields and choose files. They fail if something asks for what only a server has, or links to a page of it. They do not see what needs a RAW file, a second photo or a gesture. `nothingLeavesAPhoneWithoutAServer` in `AppTest.kt` catches every request that wants to leave the app.
 - **New columns and tables:** add a step to `UPGRADES`, and never change an older one. Android 8 brings SQLite 3.18, so `ON CONFLICT … DO UPDATE`, `RETURNING` and window functions are missing there.
 - **Nothing half written:** every write is a transaction, and is on the disk before it is confirmed (WAL with `synchronous=FULL`). If the phone is full, the call fails with the code `full`, and the rows stay as they were. A file that SQLite cannot read is put aside as `library.db.broken-…` and not deleted. `status` counts such files in `broken`. Which photos the user has removed is also in `library.db.removed`, so that they are not sent afterwards.
 - **Whose library:** `scope` is empty without a server, otherwise it is the public key of the server and the account. A server without a key is known by its address, until it has one. Then the libraries of all accounts of this address move to the key.
@@ -246,9 +256,14 @@ You need JDK 21 and the Android SDK 37 on an x64 computer or a Mac. The build to
 ```bash
 pnpm --filter ./frontend build
 cd mobile/android
+./renderer/build.sh
 ./gradlew assembleDebug
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
+
+The renderer needs stable Rust with rustup and an NDK from r28 on. Set `ANDROID_NDK_HOME` to its folder. Run its script after a clean or a change to the renderer. A debug build can omit the script to exercise the WebAssembly fallback. The device tests expect the native library.
+
+For an installation without the internet permission, build `./gradlew assembleLocalOnly` with the same signing settings as for a release. The package `io.github.jome92.arciva.local` can be installed alongside Arciva. The Android workflow checks the permissions of this APK and the four copies of the renderer and keeps it as `arciva-local-only-apk` for tests. The test key changes with each run.
 
 `adb` also works on a Raspberry Pi, with an app from GitHub.
 

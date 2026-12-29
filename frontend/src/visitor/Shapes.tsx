@@ -2,7 +2,14 @@ import { useRef, useState } from 'react'
 import { t } from '../shared/i18n'
 import type { Shape, ShapeKind } from './api'
 
-export type Placed = { key: number | string; label: string; shape: Shape; done?: boolean }
+export type Placed = {
+  key: number | string
+  label: string
+  shape: Shape
+  done?: boolean
+  /** After a new crop the start of the line may lie outside the photo. */
+  anchor?: [number, number]
+}
 
 const MOST_POINTS = 200
 /** Smaller than this is a slip of the finger, not an area. */
@@ -151,8 +158,8 @@ export function Shapes({
           )
         })}
       </svg>
-      {shown.map(({ key, label, shape, done }) => {
-        const [x, y] = anchorOf(shape)
+      {shown.map(({ key, label, shape, done, anchor }) => {
+        const [x, y] = anchor ?? anchorOf(shape)
         const strong = key === active || key === 'draft'
         return (
           <button

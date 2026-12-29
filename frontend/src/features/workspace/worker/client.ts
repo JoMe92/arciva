@@ -8,6 +8,7 @@ import type { FilmState } from '../film/types'
 import { withGrainInSteps } from '../grain/draft'
 import type { Position, Stroke } from '../layers/types'
 import type { GuideMode, Guides } from '../perspective/geometry'
+import { isApple, isNative } from '../../../shared/native'
 import QuickFixWorker from './worker?worker'
 import { loadFile } from '../../../shared/api/files'
 
@@ -19,7 +20,12 @@ export type QuickFixAdjustments = RendererAdjustments & {
 }
 
 /** `url` is the preview of the photo, and `film` develops it if it is a scan of film. */
-export type PhotoSource = { url: string; assetId: string; film?: FilmState | null }
+export type PhotoSource = {
+  url: string
+  assetId: string
+  film?: FilmState | null
+  onPhone?: boolean
+}
 
 let instance: QuickFixClient | null = null
 let worker: Worker | null = null
@@ -37,6 +43,7 @@ let queue: Promise<unknown> = Promise.resolve()
 export function getQuickFixClient(): Promise<QuickFixClient> {
   if (!ready) {
     worker = new QuickFixWorker()
+    if (isNative() && !isApple()) worker.postMessage({ type: 'PHONE' })
     const client = new QuickFixClient(worker)
     instance = client
     ready = client.init({}).then(

@@ -31,6 +31,7 @@ class ServerPlugin : Plugin() {
     // Plugins are called on a thread of their own, so waiting for the network is fine.
     @PluginMethod
     fun connect(call: PluginCall) {
+        if (!Server.canConnect(context)) return call.reject("This app works only on this phone.")
         val candidates = ServerAddress.candidates(call.getString("address").orEmpty())
         if (candidates.isEmpty()) return call.reject("This is no address of a server.")
         val errors = mutableListOf<IOException>()
@@ -61,7 +62,8 @@ class ServerPlugin : Plugin() {
      */
     @PluginMethod
     fun state(call: PluginCall) = call.resolve(
-        JSObject().put("alone", Server.isAlone(context)).put("before", Server.wasAlone(context)),
+        JSObject().put("alone", Server.isAlone(context)).put("before", Server.wasAlone(context))
+            .put("canConnect", Server.canConnect(context)),
     )
 
     /** From now on, the app works without a server. The page asks for `state` again. */

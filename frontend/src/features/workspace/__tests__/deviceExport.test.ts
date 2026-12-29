@@ -109,3 +109,56 @@ it('takes the whole photo of the phone, and no poster of a video', async () => {
   expect(fetch).toHaveBeenCalledTimes(1)
   expect(onSkipped).toHaveBeenCalledWith(['walk.mp4'])
 })
+
+it('passes edits and handles only, with a local fallback for an unsupported source', async () => {
+  const { createDefaultQuickFixState } = await import('../quickFixState')
+  const { deliverImages } = await import('../../../shared/native')
+  const nativePromise = vi
+    .fn()
+    .mockResolvedValueOnce({ id: 'ready' })
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({ id: 'copied' })
+    .mockResolvedValue({})
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true, nativePromise })
+  const edits = createDefaultQuickFixState()
+  edits.exposure.exposure = 0.4
+  const images = await exportOnDevice(
+    [
+      { id: 'first', name: 'lake.jpg', onPhone: true },
+      { id: 'other', name: 'lake.jpg', onPhone: true, previewSrc: '/other' },
+    ] as Photo[],
+    { first: edits },
+    { sizeMode: 'resize', longEdge: 500, jpegQuality: 85 },
+    { signal: new AbortController().signal, onProgress: vi.fn(), onSkipped: vi.fn() }
+  )
+  expect(images[0]).toEqual({ nativeId: 'ready', name: 'lake.jpg' })
+  expect(JSON.parse(nativePromise.mock.calls[0][2].edits).exposure.exposure).toBe(0.4)
+  expect(nativePromise.mock.calls[0][2]).toMatchObject({ photo: 'first', edge: 500, quality: 85 })
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(images[1].name).toBe('lake-2.jpg')
+  await deliverImages(images, 'share')
+  expect(nativePromise).toHaveBeenLastCalledWith('ArcivaFiles', 'share', {
+    ids: ['ready', 'copied'],
+  })
+  await deliverImages([images[0]], 'save')
+  expect(nativePromise).toHaveBeenLastCalledWith('ArcivaFiles', 'save', { ids: ['ready'] })
+})
+
+it('does not retry or publish an export after cancellation', async () => {
+  const controller = new AbortController()
+  const nativePromise = vi.fn(async () => {
+    controller.abort()
+    return { id: 'hidden' }
+  })
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true, nativePromise })
+  await expect(
+    exportOnDevice(
+      [{ id: 'cancel', name: 'stop.jpg', onPhone: true } as Photo],
+      {},
+      { sizeMode: 'original', longEdge: 0, jpegQuality: 90 },
+      { signal: controller.signal, onProgress: vi.fn(), onSkipped: vi.fn() }
+    )
+  ).rejects.toMatchObject({ name: 'AbortError' })
+  expect(nativePromise).toHaveBeenLastCalledWith('ArcivaFiles', 'release', { ids: ['hidden'] })
+  expect(fetch).not.toHaveBeenCalled()
+})

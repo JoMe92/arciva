@@ -56,14 +56,16 @@ function Page({
   photo,
   compact,
   working = false,
+  onPhone = false,
 }: {
   layers: Layer[]
   photo?: Partial<QuickFixState>
   compact?: boolean
   working?: boolean
+  onPhone?: boolean
 }) {
   const [saved, setSaved] = useState(() => ({ ...createDefaultQuickFixState(), ...photo, layers }))
-  const [source] = useState({ url: '/photo', assetId: 'a' })
+  const [source] = useState({ url: '/photo', assetId: 'a', onPhone })
   const [onLive] = useState(() => () => undefined)
   const edits = useLocalEdits({
     source,
@@ -651,4 +653,30 @@ it('never moves the lines of a tool sideways, also with the focus on a number', 
   // What is only hidden can be scrolled by the focus.
   expect(rule('.layer-controls')).toContain('overflow: clip')
   expect(rule('.slider-line button:last-child')).toContain('margin-right: 0')
+})
+
+it('paints on a phone photo without asking for server templates or external masks', () => {
+  render(<Page layers={[]} onPhone />)
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
+  expect(within(choice).queryByRole('button', { name: /^Object/ })).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'Templates' }))
+  expect(within(choice).queryByText('Mute the background')).toBeNull()
+  fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  fireEvent.click(within(choice).getByRole('button', { name: /^Brush/ }))
+  paint()
+  expect(now.state.layers[0].mask[0]).toMatchObject({ type: 'brush', strokes: [stroke] })
+  expect(
+    within(screen.getByRole('group', { name: 'Mask tools' })).queryByRole('button', {
+      name: 'Object',
+    })
+  ).toBeNull()
+  expect(api.fetchLayerPresets).not.toHaveBeenCalled()
+  act(() => now.local.selectLayer(null))
+  openPart('Retouch')
+  const repairs = within(screen.getByRole('group', { name: 'Retouch tools' }))
+  expect(repairs.getByRole('button', { name: 'Heal' })).toBeInTheDocument()
+  expect(repairs.getByRole('button', { name: 'Clone' })).toBeInTheDocument()
+  expect(repairs.queryByRole('button', { name: 'Remove' })).toBeNull()
+  expect(repairs.queryByRole('button', { name: 'Dust' })).toBeNull()
 })

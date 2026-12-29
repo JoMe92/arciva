@@ -15,6 +15,8 @@ import init, {
 import * as rendererModule from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 import wasmUrl from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url'
 
+import { separateChannels, TonePreview } from './tonePreview'
+import { DraftSize } from './previewMemory'
 import { developFilm } from '../film/develop'
 import type { FilmState } from '../film/types'
 import type { Guides } from '../perspective/geometry'
@@ -32,7 +34,8 @@ let sourceHeight = 0
 
 // A smaller copy for renders while a slider moves
 const DRAFT_SOURCE = 'draft'
-const DRAFT_EDGE = 960
+let phone: DraftSize | null = null
+const tones = new TonePreview()
 let draftImage: { data: Uint8Array; width: number; height: number } | null = null
 
 // Lookup tables by the name of their content. The renderer also keeps a copy of each one it
@@ -107,6 +110,9 @@ ctx.onmessage = async (e: MessageEvent) => {
   const msg = e.data
   try {
     switch (msg.type) {
+      case 'PHONE':
+        phone = new DraftSize((navigator as Navigator & { deviceMemory?: number }).deviceMemory)
+        break
       case 'INIT': {
         // Dispose of existing renderer to avoid "Too many active WebGL contexts"
         if (renderer) {
@@ -150,7 +156,7 @@ ctx.onmessage = async (e: MessageEvent) => {
         positives = new Map()
         if (newImage instanceof ImageBitmap) {
           sourceImage = readPixels(newImage, w, h)
-          const scale = DRAFT_EDGE / Math.max(w, h)
+          const scale = (phone?.edge ?? 960) / Math.max(w, h)
           if (scale < 1) {
             const width = Math.max(1, Math.round(w * scale))
             const height = Math.max(1, Math.round(h * scale))
@@ -179,24 +185,7 @@ ctx.onmessage = async (e: MessageEvent) => {
 
         const startTime = performance.now()
 
-        // Initialize process options
-        // If we have new image data, we don't set a source ID (unless we want to cache it now?
-        // The protocol seems to imply SET_IMAGE is distinct).
-        // But wait, the client.ts likely calls SET_IMAGE separately.
-        // Actually, let's keep the manual caching or switch to renderer caching?
-        // The new renderer supports `sourceId` in options. If provided, it uses cached image.
-        // If imageData is provided AND sourceId is set, it caches that data.
-
-        // Let's adopt the new pattern:
-        // If SET_IMAGE comes, we can just call process_frame with empty adjustments but setting sourceId.
-        // Or we can keep a local cache if the renderer one is complex.
-        // Inspecting the types: `sourceId` is on `ProcessOptions`.
-
-        // Let's try to stick to the existing message structure but use the renderer features.
-
-        let data: Uint8Array = new Uint8Array(0) // Dummy default
-        let processOptsPtr: ProcessOptions | undefined
-
+        let data: Uint8Array
         if (imageData) {
           // Stateless render with specific image data
           if (imageData instanceof ImageBitmap) {
@@ -212,12 +201,6 @@ ctx.onmessage = async (e: MessageEvent) => {
         } else if (sourceId === DRAFT_SOURCE && draftImage) {
           ;({ data, width, height } = draftImage)
         } else if (sourceImage) {
-          // Use locally cached source image
-          // Note: We are keeping the local cache for now to ensure stability
-          // while transitioning, as the renderer's internal cache behavior
-          // isn't fully visible here without deeper diving into `quickfix_renderer.js`.
-          // However, passing `sourceId` to `process_frame` is how we *should* do it.
-          // But for this step, let's just make it work with v0.3.0 which might require ProcessOptions.
           data = sourceImage
           if (width === 0 && height === 0) {
             width = sourceWidth
@@ -227,64 +210,44 @@ ctx.onmessage = async (e: MessageEvent) => {
           throw new Error('No image data provided and no source image set')
         }
 
-        // Create ProcessOptions if needed (it is now optional in v0.3.0 but good to be explicit)
-        const procOpts = new ProcessOptions()
-        procOpts.returnImageBitmap = false // We handle conversion here for now
-        // procOpts.sourceId = ... (if we were using renderer caching)
-
         await useTable(adjustments?.lut?.externalId)
         useTableOfLook(adjustments?.look?.adjustments?.lut?.externalId)
-        const result = renderer.process_frame(
-          developed(data, adjustments?.film),
-          width,
-          height,
-          adjustments,
-          procOpts
-        )
-        const finalResult = result instanceof Promise ? await result : result
-
-        // procOpts.free(); // ProcessOptions is consumed by process_frame in v0.3.0
-
-        const endTime = performance.now()
-
-        // Check cancellation again
-        if (requestId < latestRequestId) {
-          finalResult.free()
-          return
+        const cpu = renderer
+        const render = async (pixels: Uint8Array, w: number, h: number) => {
+          const opts = new ProcessOptions()
+          opts.returnImageBitmap = false
+          const frame = await cpu.process_frame(pixels, w, h, adjustments, opts)
+          try {
+            return { data: frame.data, width: frame.width, height: frame.height }
+          } finally {
+            frame.free()
+          }
         }
-
-        if (finalResult.width === 0 || finalResult.height === 0) {
-          console.error(
-            'Worker: Render returned invalid dimensions',
-            finalResult.width,
-            finalResult.height
-          )
-          // throw new Error("Render returned invalid dimensions");
-          // We might want to continue to see what happens, or fail hard.
-        }
-
-        const resultData = finalResult.data // Uint8Array
-        const resultBuffer = resultData.buffer // Ensure ArrayBuffer
-
-        // Copy buffer because resultData is a view into WASM memory which might be invalidated eventually?
-        // Wait, `getArrayU8FromWasm0` creates a subarray. `.slice()` in `get data()` creates a copy.
-        // line 368: `return getArrayU8FromWasm0(ret[0], ret[1]).slice();`
-        // So it is already a copy. Safe to transfer.
-
-        const frameResponse = {
-          type: 'FRAME_READY',
-          payload: {
-            requestId,
-            imageBitmap: resultBuffer,
-            width: finalResult.width,
-            height: finalResult.height,
-            timing: endTime - startTime,
+        const draft = phone && sourceId === DRAFT_SOURCE && draftImage
+        const frame =
+          draft && separateChannels(adjustments)
+            ? {
+                data: await tones.render(
+                  data,
+                  width,
+                  height,
+                  async (p, w, h) => (await render(p, w, h)).data
+                ),
+                width,
+                height,
+              }
+            : await render(developed(data, adjustments?.film), width, height)
+        const timing = performance.now() - startTime
+        if (draft) phone?.observe(timing)
+        if (requestId < latestRequestId) return
+        const imageBitmap = frame.data.buffer
+        ctx.postMessage(
+          {
+            type: 'FRAME_READY',
+            payload: { requestId, imageBitmap, width: frame.width, height: frame.height, timing },
           },
-        }
-
-        // Transfer the buffer
-        ctx.postMessage(frameResponse, [resultBuffer])
-        finalResult.free()
+          [imageBitmap]
+        )
         break
       }
 

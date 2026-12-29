@@ -352,7 +352,7 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 `SaveStatus.tsx`, in the header: "Saving…", then "Saved", in a fixed width so that nothing moves. If changes wait because of an error, it becomes a red button with the number of photos and "Try again". The reason is in its hint: no connection, no answer, or a server that needs an update to keep these edits. On a phone (`compact`) only that button is shown.
 
-Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the device until the server has them. Do not send them with a request of your own, and say "done" only after `sendNow()`.
+Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, which keeps them on the device across reloads and retries automatically (SAVE-9). Do not send them with a request of your own. Only report completion after confirmation. [Other changes and failures](patterns.md#sending-and-saving)
 
 ## Message
 
@@ -466,6 +466,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 `GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. The tile is `.choice-tile`, a `button` with `aria-pressed`, which also gives it the chosen look and the ring of the focus. Three of them stand beside each other in a panel of 320 px, so that the films and **Amount** are seen together. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. Until its sample is there, a tile has a quiet area of the same size: a photo without grain would look like **None** (FB-4). `placeForGrain` finds the calmest part with middle tones, because leaves hide grain. What is special about a film is explained below the tiles once it is chosen, because a phone cannot hover. The sliders below keep their place also for **None**. `JudgeHint` says where grain is judged, and its button leads there. Its texts lie above each other, so its height never changes.
 
 ## Assistant
+
+See [People and agents](agents.md#the-assistant-in-arciva) for what the chat knows, when it asks and how a user can take back a change.
 
 `AgentPanel.tsx`, on every page. It shares the screen with the page and never covers it: from 1024 px on it is a column on the right, which `ResizeHandle.tsx` makes up to half of the screen wide and "Half of the screen" sets to exactly that. Below, the page has the upper half and the chat the lower one, and on screens lower than 500 px they are side by side. It never fills the whole screen. Its content is at most 48 rem wide (`.agent-column`).
 

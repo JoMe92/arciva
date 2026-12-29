@@ -57,19 +57,21 @@ A dialog interrupts. Ask first whether it is needed:
 - For a task with several steps or much content: a page.
 - For many settings: parts with a row that leads to them, `SectionNav.tsx`, and every part built from `Section.tsx`. As each setting saves itself, the footer has only "Done", as `.btn--secondary`. A button that is about one of them opens the dialog there. What is for the whole server is a part of its own, which only its owner sees.
 
-There is only one dialog at a time. It does not open by itself, and never when the app starts. If closing would lose something that took effort, it is kept or the dialog asks.
+Use one dialog at a time. It does not open by itself, and never when the app starts. If closing would lose something that took effort, it is kept or the dialog asks. The [assistant](agents.md#context-and-guidance) may open Settings above a dialog while keeping the work underneath. If Settings is already open, go to the requested part in that dialog (DLG-2).
 
 ## Choosing
 
-- **Desktop:** a click chooses, Ctrl adds, Shift chooses a range, Ctrl + A all.
-- **Right-click:** a photo outside of the selection is chosen first, one of the selection keeps it. In the library, where choosing is a mode, the menu is for the photo alone.
+- **On a desktop**, a click chooses in a project. In the library and trash it opens the photo until choosing begins. There, use "Select", the circle on the tile, Ctrl or Shift to start. [Grid interactions](interactions.md#a-photo-in-a-grid)
+- **Right-clicking outside the selection** replaces it in a project. In the library the menu is for that photo alone and the selection stays. In both, a right-click inside a selection keeps it and acts on it.
 - **Phone:** "Select" or holding a photo starts, a tap chooses, "Done" ends. The photos stay where they are.
 - Selected photos have a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour.
 - The word is "selected", and the number is "12 selected". It is always visible and is read out (`aria-live="polite"`).
 - **Similar photos** has the same mark. That it means the trash there, the bar with "Move to trash" says. Its button "Mark the others" keeps the name that the [specification](../../openspec/specs/photo-library/spec.md) gives it.
-- Actions say what they work on: "Export 12 photos". Without a choice they are not there, or disabled.
+- Actions say what they work on, for example "Export 12 photos". Without a choice, actions that need one are absent or disabled. [Check the target](agents.md#check-the-target) when a command can also take all shown photos.
 
 ## Deleting and undoing
+
+For direct actions use the table below. A request to the assistant follows [AI-12](agents.md#decisions), even when the result can be undone.
 
 | What happens | What the interface does |
 | --- | --- |
@@ -100,7 +102,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 
 - **Never lose anything.** What was written, chosen or selected is still there after an error. If something had disappeared already, it comes back, and so does the selection.
 - **Never fail silently**, and never only in the console. A failure is a `NoticeBar.tsx` with `failed`, or stands where it happened. It stays until it is closed.
-- **Without a connection, fail at once.** No change waits for the connection by itself, because then nobody can say what became of it. `queryClient.ts` sees to that for every `useMutation`. If sending again could do something twice, the request gets an id from `newId.ts` that the server knows again.
+- **Without a connection, show what is waiting.** A normal `useMutation` reports failure at once through `queryClient.ts` (SAVE-5). For example, a failed move to the trash restores the selection and offers "Try again". If sending again could do something twice, the request gets an id from `newId.ts` that the server knows again.
+- **Edits and ratings are kept on this device.** For these, colour labels and picks, use the [outbox and saving state](components.md#state-of-saving) (SAVE-9). Keep the change visible through a reload, show how many photos are waiting and retry automatically. Only say "Saved" after confirmation. The [photo-adjustments specification](../../openspec/specs/photo-adjustments/spec.md#requirement-changes-arrive) also covers a refusal and a newer edit on another device.
 - **Say it in words.** What did not work, why, and what helps: "Could not move the photos to the trash. No connection to Arciva." Requests go through `send` or `request` in `shared/api`, which have the words for a missing connection. Never codes alone, never the text of the browser, never blame.
 - **Changes save themselves.** A "Save" button is only for forms that are sent as a whole. Where changes save themselves, the last button is "Done", and the state of saving is visible.
 - **Wait for the server** only with what cannot be taken back, costs money or time, or goes to other people: deleting for good, exporting, creating a link. The button then says "Creating…".
@@ -120,9 +123,9 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 
 ## Suggestions of the AI
 
-- Everything from the AI has the colour `--ai`, the focus frame of `AiMark.tsx`, and a **dashed** border. Everything from the user has solid shapes and `--primary`.
+- A suggestion has the colour `--ai`, the focus frame of `AiMark.tsx`, and a **dashed** border. A user choice has solid shapes and `--primary`.
 - A suggestion never looks like a rating of the user, and disappears once the user has decided.
-- The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone.
+- The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone. An explicit [request in chat](agents.md#the-assistant-in-arciva) can also lead to a change.
 - An X with a dashed border and the focus frame (`DiscardBadge` in `discard.tsx`) suggests to delete a photo. That of the user has neither. "Keep" ends it (`DiscardNote`).
 - A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
 - Before the AI works on photos, the interface says where they go, how long it takes and what it uses up.
@@ -132,6 +135,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Settings of the AI first show what works already, and with what: each part has its state (`StateSign.tsx`), as in `SearchSettings.tsx`. What costs extra comes after that and says that it is optional, what it changes, who bills it, and what is sent. Steps that follow each other have a number, and something that does two jobs is named at each of them with that job.
 
 ## Keyboard and screen readers
+
+Use the [names and states](agents.md#reading-the-screen) of controls to follow a whole task, including failures and recovery (KEY-12).
 
 - Everything works with the keyboard, in the order in which it is seen.
 - Escape closes the top level only. Arrow keys move in menus, tabs and grids. Enter confirms.

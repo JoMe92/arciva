@@ -1,7 +1,7 @@
 """Galleries that are shared by link.
 
-Visitors never reach the library: a gallery has its own copies of the photos, in the size
-of a screen, with the edits and without any metadata.
+Visitors never reach the library: a gallery has its own copies of the photos, at screen
+size, with the edits and without any metadata.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ _FULL_SETTINGS = schemas.ExportJobSettings(
     sharpening=schemas.ExportSharpening.LOW,
 )
 
-#: What a pixel of a copy needs in bytes. Photos with much detail, so that the estimate is
+#: What a pixel of a copy needs in bytes. Photos with much detail, so the estimate is
 #: rather too high: with 24 megapixels, about 60 photos in full size are 1 GB.
 _BYTES = {THUMB: 0.4, PREVIEW: 0.4, FULL: 0.6}
 _USUAL_SIZE = (6000, 4000)
@@ -200,12 +200,26 @@ async def _render(
 
     loop = asyncio.get_running_loop()
     copies = []
+    frames = []
     for number, photo_id, asset_id in zip(numbers, photo_ids, sources):
         source = await home_files.bring(storage, assets[asset_id].storage_uri)
         if source is None or not source.is_file():
             raise RuntimeError(f"The file of {asset_id} is missing")
         edited_id, photo_edits, turn = export_jobs.edits_to_render(
             photo_id, asset_id, assets, edits
+        )
+        # A comment can arrive from the host after this copy has been replaced.
+        # Keep only what maps a place back to the original, never the entire edits.
+        quick = (photo_edits or {}).get("quick_fix") or {}
+        frames.append(
+            {
+                "turn": turn,
+                **{
+                    k: quick[k]
+                    for k in ("crop", "geometry", "distortion")
+                    if quick.get(k)
+                },
+            }
         )
         copies.append(
             loop.run_in_executor(
@@ -220,7 +234,7 @@ async def _render(
             )
         )
     try:
-        for number, photo_id, copy in zip(numbers, photo_ids, copies):
+        for number, photo_id, copy, frame in zip(numbers, photo_ids, copies, frames):
             made = await copy
             gallery = await db.get(models.Gallery, gallery_id, populate_existing=True)
             if gallery is None:
@@ -229,11 +243,13 @@ async def _render(
             photos = list(gallery.photos)
             before = photos[number - 1] if number <= len(photos) else {}
             # A new version, so that the gallery host and browsers load it again.
+            version = before.get("version", 1) + 1 if before else 1
             photos[number - 1 : number] = [
                 {
                     **before,
                     "asset_id": str(photo_id),
-                    "version": before.get("version", 0) + 1,
+                    "version": version,
+                    "frames": {**before.get("frames", {}), str(version): frame},
                     **made,
                 }
             ]

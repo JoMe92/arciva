@@ -86,6 +86,7 @@ export function LayersTool(props: LayersToolProps) {
           {local.working && !local.works.length ? t('Working…') : null}
         </span>
         <NewLayer
+          onPhone={local.source?.onPhone}
           disabled={disabled}
           free={MAX_LAYERS - state.layers.length}
           onTemplate={(template) => {
@@ -220,11 +221,15 @@ function Stack({
           },
         ]
       : []),
-    {
-      key: 'template',
-      label: t('Save as a template…'),
-      onSelect: () => onSaveTemplate(entry.id),
-    },
+    ...(local.source?.onPhone
+      ? []
+      : [
+          {
+            key: 'template',
+            label: t('Save as a template…'),
+            onSelect: () => onSaveTemplate(entry.id),
+          },
+        ]),
     {
       key: 'invert',
       label: t('Invert mask'),

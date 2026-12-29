@@ -1,6 +1,8 @@
 package io.github.jome92.arciva
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
@@ -30,6 +32,10 @@ object Server {
     private fun settings(context: Context) = context.getSharedPreferences("server", Context.MODE_PRIVATE)
 
     fun saved(context: Context): String? = settings(context).getString(KEY, null)
+
+    /** The local-only build does not request the permission, even through a dependency. */
+    fun canConnect(context: Context) =
+        context.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
 
     /** Whether the user has decided to use the app without a server. */
     fun isAlone(context: Context) = saved(context) == null && settings(context).getBoolean(ALONE, false)

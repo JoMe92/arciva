@@ -91,16 +91,25 @@ The server setting [`AI_PROGRAM`](configuration.md#upright-photos-and-ai) sets t
 
 ## 3. Sign in
 
+### Codex with ChatGPT
+
+1. Allow [device code login](https://developers.openai.com/codex/auth/#login-on-headless-devices) in the security settings of ChatGPT. In a workspace, an administrator may have to allow it.
+2. In **Settings → AI**, choose **Codex**, then **Sign in with ChatGPT**. Arciva shows a one-time code. Only use a code you requested yourself. Never share it.
+3. Choose **Open OpenAI sign-in**, sign in to ChatGPT and enter the code there. You can do this on the phone as well.
+4. Return to Arciva. When **Turn on AI** appears, the sign-in is complete. If you only signed in for the search, you can now choose **Codex** under **2. Choose the photos**.
+
+**Cancel sign-in** stops a pending request. If the code expires, choose **Try again**. If your server has an older version of Codex or Arciva, use the command below. With a newer version, **Use a terminal** shows the command.
+
+### Claude Code or signing in from a terminal
+
 1. In Arciva, open **Settings → AI** and choose **Copy command**.
-2. Paste the command into a terminal on the computer that runs Arciva: PowerShell on Windows, otherwise Terminal. Press Enter.
+2. Paste the command into a terminal on the computer that runs Arciva. Use PowerShell on Windows or Terminal on other systems. Press Enter.
 3. Follow its steps in the browser. On a computer without a screen, open the address it shows on any other device.
 4. Return to Arciva. It notices the sign-in by itself.
 
 ![The AI section before the sign-in, with a command to copy](user-guide/images/ai-sign-in.webp "Copy your own command. It differs for each account and system.")
 
-**Codex** shows a code that you enter on the page. For this, [device code login](https://developers.openai.com/codex/auth/#login-on-headless-devices) must be allowed in the security settings of ChatGPT, or by the administrator of your workspace.
-
-Use this command even if you already use Claude Code or Codex: Arciva keeps its sign-in in a separate folder for each program and account. Your login stays with the program. Arciva never sees it.
+Even if you already use Claude Code or Codex, sign in once for Arciva. Each program keeps its credentials in a separate folder for each Arciva account. Enter your password only on the provider's page.
 
 ## 4. Turn it on
 

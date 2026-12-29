@@ -59,9 +59,11 @@ updates:
       default-days: 7
     target-branch: "develop"
 
-  # Maintain the native module
+  # Maintain the native module and the Android photo renderer
   - package-ecosystem: "cargo"
-    directory: "/native"
+    directories:
+      - "/native"
+      - "/mobile/android/renderer"
     schedule:
       interval: "weekly"
     cooldown:

@@ -1,14 +1,14 @@
 # Arciva on the phone
 
-There are two ways to use Arciva on a phone. Both show the same library, and both need [a server or a computer with Arciva](../installation.md#use-it-from-a-phone-or-another-computer) that the phone can reach.
+On Android you can start with the photos of this phone alone. To see the same library in a browser and on several devices, connect to [a server or a computer with Arciva](../installation.md#use-it-from-a-phone-or-another-computer).
 
 | | App for Android | From the browser |
 | --- | --- | --- |
 | Phones | Android 8 or later | Android, iPhone and iPad |
 | Get it | [Download a file](#app-for-android) | [Add it from the browser](#from-the-browser) |
-| Address of the server | `https://`, or `http://` in a network you trust | `https://` |
+| Address of the server | Optional. `https://`, or `http://` in a network you trust | `https://` |
 | Backup of the phone, also while Arciva is closed | Yes | No |
-| Work without a connection | Projects you have kept, with their edits and exports | No new photos |
+| Work without a connection | Albums on the phone and projects you have kept | No new photos |
 | Memory cards and drives | Yes | Only by choosing files |
 | Lock with fingerprint, face or code | Yes | No |
 
@@ -26,9 +26,20 @@ The app is not in the Play Store. You get it as a file from GitHub.
 
 If you download the app on a computer first, you can check that the file is complete. Download [arciva-android.apk.sha256](https://github.com/JoMe92/arciva/releases/latest/download/arciva-android.apk.sha256) into the same folder. On Linux, `sha256sum --check arciva-android.apk.sha256` must answer **OK**. On Windows (`Get-FileHash arciva-android.apk`) and macOS (`shasum -a 256 arciva-android.apk`), compare the result with the one in the file. This finds damaged downloads, but does not prove where the file comes from. Releases up to v0.54.0 have no such file.
 
+### Use it on this phone
+
+1. Choose **Use on this phone**. You can start in airplane mode, without an account or an address.
+2. Open **This phone** and choose the albums Arciva may show. Allow access to the photos you need.
+3. Open a photo in a project. With Android 10 or later you can crop it, adjust light and colour, paint a mask on a layer and repair a spot with **Heal** or **Clone**.
+4. Choose **Export** to save a separate JPEG or share it with another app. Your original stays as it was. An app you share with can send the copy elsewhere.
+
+Your projects and edits live in this installation of Arciva. Save them before you clear its data or uninstall it. A JPEG shows the result. It cannot restore individual edits.
+
+The separate [Arciva Local build](../mobile/android.md#build-it) starts here automatically. Android gives it no internet permission. It has its own library and cannot connect to a server later.
+
 ### Connect it with your server
 
-1. Open Arciva and enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
+1. Choose **Connect with your server** at the start or in **Settings**. Enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
 2. Choose **Connect**, and log in with your account.
 
 To use another server, log out and choose **Change server** on the login page.
@@ -76,7 +87,7 @@ You do not have to wait for the backup. Photos of the albums you have chosen are
 
 Some things need the server, and are not offered for such a photo until it has arrived:
 
-- **Auto**, turning, masks and retouching, and developing film
+- **Auto**, turning, object selection, automatic dust removal, filling from an image and developing film
 - date, place, title and keywords, stacks, and merging photos
 - galleries, printing, contact sheets and films. These windows say how many photos they leave out.
 

@@ -152,4 +152,5 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 10.3 Android: the login is lost if the app is killed within about 30 seconds after it, as the browser of Android writes cookies to the drive late. Try `CookieManager.flush()` after the login
 - [ ] 10.4 Mobile data, small gaps: what the app uses while it is closed counts for the network of the last look; a change of the time zone can move the change of the month; a short loss of the network ends "for 15 minutes"
 - [ ] 10.5 In Saving, covers of projects, similar photos, people and small pictures in dialogs have no blurred picture yet
+- [ ] 10.6 Going back to a list of 1,500 projects takes 8 s on the Redmi A3 without a server and 9.5 s with one. In both cases the time goes into drawing all cards at once, not into asking for them (measured 2026-12-29)
 - [ ] 10.1 The same rules, state, local library and deletion for the iPhone

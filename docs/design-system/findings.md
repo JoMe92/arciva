@@ -46,7 +46,7 @@ The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findi
 | D72 | Medium | In the library on a phone, "More" hid the commands for turning selected photos. "Turn" now opens the available directions directly from the selection bar. | SEL-7 · [Action bar](components.md#action-bar) | `ActionBar.test.tsx`, `Library.test.tsx` |
 | D73 | Medium | Escape left several photos selected and Delete could remove the whole group. On a desktop, a click selects in a project and opens in the library and trash. Escape keeps one selection in a project and clears it elsewhere. | SEL-1, INPUT-2 · [A photo in a grid](interactions.md#a-photo-in-a-grid) | `editSeveral.test.tsx`, `Library.test.tsx`, `Trash.test.tsx` |
 | D74 | Medium | Holding a finger on a project photo opened a menu on wide touch screens. A long press now selects the photo at any width. | INPUT-3 · [A photo in a grid](interactions.md#a-photo-in-a-grid) | `projectGridMenu.test.tsx` |
-| D75 | Medium | On a phone, some views required gestures to zoom, hide controls or move to the next photo. The library and projects now offer buttons for all three in both orientations. | INPUT-1, INPUT-5 · [An open photo](interactions.md#an-open-photo) | `PhotoViewer.test.tsx`, `ZoomControls.test.tsx` |
+| D75 | Medium | On a phone, some views required gestures to zoom, hide controls or move to the next photo. The library and projects now offer buttons for all three in both orientations. Even while a preview is missing the user can bring the controls back. | INPUT-1, INPUT-5 · [An open photo](interactions.md#an-open-photo) | `PhotoViewer.test.tsx`, `ZoomControls.test.tsx` |
 | D76 | Medium | Delete could remove a photo with focus on a slider, and Escape saved a typed value and ended the tool. Delete now leaves the photo in place and Escape discards the entry while keeping the tool open. | INPUT-7, EDIT-4, EDIT-6 · [Keys](interactions.md#keys) | `toolKeys.test.tsx` |
 | D78 | Low | Looks and layers lacked a reset beside their names. Resetting a look now works like choosing "None". Resetting a layer restores its values and preserves its mask and place. | EDIT-8, LAYER-7 · [A slider](interactions.md#a-slider) | `LayersTool.test.tsx`, `QuickFixPanel.test.tsx` |
 | D79 | Medium | Arrow keys could switch photos during an edit and closing the panel left the tool active. The keys now stay with the tool until it closes with its panel. Repair marks have 44 × 44 px targets. | EDIT-9, INPUT-6, INPUT-9 · [Tools on the photo](interactions.md#tools-on-the-photo) | `leaveTool.test.tsx`, `PhotoToolOverlay.test.tsx` |
@@ -90,6 +90,12 @@ The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findi
 | D249 | High | Doubling the browser font size while Arciva was open left parts of Projects and Library beyond the right edge even at 1440 px. The layout and header now respond to text size changes without waiting for a window resize. | LAY-14, LAY-1 · [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, `AppNav.test.tsx`, Eye |
 | D250 | Medium | The design system gallery extended 77 px beyond a 360 px screen and 47 px beyond a 390 px screen. Examples now fit their cards, choices wrap and tabs have 44 px touch targets. | LAY-14, SPACE-2 · [Seeing it](README.md#seeing-it) | `design-system.js`, Eye |
 | D251 | Medium | On a desktop, a missing page and the empty page for importing shared files lacked a main heading. Both now keep one main heading as the content changes. | KEY-7, KEY-11 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `NotFound.test.tsx`, `Share.test.tsx` |
+| D252 | Medium | Some Linux fonts showed an empty box in place of a rating or suggestion star. The tile now draws the star, shows the number and includes the rating in the photo's accessible name. | ICON-1, ICON-4 · [Icons](foundations.md#icons) | `gridSelection.test.tsx`, `Similar.test.tsx` |
+| D253 | Medium | The visible ends of a choice group could be only 38 px high and narrow editor tabs only 39 px wide. Each option and tab now has its own 44 px touch target. | SPACE-2 · [Distances](foundations.md#distances) | `choices.test.ts`, Audit |
+| D254 | Medium | The assistant suggested the wrong colour keys and named controls that people could not find. It now uses the shortcuts and control names for the current view. | AI-11, KEY-5 · [Context and guidance](agents.md#context-and-guidance) | `test_agent_tools.py` |
+| D255 | Low | At 360 px with large German text, four destinations used the space reserved for three. Only a bar with three destinations now uses the larger labels. | NAV-1, LAY-14 · [Navigation](components.md#navigation) | `AppNav.test.tsx`, Eye |
+| D256 | Medium | At 1440 px the German project header left a single letter of the name beside the grid controls. At 360 px the name broke off mid-word. The header now makes room for the name before adding labels, with up to two lines on a phone. | LAY-11, LAY-14 · [Header](components.md#header) | `TopBar.test.tsx`, Eye |
+| D257 | High | Pick and Reject could disappear from the project bar as the window or the panels changed width. Both buttons keep their targets and show their labels when the pair has room. | SCREEN-5, SPACE-2 · [Project](screens.md#project) | `CullingBar.test.tsx`, Eye |
 
 ### Earlier reviews
 
@@ -258,7 +264,7 @@ Four observations have no finding number because they concern processing and sto
 
 ## Which pull request repaired what
 
-For D186 to D219, which were repaired at the same time in many pull requests.
+The earlier work on D186 to D219 spanned several pull requests. The review of 29 December combines the remaining repairs and new findings in one pull request.
 
 | Pull request | Findings |
 | --- | --- |
@@ -288,6 +294,7 @@ For D186 to D219, which were repaired at the same time in many pull requests.
 | [#624](https://github.com/JoMe92/arciva/pull/624) | D217 |
 | [#625](https://github.com/JoMe92/arciva/pull/625) | D216 |
 | [#626](https://github.com/JoMe92/arciva/pull/626) | D218 |
+| [#677](https://github.com/JoMe92/arciva/pull/677) | [Review of 29 December 2026](#29-december-2026) |
 
 ## Limits
 

@@ -23,13 +23,14 @@ export function scaleBelow(chosen: { year?: number; month?: number; day?: number
 }
 
 /**
- * The scale for photos with these dates. Every date counts, not only the first and the
- * last: a photo without a capture date can stand anywhere in a list sorted by it.
+ * Read dates only until the scale is known. A photo without a capture date can
+ * stand anywhere in the list, so the first and last photos alone cannot decide.
  */
-export function scaleOf(dates: Iterable<DateText>): DateScale {
+export function scaleOf<T>(photos: Iterable<T>, dateOf: (photo: T) => DateText): DateScale {
   let first = Infinity
   let last = -Infinity
-  for (const text of dates) {
+  for (const photo of photos) {
+    const text = dateOf(photo)
     const time = text ? Date.parse(text) : NaN
     if (Number.isNaN(time)) continue
     if (time < first) first = time

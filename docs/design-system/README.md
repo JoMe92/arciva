@@ -32,6 +32,7 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | [Components](components.md) | Which element for which purpose, and how is it built? |
 | [Foundations](foundations.md) | Which colour, text style, distance, shape, shadow, motion or icon? |
 | [Reviewing](reviewing.md) | How is the interface checked, and how is a finding written? |
+| [Review of 29 December 2026](review-2026-12-29.md) | Which journeys were checked, what changed and where are the limits of the checks? |
 | [Findings](findings.md) | What went wrong before, what is still open, and what keeps it from coming back? |
 
 ## Citing a rule

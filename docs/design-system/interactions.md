@@ -61,7 +61,7 @@ Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `con
 
 - Zoom goes from the whole photo to its real pixels, and keeps the place under the pointer or the fingers (INPUT-4, specification `mobile-photo-workflow`).
 - The `+` button or key multiplies the current zoom by 1.2, and `−` divides it by 1.2, up to the limits of the photo. The same step applies to all photos in a comparison (INPUT-4).
-- In a project and the library, keep the zoom buttons at the bottom right on a phone too (INPUT-1). The middle button shows the scale and fits a magnified photo. Leave the overview to wide screens. In a comparison, one group in the header zooms all photos together.
+- In a project and the library, keep the zoom buttons at the bottom right on a phone too (INPUT-1). The middle button shows the scale and fits a magnified photo. Leave the overview to wide screens. In a comparison, one group zooms all photos together. It sits at the bottom right of the last photo on a desktop and in the header on a phone.
 - The photo follows the finger while it swipes, and the next one is already beside it (MOTION-3).
 - The [arrows](components.md#controls-on-photos) stay in sight without hovering, even without the strip or with Info or Edit open. Hide them with the other controls in "Only the photo" and while a [tool on the photo](#tools-on-the-photo) is active (INPUT-1, SCREEN-7, PHOTO-9, EDIT-9).
 - Escape leaves one thing with each press, the innermost first: a menu, a dialog, a tool, "Only the photo", choosing, and at last a view that fills the window (INPUT-6). It never leaves two at once, and never something the user does not see.
@@ -227,7 +227,3 @@ Buttons in the header that would change photos wait: they are disabled and keep 
 ## Panels
 
 The panels beside the photo of a project can be collapsed to a rail and made wider or narrower: with their arrow, by dragging the line between panel and photo, by a double click on that line, and with the keyboard on the line. What the user chose is kept on this device (SCREEN-9).
-
-## Not decided yet
-
-No grid decisions remain open. See [A photo in a grid](#a-photo-in-a-grid) for the agreed behaviour of click, Escape and Delete.

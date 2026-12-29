@@ -94,7 +94,7 @@ For direct actions use the table below. A request to the assistant follows [AI-1
 | --- | --- |
 | Can be undone (edit, rating, trash) | Does it at once and offers "Undo" |
 | Cannot be undone (empty the trash) | Asks in a dialog that says what is lost, with `.btn--danger` |
-| Delete one item for good in a panel or inside a dialog | [Ask in place](components.md#dialog) on that item with `DeleteQuestion.tsx` (BTN-13). This includes taking back a gallery comment. Mention its mark if it has one. |
+| Delete one item for good in a panel or inside a dialog | [Ask in place](components.md#popover) on that item with `DeleteQuestion.tsx` (BTN-13). This includes taking back a gallery comment. Mention its mark if it has one. |
 | Cannot be undone and is large (project) | Also asks for the name |
 
 Until confirmation, "Cancel" is the way out and is never highlighted. Once deletion starts, the [dialog](components.md#dialog) stays open until the result arrives. If deletion fails, show the error (SAVE-4). An inline question puts the focus on "Keep".

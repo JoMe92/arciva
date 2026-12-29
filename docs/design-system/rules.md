@@ -73,7 +73,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SCREEN-3 | Put creation and import in the header, name the import destination and fill only the main action, "New project" on Projects and "Import" in a project or the library | [Importing photos](screens.md#importing-photos) | `Library.test.tsx`, `ProjectIndex.test.tsx`, `projectImport.test.tsx`, Eye |
 | SCREEN-4 | The number of chosen photos and what is done with them stand together: beside the number on a desktop, in a bar that takes the place of the navigation on a phone. The specifications `adaptive-layout` and `mobile-photo-workflow` demand this | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-5 | In a project, stars, pick, reject and colour label are below the photo and below the grid | [Project](screens.md#project) | Eye |
-| SCREEN-6 | Controls on a photo have fixed corners: zoom at the bottom right, also for the whole comparison on a desktop, before and after at the top right, the histogram at the bottom left, or above the tools while a computer shows them. Nothing else lies on a photo that is worked on | [Project](screens.md#project) | `CompareDialog.test.tsx`, Eye |
+| SCREEN-6 | Controls on a photo have fixed corners: zoom at the bottom right, shared in the header for a phone comparison and on the last photo for a desktop comparison, before and after at the top right, the histogram at the bottom left, or above the tools while a computer shows them. Nothing else lies on a photo that is worked on | [Project](screens.md#project) | `CompareDialog.test.tsx`, Eye |
 | SCREEN-7 | Which photo of how many is open stands below the photo on a desktop and in the header on a phone, as "4 of 23" | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-8 | On a phone, a panel leaves the photo visible, in the same place for every panel: above it, or beside it on a phone on its side | [Project](screens.md#project) | Eye |
 | SCREEN-9 | The panels beside a photo can be collapsed and made wider or narrower, also with the keyboard, and keep what the user chose | [Panels](interactions.md#panels) | Eye |
@@ -134,7 +134,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
 | BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
 | BTN-12 | A button in news above the page is never filled: the answer is outlined, a second choice is plain, and none does what "×" does | [News above the page](components.md#news-above-the-page) | `buttonsAndDialogs.test.ts` |
-| BTN-13 | Where no dialog asks, deleting for good asks in place with `DeleteQuestion.tsx`: a warning with "Keep" on the left, which has the focus, and the deleting on its right, not filled | [Dialog](components.md#dialog) | `DeleteQuestion.test.tsx` |
+| BTN-13 | Where no dialog asks, deleting for good asks in place with `DeleteQuestion.tsx`: a warning with "Keep" on the left, which has the focus, and the deleting on its right, not filled | [Question in a panel](components.md#popover) | `DeleteQuestion.test.tsx`, `VisitorPage.test.tsx`, `GalleryPage.test.tsx` |
 
 ## Menus
 
@@ -188,7 +188,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | UNDO-1 | A direct, reversible action such as an edit, rating or move to the trash happens at once and offers "Undo" | [Deleting and undoing](patterns.md#deleting-and-undoing) | `Library.test.tsx`, Eye |
-| UNDO-2 | What cannot be undone asks in a dialog that says what is lost | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
+| UNDO-2 | Before an irreversible action, say what will be lost and ask for confirmation in a dialog or, for a single item in a panel or dialog, beside that item (BTN-13) | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
 | UNDO-3 | What cannot be undone and is large, such as a project, also asks for its name | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
 | UNDO-4 | "Cancel" is always the way out, and never the highlighted button | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
 | UNDO-5 | `Ctrl+Z` takes back the last step, and closes the notice about it | [Notice](components.md#notice) | Eye |

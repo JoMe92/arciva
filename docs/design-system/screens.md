@@ -46,7 +46,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Places of the app: Projects, Library, Archive, Color profiles | Header, after the logo | Bar at the bottom; on its side at the left | NAV-3 |
 | Way back | The navigation; in a project the word "Projects" before its name | Arrow at the left of the header | LAY-5 |
 | Title | Marked place of the navigation, and the title of the page | In the header | LAY-4, LAY-11 |
-| State of the app: progress of an import, saving | Header, between the title and the actions | The same; saving only when there is a problem | SCREEN-1, FB-5 |
+| State of the app: progress of an import, saving | Header, between the title and the actions | The same. Projects show saving problems. Draft editors keep the save state visible throughout | SCREEN-1, FB-5 |
 | [Importing photos](#importing-photos) | Header, with its word where it fits | Header, import icon in the library and project, "+" on Projects | SCREEN-3 |
 | Other actions of the page | Header, with words where there is room | Menu ⋮ | LAY-11, LAY-12 |
 | Assistant | Header, before the menu | The same, as an icon | SCREEN-1 |
@@ -55,7 +55,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Active filters | Above the list | One line above the list; on its side a button in the header that removes all | FORM-10 |
 | Number of chosen photos, and what is done with them | Together, beside the number | Bar at the bottom, in place of the navigation; on its side at the left | SCREEN-4, SEL-7 |
 | Stars, pick, reject, colour label | Below the photo and below the grid | Below the photo; below the grid while choosing | SCREEN-5 |
-| Zoom | On the photo, bottom right | Pinch and double tap | SCREEN-6 |
+| Zoom | On the photo, bottom right | The same buttons, plus pinch and double tap. One set in the header when comparing | SCREEN-6, INPUT-1, INPUT-4 |
 | Before and after | On the photo, top right | The same | SCREEN-6 |
 | Histogram | Above the tools while "Edit" is open, else on the photo, bottom left | On the photo, top left, with a switch beside undo | SCREEN-6 |
 | Which photo of how many, then the arrows for the previous and next photo | Below the photo | In the header, with the position under the title, even on its side | SCREEN-7, INPUT-1, PHOTO-9 |
@@ -157,7 +157,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 - **Below the photos** (`CullingBar` in `MobileComponents.tsx`): stars, pick, reject and colour label, and on a desktop which photo of how many and the menu "Actions".
 - **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while "Edit" is open. On a desktop, one set of zoom buttons controls the whole comparison. It sits at the bottom right of the last photo, above its ratings (SCREEN-6).
 - **While choosing on a phone**, `SelectionBar.tsx` takes the place of the navigation: "Edit", "Export", "More", and removing last.
-- **"Only the photo"** (F, or a tap on a phone) hides every region but the photo.
+- **"Only the photo"** (F, a tap or the button beside the zoom) hides the panels, header and strip. On a phone the button **Show the controls** stays within reach.
 - **While cropping**, the controls stay in the panel, where they are before as well, and the parts of the edits do not move. "Cancel", "Reset" and "Done" are at the lower edge of the panel, in sight on every screen. Only if the panel is collapsed or shows the information, they are below the photo.
 
 ## Library
@@ -190,9 +190,9 @@ Desktop                                                    Phone
 | View | Way out | Controls |
 | --- | --- | --- |
 | Open photo of the library or the trash, `PhotoViewer.tsx` | Back, top left | Name at the top. Position and arrows below the photo beside the projects, on a phone at the top with the actions below the photo |
-| Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
+| Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject. One set of zoom buttons controls all photos, on the last photo on a desktop and in the header on a phone |
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. During playback they hide after three seconds unless a control has keyboard focus |
-| Editor of a collage, `CreationEditor.tsx` | Back, top left | The header shows the title, save state (where space allows), import ring, "Export", assistant and menu in that order. On a phone, "Export…" moves into the menu and the ring stays in the header in both orientations. The panel is on the right, or below the page on an upright phone |
+| Editor of a collage, `CreationEditor.tsx` | Back, top left | The header shows the title, save state (on a separate line when space is tight), import ring, "Export", assistant and menu in that order. On a phone, "Export…" moves into the menu and the ring stays in the header in both orientations. The panel is on the right, or below the page on an upright phone |
 | Similar photos, `SimilarViewer.tsx` | Back, top left | Top: name, position, the mark for the trash. Bottom: the shots of the group |
 | Shared gallery for a visitor, `visitor/Viewer.tsx` | Close, top right | Position, sender if entered and "Only the photo" at the top. Arrows at the sides, also on phones. Selection, stars and comments beside the photo, below it on a phone |
 | Preview of a film, `FilmPreview.tsx` | "Close", among the controls | Bottom: "Play", position, "Close" |
@@ -213,11 +213,3 @@ A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer
 ## Logging in
 
 One card on a picture, with the logo at the top left: title, fields, the filled button, and one quiet link below. No header and no navigation.
-
-## Not decided yet
-
-Here the screens differ, and no rule says which one is right. Each is an open [finding](findings.md). Until it is decided, a new screen follows the project, which is used most.
-
-| What | How it differs | Finding |
-| --- | --- | --- |
-| The next photo | Four places for the arrows | D64 |

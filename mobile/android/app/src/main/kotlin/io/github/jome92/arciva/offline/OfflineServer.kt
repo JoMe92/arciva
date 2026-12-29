@@ -116,6 +116,11 @@ class OfflineServer(
         }
     }
 
+    /** Asks whether the server is back, unless somebody has just done so. */
+    fun lookAgain() {
+        if (!connected) list(ME, keptFirst = false).content.close()
+    }
+
     /** Whether there is an answer to this without the server. */
     fun has(path: String): Boolean {
         val kind = kindOf(path) ?: return false
@@ -163,6 +168,15 @@ class OfflineServer(
         val next = nextTry.get()
         // One question tries it again, and the others do not wait for it.
         return clock() >= next && nextTry.compareAndSet(next, clock() + PAUSE)
+    }
+
+    /**
+     * Without any network, nobody asks the server, so nobody would notice. Once there is one again,
+     * the next question goes out at once, and only its answer says that the server is back.
+     */
+    fun networkIsGone() {
+        nextTry.set(0)
+        connected = false
     }
 
     private fun lost() {

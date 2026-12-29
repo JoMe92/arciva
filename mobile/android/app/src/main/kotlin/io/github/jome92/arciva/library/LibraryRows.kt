@@ -21,6 +21,8 @@ data class PhotoRow(
     val sha256: String? = null,
     val replacedBy: String? = null,
     val onServer: Boolean = false,
+    /** What the gallery says instead of `taken`, if that was read in the file. Both find the photo again. */
+    val fileDate: Long? = null,
 ) {
     companion object {
         const val HERE = "here"
@@ -68,6 +70,8 @@ data class PlaceRow(
     val taken: Long,
     /** Changes with the file. */
     val version: String,
+    /** False if the date in the file still has to be read. Null in rows from before this was known. */
+    val isDated: Boolean? = true,
 )
 
 /** Stars, label, flag and edits of a photo in a project. */

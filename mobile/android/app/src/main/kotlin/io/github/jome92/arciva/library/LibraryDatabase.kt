@@ -61,7 +61,14 @@ class LibraryDatabase @VisibleForTesting constructor(
         const val NAME = "library.db"
         private const val BROKEN = ".broken-"
 
-        private val UPGRADES = emptyList<(SQLiteDatabase) -> Unit>()
+        @VisibleForTesting
+        val UPGRADES = listOf<(SQLiteDatabase) -> Unit>(
+            // 0 if the date in this file still has to be read. Null until the next look at the gallery.
+            {
+                it.execSQL("ALTER TABLE places ADD COLUMN dated INTEGER")
+                it.execSQL("ALTER TABLE photos ADD COLUMN fileDate INTEGER")
+            },
+        )
 
         /** Version 1. Never change it: whoever has it gets only the steps after it. */
         private val FIRST = listOf(

@@ -20,9 +20,13 @@ type Node = {
 const { DatabaseSync } = (globalThis as unknown as Node).process.getBuiltinModule('node:sqlite')
 
 const first = kotlin.slice(kotlin.indexOf('FIRST = listOf('))
-const TABLES = [...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
-  ([, long, short]) => long ?? short
-)
+const TABLES = [
+  ...[...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
+    ([, long, short]) => long ?? short
+  ),
+  // Then the steps of the later versions.
+  ...[...kotlin.matchAll(/"(ALTER TABLE [^"]*)"/g)].map(([, step]) => step),
+]
 
 /** What SQLite 3.18 of Android 8 does not know, or what the plugin refuses. */
 const TOO_NEW =

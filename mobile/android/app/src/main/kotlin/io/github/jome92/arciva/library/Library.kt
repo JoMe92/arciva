@@ -1,8 +1,12 @@
 package io.github.jome92.arciva.library
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.os.Build
+import android.os.Process
 import android.os.SystemClock
+import android.util.Log
+import androidx.annotation.VisibleForTesting
 import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.KnownFile
 import io.github.jome92.arciva.Server
@@ -20,6 +24,7 @@ import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.offline.Offline
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
 
 /** The photos, projects and changes that this phone knows itself, together with its gallery. */
 class Library(private val context: Context, val store: LibraryStore = LibraryStore(LibraryDatabase.of(context))) {
@@ -64,6 +69,8 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         gallery.version, gallery.volumes.sorted(), media.isPermitted(), PhoneMedia.mayReadPlaces(context), account, rules,
         // Rows that somebody has added, or whose files belong to another library now.
         store.countWithoutPlace(scope),
+        // Libraries from before look at everything once, so that all photos get their date.
+        "dates",
     ).joinToString(" ")
 
     /** Null if it needs a look at everything. With 50,000 photos, that takes long. */
@@ -141,7 +148,50 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         }
         LibraryEvents.renamed(renamed.orEmpty())
         if (!plan.isEmpty) LibraryEvents.changed()
+        readDatesSoon(scope)
         return Refreshed(plan.added, plan.gone, plan.back, plan.replaced, plan.unread.size, whole = about == null, written = !plan.isEmpty)
+    }
+
+    /** Nobody waits for this. If the app ends before, the next look at the gallery goes on. */
+    private fun readDatesSoon(scope: String) {
+        if (!reading.add(scope)) return
+        DATES.execute {
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                readDates(scope)
+            } catch (error: SecurityException) {
+                // Somebody has just taken the permission away.
+                Log.i("Arciva", "The dates of photos cannot be read now", error)
+            } catch (error: SQLiteException) {
+                Log.w("Arciva", "The dates of photos could not be kept", error)
+            } finally {
+                reading.remove(scope)
+            }
+        }
+    }
+
+    /** Reads the dates that Android does not know, each file once. */
+    @VisibleForTesting
+    fun readDates(scope: String) {
+        val tried = HashSet<PlaceRow>()
+        var told = SystemClock.elapsedRealtime()
+        var changed = false
+        while (true) {
+            // Others can have come while these were read.
+            val places = store.undated(scope).filter(tried::add).ifEmpty { break }
+            for (some in places.chunked(DATES_AT_ONCE)) {
+                val files = media.read(some.map { it.spot.mediaId })?.associateBy { it.spot to it.version } ?: return
+                val dates = some.mapNotNull { place -> files[place.spot to place.version]?.let { place to it.cameraDate() } }.toMap()
+                // Between two looks at the gallery, which would have to begin again otherwise.
+                if (synchronized(REFRESHING) { store.keepDates(scope, dates) }) changed = true
+                if (changed && SystemClock.elapsedRealtime() - told > TELL_MS) {
+                    LibraryEvents.changed()
+                    told = SystemClock.elapsedRealtime()
+                    changed = false
+                }
+            }
+        }
+        if (changed) LibraryEvents.changed()
     }
 
     /**
@@ -201,7 +251,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
                 photo.added, photo.width, photo.height, photo.albumId,
                 GalleryKind.of(photo.name) ?: kinds.getOrPut(photo.folder to photo.albumName) { GalleryKind.of(photo.folder, photo.albumName) },
                 BackupRules.of(rules, photo.albumId, photo.isCamera)?.takeUnless { it.leavesOut(photo.added) }?.id,
-                known?.sha256, known?.assetId,
+                known?.sha256, known?.assetId, photo.isDated,
             )
         }
     }
@@ -250,9 +300,13 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         /** With more changed files, reading all of them is not slower. */
         private const val MANY = 2_000
         private const val ASKED_AT_ONCE = 1_000
+        private const val DATES_AT_ONCE = 100
+        private const val TELL_MS = 10_000L
         private const val ATTEMPTS = 3
         private const val READ_MS = 20_000L
         private val REFRESHING = Any()
+        private val DATES = Executors.newSingleThreadExecutor()
+        private val reading: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private val moved: MutableSet<String> = ConcurrentHashMap.newKeySet()
     }
 }

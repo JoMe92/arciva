@@ -155,6 +155,13 @@ function renameSteps(from: string, to: string, since: number): Step[] {
   ]
 }
 
+/** What the gallery says. The app may have read another date in the file of only one of two rows. */
+const galleryDate = (row: 'old' | 'new') => `coalesce(${row}.fileDate, ${row}.taken)`
+
+/** The other row, which gets this file, may not have its date yet. The app reads it once more. */
+const READ_AGAIN = `dated = CASE WHEN photo IN (SELECT id FROM photos WHERE fileDate IS NOT NULL)
+  THEN 0 ELSE dated END`
+
 /**
  * Copies with new IDs. The other library keeps its rows, and stays locked. `since` is the time of
  * an earlier copy: its projects are used again, and only what is newer is copied and sent.
@@ -187,7 +194,7 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
             SELECT ?, 'take.photo/' || old.id, coalesce(
               (SELECT new.id FROM photos new WHERE new.scope = ? AND new.sha256 = old.sha256),
               (SELECT new.id FROM photos new WHERE new.scope = ? AND new.state = 'here'
-                 AND new.taken = old.taken AND new.name = old.name AND new.size = old.size
+                 AND ${galleryDate('new')} = ${galleryDate('old')} AND new.name = old.name AND new.size = old.size
                  AND (new.sha256 IS NULL OR old.sha256 IS NULL)),
               ${NEW_ID})
             FROM photos old WHERE old.scope = ?`,
@@ -204,17 +211,17 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
     {
       // What another server says about its trash does not count here.
       sql: `INSERT OR IGNORE INTO photos (id, scope, state, sha256, name, type, size, width, height,
-              taken, added, album, kind, rule, replacedBy, onServer)
+              taken, added, album, kind, rule, replacedBy, onServer, fileDate)
             SELECT ${mapped('photo', 'photos.id')}, ?,
               CASE WHEN state IN ('trashed', 'deleted') THEN 'here' ELSE state END, sha256, name,
               type, size, width, height, taken, added, album, kind, rule,
-              CASE WHEN replacedBy IS NULL THEN NULL ELSE ${mapped('photo', 'replacedBy')} END, 0
+              CASE WHEN replacedBy IS NULL THEN NULL ELSE ${mapped('photo', 'replacedBy')} END, 0, fileDate
             FROM photos WHERE scope = ?`,
       values: [to, to, to, from],
     },
     {
       // A file has one place. If the other library is opened again, it finds its files again.
-      sql: `UPDATE places SET photo = ${mapped('photo', 'photo')}
+      sql: `UPDATE places SET photo = ${mapped('photo', 'photo')}, ${READ_AGAIN}
             WHERE photo IN (SELECT id FROM photos WHERE scope = ?)`,
       values: [to, from],
     },
@@ -323,7 +330,7 @@ const sameSteps = (to: string): Step[] => [
             (SELECT new.id, coalesce(
               (SELECT old.id FROM photos old WHERE old.scope = '' AND old.sha256 = new.sha256),
               (SELECT old.id FROM photos old WHERE old.scope = '' AND old.state = 'here'
-                 AND old.taken = new.taken AND old.name = new.name AND old.size = new.size
+                 AND ${galleryDate('old')} = ${galleryDate('new')} AND old.name = new.name AND old.size = new.size
                  AND (new.sha256 IS NULL OR old.sha256 IS NULL))) AS same
              FROM photos new WHERE new.scope = ?)
           WHERE same IS NOT NULL`,
@@ -343,7 +350,7 @@ function joinSteps(scope: string): Step[] {
   const kept = mapped('photo', 'photo')
   return [
     {
-      sql: `UPDATE places SET photo = ${kept} WHERE photo IN ${twice}`,
+      sql: `UPDATE places SET photo = ${kept}, ${READ_AGAIN} WHERE photo IN ${twice}`,
       values: [scope, scope],
     },
     {

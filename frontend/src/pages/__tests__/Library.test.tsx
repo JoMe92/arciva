@@ -13,6 +13,7 @@ import {
   fetchImageHubFolders,
   fetchImageHubProjects,
   fetchLibraryChanges,
+  findTurns,
   libraryStartPath,
   turnLibraryPhotos,
 } from '../../shared/api/hub'
@@ -39,6 +40,7 @@ vi.mock('../../shared/api/hub', () => ({
   fetchImageHubFacets: vi.fn(),
   fetchLibraryChanges: vi.fn(),
   fetchImageHubFolders: vi.fn(),
+  findTurns: vi.fn(),
   turnLibraryPhotos: vi.fn(),
 }))
 
@@ -887,6 +889,83 @@ describe('Library', () => {
     expect(undo.closest('[role="status"]')).toHaveTextContent('1 photo moved to the trash.')
     fireEvent.click(undo)
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
+  })
+
+  it('offers Turn directly in the phone selection bar', async () => {
+    window.innerWidth = 360
+    const assets = [photo('one'), { ...photo('two'), ai_rating: 4 }]
+    fetchAssets.mockResolvedValue({ assets, total: assets.length })
+    vi.mocked(turnLibraryPhotos).mockImplementation(async (ids) =>
+      ids.map((id) => ({ asset_id: id, thumb_url: `/thumb/${id}.jpg` }))
+    )
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    const bar = within(screen.getByRole('group', { name: 'Selected photos' }))
+    const labels = () => bar.getAllByRole('button').map((button) => button.textContent)
+    const expected = ['Add', 'Export', 'Turn', 'More', 'Trash']
+    for (const button of bar.getAllByRole('button')) expect(button).toBeDisabled()
+    fireEvent.click(await tile('one'))
+    expect(labels()).toEqual(expected)
+    fireEvent.click(await tile('two'))
+    expect(labels()).toEqual(expected)
+    const more = bar.getByRole('button', { name: 'More actions' })
+    fireEvent.click(more)
+    expect(screen.getByRole('menuitem', { name: 'Use AI ratings' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Share gallery' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /^Turn/ })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    const turn = bar.getByRole('button', { name: 'Turn' })
+    fireEvent.click(turn)
+    const menu = within(screen.getByRole('menu', { name: 'Turn' }))
+    expect(menu.getByRole('menuitem', { name: 'Turn left' })).toHaveFocus()
+    expect(menu.getByRole('menuitem', { name: 'Turn right' })).toBeInTheDocument()
+    expect(menu.getByRole('menuitem', { name: 'Turn upright' })).toBeInTheDocument()
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Turn left' }))
+    expect(turn).toHaveFocus()
+    expect(await screen.findByText('2 photos turned.')).toBeInTheDocument()
+    expect(turnLibraryPhotos).toHaveBeenCalledExactlyOnceWith(['one', 'two'], 3)
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+  })
+
+  it('offers Drehen on a phone on its side and checks the selection for upright photos', async () => {
+    const { innerHeight } = window
+    window.innerWidth = 844
+    window.innerHeight = 390
+    vi.mocked(findTurns).mockResolvedValueOnce([])
+    try {
+      setTexts(german.texts, german.fromServer)
+      renderLibrary()
+      await tile('one')
+      fireEvent.click(screen.getByRole('button', { name: t('Select') }))
+      fireEvent.click(await tile('two'))
+      const bar = within(screen.getByRole('group', { name: 'Ausgewählte Fotos' }))
+      const turn = bar.getByRole('button', { name: 'Drehen' })
+      expect(turn).toHaveTextContent('Drehen')
+      fireEvent.click(turn)
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Aufrecht drehen' }))
+      expect(await screen.findByText('Kein Foto muss gedreht werden.')).toBeInTheDocument()
+      expect(findTurns).toHaveBeenCalledExactlyOnceWith(['two'])
+      expect(turnLibraryPhotos).not.toHaveBeenCalled()
+    } finally {
+      setTexts({})
+      window.innerHeight = innerHeight
+    }
+  })
+
+  it('omits Turn for a video or a photo only on the phone', async () => {
+    window.innerWidth = 390
+    const video: ImageHubAsset = { ...photo('video'), type: 'VIDEO' }
+    const assets = [video, { ...photo('local'), on_phone: true }]
+    fetchAssets.mockResolvedValue({ assets, total: assets.length })
+    renderLibrary()
+    await tile('video')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    const bar = within(screen.getByRole('group', { name: 'Selected photos' }))
+    fireEvent.click(await tile('video'))
+    expect(bar.queryByRole('button', { name: 'Turn' })).toBeNull()
+    fireEvent.click(await tile('local'))
+    expect(bar.queryByRole('button', { name: 'Turn' })).toBeNull()
   })
 
   it('turns all photos, keeps them selected and turns them back', async () => {

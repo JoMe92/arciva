@@ -73,7 +73,7 @@ Click the circle at the top right of a photo, which appears below the mouse, and
 
 - **Add to project**, an existing or a new one. **Undo** in the message takes them out again
 - **Export**, or **Share gallery** to [show them to others](exporting.md#share-a-gallery)
-- **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
+- On a phone, tap **Turn**. On a computer, open **More**. Choose **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
 - **Use AI ratings**, if the [AI functions](suggestions.md#descriptions-and-suggested-ratings) are on
 - **New collage, book or film…**, see [Collages, books and films](exporting.md#collages-books-and-films)
 - **Change capture date…** and **Change place…**

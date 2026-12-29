@@ -1,5 +1,5 @@
 import React from 'react'
-import { MoreIcon, OverflowMenu } from './OverflowMenu'
+import { MoreIcon, OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import { t } from '../shared/i18n'
 
 export type BarAction = {
@@ -16,7 +16,9 @@ export type BarAction = {
   more?: boolean
 }
 
-/** So many fit beside each other with their words (SEL-7), with the menu “More”. */
+type BarMenu = Pick<BarAction, 'label' | 'shortLabel' | 'icon'> & { items: OverflowMenuItem[] }
+
+/** So many fit beside each other with their words (SEL-7), including the menus. */
 const MOST = 5
 const BUTTON =
   'bar-word flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-center disabled:opacity-40'
@@ -24,6 +26,7 @@ const BUTTON =
 /** What can be done with the selected photos, or the open one, in place of the navigation. */
 export default function ActionBar({
   actions,
+  menu,
   disabled,
   rail,
   label = t('Selected photos'),
@@ -31,6 +34,8 @@ export default function ActionBar({
   className = '',
 }: {
   actions: BarAction[]
+  /** One place for a choice such as which way to turn the photos. */
+  menu?: BarMenu
   disabled: boolean
   /** At the left edge of low screens. */
   rail: boolean
@@ -44,10 +49,18 @@ export default function ActionBar({
   const usual = actions.filter((action) => !action.danger && !action.more)
   const hasMore = actions.some((action) => action.more)
   // What has no room goes into the menu as well, which then takes a place itself.
-  const room = MOST - danger.length
+  const menus = menu?.items.length ? [menu] : []
+  const room = MOST - danger.length - menus.length
   const shown = usual.slice(0, usual.length + Number(hasMore) > room ? room - 1 : room)
   const buttons = [...shown, ...danger]
   const more = actions.filter((action) => !buttons.includes(action))
+  if (more.length)
+    menus.push({
+      label: t('More actions'),
+      shortLabel: t('More'),
+      icon: <MoreIcon className="h-5 w-5" aria-hidden="true" />,
+      items: more,
+    })
   const button = ({
     key,
     label,
@@ -88,21 +101,23 @@ export default function ActionBar({
     >
       <div className={rail ? 'flex w-16 flex-col gap-1 p-1' : 'mx-auto flex max-w-xl gap-1 p-1'}>
         {shown.map(button)}
-        {more.length ? (
+        {menus.map(({ label, shortLabel, icon, items }) => (
           <OverflowMenu
-            items={more}
+            key={label}
+            label={label}
+            items={items}
             disabled={disabled}
             trigger={{
               className: `${BUTTON} ${pressed} ${onPhoto ? '' : 'text-text'}`,
               content: (
                 <>
-                  <MoreIcon className="h-5 w-5" aria-hidden="true" />
-                  <span>{t('More')}</span>
+                  {icon}
+                  <span>{shortLabel ?? label}</span>
                 </>
               ),
             }}
           />
-        ) : null}
+        ))}
         {danger.map(button)}
       </div>
     </div>

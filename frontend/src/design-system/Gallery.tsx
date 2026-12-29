@@ -35,6 +35,8 @@ import Tabs from '../components/Tabs'
 import { WorkFailed, WorkMessage } from '../components/WorkMessage'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import SwitchRow from '../components/SwitchRow'
+import TurnIcon from '../components/TurnIcon'
+import UprightIcon from '../components/UprightIcon'
 import ModalShell from '../components/modals/ModalShell'
 import { DiscardBadge } from '../features/ai/discard'
 import { SuggestionBadge } from '../features/ai/suggestions'
@@ -77,6 +79,7 @@ import {
 import { nameDate } from '../shared/dateScale'
 import { t } from '../shared/i18n'
 import LibraryIcon from '../shared/icons/LibraryIcon'
+import LinkIcon from '../shared/icons/LinkIcon'
 import PhotosIcon from '../shared/icons/PhotosIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
@@ -1121,6 +1124,15 @@ export default function Gallery() {
           <ActionBar
             rail={false}
             disabled={false}
+            menu={{
+              label: 'Turn',
+              icon: <TurnIcon className="h-5 w-5" />,
+              items: [
+                { key: 'left', label: 'Turn left', icon: <TurnIcon left />, onSelect: nothing },
+                { key: 'right', label: 'Turn right', icon: <TurnIcon />, onSelect: nothing },
+                { key: 'upright', label: 'Turn upright', icon: <UprightIcon />, onSelect: nothing },
+              ],
+            }}
             actions={[
               {
                 key: 'add',
@@ -1134,6 +1146,13 @@ export default function Gallery() {
                 label: 'Export',
                 icon: <ExportIcon className="h-5 w-5" />,
                 onSelect: nothing,
+              },
+              {
+                key: 'share-gallery',
+                label: 'Share gallery',
+                icon: <LinkIcon className="h-5 w-5" />,
+                onSelect: nothing,
+                more: true,
               },
               {
                 key: 'trash',

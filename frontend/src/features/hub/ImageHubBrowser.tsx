@@ -341,6 +341,8 @@ const NEEDS_SERVER: Partial<Record<string, ServerAbility>> = {
   trash: 'trash',
 }
 
+const isTurn = ({ key }: BarAction) => NEEDS_SERVER[key] === 'turn'
+
 /** Whether a photo that only the phone has keeps the server from doing this. */
 const offers = (key: string, onPhone: number) => {
   const ability = NEEDS_SERVER[key]
@@ -1076,6 +1078,7 @@ export default function ImageHubBrowser({
       ? [
           {
             key: 'ai',
+            more: true,
             label: t('Use AI ratings'),
             shortLabel: t('AI rating'),
             icon: <AiMark className="h-5 w-5" />,
@@ -1258,10 +1261,13 @@ export default function ImageHubBrowser({
         }),
       })
   }
-  const actionsFor = (list: HubTile[], onPhone = countOnPhone(list)) =>
-    allActionsFor(list)
+  const actionsFor = (list: HubTile[], onPhone = countOnPhone(list)) => {
+    const onlyVideos = list.length > 0 && list.every(({ primary }) => primary.type === 'VIDEO')
+    return allActionsFor(list)
+      .filter((action) => !onlyVideos || !isTurn(action))
       .filter(({ key }) => offers(key, onPhone) || (alone && key === 'trash'))
       .map((action) => ({ ...action, onSelect: ifNotTooMany(list, action.onSelect) }))
+  }
   const pickedOnPhone = useMemo(() => countOnPhone(pickedTiles), [pickedTiles])
   const pickedActions = actionsFor(pickedTiles, pickedOnPhone)
   const allActionsFit = usePageFrom(1400)
@@ -1308,11 +1314,7 @@ export default function ImageHubBrowser({
   const menuOfTile = useSteady(openTileMenu)
   const menuItems = (list: HubTile[]): MenuItem[] => {
     const [tile] = list
-    const onlyVideos = list.every(({ primary }) => primary.type === 'VIDEO')
-    // A video cannot be turned.
-    const actions = actionsFor(list).filter(
-      ({ key }) => !onlyVideos || !['left', 'right', 'upright'].includes(key)
-    )
+    const actions = actionsFor(list)
     // The keys are for picked photos.
     const keys: Record<string, string> = picked?.has(tile.id)
       ? { add: 'L', export: 'E', left: t('Shift + R'), right: 'R', trash: 'Delete' }
@@ -2449,7 +2451,12 @@ export default function ImageHubBrowser({
       </div>
       {picking && compact ? (
         <ActionBar
-          actions={pickedActions}
+          actions={pickedActions.filter((action) => !isTurn(action))}
+          menu={{
+            label: t('Turn'),
+            icon: <TurnIcon className="h-5 w-5" />,
+            items: pickedActions.filter(isTurn),
+          }}
           disabled={!pickedTiles.length}
           rail={short}
           // The page has a margin, which the bar does not need.

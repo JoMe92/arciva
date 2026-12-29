@@ -27,11 +27,12 @@ it('never has more than five buttons', () => {
     onSelect: vi.fn(),
     ...more,
   })
-  const names = (count: number, rare: boolean) => {
+  const names = (count: number, rare: boolean, turn = false) => {
     const view = render(
       <ActionBar
         rail={false}
         disabled={false}
+        menu={{ label: 'Turn', icon: null, items: turn ? [action('Left'), action('Right')] : [] }}
         actions={[
           ...['A', 'B', 'C', 'D', 'E'].slice(0, count).map((key) => action(key)),
           ...(rare ? [action('Date', { more: true })] : []),
@@ -46,4 +47,7 @@ it('never has more than five buttons', () => {
   expect(names(4, false)).toBe('A B C D Trash')
   expect(names(4, true)).toBe('A B C More Trash')
   expect(names(5, false)).toBe('A B C More Trash')
+  expect(names(3, false, true)).toBe('A B C Turn Trash')
+  expect(names(3, true, true)).toBe('A B Turn More Trash')
+  expect(names(4, false, true)).toBe('A B Turn More Trash')
 })

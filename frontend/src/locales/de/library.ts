@@ -28,6 +28,7 @@ const texts: Texts = {
   'AI rating': 'KI-Bewertung',
   'Add to project': 'Zum Projekt hinzufügen',
   'Add to project…': 'Zum Projekt hinzufügen…',
+  Turn: 'Drehen',
   'Turn left': 'Links drehen',
   'Turn right': 'Rechts drehen',
   'Turn upright': 'Aufrecht drehen',

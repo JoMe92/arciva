@@ -295,7 +295,7 @@ For the assistant (LAY-1, LAY-11), count the other controls in the same header. 
 
 `ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. Below 1400 px, the library keeps only "Add to project" and "Export" beside **More**, so that the filters that are set have their room in the same row. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
 
-The bar never shows more than five buttons: what is too much goes into **More** by itself.
+The limit of five includes **More** and any button that opens a choice. In the library on a phone, keep **Add**, **Export**, **Turn**, **More** and **Trash** in that order when available (SEL-7). **Turn** opens its own `OverflowMenu.tsx` with **Turn left**, **Turn right** and **Turn upright**. Put occasional actions such as **Use AI ratings** in **More** so they never displace **Turn** or **Export**.
 
 ## Selection
 

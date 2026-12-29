@@ -449,7 +449,13 @@ The library SHALL show which photos are selected and which can be, and SHALL off
 
 #### Scenario: Phone
 - **WHEN** photos are selected on a phone
-- **THEN** adding them to a project, turning them and moving them to the trash are at the bottom of the screen, each with a text
+- **THEN** the selection bar replaces the navigation at the bottom, or on the left when the phone is on its side
+- **AND** it shows at most five buttons with an icon and text, keeping the available actions in the order "Add", "Export", "Turn", "More" and "Trash"
+- **AND** other actions such as "Use AI ratings" are in "More"
+
+#### Scenario: Turn selected photos on a phone
+- **WHEN** a user taps "Turn" in the selection bar
+- **THEN** "Turn left", "Turn right" and "Turn upright" are offered together without opening "More"
 
 ### Requirement: Zoom in the library
 The photo viewer of the library SHALL magnify a photo with a pinch, a double tap or double click, the mouse wheel, and the keys "+" and "-", around the place where the fingers or the pointer are. The controls of the viewer SHALL keep their size. A magnified photo SHALL show the real pixels of the original as soon as they have arrived.

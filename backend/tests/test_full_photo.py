@@ -165,7 +165,9 @@ async def test_a_photo_that_nobody_waits_for_is_not_rendered(monkeypatch):
     monkeypatch.setattr(full_photo, "LOOK_SECONDS", 0.01)
     monkeypatch.setattr(FullPhotos, "_finish", staticmethod(finish))
     photos = FullPhotos()
-    photos._rendering = asyncio.Semaphore(1)
+    monkeypatch.setattr(
+        full_photo.render_slots, "one_photo", full_photo.render_slots.FairLimit(1)
+    )
 
     def ask(value, who):
         async def is_gone():
@@ -189,3 +191,148 @@ async def test_a_photo_that_nobody_waits_for_is_not_rendered(monkeypatch):
     assert values == [1, 3, 4]
     assert await ask(2, "f") == b"part"
     assert len(rendered) == 4 and not photos._waiting and not photos._started
+
+
+def _large(path):
+    return PhotoKey(
+        path, None, 0, owner=uuid.uuid4(), pixels=11520 * 8640, jpeg_width=11520
+    )
+
+
+@pytest.mark.asyncio
+async def test_large_jpeg_uses_native_regions_and_shares_only_the_same_result(
+    monkeypatch, tmp_path
+):
+    calls = []
+
+    def read(source, edits, turn, part, width):
+        calls.append((source, edits, turn, part, width))
+        return str(len(calls)).encode()
+
+    limit = full_photo.render_slots.FairLimit(1)
+    monkeypatch.setattr(full_photo.render_slots, "one_photo", limit)
+    monkeypatch.setattr(
+        full_photo.arciva_imaging, "try_jpeg_region", read, raising=False
+    )
+    photos = FullPhotos()
+    key = _large(tmp_path / "source.jpg")
+    part = (0.25, 0.25, 0.1, 0.1)
+    request = photos.region
+    assert (
+        await asyncio.gather(*[request(key, part, 11520) for _ in range(5)])
+        == [b"1"] * 5
+    )
+    assert await request(key, part, 11520) == b"1"
+    assert calls == [(str(key.source), None, 0, part, 11520)]
+    other = key._replace(owner=uuid.uuid4())
+    assert await request(other, part, 11520) == b"2"
+    edited = key._replace(adjustments='{"exposure":{"exposure":0.3}}')
+    assert await request(edited, part, 11520) == b"3"
+    assert calls[-1][1] == edited.adjustments
+    monkeypatch.setattr(full_photo, "PART_BYTES", 1)
+    assert await request(key, (0.5, 0.25, 0.1, 0.1), 11520) == b"4"
+    assert len(photos._recent) == 1
+    assert await request(key, part, 11520) == b"5"
+    assert not photos._photos and not photos._parts
+
+
+@pytest.mark.asyncio
+async def test_large_jpeg_warms_only_after_moving_and_keeps_serving_parts(
+    monkeypatch, tmp_path
+):
+    start, release = asyncio.Event(), asyncio.Event()
+    loop = asyncio.get_running_loop()
+    limit = full_photo.render_slots.FairLimit(2, budget=4 * 1024**3)
+    monkeypatch.setattr(full_photo.render_slots, "one_photo", limit)
+    monkeypatch.setattr(full_photo, "MAX_PIXELS", 100_000_000)
+    monkeypatch.setattr(
+        full_photo.arciva_imaging,
+        "try_jpeg_region",
+        lambda *args: b"part",
+        raising=False,
+    )
+
+    class Finished:
+        size = (11520, 8640)
+
+        def region(self, *_):
+            return b"warm"
+
+    def finish(key):
+        loop.call_soon_threadsafe(start.set)
+        asyncio.run_coroutine_threadsafe(release.wait(), loop).result()
+        return Finished()
+
+    monkeypatch.setattr(FullPhotos, "_finish", staticmethod(finish))
+    photos, key = FullPhotos(), _large(tmp_path / "source.jpg")
+
+    async def at(x):
+        return await photos.region(key, (x, 0.1, 0.1, 0.1), 11520)
+
+    assert await at(0.1) == await at(0.1) == b"part"
+    assert not photos._photos
+    try:
+        assert await at(0.2) == b"part"
+        await start.wait()
+        assert await at(0.3) == b"part"
+    finally:
+        release.set()
+    await photos._photos[key]
+    assert await at(0.4) == b"warm"
+    assert photos._warming is None
+
+
+@pytest.mark.asyncio
+async def test_native_decline_and_non_jpegs_use_the_full_render(monkeypatch, tmp_path):
+    tried = []
+    monkeypatch.setattr(
+        full_photo.arciva_imaging,
+        "try_jpeg_region",
+        lambda *args: tried.append(args),
+        raising=False,
+    )
+    path = tmp_path / "source.jpg"
+    path.write_bytes(_photo((300, 200)))
+    key = _large(path)
+    part = (0, 0, 0.2, 0.2)
+    for variant, width in (
+        (key._replace(jpeg_width=None), 11520),
+        (key._replace(turn=1), 11520),
+        (key._replace(pixels=60_000_000), 11520),
+        (key, 6000),
+        (key, 11520),
+    ):
+        photos = FullPhotos()
+        first = await photos.region(variant, part, width)
+        second = await photos.region(variant, part, width)
+        assert first == second and first.startswith(b"\xff\xd8")
+    assert len(tried) == 1
+
+
+@pytest.mark.asyncio
+async def test_region_shortcut_is_after_account_check(
+    client, add_photo, TestSessionLocal, monkeypatch  # noqa: F811
+):
+    photo = await add_photo(_photo())
+    url = f"/v1/assets/{photo.id}/region"
+    async with TestSessionLocal() as db:
+        asset = await db.get_one(models.Asset, photo.id)
+        asset.width, asset.height = 11520, 8640
+        await db.commit()
+    body = {"x": 0.25, "y": 0.25, "width": 0.1, "height": 0.1, "photo_width": 11520}
+    monkeypatch.setattr(
+        full_photo.arciva_imaging,
+        "try_jpeg_region",
+        lambda *args: b"part",
+        raising=False,
+    )
+    response = await client.post(url, json=body)
+    assert response.content == b"part"
+    assert response.headers["cache-control"] == "no-store"
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        (await db.get_one(models.Asset, photo.id)).user_id = other.id
+        await db.commit()
+    assert (await client.post(url, json=body)).status_code == 404

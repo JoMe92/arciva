@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from functools import wraps
+from functools import partial, wraps
 import asyncio
 import logging
 import os
@@ -64,6 +64,7 @@ from backend.app.services import (
     shared_work,
     similar,
     project_backup,
+    render_slots,
     security_events,
     statistics,
     videos,
@@ -143,7 +144,7 @@ PREVIEW_BACKFILL_BATCH = 25
 IMPORT_PAUSE_SECONDS = 60
 INDEX_BATCH = 500
 DATES_BATCH = 200
-#: Dates that are written at once, and the time for others before the next ones. SQLite looks
+#: Dates per write and the pause for other jobs between writes. SQLite checks
 #: every 0.1 s whether it is its turn.
 DATES_STEP = 50
 TURN_OF_OTHERS_SECONDS = 0.15
@@ -178,13 +179,17 @@ async def _process_photo_async(
     source: Path | bytes, turn: int = 0, whole: int | None = None
 ):
     """Return (width, height, fingerprint, derivatives) from a single decode."""
-    return await asyncio.to_thread(
+    process = partial(
         arciva_imaging.process_photo,
         source if isinstance(source, bytes) else str(source),
         list(DERIVATIVE_SIZES.values()),
         turn,
         whole,
     )
+    # An explicit number of imports takes precedence over automatic sizing.
+    if SETTINGS.worker_concurrency:
+        return await asyncio.to_thread(process)
+    return await render_slots.one_photo.run(process)
 
 
 def _reason(exc: Exception) -> str:
@@ -465,7 +470,7 @@ async def _ingest_asset(asset_id: str):
             if is_video:
                 # Players turn videos on their own.
                 asset.turn = 0
-            # Developing takes seconds. A new photo appears with the picture of the camera
+            # Developing takes seconds. A new photo shows the camera preview first
             # and is developed once all others are there, see `raw_development`.
             develop_later = bool(
                 temp_exists
@@ -557,7 +562,7 @@ async def _ingest_asset(asset_id: str):
             asset.developed = False if processed and develop_later else None
             if processed:
                 pixel_width, pixel_height, pixel_hash, derivatives = processed
-                # What other programs find in RAW files is often the size of a thumbnail.
+                # Other programs often report the thumbnail size for RAW files.
                 if width is None or height is None or is_raw_candidate:
                     width, height = pixel_width, pixel_height
                     size = raw_result.photo_size if develop_later else None
@@ -568,7 +573,7 @@ async def _ingest_asset(asset_id: str):
                     # A photo that is processed again stays the way it was turned.
                     width, height = height, width
                 if is_raw_candidate and not is_developed:
-                    # Only of a picture in the file. Another photo can have the same one, and
+                    # Another photo can have the same embedded preview, and
                     # a merge deletes an original.
                     pixel_hash = None
             else:
@@ -697,7 +702,7 @@ async def _ingest_asset(asset_id: str):
                 warnings,
             )
             rated = await changed_states(db, [asset.id]) if temp_exists else []
-            # Only photos that are new. Those processed again have what the user gave them.
+            # Keep the user's edits when processing a photo again.
             await bring_over(db, asset, storage, is_new=temp_exists)
             # Also in the projects that another app had the photo in.
             await pair_photos(db, [asset.id])
@@ -736,8 +741,8 @@ async def _ingest_asset(asset_id: str):
 async def give_up_lost(ctx) -> None:
     """Photos whose job ended without a word, because it reached its time limit.
 
-    They would be shown as in work until the next start. A job that is interrupted by the
-    end of the worker is still in the queue.
+    They would look busy until the next start. A job interrupted by a worker
+    shutdown is still in the queue.
     """
     limit = timedelta(seconds=WorkerSettings.job_timeout) + LOST_MARGIN
     asset = models.Asset
@@ -831,7 +836,7 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", after)
 
 
-#: Photos between two looks at whether an import has begun. Each takes some milliseconds.
+#: Photos between checks for a new import. Each takes a few milliseconds.
 PLACEHOLDER_BATCH = 100
 #: After so many photos, whatever else waits has its turn. It takes some seconds.
 PLACEHOLDERS_AT_ONCE = 2_000
@@ -954,7 +959,7 @@ def _corrected_date(row: Row) -> dict[str, Any] | None:
 
 async def _store_dates(db: AsyncSession, dates: list[dict[str, Any]]) -> None:
     table = models.Asset.__table__
-    # All at once, as each trip to the database takes long on a busy server. The user may
+    # Batch writes save round trips on a busy server. The user may
     # have chosen a date in the meantime.
     await (await db.connection()).execute(
         update(table)
@@ -1240,7 +1245,7 @@ class WorkerSettings:
     max_jobs = SETTINGS.worker_concurrency or RENDERED_AT_ONCE
     # A panorama of many large photos takes minutes on a small computer.
     job_timeout = 1800
-    # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
+    # Photos arrive one by one. With the usual 0.5 s, most wait longer than their
     # processing takes.
     poll_delay = 0.1
     cron_jobs = [

@@ -1,0 +1,3 @@
+- [x] Share admission between synchronous and asynchronous image work. Cover ordering, cancellation, failure, memory limits and headroom.
+- [x] Connect the native JPEG fast path and coalesce pending work. Cover unsupported operations and second accounts.
+- [ ] Test cache limits and reuse, then measure the complete region path on a synthetic large photo.

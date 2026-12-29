@@ -72,7 +72,7 @@ With `print_pages`, the result is one PDF with 300 dpi instead of the photos. Fo
 ## How a job runs
 
 1. The route checks that all photos belong to the user, stores the job and answers at once.
-2. The job runs as a background task **in the API process**, not in the worker. All jobs together render two photos at the same time, and more on a server with more cores and memory (`RENDERED_AT_ONCE` in `backend/app/resources.py`). A job holds no connection to the database meanwhile.
+2. The job runs in the background in the API process. Exports, galleries, full-size views and automatically sized local imports share rendering capacity. The server counts processor slots and reserves estimated working memory before rendering. It gives visible photos priority and admits a waiting background photo after at most three consecutive priority turns. The job releases its database connection while it waits. See [rendering capacity](#rendering-capacity).
 3. Rust decodes the original, applies the edits with the same renderer as the browser preview, sharpens for the output, adds the watermark, and encodes the result with the colour profile of the original. If a JPEG is larger than allowed, it is encoded again with a lower quality, down to 20. Rust does not write AVIF: Pillow makes it from an uncompressed TIFF.
 4. exiftool writes date, camera data, copyright, title and keywords. The location is written only if requested.
 5. One photo stays an image file. Several files, or a contact sheet, become an uncompressed ZIP. Pages for printing are a PDF, and step 4 is left out.
@@ -82,3 +82,13 @@ The font of the watermark (DejaVu Sans) has Latin, Greek and Cyrillic letters. R
 A photo that cannot be rendered is left out, and the job names it. It fails only if no photo is left, or if a page or collage would have a gap. After a restart of the API, running jobs begin once more. One that is interrupted a second time fails.
 
 The files are in `exports/` in the media folder and expire after `EXPORT_RETENTION_HOURS`. They are removed when the next export starts, not on a schedule.
+
+## Rendering capacity
+
+The [server limits](../../backend/app/resources.py) use the available cores and memory, including container limits. In each process the [render queue](../../backend/app/services/render_slots.py) budgets half this memory for working buffers and cached results together. A separate worker process has its own queue. An explicit import concurrency setting still determines how many imports can run.
+
+- Full renders reserve at least 512 MiB. The estimates are 6 bytes per pixel for an ordinary photo, 16 for an adjusted photo and 32 for RAW development. An oversized request waits for the budget to clear. These are scheduling estimates. Format and pixel limits still apply in the decoder.
+- Finished RGB photos and compressed JPEG regions together have up to one sixteenth of the memory, capped at 630 MB. Up to four finished photos and eight regions are kept. Compressed regions use at most 16 MiB within this allowance. Entries expire after a minute. Requests check the account and photo again before reading a cached result.
+- A 1:1 view of a suitable JPEG over 60 MP can start from scanlines. The next distinct position can trigger a full render if the cache and queue have room. Other views use the regular renderer. The original, export path and the response sent to the browser keep their quality.
+
+Run `python -m backend.tools.benchmark_zoom --rounds 3` from the repository root with the matching native module. The test makes a synthetic 99.5 MP image in a temporary directory, measures first access and movement in fresh processes, and checks that the JPEG responses match. It reports process peak memory on Linux. Network transfer, UI drawing and the initial preview are outside this measurement.

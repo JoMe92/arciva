@@ -23,3 +23,4 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0017](ADR-0017-storage-at-home.md) | The Storage at Home Does Not Trust the Server | Accepted |
 | [ADR-0018](ADR-0018-local-library.md) | The App for Phones Has a Library of Its Own | Accepted, being built |
 | [ADR-0019](ADR-0019-gallery-host.md) | Galleries for Clients Are on a Server of Their Own | Accepted |
+| [ADR-0020](ADR-0020-photo-regions.md) | Read large photographs by region and share rendering capacity | Proposed |

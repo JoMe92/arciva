@@ -18,7 +18,7 @@ from .. import models
 from ..files import replace_patiently
 from ..originals import OriginalAtHome
 from ..storage import PosixStorage, has_content
-from . import home_files, modern_photos, placeholders, videos
+from . import home_files, modern_photos, placeholders, render_slots, videos
 from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
@@ -130,7 +130,7 @@ def find_preview(asset: models.Asset, storage: PosixStorage) -> tuple[str, Path]
 
 
 def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
-    """The file with all pixels, or a JPEG with them for formats that are slow to read."""
+    """All pixels, from a JPEG copy for formats that are slow to read."""
     preview = find_whole(asset, storage)
     name = Path(asset.original_filename)
     if preview or any(
@@ -240,11 +240,9 @@ async def create_missing_derivatives(
             size=Image.open(BytesIO(data)).size,
         )
         source = storage.derivative_path(asset.sha256, RAW_PREVIEW_VARIANT, "jpg")
-    _, _, _, images = await asyncio.to_thread(
-        arciva_imaging.process_photo,
-        str(source),
-        [DERIVATIVE_SIZES[variant] for variant in missing],
-        turn,
+    sizes = [DERIVATIVE_SIZES[variant] for variant in missing]
+    _, _, _, images = await render_slots.one_photo.run(
+        lambda: arciva_imaging.process_photo(str(source), sizes, turn)
     )
     for variant, (data, width, height) in zip(missing, images):
         await store_derivative(

@@ -9,7 +9,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import case, func, select, union
+from sqlalchemy import case, func, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -32,7 +32,7 @@ _OVERLAP = timedelta(seconds=10)
 
 _BUSY = (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
 
-# The fields of `LibraryRow` in native/src/list.rs, in the same order. Seven more follow.
+# Fields of `LibraryRow` in native/src/list.rs, in order. Seven more follow.
 _HUB_COLUMNS = raw_columns(
     models.Asset,
     "id sha256 original_filename format width height created_at taken_at turn"
@@ -203,41 +203,60 @@ async def find_changes(
     until = datetime.now(timezone.utc) - _OVERLAP
     ids: list[UUID] = []
     if since:
-        photos = select(models.Asset.id).where(
-            models.Asset.user_id == user_id, models.Asset.changed_at >= since
+        asset, link, state = models.Asset, models.ProjectAsset, models.MetadataState
+        photos = select(asset.id).where(
+            asset.user_id == user_id, asset.changed_at >= since
         )
-        links = select(models.ProjectAsset.asset_id).where(
-            models.ProjectAsset.user_id == user_id
-        )
-        if project_id:
-            links = links.where(models.ProjectAsset.project_id == project_id)
-            photos = photos.where(models.Asset.id.in_(links))
-        states = links.join(
-            models.MetadataState,
-            models.MetadataState.link_id == models.ProjectAsset.id,
-        )
+        links = select(link.asset_id).where(link.user_id == user_id)
         given_up = given_up_since(user_id, since)
         if project_id:
-            given_up = given_up.where(models.Asset.id.in_(links))
-        # Four questions, so that each finds an index. The rows of photos are large.
-        query = union(
+            # Probe membership only for changed photos. An IN subquery can build
+            # two lists of the whole project on every poll, even when idle.
+            member = links.where(
+                link.project_id == project_id, link.asset_id == asset.id
+            ).exists()
+            photos = photos.where(member)
+            given_up = given_up.where(member)
+            links = links.where(belongs_to(link.project_id, project_id))
+        states = links.join(state, state.link_id == link.id)
+        # A UNION can sort every branch before it sees the limit. Keep the
+        # limit after deduplication: one photo can have many changed links.
+        candidates = union_all(
             photos,
-            links.where(models.ProjectAsset.updated_at >= since),
-            states.where(models.MetadataState.updated_at >= since),
+            links.where(link.updated_at >= since),
+            states.where(state.updated_at >= since),
             given_up,
-        )
+        ).subquery()
         rows = await db.scalars(
-            query.limit(MAX_CHANGES + 1), execution_options={"include_deleted": True}
+            select(candidates.c.id).distinct().limit(MAX_CHANGES + 1),
+            execution_options={"include_deleted": True},
         )
         ids = list(rows)
     own = models.Asset.user_id == user_id
-    processing = await db.scalar(
-        select(func.count()).where(own, models.Asset.status.in_(_BUSY))
+    counts = select(
+        select(func.count())
+        .where(own, models.Asset.status.in_(_BUSY))
+        .scalar_subquery(),
+        select(func.count())
+        .where(own, models.Asset.developed.is_(False))
+        .scalar_subquery(),
     )
-    developing = await db.scalar(
-        select(func.count()).where(own, models.Asset.developed.is_(False))
-    )
+    processing, developing = (await db.execute(counts)).one()
     complete = len(ids) <= MAX_CHANGES
     return Changes(
         until, ids if complete else [], complete, processing or 0, developing or 0
     )
+
+
+async def project_total(db: AsyncSession, user_id: UUID, project_id: UUID) -> int:
+    """Count visible links, checking duplicate uploads only for the few in flight."""
+    link, upload = models.ProjectAsset, models.Upload
+    all_links = select(func.count()).where(
+        link.user_id == user_id, link.project_id == project_id
+    )
+    # Probe the same account and project index for the few stand-ins.
+    # Joining uploads here can instead scan every photo and probe per row.
+    duplicates = select(upload.asset_id).where(upload.duplicate_id.is_not(None))
+    hidden = all_links.where(link.asset_id.in_(duplicates))
+    visible = all_links.scalar_subquery() - hidden.scalar_subquery()
+    return (await db.execute(select(visible))).scalar_one()

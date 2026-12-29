@@ -6,7 +6,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import Select, bindparam, func, select
+from sqlalchemy import Select, bindparam, select
 from sqlalchemy.orm import load_only
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql.base import ExecutableOption
@@ -90,12 +90,7 @@ async def list_changes(
     changes = await library.find_changes(
         db, user_id=user_id, since=since, project_id=project_id
     )
-    total = await db.scalar(
-        select(func.count()).where(
-            models.ProjectAsset.project_id == project_id,
-            assets_service.not_a_stand_in(models.ProjectAsset.asset_id),
-        )
-    )
+    total = await library.project_total(db, user_id, project_id)
     items = b"[]"
     if changes.ids:
         items = await assets_service.photo_list_json(
@@ -103,7 +98,7 @@ async def list_changes(
         )
     answer = schemas.ProjectChanges(
         items=[],
-        total=total or 0,
+        total=total,
         **{name: getattr(changes, name) for name in schemas.PhotoChanges.model_fields},
     )
     body = answer.model_dump_json().encode().replace(b"[]", items, 1)

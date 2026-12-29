@@ -14,6 +14,7 @@ from backend.app import models
 from backend.app.db import configure
 from backend.app.schema_utils import ensure_base_schema
 from backend.app.services import assets as assets_service
+from backend.app.services import library
 from backend.app.services.photo_index import PHOTO_DATE
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
@@ -392,3 +393,23 @@ async def test_a_copy_without_triggers_gets_its_dates(tmp_path):
     async with async_sessionmaker(engine)() as db:
         assert not await _wrong_dates(db)
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_poll_starts_at_the_change_indexes(database):
+    """Idle polls should not build a list of the entire project."""
+    if database.dialect.name != "sqlite":
+        pytest.skip("SQLite query plan")
+
+    async def poll(db):
+        await library.find_changes(
+            db, user_id=USER, project_id=uuid.uuid4(), since=IMPORTED
+        )
+
+    queries = await _plans(database, poll)
+    assert len(queries) == 2  # IDs, then both counts in one trip
+    _, plan = queries[0]
+    assert "ix_assets_changed" in plan, plan
+    assert "ix_project_assets_changed" in plan, plan
+    assert "LIST SUBQUERY" not in plan, plan
+    assert "UNION USING TEMP B-TREE" not in plan, plan

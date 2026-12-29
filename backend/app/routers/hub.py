@@ -547,7 +547,9 @@ async def list_hub_changes(
     return schemas.ImageHubChanges(
         **changes._asdict(),
         window_revision=revision,
-        import_state=await processing_state(db, current_user),
+        import_state=await processing_state(
+            db, current_user, waiting=changes.processing
+        ),
         ai=await working_state(db, current_user),
     )
 

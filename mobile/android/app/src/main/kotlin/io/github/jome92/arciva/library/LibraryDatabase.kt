@@ -34,6 +34,8 @@ class LibraryDatabase @VisibleForTesting constructor(
 
     /** Android makes and upgrades the tables in one transaction, so a break leaves the old version. */
     override fun onCreate(db: SQLiteDatabase) {
+        // The file is not there, so nobody has found it broken. What was removed counts in the same way.
+        removed.databaseIsLost()
         FIRST.forEach(db::execSQL)
         onUpgrade(db, 1, 1 + upgrades.size)
     }

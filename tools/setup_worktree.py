@@ -5,6 +5,7 @@ of uv and pnpm. The native module is built once for each state of `native/`.
 """
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import platform
@@ -93,6 +94,27 @@ def python_packages() -> None:
         shutil.rmtree(wheel.parent)
 
 
+def exiftool() -> None:
+    """The version of the image, which the tests find by themselves."""
+    script = ROOT / "packaging" / "fetch_tools.py"
+    place = ROOT / "packaging" / "tools" / "exiftool"
+    # The script names the version.
+    version = hashlib.sha256(script.read_bytes()).hexdigest()[:16]
+    kept = CACHE / "exiftool" / f"{sys.platform}-{version}"
+    if not kept.exists():
+        run(str(PYTHON), str(script), "exiftool")
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        copy = Path(tempfile.mkdtemp(prefix="building-", dir=CACHE))
+        shutil.copytree(place, copy, dirs_exist_ok=True)
+        try:
+            copy.rename(kept)
+        except OSError:
+            # Another worktree was faster.
+            shutil.rmtree(copy)
+    else:
+        shutil.copytree(kept, place, dirs_exist_ok=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -105,6 +127,7 @@ def main() -> int:
         parser.error(f"Install first: {', '.join(missing)}")
     if "backend" in parts:
         python_packages()
+        exiftool()
         print(f"Python for tests and tools: {PYTHON}")
     if "frontend" in parts:
         run(

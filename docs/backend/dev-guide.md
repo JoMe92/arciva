@@ -27,7 +27,7 @@ pixi run setup
 python3 tools/setup_worktree.py            # or only: backend, frontend
 ```
 
-This makes a `.venv` with exactly the packages of the lockfiles and the native module, and `node_modules`, without starting anything. It needs [uv](https://docs.astral.sh/uv/), Rust and pnpm, and also works on arm64. The files come from the caches of uv and pnpm, and the native module of each state of `native/` is built only once and kept in `~/.cache/arciva-dev`. So the first worktree takes minutes, and the next ones seconds. Run it again after `git pull`, or after a change in `native/`, which it then builds. Everything in `~/.cache/arciva-dev` can be deleted at any time.
+This makes a `.venv` with exactly the packages of the lockfiles and the native module, the ExifTool of the image, and `node_modules`, without starting anything. It needs [uv](https://docs.astral.sh/uv/), Rust and pnpm, and also works on arm64. The files come from the caches of uv and pnpm, and the native module of each state of `native/` is built only once and kept in `~/.cache/arciva-dev`. So the first worktree takes minutes, and the next ones seconds. Run it again after `git pull`, or after a change in `native/`, which it then builds with faster settings than a release. Everything in `~/.cache/arciva-dev` can be deleted at any time.
 
 `tools/check.py` uses this `.venv` by itself, unless another environment is active.
 

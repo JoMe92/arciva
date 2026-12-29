@@ -118,7 +118,7 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
         commands.extend(
             [
                 [python(), "-m", "black", "--check", *files],
-                [python(), "-m", "flake8", *files],
+                [python(), "-m", "flake8", "--config=backend/.flake8", *files],
             ]
         )
     if files := sorted(scripts & existing):

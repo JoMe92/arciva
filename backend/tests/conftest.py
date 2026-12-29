@@ -23,6 +23,11 @@ _REPO_ROOT = str(_P(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+# Where `packaging/fetch_tools.py` and `tools/setup_worktree.py` put it.
+_EXIFTOOL = Path(_REPO_ROOT, "packaging", "tools", "exiftool")
+if _EXIFTOOL.is_dir():
+    os.environ["PATH"] = os.pathsep.join([str(_EXIFTOOL), os.environ.get("PATH", "")])
+
 # A folder for each run, so that two checkouts can be tested at the same time.
 _OWN_FOLDER = tempfile.TemporaryDirectory(prefix="arciva-tests-")
 _DEFAULT_DB_PATH = Path(_OWN_FOLDER.name) / "app.db"

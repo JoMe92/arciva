@@ -77,6 +77,47 @@ it('encodes only the latest recipe and writes a bounded part of a large queue', 
   })
 })
 
+it('isolates repeated edits while one pass through the photos keeps a single group', async () => {
+  const box = await page()
+  const ids = Array.from({ length: 20 }, (_, i) => 'a' + i)
+  box.queueEdits('p', Object.fromEntries(ids.map((id) => [id, { grain: 1 }])))
+  for (const id of ids) box.queueEdits('p', { [id]: { grain: 2 } })
+  expect(localStorage).toHaveLength(1)
+  box.queueEdits('p', { a19: { grain: 3 } })
+  const write = vi.spyOn(Storage.prototype, 'setItem')
+  box.queueEdits('p', { a19: { grain: 4 } })
+  expect(write).toHaveBeenCalledOnce()
+  expect(JSON.parse(write.mock.lastCall![1])).toEqual([expect.objectContaining({ assetId: 'a19' })])
+  const again = await page()
+  expect(again.outboxState().waiting).toBe(20)
+  for (const id of ids) expect(again.waitingEdits('p', id)?.grain).toBe(id === 'a19' ? 4 : 2)
+})
+
+it('recovers both parts if the store fills while splitting a group', async () => {
+  const box = await page()
+  box.queueEdits('p', { a: { grain: 1 }, b: { grain: 2 } })
+  box.queueEdits('p', { a: { grain: 3 } })
+  const real = Storage.prototype.setItem
+  let writes = 0
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+    this: Storage,
+    key,
+    value
+  ) {
+    if (this === localStorage && ++writes === 2)
+      throw new DOMException('full', 'QuotaExceededError')
+    real.call(this, key, value)
+  })
+  box.queueEdits('p', { a: { grain: 4 } })
+  expect(sessionStorage).toHaveLength(1)
+  expect(JSON.parse(Object.values(sessionStorage)[0])).toHaveLength(1)
+  full.mockRestore()
+  const again = await page()
+  expect(again.waitingEdits('p', 'a')?.grain).toBe(4)
+  expect(again.waitingEdits('p', 'b')?.grain).toBe(2)
+  expect(sessionStorage).toHaveLength(0)
+})
+
 it('leaves old lists intact when the browser is full and retries new changes', async () => {
   const original = JSON.stringify([edit('a', 1)])
   localStorage.setItem(legacy, original)

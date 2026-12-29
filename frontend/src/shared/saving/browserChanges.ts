@@ -32,6 +32,7 @@ export class BrowserChanges {
   private readonly user: string
   private readonly groups = new Map<string, Set<Group>>()
   private readonly encoded = new WeakMap<Entry, string>()
+  private lastSingle?: string
   readonly dirty = new Set<string>()
 
   constructor(user: string) {
@@ -125,7 +126,12 @@ export class BrowserChanges {
   save(entries: Map<string, Entry>, rebased: boolean) {
     if (!this.dirty.size) return
     const previous = new Set<Group>()
-    const changed = new Set(this.dirty)
+    let changed = this.dirty
+    // Separate a photo edited repeatedly, without making one key per photo
+    // when stepping through a list and rating each one just once.
+    const single = this.dirty.size === 1 ? this.dirty.values().next().value : undefined
+    const repeated = single !== undefined && single === this.lastSingle
+    this.lastSingle = single
     try {
       for (const id of this.dirty) {
         for (const group of this.groups.get(id) ?? []) {
@@ -144,7 +150,12 @@ export class BrowserChanges {
           // Another tab may already have replaced this group. Copying its
           // neighbours back from here would bring back stale edits.
           if (group.storage.getItem(group.key) !== group.text) continue
-          for (const other of group.ids) changed.add(other)
+          for (const other of group.ids) {
+            if (changed.has(other)) continue
+            // On a quota error only the original changes belong in the fallback.
+            if (changed === this.dirty) changed = new Set(this.dirty)
+            changed.add(other)
+          }
         }
       }
 
@@ -156,8 +167,14 @@ export class BrowserChanges {
         if (!entry) continue
         // Every revision is a new object, including a change to its basis.
         const text = this.encoded.get(entry) ?? JSON.stringify(entry)
-        this.encoded.set(entry, text)
-        if (ids.length && (ids.length >= GROUP_SIZE || length + text.length > GROUP_CHARS)) {
+        // Large masks always occupy their own key and never need a second cached copy.
+        if (text.length < GROUP_CHARS) this.encoded.set(entry, text)
+        if (
+          ids.length &&
+          ((repeated && ids[0] === single) ||
+            ids.length >= GROUP_SIZE ||
+            length + text.length > GROUP_CHARS)
+        ) {
           this.write(ids, parts, previous)
           ids = []
           parts = []

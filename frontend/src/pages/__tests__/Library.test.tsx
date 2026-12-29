@@ -340,6 +340,33 @@ describe('Library', () => {
     await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['first', 'second', 'third']))
   })
 
+  it('cancels the full list when a smaller selection replaces Select all', async () => {
+    fetchAssets.mockResolvedValue({
+      total: 7000,
+      assets: [photo('first')],
+      next_cursor: '1',
+      window_revision: 'current',
+    })
+    vi.mocked(fetchLibraryWindow).mockResolvedValue({
+      revision: 'current',
+      start: 1,
+      total: 7000,
+      assets: [photo('second')],
+      stride: 512,
+      dates: ['2025-01-01'],
+    })
+    vi.mocked(fetchCompactPhotos).mockImplementationOnce(() => new Promise(() => {}))
+    renderLibrary()
+    const second = await tile('second')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(fetchCompactPhotos).toHaveBeenCalledOnce()
+    const signal = vi.mocked(fetchCompactPhotos).mock.calls[0][1]
+    fireEvent.click(second, { ctrlKey: true })
+    expect(signal?.aborted).toBe(true)
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['second']))
+  })
+
   it('resolves every position on Select all and stops on a stale revision', async () => {
     const total = 5200
     const bytes = new Uint8Array(total * 16)
@@ -388,7 +415,10 @@ describe('Library', () => {
     await tile('item1')
     fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
     expect(await screen.findByText('5,200 selected')).toBeInTheDocument()
-    expect(fetchCompactPhotos).toHaveBeenLastCalledWith({ mode: 'all', revision: 'revision' })
+    expect(fetchCompactPhotos).toHaveBeenLastCalledWith(
+      { mode: 'all', revision: 'revision' },
+      expect.any(AbortSignal)
+    )
     fireEvent.keyDown(document.body, { key: 'Delete' })
     await waitFor(() => expect(moveToTrash).toHaveBeenCalled())
     const selected = vi.mocked(moveToTrash).mock.calls[0][0]

@@ -212,10 +212,10 @@ export function useLibraryWindows(
 
   // Only selection across a gap needs the full order. Freeze the IDs before any
   // action and replace the windows together, including the first page.
-  const selecting = useRef(0)
+  const selecting = useRef<AbortController | null>(null)
   useLayoutEffect(
     () => () => {
-      selecting.current++
+      selecting.current?.abort()
     },
     [key, revision, picked]
   )
@@ -226,12 +226,14 @@ export function useLibraryWindows(
     onFailure: () => void
   ) => {
     if (!revision || !first) return
-    const token = ++selecting.current
+    selecting.current?.abort()
+    const controller = new AbortController()
+    selecting.current = controller
+    const { signal } = controller
     try {
-      const compact = await fetchCompactPhotos({ mode: 'all', revision })
-      if (token !== selecting.current) return
-      const assets = await unpackPhotos(compact)
-      if (token !== selecting.current) return
+      const compact = await fetchCompactPhotos({ mode: 'all', revision }, signal)
+      const assets = await unpackPhotos(compact, undefined, signal)
+      if (signal.aborted) return
       const data = client.getQueryData<Pages>(key)
       if (data?.pages[0]?.window_revision !== revision) return
       if (
@@ -257,9 +259,11 @@ export function useLibraryWindows(
       })
       apply(photos.slice(Math.min(from, to), Math.max(from, to) + 1).map((photo) => photo.asset_id))
     } catch (error) {
-      if (token !== selecting.current) return
+      if (signal.aborted) return
       onFailure()
       if ((error as { status?: number }).status === 409) refresh()
+    } finally {
+      if (selecting.current === controller) selecting.current = null
     }
   }
   return {

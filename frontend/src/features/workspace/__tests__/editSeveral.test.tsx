@@ -1,5 +1,7 @@
 import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { NEW_EDITS } from '../../../shared/api/newEdits'
+import * as outbox from '../../../shared/saving/outbox'
 import { file, openSmallProject } from './smallProject'
 
 vi.mock('../../auth/AuthContext', () => ({
@@ -20,6 +22,94 @@ afterEach(() => {
 
 const key = (name: string, init = {}) =>
   act(async () => void fireEvent.keyDown(document.body, { key: name, ...init }))
+
+const ids = ['a', 'b', 'c', 'd']
+const editAll = () => screen.getByRole('switch', { name: 'Edit all 3 selected photos' })
+const undoEdit = () => key('z', { ctrlKey: true })
+
+async function openFourth() {
+  const saves = vi.spyOn(outbox, 'queueEdits').mockImplementation(() => {})
+  const turns: { asset_ids: string[]; quarters: number }[] = []
+  const photos = ids.map((name, i) => ({
+    ...file(name, { exposure: { exposure: 1 } }),
+    taken_at: `2024-05-01T10:00:0${4 - i}`,
+  }))
+  await openSmallProject(photos, {
+    answer(path, init) {
+      if (path.endsWith('/features')) return { features: [NEW_EDITS] }
+      if (path.endsWith('/looks'))
+        return [{ id: 'sun', name: 'Evening', adjustments: { color: { temperature: 0.4 } } }]
+      if (path.endsWith('/assets:turn')) {
+        const request: (typeof turns)[number] = JSON.parse(String(init?.body))
+        turns.push(request)
+        return { items: photos.filter((photo) => request.asset_ids.includes(photo.id)) }
+      }
+    },
+  })
+  await key('q')
+  await key('g')
+  await key('Home')
+  await key('ArrowRight', { shiftKey: true })
+  await key('ArrowRight', { shiftKey: true })
+  expect(screen.getByText('3 of 4 selected')).toBeInTheDocument()
+  await key('d')
+  await key('ArrowRight')
+  expect(editAll()).toBeChecked()
+  return { saved: () => saves.mock.lastCall![1], turns }
+}
+
+it('counts the open photo outside the selection once when editing together', async () => {
+  const { saved } = await openFourth()
+  const slider = screen.getByRole('slider', { name: 'Exposure' })
+  fireEvent.pointerDown(slider)
+  fireEvent.change(slider, { target: { value: '90' } })
+  fireEvent.pointerUp(slider)
+  const adjusted = saved()
+  expect(Object.keys(adjusted).sort()).toEqual(ids)
+  for (const id of ids) expect(adjusted[id]).toEqual(adjusted.d)
+  expect(screen.queryByText('Changes apply to 4 photos.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Reset 4 photos' }))
+  expect(saved()).toEqual({ a: {}, b: {}, c: {}, d: {} })
+  expect(screen.getByText('Edits of 4 photos removed.')).toBeInTheDocument()
+
+  await key('ArrowLeft')
+  expect(screen.queryByText(/^Changes apply/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Reset 3 photos' })).toBeDisabled()
+  fireEvent.click(editAll())
+  await undoEdit()
+  expect(saved()).toEqual(adjusted)
+  expect(screen.getByRole('slider', { name: 'Exposure' })).toHaveValue('90')
+  await key('ArrowRight')
+  expect(editAll()).not.toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Reset all' }))
+  expect(saved()).toEqual({ d: {} })
+})
+
+it('applies a look and turns the same photos as the sliders', async () => {
+  const { saved, turns } = await openFourth()
+  fireEvent.click(screen.getByRole('tab', { name: 'Looks' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Evening' }))
+  expect(Object.keys(saved()).sort()).toEqual(ids)
+  for (const id of ids) expect(saved()[id]).toMatchObject({ look: { id: 'sun' } })
+  await undoEdit()
+  for (const id of ids) expect(saved()[id]).not.toHaveProperty('look')
+
+  fireEvent.click(editAll())
+  fireEvent.click(screen.getByRole('button', { name: 'Evening' }))
+  expect(Object.keys(saved())).toEqual(['d'])
+  await undoEdit()
+  fireEvent.click(editAll())
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Crop' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Turn right' }))
+  expect(await screen.findByText('4 photos turned.')).toBeInTheDocument()
+  expect(turns[0]).toEqual({ asset_ids: ids, quarters: 1 })
+  fireEvent.click(editAll())
+  await undoEdit()
+  await waitFor(() => expect(turns[1]).toEqual({ asset_ids: ids, quarters: 3 }))
+  await key('r')
+  await waitFor(() => expect(turns[2]).toEqual({ asset_ids: ['d'], quarters: 1 }))
+})
 
 it('resets only the open photo, or says how many', async () => {
   await openSmallProject(['a', 'b', 'c'].map((name) => file(name, { exposure: { exposure: 1 } })))

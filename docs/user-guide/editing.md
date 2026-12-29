@@ -17,7 +17,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Reset everything:** **Reset all** above the tools, on a phone at the end, removes all edits of the photo with its crop. The development of a scan stays. A message offers **Undo**.
-- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
+- **Several photos:** switch on **Edit all … selected photos** in the **Edit** tab to change the open photo and the selection together. If you select three and then open a fourth with the arrow keys, the panel says **Changes apply to 4 photos.** This includes sliders, looks, turning and **Reset 4 photos**. Switch **Edit all** off to change only the open photo. In the grid, the thumbnails follow the slider as you move it.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. If you copied nothing but a crop or a geometry, **Paste edits** asks this too. All other edits of the photos stay as they are.
 
@@ -261,4 +261,4 @@ An export uses the edits that the photo shows at that moment. To export several 
 
 ## Turn photos
 
-`R` turns to the right, `Shift`+`R` to the left. Turning applies to the photo in all projects. For several photos, **Turn upright** under **Actions** turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).
+`R` turns to the right, `Shift`+`R` to the left. When the **Edit** panel is visible, the keys follow **Edit all**. The commands under **Actions** always turn the selection. Turning applies to the photo in all projects. For several photos, **Turn upright** under **Actions** turns only those that lie on their side, see [Photos that lie on their side](suggestions.md#photos-that-lie-on-their-side).

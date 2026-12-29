@@ -99,6 +99,8 @@ Try the [same path from the names and states alone](agents.md#reading-the-screen
 | Edit all on, open photo among the three | Three photos | The checked switch already gives the count |
 | Edit all on, a fourth photo open | Four photos | The panel adds “Changes apply to 4 photos.” |
 
+Keep the three selection marks when browsing. A slider, a look, **Turn right** in **Edit** and **Reset 4 photos** all include the fourth photo. Return to one of the three and the extra hint disappears. **Undo** still restores the photos of the original step (SEL-9, EDIT-20).
+
 For this task, leave **Edit all** off. Drag the [slider](interactions.md#a-slider) or reach it with Tab and adjust it with the arrow keys. The preview follows the change. On release the full preview replaces it in place and the filmstrip catches up. Hold **B** or the comparison button to check the original exposure with the same crop. Releasing it restores the edit. One **Undo** takes back the whole drag.
 
 If the connection drops, the edit stays visible. Show the number of unsaved photos in the header and let Arciva send the change when it can (SAVE-9). A preview proves that the edit is visible. Only confirmation establishes that it reached the server. See [photo-adjustments](../../openspec/specs/photo-adjustments/spec.md#requirement-say-what-a-change-applies-to) and [the scope checks](../../frontend/src/features/workspace/__tests__/QuickFixPanel.test.tsx).

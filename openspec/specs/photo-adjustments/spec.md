@@ -116,14 +116,19 @@ The filmstrip below an open photo SHALL show every photo with its edits, as the 
 - **THEN** its small picture in the dialog is black and white and shows only the crop
 
 ### Requirement: Say what a change applies to
-While several photos are selected, the editing tools SHALL say once how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+While several photos are selected, the editing tools SHALL say once how many photos the next change applies to. Sliders, resets, looks and turns in Edit SHALL apply to the open photo. With "Edit all" on, they SHALL also include every selected photo, counting each photo once. Browsing SHALL keep the selection and update the scope of the next edit. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+
+#### Scenario: Open a fourth photo
+- **WHEN** three photos are selected, "Edit all" is on and the user opens a fourth photo with the arrow key
+- **THEN** the switch still names three selected photos, the tools say "Changes apply to 4 photos." and "Reset 4 photos", and a change applies to all four
+- **AND** after returning to a selected photo the tools apply to three again and undo still restores all four
 
 #### Scenario: "Edit all" is off
 - **WHEN** three photos are selected and "Edit all" is off
 - **THEN** the switch "Edit all 3 selected photos" is off, changes apply only to the open photo, and "Reset all" removes only its edits
 
 #### Scenario: Reset several photos
-- **WHEN** three photos are selected, "Edit all" is on and the user resets all edits
+- **WHEN** three photos are selected, one of them is open, "Edit all" is on and the user resets all edits
 - **THEN** the button has named three photos, and a message says that the edits of three photos were removed and offers to undo it
 
 ### Requirement: Keys after a slider
@@ -281,7 +286,7 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 
 #### Scenario: Apply to a selection
 - **WHEN** several photos are selected, "Edit all" is on and a look is tapped
-- **THEN** all selected photos have the look, and one undo takes it back for all of them
+- **THEN** the open photo and all selected photos have the look, and one undo takes it back for all of them
 
 #### Scenario: Nothing to save
 - **WHEN** the photo has no look and no edits other than crop and geometry

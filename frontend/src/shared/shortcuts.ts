@@ -146,7 +146,10 @@ const PROJECT: ShortcutSection[] = [
       [t('Shift + Q'), t('Correct all photos automatically (grid)')],
       ['C / V', t('Copy edits and paste them to the selection')],
       [t('Shift + V'), t('Choose which edits to paste')],
-      [t('R / Shift + R'), t('Turn the selection to the right or left')],
+      [
+        t('R / Shift + R'),
+        t('Turn right or left. In Edit, “Edit all” sets which photos turn.'),
+      ],
       [t('Ctrl + Z'), t('Undo edits, marks and stacks, with Shift redo')],
       [t('Ctrl + S'), t('Save the edits now')],
       ['E', t('Export')],

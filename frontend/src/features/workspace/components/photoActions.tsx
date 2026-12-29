@@ -45,6 +45,7 @@ export type PhotoActions = {
   onPasteChosen?: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
+  turnInEditor?: boolean
   onUpright?: () => void
   onChangeDate?: () => void
   onChangePlace?: () => void
@@ -162,6 +163,7 @@ export function photoItems({
   onPasteEdits,
   onPasteChosen,
   onTurn,
+  turnInEditor,
   onUpright,
   onChangeDate,
   onChangePlace,
@@ -207,7 +209,7 @@ export function photoItems({
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
-      shortcut: quarters === 1 ? 'R' : t('Shift + R'),
+      shortcut: turnInEditor ? undefined : quarters === 1 ? 'R' : t('Shift + R'),
       separated: quarters === 3,
       label: quarters === 1 ? t('Turn right') : t('Turn left'),
       icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,

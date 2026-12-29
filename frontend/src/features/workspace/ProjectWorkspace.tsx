@@ -2770,17 +2770,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (states: Record<string, QuickFixState>) => inOrder(() => setQuickFixStates(states)),
     [inOrder, setQuickFixStates]
   )
-  /** Photos that get the changes of the open one as well. */
-  const editedTogether = useMemo(
-    () =>
-      applyToSelection &&
-      currentAssetId &&
-      selectedPhotoIds.size > 1 &&
-      selectedPhotoIds.has(currentAssetId)
-        ? new Set([...selectedPhotoIds].filter((id) => id !== currentAssetId))
-        : new Set<string>(),
-    [applyToSelection, currentAssetId, selectedPhotoIds]
-  )
+  // Browsing in detail view can leave the open photo outside the selection.
+  const editedPhotos = useMemo(() => {
+    if (!baseCurrentPhoto) return []
+    if (!applyToSelection || selectedPhotos.length < 2) return [baseCurrentPhoto]
+    return selectedPhotoIds.has(baseCurrentPhoto.id)
+      ? selectedPhotos
+      : [...selectedPhotos, baseCurrentPhoto]
+  }, [applyToSelection, baseCurrentPhoto, selectedPhotoIds, selectedPhotos])
+  const editedIds = useMemo(() => new Set(editedPhotos.map((photo) => photo.id)), [editedPhotos])
   /** The edits of photo `id` after the open one has changed from `before` to `after`. */
   const withChangeOfOpen = useCallback(
     (id: string, before: QuickFixState, after: QuickFixState) => {
@@ -2811,11 +2809,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** The edits of a photo while a slider moves on the open one. */
   const editsTogetherWith = useCallback(
     (id: string, live: QuickFixState) => {
-      if (!currentAssetId || !editedTogether.has(id)) return quickFixStateByPhoto[id] ?? null
+      if (!currentAssetId || id === currentAssetId || !editedIds.has(id))
+        return quickFixStateByPhoto[id] ?? null
       const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
       return withChangeOfOpen(id, before, live)
     },
-    [currentAssetId, editedTogether, quickFixStateByPhoto, withChangeOfOpen]
+    [currentAssetId, editedIds, quickFixStateByPhoto, withChangeOfOpen]
   )
   const applyQuickFixChange = useCallback(
     (
@@ -2829,8 +2828,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
       const undoStates: Record<string, QuickFixState> = { [currentAssetId]: before }
       const redoStates: Record<string, QuickFixState> = { [currentAssetId]: after }
-      for (const id of editedTogether) {
-        if (turningRef.current.has(id)) continue
+      for (const id of editedIds) {
+        if (id === currentAssetId || turningRef.current.has(id)) continue
         undoStates[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
         // Only a reset changes everything.
         const next =
@@ -2858,7 +2857,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [
       currentAssetId,
-      editedTogether,
+      editedIds,
       photoById,
       pushStep,
       quickFixStateByPhoto,
@@ -2877,14 +2876,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [applyQuickFixChange, photoRatio]
   )
   /** How many photos the tools change. */
-  const editedCount = editedTogether.size + 1
-  const editedHaveEdits = useMemo(
+  const editedCount = editedPhotos.length
+  const editedPhotosHaveEdits = useMemo(
     () =>
-      [...editedTogether, currentAssetId].some((photoId) => {
-        const state = photoId && quickFixStateByPhoto[photoId]
+      editedPhotos.some(({ id: photoId }) => {
+        const state = quickFixStateByPhoto[photoId]
         return state && hasQuickFixAdjustments(state)
       }),
-    [currentAssetId, editedTogether, quickFixStateByPhoto]
+    [editedPhotos, quickFixStateByPhoto]
   )
   const handleQuickFixGlobalReset = useCallback(() => {
     const step = applyQuickFixChange(
@@ -2950,15 +2949,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** Each photo keeps its own crop and geometry. */
   const mirrorOpenPhoto = useCallback(
     (axis: MirrorAxis) => {
-      if (!currentAssetId) return
-      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
       transferEdits(
-        all ? selectedPhotoIds : [currentAssetId],
+        editedIds,
         axis === 'horizontal' ? t('Mirror') : t('Flip'),
         (own) => mirrorEdits(own, axis)
       )
     },
-    [applyToSelection, currentAssetId, selectedPhotoIds, transferEdits]
+    [editedIds, transferEdits]
   )
   /** Gives photos the edits of another one. Crop and geometry stay their own. */
   const transferLook = useCallback(
@@ -2991,16 +2988,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     : undefined
   const autoAdjustOpenPhoto = useCallback(
     (action: QuickFixAction) => {
-      if (!currentAssetId) return
-      const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
-      const chosen = all ? Array.from(selectedPhotoIds) : [currentAssetId]
       autoAdjust(
-        chosen.filter((photoId) => !photoById.get(photoId)?.onPhone),
+        editedPhotos.filter(({ onPhone }) => !onPhone).map((photo) => photo.id),
         action,
         true
       )
     },
-    [applyToSelection, autoAdjust, currentAssetId, photoById, selectedPhotoIds]
+    [autoAdjust, editedPhotos]
   )
   const analyze = useCallback(
     (ids: string[], kind: FilmKind | null) => analyzeFilm(projectId as string, ids, kind),
@@ -3015,10 +3009,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep,
   })
   const developOpenPhoto = (kind: FilmKind | null, part?: FilmPart) => {
-    if (!currentAssetId) return
-    const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
-    const chosen = selectedPhotos.filter(({ type, onPhone }) => type !== 'VIDEO' && !onPhone)
-    develop(all ? chosen.map((photo) => photo.id) : [currentAssetId], kind, part)
+    const chosen = editedPhotos.filter(({ type, onPhone }) => type !== 'VIDEO' && !onPhone)
+    develop(chosen.map((photo) => photo.id), kind, part)
   }
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
@@ -3077,10 +3069,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }
   const handleApplyLook = useCallback(
     (look: Look | null) => {
-      if (!currentAssetId) return
-      const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
       const isRaw = (id: string) => photoById.get(id)?.type === 'RAW'
-      if (look && onlySetsProfile(look) && !ids.some(isRaw)) {
+      const hasRaw = editedPhotos.some((photo) => photo.type === 'RAW')
+      if (look && onlySetsProfile(look) && !hasRaw) {
         setNotice({
           message: t('“{name}” only has a camera profile, which changes nothing but RAW photos.', {
             name: look.name,
@@ -3089,17 +3080,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       const { changed, step } = transferEdits(
-        new Set(ids),
+        editedIds,
         look ? t('Look “{name}”', { name: look.name }) : t('Remove look'),
         (own, id) => applyLook(own, look, isRaw(id))
       )
-      if (changed && look && setsProfile(look) && ids.some(isRaw))
+      if (changed && look && setsProfile(look) && hasRaw)
         setNotice({
           message: t('“{name}” also set the camera profile in “Develop”.', { name: look.name }),
           step,
         })
     },
-    [applyToSelection, currentAssetId, photoById, selectedPhotoIds, transferEdits]
+    [editedIds, editedPhotos, photoById, transferEdits]
   )
   /** Brings back all edits of the open photo, with its crop. */
   const applyVersion = useCallback(
@@ -3147,12 +3138,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const uprightSelection = () => turnUpright(selectedPhotos.map((photo) => fileIdsOf([photo])))
   const turnOpenPhoto = useCallback(
     (quarters: 1 | 3) => {
-      const open = visible.filter((photo) => photo.id === currentAssetId)
-      const chosen = applyToSelection && selectedPhotos.length ? selectedPhotos : open
-      const list = chosen.filter(({ onPhone }) => !onPhone)
-      turn(fileIdsOf(list), quarters, list.length)
+      turn(fileIdsOf(editedPhotos), quarters, editedPhotos.length)
     },
-    [applyToSelection, currentAssetId, fileIdsOf, selectedPhotos, turn, visible]
+    [editedPhotos, fileIdsOf, turn]
   )
   /**
    * Takes photos out of the project, or out of all of them, which one step takes back.
@@ -3629,6 +3617,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setNotice({ message: t('{value} calibrated.', { value: countLabel(ids.length) }) })
   }
   const openOnPhone = Boolean(currentPhoto?.onPhone)
+  const canTurnEdited = possibleFor('turn', editedPhotos)
   const blockedEdits =
     openOnPhone && !canEditOnPhone()
       ? needsServer()
@@ -3649,7 +3638,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       crop: cropInPanel,
       lines: lineTool ?? undefined,
       photoRatio,
-      onTurn: openOnPhone ? undefined : turnOpenPhoto,
+      onTurn: canTurnEdited ? turnOpenPhoto : undefined,
       onMirror: mirrorOpenPhoto,
       onAuto: openOnPhone ? undefined : autoAdjustOpenPhoto,
       cropping,
@@ -3659,7 +3648,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
       editedCount,
-      canReset: editedHaveEdits,
+      canReset: editedPhotosHaveEdits,
       onApplyLook: handleApplyLook,
       onNotify: notifyMessage,
       onUseChart: readChart,
@@ -3675,6 +3664,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }),
     [
       applyQuickFixChange,
+      canTurnEdited,
       autoAdjustOpenPhoto,
       blockedEdits,
       cropping,
@@ -3682,7 +3672,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       openOnPhone,
       currentQuickFixState,
       editedCount,
-      editedHaveEdits,
+      editedPhotosHaveEdits,
       filmAsked,
       filmOffered,
       scanned,
@@ -3939,6 +3929,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const acting = actionCount > 0 && !cropping
   const canChangeDetails = acting && possibleFor('details', selectedPhotos)
   const turnChosen = acting && possibleFor('turn', selectedPhotos) ? turnSelection : undefined
+  const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
+  const editorShown = !photoOnly && editing
+  // R is printed on the buttons in Edit. The selection menus keep their own targets.
+  const turnInEditor =
+    editorShown && (isMobileLayout || !rightPanelCollapsed) && currentPhoto?.type !== 'VIDEO'
   const removeChosen =
     acting && possibleFor('remove-from-project', selectedPhotos) ? handleRemovePhotos : undefined
   const hasServerPhoto = (list: Photo[]) => list.some(({ onPhone }) => !onPhone)
@@ -3957,7 +3952,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
     onHistogram: aidsOffered ? () => toggleAid(histogramAid) : undefined,
     onClipping: aidsOffered && aids[histogramAid] ? () => toggleAid('clipping') : undefined,
-    onTurn: turnChosen,
+    onTurn: cropping ? undefined : turnInEditor ? quickFixControls.onTurn : turnChosen,
     onCompareSelected: compareSelected,
     onSlideshow: startSlideshow,
     onStack: stackActions.onStack,
@@ -4048,9 +4043,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       } else if (activeMobilePanel === 'photos') selectMobilePanel('details')
     }
   )
-  const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
-  const editorShown =
-    !photoOnly && (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
   const cropsInPanel = isMobileLayout || !(rightPanelCollapsed || activeInspectorTab === 'details')
   const localShown = editorShown && !cropping && !comparing
   const renderDetailView = (showFilmstrip: boolean) => (
@@ -4172,8 +4164,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : activeMobilePanel === 'details'
           ? 'details'
           : null
-  const rollOfSelection = applyToSelection && selectedPhotos.length > 1
-  const roll = rollOfSelection ? selectedPhotos : visible
+  const rollOfSelection = editedCount > 1
+  const roll = rollOfSelection ? editedPhotos : visible
   const rollIds = useMemo(() => {
     if (!currentFilm) return []
     return roll.flatMap(({ id: photoId }) =>
@@ -4187,7 +4179,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? {
           state: currentPhoto ? currentQuickFixState : null,
           source: localUrl ?? null,
-          selectionCount: selectedPhotos.length,
+          selectionCount: editedCount,
           forSelection: applyToSelection,
           busy: Boolean(developing),
           onDevelop: developOpenPhoto,
@@ -4311,6 +4303,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onToProject: acting ? askForProject : undefined,
     onRemove: removeChosen,
     onTurn: turnChosen,
+    turnInEditor,
     onUpright: turnChosen && uprightSelection,
     onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
     onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
@@ -4857,6 +4850,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onPasteEdits: onlyVideos ? undefined : paste,
               onPasteChosen: onlyVideos ? undefined : choosePaste,
               onTurn: onlyVideos ? undefined : turnChosen,
+              turnInEditor,
               onCompare: compareSelected,
               stack: stackActions,
               onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,

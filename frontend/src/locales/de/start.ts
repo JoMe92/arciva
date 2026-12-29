@@ -885,7 +885,8 @@ const texts: Texts = {
   'Copy edits and paste them to the selection':
     'Bearbeitungen kopieren und in die Auswahl einfügen',
   'Choose which edits to paste': 'Bearbeitungen zum Einfügen auswählen',
-  'Turn the selection to the right or left': 'Auswahl nach rechts oder links drehen',
+  'Turn right or left. In Edit, “Edit all” sets which photos turn.':
+    'Rechts oder links drehen. Im Reiter „Bearbeiten“ gilt der Schalter „Alle bearbeiten“.',
   'Undo edits, marks and stacks, with Shift redo':
     'Bearbeitungen, Markierungen und Stapel rückgängig machen, mit Umschalt wiederholen',
   'Remove the selection from the project': 'Auswahl aus dem Projekt entfernen',

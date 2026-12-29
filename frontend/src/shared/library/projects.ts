@@ -90,31 +90,79 @@ export function valuesOf(row: ProjectRow, fields: readonly Field[]) {
   return Object.fromEntries(fields.map((name) => [name, all[name]])) as Partial<typeof all>
 }
 
+const COVER_ORDER = `AND coalesce(link.flag, '') <> 'rejected'
+  ORDER BY coalesce(link.flag, '') = 'picked' DESC, link.addedAt DESC, photos.id`
+
 /** The newest photo that nobody has rejected. A pick comes first, as on the server. */
 async function coversOf(lib: Library, project: string, limit: number) {
   const rows = await lib.rows<Pick<LinkedRow, 'id' | 'width' | 'height'>>(
     `SELECT photos.id, photos.width, photos.height ${FROM_LINKS}
-     WHERE ${IN_PROJECT} AND coalesce(link.flag, '') <> 'rejected'
-     ORDER BY coalesce(link.flag, '') = 'picked' DESC, link.addedAt DESC, photos.id LIMIT ?`,
+     WHERE ${IN_PROJECT} ${COVER_ORDER} LIMIT ?`,
     lib.scope,
     project,
     limit
   )
-  return rows.map(({ id, width, height }, order) => ({
-    asset_id: id,
-    thumb_url: picture(id, 256),
-    medium_url: picture(id, 512),
-    grid_url: picture(id, 1024),
-    on_phone: true,
-    order,
-    width,
-    height,
-  }))
+  return rows.map(coverOf)
 }
+
+const coverOf = (
+  { id, width, height }: Pick<LinkedRow, 'id' | 'width' | 'height'>,
+  order: number
+) => ({
+  asset_id: id,
+  thumb_url: picture(id, 256),
+  medium_url: picture(id, 512),
+  grid_url: picture(id, 1024),
+  on_phone: true,
+  order,
+  width,
+  height,
+})
 
 const MAX_COVERS = 36
 
+/** What the phone shows of a project. */
+type Shown = { count: number; covers: ReturnType<typeof coverOf>[] }
+
+const shownOf = async (lib: Library, project: string, covers: number): Promise<Shown> => ({
+  count: await countLinked(lib, project),
+  covers: await coversOf(lib, project, covers),
+})
+
+const NOTHING: Shown = { count: 0, covers: [] }
+
+/** The same of all projects, with one cover each. Every question to the app takes its time. */
+async function allShown(lib: Library): Promise<Map<string, Shown>> {
+  const here = `${FROM_LINKS} WHERE ${IN_PROJECT.replace('link.project = ?', 'link.project = projects.id')}`
+  const rows = await lib.allRows<{
+    project: string
+    count: number
+    id: string | null
+    width: number | null
+    height: number | null
+  }>(
+    `SELECT found.project, found.count, cover.id, cover.width, cover.height FROM
+       (SELECT projects.id AS project, (SELECT count(*) ${here}) AS count,
+          (SELECT photos.id ${here} ${COVER_ORDER} LIMIT 1) AS cover
+        FROM projects WHERE projects.scope = ?) found
+     LEFT JOIN photos cover ON cover.id = found.cover ORDER BY found.project`,
+    lib.scope,
+    lib.scope,
+    lib.scope
+  )
+  return new Map(
+    rows.map(({ project, count, id, width, height }) => [
+      project,
+      { count, covers: id ? [coverOf({ id, width, height }, 0)] : [] },
+    ])
+  )
+}
+
 async function projectAlone(lib: Library, row: ProjectRow, covers: number) {
+  return aloneAs(row, await shownOf(lib, row.id, covers), await pairsStacked(lib))
+}
+
+function aloneAs(row: ProjectRow, { count, covers }: Shown, stacked: boolean) {
   const { client = null, note = null, tags = [], archived = false } = dataOf(row)
   return {
     id: row.id,
@@ -123,9 +171,9 @@ async function projectAlone(lib: Library, row: ProjectRow, covers: number) {
     note,
     created_at: utcTime(row.createdAt),
     updated_at: utcTime(row.updatedAt ?? row.createdAt),
-    asset_count: await countLinked(lib, row.id),
-    preview_images: await coversOf(lib, row.id, covers),
-    stack_pairs_enabled: await pairsStacked(lib),
+    asset_count: count,
+    preview_images: covers,
+    stack_pairs_enabled: stacked,
     tags,
     archived,
   } satisfies ProjectApiResponse
@@ -139,15 +187,21 @@ async function withPhones(
   row: ProjectRow,
   fields: readonly Field[] = []
 ) {
+  return withShown(project, await shownOf(lib, project.id, covers), row, fields)
+}
+
+function withShown(
+  project: ProjectApiResponse,
+  { count, covers }: Shown,
+  row: ProjectRow,
+  fields: readonly Field[] = []
+) {
   const known = { ...project, ...valuesOf(row, fields) }
-  const here = await countLinked(lib, project.id)
-  if (!here) return known
+  if (!count) return known
   return {
     ...known,
-    asset_count: project.asset_count + here,
-    preview_images: project.preview_images.length
-      ? project.preview_images
-      : await coversOf(lib, project.id, covers),
+    asset_count: project.asset_count + count,
+    preview_images: project.preview_images.length ? project.preview_images : covers,
   }
 }
 
@@ -195,15 +249,18 @@ export async function listProjects(lib: Library, ask: Fetch): Promise<Response> 
       }
     await lib.write(steps)
   }
+  const shown = await allShown(lib)
   const here = server.map((project) => {
     const row = known.get(project.id)
-    return row ? withPhones(lib, project, 1, row, waiting.get(row.id)) : project
+    return row
+      ? withShown(project, shown.get(row.id) ?? NOTHING, row, waiting.get(row.id))
+      : project
   })
-  const others = rows.filter(
-    (row) => !row.gone && !row.confirmed && !server.some(({ id }) => id === row.id)
-  )
-  const alone = others.map((row) => projectAlone(lib, row, 1))
-  const all = await Promise.all([...here, ...alone])
+  const listed = new Set(server.map(({ id }) => id))
+  const others = rows.filter((row) => !row.gone && !row.confirmed && !listed.has(row.id))
+  const stacked = await pairsStacked(lib)
+  const alone = others.map((row) => aloneAs(row, shown.get(row.id) ?? NOTHING, stacked))
+  const all = [...here, ...alone]
   all.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
   return reply(all, 200, answer)
 }

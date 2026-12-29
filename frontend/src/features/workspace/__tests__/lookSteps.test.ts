@@ -102,6 +102,22 @@ describe('a look as a step', () => {
     expect(applyLook(loaded, null, true).layers).toEqual(own.layers)
   })
 
+  it('keeps preview layers stable and counts all layers before leaving painted ones out', () => {
+    const saved = look({ layers: [layer('Haze'), layer('Glow')] })
+    const painted = layer('Brush', { mask: [{ type: 'brush', strokes: [] }] })
+    const effect = layer('Warm', { opacity: 0.3 })
+    const own = quickFixStateFromApi({ layers: [effect, painted] })!
+    const result = previewOf(own, saved)
+    expect(result.layers.map(({ name }) => name)).toEqual(['Haze', 'Glow', 'Warm'])
+    expect(previewOf(own, saved)).toEqual(result)
+    expect(previewOf(result, null).layers).toEqual([own.layers[0]])
+    expect(own.layers).toHaveLength(2)
+    const full = quickFixStateFromApi({
+      layers: Array.from({ length: 16 }, (_, id) => ({ ...painted, id: String(id) })),
+    })!
+    expect(previewOf(full, saved).layers).toEqual([])
+  })
+
   it('gives each photo grain of its own, which stays', () => {
     const grainy = look({ grain: { amount: 0.2, size: 'fine' } })
     const seedOf = (state: QuickFixState) =>

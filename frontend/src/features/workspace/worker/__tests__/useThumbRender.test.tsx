@@ -25,7 +25,7 @@ vi.mock('../client', () => ({
     }),
 }))
 
-import { useThumbRender } from '../useThumbRender'
+import { renderThumb, useThumbRender } from '../useThumbRender'
 
 const edits = (exposure: number) => ({ exposure: { exposure } })
 const show = (assetId: string, exposure: number | null, url: string | null = `/${assetId}`) =>
@@ -119,6 +119,31 @@ describe('useThumbRender', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([true, false])(
+    'keeps the cached picture after a quick undo (exact: %s)',
+    async (exact) => {
+      const id = exact ? 'undo-look' : 'undo-grid'
+      const tile = () =>
+        renderHook((value) => useThumbRender(id, '/' + id, edits(value), true, { exact }), {
+          initialProps: 0.1,
+        })
+      const { result, rerender, unmount } = tile()
+      await waitFor(() => expect(renders).toHaveLength(1))
+      await renders[0].finish()
+      const first = result.current
+      expect(first).toMatchObject({ drawn: `/${id}:0.1` })
+      rerender(0.2)
+      await waitFor(() => expect(renders).toHaveLength(2))
+      rerender(0.1)
+      expect(result.current).toBe(first)
+      await renders[1].finish()
+      expect(result.current).toBe(first)
+      unmount()
+      expect(tile().result.current).toBe(first)
+      expect(renders).toHaveLength(2)
+    }
+  )
+
   it('renders all photos in turn while a slider moves', async () => {
     const tiles = ['one', 'two', 'three'].map((id) => ({ id, ...show(id, 0.1) }))
     const order: string[] = []
@@ -133,6 +158,20 @@ describe('useThumbRender', () => {
     tiles.forEach(({ unmount }) => unmount())
     await waitFor(() => expect(renders).toHaveLength(7))
     await renders[6].finish()
+  })
+
+  it('keeps the grid picture when the first preview of the open photo is cancelled', async () => {
+    const grid = show('first', 0.1)
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    const controller = new AbortController()
+    const preview = renderThumb('first', '/first', edits(0.2), controller.signal)
+    await waitFor(() => expect(renders).toHaveLength(2))
+    controller.abort()
+    await renders[1].finish()
+    await preview
+    expect(show('first', 0.1).result.current).toBe(grid.result.current)
+    expect(renders).toHaveLength(2)
   })
 
   it('does not wait for a file that takes long', async () => {

@@ -2,17 +2,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import ActionList, { type ListedAction } from '../../../components/ActionList'
 import DeleteQuestion from '../../../components/DeleteQuestion'
+import Disclosure from '../../../components/Disclosure'
 import LoadFailed from '../../../components/LoadFailed'
 import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
+import SwitchRow from '../../../components/SwitchRow'
 import {
   deleteLayerPreset,
   fetchLayerPresets,
   updateLayerPreset,
 } from '../../../shared/api/layerPresets'
+import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { t } from '../../../shared/i18n'
-import { MAX_LAYERS } from '../layers/layerState'
-import { LAYER_TEMPLATES, templateFrom, type LayerTemplate } from '../layers/templates'
-import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
+import {
+  LAYER_TEMPLATES,
+  PHOTO_EFFECTS,
+  templateFrom,
+  templatePreview,
+  type LayerTemplate,
+  type TemplateLayer,
+} from '../layers/templates'
 import { useEditPanel } from './editContext'
 import { LookPreview } from './LookPreview'
 import { LineIcon, START_PATHS } from './maskIcons'
@@ -20,40 +28,114 @@ import { NameField } from './NameField'
 
 export const TEMPLATES_KEY = ['layer-presets']
 
-/** The looks of a template as edits of a whole photo, for its small picture. */
-const looksOf = ({ layers }: LayerTemplate): QuickFixState[] =>
-  layers.map(({ look }) => ({ ...createDefaultQuickFixState(), ...look }))
-const BUILT_IN_LOOKS = new Map(
-  LAYER_TEMPLATES.map((template) => [template, looksOf(template)] as const)
-)
+export const templateQuery = {
+  queryKey: TEMPLATES_KEY,
+  queryFn: fetchLayerPresets,
+  staleTime: 60_000,
+}
 
 /** The open photo with the effect where the template usually applies. */
-function TemplatePicture({ template, looks }: { template: LayerTemplate; looks: QuickFixState[] }) {
+function TemplatePicture({ template }: { template: LayerTemplate }) {
   const { photo, saved } = useEditPanel()
-  const { film, profile, calibration } = saved
-  // On the photo as it was developed. The same objects for as long as nothing of it changes.
-  const states = useMemo(
-    () => looks.map((look) => ({ ...look, film, profile, calibration })),
-    [looks, film, profile, calibration]
-  )
+  const states = useMemo(() => {
+    const preview = (layers: TemplateLayer[]) => () => templatePreview(saved, layers)
+    return template.picture === 'halves'
+      ? template.layers.map((layer) => preview([layer]))
+      : [preview(template.layers)]
+  }, [template, saved])
   if (!photo?.thumbSrc || !template.picture) return null
-  const preview = (state: QuickFixState, name: string) => (
-    <LookPreview photo={photo} name={`template:${template.key}:${name}`} state={state} />
-  )
-  if (template.picture === 'halves')
-    return (
-      <span className="template-picture">
-        {states.map((state, at) => (
-          <span key={at} className="template-picture__half">
-            {preview(state, String(at))}
-          </span>
-        ))}
-      </span>
-    )
   return (
     <span className="template-picture" data-where={template.picture}>
-      {preview(states[states.length - 1], 'whole')}
+      {states.map((state, at) => (
+        <span key={at} className="template-picture__half">
+          <LookPreview
+            photo={photo}
+            name={`template:${template.key}:${at}`}
+            state={state}
+            includeLayers
+          />
+        </span>
+      ))}
     </span>
+  )
+}
+
+const HIDDEN = 'workspace-hidden-effects'
+
+function hiddenEffects(): string[] {
+  try {
+    const saved: unknown = JSON.parse(window.localStorage.getItem(HIDDEN) ?? '[]')
+    if (!Array.isArray(saved)) return []
+    return PHOTO_EFFECTS.map(({ key }) => key).filter((key) => saved.includes(key))
+  } catch {
+    return []
+  }
+}
+
+/** Hiding one here leaves both existing layers and the user's saved variations alone. */
+function PhotoEffects({
+  actionOf,
+  onChoose,
+}: {
+  actionOf: (template: LayerTemplate) => ListedAction
+  onChoose: (template: LayerTemplate) => void
+}) {
+  const [library, setLibrary] = useRemembered(
+    'workspace-layer-effects',
+    ['off', 'on'] as const,
+    'off'
+  )
+  const [hidden, setHidden] = useState(hiddenEffects)
+  const show = (key: string, visible: boolean) => {
+    const next = visible ? hidden.filter((id) => id !== key) : [...hidden, key]
+    setHidden(next)
+    try {
+      window.localStorage.setItem(HIDDEN, JSON.stringify(next))
+    } catch {
+      // The choice still works while the dialog is open.
+    }
+  }
+  const enabled = library === 'on'
+  const shown = PHOTO_EFFECTS.filter(({ key }) => !hidden.includes(key))
+  return (
+    <section className="mb-4 space-y-2 border-b border-border pb-3 wrap-anywhere">
+      <SwitchRow
+        label={t('Photo effects')}
+        hint={
+          enabled
+            ? t('Each effect adds an editable layer.')
+            : t('Show Orton glow and other effects on this device.')
+        }
+        checked={enabled}
+        onChange={(on) => setLibrary(on ? 'on' : 'off')}
+      />
+      {enabled ? (
+        <>
+          <Disclosure title={t('Choose visible effects')}>
+            <div className="divide-y divide-border">
+              {PHOTO_EFFECTS.map(({ key, name, hint }) => (
+                <SwitchRow
+                  key={key}
+                  label={name}
+                  hint={hint}
+                  checked={!hidden.includes(key)}
+                  onChange={(visible) => show(key, visible)}
+                />
+              ))}
+            </div>
+          </Disclosure>
+          {shown.length ? (
+            <ActionList
+              label={t('Photo effects')}
+              actions={shown.map(actionOf)}
+              onSelect={(key) => onChoose(shown.find((entry) => entry.key === key)!)}
+            />
+          ) : (
+            <p className="text-caption text-text-muted">{t('All effects are hidden.')}</p>
+          )}
+        </>
+      ) : null}
+    </section>
   )
 }
 
@@ -73,8 +155,7 @@ export function LayerTemplates({
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const { data, isError, refetch } = useQuery({
-    queryKey: TEMPLATES_KEY,
-    queryFn: fetchLayerPresets,
+    ...templateQuery,
     enabled: !onPhone,
   })
   const saved = onPhone ? undefined : data
@@ -96,25 +177,18 @@ export function LayerTemplates({
       return onSettled()
     },
   })
-  const own = useMemo(
-    () =>
-      (saved ?? []).map((preset) => {
-        const template = templateFrom(preset)
-        return { template, looks: looksOf(template) }
-      }),
-    [saved]
-  )
+  const own = useMemo(() => (saved ?? []).map(templateFrom), [saved])
   const failure = change.error ?? remove.error
-  const asked = own.find(({ template }) => template.key === deleting)?.template
+  const asked = own.find((template) => template.key === deleting)
 
-  const actionOf = (template: LayerTemplate, looks: QuickFixState[]): ListedAction => {
+  const actionOf = (template: LayerTemplate): ListedAction => {
     const full = template.layers.length > free
     return {
       key: template.key,
       icon: <LineIcon path={START_PATHS[template.layers.at(-1)!.start]} />,
       picture:
-        photo?.thumbSrc && template.picture ? (
-          <TemplatePicture {...{ template, looks }} />
+        !full && photo?.thumbSrc && template.picture ? (
+          <TemplatePicture template={template} />
         ) : undefined,
       title: template.name,
       hint: full ? t('No room for more layers') : template.hint,
@@ -122,7 +196,7 @@ export function LayerTemplates({
     }
   }
   const choose = (key: string) => {
-    const all = [...LAYER_TEMPLATES, ...own.map(({ template }) => template)]
+    const all = [...LAYER_TEMPLATES, ...own]
     onChoose(all.find((template) => template.key === key)!)
   }
 
@@ -134,8 +208,8 @@ export function LayerTemplates({
           <ActionList
             tiles
             label={t('Your templates')}
-            actions={own.map(({ template, looks }, at) => ({
-              ...actionOf(template, looks),
+            actions={own.map((template, at) => ({
+              ...actionOf(template),
               instead:
                 renaming === template.key ? (
                   <NameField
@@ -215,8 +289,9 @@ export function LayerTemplates({
           {failure.message}
         </p>
       ) : null}
+      <PhotoEffects actionOf={actionOf} onChoose={onChoose} />
       <section className="space-y-2">
-        {own.length ? <h3 className="field-label">{t('From Arciva')}</h3> : null}
+        <h3 className="field-label">{t('From Arciva')}</h3>
         <ActionList
           tiles
           label={t('From Arciva')}
@@ -224,7 +299,7 @@ export function LayerTemplates({
             (template) =>
               !onPhone ||
               template.layers.every(({ start }) => start !== 'object' && start !== 'background')
-          ).map((template) => actionOf(template, BUILT_IN_LOOKS.get(template)!))}
+          ).map(actionOf)}
           onSelect={choose}
         />
       </section>

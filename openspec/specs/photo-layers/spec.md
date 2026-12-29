@@ -183,7 +183,7 @@ Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 - **THEN** saving and exporting say so instead of leaving the mask out
 
 ### Requirement: Ready layers
-Where a new layer begins, the editor SHALL also offer templates, in sight at once on every screen: Dodge & Burn, darken the sky, brighten a face, softer skin, clearer eyes, bring back highlights and mute the background, and before them the templates of the user. A template SHALL make named layers with one press, and one line SHALL say what to do next. The templates that come with Arciva MUST NOT change the photo before the user has painted, drawn or tapped something, and their values SHALL be so weak that the photo does not show that a template was used. What they made SHALL be ordinary layers, which preview, zoom and export show alike.
+Where a new layer begins, the editor SHALL also offer templates, in sight at once on every screen: Dodge & Burn, darken the sky, brighten a face, softer skin, clearer eyes, bring back highlights and mute the background, and before them the templates of the user. A template SHALL make named layers with one press, and one line SHALL say what to do next. The built-in templates for local adjustments MUST NOT change the photo before the user has painted, drawn or tapped something, and their values SHALL be so weak that the photo does not show that a template was used. What they made SHALL be ordinary layers, which preview, zoom and export show alike.
 
 #### Scenario: Dodge & Burn
 - **WHEN** a user chooses Dodge & Burn
@@ -227,6 +227,30 @@ Where a new layer begins, the editor SHALL also offer templates, in sight at onc
 - **WHEN** a user renames, moves or deletes an own template
 - **THEN** this happens in the list where layers begin, and deleting asks before
 - **AND** with a name that is taken, the field stays open with what was typed and says why, until something is changed
+
+### Requirement: Optional photo effects
+Under New layer → Templates, the editor SHALL offer photo effects for the whole photo, off by default. This device SHALL remember whether to offer them and which of them to show. The effects SHALL work on a phone photo without a connection.
+
+#### Scenario: Choose the library
+- **WHEN** a user turns the library on
+- **THEN** it offers Orton glow, Golden hour, Matte film and Bleach bypass
+- **AND** turning the library or any of its entries off changes no layer or personal template
+
+#### Scenario: Use a photo effect
+- **WHEN** a user chooses an effect
+- **THEN** one named layer is added above the other layers, with an editable starting opacity and no mask
+- **AND** Light opens with the opacity of this layer, also for a personal template that ends in a whole-photo layer
+- **AND** the eye switches the effect off and on, its menu can save a variation as a personal template, and one undo takes back the addition
+
+#### Scenario: Orton glow
+- **WHEN** a user applies Orton glow
+- **THEN** the sharp photo shows through a bright blurred layer at 30 % opacity, and preview and export agree
+
+#### Scenario: Small pictures
+- **WHEN** a template has several ready layers
+- **THEN** its small picture uses their masks, order and opacity over the portable edits of the photo
+- **AND** the editor waits until New layer opens to load the user's templates and reuses a fresh list
+- **AND** moving a layer in the stack does not calculate its mask again
 
 ### Requirement: Templates for layers
 The server SHALL keep templates for layers with a name, their adjustments, opacity, the way a layer starts, a mask and a brush, or several such layers together, in an order the user chooses. They belong to one account and MUST NOT be visible to others. A layer can say from which template it is.

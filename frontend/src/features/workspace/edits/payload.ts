@@ -15,7 +15,7 @@ import {
 import { withGrayGrain } from './blackWhite'
 import { hasQuickFixAdjustments } from './compare'
 import { cropFromPayload, cropToPayload, geometryFromPayload, geometryToPayload } from './crop'
-import { createDefaultQuickFixState } from './defaults'
+import { createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import {
   detailFromPayload,
   detailToPayload,
@@ -73,7 +73,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null {
   if (state.layers.length) {
     payload.layers = state.layers.map(({ look, ...layer }) => ({
       ...layer,
-      adjustments: quickFixStateToPayload({ ...createDefaultQuickFixState(), ...look }) ?? {},
+      adjustments: quickFixStateToPayload({ ...DEFAULT_STATE, ...look }) ?? {},
     }))
   }
 

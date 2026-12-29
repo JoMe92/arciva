@@ -222,6 +222,8 @@ Four more are not about the interface, and so have no number:
 | D217 | Low | A project that was left was empty when somebody came back to it without a connection | FB-16 · [Message](components.md#message) | `leftProject.test.tsx` |
 | D218 | Low | With text at 200 % on a phone, the badge "Suggested" of similar photos was cut off and lay under the circle for selecting | LAY-14, PHOTO-6 · [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | D219 | High | A click on a segment, such as a colour filter, pushed the whole workspace up by 69 to 110 px on low screens, and it stayed so: the hidden radio button was not held by its label | FORM-19 · [Segments](components.md#segments) | `choices.test.ts` |
+| D220 | Medium | On a phone a whole-photo template left the list open with its sliders out of sight | LAYER-3, LAYER-6 · [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
+| D221 | Medium | The picture of a saved stack showed only its last layer at full strength. Returning to a previous look while a preview was running could leave its tile blank | EDIT-17 · [Editing](interactions.md#editing) | `effects.test.ts`, `useThumbRender.test.tsx` |
 | D68 | Medium | One thing had several names: "Clear all filters", "Previous image", "Change date", "Move back to the projects", "Stack RAW pairs" beside "Clear all", "Previous photo", "Change capture date", "Unarchive", "Stack RAW and JPEG pairs" | WORD-7 · [Wording](patterns.md#wording) | `words.test.ts` |
 | D71 | Low | A collage had a button for deleting below its tile, while every other tile and row has a menu | LIST-2, MENU-1 · [Menu](components.md#menu) | `Creations.test.tsx` |
 

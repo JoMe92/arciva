@@ -115,7 +115,7 @@ export async function renderThumb(
   const pixels = original(source) ?? (await readPixels(source, signal))
   cache.put(source, pixels, pixels.data.byteLength)
   const image = await renderPixels(pixels, assetId, adjustments, signal)
-  keepThumb(assetId, { url, key, image })
+  if (!signal.aborted) keepThumb(assetId, { url, key, image })
   return image
 }
 
@@ -135,9 +135,11 @@ async function work() {
     const pixels = original(source)!
     try {
       const image = await renderPixels(pixels, job.assetId, job.adjustments, job.signal)
+      // The worker can finish after the tile has returned to an already cached edit.
+      if (job.signal.aborted) continue
       const thumb = { url: job.url, key: job.key, image }
       keepThumb(job.assetId, thumb)
-      if (!job.signal.aborted) job.done(thumb)
+      job.done(thumb)
     } catch (error) {
       if (!job.signal.aborted) console.error('Rendering a thumbnail failed:', error)
     }
@@ -167,8 +169,7 @@ export function useThumbRender(
     const known = finished(assetId)
     return known?.url === url ? known : null
   })
-  const tileRef = useRef({})
-  const signalRef = useRef<AbortSignal | null>(null)
+  const tileRef = useRef<{ controller?: AbortController }>({})
   const inSightRef = useRef(inSight)
   useEffect(() => {
     inSightRef.current = inSight
@@ -178,10 +179,8 @@ export function useThumbRender(
 
   useEffect(() => {
     const tile = tileRef.current
-    const controller = new AbortController()
-    signalRef.current = controller.signal
     return () => {
-      controller.abort()
+      tile.controller?.abort()
       waiting.delete(tile)
       schedule()
     }
@@ -190,16 +189,19 @@ export function useThumbRender(
   const key = adjustments && url ? JSON.stringify(adjustments) : null
   useEffect(() => {
     const tile = tileRef.current
-    const signal = signalRef.current
     const known = finished(assetId)
     const ready = known?.url === url && known?.key === key ? known : null
-    if (!url || !key || !signal || ready || !mayRender) {
+    if (!url || !key || ready || !mayRender) {
+      tile.controller?.abort()
       if (waiting.delete(tile)) schedule()
       // Without a file, the photo was turned or replaced, and the old picture is wrong.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the render was kept outside of React
       if (ready || !url) setThumb(ready)
       return
     }
+    // The grid follows intermediate positions of a slider. A look only shows its final values.
+    if (exact) tile.controller?.abort()
+    if (!tile.controller || tile.controller.signal.aborted) tile.controller = new AbortController()
     const job: Job = {
       assetId,
       url,
@@ -207,12 +209,12 @@ export function useThumbRender(
       adjustments: JSON.parse(key) as QuickFixAdjustments,
       edge,
       inSight: inSightRef.current,
-      signal,
+      signal: tile.controller.signal,
       done: setThumb,
     }
     waiting.set(tile, job)
     schedule()
-  }, [assetId, edge, key, mayRender, url])
+  }, [assetId, edge, exact, key, mayRender, url])
 
   if (!key || !thumb || (exact && (thumb.key !== key || thumb.url !== url))) return null
   return thumb.image

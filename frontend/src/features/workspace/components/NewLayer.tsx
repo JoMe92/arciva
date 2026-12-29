@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import ActionList from '../../../components/ActionList'
 import Tabs from '../../../components/Tabs'
-import { fetchLayerPresets } from '../../../shared/api/layerPresets'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { MAX_LAYERS, START_NAMES, type LayerStart } from '../layers/layerState'
 import type { LayerTemplate } from '../layers/templates'
 import { OverlayDialog } from './Common'
-import { LayerTemplates, TEMPLATES_KEY } from './LayerTemplates'
+import { LayerTemplates, templateQuery } from './LayerTemplates'
 import { LineIcon, PATHS, START_PATHS } from './maskIcons'
 import { t } from '../../../shared/i18n'
 
@@ -51,13 +50,8 @@ export function NewLayer({
     PARTS.map(({ value }) => value),
     'tools'
   )
-  // Known before the question is asked, so that own templates do not push the others down.
-  useQuery({
-    queryKey: TEMPLATES_KEY,
-    queryFn: fetchLayerPresets,
-    staleTime: 60_000,
-    enabled: !onPhone,
-  })
+  // Get a head start while the tools are shown, without a request for every open editor.
+  useQuery({ ...templateQuery, enabled: Boolean(button) && !onPhone })
   return (
     <>
       <button

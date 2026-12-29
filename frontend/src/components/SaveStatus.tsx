@@ -1,9 +1,15 @@
 import React from 'react'
 import { countLabel } from '../features/hub/utils'
-import { sendNow } from '../shared/saving/outbox'
+import { tryAgain, type SaveProblem } from '../shared/saving/outbox'
 import { useOutbox } from '../shared/saving/useOutbox'
 import { t } from '../shared/i18n'
 import { formatNumber } from '../shared/format'
+
+const WHY: Record<SaveProblem, string> = {
+  offline: t('No connection'),
+  server: t('The server does not answer'),
+  'server-old': t('The server needs an update to save this'),
+}
 
 /**
  * Whether the changes of the user have arrived on the server, always in the same place.
@@ -13,11 +19,11 @@ export default function SaveStatus({ compact = false }: { compact?: boolean }) {
   const { waiting, problem, savedAt } = useOutbox()
   if (problem && waiting) {
     const what = t('{waiting} not saved yet', { waiting: countLabel(waiting) })
-    const why = problem === 'offline' ? t('No connection') : t('The server does not answer')
+    const why = WHY[problem]
     return (
       <button
         type="button"
-        onClick={() => void sendNow()}
+        onClick={tryAgain}
         title={t(
           '{why}. {what}. Arciva keeps the changes on this device and tries again by itself.',
           { why, what }

@@ -6,7 +6,14 @@ import io.github.jome92.arciva.offline.Offline
 
 /** The login of the interface. It stays in the WebView and is never copied anywhere else. */
 class WebCookies(private val context: Context, private val origin: String) : Cookies {
-    private val manager = CookieManager.getInstance()
+    /** Android has no WebView for a moment while it updates it. */
+    private val manager by lazy {
+        try {
+            open()
+        } catch (error: RuntimeException) {
+            throw LoginUnreadable(error)
+        }
+    }
 
     /** After a logout that broke off, the backup must not go on with it. */
     override fun read(): String? = if (Offline.isLoggingOut(context)) null else manager.getCookie(origin)
@@ -19,6 +26,10 @@ class WebCookies(private val context: Context, private val origin: String) : Coo
     }
 
     companion object {
+        /** Another one only in tests. */
+        @Volatile
+        internal var open: () -> CookieManager = CookieManager::getInstance
+
         /**
          * Android writes cookies only after a while. An app that ends before that has forgotten a
          * login, or still has one that was ended.

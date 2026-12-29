@@ -1,5 +1,6 @@
 import { useContext } from 'react'
 import { t } from '../../../../shared/i18n'
+import { needsServer } from '../../../../shared/native'
 import { FilmTool } from '../../film/FilmTool'
 import { useEditPanel } from '../editContext'
 import { ShownGroupsContext } from '../QuickFixGroup'
@@ -14,7 +15,9 @@ function NothingToDevelop() {
     <div className="shrink-0 space-y-3 px-4 py-3">
       <p className="text-footnote text-text-muted">
         {photo.onPhone
-          ? t('Your server can develop this photo as soon as it has it.')
+          ? needsServer()
+            ? t('Developing a photo needs a server.')
+            : t('Your server can develop this photo as soon as it has it.')
           : hasFilm
             ? t('Is this a scan? Then develop it here.')
             : t(

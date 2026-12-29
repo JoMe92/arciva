@@ -1,5 +1,13 @@
 /* eslint-disable react-hooks/set-state-in-effect -- the rule could not read this file before the import moved out */
-import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
+import React, {
+  useMemo,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useCallback,
+  useSyncExternalStore,
+} from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { developedPreview, TOKENS } from './utils'
@@ -245,6 +253,7 @@ import {
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
+import { CloudIcon } from '../../shared/icons/CloudIcon'
 import NoConnection from '../../components/NoConnection'
 import { useNoConnection } from '../../shared/hooks/useNoConnection'
 import WarningIcon from '../../shared/icons/WarningIcon'
@@ -261,6 +270,7 @@ import { nameDate, scaleOf } from '../../shared/dateScale'
 import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
 import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
+import { needsServer } from '../../shared/native'
 import LoadFailed from '../../components/LoadFailed'
 
 const LEFT_MIN_WIDTH = 240
@@ -1075,6 +1085,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [photosComplete])
   const [photosMissing, setPhotosMissing] = useState(false)
   const noConnection = useNoConnection()
+  // The app has asked for it, and this phone has not kept the project.
+  const notKept = !useSyncExternalStore(subscribeConnection, isConnected)
 
   /** Takes over the adjustments of a list, so that photos do not flicker when opened. */
   const showEdits = useCallback(
@@ -2340,6 +2352,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           tellMerged(event.assetIds.length)
           return
         }
+        if (event.type === 'server-old') {
+          setNotice({
+            message: t(
+              'The server needs an update to save this edit. Until then, it stays on this device.'
+            ),
+            failed: true,
+          })
+          return
+        }
         noteServerPhotos(id, event.items)
         const askedAt = performance.now()
         event.assetIds?.forEach((assetId) => quickFixSavedAtRef.current.set(assetId, askedAt))
@@ -3346,7 +3367,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     showFilmToolRef.current = () => {
       if (!filmOffered || cropping) return
       if (currentPhoto?.onPhone) {
-        const message = t('Your server develops film. It can do so as soon as it has this photo.')
+        const message = needsServer()
+          ? t('Developing film needs a server.')
+          : t('Your server develops film. It can do so as soon as it has this photo.')
         setNotice({ message })
         return
       }
@@ -3533,9 +3556,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const openOnPhone = Boolean(currentPhoto?.onPhone)
   const blockedEdits =
     openOnPhone && !canEditOnPhone()
-      ? t(
-          'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.'
-        )
+      ? needsServer()
+        ? t('Editing photos needs Android 10 or later.')
+        : t(
+            'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.'
+          )
       : undefined
   const quickFixControls = useMemo(
     () => ({
@@ -4016,13 +4041,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const aboutPhoto = currentPhoto ? (
     <div key={currentPhoto.id} className="space-y-3">
       {currentPhoto.onPhone ? (
-        <p className="message">
-          {currentPhoto.type === 'RAW' ? (
-            <RawNote src={currentPhoto.previewSrc} />
-          ) : (
-            t('Only this phone has it so far.')
-          )}
-        </p>
+        currentPhoto.type === 'RAW' || !needsServer() ? (
+          <p className="message">
+            {currentPhoto.type === 'RAW' ? (
+              <RawNote src={currentPhoto.previewSrc} />
+            ) : (
+              t('Only this phone has it so far.')
+            )}
+          </p>
+        ) : null
       ) : (
         <InThisPhoto assetId={currentPhoto.id} />
       )}
@@ -4278,6 +4305,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <div className="flex h-full overflow-auto">
           <NoConnection />
         </div>
+      ) : photosMissing && notKept ? (
+        <div className="flex h-full overflow-auto p-6">
+          <div role="status" className="m-auto">
+            <EmptyState icon={<CloudIcon />} title={t('Not on this phone')}>
+              {t('The photos load by themselves as soon as the server can be reached.')}
+            </EmptyState>
+          </div>
+        </div>
       ) : photosMissing ? (
         <div className="flex h-full items-center justify-center overflow-auto p-6">
           <LoadFailed onRetry={refreshAssets} className="max-w-xl">
@@ -4514,7 +4549,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     <>
                       <MobileGridToolbar
                         sort={<SortSelect finder={finder} compact />}
-                        count={finder.meaning.unanswered ? null : visible.length - missingCount}
+                        count={
+                          // Below, the page says why there is none.
+                          finder.meaning.unanswered || (photosMissing && !hasAny)
+                            ? null
+                            : visible.length - missingCount
+                        }
                         missing={missingLabel}
                         complete={photosComplete}
                         hiddenRejects={hiddenRejects}

@@ -1,18 +1,14 @@
 import { isNative } from '../native'
-import { requireBase } from './base'
+import { isKept, KEPT, requireBase } from './base'
 import { send } from './send'
 
 /** Later the answer may be outdated. */
 const MAX_AGE_MS = 10_000
 
-/** In an answer of the app for phones: when it was kept. In a question: a kept one will do. */
-const KEPT = 'X-Arciva-Kept'
-
 /** Sent to `window` with the path if the server knows something newer than what is shown. */
 export const NEWER_ANSWER = 'arciva:newer-answer'
 
-/** Whether the app for phones has kept this answer, so that the server may know something newer. */
-export const isKept = (response: Response) => response.headers.has(KEPT)
+export { isKept }
 
 type Question = { answer: Promise<Response | null>; stop: AbortController }
 

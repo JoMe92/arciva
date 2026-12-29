@@ -97,8 +97,15 @@ async function open(path: string, { empty = false } = {}) {
   await waitFor(() => expect(document.querySelector('header')).toBeTruthy())
   await settled()
 }
+/** Nobody has a server here. Only the way to one may name it. */
+const namedServer = () => {
+  const text = document.body.textContent!.replaceAll('Connect with your server', '')
+  return /.{0,60}\b(your|the) server\b.{0,30}/i.exec(text)?.[0]
+}
+
 /** An error page would ask nobody either. */
 const nothingAsked = () => {
+  expect(namedServer()).toBeUndefined()
   expect(screen.queryByRole('alert')).toBeNull()
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 }
@@ -150,7 +157,7 @@ it('shows the albums, and which photos Android allows', async () => {
   phone.access = 'none'
   phone.allows = 'selected'
   phone.rules = [{ id: 'first', albums: ['cam'], project: null, title: null }]
-  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true }]
+  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true, rule: 'first' }]
   await open('/this-phone')
   expect(screen.queryByText('Camera')).toBeNull()
   fireEvent.click(await screen.findByRole('button', { name: 'Allow photos…' }))
@@ -162,6 +169,27 @@ it('shows the albums, and which photos Android allows', async () => {
   // Nothing about a backup, which there is not.
   expect(dialog).not.toHaveTextContent(/back|mobile data/i)
   expect(screen.queryByRole('button', { name: 'Remove Camera' })).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add albums' }))
+  expect(await screen.findByText('Now in “Phone photos”')).toBeInTheDocument()
+  nothingAsked()
+})
+
+it('says of no change that it waits, and what was deleted while there was a server', async () => {
+  phone.photo({ id: idOf('2222'), state: 'trashed' })
+  phone.photo({ id: idOf('3333'), state: 'deleted' })
+  await open('/this-phone')
+  const { send } = await import('../../shared/api/send')
+  const body = JSON.stringify({ asset_ids: [PHOTO], rating: 4 })
+  const url = `/v1/projects/${PROJECT}/assets/interactions:apply`
+  expect((await send(url, { method: 'POST', body })).ok).toBe(true)
+  expect(phone.rows('SELECT kind FROM changes WHERE photo = ?', PHOTO)).toContainEqual({
+    kind: 'phone-marks',
+  })
+  expect(await screen.findByText(/^2 photos were deleted in Arciva while/)).toBeInTheDocument()
+  await settled()
+  expect(screen.queryByRole('region', { name: 'Changes that wait' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Open the trash' })).toBeNull()
   nothingAsked()
 })
 
@@ -522,6 +550,8 @@ async function pressEverything(path: string, first: string[]) {
     for (const link of document.querySelectorAll('a'))
       if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
     if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
+    const named = namedServer()
+    if (named) problems.add(`${after}: ${named}`)
     // What is behind an error is not seen.
     if (screen.queryByRole('button', { name: 'Reload' })) problems.add(`${after}: an error`)
   }
@@ -567,7 +597,11 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
   ['/archive', [], ['HEADER > More actions']],
   ['/library', [], ['Add to project > Create', 'HEADER > Settings', 'Remove photos > Remove']],
-  ['/this-phone', [], ['MAIN > Bring back…', 'Bring photos back > Select all']],
+  [
+    '/this-phone',
+    [],
+    ['MAIN > Add albums', 'MAIN > Bring back…', 'Bring photos back > Select all'],
+  ],
   [
     `/projects/${PROJECT}`,
     ['HEADER > Detail', 'HEADER > Edit'],

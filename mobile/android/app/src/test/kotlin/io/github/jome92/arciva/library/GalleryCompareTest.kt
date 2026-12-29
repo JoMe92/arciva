@@ -15,9 +15,9 @@ class GalleryCompareTest {
 
     private fun file(
         id: Long, name: String = "$id.jpg", size: Long = 1_000 + id, version: String = "$size-1", taken: Long = id * 1_000,
-        volume: String = MAIN, folder: String = "DCIM/Camera", rule: String? = "r", sha256: String? = null, assetId: String? = null,
+        volume: String = MAIN, folder: String = "DCIM/Camera", rule: String? = "r", sha256: String? = null, assetId: String? = null, isDated: Boolean = true,
     ) = GalleryItem(
-        "$volume/$id", Spot(volume, id), folder, name, "image/jpeg", size, version, taken, 5, 40, 30, "7", null, rule, sha256, assetId,
+        "$volume/$id", Spot(volume, id), folder, name, "image/jpeg", size, version, taken, 5, 40, 30, "7", null, rule, sha256, assetId, isDated,
     )
 
     /** `contents` are the files that can be read. Returns the last plan. */
@@ -63,6 +63,36 @@ class GalleryCompareTest {
         assertTrue(photos.getValue("asset").onServer)
         // The rows of another account stay as they are.
         assertTrue(photos.getValue(idAt(2)!!).run { id != "foreign" && !onServer })
+    }
+
+    @Test
+    fun `a date that was read in the file stays until the file changes`() {
+        gallery += listOf(file(1, isDated = false), file(2))
+        refresh()
+        assertEquals(listOf(false, null), listOf(1L, 2L).map { places.getValue(Spot(MAIN, it)).isRead })
+        val id = idAt(1)!!
+        val spot = Spot(MAIN, 1)
+        // As `keepDates` does it.
+        photos = photos + (id to photos.getValue(id).copy(taken = 77))
+        places = places + (spot to places.getValue(spot).copy(isRead = true))
+        assertTrue(refresh().isEmpty)
+        assertEquals(77, photos.getValue(id).taken)
+        // The gallery still knows it by the date of the file.
+        assertEquals(1_000, places.getValue(spot).taken)
+        gallery[0] = file(1, version = "changed", isDated = false)
+        refresh()
+        assertEquals(false, places.getValue(spot).isRead)
+    }
+
+    @Test
+    fun `rows from before learn whether their date has to be read`() {
+        gallery += listOf(file(1, isDated = false), file(2))
+        refresh()
+        places = places.mapValues { it.value.copy(isRead = null) }
+        // Only what is needed is written, as others wait meanwhile.
+        assertEquals(1, refresh().newPlaces.size)
+        assertEquals(listOf(false, null), listOf(1L, 2L).map { places.getValue(Spot(MAIN, it)).isRead })
+        assertTrue(refresh().isEmpty)
     }
 
     @Test

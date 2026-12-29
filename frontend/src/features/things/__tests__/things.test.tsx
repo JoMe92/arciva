@@ -30,6 +30,7 @@ const STATE: RecognitionState = {
   new: 0,
   waiting: 0,
   done: 3,
+  tell_names: false,
   failed: 0,
 }
 const BIKE: Thing = {

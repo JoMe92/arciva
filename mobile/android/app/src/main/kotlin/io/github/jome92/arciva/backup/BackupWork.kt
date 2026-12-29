@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.LoginUnreadable
 import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
@@ -36,6 +37,9 @@ class BackupWork(
         /** Trying again helps. */
         LATER,
 
+        /** The server was not there. That can be different soon, as soon as the phone is at home. */
+        AWAY,
+
         /** Trying again changes nothing until the user does something. */
         WAITS,
     }
@@ -56,14 +60,16 @@ class BackupWork(
         } catch (error: ApiError) {
             if (error.status == 401) return waits(Conditions.SIGNED_OUT)
             later(error.message)
+        } catch (_: LoginUnreadable) {
+            later(null)
         } catch (_: Server.OtherServer) {
-            later(Conditions.OTHER_SERVER)
+            away(Conditions.OTHER_SERVER)
         } catch (_: Server.UnknownServer) {
             // The network has changed meanwhile. The interface sees that by itself.
-            later(null)
+            away(null)
         } catch (_: IOException) {
             // Whoever is stopped has no connection any more, and that is no problem.
-            if (stopped()) End.LATER else later(Conditions.NO_CONNECTION)
+            if (stopped()) End.LATER else away(Conditions.NO_CONNECTION)
         } finally {
             progress = null
         }
@@ -79,11 +85,16 @@ class BackupWork(
         return End.LATER
     }
 
+    private fun away(problem: String?): End {
+        settings.problem = problem
+        return End.AWAY
+    }
+
     private fun send(origin: String): End {
         val api = ArcivaApi(origin, WebCookies(context, origin)) {
             Server.check(context, origin, mayLearn = !UncheckedWifi.isUnchecked(context))
         }
-        val account = api.account()
+        val account = api.accountInBackground()
         val log = BackupLog.of(context, origin, account)
         files.picked.tidy("$origin $account", log)
         val others = settings.imports.any { it.account == account } || files.picked.waiting("$origin $account").isNotEmpty()

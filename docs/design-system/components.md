@@ -350,7 +350,7 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 ## State of saving
 
-`SaveStatus.tsx`, in the header: "Saving…", then "Saved", in a fixed width so that nothing moves. If changes wait because of an error, it becomes a red button with the number of photos and "Try again". On a phone (`compact`) only that button is shown.
+`SaveStatus.tsx`, in the header: "Saving…", then "Saved", in a fixed width so that nothing moves. If changes wait because of an error, it becomes a red button with the number of photos and "Try again". The reason is in its hint: no connection, no answer, or a server that needs an update to keep these edits. On a phone (`compact`) only that button is shown.
 
 Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the device until the server has them. Do not send them with a request of your own, and say "done" only after `sendNow()`.
 

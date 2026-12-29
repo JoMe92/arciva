@@ -20,9 +20,13 @@ type Node = {
 const { DatabaseSync } = (globalThis as unknown as Node).process.getBuiltinModule('node:sqlite')
 
 const first = kotlin.slice(kotlin.indexOf('FIRST = listOf('))
-const TABLES = [...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
-  ([, long, short]) => long ?? short
-)
+const TABLES = [
+  ...[...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
+    ([, long, short]) => long ?? short
+  ),
+  // Then the steps of the later versions.
+  ...[...kotlin.matchAll(/"(ALTER TABLE [^"]*)"/g)].map(([, step]) => step),
+]
 
 /** What SQLite 3.18 of Android 8 does not know, or what the plugin refuses. */
 const TOO_NEW =
@@ -53,7 +57,7 @@ export class FakePhone {
   /** What the user allows. The app asks for it with `allow`, and then has `allows`. */
   access: 'all' | 'selected' | 'none' = 'all'
   allows: 'all' | 'selected' | 'none' = 'all'
-  albums: { id: string; name: string; photos: number; chosen: boolean }[] = []
+  albums: { id: string; name: string; photos: number; chosen: boolean; rule?: string }[] = []
   /** Folders with copies of cards, without a server. */
   copies: Pick<BackupRule, 'id' | 'project' | 'title'>[] = []
   /** What the plugin for memory cards answers. Without it, the app has none. */

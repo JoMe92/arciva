@@ -39,6 +39,8 @@ const texts: Texts = {
   'User guide': 'Anleitung',
   'Log out': 'Abmelden',
   'Could not log out. {message}': 'Das Abmelden hat nicht geklappt. {message}',
+  'Your server did not send the present stars and edits. Try again.':
+    'Dein Server hat die aktuellen Sterne und Bearbeitungen nicht geschickt. Versuche es noch einmal.',
   // components/AppearanceSettings.tsx
   'Automatic ¦ short': 'Auto',
   System: 'System',
@@ -273,6 +275,13 @@ const texts: Texts = {
   '{waiting} not saved yet': '{waiting} noch nicht gespeichert',
   'No connection': 'Keine Verbindung',
   'The server does not answer': 'Der Server antwortet nicht',
+  'The server has not answered yet. Try again.':
+    'Der Server hat noch nicht geantwortet. Versuche es noch einmal.',
+  'The server needs an update to save this': 'Der Server braucht ein Update, um das zu speichern',
+  'The server needs an update for this. Update Arciva there first.':
+    'Der Server braucht dafür ein Update. Aktualisiere zuerst dort Arciva.',
+  'The server needs an update for this. Arciva does not send it, as a part would be lost.':
+    'Der Server braucht dafür ein Update. Arciva sendet es nicht, weil ein Teil verloren ginge.',
   '{why}. {what}. Arciva keeps the changes on this device and tries again by itself.':
     '{why}. {what}. Arciva behält die Änderungen auf diesem Gerät und versucht es von selbst noch einmal.',
   '{waiting} unsaved': '{waiting} ungespeichert',
@@ -548,6 +557,8 @@ const texts: Texts = {
   'You are logged out': 'Du bist abgemeldet',
   'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}':
     'Die Bibliothek dieses Handys ließ sich nicht so ändern, wie du wolltest. Was davon noch da ist, ist gesperrt. {message}',
+  'The app could not leave the server, so nobody sees the library of this phone for now. Nothing of it is lost: it comes back when you log in to this account again. {message}':
+    'Die App konnte den Server nicht verlassen, deshalb sieht gerade niemand die Bibliothek dieses Handys. Nichts davon ist verloren: Sie ist wieder da, wenn du dich mit diesem Konto anmeldest. {message}',
   '{n} change has not reached the server and is gone for good.':
     '{n} Änderung ist nicht auf dem Server angekommen und ist dann endgültig weg.',
   '{n} changes have not reached the server and are gone for good.':

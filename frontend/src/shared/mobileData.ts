@@ -3,8 +3,8 @@ import { t } from './i18n'
 import { hasPlugin, needsServer } from './native'
 import {
   endPermit,
-  fetchOffline,
   loadPictures,
+  lookAtConnection,
   mayLoad,
   permitPaths,
   pathOf,
@@ -29,12 +29,15 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener)
 }
 
+const withoutCount = (data: MobileDataStatus) => JSON.stringify({ ...data, used: null })
+
 /** After an answer of the app, which always has the whole state. */
 export function noteMobileData(next: MobileDataStatus | undefined) {
   if (!next) return
+  const isNews = !status || withoutCount(status) !== withoutCount(next)
   status = next
   tell()
-  tellChange()
+  if (isNews) tellChange()
 }
 /** The network has changed, or the user has allowed something. */
 export const tellChange = () => changes.forEach((listener) => listener())
@@ -153,7 +156,7 @@ export const mayCost = () => status?.network === 'metered' || isUnknown()
 
 /** Asks the app what the network is like, for a page that has not heard of a change yet. */
 export async function lookAtNetwork() {
-  const { data } = await fetchOffline()
+  const { data } = await lookAtConnection()
   if (data) noteMobileData(data)
   else isOlderApp = true
 }

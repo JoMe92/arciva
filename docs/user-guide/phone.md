@@ -83,6 +83,7 @@ Some things need the server, and are not offered for such a photo until it has a
 Good to know:
 
 - **Editing** such photos needs Android 10 or later. You can rate them on every phone.
+- **The date** is the one on the clock of the camera. Some cameras write no time zone, and Android then does not know the date. Arciva reads it from these photos in the background. With thousands of them, this can take some minutes after an update.
 - **RAW photos** show the picture that the camera has put into the file, and Arciva says how large it is if it is small. The server develops the file itself, so colours and details can change a little when it has arrived.
 - **Videos** can be rated. **Play in the gallery** opens them in the gallery of the phone.
 - **Export:** if one of the photos is only on the phone, the phone makes the files itself, as JPEG with up to 24 megapixels. Photos of the server among them have up to 2048 pixels.
@@ -161,6 +162,7 @@ Several people can take turns in the app, each with an account of their own. Onl
 ### Update or remove the app
 
 - **Update:** download and open the file of the new release in the same way. Your login and settings stay. The app does not update itself.
+- **Update the server first, then the app.** The app may be newer than your server. What such a server cannot save yet, for example looks, lines for the perspective and grain like film, is switched off then, with a note. If an edit has some of it already, the app says **The server needs an update to save this**, keeps the edit on the phone and sends it after the update of the server. Stars and all other edits are saved as always.
 - **Android refuses the update:** if you installed a test version before, remove it once. Its signature is another one.
 - **Remove:** as any other app. Photos on the server and in the gallery of the phone stay. Edits that were not sent yet are lost, so open Arciva with a connection first.
 

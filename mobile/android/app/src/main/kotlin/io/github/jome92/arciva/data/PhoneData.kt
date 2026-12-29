@@ -9,6 +9,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.TrafficStats
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -30,6 +31,10 @@ object PhoneData {
     @Volatile
     var listener: () -> Unit = {}
     private var correctedAt = 0L
+
+    /** The network that Android has told to be gone, until it tells of the next one. See `networkOf`. */
+    @Volatile
+    private var lost: Network? = null
 
     fun of(context: Context): MobileData = known ?: synchronized(this) {
         known ?: open(context.applicationContext).also { known = it }
@@ -57,10 +62,15 @@ object PhoneData {
             }
         }
         connections.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                lost = null
+            }
+            // Always follows `onAvailable`.
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 data.look()
             }
             override fun onLost(network: Network) {
+                lost = network
                 data.look()
             }
         })
@@ -89,11 +99,26 @@ object PhoneData {
     /** The page is gone, or somebody has logged out: what was allowed there ends. "15 minutes" stay. */
     fun forgetPage(context: Context) = of(context).forgetPage()
 
-    private fun networkNow(connections: ConnectivityManager) = NetworkNow(
-        connected = connections.activeNetwork != null,
-        metered = connections.activeNetwork != null && connections.isActiveNetworkMetered,
-        saver = connections.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED,
-    )
+    private fun networkNow(connections: ConnectivityManager): NetworkNow {
+        // Asked only once: everything below is about the same network.
+        val used = connections.activeNetwork
+        return networkOf(
+            used,
+            lost,
+            isMetered = used?.let { isMetered(connections, it) },
+            saver = connections.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED,
+        )
+    }
+
+    /** Null if Android does not say it, as for a network that is gone in the meantime. */
+    private fun isMetered(connections: ConnectivityManager, network: Network): Boolean? {
+        val about = connections.getNetworkCapabilities(network) ?: return null
+        // Before Android 9, a VPN does not have this from the network below it. Only Android knows that one.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P && about.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+            return connections.isActiveNetworkMetered
+        }
+        return !about.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
 
     /** Compares with the numbers of Android, which come hours late. Takes a moment. */
     fun correct(context: Context) {

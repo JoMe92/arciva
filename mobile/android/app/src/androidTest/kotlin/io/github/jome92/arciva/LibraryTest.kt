@@ -29,6 +29,7 @@ import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryDatabase
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.library.PhotoRow
+import io.github.jome92.arciva.library.PlaceRow
 import io.github.jome92.arciva.library.Refused
 import io.github.jome92.arciva.library.Renamed
 import io.github.jome92.arciva.library.Said
@@ -191,19 +192,77 @@ class LibraryTest {
             db.execSQL("DELETE FROM changes")
             db.execSQL("NOT A STATEMENT")
         }
-        assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME, listOf(add, fail)).use { it.writableDatabase } }
+        val before = LibraryDatabase.UPGRADES
+        assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME, before + add + fail).use { it.writableDatabase } }
         LibraryDatabase(context, NAME).use {
-            assertEquals(1, it.readableDatabase.version)
+            assertEquals(1 + before.size, it.readableDatabase.version)
             assertEquals(1, LibraryStore(it).counts("").waiting)
         }
-        LibraryDatabase(context, NAME, listOf(add)).use {
-            assertEquals(2, it.writableDatabase.version)
+        LibraryDatabase(context, NAME, before + add).use {
+            assertEquals(2 + before.size, it.writableDatabase.version)
             it.writableDatabase.execSQL("UPDATE photos SET later = 'x'")
             assertEquals(listOf(1, 1), LibraryStore(it).counts("").run { listOf(photos, waiting) })
         }
         // An older app does not touch what a newer one has made.
         assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME).use { it.readableDatabase } }
-        LibraryDatabase(context, NAME, listOf(add)).use { assertEquals(1, LibraryStore(it).counts("").waiting) }
+        LibraryDatabase(context, NAME, before + add).use { assertEquals(1, LibraryStore(it).counts("").waiting) }
+    }
+
+    /** The tables of 0.55.1, with photos that wait and photos that the server has. */
+    @Test
+    fun theLibraryOfAnEarlierVersionStaysAsItIs() {
+        val old = LibraryDatabase(context, OLDER, emptyList())
+        val before = LibraryStore(old)
+        fun put(sql: String, vararg values: Any?) = before.run(listOf(Statement.of(sql) to values.toList()))
+        for (id in 1L..20L) {
+            put(
+                "INSERT INTO photos (id, scope, state, sha256, name, type, size, width, height, taken, added, album, rule, onServer)" +
+                    " VALUES (?, 's a', 'here', ?, ?, 'image/jpeg', ?, 4, 3, ?, ?, '7', 'r', ?)",
+                "photo-$id", if (id <= 10) "sum-$id" else null, "$id.jpg", id, id, id, id <= 10,
+            )
+            put(
+                "INSERT INTO places (photo, volume, mediaId, folder, name, size, taken, version) VALUES (?, 'external_primary', ?, 'DCIM/Camera', ?, ?, ?, ?)",
+                "photo-$id", id, "$id.jpg", id, id, "$id-1",
+            )
+        }
+        put("INSERT INTO inProjects (project, photo, rating, editsJson) VALUES ('p', 'photo-12', 5, '{\"quick_fix\":{\"a\":1}}')")
+        put("INSERT INTO changes (id, scope, kind, project, photo, at) VALUES ('c', 's a', 'phone-edits', 'p', 'photo-12', 1)")
+        put("INSERT INTO facts (scope, name, value) VALUES ('s a', 'rules', '[]')")
+        fun all(store: LibraryStore) = listOf("photos", "inProjects", "changes", "facts").map { table ->
+            val names = if (table == "photos") "id, state, sha256, taken, added, rule, onServer" else "*"
+            store.run(listOf(Statement.of("SELECT $names FROM $table ORDER BY 1, 2") to emptyList<Any?>())).toString()
+        }
+        val rows = all(before)
+        old.close()
+
+        val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+        // Android has no date for each second one.
+        val items = (1L..20L).map {
+            GalleryItem("$it", Spot("external_primary", it), "DCIM/Camera", "$it.jpg", "image/jpeg", it, "$it-1", it, it, 4, 3, "7", null, "r", isDated = it % 2 == 0L)
+        }
+        fun look(store: LibraryStore) = store.update("s a") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }.first
+        LibraryDatabase(context, OLDER).use { now ->
+            val store = LibraryStore(now)
+            assertEquals(rows, all(store))
+            // Nobody knows yet which dates are missing, so no file is read before the next look.
+            assertEquals(0, store.undated("s a").size)
+            val plan = look(store)
+            assertEquals(listOf(0, 0, 0, 0), plan.run { listOf(added, gone, back, replaced) })
+            assertEquals(emptyList<GalleryItem>(), plan.unread)
+            assertEquals(rows, all(store))
+            assertEquals(10, store.undated("s a").size)
+            store.keepDates("s a", store.undated("s a").take(4).associateWith { 1_000L + it.spot.mediaId })
+        }
+        // The app has ended in the middle. The rest is still to be read, and what was read stays.
+        LibraryDatabase(context, OLDER).use { now ->
+            val store = LibraryStore(now)
+            assertEquals(6, store.undated("s a").size)
+            val read = store.photos("s a").filter { it.fileDate != null }
+            assertEquals(4, read.size)
+            assertTrue(read.all { it.taken == 1_000L + it.fileDate!! })
+            assertTrue(look(store).isEmpty)
+            assertEquals(6, store.undated("s a").size)
+        }
     }
 
     @Test
@@ -362,6 +421,16 @@ class LibraryTest {
     }
 
     @Test
+    fun aLibraryLeftToThePhoneFindsItsServerWithTheKey() {
+        photo("a")
+        store.keepFact("", "owner", "https://x me")
+        store.moveScope("https://x:8080 me", "other me")
+        assertEquals("https://x me", store.fact("", "owner"))
+        store.moveScope("https://x me", "key me")
+        assertEquals("key me", store.fact("", "owner"))
+    }
+
+    @Test
     fun marksHaveTheTimeOfTheOldestThatWaits() {
         photo(ONE)
         mark(ONE, "p", 4, "Red", "{\"exposure\":1}", 90)
@@ -468,7 +537,7 @@ class LibraryTest {
     fun aRowThatIsWrittenDuringAnUploadGetsItsChecksum() {
         val uri = Uri.parse("content://media/external_primary/images/media/1")
         val spot = Spot("external_primary", 1)
-        val file = PhonePhoto(context, uri, "$ONE.jpg", "image/jpeg", "DCIM/Camera/", 5, 1, 1, 1, "7", "Camera", spot, 4, 3)
+        val file = PhonePhoto(context, uri, "$ONE.jpg", "image/jpeg", "DCIM/Camera/", 5, 1, 1, true, 1, "7", "Camera", spot, 4, 3)
         val library: PhoneLibrary = BackupLibrary(store, "")
         library.keepChecksum(file, "s")
         // The gallery is only read now.
@@ -515,6 +584,74 @@ class LibraryTest {
     private fun place(photo: String, id: Long) = run(
         "INSERT INTO places (photo, volume, mediaId, name, version) VALUES (?, ?, ?, ?, ?)", photo, "external_primary", id, "$photo.jpg", "1",
     )
+
+    @Test
+    fun aDateInAFileIsReadOnceAndCountsForThisVersionOfIt() {
+        val items = listOf(1L, 2L).map {
+            GalleryItem("$it", Spot("external_primary", it), "DCIM/Camera", "$it.jpg", "image/jpeg", it, "$it-1", 9, 9, 4, 3, "7", null, "r", isDated = false)
+        }
+        val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+        store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
+        val (one, two) = store.undated("").sortedBy { it.spot.mediaId }
+        assertFalse("the file has changed", store.keepDates("", mapOf(one.copy(version = "other") to 5L)))
+        assertEquals(2, store.undated("").size)
+        assertTrue(store.keepDates("", mapOf(one to 5L, two to null)))
+        assertEquals(listOf(5L, 9L), listOf(one, two).map { store.photo("", it.photo)!!.taken })
+        assertEquals(emptyList<PlaceRow>(), store.undated(""))
+        // Both files are as they were, so nothing is new.
+        val again = store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
+        assertTrue(again.first.isEmpty)
+    }
+
+    /** Android throws nearly anything for a broken file, and this must not end the app at each start. */
+    @Test
+    fun aFileThatCannotBeReadDoesNotKeepOthersFromTheirDate() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        for (permission in PhoneMedia.permissions()) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        val run = "dates-${System.currentTimeMillis()}"
+        val pictures = mutableListOf<Uri>()
+        try {
+            for (name in listOf("good", "broken", "refused", "last")) pictures += picture("$run-$name.jpg", ByteArray(1_000) { 1 })
+            val files = PhoneMedia(context).read(pictures.map { it.lastPathSegment!!.toLong() })!!
+            assertEquals(4, files.size)
+            // The first are the newest.
+            val items = files.map {
+                val added = 10L - pictures.indexOfFirst { picture -> picture.lastPathSegment == "${it.spot.mediaId}" }
+                GalleryItem(it.key, it.spot, "DCIM/Camera", it.name, it.type, it.size, it.version, 9, added, 4, 3, "7", null, "r", isDated = false)
+            }
+            val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+            store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
+
+            val read = mutableListOf<String>()
+            var isRefused = true
+            fun dateOf(file: PhonePhoto): Long? {
+                val name = file.name.removePrefix("$run-").removeSuffix(".jpg").also(read::add)
+                if (name == "broken") throw IllegalArgumentException("setDataSource failed")
+                if (name == "refused" && isRefused) throw SecurityException("not this one")
+                return 5
+            }
+            fun dates() = rows("SELECT name, taken FROM photos").let { all ->
+                (0 until all.length()).map(all::getJSONObject).associate { it.getString("name").removePrefix("$run-").removeSuffix(".jpg") to it.getLong("taken") }
+            }
+            val library = Library(context, store)
+            library.readDates("", ::dateOf)
+            assertEquals(listOf("good", "broken", "refused", "last"), read)
+            assertEquals(mapOf("good" to 5L, "broken" to 9L, "refused" to 9L, "last" to 5L), dates())
+            // The broken one is done with. The other one can be allowed by now.
+            read.clear()
+            isRefused = false
+            library.readDates("", ::dateOf)
+            assertEquals(listOf("refused"), read)
+            assertEquals(5L, dates()["refused"])
+            read.clear()
+            library.readDates("", ::dateOf)
+            assertEquals(emptyList<String>(), read)
+        } finally {
+            pictures.forEach { context.contentResolver.delete(it, null, null) }
+        }
+    }
 
     @Test
     fun aComparisonIsNotWrittenOverAStar() {
@@ -632,6 +769,7 @@ class LibraryTest {
 
     private companion object {
         const val NAME = "library-test.db"
+        const val OLDER = "library-test-older.db"
         const val KILLED = "library-test-killed.db"
         const val ONE = "0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0001"
         const val TWO = "0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0002"

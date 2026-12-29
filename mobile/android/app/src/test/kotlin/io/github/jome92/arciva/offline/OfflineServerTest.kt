@@ -659,6 +659,37 @@ class OfflineServerTest {
     }
 
     @Test
+    fun `without a network it is gone until the server has answered again`() {
+        get("/auth/me")
+        asked.clear()
+        crosses = State.NONE
+        offline.networkIsGone()
+        assertFalse(offline.connected)
+        offline.lookAgain()
+        assertEquals(emptyList<String>(), asked)
+
+        // There is a network again, but not the server.
+        crosses = State.FULL
+        there = false
+        offline.lookAgain()
+        assertFalse(offline.connected)
+        there = true
+        // Nobody asks all the time.
+        offline.lookAgain()
+        assertFalse(offline.connected)
+        assertEquals(emptyList<Boolean>(), changes)
+
+        // The next network counts at once.
+        offline.networkIsGone()
+        offline.lookAgain()
+        assertTrue(offline.connected)
+        assertEquals(listOf(true), changes)
+        asked.clear()
+        offline.lookAgain()
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
     fun `says which pictures came and what they cost`() {
         get("/auth/me")
         get(PICTURE)

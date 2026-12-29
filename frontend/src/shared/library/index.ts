@@ -114,7 +114,17 @@ export async function openLibrary(account: string, email?: string): Promise<void
     await found
       .noteLogin(lib, email)
       .catch((error) => console.warn('Nobody knows whose library this is', error))
-  await found.takeBack(lib).catch((error) => console.warn('The library waits on the phone', error))
+  try {
+    await found.takeBack(lib)
+  } catch (error) {
+    // It stays complete where it is, for the next start. Until then, the account has no library here:
+    // a look at the gallery would begin a second one.
+    console.warn('The library waits on the phone', error)
+    found.close()
+    setOpen(false)
+    await openOutbox(account)
+    return
+  }
   await openOutbox(account, found.keptChanges(lib))
   await followRules(found, lib)
   void found.look()
@@ -135,6 +145,12 @@ export async function closeLibrary(): Promise<void> {
 /** What the user has to know before a logout. Null if the phone has no library to decide about. */
 export const beforeLogout = () =>
   withLibrary<BeforeLogout | null>(null, (found, lib) => found.beforeLogout(lib))
+
+/**
+ * Before the session ends, for a library that stays open on the phone. Fails if the server does not
+ * say what the photos of the phone have by now.
+ */
+export const bringHere = () => withLibrary<void>(undefined, (found, lib) => found.bringHere(lib))
 
 /** Instead of `closeLibrary`, if the user does not want the library to be locked. */
 export async function partLibrary(goodbye: 'phone' | 'remove'): Promise<void> {

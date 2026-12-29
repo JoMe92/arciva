@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LOOK } from '../../api/__tests__/oldEdits'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
 import { beforeCall, edit, GRAIN, JUNE, mark, ONE, P, Q, ruleFor, start, THREE, TWO } from './start'
@@ -15,6 +16,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   phone.remove()
+  vi.doUnmock('../../api/newEdits')
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -54,6 +56,127 @@ describe('edits', () => {
     await sendLibrary()
     const [{ body }] = server.asked('POST', /device-changes/)
     expect(body.photos).toMatchObject([{ edits: { base: GRAIN, now: { texture: 7 } } }])
+  })
+
+  it.each([
+    ['server-old', { features: [] as string[] }],
+    ['connection', { featuresStatus: 503 }],
+  ])(
+    'wait for a server that would lose a part of them, while stars and others arrive: %s',
+    async (reason, trouble) => {
+      const look = { ...LOOK, texture: 3 }
+      Object.assign(server, trouble)
+      server.photo(ONE, JUNE, { project: P })
+      server.photo(TWO, JUNE, { project: P })
+      phone.photo({ id: ONE, rule: 'camera' })
+      phone.photo({ id: TWO, rule: 'camera' })
+      phone.rules = [ruleFor(P)]
+      const { ask, currentLibrary, sendLibrary } = await start(phone, server)
+      await ask(...edit(P, ONE, look))
+      await ask(...edit(P, TWO, { texture: 7 }))
+      await ask(...mark(P, [ONE], { rating: 4 }))
+      await ask(`/v1/projects/${P}/assets/${TWO}/versions`, 'PUT', { name: 'A', adjustments: look })
+      phone.uploaded(ONE)
+      phone.uploaded(TWO)
+      await sendLibrary()
+      expect(server.marks(P, TWO)?.edits).toEqual({ quick_fix: { texture: 7 } })
+      expect(server.marks(P, ONE)).toMatchObject({ rating: 4, edits: null })
+      expect(server.versions).toEqual([])
+      expect(changes()).toEqual([
+        { kind: 'phone-edits', photo: ONE, project: P },
+        { kind: 'version', photo: TWO, project: P },
+      ])
+      const { waitingChanges } = await import('../sync')
+      const waiting = await waitingChanges((await currentLibrary())!)
+      expect(waiting.map((change) => change.reason)).toEqual([reason, reason])
+
+      // The server was updated while the app is open.
+      Object.assign(server, { features: ['look-steps'], featuresStatus: 200 })
+      await sendLibrary()
+      expect(server.marks(P, ONE)?.edits).toEqual({ quick_fix: look })
+      expect(server.versions).toEqual([{ photo: TWO, name: 'A' }])
+      expect(changes()).toEqual([])
+    }
+  )
+
+  const twoPhotos = async () => {
+    server.features = []
+    for (const id of [ONE, TWO]) {
+      server.photo(id, JUNE, { project: P, edits: { quick_fix: { texture: 1 } } })
+      phone.photo({ id, rule: 'camera' })
+    }
+    phone.rules = [ruleFor(P)]
+    return start(phone, server)
+  }
+  const arrive = () => [ONE, TWO].forEach((id) => phone.uploaded(id))
+  const questions = () => server.asked('GET', /features/).length
+
+  it('that replace a look go to a server that does not know looks', async () => {
+    const { ask, sendLibrary } = await twoPhotos()
+    await ask(...edit(P, ONE, { texture: 7 }))
+    phone.db.prepare('UPDATE changes SET dataJson = ?').run(JSON.stringify({ base: LOOK }))
+    await ask(...mark(P, [TWO], { rating: 4 }))
+    arrive()
+    await sendLibrary()
+    expect(server.marks(P, ONE)?.edits).toEqual({ quick_fix: { texture: 7 } })
+    expect(server.marks(P, TWO)?.rating).toBe(4)
+    expect(changes()).toEqual([])
+    expect(questions()).toBe(0)
+  })
+
+  it('wait together after a single question', async () => {
+    const { ask, sendLibrary } = await twoPhotos()
+    await ask(...edit(P, ONE, LOOK))
+    await ask(...edit(P, TWO, LOOK))
+    arrive()
+    await sendLibrary()
+    expect(changes().map(({ kind }) => kind)).toEqual(['phone-edits', 'phone-edits'])
+    expect(questions()).toBe(1)
+  })
+
+  it('do not stop the others if only the request finds that they are too new', async () => {
+    vi.doMock('../../api/newEdits', async (load) => ({
+      ...(await load<typeof import('../../api/newEdits')>()),
+      losesEdits: () => false,
+    }))
+    const { ask, sendLibrary, waitingChanges } = await twoPhotos()
+    await ask(...edit(P, ONE, LOOK))
+    await ask(...mark(P, [ONE, TWO], { rating: 4 }))
+    await ask(`/v1/projects/${P}/assets/${TWO}/versions`, 'PUT', { name: 'A', adjustments: LOOK })
+    // A look that was saved before the phone had an account.
+    phone.db
+      .prepare("INSERT INTO changes (id, scope, kind, dataJson, at) VALUES ('l', ?, 'look', ?, 1)")
+      .run(phone.scope, JSON.stringify({ name: 'B', adjustments: LOOK }))
+    arrive()
+    await sendLibrary()
+    expect([ONE, TWO].map((id) => server.marks(P, id))).toMatchObject([
+      { rating: 4, edits: { quick_fix: { texture: 1 } } },
+      { rating: 4, edits: { quick_fix: { texture: 1 } } },
+    ])
+    expect(server.versions).toEqual([])
+    expect(server.asked('PUT', /looks/)).toEqual([])
+    expect(changes().map(({ kind }) => kind)).toEqual(['look', 'phone-edits', 'version'])
+    expect((await waitingChanges()).map(({ reason }) => reason)).toEqual([
+      'server-old',
+      'server-old',
+    ])
+
+    server.features = ['look-steps']
+    await sendLibrary()
+    expect(server.marks(P, ONE)?.edits).toEqual({ quick_fix: LOOK })
+    expect(changes()).toEqual([])
+  })
+
+  it('that were taken back do not make the server save its own again without a part', async () => {
+    const { ask, dropChanges, sendLibrary } = await twoPhotos()
+    server.marks(P, ONE)!.edits = { quick_fix: LOOK }
+    await ask(...edit(P, ONE, { texture: 7 }))
+    await ask(...mark(P, [TWO], { rating: 4 }))
+    await dropChanges([ONE])
+    arrive()
+    await sendLibrary()
+    expect(server.marks(P, ONE)?.edits).toEqual({ quick_fix: LOOK })
+    expect(server.marks(P, TWO)?.rating).toBe(4)
   })
 
   it('do not lose against stars that were set later', async () => {

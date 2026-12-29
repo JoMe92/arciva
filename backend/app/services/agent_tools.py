@@ -5,12 +5,12 @@ Boundaries, whatever the assistant wants or a text in a photo says:
 - It has the rights of the user who asks, and no way to the internet, files or a shell.
 - Nothing is deleted for good. There is no tool for it, nor for accounts and passwords.
 - Every change notes how it is taken back.
-- The trash, removing photos from a project and changes to many photos wait for the user.
-  The question is written here and not by the assistant.
+- The trash, removing photos from a project and changes to many photos wait for the
+  user. The question is written here and not by the assistant.
 
 What the assistant reads and writes counts towards the plan of the user. So photos have
-short numbers instead of ids, lists are plain lines, many photos fit into one picture, and
-one call does the work for all of them.
+short numbers instead of ids, lists are plain lines, many photos fit into one picture,
+and one call does the work for all of them.
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ LOOK_WIDTH = 768
 MANY = 50
 #: As many as can still be recognized in one picture.
 SHEET_PHOTOS = 30
-#: How often a tool says that it is still at work. Claude Code gives up a call after five
+#: How often a tool reports progress. Claude Code gives up a call after five
 #: minutes without a sign, also while the user has not answered a question yet.
 SIGN_SECONDS = 20
 #: Sliders that a layer has as well.
@@ -161,7 +161,8 @@ _MAX_PEOPLE = 150
 _MAX_COMPARED = 5
 #: In place of what a description says.
 NOT_TOLD = (
-    "left out: the user has not allowed the AI to see this photo of the phone. It can be "
+    "left out: the user has not allowed the AI to see this photo of the "
+    "phone. It can be "
     "changed in the settings, at the AI functions"
 )
 
@@ -189,13 +190,16 @@ def summary_of(order: Order) -> str:
         parts.append(f"{count(same)} had these values already.")
     if refused := order.numbers[State.REFUSED]:
         parts.append(
-            f"{count(refused)} could not be changed: they are in no project, or have no "
+            f"{count(refused)} could not be changed: they are in no "
+            "project, or have no "
             "preview."
         )
     if digital := order.numbers[State.NO_SCAN]:
         parts.append(
-            f"{count(digital)} stayed: no film base was found, or a digital camera took "
-            "it, so this is probably no scan. Ask the user whether it is a scan or photo "
+            f"{count(digital)} stayed: no film base was found, or a "
+            "digital camera took "
+            "it, so this is probably no scan. Ask the user whether it is "
+            "a scan or photo "
             "of film. Only if they say so, call this again for these with is_film."
         )
     return " ".join(parts)
@@ -281,7 +285,8 @@ class _Server(MCPServer):
         words.append(
             TextContent(
                 type="text",
-                text="The pictures are left out. The user has not allowed the AI to see "
+                text="The pictures are left out. The user has not allowed "
+                "the AI to see "
                 "all of these photos.",
             )
         )
@@ -495,7 +500,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         return Image(data=jpeg, format="jpeg")
 
     async def result(photo_id: str, adjustments: _Adjustments | None) -> Image | str:
-        """After a change, which has happened, whether the picture can be seen or not."""
+        """After a change, which has happened, whether the picture
+        can be seen or not."""
         try:
             return await picture(photo_id, adjustments)
         except NotShown as exc:
@@ -603,8 +609,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def overview() -> str:
-        """The projects and what the library has: numbers by year, stars and camera, looks,
-        and what is still to do."""
+        """The projects and what the library has: numbers by year, stars and camera,
+        looks, and what is still to do."""
         async with turn.step("Looked at your library"):
             projects = await api.json("GET", "/v1/projects")
             library = await api.page({}, limit=0, mode="date")
@@ -735,7 +741,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         summary = f"{count(total)}, all in the list {name}."
         if both:
             summary += (
-                f" The user gave {own:,} of them these stars, and {total - own:,} only have "
+                f" The user gave {own:,} of them these stars, and "
+                f"{total - own:,} only have "
                 "them as a suggestion of the AI. Say so if you name the number."
             )
         if photos and end < total:
@@ -949,11 +956,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         grid: bool = False,
         part: _Part = None,
     ) -> Image:
-        """See one photo or example picture large, with its adjustments, or up to 30 small
-        with their numbers in one picture, as they were taken. Costs much more than
-        reading the lines of find_photos, so look only if they do not answer the question,
-        and rather at many together. For one photo, grid shows it uncropped with lines and
-        their places for adjust_part, and part: [left, top, right, bottom] enlarges that.
+        """See one photo or example picture large, with its adjustments, or up to 30
+        small with their numbers in one picture, as they were taken. Costs much more
+        than reading the lines of find_photos, so look only if they do not answer the
+        question, and rather at many together. For one photo, grid shows it uncropped
+        with lines and their places for adjust_part, and part: [left, top, right,
+        bottom] enlarges that.
         """
         if photos in turn.pictures:
             async with turn.step("Looking at your example picture"):
@@ -1023,37 +1031,36 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Develop photos with sliders. What is not given stays.
 
         exposure: -4 to 4 stops, 0.3 is a bit brighter. contrast: 0.2 to 2, neutral 1.
-        Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
-        is warmer. Black and white: blackWhite {enabled: true}.
+        Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above
+        0 is warmer. Black and white: blackWhite {enabled: true}.
 
         relative: adds the values to those each photo has now. Use it for "a bit
         brighter".
 
         advanced has the other tools. A single curve or color not given stays, null
-        removes a group. curves {intensity, master|luminance|red|green|blue {points [{x,
-        y}] from 0 to 1; first y above 0 lifts blacks}}, hsl
+        removes a group. curves {intensity, master|luminance|red|green|blue {points
+        [{x, y}] from 0 to 1; first y above 0 lifts blacks}}, hsl
         {red|orange|yellow|green|aqua|blue|purple|magenta {hue, saturation, luminance:
         -1 to 1; above 0.1 they also color grays}}, splitToning {shadowHue,
         highlightHue: 0 to 360, shadowSat, highlightSat: 0 to 1, balance: -1 to 1},
         colorGrading {shadows|midtones|highlights|global {hue, saturation: 0 to 1,
         luminance: -1 to 1}, blending, balance}, blackWhite {red to magenta as in hsl,
         each -1 to 1 for its shade of gray}, levels {master|red|green|blue {black,
-        white, gamma, outBlack, outWhite}}, exposure {whites, blacks, brightness: -1 to
-        1}, texture {amount: -1 to 1, below 0 smooths skin}, pointColors [{hue,
+        white, gamma, outBlack, outWhite}}, exposure {whites, blacks, brightness: -1
+        to 1}, texture {amount: -1 to 1, below 0 smooths skin}, pointColors [{hue,
         saturation, luminance of the color, hueRange, hueShift, saturationShift,
         luminanceShift: -1 to 1, uniformity}], defringe {purple, green: 0 to 1}, grain
-        as below, denoise {luminance, color: 0 to 1},
-        vignette {amount: below 0 darkens, midpoint, roundness, feather}, sharpen
-        {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
-        in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
-        {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
-        k2}, look {strength}.
+        as below, denoise {luminance, color: 0 to 1}, vignette {amount: below 0
+        darkens, midpoint, roundness, feather}, sharpen {amount, radius, threshold,
+        masking: 0 to 1, 1 only for edges}, crop {rotation in degrees, aspect_ratio,
+        rect {x, y, width, height} as fractions}, geometry {vertical, horizontal: -1
+        to 1, flipVertical, flipHorizontal}, distortion {k1, k2}, look {strength}.
         grain {amount: 0 to 1, profile: a film, bw-, neg-, slide- or cine-, such as
         bw-classic-400; a wrong one lists all}. Only with it: scale 0.5 to 2, format
         small|medium|large (larger is finer), roughness, color (0 for a gray photo),
-        shadows, midtones, highlights: 0 to 1. Only without it: size fine|medium|coarse.
-        profile: the look of the camera, only for RAW photos, such as
-        fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
+        shadows, midtones, highlights: 0 to 1. Only without it: size
+        fine|medium|coarse. profile: the look of the camera, only for RAW photos, such
+        as fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
         given = locals()
         values = {name: given[name] for name in SLIDERS if given[name] is not None}
@@ -1137,25 +1144,26 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         show_mask: _Part = None,
         remove: bool = False,
     ) -> Any:
-        """Develop only a part of one photo, such as the sky or a dog, on a layer the user
-        can change afterwards. Values as in adjust_photos. The answer has the picture and,
-        for a new area, the mask in red.
+        """Develop only a part of one photo, such as the sky or a dog, on a layer the
+        user can change afterwards. Values as in adjust_photos. The answer has the
+        picture and, for a new area, the mask in red.
 
         layer: a short name for the user, such as "Sky". An existing name changes that
         layer: values not given stay, area replaces its mask. remove deletes it.
-        area, needed for a new layer: a list of parts, combined with op: add, subtract or
-        intersect; each can have invert. Places are [x, y] from the top left, 0 to 1, of
-        the uncropped photo, as look with grid shows them.
-        {type: sky} finds the sky. {type: object, box: [left, top, right, bottom], points:
-        [[x, y]], not_points} finds what is there with its exact edge, best with a box
-        around it; not_points take away what does not belong. {type: outline,
-        points} is an area you draw around, {type: brush, strokes: [{points: [x, y, x, y],
-        radius, hardness, opacity, erase}]} what you paint, with radius as a share of the
-        long edge; snap: true fits the brush to edges. {type: linear, from, to} is full
-        before from and ends at to. {type: radial, center, radius: [a, b], feather}.
-        {type: luma, min, max} is brightness, {type: color, color: [r, g, b], tolerance}.
-        show_mask: [left, top, right, bottom] only shows the mask there, large, and changes
-        nothing; with an area as a try, else that of the layer.
+        area, needed for a new layer: a list of parts, combined with op: add, subtract
+        or intersect; each can have invert. Places are [x, y] from the top left, 0 to
+        1, of the uncropped photo, as look with grid shows them.
+        {type: sky} finds the sky. {type: object, box: [left, top, right, bottom],
+        points: [[x, y]], not_points} finds what is there with its exact edge, best
+        with a box around it; not_points take away what does not belong. {type:
+        outline, points} is an area you draw around, {type: brush, strokes: [{points:
+        [x, y, x, y], radius, hardness, opacity, erase}]} what you paint, with radius
+        as a share of the long edge; snap: true fits the brush to edges. {type:
+        linear, from, to} is full before from and ends at to. {type: radial, center,
+        radius: [a, b], feather}.
+        {type: luma, min, max} is brightness, {type: color, color: [r, g, b],
+        tolerance}. show_mask: [left, top, right, bottom] only shows the mask there,
+        large, and changes nothing; with an area as a try, else that of the layer.
         """
         given = locals()
         values = {n: given[n] for n in _PART_SLIDERS if given[n] is not None}
@@ -1321,9 +1329,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     "under “Mask”."
                 )
                 answer[0] += (
-                    f" {', '.join(waiting)} changes nothing until the user paints, which "
-                    "you cannot do. So do not say that the photo is changed there. Tell "
-                    "the user to open “Edit” and “Layers”, choose this layer in the list, "
+                    f" {', '.join(waiting)} changes nothing until the "
+                    "user paints, which "
+                    "you cannot do. So do not say that the photo is "
+                    "changed there. Tell "
+                    "the user to open “Edit” and “Layers”, choose this "
+                    "layer in the list, "
                     f"{brush} What the template says about it: "
                     f"{template.next}"
                 )
@@ -1349,8 +1360,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         photos: _Photos | None = None, project: str | None = None
     ) -> Any:
         """All edited photos of a project, or the given ones, finished and side by side,
-        with measured brightness, contrast and white balance, and how far each is from the
-        middle of them.
+        with measured brightness, contrast and white balance, and how far each is from
+        the middle of them.
         """
         if photos:
             places = await in_projects(photos, project)
@@ -1395,8 +1406,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         white_balance: bool = True,
         straighten: bool = True,
     ) -> Any:
-        """Measure each photo and correct exposure, white balance and horizon with values
-        that suit it."""
+        """Measure each photo and correct exposure, white balance and horizon with
+        values that suit it."""
         action = {
             "kind": "correct",
             "exposure": exposure,
@@ -1418,8 +1429,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         is_film: bool = False,
         project: str | None = None,
     ) -> Any:
-        """Develop scans of film, each measured. Not for digital photos. is_film: only if
-        the user said it. film: like Warm 200, or a print style like Lab print.
+        """Develop scans of film, each measured. Not for digital photos. is_film: only
+        if the user said it. film: like Warm 200, or a print style like Lab print.
         Developed scans only change to it. kind: only if it was taken for the wrong one.
         No photos: lists all films."""
         if not photos:
@@ -1441,7 +1452,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     for entry in film_profiles.PROFILES.values()
                 )
                 raise ToolError(
-                    "There is no film of this name. If one of these comes close, use it "
+                    "There is no film of this name. If one of these comes "
+                    "close, use it "
                     f"and tell the user that it is only similar: {known}"
                 )
             profile = found[0]
@@ -1513,10 +1525,11 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         is still different. It replaces the adjustments of the photos except for their
         crop.
 
-        example: example-1, or a photo of the library with its adjustments; several, such
-        as "example-1,example-2", are averaged. photographer: a name of the library, see
-        photographer. tone, color: how far to go, 1 is all the way; less if it looks
-        forced. compare_only: changes nothing, for checking after own corrections.
+        example: example-1, or a photo of the library with its adjustments; several,
+        such as "example-1,example-2", are averaged. photographer: a name of the
+        library, see photographer. tone, color: how far to go, 1 is all the way; less
+        if it looks forced. compare_only: changes nothing, for checking after own
+        corrections.
         """
         if bool(example) == bool(photographer):
             raise ToolError("Give either example or photographer.")
@@ -1604,7 +1617,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         return [answer, Image(data=jpeg, format="jpeg")]
 
     async def example_files(example: str, project: str | None) -> list[bytes]:
-        """Example pictures, and photos of the library as their adjustments show them."""
+        """Example pictures, and photos of the library as their
+        adjustments show them."""
         files, photos = [], []
         for entry in filter(None, (part.strip() for part in example.split(","))):
             if path := turn.pictures.get(entry):
@@ -1632,7 +1646,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         async with turn.step(f"{_quoted(name)} is not in the library of photographers"):
             known = ", ".join(knowledge.photographers())
             return (
-                f"{_quoted(name)} is not in the library yet, so you cannot help with this "
+                f"{_quoted(name)} is not in the library yet, so you "
+                "cannot help with this "
                 "style. Say so, and ask the user to attach an example picture with the "
                 "paper clip, from which you can derive the look. Do not describe or "
                 f"imitate it from memory. In the library: {known}"
@@ -1653,7 +1668,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         remove: str | None = None,
         project: str | None = None,
     ) -> str:
-        """Save the adjustments of a photo as a new look, or remove a look by its name."""
+        """Save the adjustments of a photo as a new look, or remove
+        a look by its name."""
         if save_as and from_photo:
             [source] = await in_projects([await one(from_photo)], project)
             async with change(f"Saved the look {_quoted(save_as)}") as step:
@@ -1734,10 +1750,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         color_label: _Color | None = None,
         reason: Annotated[str | None, Field(max_length=600)] = None,
     ) -> dict[str, Any]:
-        """Set stars, pick, reject or color label of photos in a project. suggested_stars
-        takes over what the AI suggested, for photos the user has not rated. reason: why,
-        in English, if you chose the stars; it is kept with the photo. Leave it out if the
-        user named the stars."""
+        """Set stars, pick, reject or color label of photos in a project.
+        suggested_stars takes over what the AI suggested, for photos the user has not
+        rated. reason: why, in English, if you chose the stars; it is kept with the
+        photo. Leave it out if the user named the stars."""
         if suggested_stars:
             return await take_suggested(photos, project)
         wanted = {
@@ -1952,7 +1968,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 there = f", {len(ids) - added} were there" if added < len(ids) else ""
                 number = turn.projects.of(project["id"])
                 lines.append(
-                    f"P{number} {_quoted(project['title'])}: {state}{added} added{there}"
+                    f"P{number} {_quoted(project['title'])}: "
+                    f"{state}{added} added{there}"
                 )
             if len(plan) > 1:
                 step.label = f"Sorted {count(everything)} into {where}"
@@ -2030,8 +2047,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         stack_raw_pairs: bool | None = None,
         cover: _Photos | None = None,
     ) -> str:
-        """Rename a project, change its client, note, tags or cover photo, archive it, or
-        show RAW and JPEG of the same shot as one, here and everywhere else."""
+        """Rename a project, change its client, note, tags or cover photo, archive it,
+        or show RAW and JPEG of the same shot as one, here and everywhere else."""
         body = {
             "title": title,
             "client": client_name,
@@ -2082,8 +2099,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def move_to_trash(photos: _Photos) -> str:
-        """Move photos to the trash, out of all projects. Asks the user. Only the user can
-        delete them for good."""
+        """Move photos to the trash, out of all projects. Asks the user. Only the user
+        can delete them for good."""
         ids = await resolve(photos)
 
         async def work(batch: list[Place]) -> int:
@@ -2133,8 +2150,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         include_location: bool = False,
     ) -> dict[str, Any]:
         """Prepare finished photos as a download the user finds below the answer.
-        long_edge in pixels makes them smaller. The location is only included if the user
-        asked for it."""
+        long_edge in pixels makes them smaller. The location is only included if the
+        user asked for it."""
         ids = await resolve(photos)
         settings = {
             "output_format": file_format,
@@ -2216,9 +2233,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         shutter: Annotated[float | None, Field(gt=0, le=100_000)] = None,
         stops: Annotated[float | None, Field(ge=0, le=30)] = None,
     ) -> str:
-        """Depth of field, hyperfocal distance, angle of view, crop factor, longest times,
-        and times with an ND filter. The real focal length in mm, distance in m, shutter
-        in seconds. Compare several apertures in one call."""
+        """Depth of field, hyperfocal distance, angle of view, crop factor, longest
+        times, and times with an ND filter. The real focal length in mm, distance in
+        m, shutter in seconds. Compare several apertures in one call."""
         lines: list[str] = []
         for aperture in apertures or [None]:
             values = (focal_length, aperture, distance, shutter, stops)
@@ -2303,9 +2320,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def how_to(topic: Literal[tuple(TOPICS)], show: bool = False) -> str:
-        """How the application works and where its controls are. show: also lead the user
-        there and highlight what to press, for questions such as "where is" and "show
-        me"."""
+        """How the application works and where its controls are. show: also lead the
+        user there and highlight what to press, for questions such as "where is" and
+        "show me"."""
         guide = TOPICS[topic]
         async with turn.step(f"Looked at the guide: {topic}") as step:
             text = guide.text
@@ -2355,12 +2372,14 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         ]
         if disk["photos_left"] is None:
             lines.append(
-                "No photos yet to estimate from how many fit. Assume 10 MB for a JPEG and "
+                "No photos yet to estimate from how many fit. Assume 10 "
+                "MB for a JPEG and "
                 "40 MB for a RAW, and say so."
             )
         else:
             lines.append(
-                f"Room for about {count(disk['photos_left'])} like the latest ones, which "
+                f"Room for about {count(disk['photos_left'])} like the "
+                "latest ones, which "
                 f"take {_size(disk['photo_bytes'])} each with previews. An estimate."
             )
         return "\n".join(lines)
@@ -2368,8 +2387,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     @tool
     async def describe_photos(again: _Photos | None = None) -> str:
         """Have photos described and judged in the background that were not yet, so that
-        they can be found and sorted by what they show. again: photos to judge once more,
-        with reasons, or "without reasons" for all that have none. Asks the user."""
+        they can be found and sorted by what they show. again: photos to judge once
+        more, with reasons, or "without reasons" for all that have none. Asks the
+        user."""
         if again:
             return await judge_again(again)
         async with turn.step("Looked for photos without a description") as step:

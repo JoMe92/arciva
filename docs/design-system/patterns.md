@@ -47,6 +47,7 @@ At most three levels lie between a page and a control: a **part** (a tab, a jump
 - **One control for a value, with one name.** Two sliders for nearly the same, such as "Brightness" and "Exposure", need names that say the difference, and a sentence. Otherwise one of them goes.
 - **What decides comes first.** Color or black and white, a file or a page, a person or everybody: this choice stands above what depends on it, and the most frequent answer stands first or is chosen already. What makes no sense after it is not there, and comes back with its values when the choice is taken back.
 - **Keep an existing password by default** (FORM-17, FORM-18). Under "Password for visitors", offer "Keep", "Replace" and "Remove". Only "Replace" shows the required field. A blank field never removes protection. For "Remove", say who will gain access and name the removal on the save button (BTN-4, P4).
+- **When the connection changes**, say what the main action will do now (FORM-18, KEY-12, P5). Show and check only the settings that can take effect. Offer a preset only if every part of it works. For example, when the [phone exports JPEGs](../../openspec/specs/photo-export/spec.md#requirement-export-on-the-phone), even a JPEG preset with a watermark waits for the server. Bring back the server choices with their values when the server can take over again.
 
 ## Dialogs
 

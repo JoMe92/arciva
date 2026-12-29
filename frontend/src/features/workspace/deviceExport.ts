@@ -2,7 +2,7 @@ import { send } from '../../shared/api/send'
 import { isNative, renderJpeg, releaseImages, type DeviceImage } from '../../shared/native'
 import { withBase } from '../../shared/api/base'
 import { phoneOriginal } from '../../shared/phone'
-import type { ExportSettingsSnapshot } from './exportPresets'
+import type { DeviceExportSettings } from './exportPresets'
 import { renderedPayload, type QuickFixState } from './quickFixState'
 import type { Photo } from './types'
 import { developedPreview } from './utils'
@@ -67,7 +67,7 @@ async function loadLarge(photo: Photo, adjustments: QuickFixState | null, signal
 export async function exportOnDevice(
   photos: Photo[],
   adjustments: Record<string, QuickFixState>,
-  settings: Pick<ExportSettingsSnapshot, 'sizeMode' | 'longEdge' | 'jpegQuality'>,
+  settings: DeviceExportSettings,
   options: {
     signal: AbortSignal
     onProgress: (progress: { completed: number; total: number }) => void

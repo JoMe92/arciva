@@ -286,12 +286,12 @@ const texts: Texts = {
     'Auto, Drehen und Objekterkennung brauchen einen Server.',
 
   // features/workspace/ExportDialog.tsx
-  'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.':
-    'Dieses Handy erstellt JPEG-Dateien mit deinen Bearbeitungen: von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen einen Server.',
-  '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
-    '{n} Foto ist nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
-  '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
-    '{n} Fotos sind nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
+  'This phone exports JPEG files with your edits.':
+    'Dieses Handy exportiert JPEG-Dateien mit deinen Bearbeitungen.',
+  '{n} photo is only on this phone. The phone exports all photos as JPEG with your edits.':
+    '{n} Foto ist nur auf diesem Handy. Das Handy exportiert alle Fotos als JPEG mit deinen Bearbeitungen.',
+  '{n} photos are only on this phone. The phone exports all photos as JPEG with your edits.':
+    '{n} Fotos sind nur auf diesem Handy. Das Handy exportiert alle Fotos als JPEG mit deinen Bearbeitungen.',
 
   // features/workspace/ProjectWorkspace.tsx
   'Masks and retouching were left out for photos that only this phone has.':

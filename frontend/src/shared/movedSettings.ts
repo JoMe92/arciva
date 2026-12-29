@@ -23,6 +23,7 @@ export const MOVES: readonly string[] = [
   'workspace-edit-groups',
   'workspace-edit-tab',
   'workspace-export-last',
+  'workspace-export-last-device',
   'workspace-export-presets',
   'workspace-hsl-color',
   'workspace-levels-channel',

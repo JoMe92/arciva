@@ -20,6 +20,14 @@ If the [originals are at home](devices.md#originals-at-home), you can also choos
 
 If the file of a photo is damaged or missing, it is left out, and Arciva names it at the end. All other photos are exported.
 
+## When the phone exports
+
+In a project, the app offers **Export as JPEG** if there is no connection or if at least one selected photo is [only on the phone](phone.md#photos-that-only-the-phone-has). The phone makes a separate JPEG with your edits for each photo it can read. It leaves out videos and the location.
+
+Choose **To share** or **Largest available size**. The phone can use up to 24 megapixels from originals on the phone or up to 2048 pixels on the longest side from previews. Under **Settings** you can change JPEG quality and the longest side. Only presets that work with these choices appear.
+
+For other formats, watermarks or contact sheets, wait until the server has all the photos and the connection is back. The dialog then shows your server settings again. Arciva remembers your last choices for the phone and the server separately.
+
 ## All settings
 
 Open the settings below the purposes to change:

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExportDialog } from '../ExportDialog'
 import { exportAsImages, exportSelectedPhotos } from '../../../shared/api/exports'
 import { triggerBrowserDownload } from '../../../shared/downloads'
+import { setTexts } from '../../../shared/i18n'
+import { FULL_SIZE, rememberExportSettings } from '../exportPresets'
 import type { Photo } from '../types'
 
 vi.mock('../../../shared/api/exports', () => ({
@@ -39,7 +41,10 @@ const choose = (group: string, name: string) =>
     within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name })
   )
 const start = () => fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+const startOnDevice = () => fireEvent.click(screen.getByRole('button', { name: 'Export as JPEG' }))
 const purpose = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInputElement
+const connection = (connected: boolean) =>
+  act(() => void window.dispatchEvent(Object.assign(new Event('arciva:connection'), { connected })))
 
 describe('ExportDialog', () => {
   beforeEach(() => {
@@ -62,6 +67,9 @@ describe('ExportDialog', () => {
   })
   afterEach(() => {
     cleanup()
+    connection(true)
+    setTexts({})
+    home.connected = false
     vi.unstubAllGlobals()
   })
 
@@ -122,7 +130,7 @@ describe('ExportDialog', () => {
         onDevice={async () => [{ nativeId: 'made', name: 'view.jpg' }]}
       />
     )
-    start()
+    startOnDevice()
     const save = await screen.findByRole('button', { name: 'Save to photos' })
     expect(screen.queryByText(/ZIP archive/)).toBeNull()
     fireEvent.click(save)
@@ -284,12 +292,164 @@ describe('ExportDialog', () => {
     expect(screen.getByText('2 photos in a ZIP archive')).toBeInTheDocument()
   })
 
+  it('offers only settings and presets the phone can apply to the whole selection', async () => {
+    setPointer(true)
+    home.connected = true
+    const server = { ...FULL_SIZE, outputFormat: 'PNG' as const, namePattern: '{date}' }
+    rememberExportSettings(server)
+    const presets = [
+      { name: 'Pocket', settings: { sizeMode: 'resize', longEdge: 800, jpegQuality: 70 } },
+      { name: 'Print', settings: { outputFormat: 'PNG' } },
+      { name: 'Stamped', settings: { watermark: { ...FULL_SIZE.watermark, text: '© Ada' } } },
+      { name: 'Map', settings: { includeLocation: true } },
+      { name: 'Sheet', settings: { contactSheetEnabled: true } },
+      { name: 'Named', settings: { namePattern: '{number}' } },
+      { name: 'Sharp', settings: { sharpening: 'low' } },
+      { name: 'Limited', settings: { maxFileKb: 500 } },
+      { name: 'Camera', settings: { rawHandling: 'raw' } },
+    ]
+    localStorage.setItem(
+      'workspace-export-presets',
+      JSON.stringify(presets.map((preset) => ({ ...preset, id: preset.name })))
+    )
+    const onDevice = vi.fn(async () => [new File(['x'], 'a.jpg')])
+    const dialog = (onPhone: boolean) => (
+      <ExportDialog
+        isOpen
+        photos={[
+          { id: 'a', onPhone },
+          { id: 'b', pairedAssetType: 'RAW', edited: true },
+        ]}
+        projectId="p"
+        onClose={() => {}}
+        onDevice={onDevice}
+      />
+    )
+    const { rerender } = render(dialog(true))
+    expect(screen.queryByRole('radio', { name: 'PNG' })).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent(/1 photo.*only on this phone.*JPEG/)
+    const purposes = within(screen.getByRole('group', { name: 'Purpose' }))
+    expect(purposes.getAllByRole('radio')).toHaveLength(3)
+    expect(purpose(/Largest available size/)).toBeChecked()
+    expect(purpose(/To share/)).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    fireEvent.click(screen.getByText('Settings'))
+    expect(screen.getAllByRole('radiogroup')).toEqual([
+      screen.getByRole('radiogroup', { name: 'JPEG quality' }),
+    ])
+    expect(screen.queryByRole('group', { name: 'Pairs of RAW and JPEG' })).toBeNull()
+    for (const label of ['Watermark', 'File names', 'Largest file in KB']) {
+      expect(screen.queryByLabelText(label)).toBeNull()
+    }
+    fireEvent.click(purpose(/Pocket/))
+    expect(purpose(/Pocket/)).toBeChecked()
+    expect(screen.getByLabelText('Longest side in pixels')).toHaveValue(800)
+    rerender(dialog(false))
+    expect(purpose(/^PNG$/)).toBeChecked()
+    expect(screen.getByLabelText('Pattern of the names')).toHaveValue('{date}')
+    expect(purpose(/Stamped/)).toBeInTheDocument()
+    rerender(dialog(true))
+    expect(purpose(/Pocket/)).toBeChecked()
+    startOnDevice()
+    await screen.findByText('Export ready')
+    expect(onDevice).toHaveBeenCalledWith(
+      { sizeMode: 'resize', longEdge: 800, jpegQuality: 70 },
+      expect.anything()
+    )
+    expect(JSON.parse(localStorage.getItem('workspace-export-last')!)).toEqual(server)
+    cleanup()
+    render(dialog(true))
+    expect(purpose(/Pocket/)).toBeChecked()
+  })
+
+  it('keeps hidden presets safe when saving a phone preset with the same name', () => {
+    const stored = JSON.stringify([
+      { id: 'one', name: 'Print', settings: { outputFormat: 'TIFF' } },
+    ])
+    localStorage.setItem('workspace-export-presets', stored)
+    connection(false)
+    render(
+      <ExportDialog
+        isOpen
+        photos={[photo('a')]}
+        projectId="p"
+        onClose={() => {}}
+        onDevice={vi.fn()}
+      />
+    )
+    fireEvent.click(screen.getByText('Settings'))
+    choose('JPEG quality', '70')
+    fireEvent.click(screen.getByRole('button', { name: /Save as preset/ }))
+    const name = screen.getByLabelText('Name of the preset')
+    fireEvent.change(name, { target: { value: 'Print' } })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.keyDown(name, { key: 'Enter' })
+    expect(localStorage.getItem('workspace-export-presets')).toBe(stored)
+    fireEvent.change(name, { target: { value: 'Phone' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+    expect(purpose(/^Phone$/)).toBeChecked()
+    connection(true)
+    expect(purpose(/^Print$/)).toBeInTheDocument()
+  })
+
+  it('restores the server draft and validation when the connection comes back', async () => {
+    home.connected = true
+    const onDevice = vi.fn()
+    render(
+      <ExportDialog
+        isOpen
+        photos={[photo('a')]}
+        projectId="project"
+        onClose={() => {}}
+        onDevice={onDevice}
+      />
+    )
+    fireEvent.click(screen.getByText('Settings'))
+    choose('Format', 'PNG')
+    choose('Contact sheet', 'PDF')
+    fireEvent.click(screen.getByRole('checkbox', { name: /Include where/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /Store on the storage/ }))
+    fireEvent.change(screen.getByLabelText('Watermark'), { target: { value: '© Ada' } })
+    fireEvent.change(screen.getByLabelText('File names'), { target: { value: 'own' } })
+    fireEvent.change(screen.getByLabelText('Pattern of the names'), { target: { value: '{bad}' } })
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
+    connection(false)
+    expect(screen.queryByRole('radio', { name: /To edit further/ })).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent(/Without a connection.*JPEG/)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Export as JPEG' })).toBeEnabled()
+    choose('JPEG quality', '70')
+    const edge = screen.getByLabelText('Longest side in pixels')
+    fireEvent.change(edge, { target: { value: '5' } })
+    expect(screen.getByRole('button', { name: 'Export as JPEG' })).toBeDisabled()
+    fireEvent.change(edge, { target: { value: '900' } })
+    connection(true)
+    expect(screen.getByRole('status')).toHaveTextContent(/server will export/)
+    expect(purpose(/^PNG$/)).toBeChecked()
+    expect(purpose(/^PDF$/)).toBeChecked()
+    expect(screen.getByLabelText('Watermark')).toHaveValue('© Ada')
+    expect(screen.getByLabelText('Pattern of the names')).toHaveValue('{bad}')
+    expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Pattern of the names'), { target: { value: '{date}' } })
+    start()
+    await screen.findByText('Export ready')
+    expect(vi.mocked(exportSelectedPhotos).mock.calls[0][0]).toMatchObject({
+      outputFormat: 'PNG',
+      contactSheetEnabled: true,
+      contactSheetFormat: 'PDF',
+      watermark: { text: '© Ada' },
+      namePattern: '{date}',
+      includeLocation: true,
+      toHome: true,
+      sizeMode: 'original',
+    })
+    expect(onDevice).not.toHaveBeenCalled()
+  })
+
   it('makes the files on the device while there is no connection', async () => {
-    const connection = (connected: boolean) =>
-      act(
-        () =>
-          void window.dispatchEvent(Object.assign(new Event('arciva:connection'), { connected }))
-      )
+    const { default: german } = await import('../../../locales/de')
+    setTexts(german.texts)
     const onDevice = vi.fn(async () => [new File(['x'], 'a.jpg', { type: 'image/jpeg' })])
     render(
       <ExportDialog
@@ -300,13 +460,13 @@ describe('ExportDialog', () => {
         onDevice={onDevice}
       />
     )
-    expect(screen.queryByText(/Without a connection/)).toBeNull()
+    expect(screen.queryByText(/Ohne Verbindung/)).toBeNull()
     connection(false)
-    expect(screen.getByText(/Without a connection/)).toBeTruthy()
-    start()
+    expect(screen.getByRole('status')).toHaveTextContent(/Ohne Verbindung.*JPEG.*Wasserzeichen/)
+    expect(purpose(/Maximale Auflösung/)).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Als JPEG exportieren' }))
     await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalledWith('blob:x', 'a.jpg'))
     expect(onDevice).toHaveBeenCalledOnce()
     expect(exportSelectedPhotos).not.toHaveBeenCalled()
-    connection(true)
   })
 })

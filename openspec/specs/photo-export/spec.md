@@ -113,7 +113,7 @@ Photos SHALL be exportable as AVIF, with the quality that the user chooses, and 
 - **THEN** the AVIF file is smaller
 
 ### Requirement: Export by purpose
-The export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full size" (JPEG) and "To edit further" (TIFF), and the presets of the user. It SHALL start with the choice of the last export. All single settings SHALL be available in a section that is closed at first.
+The server export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full size" (JPEG) and "To edit further" (TIFF), and the presets of the user. It SHALL start with the choice of the last server export. All single settings SHALL be available in a section that is closed at first.
 
 #### Scenario: Small phone
 - **WHEN** a user opens the export on a phone with 360×640
@@ -134,6 +134,19 @@ The export SHALL offer the purposes "To share" (JPEG, long edge 2048 px), "Full 
 #### Scenario: Own preset
 - **WHEN** a user saves the settings as a preset
 - **THEN** the preset is offered next to the purposes and can be deleted
+
+### Requirement: Export on the phone
+When the phone makes the files for a project, the dialog SHALL explain why and offer separate JPEGs with edits, without location. It SHALL show the available size limits, offer only JPEG quality and longest side, and show only purposes and presets whose settings the phone can apply in full. Hidden settings MUST NOT affect validation or be overwritten by a phone export. The dialog SHALL announce changes between phone and server export and remember the last choices separately.
+
+#### Scenario: One photo is only on the phone
+- **WHEN** a selection includes a photo only the phone has
+- **THEN** the phone exports the whole selection as JPEG, with up to 24 megapixels from originals on the phone or 2048 px from previews
+- **AND** a preset for JPEG quality and size is available, while a JPEG preset with a watermark or location is absent
+
+#### Scenario: Connection lost and restored
+- **WHEN** the server becomes unreachable while a user is setting up a PNG export with a contact sheet
+- **THEN** the open dialog offers the phone's JPEG choices and leaves the server settings intact
+- **AND** when the server can export all the photos again, the dialog restores PNG and the contact sheet even if the user changed a phone setting
 
 ### Requirement: Download all originals
 The application SHALL offer all originals of the library, except those in the trash, as one ZIP archive with a folder for each day the photos were taken. The archive SHALL be written while it is sent, without a copy on the server or in the memory of the browser, and its size SHALL be known from the start. An interrupted download SHALL continue where it stopped, as long as the photos are the same.

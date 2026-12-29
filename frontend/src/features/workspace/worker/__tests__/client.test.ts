@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const worker = vi.hoisted(() => ({
   source: '',
+  start: vi.fn(),
   calls: [] as unknown[][],
   messages: vi.fn(),
   images: vi.fn(),
@@ -9,6 +10,9 @@ const worker = vi.hoisted(() => ({
 
 vi.mock('../worker?worker', () => ({
   default: class {
+    constructor() {
+      worker.start()
+    }
     postMessage = (message: { type: string }, transfer?: ArrayBuffer[]) => {
       worker.messages(message.type)
       for (const data of transfer ?? []) structuredClone(data, { transfer: [data] })
@@ -80,6 +84,15 @@ describe('renderPhoto', () => {
     )
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('does not start a file read when the worker cannot be constructed', async () => {
+    worker.start.mockImplementationOnce(() => {
+      throw new Error('No worker')
+    })
+    const source = { url: 'Blocked', assetId: 'photo' }
+    await expect(loadPhoto(source, new AbortController().signal)).rejects.toThrow('No worker')
+    expect(fetch).not.toHaveBeenCalled()
+  })
 
   it('never renders a photo that was left while it was loading', async () => {
     const left = new AbortController()

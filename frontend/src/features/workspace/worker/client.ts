@@ -152,6 +152,9 @@ function withInputs<T>(
       let photo: Input<ImageBitmap> | undefined
       for (;;) {
         signal.throwIfAborted()
+        // Worker construction can throw synchronously. Start it before any
+        // reads that would otherwise be left without a rejection handler.
+        const starting = getQuickFixClient()
         const preparing: Promise<unknown>[] = []
         if (url && source && loadedUrl !== source && !photo?.value) {
           preparing.push(
@@ -184,7 +187,7 @@ function withInputs<T>(
               .then((input) => preparedTables.set(name, input))
           )
         }
-        const [client] = await Promise.all([getQuickFixClient(), ...preparing] as const)
+        const [client] = await Promise.all([starting, ...preparing] as const)
         const result = await renderer.run(priority, signal, async () => {
           // A different turn may have evicted a hit, or transferred a shared buffer.
           // Leave immediately and prepare only those missing inputs outside the turn.

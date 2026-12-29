@@ -7,6 +7,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardSettings
@@ -242,6 +243,7 @@ class OfflinePlugin : Plugin() {
     /** Somebody has logged in. */
     @PluginMethod
     fun use(call: PluginCall) {
+        if (Server.isParked(context)) return call.reject("The server was changed.")
         WebCookies.save()
         Offline.owner?.account = call.getString("account")
         lookWhoIsThere()
@@ -254,6 +256,8 @@ class OfflinePlugin : Plugin() {
      */
     @PluginMethod
     fun leaving(call: PluginCall) {
+        // A logout interrupted on the cloud page must be completed there, never by the phone.
+        if (Server.isParked(context)) return call.resolve(JSObject().put("leaving", false))
         when (call.getBoolean("value")) {
             true -> Offline.beginLogout(context)
             false -> Offline.cancelLogout(context)
@@ -265,6 +269,7 @@ class OfflinePlugin : Plugin() {
     /** Somebody has logged out. Whoever comes next does not find anything here. */
     @PluginMethod
     fun clear(call: PluginCall) {
+        if (Server.isParked(context)) return call.reject("The server was changed.")
         waiting.clear()
         held.clear()
         // Before the mark of the logout goes.

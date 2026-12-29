@@ -5,6 +5,7 @@ import Field from '../../components/Field'
 import HelpLink from '../../components/HelpLink'
 import { MIN_PASSWORD_LENGTH } from './AccountForm'
 import { useAuth } from './AuthContext'
+import LibrarySwitch from '../phone/LibrarySwitch'
 import AuthPage from './AuthPage'
 import ChangeServer from './ChangeServer'
 import { rich, t } from '../../shared/i18n'
@@ -217,6 +218,7 @@ export const AuthGate: React.FC = () => {
             </p>
           </Disclosure>
         ) : null}
+        {submitting ? null : <LibrarySwitch atLogin />}
         <ChangeServer />
       </form>
     </AuthPage>

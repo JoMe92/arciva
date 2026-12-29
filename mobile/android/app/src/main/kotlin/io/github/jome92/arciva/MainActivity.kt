@@ -111,9 +111,11 @@ class MainActivity : BridgeActivity() {
      */
     private fun allowOnly(bridge: Bridge, plugins: List<String>) {
         val usual = bridge.getCallInterceptor("message") ?: return
+        val parked = Server.isParked(this)
         bridge.registerInterceptor("message") { call ->
-            // Without a name, Capacitor answers that there is no such plugin.
-            usual.intercept(if (call.optString("pluginId") in plugins) call else call.put("pluginId", ""))
+            // Until the activity closes, the old page must not act for the new library.
+            val allowed = parked == Server.isParked(this) && call.optString("pluginId") in plugins
+            usual.intercept(if (allowed) call else call.put("pluginId", ""))
         }
     }
 

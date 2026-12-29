@@ -2,6 +2,19 @@ import type { Texts } from '../../shared/i18n'
 
 /** Photos that only the phone has, and what waits on it. */
 const texts: Texts = {
+  'Your projects, ratings and edits stay on this phone. Choosing albums here does not turn on backup. Your existing backup resumes when you return to Cloud.':
+    'Deine Projekte, Bewertungen und Bearbeitungen bleiben auf diesem Handy. Wenn du hier Alben auswählst, richtest du keine Sicherung ein. Eine bestehende Sicherung läuft weiter, sobald du zur Cloud zurückkehrst.',
+  // features/phone/LibrarySwitch.tsx
+  'Photo library': 'Fotobibliothek',
+  Cloud: 'Cloud',
+  'Open phone photos': 'Handyfotos öffnen',
+  'Opening phone photos…': 'Handyfotos werden geöffnet…',
+  'Opening the cloud…': 'Cloud wird geöffnet…',
+  'Cloud paused': 'Cloud pausiert',
+  'Could not save your changes on this phone.':
+    'Deine Änderungen konnten nicht auf diesem Handy gespeichert werden.',
+  'Could not switch libraries. Try again.':
+    'Der Wechsel ist fehlgeschlagen. Versuch es noch einmal.',
   'Save to photos': 'In Fotos sichern',
   'Saved in the Arciva album.': 'Im Album „Arciva“ gespeichert.',
   'Save a copy in the Arciva album on this phone.':
@@ -13,6 +26,9 @@ const texts: Texts = {
   'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.':
     'Sie sind auf diesem Handy gespeichert. Beim ersten Mal sieht Arciva alle Fotos des Handys durch, das kann eine Minute dauern.',
   // features/phone/PhoneAccess.tsx
+  'Choose albums': 'Alben auswählen',
+  'Your camera photos appear here automatically. Choose Albums for other folders.':
+    'Deine Kamerafotos erscheinen hier automatisch. Weitere Ordner wählst du unter „Alben“ aus.',
   'Arciva shows only the photos that you have selected. New ones do not come by themselves.':
     'Arciva zeigt nur die Fotos, die du ausgewählt hast. Neue kommen nicht von selbst dazu.',
   'Arciva may not see the photos of this phone yet.':

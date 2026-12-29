@@ -153,7 +153,7 @@ class GalleryCompare(
         }
         for (photo in rows.values) {
             if (photo.id in withPlace || photo.state == PhotoRow.OLD) continue
-            // Another library of this phone has taken its place, or it comes from another phone.
+            // Older versions shared one place between libraries. A photo from another phone also has none.
             lost += Lost(photo, PlaceRow(photo.id, NOWHERE, null, photo.name, photo.size, photo.fileDate ?: photo.taken, ""))
         }
         return lost

@@ -785,3 +785,28 @@ it.each(PLACES)(
   },
   900_000
 )
+
+it('offers gallery access and a way back to Cloud on the empty phone', async () => {
+  phone.remove()
+  phone = new FakePhone('')
+  phone.withServerSwitch()
+  phone.access = 'none'
+  phone.allows = 'all'
+  const { phoneLibraryState } = await import('../../shared/native')
+  await phoneLibraryState()
+  await open('/', { empty: true })
+  expect(screen.getByRole('button', { name: 'Phone', pressed: true })).toBeInTheDocument()
+  const allow = await screen.findByRole('button', { name: 'Allow photos…' })
+  expect(allow).toHaveClass('btn--primary')
+  fireEvent.click(allow)
+  await waitFor(() => expect(phone.access).toBe('all'))
+  expect(await screen.findByRole('link', { name: 'Choose albums' })).toHaveAttribute(
+    'href',
+    '/this-phone'
+  )
+  fireEvent.click(screen.getByRole('link', { name: 'Albums' }))
+  await screen.findByText(/Choosing albums here does not turn on backup/)
+  fireEvent.click(await screen.findByRole('button', { name: 'Cloud', pressed: false }))
+  await waitFor(() => expect(phone.switches).toEqual([false]))
+  nothingAsked()
+})

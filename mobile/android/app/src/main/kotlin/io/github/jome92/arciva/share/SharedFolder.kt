@@ -23,7 +23,9 @@ class SharedFolder(private val folder: File) {
      */
     @Throws(IOException::class)
     fun keep(key: String, known: String?, now: () -> String?) = synchronized(LOCK) {
-        val place = File(folder, "${known ?: now() ?: NOBODY}/$key")
+        // An incoming share for the next login may finish copying after switching to Phone.
+        val owner = known ?: now()?.takeUnless { it == PHONE } ?: NOBODY
+        val place = File(folder, "$owner/$key")
         place.parentFile!!.mkdirs()
         if (!begin(key).renameTo(place)) throw IOException("The photo could not be kept.")
     }
@@ -41,7 +43,8 @@ class SharedFolder(private val folder: File) {
 
     /** All that this account could see, or would see after the next login. */
     fun forgetAll(owner: String?) = synchronized(LOCK) {
-        for (name in listOfNotNull(owner, NOBODY)) File(folder, name).vanish()
+        if (owner != null) File(folder, owner).vanish()
+        if (owner != PHONE) File(folder, NOBODY).vanish()
     }
 
     /** `owner` has logged in, and gets what waits for somebody. */

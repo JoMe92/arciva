@@ -1,13 +1,20 @@
+import { Link } from 'react-router-dom'
 import { allowBackup } from '../../shared/backup'
 import { t } from '../../shared/i18n'
 import { problems } from './problems'
 import { useBackup, useBackupChange } from './useBackup'
 
-/** Without a server: which photos Android shows, and the way to more. Nothing if it shows all. */
-export default function PhoneAccess() {
+/** At the start, access to the gallery comes before creating a project by hand. */
+export default function PhoneAccess({ start = false }: { start?: boolean }) {
   const { data } = useBackup()
   const change = useBackupChange()
-  if (!data || data.permitted) return null
+  if (!data) return null
+  if (data.permitted)
+    return start ? (
+      <Link to="/this-phone" className="btn btn--primary">
+        {t('Choose albums')}
+      </Link>
+    ) : null
   const ask = async () => {
     const status = await allowBackup()
     // After two refusals, Android does not ask any more.
@@ -25,7 +32,7 @@ export default function PhoneAccess() {
       </p>
       <button
         type="button"
-        className="btn btn--secondary"
+        className={start ? 'btn btn--primary' : 'btn btn--secondary'}
         disabled={change.isPending}
         onClick={() => change.mutate(ask)}
       >

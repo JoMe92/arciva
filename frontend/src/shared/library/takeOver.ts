@@ -3,9 +3,10 @@ import { sharedSteps } from './bringHere'
 import { copyLeft, forgetDeleted, isLeftOut } from './leftOut'
 import type { Library } from './library'
 import { PHONE_PROJECT, settlePhoneProject, UNTOUCHED } from './phoneProject'
-import { FIELDS } from './projects'
+import { COUNTS, FIELDS } from './projects'
 import { findLost, loginMark, NEW_ID, type Step, type Value } from './rows'
 import { MARKS, type MarkName } from './waiting'
+import { adopt } from './writes'
 
 /**
  * The libraries of other servers and accounts on this phone. Each stays as it is, and nobody sees
@@ -109,11 +110,12 @@ async function copiedAt(lib: Library): Promise<Map<string, number>> {
  */
 async function hasNews(lib: Library, from: string, since: number): Promise<boolean> {
   const row = await lib.one<{ news: number }>(
-    `SELECT EXISTS (SELECT 1 FROM projects WHERE scope = ? AND coalesce(updatedAt, createdAt) > ?
+    `SELECT EXISTS (SELECT 1 FROM projects WHERE scope = ? AND gone = 0
+         AND coalesce(updatedAt, createdAt) > ?
          AND NOT (scope = '' AND ${UNTOUCHED}))
        OR EXISTS (SELECT 1 FROM changes WHERE scope = ? AND at > ?)
        OR EXISTS (SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
-                  LEFT JOIN projects ON projects.id = i.project
+                  JOIN projects ON projects.id = i.project AND ${COUNTS}
                   WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?
                   AND NOT (photos.scope = '' AND ${UNTOUCHED}))
        OR EXISTS (SELECT 1 FROM photos WHERE scope = ? AND scope = '' AND state = 'removed') AS news`,
@@ -185,7 +187,7 @@ const pairs = (from: string, to: string, since: number): Part => ({
              ${mapped('photo', 'i.photo')} AS photo, i.project AS oldProject, i.photo AS oldPhoto,
              i.rating, i.label, i.flag, i.editsJson, i.addedAt, i.updatedAt
            FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
-           JOIN projects ON projects.id = i.project AND projects.scope = ?
+           JOIN projects ON projects.id = i.project AND projects.scope = ? AND ${COUNTS}
            WHERE coalesce(i.updatedAt, i.addedAt, 0) > ?) m
          WHERE NOT ${isLeftOut('m.project', 'm.photo')}) n
         LEFT JOIN inProjects k ON k.project = n.project AND k.photo = n.photo`,
@@ -273,6 +275,7 @@ const keepReplaced = (from: string, to: string, now: number, name: string): Step
         SELECT ${NEW_ID}, ?, 'version', k.project, k.photo,
           ? || substr(k.editsJson, ${EDITS.length + 1}), ?
         FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
+        JOIN projects ON projects.id = i.project AND ${COUNTS}
         JOIN inProjects k ON k.project = ${mapped('project', 'i.project')}
           AND k.photo = ${mapped('photo', 'i.photo')}
         WHERE i.editsJson IS NOT NULL AND i.editsJson <> k.editsJson
@@ -286,6 +289,9 @@ const galleryDate = (row: 'old' | 'new') => `coalesce(${row}.fileDate, ${row}.ta
 /** The other row, which gets this file, may not have its date yet. The app reads it once more. */
 const READ_AGAIN = `dated = CASE WHEN photo IN (SELECT id FROM photos WHERE fileDate IS NOT NULL)
   THEN 0 ELSE dated END`
+
+/** The photos of a project that come along, also if the server has deleted it. */
+const PHOTOS = `FROM inProjects i WHERE i.project = projects.id AND ${COUNTS}`
 
 /**
  * Copies with new IDs. The other library keeps its rows, and stays locked. `since` is the time of
@@ -357,9 +363,13 @@ export function copySteps(
     copyLeft(from, to, mapped),
     ...renameSteps(from, to, since),
     {
+      // One that the server has deleted only comes back for photos that have no other project.
+      // `adopt` gives the changes of all others to that one, and then nobody needs it any more.
       sql: `INSERT OR IGNORE INTO projects (id, scope, title, dataJson, createdAt, updatedAt, confirmed, gone)
-            SELECT ${mapped('project', 'projects.id')}, ?, title, dataJson, createdAt, updatedAt, 0, 0
-            FROM projects WHERE scope = ?`,
+            SELECT ${mapped('project', 'projects.id')}, ?, title, dataJson, createdAt, updatedAt, 0,
+              gone = 1 AND NOT EXISTS (SELECT 1 ${PHOTOS} AND NOT EXISTS (SELECT 1 FROM inProjects o
+                JOIN projects p ON p.id = o.project AND p.gone = 0 WHERE o.photo = i.photo))
+            FROM projects WHERE scope = ? AND (gone = 0 OR EXISTS (SELECT 1 ${PHOTOS}))`,
       values: [to, to, from],
     },
     ...(keepAs ? [keepReplaced(from, to, now, keepAs)] : []),
@@ -376,7 +386,7 @@ export function copySteps(
     },
     {
       sql: `INSERT INTO changes (id, scope, kind, project, at)
-            SELECT ${NEW_ID}, ?, 'project', id, coalesce(createdAt, 0) FROM projects WHERE scope = ?
+            SELECT ${NEW_ID}, ?, 'project', id, coalesce(createdAt, 0) FROM projects WHERE scope = ? AND gone = 0
             AND id IN (SELECT value FROM facts WHERE scope = ? AND name LIKE 'take.project/%')
             AND id NOT IN (SELECT value FROM facts WHERE scope = ? AND name LIKE '${COPIED_PROJECT}%')`,
       values: [to, to, to, to],
@@ -510,6 +520,7 @@ async function bringOver(lib: Library, from: string): Promise<void> {
   await lib.write(
     from === '' ? [...settlePhoneProject(), ...steps, ...putAway(lib.scope, now)] : steps
   )
+  await adopt(lib)
   lib.held.clear()
   lib.noteAll()
 }

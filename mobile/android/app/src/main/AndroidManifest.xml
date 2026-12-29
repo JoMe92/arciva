@@ -37,6 +37,11 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- No statistics about the use of the WebView for Google. Reports of its crashes cannot be turned off here. -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"

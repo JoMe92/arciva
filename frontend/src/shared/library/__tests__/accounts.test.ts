@@ -651,6 +651,52 @@ describe('a logout', () => {
       ).toEqual([{ project: Q, rating: null, label: null, flag: 'picked', editsJson: null }])
     })
 
+    it('lets a card be imported into one of their projects, which is not made again', async () => {
+      const page = await go()
+      await page.bringHere()
+      await page.partLibrary('phone')
+      phone.photo({ id: THREE, rule: 'copies/Trip', scope: '' })
+      phone.copies = [{ id: 'copies/Trip', project: P, title: 'Trip' }]
+      await (await alone()).lookAtGallery()
+      expect(phone.rows('SELECT kind, photo FROM changes')).toEqual([
+        { kind: 'link', photo: THREE },
+      ])
+
+      phone.copies = []
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      server.calls.length = 0
+      await back.lookAtGallery()
+      await back.sendLibrary()
+      expect(server.asked('POST', /projects$/)).toEqual([])
+      expect(phone.rows(`SELECT project FROM inProjects WHERE photo = '${THREE}'`)).toEqual([
+        { project: P },
+      ])
+    })
+
+    it('brings a star of a photo that was in no project', async () => {
+      phone.rules = [ruleFor(P), { ...ruleFor(P), id: 'chats', project: null, title: null }]
+      const page = await go()
+      phone.photo({ id: THREE, rule: 'chats', onServer: true })
+      server.photo(THREE, JUNE)
+      await page.bringHere()
+      await page.partLibrary('phone')
+      const there = await alone()
+      await there.lookAtGallery()
+      const [{ project }] = phone.rows<{ project: string }>(
+        `SELECT project FROM inProjects WHERE photo = '${THREE}'`
+      )
+      await there.ask(...mark(project, [THREE], { rating: 4 }))
+
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      await back.lookAtGallery()
+      await back.sendLibrary()
+      expect(server.projects.get(project)?.title).toBe('Phone photos')
+      expect(server.marks(project, THREE)).toMatchObject({ rating: 4 })
+      expect(phone.rows('SELECT kind FROM changes')).toEqual([])
+    })
+
     it('changes nothing without an answer', async () => {
       const page = await go()
       const all = () => phone.rows('SELECT * FROM inProjects ORDER BY project, photo')

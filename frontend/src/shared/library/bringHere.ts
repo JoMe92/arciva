@@ -157,6 +157,10 @@ export async function bringHere(lib: Library): Promise<void> {
 /** Remembers what the server has, while the phone has the library alone. */
 const WAS = 'was.'
 
+/** In a statement about `projects` without an account: the server has it, so nobody makes it again. */
+export const WAS_THERE = `EXISTS (SELECT 1 FROM facts f WHERE f.scope = ''
+  AND f.name = '${WAS}project/' || projects.id)`
+
 /**
  * Without a server, everything is a photo or project of the phone. Files that are only on the
  * server stay out of its lists.

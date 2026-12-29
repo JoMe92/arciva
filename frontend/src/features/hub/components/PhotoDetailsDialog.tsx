@@ -12,6 +12,7 @@ import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
 import { canDo } from '../../../shared/library'
 import { t } from '../../../shared/i18n'
+import { needsServer } from '../../../shared/native'
 import LoadFailed from '../../../components/LoadFailed'
 
 type PhotoDetailsDialogProps = {
@@ -89,9 +90,11 @@ export default function PhotoDetailsDialog({
           </div>
         ) : (
           <p className="message">
-            {t(
-              'Only this phone has it so far. As soon as your server has it, you can change its date, place and texts.'
-            )}
+            {needsServer()
+              ? t('Changing the date, place and texts needs a server.')
+              : t(
+                  'Only this phone has it so far. As soon as your server has it, you can change its date, place and texts.'
+                )}
           </p>
         )}
         {error ? (

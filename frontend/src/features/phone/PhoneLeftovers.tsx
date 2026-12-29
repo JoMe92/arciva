@@ -14,6 +14,7 @@ import {
   type WaitingFor,
 } from '../../shared/library'
 import { count, t } from '../../shared/i18n'
+import { needsServer } from '../../shared/native'
 import OtherLibraryDialog from './OtherLibraryDialog'
 import ReplacedDialog from './ReplacedDialog'
 import { useLibraryAction, usePhoneLeftovers, usePhoneQuestions } from './usePhoneLibrary'
@@ -157,7 +158,11 @@ function DropDialog({ photos, onClose }: { photos: Dropped; onClose: () => void 
               )
             : t('None of them has stars or edits.')}
         </p>
-        <p>{t('The gallery of this phone and your server stay as they are.')}</p>
+        <p>
+          {needsServer()
+            ? t('The gallery of this phone stays as it is.')
+            : t('The gallery of this phone and your server stay as they are.')}
+        </p>
         {drop.error ? (
           <p role="alert" className="field-error">
             {drop.error.message}
@@ -260,11 +265,17 @@ export default function PhoneLeftovers() {
         }
       >
         <p>
-          {count(
-            gone.length,
-            '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.',
-            '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.'
-          )}
+          {needsServer()
+            ? count(
+                gone.length,
+                '{n} photo is not in the gallery any more. If it comes back, Arciva still knows its stars and edits.',
+                '{n} photos are not in the gallery any more. If they come back, Arciva still knows their stars and edits.'
+              )
+            : count(
+                gone.length,
+                '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.',
+                '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.'
+              )}
         </p>
         <ChangedOnes photos={gone} />
         <Names names={namesOf(gone)} />

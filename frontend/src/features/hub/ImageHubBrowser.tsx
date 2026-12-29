@@ -1774,11 +1774,13 @@ export default function ImageHubBrowser({
         ) : null}
         {pickedOnPhone ? (
           <p role="status" className="message">
-            {countOf(
-              pickedOnPhone,
-              '{n} photo is only on this phone, so it can only be added to a project. Everything else needs your server.',
-              '{n} photos are only on this phone, so they can only be added to a project. Everything else needs your server.'
-            )}
+            {needsServer()
+              ? t('Here you can add photos to a project. There you can rate, edit and export them.')
+              : countOf(
+                  pickedOnPhone,
+                  '{n} photo is only on this phone, so it can only be added to a project. Everything else needs your server.',
+                  '{n} photos are only on this phone, so they can only be added to a project. Everything else needs your server.'
+                )}
           </p>
         ) : null}
 

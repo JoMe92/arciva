@@ -95,8 +95,15 @@ async function open(path: string, { empty = false } = {}) {
   await waitFor(() => expect(document.querySelector('header')).toBeTruthy())
   await settled()
 }
+/** Nobody has a server here. Only the way to one may name it. */
+const namedServer = () => {
+  const text = document.body.textContent!.replaceAll('Connect with your server', '')
+  return /.{0,60}\b(your|the) server\b.{0,30}/i.exec(text)?.[0]
+}
+
 /** An error page would ask nobody either. */
 const nothingAsked = () => {
+  expect(namedServer()).toBeUndefined()
   expect(screen.queryByRole('alert')).toBeNull()
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 }
@@ -455,6 +462,8 @@ async function pressEverything(path: string, first: string[]) {
     for (const link of document.querySelectorAll('a'))
       if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
     if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
+    const named = namedServer()
+    if (named) problems.add(`${after}: ${named}`)
     // What is behind an error is not seen.
     if (screen.queryByRole('button', { name: 'Reload' })) problems.add(`${after}: an error`)
   }

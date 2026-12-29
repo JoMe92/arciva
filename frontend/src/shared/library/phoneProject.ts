@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import type { BackupRule, BackupStatus } from '../backup'
 import { newId } from '../newId'
+import { WAS_THERE } from './bringHere'
 import type { Library } from './library'
 import { NEW_ID, parts, type Step } from './rows'
 
@@ -34,7 +35,7 @@ export const keepCopies = (copies: Copies, now = Date.now()): Step[] =>
       {
         sql: `INSERT INTO changes (id, scope, kind, project, at)
               SELECT ${NEW_ID}, '', 'project', id, ? FROM projects
-              WHERE scope = '' AND id = ? AND confirmed = 0 AND NOT EXISTS
+              WHERE scope = '' AND id = ? AND confirmed = 0 AND NOT ${WAS_THERE} AND NOT EXISTS
                 (SELECT 1 FROM changes c WHERE c.scope = '' AND c.kind = 'project'
                  AND c.project = projects.id AND c.dataJson IS NULL)`,
         values: [now, project],

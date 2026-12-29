@@ -543,6 +543,7 @@ const texts: Texts = {
   Geometry: 'Geometrie',
   Versions: 'Versionen',
   Develop: 'Entwickeln',
+  'Developing a photo needs a server.': 'Um ein Foto zu entwickeln, braucht es einen Server.',
   'Your server can develop this photo as soon as it has it.':
     'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
   'Is this a scan? Then develop it here.': 'Ist das ein Scan? Dann entwickle ihn hier.',

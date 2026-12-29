@@ -1,141 +1,25 @@
 // @vitest-environment-options { "url": "https://arciva.invalid/" }
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import renderer from '@JoMe92/quickfix-renderer/quickfix_renderer_bg.wasm?url'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { expect, it, vi } from 'vitest'
 import app from '../App?raw'
-import { FakePhone, idOf } from '../../shared/library/__tests__/fakePhone'
+import { idOf } from '../../shared/library/__tests__/fakePhone'
 import type { PhotoSource } from '../../features/workspace/worker/client'
-import { ThemeProvider } from '../../shared/theme'
+import {
+  HERE,
+  nextPhone,
+  nothingAsked,
+  open,
+  outside,
+  phone,
+  PHOTO,
+  PROJECT,
+  refused,
+  settled,
+  stateOf,
+  WITH_SERVER,
+} from './phoneWithoutServer'
 
 /** Every page of the app on a phone that has no server. Nothing may leave it. */
-
-const outside: string[] = []
-const refused: string[] = []
-vi.mock('../../shared/api/send', async (original) => {
-  const real = await original<typeof import('../../shared/api/send')>()
-  return {
-    ...real,
-    send: async (url: string, init?: RequestInit) => {
-      const answer = await real.send(url, init)
-      if (answer.status === 501) refused.push(`${init?.method ?? 'GET'} ${url}`)
-      return answer
-    },
-  }
-})
-
-let phone: FakePhone
-const [PROJECT, PHOTO] = [idOf('aaaa'), idOf('1111')]
-
-// The largest page. Its code takes longer than a test waits for something to appear.
-beforeAll(async () => void (await import('../../features/workspace')), 240_000)
-beforeEach(() => {
-  Element.prototype.scrollTo = Element.prototype.scrollIntoView = () => {}
-  localStorage.clear()
-  outside.length = refused.length = 0
-  phone = new FakePhone('')
-  phone.photo({ id: PHOTO })
-  vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
-    // The app itself answers these, also without a server. The renderer is one of its own files.
-    const { pathname } = new URL(String(input), window.location.href)
-    if (!pathname.startsWith('/_phone/') && String(input) !== renderer) outside.push(String(input))
-    return Promise.reject(new TypeError('No request may leave the phone'))
-  })
-  // The worker for the models loads them past everything else.
-  for (const name of ['XMLHttpRequest', 'EventSource', 'WebSocket', 'Worker'])
-    vi.stubGlobal(
-      name,
-      class {
-        constructor(url?: string | URL) {
-          // The one for the pictures of the workspace only gets what the page has.
-          if (name === 'Worker' && !String(url).includes('modelWorker')) return
-          outside.push(`${name} ${url ?? ''}`)
-        }
-      }
-    )
-})
-afterEach(() => {
-  cleanup()
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
-  phone.remove()
-})
-
-const stateOf = (id: string) => phone.rows('SELECT state FROM photos WHERE id = ?', id)[0].state
-
-/** Until nothing more happens for a moment. */
-async function settled(pause = 60) {
-  for (let quiet = 0; quiet < 5; quiet++)
-    await act(() => new Promise((go) => setTimeout(go, pause)))
-}
-
-async function addProject() {
-  const { send } = await import('../../shared/api/send')
-  const made = await send('/v1/projects', {
-    method: 'POST',
-    body: JSON.stringify({ id: PROJECT, title: 'Trip' }),
-  })
-  expect(made.status).toBe(201)
-  const linked = await send(`/v1/projects/${PROJECT}/assets:link`, {
-    method: 'POST',
-    body: JSON.stringify({ asset_ids: [PHOTO] }),
-  })
-  expect(linked.ok).toBe(true)
-}
-
-async function open(path: string, { empty = false } = {}) {
-  window.history.replaceState(null, '', path)
-  const { startLibrary, openLibrary } = await import('../../shared/library')
-  startLibrary()
-  await openLibrary('this-phone')
-  if (!empty) await addProject()
-  const { default: App } = await import('../App')
-  render(
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
-  )
-  await waitFor(() => expect(document.querySelector('header')).toBeTruthy())
-  await settled()
-}
-/** Nobody has a server here. Only the way to one may name it. */
-const namedServer = () => {
-  const text = document.body.textContent!.replaceAll('Connect with your server', '')
-  return /.{0,60}\b(your|the) server\b.{0,30}/i.exec(text)?.[0]
-}
-
-/** An error page would ask nobody either. */
-const nothingAsked = () => {
-  expect(namedServer()).toBeUndefined()
-  expect(screen.queryByRole('alert')).toBeNull()
-  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
-}
-
-const HERE = [
-  '/',
-  '/share',
-  '/archive',
-  `/projects/${PROJECT}`,
-  '/library',
-  '/this-phone',
-  '/nothing-here',
-]
-const WITH_SERVER = [
-  '/trash',
-  '/similar',
-  '/sort-out',
-  '/people',
-  `/people/${PROJECT}`,
-  `/where-else/${PHOTO}`,
-  '/map',
-  '/switch',
-  '/devices',
-  '/galleries',
-  `/galleries/${PROJECT}`,
-  '/creations',
-  `/creations/${PROJECT}`,
-  '/color-profiles',
-  `/color-profiles/film/${PROJECT}`,
-]
 
 it('knows every page', () => {
   const pages = [...app.matchAll(/<Route path="([^"]+)"/g)].map(([, path]) => path)
@@ -334,8 +218,7 @@ it('says that it still works while the library looks at the whole gallery', asyn
 
 it('begins on the start page, and not with the welcome of a new account', async () => {
   // No photos either, as on a new phone.
-  phone.remove()
-  phone = new FakePhone('')
+  nextPhone()
   await open('/', { empty: true })
   expect(window.location.pathname).toBe('/')
   expect(screen.getByText('No projects yet')).toBeInTheDocument()
@@ -617,136 +500,3 @@ it('does not load the models of the tools for objects', async () => {
   await fillGap(image, () => {}, signal).catch(() => undefined)
   expect(outside).toEqual([])
 })
-
-/**
- * Everything that can be pressed or filled in now, by its name. The ones of a kind do the same, and
- * so do all fields for a number.
- */
-function pressable() {
-  const found = new Map<string, HTMLElement>()
-  const all = document.querySelectorAll<HTMLElement>(
-    'button, summary, input:not([type=file], [type=range]), textarea, select, ' +
-      '[role=menuitem], [role=tab], [role=switch], [role=option]'
-  )
-  for (const element of all) {
-    if (element.matches(':disabled, [aria-disabled=true]')) continue
-    const place = element.closest('[role=dialog], [role=menu], header, nav, aside, main')
-    const label = (element as HTMLInputElement).labels?.[0]?.textContent
-    const name = element.getAttribute('aria-label') ?? label ?? element.textContent ?? ''
-    if (name.endsWith('enter a number')) continue
-    const key = `${place?.getAttribute('aria-label') ?? place?.tagName ?? ''} > ${name.trim()}`
-    if (!found.has(key)) found.set(key, element)
-  }
-  return found
-}
-
-/** Presses it, fills in a text and sends it, or chooses the next option. */
-async function press(element: HTMLElement) {
-  if (element instanceof HTMLSelectElement)
-    fireEvent.change(element, { target: { value: element.options[1]?.value ?? '' } })
-  else if (element.matches('textarea, input:not([type=checkbox], [type=radio], [type=color])')) {
-    const type = element.getAttribute('type') ?? 'text'
-    const value = { date: '2026-06-01', number: '1' }[type] ?? 'Some text'
-    fireEvent.change(element, { target: { value } })
-    fireEvent.keyDown(element, { key: 'Enter' })
-  } else fireEvent.click(element)
-  await settled(20)
-}
-
-/** Whoever asks for a file gets one. */
-function chooseFiles() {
-  const click = HTMLElement.prototype.click
-  vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(function (this: HTMLElement) {
-    if (!(this instanceof HTMLInputElement) || this.type !== 'file') return click.call(this)
-    const [kind = '.jpg'] = this.accept.split(',').filter((one) => one.startsWith('.'))
-    const file = new File(['LUT_3D_SIZE 2'], `file${kind}`, { type: 'image/jpeg' })
-    fireEvent.change(this, { target: { files: [file] } })
-  })
-}
-
-const isWithServer = (href: string) =>
-  WITH_SERVER.some((page) => new URL(href).pathname.startsWith(page.replace(/^(\/[^/]+).*/, '$1')))
-
-/** What leads to a server, as "what was pressed: what it wanted". Begins after pressing `first`. */
-async function pressEverything(path: string, first: string[]) {
-  const problems = new Set<string>()
-  const pressed = new Set<string>()
-  const look = (after: string) => {
-    for (const wish of [...outside.splice(0), ...refused.splice(0)])
-      problems.add(`${after}: ${wish}`)
-    for (const link of document.querySelectorAll('a'))
-      if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
-    if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
-    const named = namedServer()
-    if (named) problems.add(`${after}: ${named}`)
-    // What is behind an error is not seen.
-    if (screen.queryByRole('button', { name: 'Reload' })) problems.add(`${after}: an error`)
-  }
-  const start = async (way: string[]) => {
-    cleanup()
-    phone.remove()
-    localStorage.clear()
-    phone = new FakePhone('')
-    phone.photo({ id: PHOTO })
-    phone.photo({ id: idOf('2222'), state: 'removed' })
-    await open(path)
-    look('at the start')
-    for (const key of [...first, ...way]) {
-      const step = pressable().get(key)
-      if (step) await press(step)
-    }
-  }
-  chooseFiles()
-  await start([])
-  look(first.join(' → '))
-  // The newest first: what a menu has just shown is still there.
-  const ways = [...pressable().keys()].map((key) => [key])
-  while (ways.length) {
-    const way = ways.pop()!
-    const last = way.at(-1)!
-    if (pressed.has(last)) continue
-    if (window.location.pathname !== path || !pressable().has(last)) await start(way.slice(0, -1))
-    pressed.add(last)
-    const before = pressable()
-    const element = before.get(last)
-    // It was only there for a moment, such as the button of a notice.
-    if (!element) continue
-    await press(element)
-    look(way.join(' → '))
-    // Another page has its own turn.
-    if (window.location.pathname === path)
-      for (const key of pressable().keys()) if (!before.has(key)) ways.push([...way, key])
-  }
-  return { problems: [...problems], pressed: [...pressed] }
-}
-
-const PLACES: [path: string, first: string[], among: string[]][] = [
-  ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
-  ['/archive', [], ['HEADER > More actions']],
-  ['/library', [], ['Add to project > Create', 'HEADER > Settings', 'Remove photos > Remove']],
-  [
-    '/this-phone',
-    [],
-    [
-      'MAIN > Add albums',
-      'MAIN > Bring back…',
-      'Bring photos back > Select all',
-      'MAIN > Read a file…',
-    ],
-  ],
-  [
-    `/projects/${PROJECT}`,
-    ['HEADER > Detail', 'HEADER > Edit'],
-    ['Export 1 photo > Export', 'Share and print > Social media image…', 'Photo panel > Retouch'],
-  ],
-]
-it.each(PLACES)(
-  'has nothing on %s that asks a server when it is pressed',
-  async (path, first, among) => {
-    const { problems, pressed } = await pressEverything(path, first)
-    expect(problems).toEqual([])
-    // Otherwise it has not seen much, and says nothing.
-    expect(pressed).toEqual(expect.arrayContaining(among))
-  },
-  900_000
-)

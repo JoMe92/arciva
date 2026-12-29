@@ -22,6 +22,8 @@ class GalleryItem(
     val sha256: String? = null,
     /** The photo that this phone made of it on the server. */
     val assetId: String? = null,
+    /** False if `taken` is only the date of the file. */
+    val isDated: Boolean = true,
 )
 
 /** How much the gallery tells at the moment. */
@@ -141,7 +143,7 @@ class GalleryCompare(
         for (photo in rows.values) {
             if (photo.id in withPlace || photo.state == PhotoRow.OLD) continue
             // Another library of this phone has taken its place, or it comes from another phone.
-            lost += Lost(photo, PlaceRow(photo.id, NOWHERE, null, photo.name, photo.size, photo.taken, ""))
+            lost += Lost(photo, PlaceRow(photo.id, NOWHERE, null, photo.name, photo.size, photo.fileDate ?: photo.taken, ""))
         }
         return lost
     }
@@ -282,7 +284,7 @@ class GalleryCompare(
         }
 
         val newPlaces = photoOf.mapNotNull { (item, photo) ->
-            PlaceRow(photo, item.spot, item.folder, item.name, item.size, item.taken, item.version)
+            PlaceRow(photo, item.spot, item.folder, item.name, item.size, item.taken, item.version, if (item.isDated) null else keepsDate(item))
                 .takeIf { it != placeAt[item.spot] }
         }
         val dead = if (!view.complete || !view.stable) {
@@ -294,6 +296,10 @@ class GalleryCompare(
         val new = created.mapNotNull(rows::get)
         return GalleryPlan(new, changed, newPlaces, dead, unread.toList(), added, gone, back, replaced)
     }
+
+    /** Android names no date, and the one in this file was read, if there is one. */
+    private fun keepsDate(item: GalleryItem) =
+        !item.isDated && placeAt[item.spot]?.run { version == item.version && isRead == true } == true
 
     private fun mayBeGone(photo: PhotoRow) =
         view.complete && view.stable && photo.id !in undecided && !isOnAbsentDrive(photo)
@@ -308,7 +314,8 @@ class GalleryCompare(
         size = item.size,
         width = item.width,
         height = item.height,
-        taken = item.taken,
+        taken = if (keepsDate(item)) taken else item.taken,
+        fileDate = if (keepsDate(item)) fileDate else null,
         added = item.added,
         album = item.album,
         kind = kind ?: item.kind,

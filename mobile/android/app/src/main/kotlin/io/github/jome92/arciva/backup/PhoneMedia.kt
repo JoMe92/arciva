@@ -6,6 +6,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +34,8 @@ class PhonePhoto(
     modified: Long,
     /** In milliseconds. */
     val taken: Long,
+    /** False if Android has no date of the photo, and `taken` is only that of the file. */
+    val isDated: Boolean,
     override val added: Long,
     override val albumId: String,
     val albumName: String,
@@ -61,6 +64,22 @@ class PhonePhoto(
     } catch (_: SecurityException) {
         null
     } catch (_: ErrnoException) {
+        null
+    }
+
+    /**
+     * The time on the clock of the camera, if Android does not know when the photo was taken: it leaves
+     * out dates without a time zone that are far from the date of the file. The server reads the same
+     * tags in the same order, and does not look at a time zone either. Null if there is none, or if the
+     * file cannot be read. Only what is on this phone is read, and of that not more than the head.
+     */
+    fun cameraDate(): Long? = try {
+        if (!type.startsWith("image/")) {
+            null
+        } else {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { CameraDate.of(ExifInterface(it.fileDescriptor)::getAttribute) }
+        }
+    } catch (_: IOException) {
         null
     }
 
@@ -178,6 +197,7 @@ class PhoneMedia(context: Context) {
                     modified = row.getLong(5),
                     // A picture without a date in it, such as a screenshot, has only that of the file.
                     taken = if (row.isNull(8)) row.getLong(5) * 1_000 else row.getLong(8),
+                    isDated = !row.isNull(8),
                     added = row.getLong(9) * 1_000,
                     albumId = row.getString(6) ?: "",
                     albumName = album,

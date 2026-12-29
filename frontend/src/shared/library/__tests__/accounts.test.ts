@@ -381,6 +381,26 @@ describe('a library that was taken over', () => {
     expect(await next.otherLibraries()).toHaveLength(1)
   })
 
+  // The app reads the date in a file for which Android has none, in one library after the other.
+  it.each([
+    ['this library', 'second account'],
+    ['the other one', 'server account'],
+  ])('knows a photo whose date was only read in %s', async (_, read) => {
+    const [day, copied] = [Date.UTC(2026, 4, 1), Date.UTC(2026, 5, 1)]
+    phone.photo({ id: TWO, name: `${ONE.slice(0, 4)}.jpg`, sha256: null })
+    phone.db.exec(`UPDATE photos SET taken = ${copied};
+      UPDATE photos SET fileDate = taken, taken = ${day} WHERE scope = '${read}';
+      INSERT INTO places (photo, volume, mediaId, dated) VALUES ('${ONE}', 'v', 1, 1)`)
+    const { otherLibraries, takeOverLibrary } = await start(phone, server)
+    await takeOverLibrary((await otherLibraries())[0].scope)
+    expect(phone.rows("SELECT id FROM photos WHERE scope = 'second account'")).toEqual([
+      { id: TWO },
+    ])
+    // The file is read once more if the row that has it now does not know the date.
+    const dated = read === 'server account' ? 0 : 1
+    expect(phone.rows('SELECT photo, dated FROM places')).toEqual([{ photo: TWO, dated }])
+  })
+
   it('is not offered again for a photo whose time is in the future', async () => {
     phone.db.exec(`UPDATE photos SET added = ${Date.now() + DAY}`)
     const { otherLibraries, takeOverLibrary } = await start(phone, server)
@@ -756,6 +776,28 @@ describe('a logout', () => {
       ).toEqual([{ id: FRESH }])
       expect(phone.rows("SELECT * FROM facts WHERE name LIKE 'take.%'")).toEqual([])
       expect(phone.rows("SELECT * FROM photos WHERE scope = ''")).toEqual([])
+    })
+
+    it.each([
+      ['before the logout', ''],
+      ['by the account', 'server account'],
+    ])('comes back as one photo if its date was only read %s', async (_, read) => {
+      const page = await go()
+      await page.bringHere()
+      await page.partLibrary('phone')
+      await alone()
+      phone.scope = 'server account'
+      const again = idOf('6666')
+      phone.photo({ id: again, sha256: null, name: `${ONE.slice(0, 4)}.jpg` })
+      phone.db.exec(`UPDATE photos SET fileDate = taken, taken = ${Date.UTC(2026, 4, 1)}
+          WHERE scope = '${read}';
+        INSERT INTO places (photo, volume, mediaId, dated) VALUES ('${again}', 'v', 1, 1)`)
+      await start(phone, server)
+      expect(phone.rows('SELECT id FROM photos WHERE id IN (?, ?)', ONE, again)).toEqual([
+        { id: ONE },
+      ])
+      const dated = read ? 0 : 1
+      expect(phone.rows('SELECT photo, dated FROM places')).toEqual([{ photo: ONE, dated }])
     })
 
     it.each<[string, () => unknown]>([

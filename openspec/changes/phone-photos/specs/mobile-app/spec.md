@@ -295,6 +295,10 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** a user edits a photo, closes the app, opens it the next day and exports the photo
 - **THEN** the edits are still there, the export has them, and the photo in the gallery is as it was
 
+#### Scenario: Photo of a camera without a time zone
+- **WHEN** a photo is copied to the phone days after it was taken, and the date in it has no time zone
+- **THEN** the timeline shows it on the day on the clock of the camera, and it stays there after a server is connected
+
 #### Scenario: Something that needs a server
 - **WHEN** a user opens a RAW file or looks for the search
 - **THEN** the app shows the picture inside the RAW file, offers no search, and says that a server adds both

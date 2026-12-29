@@ -41,6 +41,7 @@ from backend.desktop.server import (
     listen,
     who_answers,
 )
+from backend.desktop.window import before_show
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -153,15 +154,17 @@ def _serve(data_dir: Path, host: str, port: int) -> int:
         return 1
     server = DesktopServer(sock, data_dir, network_port=None)
     server.start()
-    print(f"Arciva runs at http://localhost:{port}", flush=True)
-    if host in ("127.0.0.1", "localhost"):
-        print(
-            "Only this computer can open it. For other devices, run "
-            f"`tailscale serve --bg {port}`, or see docs/desktop.md.",
-            flush=True,
-        )
-    _wait_for_end(server)
-    server.stop()
+    try:
+        print(f"Arciva runs at http://localhost:{port}", flush=True)
+        if host in ("127.0.0.1", "localhost"):
+            print(
+                "Only this computer can open it. For other devices, run "
+                f"`tailscale serve --bg {port}`, or see docs/desktop.md.",
+                flush=True,
+            )
+        _wait_for_end(server)
+    finally:
+        server.stop()
     return 0
 
 
@@ -197,7 +200,7 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
         # The window shows nothing but the pages of this program.
         os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
     if folders:
-        # Behind the "#", so that it is in no request and no log. The page takes it away.
+        # The page removes the fragment. It stays out of requests and logs.
         url = f"{url}/#window={folders.key}"
     window = webview.create_window(
         "Arciva",
@@ -208,6 +211,7 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
         # Otherwise pywebview forbids it on the whole page, and nothing can be copied.
         text_select=True,
     )
+    window.events.before_show += before_show
     if folders:
 
         def ask(start: str) -> str | None:
@@ -275,16 +279,18 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
         folders = WindowFolders()
         server = DesktopServer(sock, data_dir, network_port=port, folders=folders)
         server.start()
-    url = f"http://127.0.0.1:{local_port}"
-    if browser or not _show(url, data_dir, check, folders):
-        if check:
-            return 1
-        webbrowser.open(url)
+    try:
+        url = f"http://127.0.0.1:{local_port}"
+        if browser or not _show(url, data_dir, check, folders):
+            if check:
+                return 1
+            webbrowser.open(url)
+            if server:
+                print(f"Arciva runs at {url}. Press Ctrl+C to end it.", flush=True)
+                _wait_for_end(server)
+    finally:
         if server:
-            print(f"Arciva runs at {url}. Press Ctrl+C to end it.", flush=True)
-            _wait_for_end(server)
-    if server:
-        server.stop()
+            server.stop()
     return 0
 
 

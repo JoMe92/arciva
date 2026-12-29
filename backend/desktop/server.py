@@ -82,6 +82,13 @@ def who_answers(port: int, secret_key: str) -> Answer:
 
 
 class _Server(uvicorn.Server):
+    startup_done: asyncio.Event | None = None
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets=sockets)
+        if self.startup_done:
+            self.startup_done.set()
+
     @contextlib.contextmanager
     def capture_signals(self) -> Iterator[None]:
         """Signals are for the program, which stops all of its servers."""
@@ -109,6 +116,7 @@ class NetworkAccess:
         self._server: _Server | None = None
         self._task: asyncio.Task[None] | None = None
         self._watcher: asyncio.Task[None] | None = None
+        self._opened = asyncio.Event()
         self._addresses: tuple[str, ...] = ()
         #: Our address at home, for the moments in which the network is not known.
         self._at_home: str | None = None
@@ -149,6 +157,7 @@ class NetworkAccess:
         except OSError:
             self._preferences.set("network_scope", before)
             raise
+        self._opened.set()
 
     def _wanted(self) -> tuple[str, ...]:
         """The addresses to open now. Asks the system, which can take a while."""
@@ -203,10 +212,16 @@ class NetworkAccess:
     async def _watch(self) -> None:
         """A laptop moves to other networks while the program runs."""
         while True:
-            try:
-                await self.adapt()
-            except OSError as exc:
-                logger.warning("Not reachable in the network: %s", exc)
+            if not self.enabled and not self._addresses:
+                # Only a change in Settings can open it. set_scope checks the
+                # addresses itself, so the first periodic check can wait.
+                self._opened.clear()
+                await self._opened.wait()
+            else:
+                try:
+                    await self.adapt()
+                except OSError as exc:
+                    logger.warning("Not reachable in the network: %s", exc)
             await asyncio.sleep(LOOK_SECONDS)
 
     def close(self) -> None:
@@ -287,21 +302,28 @@ class DesktopServer:
         # The first account needs no code there. See services/setup_code.py.
         app.state.is_window = access is not None
         app.state.window_folders = self._folders
+
         self._server = _server(app)
+        startup_done = self._server.startup_done = asyncio.Event()
         task = asyncio.create_task(self._server.serve(sockets=[self._sock]))
-        while not self._server.started and not task.done():
-            await asyncio.sleep(0.05)
+        # A failure before startup must wake the launcher too. Keep serving
+        # while the network and any helper of this computer start.
+        task.add_done_callback(lambda _: startup_done.set())
+        await startup_done.wait()
         if not self._server.started:
             await task
             raise RuntimeError("see the log")
-        if access:
-            await access.start()
-        self._ready.set()
-        if helping:
-            try:
-                await helping.start_if_wanted()
-            except OSError:
-                logger.exception("The helper could not start")
-        await task
-        if access:
-            await access.finish()
+        try:
+            if access:
+                await access.start()
+            self._ready.set()
+            if helping:
+                try:
+                    await helping.start_if_wanted()
+                except OSError:
+                    logger.exception("The helper could not start")
+
+            await task
+        finally:
+            if access:
+                await access.finish()

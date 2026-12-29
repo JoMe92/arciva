@@ -196,6 +196,13 @@ Arciva needs a connection to the server then. Without one, it opens, but does no
 
 In a project, the bar at the bottom leads to **Photos**, **Edit**, **Info**, **Project** and **Export**.
 
+With a photo open, tap **⋮**. Choose a tab at the top of the menu. Arciva shows only the tabs with commands you can use.
+
+- **Actions** lets you copy edits, turn the photo, remove it from this project or move it to the trash.
+- **Photo info** lets you change the date, place, title and keywords.
+- **Share** has printing, galleries, collages, social media images and the slideshow.
+- **Project** lets you work with stacks, add the photo to another project, keep photos on the phone and open the settings.
+
 ![A project on a phone](images/phone-grid.webp "Photos") ![An open photo on a phone](images/phone-photo.webp "One photo") ![Editing on a phone](images/phone-edit.webp "Editing")
 
 | Gesture | Effect |

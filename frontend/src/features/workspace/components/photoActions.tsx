@@ -157,7 +157,13 @@ export function shareItems({
 }
 
 /** Changes the photos themselves. */
-export function photoItems({
+export function photoItems(actions: PhotoActions): MenuItem[] {
+  const { edits, info, organize, remove } = photoItemGroups(actions)
+  return [...edits, ...info, ...organize, ...remove]
+}
+
+/** The open photo on a phone shows these groups on separate tabs. */
+export function photoItemGroups({
   selectedCount,
   onCopyEdits,
   onPasteEdits,
@@ -178,8 +184,8 @@ export function photoItems({
   stack,
   onToProject,
   onRemove,
-}: PhotoActions): MenuItem[] {
-  return usable([
+}: PhotoActions) {
+  const edits = usable([
     {
       key: 'copy-edits',
       shortcut: 'C',
@@ -223,6 +229,8 @@ export function photoItems({
       onSelect: () => onUpright?.(),
       disabled: !onUpright,
     },
+  ])
+  const info = usable([
     {
       key: 'date',
       label: t('Change capture date…'),
@@ -281,6 +289,8 @@ export function photoItems({
       onSelect: () => onChangeFilmData?.(),
       disabled: !onChangeFilmData,
     },
+  ])
+  const organize = usable([
     {
       key: 'compare',
       shortcut: t('Shift + C'),
@@ -353,6 +363,8 @@ export function photoItems({
       onSelect: () => onToProject?.(true),
       disabled: !onToProject,
     },
+  ])
+  const remove = usable([
     {
       key: 'remove',
       shortcut: 'Delete',
@@ -375,4 +387,5 @@ export function photoItems({
         ]
       : []),
   ])
+  return { edits, info, organize, remove }
 }

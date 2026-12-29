@@ -208,6 +208,12 @@ The menu of a project SHALL only have entries that can be used at the moment, in
 - **WHEN** a user opens the menu while a photo is open
 - **THEN** the entries for this photo are there, and on a phone none for the whole application except the settings
 
+#### Scenario: Commands for an open project photo on a phone
+- **WHEN** a user opens "More actions" for a project photo on a phone
+- **THEN** one sheet SHALL show the available commands in peer tabs for "Actions" (edits, turning and removal), "Photo info" (changes to the data), "Share" (output and slideshow) and "Project" (organizing photos, device copies and settings)
+- **AND** empty tabs SHALL be omitted, only one list SHALL be visible at a time and no entry SHALL open another menu
+- **AND** the tabs SHALL stay visible when the list scrolls, the arrow keys SHALL work in both the tabs and the list, and Escape SHALL return focus to "More actions" with the same photo open
+
 #### Scenario: Automatic corrections
 - **WHEN** a user chooses "Auto" in the header on a wide screen
 - **THEN** exposure, white balance and horizon can be corrected one by one or together

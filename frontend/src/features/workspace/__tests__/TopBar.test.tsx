@@ -5,6 +5,8 @@ import { vi } from 'vitest'
 import AnalysisStatus from '../../ai/AnalysisStatus'
 import { AI_KEY } from '../../ai/useAi'
 import { TopBar } from '../components/TopBar'
+import german from '../../../locales/de'
+import { setTexts } from '../../../shared/i18n'
 import { type WorkspaceFilterControls } from '../types'
 import { ThemeProvider } from '../../../shared/theme'
 
@@ -178,6 +180,164 @@ describe('TopBar layout', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
+  describe('MENU-5: an open project photo on a phone', () => {
+    const photo = {
+      ...baseProps,
+      view: 'detail',
+      layout: 'mobile',
+      photoPosition: '1 of 23',
+      selectedCount: 1,
+      shownCount: 23,
+      onQuickFix: vi.fn(),
+      keepOnPhone: { label: 'Keep on this phone', disabled: false, onSelect: vi.fn() },
+      onSlideshow: vi.fn(),
+      onOpenSocialExport: vi.fn(),
+      onCompose: vi.fn(),
+      onPrint: vi.fn(),
+      onShareGallery: vi.fn(),
+      onCopyEdits: vi.fn(),
+      onTurn: vi.fn(),
+      onUpright: vi.fn(),
+      onChangeDate: vi.fn(),
+      onChangePlace: vi.fn(),
+      onChangeTexts: vi.fn(),
+      onToProject: vi.fn(),
+      onRemove: vi.fn(),
+    } as const
+    const labels = () => {
+      const menu = screen.getByRole('menu')
+      expect(menu.querySelector('[aria-haspopup="menu"]')).toBeNull()
+      return Array.from(menu.querySelectorAll('button'), (item) => item.dataset.menuLabel)
+    }
+    const press = (key: string, shiftKey = false) =>
+      fireEvent.keyDown(document.activeElement!, { key, shiftKey })
+
+    beforeEach(() => {
+      vi.stubGlobal('innerWidth', 360)
+    })
+
+    it('splits all 20 commands by purpose and names their scope', () => {
+      render(
+        <ThemeProvider>
+          <TopBar {...photo} />
+        </ThemeProvider>
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Actions',
+        'Photo info',
+        'Share',
+        'Project',
+      ])
+      expect(labels()).toEqual([
+        'Auto',
+        'Copy edits',
+        'Turn left',
+        'Turn right',
+        'Turn upright',
+        'Remove from project',
+        'Move to trash',
+      ])
+      fireEvent.click(screen.getByRole('tab', { name: 'Photo info' }))
+      expect(labels()).toEqual(['Change capture date…', 'Change place…', 'Title and keywords…'])
+      fireEvent.click(screen.getByRole('tab', { name: 'Project' }))
+      expect(labels()).toEqual([
+        'Add this photo to project…',
+        'New project from this photo…',
+        'Keep on this phone',
+        'Next photo after rating',
+        'Settings',
+      ])
+      fireEvent.click(screen.getByRole('tab', { name: 'Share' }))
+      expect(labels()).toEqual([
+        'Social media image…',
+        'New collage, book or film…',
+        'Print 1 photo…',
+        'Share gallery of 23 photos',
+        'Slideshow of 23 photos',
+      ])
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Print 1 photo…' }))
+      expect(photo.onPrint).toHaveBeenCalledOnce()
+      expect(screen.queryByRole('menu')).toBeNull()
+    })
+
+    it('keeps optional commands reachable with keys and returns focus on Escape', () => {
+      vi.stubGlobal('innerWidth', 844)
+      vi.stubGlobal('innerHeight', 390)
+      render(
+        <ThemeProvider>
+          <TopBar
+            {...photo}
+            onUndo={vi.fn()}
+            onPasteEdits={vi.fn()}
+            onPasteChosen={vi.fn()}
+            onDevelopFilm={vi.fn()}
+            onChangeFilmData={vi.fn()}
+            onToggleAnalogTools={vi.fn()}
+            onToggleSource={vi.fn()}
+            onChangeKind={vi.fn()}
+            keepOnPhone={{ ...photo.keepOnPhone, onSmall: vi.fn() }}
+            onPhonePhotos={vi.fn()}
+            stack={{ open: true, onToggle: vi.fn(), onPutOnTop: vi.fn(), onUnstack: vi.fn() }}
+          />
+        </ThemeProvider>
+      )
+      const more = screen.getByRole('button', { name: 'More actions' })
+      fireEvent.click(more)
+      expect(labels()).toHaveLength(11)
+      expect(labels()).toContain('Paste some edits…')
+      expect(screen.getByRole('menuitem', { name: 'Undo last edit' })).toHaveFocus()
+      press('Tab', true)
+      press('ArrowRight')
+      expect(screen.getByRole('tab', { name: 'Photo info', selected: true })).toHaveFocus()
+      expect(labels()).toContain('Film data…')
+      expect(labels()).toContain('Kind of photo…')
+      press('End')
+      expect(labels()).toHaveLength(11)
+      expect(labels()).toContain('Photos of this phone')
+      press('Tab')
+      expect(screen.getByRole('menuitem', { name: 'Close stack' })).toHaveFocus()
+      press('ArrowDown')
+      expect(screen.getByRole('menuitem', { name: 'Put on top of the stack' })).toHaveFocus()
+      press('Escape')
+      expect(more).toHaveFocus()
+      fireEvent.click(more)
+      expect(screen.getByRole('tab', { name: 'Actions', selected: true })).toBeVisible()
+      press('Tab', true)
+      press('Escape')
+      expect(more).toHaveFocus()
+    })
+
+    it('omits empty tabs and keeps German names when no total is known', () => {
+      setTexts(german.texts)
+      try {
+        render(
+          <ThemeProvider>
+            <TopBar
+              {...baseProps}
+              selectedCount={1}
+              layout="mobile"
+              view="detail"
+              photoPosition="1 von 3"
+              onChangeDate={vi.fn()}
+              onShareGallery={vi.fn()}
+            />
+          </ThemeProvider>
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen' }))
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+          'Fotoinfos',
+          'Teilen',
+          'Projekt',
+        ])
+        fireEvent.click(screen.getByRole('tab', { name: 'Teilen' }))
+        expect(labels()).toEqual(['Galerie teilen'])
+      } finally {
+        setTexts({})
+      }
+    })
+  })
+
   it('shows only what belongs to the open photo on a phone', () => {
     render(
       <ThemeProvider>
@@ -193,6 +353,7 @@ describe('TopBar layout', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Project' }))
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull()
     expect(screen.queryByRole('menuitemcheckbox', { name: 'Stack RAW and JPEG pairs' })).toBeNull()

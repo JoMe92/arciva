@@ -123,6 +123,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 
 - **Header** (`TopBar.tsx`): the word "Projects" as the way back, the name of the project (a click renames it), progress and the state of saving, then size of the tiles, the view, filters, "Auto", "Export", "Share", the assistant and the menu. On a phone only back, name, progress, filters, the assistant and the menu are left.
 - **Three menus:** "Share" makes something out of the photos, "Actions" beside the number of chosen photos changes them, and ⋮ has the project and the application (MENU-6).
+- **With a photo open on a phone**, ⋮ shows [tabs by purpose](components.md#menu) for "Actions", "Photo info", "Share" and "Project". The last one includes "Settings". The user guide and logging out stay in ⋮ above the grid.
 - **Comparing** two to four selected photos starts with "Compare" above the grid, left of the order, on a phone in the same row. With an open photo it is in the menu "Actions". It is not in the header, where it moved every other control.
 - **Left panel "Project"** (`Sidebar.tsx`): the days of the project, its data, and the import. On a phone it is the part "Project" of the navigation.
 - **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).

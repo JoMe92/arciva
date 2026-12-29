@@ -443,6 +443,7 @@ const texts: Texts = {
   Cull: 'Fotos sichten',
   'Actions for these photos': 'Aktionen für diese Fotos',
   Actions: 'Aktionen',
+  'Photo info': 'Fotoinfos',
   // features/workspace/components/PasteEditsDialog.tsx
   'Paste some edits': 'Bearbeitung teilweise einfügen',
   'To {count} photos': 'In {count} Fotos',

@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MenuEntries, { handleMenuKey, menuEntries, type MenuItem } from './MenuEntries'
+import Tabs, { type Tab } from './Tabs'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { t } from '../shared/i18n'
 
 export type OverflowMenuItem = MenuItem
+type MenuTab = Tab<string> & { items: MenuItem[] }
+type MenuContent = { items: MenuItem[]; tabs?: never } | { tabs: MenuTab[]; items?: never }
 
 const MENU_WIDTH = 248
 const MARGIN = 12
@@ -25,11 +28,11 @@ export function MoreIcon(props: React.SVGProps<SVGSVGElement>) {
  */
 export function OverflowMenu({
   items,
+  tabs,
   label = t('More actions'),
   trigger,
   disabled,
-}: {
-  items: OverflowMenuItem[]
+}: MenuContent & {
   label?: string
   /** A button with a text instead of the three dots. */
   trigger?: { content: React.ReactNode; className: string }
@@ -95,37 +98,118 @@ export function OverflowMenu({
               className={`fixed inset-0 z-[80] ${compact ? 'flex items-end justify-center bg-black/40' : ''}`}
               onClick={() => close()}
             >
-              <div
-                ref={menuRef}
-                role="menu"
-                aria-label={label}
-                onClick={(event) => event.stopPropagation()}
-                onKeyDown={(event) => handleMenuKey(event, menuRef.current, close)}
-                className={`overflow-y-auto border border-border bg-surface p-1.5 text-text shadow-xl ${
-                  compact
-                    ? 'sheet-in safe-x max-h-[85dvh] w-full max-w-xl rounded-t-dialog'
-                    : 'absolute rounded-card'
-                }`}
-                style={
-                  compact
-                    ? undefined
-                    : {
-                        ...position,
-                        width: MENU_WIDTH,
-                        maxHeight: `calc(100dvh - ${(position.top ?? position.bottom ?? 0) + MARGIN}px)`,
-                      }
-                }
-              >
-                {compact ? (
-                  <p className="px-3 pb-1 pt-2 text-xs font-semibold text-text-muted">{label}</p>
-                ) : null}
-                <MenuEntries items={items} onChosen={close} />
-                {compact ? <div className="safe-bottom" /> : null}
-              </div>
+              {tabs && tabs.length > 1 ? (
+                <MenuSheet tabs={tabs} label={label} menuRef={menuRef} close={close} />
+              ) : (
+                <div
+                  ref={menuRef}
+                  role="menu"
+                  aria-label={label}
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => handleMenuKey(event, menuRef.current, close)}
+                  className={`overflow-y-auto border border-border bg-surface p-1.5 text-text shadow-xl ${
+                    compact
+                      ? 'sheet-in safe-x max-h-[85dvh] w-full max-w-xl rounded-t-dialog'
+                      : 'absolute rounded-card'
+                  }`}
+                  style={
+                    compact
+                      ? undefined
+                      : {
+                          ...position,
+                          width: MENU_WIDTH,
+                          maxHeight: `calc(100dvh - ${(position.top ?? position.bottom ?? 0) + MARGIN}px)`,
+                        }
+                  }
+                >
+                  {compact ? (
+                    <p className="px-3 pb-1 pt-2 text-xs font-semibold text-text-muted">{label}</p>
+                  ) : null}
+                  <MenuEntries items={items ?? tabs?.[0]?.items ?? []} onChosen={close} />
+                  {compact ? <div className="safe-bottom" /> : null}
+                </div>
+              )}
             </div>,
             document.body
           )
         : null}
     </>
+  )
+}
+
+/** One flat menu at a time. The tabs stay in reach when the entries scroll. */
+function MenuSheet({
+  tabs,
+  label,
+  menuRef,
+  close,
+}: {
+  tabs: MenuTab[]
+  label: string
+  menuRef: React.RefObject<HTMLDivElement | null>
+  close: () => void
+}) {
+  const [selected, setSelected] = useState(tabs[0].value)
+  const tab = tabs.find(({ value }) => value === selected) ?? tabs[0]
+  const panelId = useId()
+  const focusTab = (value: string) => document.getElementById(`tab-${value}`)?.focus()
+
+  return (
+    <div
+      className="sheet-in safe-x flex h-[85dvh] w-full max-w-xl flex-col rounded-t-dialog border border-border bg-surface p-1.5 text-text shadow-xl"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div
+        className="shrink-0 [&_.tab]:min-h-control"
+        onKeyDown={(event) => {
+          event.stopPropagation()
+          if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
+            event.preventDefault()
+            close()
+          } else if (['Tab', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
+            event.preventDefault()
+            menuEntries(menuRef.current)
+              .at(event.key === 'ArrowUp' ? -1 : 0)
+              ?.focus()
+          }
+        }}
+      >
+        <p className="px-3 pb-1 pt-2 text-xs font-semibold text-text-muted">{label}</p>
+        <Tabs
+          label={label}
+          tabs={tabs}
+          value={tab.value}
+          panelId={panelId}
+          onChange={(value) => {
+            setSelected(value)
+            // A click normally leaves the tab. Here the keys still belong to the sheet.
+            focusTab(value)
+          }}
+        />
+      </div>
+      <div
+        key={tab.value}
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={`tab-${tab.value}`}
+        className="min-h-0 overflow-y-auto"
+      >
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={tab.label}
+          onKeyDown={(event) => {
+            if (event.key === 'Tab' && event.shiftKey) {
+              event.preventDefault()
+              event.stopPropagation()
+              focusTab(tab.value)
+            } else handleMenuKey(event, menuRef.current, close)
+          }}
+        >
+          <MenuEntries items={tab.items} onChosen={close} />
+        </div>
+        <div className="safe-bottom" />
+      </div>
+    </div>
   )
 }

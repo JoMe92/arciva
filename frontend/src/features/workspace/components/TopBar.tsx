@@ -46,6 +46,7 @@ import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import {
   apart,
+  photoItemGroups,
   photoItems,
   shareItems,
   slideshowLabel,
@@ -265,7 +266,7 @@ export function TopBar({
   /** A phone shows what belongs to the open photo, and the rest over all photos. */
   const photoOpen = compact && photoPosition !== undefined
 
-  const allItems: OverflowMenuItem[] = [
+  const corrections: OverflowMenuItem[] = [
     ...(compact && onUndo
       ? [
           {
@@ -298,6 +299,8 @@ export function TopBar({
           },
         ]
       : []),
+  ]
+  const phoneItems: OverflowMenuItem[] = [
     ...(keepOnPhone
       ? [
           {
@@ -330,17 +333,16 @@ export function TopBar({
           },
         ]
       : []),
-    {
-      key: 'slideshow',
-      shortcut: 'S',
-      label: slideshowLabel(actions),
-      icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
-      onSelect: () => onSlideshow?.(),
-      disabled: !onSlideshow,
-    },
-    // Phones have no room for menus of their own.
-    ...(compact ? apart(shares) : []),
-    ...(compact && !actionsInBar ? apart(photoItems(actions)) : []),
+  ]
+  const slideshow: OverflowMenuItem = {
+    key: 'slideshow',
+    shortcut: 'S',
+    label: slideshowLabel(actions),
+    icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
+    onSelect: () => onSlideshow?.(),
+    disabled: !onSlideshow,
+  }
+  const settings: OverflowMenuItem[] = [
     ...(photoOpen
       ? []
       : [
@@ -418,7 +420,39 @@ export function TopBar({
         ]
       : []),
   ]
-  const menuItems = usable(allItems)
+  function moreActions() {
+    if (photoOpen && !actionsInBar) {
+      const { edits, info, organize, remove } = photoItemGroups(actions)
+      const tabs = [
+        {
+          value: 'photo-actions',
+          label: t('Actions'),
+          items: usable([...corrections, ...apart(edits), ...remove]),
+        },
+        { value: 'photo-info', label: t('Photo info'), items: info },
+        {
+          value: 'photo-share',
+          label: t('Share'),
+          items: usable([...shares, ...apart([slideshow])]),
+        },
+        {
+          value: 'photo-project',
+          label: t('Project'),
+          items: usable([...organize, ...apart(phoneItems), ...settings]),
+        },
+      ]
+      return <OverflowMenu tabs={tabs.filter((tab) => tab.items.length)} />
+    }
+    const items = usable([
+      ...corrections,
+      ...phoneItems,
+      slideshow,
+      ...(compact ? apart(shares) : []),
+      ...(compact && !actionsInBar ? apart(photoItems(actions)) : []),
+      ...settings,
+    ])
+    return <OverflowMenu items={items} />
+  }
 
   const toggleFilters = () => {
     if (filtersOpen) {
@@ -533,7 +567,7 @@ export function TopBar({
             ) : null}
             <SaveStatus compact />
             <AgentButton compact />
-            <OverflowMenu items={menuItems} />
+            {moreActions()}
           </div>
         </div>
         {dialogs}
@@ -684,7 +718,7 @@ export function TopBar({
             {wide ? t('Settings') : null}
           </button>
         ) : null}
-        <OverflowMenu items={menuItems} />
+        {moreActions()}
       </div>
       {dialogs}
     </header>

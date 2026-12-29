@@ -393,6 +393,18 @@ async def test_leads_the_user_to_pages_and_controls(chat, add_photo):  # noqa: F
     place = call.turn.answer.open
     assert (place.project_id, place.photo_id) == (add_photo.project_id, photo)
     assert place.point_at == [["Edit"], ["Crop"], ["Crop photo"]]
+    await call("how_to", topic="dates", show=True)
+    assert call.turn.answer.open.point_at == [
+        ["Actions for these photos", "More actions"],
+        ["Photo info"],
+        ["Change capture date"],
+    ]
+    await call("how_to", topic="social media", show=True)
+    assert call.turn.answer.open.point_at == [
+        ["Share and print", "More actions"],
+        ["Share"],
+        ["Social media image"],
+    ]
     await call("open_page", page="settings", theme="dark")
     place = call.turn.answer.open
     assert (place.page, place.theme) == ("settings", "dark")

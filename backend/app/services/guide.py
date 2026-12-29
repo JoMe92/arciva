@@ -208,21 +208,21 @@ TOPICS: dict[str, Topic] = {
         (_PHOTOS, "Turn upright"),
     ),
     "dates": Topic(
-        "Open or select photos, “Actions” (on phones “More actions”), “Change capture "
-        "date”: “Set” one date, "
+        "Open a photo and choose “Actions” (on phones “More actions”, “Photo info”), "
+        "then “Change capture date”. “Set” one date, "
         "“Move” by days, hours and minutes for a camera with a wrong clock, or “From "
         "file” to return to the original date. The file itself does not change.",
         "photo",
-        (_PHOTOS, "Change capture date"),
+        (_PHOTOS, "Photo info", "Change capture date"),
     ),
     "texts": Topic(
-        "Open or select photos, “Actions” (on phones “More actions”), “Title and "
-        "keywords”. One photo shows "
+        "Open a photo and choose “Actions” (on phones “More actions”, “Photo info”), "
+        "then “Title and keywords”. One photo shows "
         "its title, caption, keywords and copyright; for several, filled fields are set "
         "for all and keywords can be added or removed. The search finds them and "
         "exports contain them. The original file does not change.",
         "photo",
-        (_PHOTOS, "Title and keywords"),
+        (_PHOTOS, "Photo info", "Title and keywords"),
     ),
     "export": Topic(
         "Open or select photos and choose “Export”. “To share” makes small JPEGs, “Full "
@@ -233,15 +233,16 @@ TOPICS: dict[str, Topic] = {
         ("Export",),
     ),
     "social media": Topic(
-        "Open a photo in a project, “Share” (on phones “More actions”), “Social media "
-        "image”: puts it on a background in the format of a post or story, or with "
+        "Open a photo in a project. On phones open “More actions” first. Under “Share”, "
+        "“Social media image” puts it on a background in the format of a post or story. "
         "“Fill” cuts it to fill the format. Drag the photo to choose the section.",
         "photo",
-        (_SHARE, "Social media image"),
+        (_SHARE, "Share", "Social media image"),
     ),
     "share gallery": Topic(
         "Shows photos to others with a link; they need no account. In a project “Share” "
-        "at the top, in the library select photos first, on phones “More actions”: "
+        "at the top, in the library select photos first. For an open project photo "
+        "on a phone choose “More actions”, “Share”, then "
         "“Share gallery”. “What is the gallery for?” turns on what visitors need, and "
         "every option can be changed below. “Who should be able to open it?”: “Everybody "
         "with the link, on the internet” needs a gallery host, which the owner of the "
@@ -253,7 +254,7 @@ TOPICS: dict[str, Topic] = {
         "begin anew, and what they said before stays visible for the owner. “Shared "
         "galleries” in the library lists all, with “Copy link”.",
         "project",
-        (_SHARE, _GALLERY),
+        (_SHARE, "Share", _GALLERY),
     ),
     "connect fly.io": Topic(
         "For galleries on the internet, the owner of the server connects a small server, "
@@ -311,7 +312,7 @@ TOPICS: dict[str, Topic] = {
         "in another way. After later edits, “Update photos” in the gallery shows them "
         "with the same link.",
         "project",
-        (_SHARE, _GALLERY),
+        (_SHARE, "Share", _GALLERY),
     ),
     "similar": Topic(
         "“Similar photos” in the library shows groups that look nearly the same and "

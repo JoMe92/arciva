@@ -54,7 +54,7 @@ Select two to four photos and choose **Compare** above them, or press `Shift`+`C
 
 ## Slideshow
 
-**Slideshow** in the menu **⋮**, or `S`, shows the photos of the project one after the other on the whole screen, with your edits. It starts at the current photo and shows what the filters let through. If you select several photos, it shows only those.
+**Slideshow** in the menu **⋮**, or `S`, shows the photos of the project one after the other on the whole screen, with your edits. With a photo open on a phone, choose **⋮ → Share → Slideshow**. It starts at the current photo and shows what the filters let through. If you select several photos, it shows only those.
 
 Move the mouse, tap the photo or press `Tab` to show the controls. You can pause, go to the previous or next photo and choose the time for each photo. The controls stay visible while you use them with the keyboard. On a phone you can also swipe. At the end it starts again.
 

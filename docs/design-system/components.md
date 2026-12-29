@@ -258,6 +258,7 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 - An entry that deletes or removes is the last one, and has `TrashIcon`.
 - In a menu, either every entry has an icon or none. "Open in new tab" has `NewTabIcon`.
 - No menus in menus. With more than about 12 entries, look for a better place. A project has three: **Share** in the header makes something out of the photos, **Actions** beside the number of selected photos changes them, and **⋮** has the project and the application. `shareItems` and `photoItems` have the entries of the first two, also for phones.
+- **Open project photo on a phone (MENU-5, MENU-6).** The sheet under **⋮** puts the choices side by side as [tabs](#tabs). **Actions** has edits, turning and removing, **Photo info** changes the data, **Share** has output and the slideshow, and **Project** has stacks, adding to projects, keeping photos on the phone and settings. Omit empty tabs. Keep the tabs still while the single list below scrolls. Shift + Tab from an entry goes to the tabs, the left and right arrows change tabs and the down arrow returns to the entries.
 
 `ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:
 

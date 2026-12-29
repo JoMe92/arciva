@@ -55,7 +55,7 @@ Unless you choose other names, exported files keep their name. They also keep da
 
 ## Print
 
-In a project, choose **Share** at the top and then **Print…**. On a phone, it is in the menu **⋮**. Arciva arranges the selected photos on pages and makes a PDF of them, which you open and print on any device.
+In a project, choose **Share** at the top and then **Print…**. With a photo open on a phone, choose **⋮ → Share → Print…**. In the grid, look under **More** for selected photos or **⋮** for all the photos shown. Arciva arranges the photos on pages and makes a PDF of them, which you open and print on any device.
 
 ![The window Print with a preview of the page](images/print.webp "Print")
 
@@ -72,7 +72,7 @@ In the print window of your device, choose **Actual size** or 100 %. The PDF has
 Show photos to others by passing on a link. They need no account and no app, only a browser.
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several. A gallery can have up to 500 photos.
-2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
+2. Choose **Share gallery** under **Share** at the top of a project or above the photos in the library. On a phone use **More** for a selection or **⋮ → Share** for an open project photo.
 3. Say what the gallery is for. This turns on what visitors need, and you can still change every option below:
 
    | Purpose | What is turned on |
@@ -193,7 +193,7 @@ A box above the photos says in a few steps what to do. It depends on what you al
 
 ## Social media image
 
-In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. On a phone, it is also in the menu **⋮**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
+In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. With a photo open on a phone, choose **⋮ → Share → Social media image**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
 
 If several photos are selected, choose between:
 

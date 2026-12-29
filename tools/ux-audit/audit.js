@@ -170,6 +170,7 @@ async function walk(browser, name, options) {
     await go('social-image', async () => {
       await tap(button(/^Open /).first())
       await tap(button('More actions'))
+      await tap(page.getByRole('tab', { name: 'Share', exact: true }))
       await tap(page.getByRole('menuitem', { name: /social media image/i }))
     })
   } else {

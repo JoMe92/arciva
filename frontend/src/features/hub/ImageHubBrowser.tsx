@@ -514,7 +514,8 @@ export default function ImageHubBrowser({
     queryKey: assetQueryKey,
     initialPageParam: null as string | null,
     enabled: !unanswered && (tab !== 'project' || !!activeProjectId),
-    queryFn: async ({ pageParam }): Promise<ImageHubAssetsPage> => {
+    queryFn: async (context): Promise<ImageHubAssetsPage> => {
+      const { pageParam } = context
       if (!pageParam?.startsWith(COMPACT))
         return fetchImageHubAssets({
           ...source,
@@ -522,13 +523,17 @@ export default function ImageHubBrowser({
           cursor: pageParam,
           filters: filtersPayload,
         })
-      const list = await fetchCompactPhotos({
-        ...source,
-        cursor: pageParam.slice(COMPACT.length),
-        filters: filtersPayload,
-        memberOf: currentProjectId,
-      })
-      return { assets: unpackPhotos(list, currentProjectId), total: list.total }
+      const list = await fetchCompactPhotos(
+        {
+          ...source,
+          cursor: pageParam.slice(COMPACT.length),
+          filters: filtersPayload,
+          memberOf: currentProjectId,
+        },
+        context.signal
+      )
+      const assets = await unpackPhotos(list, currentProjectId, context.signal)
+      return { assets, total: list.total }
     },
     getNextPageParam: ({ next_cursor, total }) =>
       next_cursor && total - Number(next_cursor) > NEXT_PAGE_SIZE
@@ -550,7 +555,11 @@ export default function ImageHubBrowser({
   const [tilesHere, onlyOnServer] = useMemo(() => {
     if (!photosHere) return [allTiles, undefined]
     const here = allTiles.filter(
-      ({ primary, assetIds }) => primary.on_phone || assetIds.some((id) => photosHere.ids.has(id))
+      (tile) =>
+        tile.primary.on_phone ||
+        (tile.isPaired
+          ? tile.assetIds.some((id) => photosHere.ids.has(id))
+          : photosHere.ids.has(tile.id))
     )
     return [here, allTiles.length - here.length]
   }, [allTiles, photosHere])

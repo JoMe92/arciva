@@ -216,7 +216,8 @@ describe('Library', () => {
     expect(await tile('one')).toBeInTheDocument()
     expect(await tile('late')).toBeInTheDocument()
     expect(fetchCompactPhotos).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'all', cursor: '1' })
+      expect.objectContaining({ mode: 'all', cursor: '1' }),
+      expect.any(AbortSignal)
     )
     // The first photos, and those of the long list that are shown.
     expect(fetchAssets).toHaveBeenCalledTimes(2)

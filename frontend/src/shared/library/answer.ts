@@ -443,7 +443,8 @@ const ROUTES: [method: string, path: string, answer: Reply][] = [
         question.lib,
         question.query,
         hubAsk(question, NO_PHOTOS),
-        hubAsk(question, NO_PAGE, '/v1/image-hub/assets')
+        hubAsk(question, NO_PAGE, '/v1/image-hub/assets'),
+        question.init?.signal
       ),
   ],
   ['GET', '/v1/image-hub/changes', libraryChanges],

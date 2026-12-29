@@ -2,7 +2,7 @@ import { expectChanges } from '../hooks/useChanges'
 import { AT_ONCE, marks, parts, run, type Row, type Step, type Value } from './rows'
 
 /** Android gives rows to the page as one text, which should not become too long. */
-const PAGE = 5_000
+export const PAGE = 5_000
 /** Notes about changes that open lists have not asked for. */
 const MAX_NOTES = 2_000
 const MAX_MOMENTS = 200

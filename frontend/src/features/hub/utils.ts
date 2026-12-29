@@ -97,6 +97,20 @@ export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters):
   return text(a) === text(b)
 }
 
+/** Single photos need the list of IDs only for an action or a visible tile. */
+class SingleTile implements HubTile {
+  readonly id: string
+  readonly isPaired = false
+
+  constructor(readonly primary: ImageHubAsset) {
+    this.id = primary.asset_id
+  }
+
+  get assetIds() {
+    return [this.id]
+  }
+}
+
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
   return groupLibraryPages([{ assets }]).tiles
 }
@@ -115,26 +129,30 @@ export function groupLibraryPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], s
         leftOut++
         continue
       }
-      const file = asset.asset_id
-      if (positions.has(file)) continue
-      const pair = asset.is_paired && asset.pair_id ? `pair-${asset.pair_id}` : null
-      const index = pair ? positions.get(pair) : undefined
-      if (index === undefined) {
-        positions.set(file, tiles.length)
-        if (pair) positions.set(pair, tiles.length)
-        tiles.push({ id: pair ?? file, primary: asset, assetIds: [file], isPaired: !!pair })
+      const id = asset.asset_id
+      if (positions.has(id)) continue
+      if (!asset.is_paired || !asset.pair_id) {
+        positions.set(id, tiles.length)
+        tiles.push(new SingleTile(asset))
         continue
       }
-      positions.set(file, index)
-      const tile = tiles[index]
-      tile.assetIds.push(file)
-      if (!tile.secondary) {
-        if (asset.type === 'JPEG' && tile.primary.type === 'RAW') {
-          tile.secondary = tile.primary
-          tile.primary = asset
-        } else {
-          tile.secondary = asset
-        }
+      const pair = `pair-${asset.pair_id}`
+      const position = positions.get(pair)
+      if (position === undefined) {
+        positions.set(id, tiles.length)
+        positions.set(pair, tiles.length)
+        tiles.push({ id: pair, primary: asset, assetIds: [id], isPaired: true })
+        continue
+      }
+      positions.set(id, position)
+      const tile = tiles[position]
+      tile.assetIds.push(id)
+      if (tile.secondary) continue
+      if (asset.type === 'JPEG' && tile.primary.type === 'RAW') {
+        tile.secondary = tile.primary
+        tile.primary = asset
+      } else {
+        tile.secondary = asset
       }
     }
   }

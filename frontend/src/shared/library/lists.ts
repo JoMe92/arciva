@@ -4,16 +4,17 @@ import type {
   ImageHubAssetsPage,
   ImageHubDateBucket,
 } from '../api/hub'
+import { bytesOf, textOf } from '../base64'
 import { captureTime } from '../captureTime'
 import { choiceOf, clock, type Choice } from './filters'
-import type { Library } from './library'
+import { IdChanges, PAGE, type Library } from './library'
 import {
   hubItems,
   IN_PROJECT,
   FROM_LINKS,
   photoPage,
   typeOf,
-  wallTime,
+  wallMilliseconds,
   type PhotoRow,
 } from './photos'
 import { reply } from './reply'
@@ -320,22 +321,6 @@ export async function assetsPage(
   )
 }
 
-function bytesOf(text: string): Uint8Array<ArrayBuffer> {
-  const binary = atob(text)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < bytes.length; index += 1) bytes[index] = binary.charCodeAt(index)
-  return bytes
-}
-
-function textOf(values: Uint8Array | Uint32Array | Float64Array): string {
-  const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength)
-  let binary = ''
-  // More arguments than this are too many for a function.
-  for (let start = 0; start < bytes.length; start += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
-  return btoa(binary)
-}
-
 const KINDS = { JPEG: 0, RAW: 1, VIDEO: 2 }
 const IMPORT_DATE = 4
 /** Only the phone has it. The list of a server never says this. */
@@ -351,24 +336,124 @@ export const NO_PHOTOS: CompactPhotoList = {
   members: '',
 }
 
+type Short = Pick<PhotoRow, 'id' | 'taken' | 'name' | 'type'>
+const SHORT_PHOTOS = 'SELECT photos.id, photos.taken, photos.name, photos.type FROM photos'
+
+/** Continue in the time index from the last block. Equal dates continue by ID.
+ * A range on a date excludes NULL, so read any undated tail separately. */
+async function* shortPages(
+  lib: Library,
+  choice: Choice,
+  query: URLSearchParams,
+  start: number,
+  total: number
+): AsyncGenerator<Short[]> {
+  const sql = `${SHORT_PHOTOS} WHERE ${choice.where}`
+  const { order, more } = orderOf(query)
+  let last: Short | undefined
+  let undated = false
+  let read = start
+  while (read < total) {
+    let after = ''
+    const values = [...choice.values]
+    if (undated) {
+      after = ' AND photos.taken IS NULL'
+      if (last?.taken === null) {
+        after += ' AND photos.id > ?'
+        values.push(last.id)
+      }
+    } else if (last && last.taken !== null) {
+      after = ' AND photos.taken <= ? AND (photos.taken < ? OR photos.id > ?)'
+      values.push(last.taken, last.taken, last.id)
+    }
+    // The added date of a project is computed from its links, so it still uses offsets.
+    values.push(...more)
+    const offset = !last || order !== NEWEST ? read : 0
+    if (offset) values.push(offset)
+    const page = await lib.rows<Short>(
+      `${sql}${after} ORDER BY ${order} LIMIT ${PAGE}${offset ? ' OFFSET ?' : ''}`,
+      ...values
+    )
+    yield page
+    read += page.length
+    if (order !== NEWEST) {
+      if (page.length < PAGE) break
+      continue
+    }
+    if (page.length < PAGE) {
+      if (!last || undated) break
+      undated = true
+    }
+    last = page.at(-1) ?? last
+    if (last?.taken === null) undated = true
+  }
+}
+
+/** Decode the UUID directly into its final position, without 16 substrings per file. */
+const HEX = new Uint8Array(128)
+for (const [value, letter] of [...'0123456789abcdef'].entries()) {
+  HEX[letter.charCodeAt(0)] = value
+  HEX[letter.toUpperCase().charCodeAt(0)] = value
+}
+
+function putId(ids: Uint8Array, place: number, id: string) {
+  let index = 0
+  for (let byte = 0; byte < 16; byte++) {
+    if (id[index] === '-') index++
+    ids[place * 16 + byte] = (HEX[id.charCodeAt(index++)] << 4) | HEX[id.charCodeAt(index++)]
+  }
+}
+
 /** `GET /v1/image-hub/assets/compact` */
 export async function compactPhotos(
   lib: Library,
   query: URLSearchParams,
   ask: Ask,
   /** For single photos, which find the place of a page. */
-  askForPhotos: Ask
+  askForPhotos: Ask,
+  signal?: AbortSignal | null
+): Promise<Response> {
+  // A rename during an upload invalidates both the cursor and the rows already read.
+  for (let attempt = 0; ; attempt++) {
+    const revision = lib.now()
+    const check = () => {
+      signal?.throwIfAborted()
+      if (lib.closed) throw new DOMException('Library closed', 'AbortError')
+      if (lib.now() !== revision) throw new IdChanges()
+    }
+    check()
+    try {
+      return await compactAnswer(lib, query, ask, askForPhotos, check)
+    } catch (error) {
+      if (!(error instanceof IdChanges) || attempt) throw error
+    }
+  }
+}
+
+async function compactAnswer(
+  lib: Library,
+  query: URLSearchParams,
+  ask: Ask,
+  askForPhotos: Ask,
+  check: () => void
 ): Promise<Response> {
   const choice = choiceOf(lib.scope, query)
   const total = choice ? await count(lib, choice) : 0
+  check()
   if (!choice || !total) return lib.alone ? reply(NO_PHOTOS) : ask(query)
 
-  const offset = Number(query.get('cursor')) || 0
+  const cursor = Number(query.get('cursor'))
+  const offset = Number.isSafeInteger(cursor) && cursor > 0 ? cursor : 0
   const findStart = () => phonesBefore(lib, query, choice, total, offset, askForPhotos)
   let start = lib.alone ? Math.min(offset, total) : await findStart()
   let answer: Response | undefined
   let server = NO_PHOTOS
   for (let again = false; !lib.alone; again = true) {
+    check()
+    if (start > total) {
+      lib.places.delete(keyOf(query))
+      throw new IdChanges()
+    }
     const rest = new URLSearchParams(query)
     rest.set('cursor', String(offset - start))
     answer = await ask(rest)
@@ -379,19 +464,7 @@ export async function compactPhotos(
     start = await findStart()
     if (start === before) break
   }
-  const { order, more } = orderOf(query)
-  // Only what the list needs, as there can be tens of thousands.
-  type Short = Pick<PhotoRow, 'id' | 'taken' | 'name' | 'type'>
-  const phones = (
-    await lib.allRows<Short>(
-      `SELECT photos.id, photos.taken, photos.name, photos.type FROM photos
-       WHERE ${choice.where} ORDER BY ${order}`,
-      ...choice.values,
-      ...more
-    )
-  ).slice(start)
-  phones.forEach(({ id }) => lib.seen.add(id))
-
+  check()
   const times = new Float64Array(bytesOf(server.times).buffer)
   const kinds = bytesOf(server.kinds)
   const timeAt = (position: number) => {
@@ -400,16 +473,11 @@ export async function compactPhotos(
     return kinds[position] & IMPORT_DATE ? time : time + new Date(time).getTimezoneOffset() * 60_000
   }
   const byAdding = isByAdding(query)
-  const { items } = merged(
-    Array.from({ length: server.count }, (_, position) => position),
-    phones,
-    (phone, position) => byAdding || (phone.taken ?? 0) > timeAt(position)
-  )
-
   const ids = bytesOf(server.ids)
-  const nextIds = new Uint8Array(items.length * 16)
-  const nextTimes = new Float64Array(items.length)
-  const nextKinds = new Uint8Array(items.length)
+  const length = server.count + total - start
+  const nextIds = new Uint8Array(length * 16)
+  const nextTimes = new Float64Array(length)
+  const nextKinds = new Uint8Array(length)
   const placeOf = new Uint32Array(server.count)
   const project = query.get('member_of')
   const members = new Set(
@@ -423,28 +491,50 @@ export async function compactPhotos(
         ).map(({ id }) => id)
       : []
   )
+  check()
   const nextMembers: number[] = []
-  items.forEach((item, place) => {
-    if (typeof item === 'number') {
-      nextIds.set(ids.subarray(item * 16, item * 16 + 16), place * 16)
-      nextTimes[place] = times[item]
-      nextKinds[place] = kinds[item]
-      placeOf[item] = place
-      return
+  const seen: string[] = []
+  let place = 0
+  let remote = 0
+  // Copy a run of server photos at once. A tie still puts the server photo first.
+  function copyServer(until?: number) {
+    const from = remote
+    while (remote < server.count) {
+      if (until !== undefined && until > timeAt(remote)) break
+      placeOf[remote] = place + remote - from
+      remote++
     }
-    const hex = item.id.replaceAll('-', '')
-    for (let index = 0; index < 16; index += 1)
-      nextIds[place * 16 + index] = parseInt(hex.slice(index * 2, index * 2 + 2), 16)
-    nextTimes[place] = Date.parse(wallTime(item.taken ?? 0))
-    nextKinds[place] = KINDS[typeOf(item)] | ON_PHONE
-    if (members.has(item.id)) nextMembers.push(place)
-  })
+    if (from === remote) return
+    nextIds.set(ids.subarray(from * 16, remote * 16), place * 16)
+    nextTimes.set(times.subarray(from, remote), place)
+    nextKinds.set(kinds.subarray(from, remote), place)
+    place += remote - from
+  }
+
+  // Pack each block before fetching another. Only the IDs have to outlive the rows.
+  for await (const page of shortPages(lib, choice, query, start, total)) {
+    check()
+    if (seen.length + page.length > total - start) throw new IdChanges()
+    for (const photo of page) {
+      if (!byAdding) copyServer(photo.taken ?? 0)
+      seen.push(photo.id)
+      putId(nextIds, place, photo.id)
+      nextTimes[place] = wallMilliseconds(photo.taken ?? 0)
+      nextKinds[place] = KINDS[typeOf(photo)] | ON_PHONE
+      if (members.has(photo.id)) nextMembers.push(place)
+      place++
+    }
+  }
+  check()
+  if (seen.length !== total - start) throw new IdChanges()
+  copyServer()
+  for (const id of seen) lib.seen.add(id)
   const moved = (text: string) =>
     new Uint32Array(bytesOf(text).buffer).map((position) => placeOf[position])
   return reply(
     {
       total: server.total + total,
-      count: items.length,
+      count: length,
       ids: textOf(nextIds),
       times: textOf(nextTimes),
       kinds: textOf(nextKinds),

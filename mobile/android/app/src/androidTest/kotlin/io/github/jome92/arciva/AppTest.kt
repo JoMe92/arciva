@@ -670,6 +670,61 @@ class AppTest {
 
     private fun sharedNow() = await("Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.map((p) => p.name).join())")
 
+    private fun waitForNotice(isThere: Boolean) =
+        waitFor("notice: $isThere", "document.body.innerText.includes('No connection')", "$isThere")
+
+    /** The interface as it starts without the one of before, with an app that has heard nothing yet. */
+    private fun openAgain() {
+        open()
+        waitFor("page of the account", "!!document.querySelector('a[href=\"/library\"]')")
+    }
+
+    /** The server is on this phone, so it would answer. But Arciva asks nobody without a network. */
+    @Test
+    fun saysThatNoNetworkIsThere() {
+        openSignedIn()
+        waitForNotice(false)
+        run("window.told = []; addEventListener('arciva:connection', (event) => window.told.push(event.connected))")
+        TestWifi.none {
+            // The app was open, and nobody has asked for it.
+            waitFor("news of the app", "window.told.includes(false)")
+            waitForNotice(true)
+            openAgain()
+            waitForNotice(true)
+            reachable = false
+        }
+        // The network is back, and the server is not.
+        Thread.sleep(3_000)
+        waitForNotice(true)
+        reachable = true
+        waitForNotice(false)
+    }
+
+    /** At home without the internet, the server is there. */
+    @Test
+    fun saysNothingInAWifiThatAndroidHasNotChecked() {
+        openSignedIn()
+        TestWifi.unchecked {
+            openAgain()
+            assertEquals("ok:true", await("Capacitor.nativePromise('ArcivaOffline', 'status', {}).then(x => x.connected)"))
+            Thread.sleep(3_000)
+            waitForNotice(false)
+        }
+    }
+
+    /** Without a server, no connection is missing. */
+    @Test
+    fun missesNoConnectionWithoutAServer() {
+        context.getSharedPreferences("server", Context.MODE_PRIVATE).edit().putBoolean("alone", true).commit()
+        TestWifi.none {
+            open()
+            waitFor("page of the app", "typeof Capacitor === 'object' && document.readyState === 'complete' && !!document.body.innerText")
+            assertEquals("ok:true", await("Capacitor.nativePromise('ArcivaOffline', 'status', {}).then(x => x.connected)"))
+            Thread.sleep(2_000)
+            waitForNotice(false)
+        }
+    }
+
     private fun use(account: String) = await("Capacitor.nativePromise('ArcivaOffline', 'use', {account: '$account'})")
 
     @Test

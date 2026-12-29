@@ -55,6 +55,23 @@ object TestWifi {
         }
     }
 
+    /** Neither Wi-Fi nor mobile data. A server on the phone itself could still answer. */
+    fun none(test: () -> Unit) {
+        waitUntil("ready") { it.isUsual() }
+        try {
+            shell("svc data disable")
+            shell("svc wifi disable")
+            val end = System.currentTimeMillis() + 60_000
+            while (connections.activeNetwork != null && System.currentTimeMillis() < end) Thread.sleep(250)
+            if (connections.activeNetwork != null) throw AssertionError("There is still a network: ${now()}")
+            test()
+        } finally {
+            shell("svc wifi enable")
+            shell("svc data enable")
+            waitUntil("as before") { it.isUsual() }
+        }
+    }
+
     /** As if the user had said that this Wi-Fi costs money. */
     fun metered(test: () -> Unit) {
         fun set(value: String, isSo: (NetworkCapabilities) -> Boolean) {

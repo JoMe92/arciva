@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import CoverPicture from '../../../components/CoverPicture'
 import Field from '../../../components/Field'
 import List, { ListRow } from '../../../components/List'
 import { ChevronRightIcon, PlusIcon } from '../../workspace/components/icons'
@@ -110,12 +111,7 @@ export default function ProjectPicker({
                 onOpen={() => onPick(project)}
                 media={
                   cover ? (
-                    <img
-                      src={cover}
-                      alt=""
-                      loading="lazy"
-                      className="h-10 w-10 flex-shrink-0 rounded-tile object-cover"
-                    />
+                    <CoverPicture src={cover} className="h-10 w-10 flex-shrink-0 rounded-tile" />
                   ) : (
                     <span className="h-10 w-10 flex-shrink-0 rounded-tile bg-surface-muted" />
                   )

@@ -192,6 +192,21 @@ The app for Android SHALL send the login only to a server that it has checked, a
 - **WHEN** the app ends just after the last byte
 - **THEN** the next run loads nothing again, and there is one file
 
+### Requirement: Message without a connection
+The app SHALL say that there is no connection while the phone has no network or the server does not answer, also if it starts like that. The message SHALL go away by itself once the server answers. A Wi-Fi in which Android finds no internet SHALL count as a network. Mobile data that the user has turned off for Arciva SHALL have its own message. An app without a server MUST NOT show any of them.
+
+#### Scenario: Start without a network
+- **WHEN** the user opens the app with Wi-Fi off, and turns it on later
+- **THEN** the app says "No connection" from the start, and stops saying it once the server has answered
+
+#### Scenario: Network without the server
+- **WHEN** the phone gets a network in which the server does not answer
+- **THEN** the message stays
+
+#### Scenario: Server in an unchecked Wi-Fi
+- **WHEN** Android finds no internet in the Wi-Fi, and the server answers
+- **THEN** the app shows no message
+
 ### Requirement: Photos without a picture on the phone
 A photo that is on the server and has no picture on the phone SHALL stay at its place, shown as a blurred tile with a sign, and SHALL NOT look like a photo that failed. The app SHALL say above the photos how many these are and how much data loading them needs, and SHALL offer to load them and to show only what is on the phone.
 

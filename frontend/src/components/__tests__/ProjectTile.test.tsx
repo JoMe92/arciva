@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { noteMobileData, resetMobileData } from '../../shared/mobileData'
+import type { MobileDataStatus } from '../../shared/offline'
 import ProjectTile from '../ProjectTile'
 import type { Project } from '../../features/projects/types'
 
@@ -33,4 +35,43 @@ it('opens the project, and a menu with three dots', () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Open Alps' }))
   expect(onOpen).toHaveBeenCalledWith('p1')
+})
+
+afterEach(() => {
+  resetMobileData()
+  delete (window as Window & { Capacitor?: unknown }).Capacitor
+})
+
+it('shows no broken cover if the picture may not be loaded', async () => {
+  // Only the small picture of the first project is on this phone.
+  const nativePromise = vi.fn(async () => ({ here: ['/v1/here.jpg'] }))
+  Object.assign(window, { Capacitor: { isNativePlatform: () => true, nativePromise } })
+  noteMobileData({ state: 'saving', reason: 'metered' } as MobileDataStatus)
+  const tile = (name: string) => (
+    <ProjectTile
+      project={
+        {
+          ...project,
+          id: name,
+          previewImages: [{ url: `/v1/${name}.jpg`, srcSet: `/v1/${name}-large.jpg 512w` }],
+        } as Project
+      }
+      onOpen={vi.fn()}
+      menuItems={[]}
+    />
+  )
+  const { container } = render([
+    <div key="a">{tile('here')}</div>,
+    <div key="b">{tile('gone')}</div>,
+  ])
+  expect(await screen.findAllByTitle('Not on this phone')).toHaveLength(1)
+  const pictures = [...container.querySelectorAll('img')]
+  expect(pictures.map((picture) => picture.getAttribute('src'))).toEqual(['/v1/here.jpg'])
+  // The larger one is not here.
+  expect(pictures[0]).not.toHaveAttribute('srcset')
+
+  act(() => noteMobileData({ state: 'full', reason: null } as MobileDataStatus))
+  expect(screen.queryByTitle('Not on this phone')).toBeNull()
+  expect(container.querySelectorAll('img')).toHaveLength(2)
+  expect(container.querySelector('img')).toHaveAttribute('srcset')
 })

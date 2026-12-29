@@ -24,11 +24,6 @@ class FilmProfile(NamedTuple):
     kinds: tuple[Kind, ...]
     paper: dict[str, Any]
 
-    @property
-    def is_stock(self) -> bool:
-        """Follows a known film instead of a way to print."""
-        return self.id.startswith("film-")
-
 
 PROFILES: dict[str, FilmProfile] = {
     entry["id"]: FilmProfile(

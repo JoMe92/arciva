@@ -206,7 +206,7 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 | Ask about a photo | "What works in this photo, and what does not?" "Why does it have this rating?" |
 | Edit only a part | "Make only the sky darker." "Brighten the dog, and leave the rest." |
 | Use a template for layers | "Use the template Darken the sky." "Prepare Dodge & Burn for me." |
-| Develop scans of film | "Develop these negatives like Kodak Gold 200." "Which films are there?" |
+| Develop scans of film | "Develop these negatives like a warm film." "Which films are there?" |
 | Add grain | "Give this photo the grain of a pushed black and white film." |
 | Even out a series | "Compare all edited photos and even out the brightness." |
 | Hand over a whole task | "Sort all photos without a project by subject." "Choose the ten best." |

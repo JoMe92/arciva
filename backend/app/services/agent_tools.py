@@ -1569,7 +1569,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         project: str | None = None,
     ) -> Any:
         """Develop scans of film, each measured. Not for digital photos. is_film: only if
-        the user said it. film: like Kodak Gold 200, or a print style like Lab print.
+        the user said it. film: like Warm 200, or a print style like Lab print.
         Developed scans only change to it. kind: only if it was taken for the wrong one.
         No photos: lists all films."""
         if not photos:
@@ -1582,10 +1582,18 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         if film:
             found = film_profiles.named(film)
             if len(found) != 1:
-                known = found or list(film_profiles.PROFILES.values())
-                names = ", ".join(entry.name for entry in known)
-                said = "Several fit" if found else "There is no such film. Known"
-                raise ToolError(f"{said}: {names}")
+                if found:
+                    names = ", ".join(entry.name for entry in found)
+                    raise ToolError(f"Several fit: {names}")
+                # People ask for the products they know, but ours have neutral names.
+                known = "; ".join(
+                    f"{entry.name} ({', '.join(entry.kinds)}): {entry.description}"
+                    for entry in film_profiles.PROFILES.values()
+                )
+                raise ToolError(
+                    "There is no film of this name. If one of these comes close, use it "
+                    f"and tell the user that it is only similar: {known}"
+                )
             profile = found[0]
             if kind and kind not in profile.kinds:
                 kinds = " or ".join(profile.kinds)
@@ -1598,9 +1606,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         }
         # Whole sentences, as the page translates them.
         done = "Developed {}"
-        if profile and profile.is_stock:
-            done = f"Developed {{}} as {_quoted(profile.name)}"
-        elif profile:
+        if profile:
             # The page translates this one. Alone, "Portrait" is a format there.
             style = "Portrait print" if profile.id == "portrait" else profile.name
             done = f"Developed {{}}: {style}"

@@ -97,46 +97,82 @@ export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters):
   return text(a) === text(b)
 }
 
+/** Single photos need the list of IDs only for an action or a visible tile. */
+class SingleTile implements HubTile {
+  readonly id: string
+  readonly isPaired = false
+
+  constructor(readonly primary: ImageHubAsset) {
+    this.id = primary.asset_id
+  }
+
+  get assetIds() {
+    return [this.id]
+  }
+}
+
 export function groupAssetsByPair(assets: ImageHubAsset[]): HubTile[] {
-  const pairMap = new Map<string, HubTile>()
-  const orderedTiles: HubTile[] = []
-  // A photo that was added while the pages were loaded moves one to the next page.
-  const seen = new Set<string>()
-  assets.forEach((asset) => {
-    if (seen.has(asset.asset_id)) return
-    seen.add(asset.asset_id)
-    if (asset.is_paired && asset.pair_id) {
-      let tile = pairMap.get(asset.pair_id)
-      if (!tile) {
-        tile = {
-          id: `pair-${asset.pair_id}`,
-          primary: asset,
-          assetIds: [asset.asset_id],
-          isPaired: true,
-        }
-        pairMap.set(asset.pair_id, tile)
-        orderedTiles.push(tile)
-      } else {
-        tile.assetIds.push(asset.asset_id)
-        if (!tile.secondary) {
-          if (asset.type === 'JPEG' && tile.primary.type === 'RAW') {
-            tile.secondary = tile.primary
-            tile.primary = asset
-          } else {
-            tile.secondary = asset
-          }
-        }
+  return tilesOfPages([{ assets }], false).tiles
+}
+
+/** One pass over the pages. The index that removes duplicates at page boundaries
+ * also lets the viewer find either member of a pair without searching the list. */
+export function tilesOfPages(pages: Pick<ImageHubAssetsPage, 'assets'>[], serverOnly: boolean) {
+  const tiles: HubTile[] = []
+  const positions = new Map<string, number>()
+  let leftOut = 0
+  for (const { assets } of pages) {
+    for (const asset of assets) {
+      if (serverOnly && asset.on_phone) {
+        leftOut++
+        continue
       }
-    } else {
-      orderedTiles.push({
-        id: asset.asset_id,
-        primary: asset,
-        assetIds: [asset.asset_id],
-        isPaired: false,
-      })
+      const id = asset.asset_id
+      if (positions.has(id)) continue
+      if (!asset.is_paired || !asset.pair_id) {
+        positions.set(id, tiles.length)
+        tiles.push(new SingleTile(asset))
+        continue
+      }
+      const pair = `pair-${asset.pair_id}`
+      const position = positions.get(pair)
+      if (position === undefined) {
+        positions.set(id, tiles.length)
+        positions.set(pair, tiles.length)
+        tiles.push({ id: pair, primary: asset, assetIds: [id], isPaired: true })
+        continue
+      }
+      positions.set(id, position)
+      const tile = tiles[position]
+      tile.assetIds.push(id)
+      if (tile.secondary) continue
+      if (asset.type === 'JPEG' && tile.primary.type === 'RAW') {
+        tile.secondary = tile.primary
+        tile.primary = asset
+      } else {
+        tile.secondary = asset
+      }
     }
-  })
-  return orderedTiles
+  }
+  return { tiles, positions, leftOut }
+}
+
+/** Preserve grid order even when photos were picked in reverse. For a large
+ * selection a single pass is cheaper than sorting all its positions. */
+export function pickedInOrder(
+  tiles: HubTile[],
+  positions: ReadonlyMap<string, number> | undefined,
+  picked: ReadonlySet<string>
+): HubTile[] {
+  if (!positions || picked.size * Math.log2(picked.size + 1) >= tiles.length)
+    return tiles.filter((tile) => picked.has(tile.id))
+  const indices: number[] = []
+  for (const id of picked) {
+    const index = positions.get(id)
+    // An ID can now belong to a pair. Only a selected tile ID counts.
+    if (index !== undefined && tiles[index].id === id) indices.push(index)
+  }
+  return indices.sort((a, b) => a - b).map((index) => tiles[index])
 }
 
 /** Loaded pages of the library without the given photos. */

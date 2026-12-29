@@ -59,7 +59,8 @@ import {
   sameFilters,
   countLabel,
   createDefaultFilters,
-  groupAssetsByPair,
+  pickedInOrder,
+  tilesOfPages,
   photoDate,
   hasLatestEdits,
   photosNotInProject,
@@ -515,7 +516,8 @@ export default function ImageHubBrowser({
     queryKey: assetQueryKey,
     initialPageParam: null as string | null,
     enabled: !unanswered && (tab !== 'project' || !!activeProjectId),
-    queryFn: async ({ pageParam }): Promise<ImageHubAssetsPage> => {
+    queryFn: async (context): Promise<ImageHubAssetsPage> => {
+      const { pageParam } = context
       if (!pageParam?.startsWith(COMPACT))
         return fetchImageHubAssets({
           ...source,
@@ -523,13 +525,17 @@ export default function ImageHubBrowser({
           cursor: pageParam,
           filters: filtersPayload,
         })
-      const list = await fetchCompactPhotos({
-        ...source,
-        cursor: pageParam.slice(COMPACT.length),
-        filters: filtersPayload,
-        memberOf: currentProjectId,
-      })
-      return { assets: unpackPhotos(list, currentProjectId), total: list.total }
+      const list = await fetchCompactPhotos(
+        {
+          ...source,
+          cursor: pageParam.slice(COMPACT.length),
+          filters: filtersPayload,
+          memberOf: currentProjectId,
+        },
+        context.signal
+      )
+      const assets = await unpackPhotos(list, currentProjectId, context.signal)
+      return { assets, total: list.total }
     },
     getNextPageParam: ({ next_cursor, total }) =>
       next_cursor && total - Number(next_cursor) > NEXT_PAGE_SIZE
@@ -539,13 +545,12 @@ export default function ImageHubBrowser({
     // load thousands of photos again.
     staleTime: Infinity,
   })
-  const allTiles = useMemo(
-    () =>
-      groupAssetsByPair(
-        assetQuery.data?.pages.flatMap(({ assets }) =>
-          serverOnly ? assets.filter((asset) => !asset.on_phone) : assets
-        ) ?? []
-      ),
+  const {
+    tiles: allTiles,
+    positions: allPositions,
+    leftOut,
+  } = useMemo(
+    () => tilesOfPages(assetQuery.data?.pages ?? [], serverOnly),
     [assetQuery.data, serverOnly]
   )
   // Which photos have a picture on this phone, while no others may be loaded.
@@ -555,11 +560,16 @@ export default function ImageHubBrowser({
   const [tilesHere, onlyOnServer] = useMemo(() => {
     if (!photosHere) return [allTiles, undefined]
     const here = allTiles.filter(
-      ({ primary, assetIds }) => primary.on_phone || assetIds.some((id) => photosHere.ids.has(id))
+      (tile) =>
+        tile.primary.on_phone ||
+        (tile.isPaired
+          ? tile.assetIds.some((id) => photosHere.ids.has(id))
+          : photosHere.ids.has(tile.id))
     )
     return [here, allTiles.length - here.length]
   }, [allTiles, photosHere])
   const tiles = onlyHere ? tilesHere : allTiles
+  const positions = tiles === allTiles ? allPositions : undefined
   /** About the first photo on the screen. */
   const [firstShown, setFirstShown] = useState(0)
   const shownPictures = useMemo(
@@ -592,14 +602,7 @@ export default function ImageHubBrowser({
   useEffect(() => {
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
-  const total = useMemo(() => {
-    if (onlyHere) return tiles.length
-    const pages = assetQuery.data?.pages ?? []
-    const leftOut = serverOnly
-      ? pages.flatMap(({ assets }) => assets.filter((asset) => asset.on_phone)).length
-      : 0
-    return (pages[0]?.total ?? 0) - leftOut
-  }, [assetQuery.data, onlyHere, serverOnly, tiles])
+  const total = onlyHere ? tiles.length : (assetQuery.data?.pages[0]?.total ?? 0) - leftOut
   const totalLabel = !unanswered
     ? // Nobody knows yet how many there are.
       assetQuery.isPending && !onlyHere
@@ -669,13 +672,11 @@ export default function ImageHubBrowser({
   // The open photo is part of the history, so going back closes it.
   const openPhotoId =
     mode === 'page' ? (location.state as { photo?: string } | null)?.photo : undefined
-  const openIndex = useMemo(
-    () =>
-      openPhotoId
-        ? tiles.findIndex((tile) => tile.id === openPhotoId || tile.assetIds.includes(openPhotoId))
-        : -1,
-    [openPhotoId, tiles]
-  )
+  const openIndex = useMemo(() => {
+    if (!openPhotoId) return -1
+    if (positions) return positions.get(openPhotoId) ?? -1
+    return tiles.findIndex((tile) => tile.id === openPhotoId || tile.assetIds.includes(openPhotoId))
+  }, [openPhotoId, positions, tiles])
   const showPhoto = (tile: HubTile, replace = false) =>
     navigate(location.pathname + location.search, { state: { photo: tile.id }, replace })
 
@@ -720,8 +721,8 @@ export default function ImageHubBrowser({
   useEffect(() => onPhotoId(({ from, to }) => followRef.current?.(from, to)), [])
   const closeNotice = useCallback(() => setNotice(null), [])
   const pickedTiles = useMemo(
-    () => (picked?.size ? tiles.filter((tile) => picked.has(tile.id)).map(knownTile) : []),
-    [picked, tiles]
+    () => (picked?.size ? pickedInOrder(tiles, positions, picked).map(knownTile) : []),
+    [picked, positions, tiles]
   )
   const picking = picked !== null
   const shownTile = openIndex >= 0 ? tiles[openIndex] : undefined
@@ -771,8 +772,13 @@ export default function ImageHubBrowser({
   )
 
   const pick = (tile: HubTile, range: boolean) => {
-    const from = range ? tiles.findIndex((other) => other.id === lastPickedRef.current) : -1
-    const to = tiles.indexOf(tile)
+    const positionOf = (id: string) => {
+      if (!positions) return tiles.findIndex((other) => other.id === id)
+      const index = positions.get(id)
+      return index !== undefined && tiles[index].id === id ? index : -1
+    }
+    const from = range && lastPickedRef.current ? positionOf(lastPickedRef.current) : -1
+    const to = from >= 0 ? positionOf(tile.id) : -1
     lastPickedRef.current = tile.id
     const between = from >= 0 ? tiles.slice(Math.min(from, to), Math.max(from, to) + 1) : []
     if (mode === 'select') {
@@ -2190,7 +2196,9 @@ export default function ImageHubBrowser({
                   pinch={compact}
                   place={place}
                   listKey={listKey}
-                  openIndex={shownTile ? timeline.indexOf(shownTile) : -1}
+                  openIndex={
+                    timeline === tiles ? openIndex : shownTile ? timeline.indexOf(shownTile) : -1
+                  }
                   gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
                   itemKey={(tile) => tile.id}
                   renderItem={(tile, _, width) => (

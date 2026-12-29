@@ -59,8 +59,8 @@ const IN_OLD_PROJECT = "photos.scope = ? AND link.project = ? AND photos.state =
 export const FROM_LINKS = 'FROM inProjects link JOIN photos ON photos.id = link.photo'
 
 /** What the clock showed, which the server writes as if it were UTC. */
-export const wallTime = (time: number) =>
-  new Date(time - new Date(time).getTimezoneOffset() * 60_000).toISOString()
+export const wallMilliseconds = (time: number) => time - new Date(time).getTimezoneOffset() * 60_000
+export const wallTime = (time: number) => new Date(wallMilliseconds(time)).toISOString()
 export const utcTime = (time: number | null) => new Date(time ?? 0).toISOString()
 
 export const picture = (id: string, size: 256 | 512 | 1024 | 2048) =>

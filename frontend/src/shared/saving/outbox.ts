@@ -13,6 +13,7 @@ import { isConfirmed, sessionOf } from '../api/session'
 import { expectChanges } from '../hooks/useChanges'
 import { isNative } from '../native'
 import { t } from '../i18n'
+import { newId } from '../newId'
 
 /**
  * Edits, stars, labels and picks on their way to the server.
@@ -87,7 +88,7 @@ const LATE_MS = 30_000
 const KEEPALIVE_BYTES = 60_000
 const STORAGE_KEY = 'arciva:unsaved:'
 /** Every open page keeps its own changes, so that none removes those of another. */
-const PAGE = Math.random().toString(36).slice(2)
+const PAGE = newId()
 
 let owner: string | null = null
 /** Photos as the server sent them last, by photo and project. */

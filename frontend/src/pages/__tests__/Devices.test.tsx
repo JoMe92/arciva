@@ -385,7 +385,8 @@ describe('the server address for another device', () => {
     const dialog = within(screen.getByRole('dialog'))
     fireEvent.click(await dialog.findByRole('button', { name: copy }))
     expect(writeText).toHaveBeenCalledWith(expected)
-    expect(dialog.getByText(/https:\/\/photos\.example\.org:8443/)).toBeVisible()
+    const shown = copy === 'Copy' ? expected : 'https://photos.example.org:8443'
+    expect(dialog.getByText(shown)).toBeVisible()
     expect(dialog.queryByText(/not encrypted/)).toBeNull()
     expect(fetchNetworkAccess).not.toHaveBeenCalled()
   })

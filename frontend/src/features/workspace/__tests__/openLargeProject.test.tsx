@@ -377,9 +377,10 @@ for (const phone of [false, true]) {
 }
 
 it('ends its requests when it is left, however often it is opened', async () => {
-  const running = new Set<string>()
+  const running = new Set<number>()
   let most = 0
-  const ended: string[] = []
+  let requests = 0
+  const ended: number[] = []
   serve(TOTAL)
   const answer = fetch
   vi.stubGlobal(
@@ -388,14 +389,14 @@ it('ends its requests when it is left, however often it is opened', async () => 
       const url = new URL(String(input), 'http://localhost')
       const { signal } = init ?? {}
       const isList = url.pathname.endsWith('/projects/p/assets')
-      const name = `${url.searchParams.has('limit') ? 'first' : 'all'} ${Math.random()}`
-      if (!isList || name.startsWith('first')) return answer(input, init)
-      running.add(name)
+      if (!isList || url.searchParams.has('limit')) return answer(input, init)
+      const request = ++requests
+      running.add(request)
       most = Math.max(most, running.size)
       return new Promise<Response>((_, reject) => {
         signal?.addEventListener('abort', () => {
-          running.delete(name)
-          ended.push(name)
+          running.delete(request)
+          ended.push(request)
           reject(new DOMException('ended', 'AbortError'))
         })
       })

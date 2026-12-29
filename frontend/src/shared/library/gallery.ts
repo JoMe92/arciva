@@ -133,7 +133,8 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
   }
   // Photos may have been sent between the change of a rule and this look, but not later.
   const last = isNew ? (JSON.parse(fact?.value ?? '[]') as LastRules) : []
-  steps.push(...leftBehind(lib, rules, last, now))
+  // Without a server, nothing has to be sent. The first look with an account finds the same photos.
+  if (!lib.alone) steps.push(...leftBehind(lib, rules, last, now))
   if (isNew)
     steps.push({
       sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, 'rules', ?)",

@@ -1,4 +1,5 @@
 import { callNative } from '../native'
+import { sharedSteps } from './bringHere'
 import type { Library } from './library'
 import { FIELDS } from './projects'
 import { loginMark, NEW_ID, type Step } from './rows'
@@ -307,7 +308,8 @@ async function bringOver(lib: Library, from: string): Promise<void> {
   const since = (await copiedAt(lib)).get(from) ?? -1
   const now = Date.now()
   const copied = () => copySteps(from, lib.scope, since, now)
-  const steps = !own?.n && from === '' ? moveSteps(from, lib.scope) : copied()
+  const steps =
+    !own?.n && from === '' ? [...moveSteps(from, lib.scope), ...sharedSteps(lib.scope)] : copied()
   await lib.write(from === '' ? [...steps, ...putAway(lib.scope, now)] : steps)
   lib.held.clear()
   lib.noteAll()

@@ -1,6 +1,7 @@
 import { forgetEarlyAnswers } from '../api/early'
 import { askServer, type Answer } from '../api/send'
 import { answerOf } from './answer'
+import { bringHere } from './bringHere'
 import { beforeLogout, openSteps, removeSteps } from './leave'
 import { dropChanges, lookAtGallery, noteOutside, photosInState } from './gallery'
 import { Library } from './library'
@@ -14,6 +15,7 @@ import { bringRules, noteLogin, otherLibraries, takeBack, takeOver } from './tak
 
 export {
   beforeLogout,
+  bringHere,
   bringRules,
   dropChanges,
   isOnServer,

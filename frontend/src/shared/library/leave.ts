@@ -1,3 +1,4 @@
+import { ownSteps } from './bringHere'
 import type { Library } from './library'
 import type { Step } from './rows'
 import { moveSteps, ownsNothing, putAwayName, sealSteps } from './takeOver'
@@ -39,6 +40,7 @@ export const openSteps = (scope: string, now: number): Step[] => [
     sql: "UPDATE changes SET scope = ? WHERE scope = '' AND kind IN ('marks', 'edits')",
     values: [scope],
   },
+  ...ownSteps(),
   ...sealSteps(scope),
 ]
 

@@ -210,6 +210,20 @@ export const isMine = async (lib: Library) =>
   !lib.closed && (await sessionOf(lib.account)) === 'mine' && !lib.closed
 
 /**
+ * Null if the server cannot be reached. Once it has said who is logged in, a change goes out
+ * without another question, and the app answers it by itself with a 504.
+ */
+async function answerOf(ask: Fetch): Promise<Response | null> {
+  try {
+    const answer = await ask()
+    return answer.status === 504 ? null : answer
+  } catch (error) {
+    if (error instanceof Error && error.message === NO_CONNECTION) return null
+    throw error
+  }
+}
+
+/**
  * Asks the server for something of a project. Null if the server does not know the project, but
  * the phone does. One that only the phone has can be open without a connection.
  */
@@ -221,14 +235,8 @@ export async function askForProject(
   if (lib.alone) return null
   const row = await projectOf(lib, project)
   if (!row || row.confirmed || row.gone) return ask()
-  try {
-    const answer = await ask()
-    if (answer.status !== 404) return answer
-    return null
-  } catch (error) {
-    if (error instanceof Error && error.message === NO_CONNECTION) return null
-    throw error
-  }
+  const answer = await answerOf(ask)
+  return answer?.status === 404 ? null : answer
 }
 
 const missing = () => refusal(404, 'Project not found')
@@ -262,11 +270,8 @@ export async function createProject(
   // Sent twice, the server answers with the project that is there.
   const project = { ...body, id: body.id ?? newId() }
   if (!lib.alone) {
-    try {
-      return await askWith(project)
-    } catch (error) {
-      if (!(error instanceof Error) || error.message !== NO_CONNECTION) throw error
-    }
+    const answer = await answerOf(() => askWith(project))
+    if (answer) return answer
   }
   const title = project.title?.trim()
   if (!title) return refusal(422, 'A project needs a title.')

@@ -457,10 +457,13 @@ describe('changes of the outbox', () => {
 })
 
 describe('projects of the phone', () => {
-  it('are made without a connection, and follow with their ID', async () => {
+  it.each([
+    ['without a connection', 'offline'],
+    ['if the app says that the server does not answer', 'away'],
+  ] as const)('are made %s, and follow with their ID', async (_, state) => {
     phone.photo({ id: ONE })
     const { ask, sendLibrary } = await start()
-    server.offline = true
+    server[state] = true
     const { status, body } = await ask('/v1/projects', 'POST', { title: 'Hike' })
     expect(status).toBe(201)
     await ask(`/v1/projects/${body.id}`, 'PATCH', { title: 'Long hike' })
@@ -471,7 +474,7 @@ describe('projects of the phone', () => {
       preview_images: [{ asset_id: ONE }],
     })
     expect((await ask(`/v1/projects/${body.id}/stacks`)).body).toEqual([])
-    server.offline = false
+    server[state] = false
     server.photo(ONE, JUNE)
     phone.uploaded(ONE)
     await sendLibrary()

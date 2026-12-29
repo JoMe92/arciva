@@ -194,7 +194,11 @@ def _worth(answer: dict[str, Any]) -> Worth:
 
 
 async def look_at(
-    jpeg: bytes, *, user_id: UUID, of_phone: bool = False
+    jpeg: bytes,
+    *,
+    user_id: UUID,
+    of_phone: bool = False,
+    program: assistants.Program | None = None,
 ) -> PhotoOpinion:
     """Raises ``NotReady`` or ``ValueError``."""
     answer = await assistants.ask(
@@ -203,6 +207,7 @@ async def look_at(
         text="Describe and judge this photo.",
         schema=_PHONE_SCHEMA if of_phone else _SCHEMA,
         jpeg=jpeg,
+        program=program,
     )
     try:
         description = " ".join(str(answer["description"]).split())
@@ -228,4 +233,5 @@ async def look_at(
         reasons=reasons,
         improve=improve,
         worth=worth,
+        judge=assistants.judge(program),
     )

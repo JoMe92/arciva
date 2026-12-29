@@ -169,7 +169,13 @@ Progress = Callable[[], None]
 class Turn:
     """An answer that is being worked on."""
 
-    def __init__(self, row: models.AgentTurn, request: schemas.AgentRequest) -> None:
+    def __init__(
+        self,
+        row: models.AgentTurn,
+        request: schemas.AgentRequest,
+        program: assistants.Program | None = None,
+    ) -> None:
+        self.program = program
         self.id = row.id
         self.user_id = row.user_id
         self.chat_id = row.chat_id
@@ -244,7 +250,7 @@ class Turn:
     async def require_switched_on(self) -> None:
         """Before anything goes to the program, which sends it on."""
         try:
-            await require_switched_on(self.user_id)
+            await require_switched_on(self.user_id, self.program)
         except assistants.NotSwitchedOn as exc:
             self.stop(SWITCHED_OFF)
             raise ToolError(SWITCHED_OFF) from exc
@@ -257,7 +263,7 @@ class Turn:
 
     async def check_before_sending(self) -> None:
         """The program may be started twice with the same text."""
-        await require_switched_on(self.user_id)
+        await require_switched_on(self.user_id, self.program)
         async with database.SessionLocal() as db:
             now = await _consent(db, self.user_id)
         if not ai_consent.includes(now, self.told):
@@ -1128,6 +1134,7 @@ async def start(
     # A new chat knows nothing of the others.
     earlier = await _recent(db, chat.id, REMEMBERED)
     consent = await _consent(db, user_id)
+    program = await assistants.selected(db, user_id)
     row = models.AgentTurn(
         id=request.id or uuid4(),
         user_id=user_id,
@@ -1141,7 +1148,7 @@ async def start(
     await db.flush()
     await _retire_old(db, user_id)
     await db.commit()
-    turn = _running[row.id] = Turn(row, request)
+    turn = _running[row.id] = Turn(row, request, program)
     turn.answer.phone = consent
     turn.task = asyncio.create_task(_work(turn, request, earlier, app, cookie))
     return row
@@ -1168,7 +1175,8 @@ async def go_on(
     # Requests of earlier versions have no memory. They begin again.
     known = (row.memory or {}).get("request") or {"text": row.request}
     request = schemas.AgentRequest.model_validate(known)
-    turn = _running[row.id] = Turn(row, request)
+    program = await assistants.selected(db, row.user_id)
+    turn = _running[row.id] = Turn(row, request, program)
     try:
         await turn.restore(row)
         consent = await _consent(db, row.user_id)
@@ -1208,6 +1216,7 @@ def _plain(written: str) -> str:
 
 
 async def _ask_program(turn: Turn, text: str, url: str, key: str) -> None:
+    assert turn.program is not None
     async for written in assistants.work(
         turn.user_id,
         instructions=INSTRUCTIONS,
@@ -1215,6 +1224,7 @@ async def _ask_program(turn: Turn, text: str, url: str, key: str) -> None:
         tools_url=url,
         key=key,
         before=turn.check_before_sending,
+        program=turn.program,
     ):
         turn.answer.text = _plain(written)
         turn.tell()
@@ -1270,10 +1280,12 @@ async def _work(
         logger.exception("the assistant failed in turn %s", turn.id)
         shown.state = "failed"
         # Trying again never helps then, and the program does not always say it.
-        if await assistants.signed_in(turn.user_id):
+        if await assistants.signed_in(turn.user_id, turn.program):
             shown.problem = "The assistant did not finish. Please try again."
         else:
-            shown.problem = f"The server is signed out of {assistants.name()}."
+            shown.problem = (
+                f"The server is signed out of {assistants.name(turn.program)}."
+            )
             shown.open = SETTINGS
     finally:
         turn.limit = None

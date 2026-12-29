@@ -1,0 +1,190 @@
+"""Plan and run focused checks from the repository root. See Contributing."""
+
+import argparse
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+import time
+
+DESIGN = "src/design-system/__tests__/"
+RULES = {DESIGN + "rules.test.ts", DESIGN + "ruleNumbers.test.ts"}
+BACKEND = "backend/tests/"
+CONTROLS = BACKEND + "test_agent_tools.py::test_explains_only_controls_that_exist"
+TRANSLATIONS = BACKEND + "test_translations.py"
+PNPM = ["pnpm", "--filter", "./frontend"]
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], text=True)
+
+
+def changed_files(start: str, end: str | None = None) -> tuple[set[str], set[str]]:
+    """Changed paths and those edited in place. Keep both names of a rename."""
+    revisions = [start, end] if end else [start]
+    diff = git("diff", "--no-renames", "--name-status", "-z", *revisions)
+    fields = diff.split("\0")[:-1]
+    changes = dict(zip(fields[1::2], fields[::2], strict=True))
+    paths = set(changes)
+    if not end:
+        paths.update(
+            git("ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]
+        )
+    return paths, {path for path, status in changes.items() if status == "M"}
+
+
+def external_tests(paths: set[str], modified: set[str]) -> set[str]:
+    """Vitest also reads a few files outside frontend/."""
+    tests: set[str] = set()
+    for path in paths:
+        if path.startswith("docs/design-system/"):
+            tests.update(RULES | {DESIGN + "designSystem.test.ts"})
+        # Both rules only check that a test named in the guide exists.
+        if (
+            path not in modified
+            and Path(path).parent == Path(BACKEND)
+            and path.endswith(".py")
+        ):
+            tests.update(RULES)
+        if path.startswith("backend/tests/fixtures/") and path.endswith(".json"):
+            tests.update(
+                {
+                    "src/shared/api/__tests__/newEdits.test.ts",
+                    "src/shared/library/__tests__/",
+                }
+            )
+        if path.startswith("backend/app/knowledge/") and path.endswith(".json"):
+            tests.update(
+                {
+                    "src/features/workspace/film/__tests__/filmsOfAssistant.test.ts",
+                    "src/features/workspace/layers/__tests__/"
+                    "templatesOfAssistant.test.ts",
+                }
+            )
+        if path.endswith("/LibraryDatabase.kt"):
+            tests.add("src/shared/library/__tests__/")
+    return tests
+
+
+def frontend_pr(paths: set[str], modified: set[str]) -> str:
+    # Never pass filenames from a pull request to the shell.
+    if not all(p.startswith(("backend/", "docs/", "openspec/")) for p in paths):
+        return "full"
+    tests = external_tests(paths, modified)
+    if tests:
+        return " ".join(sorted(tests))
+    if any(Path(p).parent == Path(BACKEND) and p.endswith(".py") for p in modified):
+        return "none"
+    return "full"
+
+
+def backend_test(path: str) -> bool:
+    return path.startswith(BACKEND + "test_") and path.endswith(".py")
+
+
+def frontend_test(path: str) -> bool:
+    return path.startswith("frontend/src/") and path.endswith((".test.ts", ".test.tsx"))
+
+
+def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[str]]:
+    """Keep source deletions in the scope, but never lint or run a missing file."""
+    existing = {p for p in paths if Path(p).is_file()}
+    tests = existing | selected
+    backend = {p for p in tests if backend_test(p)}
+    frontend = {p.removeprefix("frontend/") for p in tests if frontend_test(p)}
+    commands: list[list[str]] = []
+    python = {p for p in paths if p.startswith("backend/") and p.endswith(".py")}
+    scripts = {
+        p
+        for p in paths
+        if p.startswith("frontend/src/") and p.endswith((".ts", ".tsx"))
+    }
+    if python and not backend:
+        raise ValueError("Add a relevant backend test file or run the full checks.")
+    if scripts and not frontend:
+        raise ValueError("Add a relevant frontend test file or run the full checks.")
+
+    if files := sorted(python & existing):
+        commands.extend([["black", "--check", *files], ["flake8", *files]])
+    if files := sorted(scripts & existing):
+        commands.append(
+            [*PNPM, "exec", "eslint", *(p.removeprefix("frontend/") for p in files)]
+        )
+
+    # The assistant reads labels from application sources, not from tests.
+    if (
+        any("/__tests__/" not in p for p in scripts)
+        and CONTROLS.split("::")[0] not in backend
+    ):
+        backend.add(CONTROLS)
+    if any(
+        p.startswith(("frontend/src/locales/", "mobile/android/app/src/main/kotlin/"))
+        or p in {"native/src/profiles.json", "backend/app/knowledge/film_profiles.json"}
+        for p in paths
+    ):
+        backend.add(TRANSLATIONS)
+    if backend:
+        commands.append([sys.executable, "-m", "pytest", "-q", *sorted(backend)])
+    frontend.update(external_tests(paths, modified))
+    if frontend:
+        commands.append([*PNPM, "test", "--run", "--maxWorkers=2", *sorted(frontend)])
+    if any(
+        p.startswith(("docs/", "website/", "frontend/public/icons/"))
+        or p in {"frontend/src/index.css", "frontend/package.json"}
+        for p in paths
+    ):
+        commands.append(["npm", "--prefix", "website", "test"])
+    if paths & {"tools/check.py", "tools/test_check.py"}:
+        commands.append([sys.executable, "-m", "unittest", "tools.test_check"])
+    return commands
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--base", default="origin/develop", help="compare from merge base"
+    )
+    parser.add_argument("--plan", action="store_true", help="only show commands")
+    parser.add_argument("--frontend-pr", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("tests", nargs="*", help="additional test files from the root")
+    args = parser.parse_args()
+    os.chdir(Path(__file__).resolve().parents[1])
+    if args.frontend_pr:
+        sys.stdout.write(frontend_pr(*changed_files("HEAD^1", "HEAD")) + "\n")
+        return 0
+    selected = {Path(p).as_posix() for p in args.tests}
+    for path in selected:
+        if not (backend_test(path) or frontend_test(path)) or not Path(path).is_file():
+            parser.error(f"Expected an existing test file, got {path}")
+    start = git("merge-base", args.base, "HEAD").strip()
+    paths, modified = changed_files(start)
+    try:
+        commands = plan(paths, modified, selected)
+    except ValueError as error:
+        parser.error(str(error))
+    if not commands:
+        parser.error("No focused checks found. See docs/contributing/conventions.md.")
+    if any(
+        p.startswith(("native/", "mobile/", "packaging/", ".github/")) for p in paths
+    ):
+        print(
+            "Check native, mobile, packaging and workflow changes separately.",
+            flush=True,
+        )
+    for command in [["git", "diff", "--check", start], *commands]:
+        print("+", shlex.join(command), flush=True)
+        if not args.plan:
+            started = time.monotonic()
+            result = subprocess.run(command)
+            print(f"{time.monotonic() - started:.1f}s", flush=True)
+            if result.returncode:
+                return result.returncode
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

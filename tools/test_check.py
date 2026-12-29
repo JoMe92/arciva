@@ -1,0 +1,148 @@
+"""Regression tests for the local checks and the frontend PR workflow."""
+
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tools import check
+
+
+class CheckTests(unittest.TestCase):
+    def test_all_local_changes_including_both_sides_of_rename(self) -> None:
+        with tempfile.TemporaryDirectory() as repo:
+
+            def git(*args: str) -> str:
+                return subprocess.check_output(["git", "-C", repo, *args], text=True)
+
+            git("init", "-q")
+            for name in ("before", "edited"):
+                Path(repo, name).touch()
+            git("add", ".")
+
+            def commit(message: str) -> None:
+                git(
+                    "-c",
+                    "commit.gpgSign=false",
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.org",
+                    "commit",
+                    "-qm",
+                    message,
+                )
+
+            commit("initial")
+            Path(repo, "committed").touch()
+            git("add", "committed")
+            commit("change")
+            git("mv", "before", "after")
+            Path(repo, "edited").write_text("new")
+            Path(repo, "new file").touch()
+            with patch.object(check, "git", git):
+                self.assertEqual(
+                    check.changed_files("HEAD^1", "HEAD"),
+                    ({"committed"}, set()),
+                )
+                self.assertEqual(
+                    check.changed_files("HEAD"),
+                    ({"before", "after", "edited", "new file"}, {"edited"}),
+                )
+
+    def test_backend_test_names_need_only_two_frontend_files(self) -> None:
+        paths = {"backend/tests/test_accounts.py", "backend/app/models.py"}
+        self.assertEqual(set(check.frontend_pr(paths, set()).split()), check.RULES)
+
+    def test_editing_a_test_in_place_does_not_need_vitest(self) -> None:
+        paths = {"backend/tests/test_accounts.py"}
+        self.assertEqual(check.frontend_pr(paths, paths), "none")
+        self.assertEqual(
+            check.frontend_pr(paths | {"frontend/src/x.ts"}, paths), "full"
+        )
+        self.assertIn(
+            "designSystem.test.ts",
+            check.frontend_pr(paths | {"docs/design-system/rules.md"}, paths),
+        )
+        self.assertFalse(any("pnpm" in cmd for cmd in check.plan(paths, paths, set())))
+
+    def test_external_inputs_combine_and_filters_match_real_tests(self) -> None:
+        paths = {
+            "docs/design-system/rules.md",
+            "backend/tests/fixtures/edit_fields.json",
+            "backend/app/knowledge/film_profiles.json",
+        }
+        tests = check.frontend_pr(paths, set()).split()
+        self.assertIn(check.DESIGN + "designSystem.test.ts", tests)
+        self.assertIn("src/shared/library/__tests__/", tests)
+        self.assertIn("src/shared/api/__tests__/newEdits.test.ts", tests)
+        self.assertTrue(any("filmsOfAssistant" in name for name in tests))
+        self.assertTrue(any("templatesOfAssistant" in name for name in tests))
+        for test in tests:
+            self.assertTrue(Path("frontend", test).exists(), test)
+
+    def test_mixed_or_unknown_changes_keep_full_ci(self) -> None:
+        for path in (
+            "frontend/src/index.css",
+            "Dockerfile",
+            "pnpm-lock.yaml",
+            "tools/check.py",
+            "unknown",
+        ):
+            self.assertEqual(
+                check.frontend_pr({"backend/tests/test_old.py", path}, set()), "full"
+            )
+        self.assertEqual(check.frontend_pr(set(), set()), "full")
+
+    def test_plain_docs_do_not_start_app_tests(self) -> None:
+        self.assertEqual(
+            check.plan({"docs/Agents.md"}, set(), set()),
+            [["npm", "--prefix", "website", "test"]],
+        )
+
+    def test_source_needs_a_test_even_if_other_checks_apply(self) -> None:
+        for path in ("backend/app/models.py", "frontend/src/locales/de/server.ts"):
+            with self.assertRaises(ValueError):
+                check.plan({path, "docs/Agents.md"}, set(), set())
+
+    def test_deleted_test_is_not_run(self) -> None:
+        deleted = "backend/tests/test_gone.py"
+        other = "backend/tests/test_accounts.py"
+        commands = check.plan({deleted}, set(), {other})
+        self.assertNotIn(deleted, sum(commands, []))
+        self.assertIn(other, commands[0])
+        self.assertTrue(check.RULES.issubset(commands[1]))
+
+    def test_changed_tests_are_automatic_and_not_repeated(self) -> None:
+        test = "frontend/" + check.DESIGN + "rules.test.ts"
+        commands = check.plan({test}, set(), {test})
+        self.assertEqual(len(commands), 2)
+        self.assertIn("eslint", commands[0])
+        self.assertEqual(commands[1].count(test.removeprefix("frontend/")), 1)
+        self.assertIn("--run", commands[1])
+
+    def test_interface_checks_are_targeted(self) -> None:
+        selected = {"frontend/src/shared/trapTab.test.tsx"}
+        commands = check.plan({"frontend/src/visitor/useGallery.ts"}, set(), selected)
+        self.assertIn(check.CONTROLS, sum(commands, []))
+        self.assertNotIn(check.TRANSLATIONS, sum(commands, []))
+        commands = check.plan({"frontend/src/locales/de/server.ts"}, set(), selected)
+        self.assertIn(check.TRANSLATIONS, sum(commands, []))
+
+    def test_plan_never_runs_checks_and_a_failure_stops_the_run(self) -> None:
+        with (
+            patch("sys.argv", ["check.py", "--plan"]),
+            patch("builtins.print"),
+            patch.object(check, "git", return_value="base"),
+            patch.object(
+                check, "changed_files", return_value=({"docs/Agents.md"}, set())
+            ),
+            patch.object(subprocess, "run") as run,
+        ):
+            self.assertEqual(check.main(), 0)
+            run.assert_not_called()
+            run.return_value.returncode = 7
+            with patch("sys.argv", ["check.py"]):
+                self.assertEqual(check.main(), 7)
+            run.assert_called_once_with(["git", "diff", "--check", "base"])

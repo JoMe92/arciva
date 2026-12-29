@@ -4,7 +4,7 @@ Descriptions, suggested ratings, the search by meaning and the assistant are opt
 
 - [What you need](#what-you-need)
 - [1. Install the program](#1-install-the-program)
-- [2. Choose Codex, if you use it](#2-choose-codex-if-you-use-it)
+- [2. Choose the program](#2-choose-the-program)
 - [3. Sign in](#3-sign-in)
 - [4. Turn it on](#4-turn-it-on)
 - [If something does not work](#if-something-does-not-work)
@@ -14,10 +14,9 @@ Descriptions, suggested ratings, the search by meaning and the assistant are opt
 | | Claude Code | Codex |
 | --- | --- | --- |
 | Company | Anthropic | OpenAI |
-| Subscription | Claude Pro or higher. The free plan is not enough. | ChatGPT Plus, Pro, Business, Edu or Enterprise |
-| In Arciva | Used unless you choose otherwise | Needs [step 2](#2-choose-codex-if-you-use-it) |
+| Subscription | Claude Pro or higher. The free plan is not enough. | A ChatGPT plan with access to [Codex CLI](https://developers.openai.com/codex/cli) |
 
-One of the two is enough. Install it **on the computer that runs Arciva**, for the user that starts Arciva. Phones and other computers that only open Arciva in the browser need nothing.
+Install either program or both. Install it **on the computer that runs Arciva**, for the user that starts Arciva. Phones and other computers that only open Arciva in the browser need nothing.
 
 > The Docker image contains neither program, and Arciva in a container cannot use one that is installed outside. Use the [desktop application](desktop.md), which also runs [without a screen](desktop.md#without-a-screen).
 
@@ -82,18 +81,13 @@ codex --version
 
 The one you installed prints its version. The makers describe other ways and problems: [Claude Code](https://code.claude.com/docs/en/setup), [Codex](https://developers.openai.com/codex/cli).
 
-## 2. Choose Codex, if you use it
+## 2. Choose the program
 
-Skip this for Claude Code. Arciva reads the choice from the variable `AI_PROGRAM` when it starts.
+On your phone, in the desktop app or in a browser, open **Settings → AI**. Under **Program for photos and chat**, choose **Claude Code** for Anthropic or **Codex** for OpenAI. Your choice applies to photo analysis and the assistant on every device where you use this Arciva account. Other accounts can use another program on the same server.
 
-| System | What to do |
-| --- | --- |
-| Windows | Run `setx AI_PROGRAM codex` in PowerShell. |
-| Linux | Write the line `AI_PROGRAM=codex` into the file `~/.config/environment.d/arciva.conf`. Then restart the computer. This also counts for the [service](desktop.md#without-a-screen). |
-| macOS | Run `launchctl setenv AI_PROGRAM codex`. It lasts until you restart the Mac, so repeat it after that. |
-| In a terminal | `AI_PROGRAM=codex ./arciva serve` |
+To change programs, choose **Turn off AI** first. This stops the current request and removes waiting photos from the queue. Choose the other program, sign in if needed and turn the AI back on. You can then ask Arciva to analyze photos it missed. If you continue an old chat, the new provider can receive earlier messages. Choose **New chat** to start without that history.
 
-Close Arciva and start it again. **Settings → AI** then names Codex. To return to Claude Code, use the value `claude`.
+The server setting [`AI_PROGRAM`](configuration.md#upright-photos-and-ai) sets the default for accounts that have made no choice. You can select Codex without changing it or restarting the server.
 
 ## 3. Sign in
 
@@ -104,9 +98,9 @@ Close Arciva and start it again. **Settings → AI** then names Codex. To return
 
 ![The AI section before the sign-in, with a command to copy](user-guide/images/ai-sign-in.webp "Copy your own command. It differs for each account and system.")
 
-**Codex** shows a code that you enter on the page. For this, device code login must be allowed in the security settings of ChatGPT, or by the administrator of your workspace.
+**Codex** shows a code that you enter on the page. For this, [device code login](https://developers.openai.com/codex/auth/#login-on-headless-devices) must be allowed in the security settings of ChatGPT, or by the administrator of your workspace.
 
-Use this command even if you already use Claude Code or Codex: Arciva keeps its sign-in in a separate folder for each account. Your login stays with the program. Arciva never sees it.
+Use this command even if you already use Claude Code or Codex: Arciva keeps its sign-in in a separate folder for each program and account. Your login stays with the program. Arciva never sees it.
 
 ## 4. Turn it on
 
@@ -123,8 +117,8 @@ Use this command even if you already use Claude Code or Codex: Arciva keeps its 
 
 | Problem | Solution |
 | --- | --- |
-| "Claude Code is not installed on the server" | Start Arciva again after the installation. Check the version in a new terminal, as the same user. If you installed it another way, set `CLAUDE_PATH` or `CODEX_PATH` to the full path of the program, in the same way as `AI_PROGRAM`. |
-| It names Claude Code, but you installed Codex | `AI_PROGRAM` is not set for Arciva, see [step 2](#2-choose-codex-if-you-use-it). |
+| Arciva cannot find Claude Code or Codex | Start Arciva again after the installation. Check the version in a new terminal, as the same user. If you installed it another way, set `CLAUDE_PATH` or `CODEX_PATH` to the full path of the program in the [server configuration](configuration.md#upright-photos-and-ai). |
+| It names Claude Code, but you installed Codex | Choose **Codex** in **Settings → AI**, as in [step 2](#2-choose-the-program). |
 | It keeps waiting for your sign-in | Run the command from the settings, not only `claude` or `codex`. Run it as the user that runs Arciva. |
 | "Please sign in to Claude Code again" | The sign-in has expired. Copy the command and repeat step 3. |
 | "The 5-hour limit of your Claude Code plan is reached", or the weekly one | Wait until the time in the message. Photos then continue by themselves. In the chat, choose **Continue**. |

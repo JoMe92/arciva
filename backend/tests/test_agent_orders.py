@@ -41,7 +41,9 @@ class Chat:
         self.asked = []
         self.answers = []
 
-    async def work(self, user_id, *, instructions, text, tools_url, key, before):
+    async def work(
+        self, user_id, *, instructions, text, tools_url, key, before, program
+    ):
         from mcp import Client
         from mcp.client.streamable_http import (
             create_mcp_http_client,
@@ -99,7 +101,7 @@ async def chat(client, test_settings, TestSessionLocal, monkeypatch):
     monkeypatch.setattr(assistants, "get_settings", lambda: test_settings)
     monkeypatch.setattr(assistants, "work", chat.work)
 
-    async def yes(user_id):
+    async def yes(user_id, program=None):
         return True
 
     monkeypatch.setattr(assistants, "signed_in", yes)

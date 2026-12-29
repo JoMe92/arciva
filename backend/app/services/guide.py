@@ -343,7 +343,12 @@ TOPICS: dict[str, Topic] = {
         section="photos",
     ),
     "ai": Topic(
-        "Settings, AI. When on, each imported photo is described, turned upright and "
+        "Settings, AI. Choose Claude Code (Anthropic) or Codex (OpenAI) for photos "
+        "and the assistant per account. To switch, use “Turn off AI” first, choose "
+        "the program, sign in if needed and use “Turn on AI”. A separate choice for "
+        "search stays in place. Continuing a chat can send earlier messages to the "
+        "new provider. “New chat” starts without them. "
+        "When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
         "“Use AI ratings”. A small version of each photo goes to the provider and "
         "counts towards the user's plan. “Analyze” does the same for older photos. "

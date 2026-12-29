@@ -27,6 +27,40 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 
 ## Checks
 
+### During development
+
+Run one failing example or test file while editing. For example, from the repository root with the development environment active:
+
+```bash
+python -m pytest -q backend/tests/test_accounts.py -x
+pnpm --filter ./frontend test --run --maxWorkers=2 src/shared/trapTab.test.tsx
+```
+
+Vitest without `--run` watches for changes in an interactive terminal. Use it for an editing session and stop it afterwards. Reuse installed packages. Install again after a dependency or lockfile change. Use [pnpm 12](../frontend/setup.md#install-the-packages) and run `npm ci` in `website/` before its first test.
+
+### Before a pull request or handoff
+
+For a localised change, check the changed files and the affected behaviour once. Use the following from the root:
+
+```bash
+python tools/check.py --plan
+python tools/check.py
+# Add existing tests when the change itself includes no test, or needs more coverage.
+python tools/check.py backend/tests/test_accounts.py frontend/src/shared/trapTab.test.tsx
+```
+
+The helper compares with the common ancestor of `origin/develop` and your branch, including staged, unstaged and new files. Use `--base HEAD` for uncommitted changes only, or name another base. It prints each command and its duration and stops on failure. It runs the following checks in sequence:
+
+- Black and flake8 on changed backend Python files, ESLint on changed TypeScript sources, changed and explicitly named test files, and checks for shared inputs such as translations and fixtures. Targeted pytest runs use one process, Vitest at most two workers.
+- Website tests for changes under `docs/` or `website/` and for the frontend files the site uses. Design system pages also run the frontend tests that read them.
+- The selection tests when you edit the helper. Run them directly with `python -m unittest tools.test_check`.
+
+When Python or TypeScript changes without a test in that part, pass a test file explicitly. Review the plan for omissions. A changed test can cover only one of several changes. For Rust, mobile, packaging and workflows, check the affected part separately. For text outside the website with no executable examples, review links and run `git diff --check`.
+
+### When to run full checks
+
+Run the full checks below for each affected part when changing shared infrastructure (database schema, account isolation, common test setup, dependencies or build configuration), when the impact is unclear, or when CI will not cover it. For a failure, isolate it first and rerun the affected checks after the fix. For a narrow change with passing focused tests, leave the full suite and production builds to CI. Check the results before merging. A full run on the same inputs already includes its focused tests.
+
 | Part | Commands |
 | --- | --- |
 | Backend, in `backend/` | `black --check .`, `flake8 .`, `pytest -q` |
@@ -35,14 +69,14 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 | Website, in `website/` | `npm ci`, `npm test` |
 | Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
 
-CI uses `black` 24.3.0. It runs the backend tests in several processes, and those marked `alone` afterwards, see [Test](../backend/dev-guide.md#test). The tests of the frontend also read `docs/design-system/`, so run them after a change there.
+CI uses `black` 24.3.0. It runs the backend tests in several processes, and those marked `alone` afterwards, see [Test](../backend/dev-guide.md#test). If a frontend test starts reading a file outside `frontend/`, update the workflow paths and `external_tests` in `tools/check.py` together.
 
 ## CI
 
 | Workflow | Task |
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
-| `frontend-ci.yml` | Lint, tests and build. Also builds the interface in the Dockerfile, as somebody does who [builds the image alone](../installation.md#option-a-build-it-yourself) |
+| `frontend-ci.yml` | For pull requests confined to backend, docs and specifications, run only the frontend tests that read those inputs. The design rules only read the names of Python tests, so editing one in place needs no frontend run. Other matching changes and pushes to develop and main run lint, tests and both builds, including the [Dockerfile](../installation.md#option-a-build-it-yourself). |
 | `interface-texts.yml` | Runs the tests of the backend that read the interface and the app |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
 | `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |

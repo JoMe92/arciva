@@ -86,7 +86,7 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | `ORIENTATION_MODEL_PATH` | `models/orientation.onnx` | The model that finds photos lying on their side. It is part of the image and of the desktop application. For development, get it with `pixi run fetch-orientation-model` (77 MB). |
 | `EDIT_MODELS_DIR` | `models` in the media folder | The models that find and remove objects (about 260 MB), and those that [recognise people and things](user-guide/suggestions.md#people-and-things) (about 740 MB, of which 290 MB find photos by words). The server loads each one from Hugging Face the first time it is needed. Without internet, put the files there yourself; `edit_models.py` and `recognition_models.py` in `backend/app/services` list them. They need no backup. |
 | `USE_GRAPHICS_CARD` | `true` | Recognises people and things on the [graphics card](#graphics-card) of the server, if there is one that works. |
-| `AI_PROGRAM` | `claude` | The program for the AI functions: `claude` or `codex`. |
+| `AI_PROGRAM` | `claude` | Default for photos and the assistant (`claude` or `codex`). Each account can choose another program in **Settings → AI** while the AI is off. |
 | `CLAUDE_PATH`, `CODEX_PATH` | `claude`, `codex` | Where the program is. |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model that looks at the photos. `claude-opus-5-6` describes them about equally well, at twice the price per token. |
 | `CLAUDE_CHAT_MODEL` | `claude-sonnet-5-6` | The model of the assistant. `claude-haiku-5-5` uses much less of your plan, but follows instructions and judges photos less well. |

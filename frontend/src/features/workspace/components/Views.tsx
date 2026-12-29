@@ -132,6 +132,12 @@ export function GridView({
     [adjustmentsOf]
   )
   const placeOf = usePhotoPlaces(items, fileOf)
+  // Enter still opens the photo when a click or Space would change the selection.
+  const openWithEnter = (event: React.KeyboardEvent, idx: number) => {
+    if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey) return
+    event.preventDefault()
+    onOpen(idx)
+  }
   if (compact) {
     return (
       <PhotoGridLayout
@@ -153,6 +159,7 @@ export function GridView({
             <button
               data-grid-index={idx}
               type="button"
+              onKeyDown={(event) => openWithEnter(event, idx)}
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
               onContextMenu={(event) => onMenu?.(idx, event)}
               aria-label={[
@@ -245,13 +252,7 @@ export function GridView({
               className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-focus"
               type="button"
               data-grid-index={idx}
-              onKeyDown={(event) => {
-                // Like a double click. The space bar selects, like a click.
-                if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey)
-                  return
-                event.preventDefault()
-                onOpen(idx)
-              }}
+              onKeyDown={(event) => openWithEnter(event, idx)}
               onClick={(event) =>
                 onSelect?.(idx, {
                   shiftKey: event.shiftKey,

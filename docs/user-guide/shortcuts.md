@@ -34,6 +34,8 @@ A right-click shows what you can do, with the shortcut beside it:
 
 ## In a project
 
+On a phone or in a narrow window, `Ctrl`+`A` selects all photos shown in the grid. The arrow keys, `Home` and `End` select one photo, or a range with `Shift`. The ticks and count show which photos you can rate or remove, even after resizing the window. Press `Esc` or choose **Done** to end the selection.
+
 | Key | Effect |
 | --- | --- |
 | `G` / `D` | Grid / detail view |

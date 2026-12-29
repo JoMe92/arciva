@@ -125,6 +125,7 @@ import {
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 import { createShared } from '../../shared/hooks/useShared'
 import { useSteady } from '../../shared/hooks/useSteady'
+import { useShortcuts } from '../../shared/hooks/useShortcuts'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
 import { lastVisit, rememberVisit } from './lastVisit'
@@ -931,9 +932,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [compactNav.panel, compactNav.photoOpen, navigate, pushCompactNav]
   )
-  const [selecting, setSelecting] = useState(false)
-  // Select mode starts without a visible selection although one photo stays current.
-  const [selectionEmpty, setSelectionEmpty] = useState(true)
+  // Keep an explicit choice across layout changes. The current photo alone is not a choice.
+  const [selectionMode, setSelectionMode] = useState<'off' | 'empty' | 'selected'>('off')
+  // A phone can keep the grid in its navigation while a panel covers it.
+  const projectPanelShown = isMobileLayout && activeMobilePanel === 'project'
+  const gridShown = view === 'grid' && (!isMobileLayout || activeMobilePanel === 'photos')
+  const selectionBarShown = isMobileLayout && gridShown && selectionMode !== 'off'
+  useEffect(() => {
+    // Back on a phone can leave the desktop on the last detail view, hiding a new selection.
+    if (selectionBarShown) setDesktopView('grid')
+  }, [selectionBarShown])
   const [lastPlace, readPlaceRef] = useKeptView<GridPlace>(`project-${id}`)
   const gridPlaceRef = useRef<GridPlace>(lastPlace ?? newPlace())
   useEffect(() => {
@@ -1759,11 +1767,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => selectedInOrder(visible, positions, selectedPhotoIds),
     [visible, positions, selectedPhotoIds]
   )
+  const hasPhotoTarget =
+    !projectPanelShown && (!isMobileLayout || !gridShown || selectionMode === 'selected')
+  const actionCount = hasPhotoTarget ? selectedPhotos.length : 0
 
   useEffect(() => {
     // Rejected photos may be hidden at once. Another photo must not take their place.
-    if (!selectedPhotos.length) setSelectionEmpty(true)
-  }, [selectedPhotos])
+    if (!visible.length) setSelectionMode('off')
+    else if (!selectedPhotos.length && selectionMode === 'selected') setSelectionMode('empty')
+  }, [visible.length, selectedPhotos.length, selectionMode])
 
   const photoById = useMemo(() => {
     const map = new Map<string, Photo>()
@@ -1804,12 +1816,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** The photos a key applies to. */
   const keyTargets = useCallback(() => {
+    if (!hasPhotoTarget) return []
     const { list, positions } = visibleRef.current
     // What was just rejected may be hidden and still selected.
     const targets = selectedInOrder(list, positions, selectedRef.current)
+    if (gridShown || targets.length) return targets
     const open = list[requestedRef.current]
-    return targets.length ? targets : open ? [open] : []
-  }, [])
+    return open ? [open] : []
+  }, [gridShown, hasPhotoTarget])
 
   const [nextAfterRating, setNextAfterRating] = useNextAfterRating()
   /** Marks photos, and goes on to the next one if the user wants that. */
@@ -2085,7 +2099,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       // Goes to the projects, on every page.
       if (event.shiftKey && normalizedKey === 'p') return
       // It has keys of its own, and hides the photos these would change.
-      if (coversPhotos()) return
+      if (coversPhotos() || projectPanelShown) return
       if (event.key === 'Escape') {
         setPhotoOnly(false)
         return
@@ -2093,7 +2107,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (normalizedKey === 'q') {
         if (view === 'detail') {
           setActiveInspectorTab('quick-fix')
-        } else if (view === 'grid' && event.shiftKey) {
+        } else if (gridShown && event.shiftKey && hasPhotoTarget) {
           autoAdjustRef.current('all')
         }
         return
@@ -2107,6 +2121,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       if (normalizedKey === 'd') {
+        // Like Enter on a compact tile, open just this photo.
+        if (selectionBarShown) goTo(requestedRef.current, false)
         setView('detail')
         return
       }
@@ -2154,6 +2170,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       const place = places[event.key]
       if (place === undefined) return
+      if (grid) setSelectionMode('selected')
       // The page would scroll as well.
       if (grid || event.key === 'Home' || event.key === 'End') event.preventDefault()
       if (event.shiftKey && grid) extendSelection(place)
@@ -2161,7 +2178,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown])
+  }, [
+    applyChanges,
+    setView,
+    markWithKey,
+    extendSelection,
+    goTo,
+    photoShown,
+    projectPanelShown,
+    selectionBarShown,
+    gridShown,
+    hasPhotoTarget,
+    view,
+  ])
 
   const photosWait = useMemo(
     () => photos.some((photo) => isWaiting(photo) && !isNotUploaded(photo)),
@@ -2259,6 +2288,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (idx: number, options?: GridSelectOptions) => {
       const photo = visible[idx]
       if (!photo) return
+      if (!isMobileLayout && gridShown) setSelectionMode('selected')
       const shouldSuppress = idx !== current
       suppressSelectionSyncRef.current = shouldSuppress
       setCurrent(idx)
@@ -2308,7 +2338,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suppressSelectionSyncRef.current = false
       }
     },
-    [visible, positions, current]
+    [visible, positions, current, isMobileLayout, gridShown]
   )
   /** For everything that means all photos. Otherwise it would leave most of them out. */
   const allLoaded = useCallback(() => {
@@ -2318,23 +2348,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const selectAll = useCallback(() => {
     if (!visible.length || !allLoaded()) return
     setSelectedPhotoIds(new Set(positions.keys()))
-    setSelectionEmpty(false)
+    setSelectionMode('selected')
   }, [allLoaded, positions, visible])
-  useEditShortcuts({ onSelectAll: view === 'grid' ? selectAll : undefined })
   const toggleSelecting = () => {
-    if (selecting) handlePhotoSelect(current)
-    setSelecting(!selecting)
-    setSelectionEmpty(true)
+    if (selectionBarShown) handlePhotoSelect(current)
+    setSelectionMode(selectionBarShown ? 'off' : 'empty')
   }
-  useBack(selecting && view === 'grid' && activeMobilePanel === 'photos', toggleSelecting)
+  useBack(selectionBarShown, toggleSelecting)
+  useShortcuts({ escape: selectionBarShown ? toggleSelecting : undefined })
   const handleCompactSelect = (idx: number) => {
     const photo = visible[idx]
     if (!photo) return
-    if (selectionEmpty) {
+    if (selectionMode !== 'selected') {
       handlePhotoSelect(idx)
-      setSelectionEmpty(false)
+      setSelectionMode('selected')
     } else if (selectedPhotoIds.size === 1 && selectedPhotoIds.has(photo.id)) {
-      setSelectionEmpty(true)
+      setSelectionMode('empty')
     } else {
       handlePhotoSelect(idx, { ctrlKey: true })
     }
@@ -3151,7 +3180,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const remove = async () => {
       const gone = new Set(ids)
       setPhotos((prev) => prev.filter((photo) => !gone.has(photo.id)))
-      setSelectionEmpty(true)
+      setSelectionMode((mode) => (mode === 'selected' ? 'empty' : mode))
       try {
         // Edits that are not saved yet belong to the photos in case they come back.
         await sendNow()
@@ -3701,11 +3730,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [assetDetailError])
 
   const hasAny = photos.length > 0
-  // On phones the current photo is only a visible target once it is open or picked.
-  const actionCount =
-    isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
-      ? 0
-      : selectedPhotoIds.size
   // A video has no edited picture that could be drawn, but can be in a film.
   const composedPhotos = actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
   const socialPhotos = composedPhotos.filter(({ type }) => type !== 'VIDEO')
@@ -3924,6 +3948,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // On a computer, one photo is always selected. A gallery is meant for several.
   const sharedPhotos = actionCount > 1 ? selectedPhotos : visible
   useEditShortcuts({
+    onSelectAll: gridShown ? selectAll : undefined,
     onCopy: copyEdits,
     onPaste: paste,
     onPasteChosen: choosePaste,
@@ -3955,9 +3980,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const chosen = selectedPhotoIds.has(photo.id)
     if (isMobileLayout && view === 'grid') {
       // Without this mode, nothing would show which photo is chosen.
-      setSelecting(true)
-      setSelectionEmpty(false)
-      if (selecting && !selectionEmpty) {
+      setSelectionMode('selected')
+      if (selectionMode === 'selected') {
         if (!chosen) handlePhotoSelect(idx, { ctrlKey: true })
       } else handlePhotoSelect(idx)
       // With a finger, the bar at the bottom has the actions.
@@ -4244,7 +4268,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
-  const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
   const photoPosition = finder.meaning.unanswered
     ? ''
     : [
@@ -4433,7 +4456,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             size={gridSize}
             gap={GAP}
             compact={isMobileLayout}
-            selecting={isMobileLayout && selecting}
+            selecting={selectionBarShown}
             onOpen={(idx) => {
               if (isMobileLayout) handlePhotoSelect(idx)
               else setCurrent(idx)
@@ -4441,7 +4464,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             }}
             onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
             onMenu={openPhotoMenu}
-            selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+            selectedIds={actionCount ? selectedPhotoIds : undefined}
             onToggleStack={toggleStack}
             assetId={currentAssetId}
             savedOf={savedEditsOf}
@@ -4621,11 +4644,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         complete={photosComplete}
                         hiddenRejects={hiddenRejects}
                         onShowRejects={showRejects}
-                        selecting={selecting}
-                        selectedCount={selectionEmpty ? 0 : selectedPhotoIds.size}
+                        selecting={selectionBarShown}
+                        selectedCount={actionCount}
                         onToggleSelecting={toggleSelecting}
                         onSelectAll={selectAll}
-                        onCompare={selecting ? compareSelected : undefined}
+                        onCompare={selectionBarShown ? compareSelected : undefined}
                         onImport={() => setImportOpen(true)}
                       />
                       <SortProblem finder={finder} />

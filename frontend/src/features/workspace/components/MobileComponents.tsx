@@ -363,7 +363,12 @@ export function CullingBar({
       </div>
       {position ? (
         <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
-          <p className="truncate text-footnote tabular-nums text-text-muted">{position}</p>
+          <p
+            aria-live={photoActions ? 'polite' : undefined}
+            className="truncate text-footnote tabular-nums text-text-muted"
+          >
+            {position}
+          </p>
           {actions.length ? (
             <OverflowMenu
               label={t('Actions for these photos')}

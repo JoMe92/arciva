@@ -90,3 +90,23 @@ In the grid of a project, the arrow keys SHALL move in all four directions, and 
 #### Scenario: One row down
 - **WHEN** the grid has six columns, the second photo is selected, and a user presses the down arrow key
 - **THEN** the eighth photo is selected and completely visible
+
+### Requirement: Visible keyboard selection in a project
+In the compact project grid, selecting with the keyboard SHALL enter select mode. The marked tiles, their pressed states, the announced count and the actions SHALL refer to the same selection across changes of layout. Without a visible selection, keys for rating, picking, rejecting, labelling and removing photos SHALL leave the grid unchanged. An open photo SHALL still accept these keys.
+
+#### Scenario: Select all on a narrow desktop
+- **WHEN** a user presses `Ctrl`+`A` in the compact grid after the project has loaded
+- **THEN** all photos shown by the filters are marked, the count is announced and the selection actions appear
+- **AND** `Delete` removes just these photos from the project
+
+#### Scenario: Resize during a selection
+- **WHEN** a user selects a range with Shift and an arrow key, narrows the window and widens it again
+- **THEN** the same photos stay selected and the count follows the layout
+
+#### Scenario: No selection
+- **WHEN** a user presses `X`, a star key or `Delete` before selecting in the compact grid, after Done or Escape, or after the last selected photo was hidden
+- **THEN** no photo changes, including the photo where navigation would resume
+
+#### Scenario: Open a photo from a selection
+- **WHEN** a user opens one photo with Enter or `D` from a selection in the compact grid and presses `4`
+- **THEN** only the open photo gets four stars

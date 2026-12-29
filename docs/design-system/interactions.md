@@ -32,6 +32,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 | Escape | Ends choosing | "Done" ends choosing |
 
 - This is the grid of a project, as the specifications `photo-grid`, `keyboard-shortcuts`, `context-menus` and `mobile-photo-workflow` describe it (INPUT-2, INPUT-3, SEL-1 to SEL-3).
+- **With a keyboard on a narrow screen**, Ctrl + A, the arrow keys, Home and End start the same selection mode as **Select**. Shift extends a range. Keep the ticks, pressed states, live count and actions together when the window changes width (SEL-3, SEL-5, SEL-9, KEY-12). Escape ends the selection like **Done**. Without a marked tile, rating keys and Delete leave the grid alone, even if a photo was open before.
 - A photo cannot be dragged. Nothing in Arciva is moved by dragging a tile.
 - In the library and the trash, a click opens the photo. "Select", the circle on the tile, Ctrl + click and Shift + click begin to choose there. In the library, arrow keys move the focus, Space selects and Enter opens. [Follow an example](designing.md#two-photos-in-the-library). Whether both grids should work the same is [not decided](#not-decided-yet).
 

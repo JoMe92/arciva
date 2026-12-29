@@ -415,6 +415,27 @@ describe('TopBar layout', () => {
     expect(name.closest('.phone-bar')).not.toBeNull()
   })
 
+  it.each([
+    [1, 'Share gallery of 1 photo…'],
+    [undefined, 'Share gallery…'],
+  ] as const)('marks the gallery dialog with %s photos shown (MENU-3)', (shownCount, name) => {
+    const onShareGallery = vi.fn()
+    render(
+      <ThemeProvider>
+        <TopBar
+          {...baseProps}
+          view="grid"
+          selectedCount={1}
+          shownCount={shownCount}
+          onShareGallery={onShareGallery}
+        />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Share and print' }))
+    fireEvent.click(screen.getByRole('menuitem', { name }))
+    expect(onShareGallery).toHaveBeenCalledOnce()
+  })
+
   it('says how many photos it takes, also while only one of them is selected', () => {
     const props = { onSlideshow: vi.fn(), onPrint: vi.fn(), onShareGallery: vi.fn() }
     render(
@@ -425,7 +446,7 @@ describe('TopBar layout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Share and print' }))
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Print 1 photo…',
-      'Share gallery of 23 photos',
+      'Share gallery of 23 photos…',
     ])
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))

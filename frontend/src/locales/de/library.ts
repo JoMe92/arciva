@@ -27,6 +27,7 @@ const texts: Texts = {
   'Use AI ratings': 'KI-Bewertungen übernehmen',
   'AI rating': 'KI-Bewertung',
   'Add to project': 'Zum Projekt hinzufügen',
+  'Add to project…': 'Zum Projekt hinzufügen…',
   'Turn left': 'Links drehen',
   'Turn right': 'Rechts drehen',
   'Turn upright': 'Aufrecht drehen',
@@ -34,6 +35,7 @@ const texts: Texts = {
   'New collage, book or film…': 'Collage, Fotobuch oder Film erstellen…',
   Collage: 'Collage',
   'Share gallery': 'Galerie teilen',
+  'Share gallery…': 'Galerie teilen…',
   'Move to trash': 'In den Papierkorb',
   'Select at most {MOST_AT_ONCE} at once, for example a year or a folder.':
     'Wähle höchstens {MOST_AT_ONCE} auf einmal aus, zum Beispiel ein Jahr oder einen Ordner.',

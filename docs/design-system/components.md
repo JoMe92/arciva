@@ -89,7 +89,7 @@ The icon in a button never shrinks: with large text, the word gets less room and
 - Labels keep their verb, also when there is little room: "Turn left", not "Left".
 - The action of a [section](#section), a card or a panel is `.btn--secondary`, also if it is the most important one there: only the main action of the page or the dialog is filled. In a section, deleting is `.btn--danger-plain`, after a `.message--warning` that asks, with "Keep" on its left.
 - A form in a section has the order of a dialog: "Cancel" on the left, the action on its right.
-- A button that opens a form or a dialog to enter more ends with "…", like an entry of a menu.
+- A button that opens a form or a dialog to enter more ends with "…". Direct actions in a bar can keep their short labels, such as "Export" and, on a phone, "Add" with the full name "Add to project". See [Menu](#menu) (MENU-3).
 
 **Copy:** `CopyButton.tsx` copies a text that is shown, and says "Copied." beside the button. Where the browser does not allow the clipboard, it selects the text and says so. The label is "Copy", or names what is copied if there is more: "Copy command".
 
@@ -251,10 +251,10 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.
 
 - On a phone it opens as a sheet at the bottom, with its name above the entries.
-- What takes several photos says how many: "Print 1 photo", "Slideshow of 23 photos".
+- What takes several photos says how many: "Print 1 photo…", "Slideshow of 23 photos".
 - The most frequent entries come first, related ones form a group (`separated`), deleting is in the last group with actions on the photo.
 - An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
-- An entry that opens a dialog to enter more ends with "…".
+- An entry that asks for more in a dialog or form ends with "…" in its visible and accessible name (MENU-3). This includes "Export…", "Add to project…" and "Share gallery of 23 photos…" in a context menu, **Share** or **More**, even when the menu opens as a sheet on a phone. An immediate action such as "Turn right" has no "…".
 - Something that is on or off is an entry with `checked`.
 - `hint` is a second line in small letters, such as the account that "Log out" ends.
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.

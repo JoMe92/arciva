@@ -210,7 +210,7 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
       },
       {
         key: 'export',
-        label: t('Export'),
+        label: t('Export…'),
         icon: <ExportIcon className={ICON} />,
         shortcut: 'E',
         onSelect: actions.onExport,

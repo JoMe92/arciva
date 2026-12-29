@@ -5,6 +5,8 @@ import { t } from '../shared/i18n'
 export type BarAction = {
   key: string
   label: string
+  /** Full name of the direct button if it differs from the menu entry (MENU-3). */
+  buttonLabel?: string
   /** For the narrow buttons of the bar. */
   shortLabel?: string
   icon: React.ReactNode
@@ -46,12 +48,20 @@ export default function ActionBar({
   const shown = usual.slice(0, usual.length + Number(hasMore) > room ? room - 1 : room)
   const buttons = [...shown, ...danger]
   const more = actions.filter((action) => !buttons.includes(action))
-  const button = ({ key, label, shortLabel, icon, onSelect, danger }: BarAction) => (
+  const button = ({
+    key,
+    label,
+    buttonLabel = label,
+    shortLabel,
+    icon,
+    onSelect,
+    danger,
+  }: BarAction) => (
     <button
       key={key}
       type="button"
       onClick={onSelect}
-      aria-label={label}
+      aria-label={buttonLabel}
       disabled={disabled}
       className={`${BUTTON} ${pressed} ${
         onPhoto
@@ -65,7 +75,7 @@ export default function ActionBar({
       }`}
     >
       {icon}
-      <span>{shortLabel ?? label}</span>
+      <span>{shortLabel ?? buttonLabel}</span>
     </button>
   )
   return (

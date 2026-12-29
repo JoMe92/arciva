@@ -142,7 +142,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | --- | --- | --- | --- |
 | MENU-1 | The most frequent entries come first, related ones form a group, and deleting is in the last group, with the bin as its icon | [Menu](components.md#menu) | Eye |
 | MENU-2 | An entry that cannot be used now is left out. The specification `adaptive-layout` demands this | [Menu](components.md#menu) | Eye |
-| MENU-3 | An entry that opens a dialog or a form to enter more ends with "…", and so does a button that does | [Menu](components.md#menu) | Eye |
+| MENU-3 | A menu entry that asks for more in a dialog or form ends with "…" in both its text and accessible name, even in **More** on a phone. A short action button can omit it | [Menu](components.md#menu) | `Library.test.tsx`, `PhotoViewer.test.tsx`, `TopBar.test.tsx` |
 | MENU-4 | An entry names its key, but only if the key works at this moment | [Menu](components.md#menu) | Eye |
 | MENU-5 | There are no menus in menus. A menu with more than about 12 entries looks for a better place | [Menu](components.md#menu) | Eye |
 | MENU-6 | A project has three menus, and every entry is in the one it belongs to: **Share** makes something out of the photos, **Actions** changes the chosen photos, **⋮** has the project and the application | [Menu](components.md#menu) | Eye |

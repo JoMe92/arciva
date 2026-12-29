@@ -807,6 +807,8 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Select' }))
     fireEvent.contextMenu(await tile('one'), { button: 2 })
     expect(screen.getByRole('menu')).toHaveTextContent('2 photos')
+    for (const name of ['Add to project…', 'Export…', 'Share gallery…'])
+      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Move to trash' }))
     await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['one', 'two']))
   })
@@ -816,7 +818,7 @@ describe('Library', () => {
     fetchAssets.mockResolvedValue({ assets: [photo('one'), video], total: 2 })
     renderLibrary()
     fireEvent.contextMenu(await tile('two'), { button: 2 })
-    expect(screen.getByRole('menuitem', { name: 'Export' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Export…' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /Turn/ })).toBeNull()
   })
 
@@ -854,7 +856,7 @@ describe('Library', () => {
     expect(screen.queryByRole('button', { name: 'Change capture date…' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
     expect(screen.getByRole('menuitem', { name: 'Change capture date…' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Export' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /^Export/ })).toBeNull()
   })
 
   it('leaves the filters their room on a small desktop', async () => {
@@ -869,10 +871,30 @@ describe('Library', () => {
     for (const name of ['Select all', 'Share gallery', 'Move to trash'])
       expect(screen.queryByRole('button', { name })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
-    expect(screen.getByRole('menuitem', { name: 'Share gallery' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Share gallery…' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Select all' }))
     expect(screen.getByText('2 selected')).toBeInTheDocument()
+  })
+
+  it('keeps phone buttons short and marks dialogs in More (MENU-3)', async () => {
+    window.innerWidth = 390
+    setTexts(german.texts, german.fromServer)
+    try {
+      renderLibrary()
+      await tile('one')
+      fireEvent.click(screen.getByRole('button', { name: t('Select') }))
+      fireEvent.click(await tile('one'))
+      const bar = within(screen.getByRole('group', { name: 'Ausgewählte Fotos' }))
+      expect(bar.getByRole('button', { name: 'Zum Projekt hinzufügen' })).toHaveTextContent(
+        /^Hinzufügen$/
+      )
+      expect(bar.getByRole('button', { name: 'Exportieren' })).toHaveTextContent(/^Exportieren$/)
+      fireEvent.click(bar.getByRole('button', { name: 'Weitere Aktionen' }))
+      expect(screen.getByRole('menuitem', { name: 'Galerie teilen…' })).toBeInTheDocument()
+    } finally {
+      setTexts({})
+    }
   })
 
   it('selects a range with shift', async () => {

@@ -3,7 +3,7 @@
 An export creates new files with your edits. It works in a project and in the library.
 
 1. Select photos. On a phone, all shown photos are exported if you select none.
-2. Choose **Export**.
+2. Choose **Export** in the bar or **Export…** in the menu of a photo.
 3. Choose a purpose and start.
 
 ![The export window with three purposes](images/export.webp "Most exports need only a purpose.")
@@ -72,7 +72,7 @@ In the print window of your device, choose **Actual size** or 100 %. The PDF has
 Show photos to others by passing on a link. They need no account and no app, only a browser.
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several. A gallery can have up to 500 photos.
-2. Choose **Share gallery** under **Share** at the top of a project or above the photos in the library. On a phone use **More** for a selection or **⋮ → Share** for an open project photo.
+2. In a project, open **Share** and choose **Share gallery…**. The entry says how many photos you will share. In the library, choose **Share gallery** above the photos. On a phone or if space is tight, look under **More** for **Share gallery…**. For an open project photo on a phone, choose **⋮ → Share**.
 3. Say what the gallery is for. This turns on what visitors need, and you can still change every option below:
 
    | Purpose | What is turned on |

@@ -190,7 +190,8 @@ export default function PhotoViewer({
   if (onAdd)
     actions.push({
       key: 'add',
-      label: t('Add to project'),
+      label: t('Add to project…'),
+      buttonLabel: t('Add to project'),
       shortLabel: t('Add'),
       icon: <FolderPlusIcon className="h-5 w-5" />,
       shortcut: 'L',
@@ -207,7 +208,8 @@ export default function PhotoViewer({
   if (onExport)
     actions.push({
       key: 'export',
-      label: t('Export'),
+      label: t('Export…'),
+      buttonLabel: t('Export'),
       icon: <ExportIcon className="h-5 w-5" />,
       shortcut: 'E',
       onSelect: onExport,
@@ -352,17 +354,17 @@ export default function PhotoViewer({
           ? null
           : actions
               .filter(({ key, more }) => !more && key !== 'add')
-              .map(({ key, label, icon, shortcut, onSelect }) => (
+              .map(({ key, label, buttonLabel = label, icon, shortcut, onSelect }) => (
                 <button
                   key={key}
                   type="button"
                   onClick={onSelect}
-                  aria-label={label}
-                  title={shortcut ? `${label} (${shortcut})` : label}
+                  aria-label={buttonLabel}
+                  title={shortcut ? `${buttonLabel} (${shortcut})` : buttonLabel}
                   className={buttonClass}
                 >
                   {icon}
-                  {small ? null : label}
+                  {small ? null : buttonLabel}
                 </button>
               ))}
         {!compact && facts.length ? (

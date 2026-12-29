@@ -147,8 +147,8 @@ export function shareItems({
     {
       key: 'share-gallery',
       label: shared
-        ? count(shared, 'Share gallery of {n} photo', 'Share gallery of {n} photos')
-        : t('Share gallery'),
+        ? count(shared, 'Share gallery of {n} photo…', 'Share gallery of {n} photos…')
+        : t('Share gallery…'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => onShareGallery?.(),
       disabled: !onShareGallery,

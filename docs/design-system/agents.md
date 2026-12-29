@@ -32,7 +32,7 @@ For the [library example](designing.md#two-photos-in-the-library), a reproducibl
 
 In German the count is “2 ausgewählt”, the action “In den Papierkorb” and the recovery “Erneut versuchen”. Use the localized name even when the visible label is shorter. Re-read the active view after each transition. A delayed response, an absent tile in a scrolling grid or a button that moved into a menu cannot prove success.
 
-**Scope is part of the command (SEL-9).** A RAW and JPEG pair can count as one selected tile and move together. In a project with one photo selected and 23 shown, **Print 1 photo…** and **Share gallery of 23 photos** deliberately have different scopes. Omit unknown totals while loading. For [edits](designing.md#exposure-in-a-project), read the switch as well as the count. Check the [specified action](../../openspec/specs/adaptive-layout/spec.md#requirement-entries-say-how-many-photos-they-take) before inferring a target from focus or selection alone. If two possible targets remain, resolve the ambiguity before making a change.
+**Scope is part of the command (SEL-9).** A RAW and JPEG pair can count as one selected tile and move together. In a project with one photo selected and 23 shown, **Print 1 photo…** and **Share gallery of 23 photos…** deliberately have different scopes. Omit unknown totals while loading. For [edits](designing.md#exposure-in-a-project), read the switch as well as the count. Check the [specified action](../../openspec/specs/adaptive-layout/spec.md#requirement-entries-say-how-many-photos-they-take) before inferring a target from focus or selection alone. If two possible targets remain, resolve the ambiguity before making a change.
 
 ## The assistant in Arciva
 

@@ -238,12 +238,23 @@ The menu of a project SHALL only have entries that can be used at the moment, in
 - **WHEN** a user chooses "Auto" in the header on a wide screen
 - **THEN** exposure, white balance and horizon can be corrected one by one or together
 
+### Requirement: Menu entries that open a dialog
+In a menu, including a context menu and a menu shown as a sheet on a phone, an action that asks for input in a dialog or form SHALL end with "…" in both the visible label and the accessible name. Direct buttons in an action bar MAY keep their short labels without the ellipsis.
+
+#### Scenario: Actions for a photo in the library
+- **WHEN** a user opens the context menu of a photo in the library
+- **THEN** the entries read "Add to project…", "Export…" and "Share gallery…", while "Turn right" has no ellipsis
+
+#### Scenario: More on a phone
+- **WHEN** a user selects a photo in the library on a phone and opens "More"
+- **THEN** the menu offers "Share gallery…" and the direct buttons keep "Add" and "Export"
+
 ### Requirement: Entries say how many photos they take
 Printing, sharing a gallery, the slideshow, and adding to another or a new project SHALL name the number of photos they take. Printing and adding to a project take the selected photos. A gallery and a slideshow take the selected ones if there are several, and otherwise all that are shown, as one photo is always selected on a wide screen. While not all photos are loaded, the number SHALL be left out.
 
 #### Scenario: One photo selected
 - **WHEN** one of 23 shown photos is selected and the user opens "Share"
-- **THEN** it offers "Print 1 photo" and "Share gallery of 23 photos"
+- **THEN** it offers "Print 1 photo…" and "Share gallery of 23 photos…"
 
 ### Requirement: Same names on every device
 Changing a photo SHALL be called "Edit" and its data "Info" on every device.

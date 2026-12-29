@@ -1082,14 +1082,16 @@ export default function ImageHubBrowser({
       : []),
     {
       key: 'add',
-      label: t('Add to project'),
+      label: t('Add to project…'),
+      buttonLabel: t('Add to project'),
       shortLabel: t('Add'),
       icon: <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => setAdding(list),
     },
     {
       key: 'export',
-      label: t('Export'),
+      label: t('Export…'),
+      buttonLabel: t('Export'),
       icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForExport(list),
     },
@@ -1133,7 +1135,8 @@ export default function ImageHubBrowser({
     {
       key: 'share-gallery',
       more: true,
-      label: t('Share gallery'),
+      label: t('Share gallery…'),
+      buttonLabel: t('Share gallery'),
       shortLabel: t('Share'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => setSharing(list.map(({ primary }) => primary.asset_id)),
@@ -1260,7 +1263,7 @@ export default function ImageHubBrowser({
   const pickedActions = actionsFor(pickedTiles, pickedOnPhone)
   const allActionsFit = usePageFrom(1400)
   const inBar = ({ key }: BarAction) => (allActionsFit ? WIDE_ACTIONS : FEWER_ACTIONS).has(key)
-  const barButton = ({ key, label, icon, onSelect, danger }: BarAction) => (
+  const barButton = ({ key, label, buttonLabel, icon, onSelect, danger }: BarAction) => (
     <button
       key={key}
       type="button"
@@ -1268,7 +1271,7 @@ export default function ImageHubBrowser({
       className={`${BAR_BUTTON} ${danger ? 'btn--danger-plain' : 'btn--plain'}`}
     >
       {icon}
-      {label}
+      {buttonLabel ?? label}
     </button>
   )
   const startPicking = (tile?: HubTile) => {

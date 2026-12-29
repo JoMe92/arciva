@@ -44,9 +44,16 @@ it('finds what to press on a German page, also if it has another word there', ()
 
 it('finds a control whose name has a number in it', () => {
   vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
-  document.body.innerHTML = '<button>Galerie mit 1.200 Fotos teilen</button>'
-  const names = ['Share gallery', 'Share gallery of {n} photos', 'Share gallery of {n} photo']
-  expect(findControl(names)).toBe(document.body.firstElementChild)
-  document.body.innerHTML = '<button>Galerie mit vielen Fotos teilen</button>'
+  const names = [
+    'Share gallery…',
+    'Share gallery',
+    'Share gallery of {n} photos…',
+    'Share gallery of {n} photo…',
+  ]
+  for (const label of ['Galerie teilen', 'Galerie teilen…', 'Galerie mit 1.200 Fotos teilen…']) {
+    document.body.innerHTML = `<button>${label}</button>`
+    expect(findControl(names)).toBe(document.body.firstElementChild)
+  }
+  document.body.innerHTML = '<button>Galerie mit vielen Fotos teilen…</button>'
   expect(findControl(names)).toBeUndefined()
 })

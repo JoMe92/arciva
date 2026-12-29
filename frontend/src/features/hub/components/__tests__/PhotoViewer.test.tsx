@@ -17,7 +17,13 @@ const ACTIONS = ['Assistant', 'Info', 'Export', 'Move to trash']
 function show(onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(AI_KEY, { installed: true, enabled: true })
-  const primary = { asset_id: '1', original_filename: 'a.jpg', type: 'JPEG', projects: [] }
+  const primary = {
+    asset_id: '1',
+    original_filename: 'a.jpg',
+    type: 'JPEG',
+    preview_url: '/a.jpg',
+    projects: [],
+  }
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -50,6 +56,14 @@ it('says with words what can be done with the photo', () => {
   const words = ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)
   expect(words).toEqual(ACTIONS)
   expect(screen.getByText('1 of 1')).toBeInTheDocument()
+})
+
+it('marks dialog entries in the context menu of the open photo (MENU-3)', () => {
+  mocks.compact = false
+  show()
+  fireEvent.contextMenu(screen.getByRole('img', { name: 'a.jpg' }), { button: 2 })
+  for (const name of ['Add to project…', 'Export…'])
+    expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
 })
 
 it('has its actions with words at the bottom of a phone, and the rest in a menu', () => {

@@ -28,7 +28,10 @@ _MORE = "More actions"
 _PHOTOS = f"Actions for these photos|{_MORE}"
 _SHARE = f"Share and print|{_MORE}"
 #: In a project, its name says how many photos are shared.
-_GALLERY = "Share gallery|Share gallery of {n} photos|Share gallery of {n} photo"
+_GALLERY = (
+    "Share gallery…|Share gallery|"
+    "Share gallery of {n} photos…|Share gallery of {n} photo…"
+)
 
 TOPICS: dict[str, Topic] = {
     "basics": Topic(

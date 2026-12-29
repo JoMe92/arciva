@@ -821,6 +821,7 @@ const texts: Texts = {
   'Delete ¦ key': 'Entf',
   Edit: 'Bearbeiten',
   Export: 'Exportieren',
+  'Export…': 'Exportieren…',
   'Ctrl + A': 'Strg + A',
   'End the selection': 'Auswahl beenden',
   Esc: 'Esc',

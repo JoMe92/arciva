@@ -42,7 +42,7 @@ describe('the menu of a photo', () => {
       onCompose,
       stack: { open: false },
     })
-    expect(items.map(({ label }) => label)).toEqual(['Export', 'New collage, book or film…'])
+    expect(items.map(({ label }) => label)).toEqual(['Export…', 'New collage, book or film…'])
     items[1].onSelect()
     expect(onCompose).toHaveBeenCalled()
   })

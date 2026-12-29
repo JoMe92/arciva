@@ -236,7 +236,7 @@ function Buttons() {
           items={[
             {
               key: 'export',
-              label: 'Export',
+              label: 'Export…',
               icon: <ExportIcon />,
               shortcut: 'E',
               onSelect: nothing,

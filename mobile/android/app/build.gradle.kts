@@ -51,7 +51,7 @@ android {
     // Java on a computer drops headers with `Sec-`, Android sends them.
     testOptions { unitTests.all { it.systemProperty("sun.net.http.allowRestrictedHeaders", "true") } }
 
-    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("renderer"))
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("renderer").get().asFile)
     namespace = "io.github.jome92.arciva"
     compileSdk = 37
 

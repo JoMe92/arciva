@@ -211,6 +211,22 @@ describe('lists of server and phone', () => {
     expect(items).toMatchObject([{ id: TWO, on_phone: true }])
     expect(total).toBe(2)
   })
+
+  it('names photos that the phone knows already, and a changed rule puts into an open project', async () => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    ruled('camera', null as never)
+    const { ask, lookAtGallery } = await start()
+    const path = `/v1/projects/${P}/assets/changes?sort=newest`
+    const { until } = (await ask(path)).body
+    ruled()
+    await lookAtGallery()
+    const { items, total, until: next } = (await ask(`${path}&since=${until}`)).body
+    expect(items).toMatchObject([{ id: ONE, on_phone: true }])
+    expect(total).toBe(1)
+    // The next look finds nothing new, so the page loads nothing again.
+    await lookAtGallery()
+    expect((await ask(`${path}&since=${next}`)).body.items).toEqual([])
+  })
 })
 
 describe('changes of photos of the phone', () => {

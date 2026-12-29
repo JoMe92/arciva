@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import texts from '../../locales/de/visitor'
 import { SOURCES, textsOf } from '../../locales/__tests__/sources'
+import { setTexts } from '../../shared/i18n'
 import type { Gallery } from '../api'
 import VisitorPage from '../VisitorPage'
 
@@ -50,10 +51,12 @@ let answers: Record<string, () => Response | Promise<Response>>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const done = () => new Response(null, { status: 204 })
 
-function delayPost(path: string) {
+const delayPost = (path: string) => delay(`POST ${path}`)
+
+function delay(request: string) {
   let finish!: (response: Response) => void
   const pending = new Promise<Response>((resolve) => (finish = resolve))
-  answers[`POST ${path}`] = () => pending
+  answers[request] = () => pending
   return (response: Response) => act(async () => finish(response))
 }
 
@@ -70,6 +73,8 @@ beforeEach(() => {
   )
 })
 afterEach(() => {
+  setTexts({})
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   localStorage.clear()
 })
@@ -315,6 +320,139 @@ const pressed = () =>
   screen
     .getAllByRole('button', { name: /^Select photo/ })
     .map((button) => button.getAttribute('aria-pressed') === 'true')
+
+it('cannot send the first photo alone while saving the second one', async () => {
+  answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }, photo(2)] }))
+  const finish = delay('PUT /marks/2')
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select photo 2' }))
+  await screen.findByText('2 of 1')
+  const send = screen.getByRole('button', { name: 'Send selection to Studio' })
+  expect(send).toBeDisabled()
+  expect(screen.getByText('Saving changes…')).toBeInTheDocument()
+  fireEvent.click(send)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(calls.map(([, path]) => path)).toEqual(['', '/marks/2'])
+  await finish(done())
+  expect(send).toBeEnabled()
+  fireEvent.click(send)
+  fireEvent.click(screen.getByRole('button', { name: 'Send 2 photos' }))
+  expect(await screen.findByRole('dialog', { name: 'Selection sent' })).toHaveTextContent(
+    '2 photos'
+  )
+  expect(calls.at(-1)).toEqual(['POST', '/send', { message: '' }])
+})
+
+it('keeps a later tap ahead of a slow bulk reply and waits for both saves', async () => {
+  answers['GET '] = () => json(named())
+  const all = delay('PUT /marks')
+  const second = delay('PUT /marks/2')
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select all (4)' }))
+  await screen.findByText('4 of 1')
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 2' }))
+  await screen.findByText('3 of 1')
+  const send = screen.getByRole('button', { name: /Send selection/ })
+  expect(send).toBeDisabled()
+  expect(calls.slice(1)).toEqual([['PUT', '/marks', { numbers: [1, 2, 3, 4], chosen: true }]])
+  await all(done())
+  expect(calls.at(-1)).toEqual(['PUT', '/marks/2', { chosen: false, stars: 0 }])
+  expect(send).toBeDisabled()
+  await second(done())
+  expect(pressed()).toEqual([true, false, true, true])
+  expect(send).toBeEnabled()
+})
+
+it('ignores a late refresh and does not poll over a pending selection', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  answers['GET '] = () => json(named({ complete: false }))
+  const finish = delay('PUT /marks/1')
+  render(<VisitorPage token="secret" />)
+  const select = await screen.findByRole('button', { name: 'Select photo 1' })
+  const refresh = delay('GET ')
+  vi.advanceTimersByTime(3000)
+  fireEvent.click(select)
+  await screen.findByText('1 of 1')
+  await refresh(json(named({ complete: false })))
+  vi.advanceTimersByTime(3000)
+  expect(calls.map(([, path]) => path)).toEqual(['', '', '/marks/1'])
+  expect(select).toHaveAttribute('aria-pressed', 'true')
+  await finish(done())
+  expect(select).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('offers a retry in the open photo when saving stars fails', async () => {
+  vi.stubGlobal('innerWidth', 1440)
+  answers['GET '] = () => json(named())
+  answers['PUT /marks/1'] = () => json({}, 503)
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 1' }))
+  const viewer = within(screen.getByRole('dialog'))
+  fireEvent.click(viewer.getByRole('button', { name: '4 stars' }))
+  const alert = await screen.findByRole('alert')
+  expect(viewer.getByRole('alert')).toBe(alert)
+  const send = screen.getByRole('button', { name: /Send selection/ })
+  expect(send).toBeDisabled()
+  const retry = delay('PUT /marks/1')
+  fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+  expect(viewer.getByText('Saving changes…')).toHaveAttribute('role', 'status')
+  expect(send).toBeDisabled()
+  await retry(done())
+  expect(send).toBeEnabled()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(viewer.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true')
+  expect(calls.slice(1)).toEqual([
+    ['PUT', '/marks/1', { chosen: false, stars: 4 }],
+    ['PUT', '/marks/1', { chosen: false, stars: 4 }],
+  ])
+})
+
+it('retries a refused rating without replacing a later choice of the same photo', async () => {
+  answers['GET '] = () => json(named())
+  const first = delay('PUT /marks/1')
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 1' }))
+  const viewer = within(screen.getByRole('dialog'))
+  fireEvent.click(viewer.getByRole('button', { name: '5 stars' }))
+  fireEvent.click(viewer.getByRole('button', { name: 'Select' }))
+  await first(json({}, 429))
+  expect(viewer.getByRole('button', { name: 'Selected' })).toHaveAttribute('aria-pressed', 'true')
+  expect(viewer.getByRole('alert')).toHaveTextContent('too often')
+  answers['PUT /marks/1'] = done
+  fireEvent.click(viewer.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: /Send selection/ })).toBeEnabled())
+  expect(calls.slice(1)).toEqual([
+    ['PUT', '/marks/1', { chosen: false, stars: 5 }],
+    ['PUT', '/marks/1', { chosen: false, stars: 5 }],
+    ['PUT', '/marks/1', { chosen: true, stars: 5 }],
+  ])
+})
+
+it('keeps an unconfirmed selection and its retry visible on a phone and back in the grid', async () => {
+  vi.stubGlobal('innerWidth', 390)
+  setTexts(texts)
+  answers['GET '] = () => json(named())
+  answers['PUT /marks/1'] = () => Promise.reject(new TypeError())
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Foto 1 öffnen' }))
+  const viewer = within(screen.getByRole('dialog'))
+  fireEvent.click(viewer.getByRole('button', { name: 'Auswählen' }))
+  expect(await viewer.findByRole('alert')).toHaveTextContent('Keine Verbindung')
+  expect(viewer.getByRole('button', { name: 'Ausgewählt' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(viewer.getByRole('button', { name: 'Kommentar zu diesem Foto' }))
+  expect(viewer.getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument()
+  fireEvent.click(viewer.getByRole('button', { name: 'Schließen' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  const send = screen.getByRole('button', { name: 'Auswahl an Studio senden' })
+  expect(send).toBeDisabled()
+  answers['PUT /marks/1'] = done
+  fireEvent.click(
+    within(screen.getByRole('alert')).getByRole('button', { name: 'Erneut versuchen' })
+  )
+  await waitFor(() => expect(send).toBeEnabled())
+  expect(screen.getByText('1 von 1')).toBeInTheDocument()
+})
 
 it('selects by tapping the photos, and many with one request', async () => {
   answers['GET '] = () => json(named())

@@ -212,6 +212,16 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 - **WHEN** a visitor writes a message and closes the dialog before sending
 - **THEN** reopening the dialog on the same page restores the message. It is read-only while sending and editable again if sending fails
 
+#### Scenario: A choice is still being saved
+- **WHEN** a visitor selects a second photo while the first is already saved
+- **THEN** both photos count at once and sending stays disabled until the server confirms the second photo
+- **AND** if the visitor changes the selection or stars again in the meantime, the latest choices stay visible through earlier replies and gallery refreshes, and sending waits for those changes too
+
+#### Scenario: Saving a choice fails
+- **WHEN** a change to one photo or several cannot be confirmed
+- **THEN** the active view, including an open photo, shows the error and offers a retry when possible
+- **AND** the visitor cannot send an earlier selection while the change is unresolved, and a retry preserves later choices
+
 #### Scenario: Only comments
 - **WHEN** a visitor has written comments or given stars but selected no photo
 - **THEN** the selection can be sent, and the page says that comments and stars have arrived already

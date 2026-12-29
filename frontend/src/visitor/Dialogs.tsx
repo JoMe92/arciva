@@ -131,7 +131,7 @@ export function SendDialog({
             ? count(chosen, 'Send {n} photo', 'Send {n} photos')
             : t('Send without photos')
       }
-      primaryDisabled={pending}
+      primaryDisabled={pending || visit.unsaved}
     >
       <form id={formId} onSubmit={submit} className="space-y-3">
         <p className="text-body">

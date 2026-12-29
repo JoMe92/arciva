@@ -109,6 +109,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - **Say it in words.** What did not work, why, and what helps: "Could not move the photos to the trash. No connection to Arciva." Requests go through `send` or `request` in `shared/api`, which have the words for a missing connection. Never codes alone, never the text of the browser, never blame.
 - **Changes save themselves.** A "Save" button is only for forms that are sent as a whole. Where changes save themselves, the last button is "Done", and the state of saving is visible.
 - **Wait for the server** only with what cannot be taken back, costs money or time, or goes to other people: deleting for good, exporting, creating a link. The button then says "Creating…".
+- **Sending a visitor’s selection locks it** (SEL-9, SAVE-8). Show taps and stars at once. Keep **Send selection** disabled until the server has confirmed every change, including changes to several photos. A late reply must leave newer choices intact. Show a failure and its retry in the open photo, or in the grid when the photo closes (SAVE-4, FB-7, FB-8). [Selection by visitors](../../openspec/specs/shared-galleries/spec.md#requirement-selection-by-visitors)
 
 ## Photos
 

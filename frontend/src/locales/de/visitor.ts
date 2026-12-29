@@ -12,6 +12,11 @@ const texts: Texts = {
   'Others with this link see it beside your comments. No account is needed.':
     'Andere mit diesem Link sehen ihn neben deinen Kommentaren. Ein Konto brauchst du nicht.',
   'Sending…': 'Wird gesendet…',
+  'Saving changes…': 'Änderungen werden gespeichert…',
+  'Could not save your changes. {reason}':
+    'Deine Änderungen konnten nicht gespeichert werden. {reason}',
+  'Wait for your changes to be saved before sending.':
+    'Warte mit dem Senden, bis deine Änderungen gespeichert sind.',
   'Message (optional)': 'Nachricht (optional)',
   'Marked place {value}': 'Markierte Stelle {value}',
   'New place': 'Neue Stelle',

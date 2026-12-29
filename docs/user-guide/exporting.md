@@ -143,6 +143,8 @@ Turn on what you want when you share the gallery, or later with **Change gallery
 
 Visitors can close a photo or its comments and return to the same unfinished comment and mark. Closing the dialog for sending the selection also keeps the message. These drafts stay private and are lost when the gallery page is reloaded or closed.
 
+Visitors can keep choosing while the gallery saves their selection and stars. **Send selection** becomes available once the changes are saved. If the connection breaks, **Try again** works in the open photo and in the grid.
+
 Before they say anything, visitors enter a name, and **each has a selection of their own**. Galleries on your own server from version 0.54 or earlier had one selection for all, without names. It is still there: whoever enters a name first goes on with it, and notes have become comments.
 
 When something new arrives, a number appears at **Library**, until you have looked at it. Then the page of the gallery leads you on:

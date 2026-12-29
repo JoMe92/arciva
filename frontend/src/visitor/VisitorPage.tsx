@@ -18,6 +18,7 @@ import {
 import { NameDialog, SendDialog } from './Dialogs'
 import { DownloadLink, PhoneHint } from './Downloads'
 import { Guide, purposeOf, rememberClosed, sendLabel, wasClosed } from './Guide'
+import { SaveStatus } from './SaveStatus'
 import { Comments, Composer, usePhotoDrafts } from './Talk'
 import { useGallery, type Visit } from './useGallery'
 import { Viewer } from './Viewer'
@@ -383,12 +384,8 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           <span className="flex h-control items-center">{t('Shared with Arciva')}</span>
         </footer>
       </div>
-      {visit.notice ? (
-        <p role="alert" className="message message--danger mx-3 mb-2">
-          {visit.notice}
-        </p>
-      ) : null}
-      {cleared.length ? (
+      {!open ? <SaveStatus visit={visit} /> : null}
+      {cleared.length && !visit.saveError && !sent ? (
         <div role="status" className="message mx-3 mb-2 flex flex-wrap items-center gap-2">
           <span className="flex-1">
             {count(
@@ -432,7 +429,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             {sent ? null : (
               <button
                 type="button"
-                disabled={!chosen && !said}
+                disabled={visit.unsaved || (!chosen && !said)}
                 onClick={() => setSending(true)}
                 className="btn btn--primary min-w-0 sm:max-w-sm"
               >

@@ -12,6 +12,7 @@ import { CommentIcon, DownloadIcon } from '../shared/icons/FeedbackIcons'
 import { count, t } from '../shared/i18n'
 import { trapTab } from '../shared/trapTab'
 import { canSelect, photoUrl, type Gallery, type Photo, type ShapeKind } from './api'
+import { SaveStatus } from './SaveStatus'
 import { Shapes, type Placed } from './Shapes'
 import { Stars } from './Stars'
 import { Comments, Composer, usePhotoDraft, type PhotoDrafts } from './Talk'
@@ -265,6 +266,7 @@ export function Viewer({
         ) : null}
       </div>
 
+      {compact ? <SaveStatus visit={visit} /> : null}
       {showsPanel ? (
         <aside
           className={`flex flex-col bg-surface text-text ${
@@ -298,6 +300,7 @@ export function Viewer({
               ) : null}
             </div>
           ) : null}
+          {!compact ? <SaveStatus visit={visit} /> : null}
           <div className="min-h-0 flex-1 overflow-y-auto p-4 max-lg:pt-0">
             {comments.length ? (
               <Comments

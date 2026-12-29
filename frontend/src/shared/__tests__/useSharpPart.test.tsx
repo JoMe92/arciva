@@ -44,6 +44,22 @@ describe('useSharpPart', () => {
     vi.unstubAllGlobals()
   })
 
+  it('measures only a committed detail, including the wait after the last movement', async () => {
+    const measure = vi.fn()
+    const clearMeasures = vi.fn()
+    const start = Date.now()
+    vi.stubGlobal('performance', { measure, clearMeasures, now: () => Date.now() - start })
+    const { rerender } = renderHook((props) => useSharpPart(props), { initialProps: usual })
+    await act(() => vi.advanceTimersByTimeAsync(80))
+    rerender({ ...usual, visible: { ...usual.visible, x: 0.6 } })
+    await settle()
+    expect(measure).toHaveBeenCalledOnce()
+    expect(clearMeasures).toHaveBeenCalledWith('arciva.zoom.detail')
+    expect(measure).toHaveBeenCalledWith('arciva.zoom.detail', { start: 80 })
+    rerender({ ...usual, enabled: false })
+    expect(measure).toHaveBeenCalledOnce()
+  })
+
   it('loads more than is visible, but never more than the photo', () => {
     const inside = withMargin({ x: 0.4, y: 0.4, width: 0.2, height: 0.2 })
     expect(inside.x).toBeCloseTo(0.39)

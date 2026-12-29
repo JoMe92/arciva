@@ -10,6 +10,7 @@ type SharpPart = PhotoPart & {
   url: string
   visible: PhotoPart
   fast: boolean
+  requestedAt: number
   loadPart?: typeof fetchPhotoPart
   /** What the photo looked like. */
   key: string
@@ -173,6 +174,7 @@ export function useSharpPart({
 
   useEffect(() => {
     if (enough || !assetId) return
+    const requestedAt = performance.now()
     const controller = new AbortController()
     const timer = setTimeout(
       async () => {
@@ -214,6 +216,7 @@ export function useSharpPart({
             ratio,
             pixels,
             visible: area,
+            requestedAt,
             fast,
             loadPart,
           })
@@ -251,6 +254,16 @@ export function useSharpPart({
     const previous = urlRef.current
     urlRef.current = part?.url
     if (previous && previous !== part?.url) URL.revokeObjectURL(previous)
+    if (part && previous !== part.url && performance.measure) {
+      // One local User Timing entry, from the last change through the React commit.
+      // Keep filenames, IDs and edits out of performance traces.
+      try {
+        performance.clearMeasures('arciva.zoom.detail')
+        performance.measure('arciva.zoom.detail', { start: part.requestedAt })
+      } catch {
+        // Older WebViews may only support named start marks.
+      }
+    }
   }, [part])
   useEffect(
     () => () => {

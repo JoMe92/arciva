@@ -754,9 +754,7 @@ async def list_hub_assets(
         and revision == await library_windows.revision(db, current_user.id)
     ):
         rest["window_revision"] = revision
-    page_start = schemas.ImageHubAssetsPage(assets=[], **rest).model_dump_json(
-        exclude_unset=True
-    )
+    page_start = schemas.ImageHubAssetsPage(assets=[], **rest).model_dump_json()
     body = page_start.encode().replace(b"[]", listed, 1)
     return Response(body, media_type="application/json")
 

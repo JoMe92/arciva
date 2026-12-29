@@ -2310,7 +2310,7 @@ class ImageHubAssetsPage(BaseModel):
     total: int
     next_cursor: Optional[str] = None
     buckets: Optional[List[ImageHubDateBucket]] = None
-    window_revision: str | None = None
+    window_revision: str | None = Field(None, exclude_if=lambda value: value is None)
 
 
 class LibraryWindow(BaseModel):

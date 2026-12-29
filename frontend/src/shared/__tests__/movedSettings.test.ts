@@ -37,14 +37,17 @@ function valueOf(code: string, text: string, depth = 0): string | null {
 const written = files.flatMap(({ file, text }) =>
   [
     ...text.matchAll(/localStorage\s*\??\.\s*setItem\(\s*([^,]+),/g),
-    ...text.matchAll(/(?<!function )\buseRemembered(?:<[^(]*>)?\(\s*([^,]+),/g),
+    ...text.matchAll(/(?<!function )\b(?:useRemembered|usePanelWidth)(?:<[^(]*>)?\(\s*([^,]+),/g),
   ].map(([, code]) => ({ file, code, key: valueOf(code, text) }))
 )
 
 it('knows for each key of the storage whether it moves to another server', () => {
-  // The hook gets its key from where it is used.
+  // Both hooks receive their keys from the call sites scanned above.
   const unread = written.filter(({ key }) => key === null)
-  expect(unread.map(({ file }) => file)).toEqual(['shared/hooks/useRemembered.ts'])
+  expect(unread.map(({ file, code }) => [file, code.trim()]).sort()).toEqual([
+    ['features/workspace/panelFit.ts', 'key'],
+    ['shared/hooks/useRemembered.ts', 'key'],
+  ])
   const keys = [...new Set(written.flatMap(({ key }) => key ?? []))]
   expect(keys.length).toBeGreaterThan(30)
   const unknown = keys.filter(

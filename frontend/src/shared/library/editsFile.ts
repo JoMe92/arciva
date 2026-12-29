@@ -382,6 +382,7 @@ export async function readEdits(
   look: () => Promise<unknown>,
   now = Date.now()
 ): Promise<ReadEdits> {
+  const before = await editsState(lib, now)
   // Photos of the gallery that may be one of the file, and that nobody has read yet.
   const sizes = new Set(file.photos.map((photo) => photo.size))
   const unread = await lib.allRows<{ id: string; size: number | null }>(
@@ -525,6 +526,10 @@ export async function readEdits(
       sql: 'DELETE FROM facts WHERE scope = ? AND name = ?',
       values: [lib.scope, COPIED + FROM],
     },
+    // If there was nothing else, this file has it all, and no reminder is needed.
+    ...(before.saved === null && !before.hasNew
+      ? [keep(lib, SAVED, Math.min(file.saved, now))]
+      : []),
     ...clear,
   ])
   lib.held.clear()

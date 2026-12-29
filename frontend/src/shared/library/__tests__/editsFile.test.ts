@@ -298,3 +298,22 @@ it('reminds at the first edit, and a month later only if there is something new'
   expect(await state(NOW + 40 * day)).toMatchObject({ hasNew: true, remind: false })
   expect(await state(NOW + 90 * day)).toMatchObject({ remind: true })
 })
+
+it('does not remind of what it has just read from a file', async () => {
+  const { text } = await save(await used())
+  const { saved } = JSON.parse(text) as { saved: number }
+  newPhone()
+  phone.photo({ id: ONE, sha256: RED })
+  const page = await load()
+  const state = () => page.editsState(page.lib())
+  await page.read(text)
+  expect(await state()).toEqual({ saved, hasNew: false, remind: false })
+  setEdits(ONE, {}, saved + 1)
+  expect(await state()).toMatchObject({ hasNew: true })
+})
+
+it('still reminds of what was here before a file was read', async () => {
+  const page = await used()
+  await page.read((await save(page)).text)
+  expect(await page.editsState(page.lib())).toEqual({ saved: null, hasNew: true, remind: true })
+})

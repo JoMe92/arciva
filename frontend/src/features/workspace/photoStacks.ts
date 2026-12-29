@@ -3,7 +3,29 @@ import type { Photo } from './types'
 
 /** The stack of each photo. */
 export function stacksByPhoto(stacks: PhotoStack[]): Map<string, PhotoStack> {
-  return new Map(stacks.flatMap((stack) => stack.asset_ids.map((id) => [id, stack] as const)))
+  const byPhoto = new Map<string, PhotoStack>()
+  for (const stack of stacks) {
+    for (const id of stack.asset_ids) byPhoto.set(id, stack)
+  }
+  return byPhoto
+}
+
+/** The filter summary needs the size of the unfiltered grid, without building a second grid. */
+export function countWithStacks(
+  photos: Photo[],
+  byPhoto: Map<string, PhotoStack>,
+  open: ReadonlySet<string>
+): number {
+  if (!byPhoto.size) return photos.length
+  const counted = new Set<PhotoStack>()
+  let count = photos.length
+  for (const photo of photos) {
+    const stack = byPhoto.get(photo.id)
+    if (!stack || open.has(stack.cover_id)) continue
+    if (counted.has(stack)) count--
+    else counted.add(stack)
+  }
+  return count
 }
 
 /**

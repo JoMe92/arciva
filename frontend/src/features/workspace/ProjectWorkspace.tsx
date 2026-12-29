@@ -195,7 +195,7 @@ import { exportOnDevice } from './deviceExport'
 import { MergeDialog } from './MergeDialog'
 import { PrintDialog } from './PrintDialog'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
-import { arrangeStacks, withStacked } from './photoStacks'
+import { arrangeStacks, countWithStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
 import { useKeptProject } from './useKeptProject'
 import MissingPicture, { useBestPicture } from '../phone/MissingPicture'
@@ -1567,7 +1567,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
   }, [exportDialogOpen, visible.length])
 
-  useOpenPhotoPlace(visible, current, setCurrent, currentPhotoIdRef)
+  useOpenPhotoPlace(visible, positions, current, setCurrent, currentPhotoIdRef)
   // Another page may ask for a photo of this project.
   const askedPhotoId = (location.state as { photo?: string } | null)?.photo
   const wantedPhotoId = askedPhotoId && photoIdNow(askedPhotoId)
@@ -1705,7 +1705,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const missingLabel = missingCount ? t(', {count} not uploaded', { count: missingCount }) : ''
   // Closed stacks count as one photo, as in the grid.
   const unfilteredCount = useMemo(
-    () => (filtersActive ? arrangeStacks(displayPhotos, stacks.byPhoto, stacks.open).length : 0),
+    () => (filtersActive ? countWithStacks(displayPhotos, stacks.byPhoto, stacks.open) : 0),
     [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
   )
 
@@ -3482,9 +3482,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const toggleStack = (photo: Photo) => {
     if (!photo.stack) return
     const { coverId, open } = photo.stack
-    const top = visible.find((other) => other.stack?.coverId === coverId && other.stack.top)
-    const inside = visible.find((other) => other.id === currentAssetId)?.stack?.coverId === coverId
-    if (open && inside && top) stayWith(top.id)
+    if (open && currentPhoto?.stack?.coverId === coverId) {
+      // The visible members are adjacent, even when the actual cover is filtered out.
+      let first = current
+      while (visible[first - 1]?.stack?.coverId === coverId) first--
+      stayWith(visible[first].id)
+    }
     stacks.setStackOpen(coverId, !open)
   }
   const stackActions = {

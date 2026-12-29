@@ -35,3 +35,4 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 1. Check the final diff against the test results. Include commands, failures and checks left to CI in your report.
 2. Update specification and documentation if behaviour, API or settings changed.
 3. Use [Conventional Commits](contributing/conventions.md#commits-and-pull-requests).
+4. Report honestly what you tested and what you did not.

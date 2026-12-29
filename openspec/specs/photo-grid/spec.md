@@ -30,6 +30,13 @@ The library SHALL return with the source, search, filters and place that it had,
 - **WHEN** a user filters the library, scrolls down, opens a project and goes back
 - **THEN** the library shows the same photos as before
 
+### Requirement: Thumbnail size in wide desktop grids
+The library and a project SHALL offer **Size** before the view switch in a wide desktop photo grid. The slider SHALL change the minimum width of the thumbnails without changing the source, search or order. The library SHALL keep enough room for names and dates.
+
+#### Scenario: Enlarge library photos
+- **WHEN** a user increases the size at 1440 px and switches to the list and back
+- **THEN** the grid uses the chosen size again and the list has no size slider
+
 ### Requirement: Thumbnail size on phones
 On compact screens, a pinch on a grid SHALL change the number of columns, at least two, and keep the photo between the fingers in its row on the screen. The settings SHALL offer small, medium and large thumbnails for everybody who cannot pinch. Library, trash and projects SHALL share the size, also after a restart.
 

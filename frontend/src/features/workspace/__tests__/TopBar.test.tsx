@@ -41,7 +41,7 @@ const createFilterControls = (): WorkspaceFilterControls => ({
   dateFilterActive: false,
   selectedDateLabel: null,
   clearDateFilter: vi.fn(),
-  finder: {} as WorkspaceFilterControls['finder'],
+  finder: { search: '', meaning: {} } as WorkspaceFilterControls['finder'],
   resultCount: 0,
 })
 
@@ -127,13 +127,54 @@ describe('TopBar layout', () => {
     expect(filters).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it.each(['desktop', 'mobile'] as const)(
+    'takes / straight to the photo search on %s (D62)',
+    (layout) => {
+      render(
+        <ThemeProvider>
+          <TopBar {...baseProps} view="grid" layout={layout} />
+        </ThemeProvider>
+      )
+      const filters = screen.getByRole('button', { name: 'Filters' })
+      expect(filters).toHaveAccessibleDescription('Search photos (/)')
+      filters.focus()
+      fireEvent.keyDown(filters, { key: '/' })
+      const search = screen.getByRole('searchbox', { name: 'Search photos' })
+      expect(search).toHaveFocus()
+      expect(filters).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.keyDown(search, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(filters).toHaveFocus()
+
+      fireEvent.click(filters)
+      const dialog = screen.getByRole('dialog', { name: 'Filters' })
+      fireEvent.keyDown(dialog, { key: '/' })
+      expect(dialog).toHaveFocus()
+    }
+  )
+
+  it('leaves / alone over an open photo on the phone (D62)', () => {
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="detail" layout="mobile" photoPosition="1 of 3" />
+      </ThemeProvider>
+    )
+    expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('offers the size control only in the grid', () => {
+    vi.stubGlobal('innerWidth', 1440)
     const { rerender } = render(
       <ThemeProvider>
         <TopBar {...baseProps} view="grid" />
       </ThemeProvider>
     )
-    expect(screen.getByLabelText('Thumbnail size')).toBeInTheDocument()
+    const size = screen.getByRole('slider', { name: 'Thumbnail size' })
+    expect(size).toHaveAttribute('aria-valuetext', '160 px')
+    fireEvent.change(size, { target: { value: '50' } })
+    expect(baseProps.onGridSizeChange).toHaveBeenCalledWith(180)
 
     rerender(
       <ThemeProvider>
@@ -500,6 +541,10 @@ describe('TopBar layout', () => {
       </ThemeProvider>
     )
     const { rerender } = render(bar(false))
+    expect(screen.getByRole('button', { name: 'Filters (2)' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
     rerender(bar(true))
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))

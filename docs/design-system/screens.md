@@ -69,6 +69,14 @@ In a collage, book or film, the same menu ⋮ has the actions of the draft first
 
 The exception for an open project photo on a phone comes from [adaptive-layout](../../openspec/specs/adaptive-layout/spec.md#requirement-menus-with-usable-entries). Return to the grid for the guide and "Log out".
 
+## Search, filters and thumbnail size
+
+Projects, the archive, a project and the library use the same path (LAY-9, KEY-5, FORM-10).
+
+- **Search** with `/` goes straight to the field. On the list of projects and in the library it is in sight, before **Filters**. People start there by looking for a name. A project already has a row for the photo count, comparison and order between two panels. Its search is the first field in **Filters** so the grid keeps its height, especially at 360×640. The shortcut opens the panel and focuses the field. Tapping **Filters** leaves the phone keyboard closed.
+- **Filters** has the funnel and the number of criteria in its panel. A search counts there only in a project, where it is inside. Open a popover at the button, or a sheet on a phone. Keep the matching count on the button back to the results, at the top on a phone on its side. Escape returns without undoing choices. When choosing photos inside another dialog, keep its filters inside it as well (DLG-2).
+- **Size** stands just before **View** in wide desktop photo grids. It sets the minimum width of a thumbnail. Library tiles need room for names and dates. Project tiles can be smaller and fit at most six across. Each grid keeps its own desktop width. On phones both use the same pinch and **Settings → Thumbnails**, leaving the space for photos. Project cards have names, project details and their own menu, so their columns follow the available width. Lists and open photos have no thumbnail slider.
+
 ## Projects
 
 `ProjectIndex.tsx`, also for the archive.
@@ -148,7 +156,7 @@ Desktop                                                    Phone
 │ ◍ Projects Library Archive          ◔ [Import] ✦ ⚙ ⋮   │ │ ◍ Library   ◔ ⇪ ✦ ⋮│
 │ All photos · Map · People · Similar · Shared · … Trash │ ├────────────────────┤
 ├────────────────────────────────────────────────────────┤ │ [All|Projects|…]   │
-│ [All|Projects|Dates|Folders]  Search… [Grid|List] ⇅ Filters│ │ 5,412 photos Select│
+│ Source   Search…     Size ━   [Grid|List]  ⇅  Filters   │ │ 5,412 photos Select│
 │ Smart albums…                                          │ │ Search…       ⇅ ⚲ 2│
 │ active filters                                         │ │ active filters     │
 │ All photos   5,412 photos   Select                     │ │ ▢▢▢▢               │
@@ -159,7 +167,7 @@ Desktop                                                    Phone
 ```
 
 - Header: "Import", filled.
-- Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the view, the order, and the filters. Smart albums stand between them and the photos. On a phone, the view and the smart albums are in sight while the filters are open. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
+- Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the size of the tiles, the view, the order, and the filters. Smart albums stand between them and the photos. On a phone, the view and the smart albums are in sight while the filters are open. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
 - Choosing begins with "Select", and on a desktop also with the circle on a tile, Ctrl or Shift. The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
 - An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in. On a phone, the actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
 
@@ -198,8 +206,6 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 
 | What | How it differs | Finding |
 | --- | --- | --- |
-| Filters | A popover or sheet in a project, and on the page of projects, a block above the photos in the library | D62 |
-| Search, size of tiles | A field in the library and on the page of projects, but inside the filters in a project. The size is a slider in a project and fixed in the library | D62 |
 | Beginning to choose | "Select" in the library and the trash, nothing on a desktop in a project | D63 |
 | The next photo | Four places for the arrows | D64 |
 | Importing | Header in the library, left panel in a project, the menu beside "New project" on the page of projects | D66 |

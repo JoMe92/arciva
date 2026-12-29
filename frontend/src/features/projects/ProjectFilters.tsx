@@ -1,6 +1,6 @@
 import Field from '../../components/Field'
 import { useMemo, useState } from 'react'
-import { OverlayDialog } from '../workspace/components/Common'
+import FilterDialog from '../../components/FilterDialog'
 import type { Project } from './types'
 import { unique } from './utils'
 import { MONTHS, type ProjectFilterValues } from './filters'
@@ -50,26 +50,12 @@ export default function ProjectFilters({
   const listed = allTags.filter((tag) => tag.toLowerCase().includes(needle))
 
   return (
-    <OverlayDialog
+    <FilterDialog
       id={id}
-      title={t('Filters')}
       onClose={onClose}
       anchorRect={anchorRect}
-      footer={
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={onClear}
-            disabled={!client && !year && !month && !tags.length}
-            className="btn btn--plain"
-          >
-            {t('Clear filters')}
-          </button>
-          <button type="button" onClick={onClose} className="btn btn--primary">
-            {count(shown, 'Show {n} project', 'Show {n} projects')}
-          </button>
-        </div>
-      }
+      onClear={client || year || month || tags.length ? onClear : undefined}
+      showLabel={count(shown, 'Show {n} project', 'Show {n} projects')}
     >
       <div className="space-y-4">
         <Field label={t('Client')}>
@@ -161,6 +147,6 @@ export default function ProjectFilters({
           </div>
         ) : null}
       </div>
-    </OverlayDialog>
+    </FilterDialog>
   )
 }

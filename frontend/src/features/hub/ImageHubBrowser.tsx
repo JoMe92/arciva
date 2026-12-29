@@ -1,3 +1,5 @@
+import FilterDialog from '../../components/FilterDialog'
+import ThumbnailSize from '../../components/ThumbnailSize'
 import Loading from '../../components/Loading'
 import ViewSegments from '../../components/ViewSegments'
 import { useTellAgent } from '../agent/agentStore'
@@ -214,10 +216,15 @@ type ListSource = Pick<
 
 type DateSelection = { year?: number; month?: number; day?: number }
 
+// The names and dates below the photos need this much room.
+const MIN_TILE_WIDTH = 220
+const FILTERS_ID = 'library-filters-dialog'
+
 /** What the library shows, for coming back to it. */
 type LibraryView = {
   tab: HubBrowserTab
   viewMode: HubViewMode
+  gridSize: number
   search: string
   filters: HubFilterState
   selectedProjectId: string | null
@@ -417,7 +424,10 @@ export default function ImageHubBrowser({
   const order = (canSort === false ? undefined : sort) ?? usualOrder
   const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [filtersAt, setFiltersAt] = useState<DOMRect | null>(null)
+  const filtersOpen = filtersAt !== null
+  const [gridSize, setGridSize] = useState(last?.gridSize ?? MIN_TILE_WIDTH)
+  const showSize = usePageFrom(1280)
   const { compact, short } = useCompactLayout()
   const thumbSize = useThumbSize()
   const debouncedSearch = useDebouncedValue(search, 300)
@@ -425,6 +435,7 @@ export default function ImageHubBrowser({
     readViewRef.current = () => ({
       tab,
       viewMode,
+      gridSize,
       search,
       filters,
       selectedProjectId,
@@ -1542,7 +1553,8 @@ export default function ImageHubBrowser({
   // While something is filtered, the row with the filters has the number of photos.
   const titleRow = !summaryOnTop || tab !== 'all' || (short && !!filtersPayload)
   // Wide screens have that row anyway. A second one would push the photos down.
-  const filtersInRow = !compact && currentFilters.length > 0 && !filtersOpen
+  const inlineFilters = mode === 'select' && filtersOpen
+  const filtersInRow = !compact && currentFilters.length > 0 && !inlineFilters
   const selectAllInMenu = !compact && !allActionsFit && pickedTiles.length > 0
   const pickedLabel =
     compact && !pickedTiles.length
@@ -1640,7 +1652,7 @@ export default function ImageHubBrowser({
     </div>
   )
 
-  const fieldClass = 'field field--compact lg:w-auto'
+  const fieldClass = 'field field--compact min-w-0'
 
   const message = (content: React.ReactNode) => (
     <div className="flex h-full flex-col items-center justify-center-safe gap-3 overflow-auto p-6 text-center text-sm text-text-muted">
@@ -1658,11 +1670,41 @@ export default function ImageHubBrowser({
     !assetQuery.error &&
     !tiles.length
 
-  const arriving = libraryEmpty && (importing || Boolean(server?.waiting))
-  // On a phone, the albums would take a third row while nothing is filtered.
-  const showAlbums =
-    !libraryEmpty && canDo('search') && (!compact || filtersOpen || (!short && !!filtersPayload))
+  const smartAlbums =
+    libraryEmpty || !canDo('search') ? null : (
+      <>
+        {/* While the whole library waits, the photo grid already says so. */}
+        {albumQuery.isPending && !loading ? (
+          <Loading
+            inlineOfflineHint={t('Your albums will load automatically when you are back online.')}
+          >
+            {t('Loading your albums…')}
+          </Loading>
+        ) : albumQuery.isError ? (
+          <LoadFailed onRetry={albumQuery.refetch} busy={albumQuery.isFetching}>
+            {t('Your albums could not be loaded.')}
+          </LoadFailed>
+        ) : null}
+      <SmartAlbums
+        albums={albums}
+        active={activeAlbum}
+        filters={albumFilters}
+        naming={namingAlbum}
+        onNaming={setNamingAlbum}
+        onOpen={(album) => {
+          setTab('all')
+          setSearch(album?.filters.search ?? '')
+          setFilters(
+            album
+              ? filtersOfAlbum(album.filters)
+              : { ...createDefaultFilters(), ...rememberedFilters() }
+          )
+        }}
+      />
+      </>
+    )
 
+  const arriving = libraryEmpty && (importing || Boolean(server?.waiting))
   return (
     <>
       {/* The room at the edges is for the ring of the focus, which would be cut off. */}
@@ -1701,9 +1743,7 @@ export default function ImageHubBrowser({
                 }}
               />
             </div>
-            {summaryOnTop && !(short && filtersOpen) ? (
-              <div className="max-sm:shrink-0 sm:order-last">{summary}</div>
-            ) : null}
+            {summaryOnTop ? <div className="max-sm:shrink-0 sm:order-last">{summary}</div> : null}
           </div>
           {canDo('search') ? (
             <input
@@ -1721,13 +1761,26 @@ export default function ImageHubBrowser({
               }}
             />
           ) : null}
+          {!compact && mode === 'page' && viewMode === 'grid' && showSize ? (
+            <ThumbnailSize
+              value={gridSize}
+              min={MIN_TILE_WIDTH}
+              max={380}
+              initial={MIN_TILE_WIDTH}
+              onChange={setGridSize}
+            />
+          ) : null}
           {compact ? null : viewSwitch}
           {sortSelect}
           <button
             type="button"
             aria-label={filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
             aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((open) => !open)}
+            aria-haspopup={mode === 'page' ? 'dialog' : undefined}
+            aria-controls={mode === 'page' && filtersOpen ? FILTERS_ID : undefined}
+            onClick={(event) =>
+              setFiltersAt(filtersOpen ? null : event.currentTarget.getBoundingClientRect())
+            }
             className={`btn btn--secondary btn--compact max-lg:min-h-control ${
               // The word is below the icon, as for the order, so that the search keeps its room.
               compact
@@ -1752,44 +1805,15 @@ export default function ImageHubBrowser({
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
-        {/* While the whole library waits, the photo grid already says so. */}
-        {showAlbums && albumQuery.isPending && !loading ? (
-          <Loading
-            inlineOfflineHint={t('Your albums will load automatically when you are back online.')}
-          >
-            {t('Loading your albums…')}
-          </Loading>
-        ) : showAlbums && albumQuery.isError ? (
-          <LoadFailed onRetry={albumQuery.refetch} busy={albumQuery.isFetching}>
-            {t('Your albums could not be loaded.')}
-          </LoadFailed>
-        ) : null}
-        {showAlbums ? (
-          <SmartAlbums
-            albums={albums}
-            active={activeAlbum}
-            filters={albumFilters}
-            naming={namingAlbum}
-            onNaming={setNamingAlbum}
-            onOpen={(album) => {
-              setTab('all')
-              setSearch(album?.filters.search ?? '')
-              setFilters(
-                album
-                  ? filtersOfAlbum(album.filters)
-                  : { ...createDefaultFilters(), ...rememberedFilters() }
-              )
-            }}
-          />
-        ) : null}
+        {/* A phone has no room for a third row while nothing is filtered. */}
+        {!compact || (!filtersOpen && !short && filtersPayload) ? smartAlbums : null}
 
         {libraryEmpty || unanswered ? null : (
           <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />
         )}
         {short && compact ? null : <AnalysisPaused className="px-2" />}
 
-        {/* The open panel shows its filters itself. */}
-        {filtersOpen || filtersInRow || (short && compact) ? null : (
+        {inlineFilters || filtersInRow || (short && compact) ? null : (
           <ActiveFilters
             filters={currentFilters}
             summary={
@@ -1826,9 +1850,24 @@ export default function ImageHubBrowser({
         ) : null}
 
         {filtersOpen && !libraryEmpty ? (
-          <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
+          <FilterDialog
+            id={FILTERS_ID}
+            embedded={mode === 'select'}
+            anchorRect={filtersAt}
+            onClose={() => setFiltersAt(null)}
+            onClear={filterCount ? clearFilters : undefined}
+            showLabel={
+              unanswered || (assetQuery.isFetching && !tiles.length)
+                ? t('Show photos')
+                : t('Show {total}', { total: countLabel(total) })
+            }
+            className="touch-panel grid grid-cols-2 items-end gap-3 text-footnote large-letters:[&>*]:col-span-full"
+          >
+            {compact && smartAlbums ? (
+              <div className="col-span-full empty:hidden">{smartAlbums}</div>
+            ) : null}
             {compact ? <div className="col-span-2">{viewSwitch}</div> : null}
-            <div className="col-span-2 flex items-center gap-2">
+            <div className="col-span-2 flex flex-wrap items-center gap-2">
               <span className="sr-only font-medium lg:not-sr-only">{t('Type')}</span>
               {(['JPEG', 'RAW', 'VIDEO'] as const).map((type) => {
                 const active = filters.types.has(type)
@@ -1878,7 +1917,7 @@ export default function ImageHubBrowser({
               active={Boolean(filters.aiDiscards)}
               onChange={(aiDiscards) => change({ aiDiscards: aiDiscards || undefined })}
             />
-            <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+            <label className="flex min-w-0 flex-col gap-1">
               <span className="font-medium">{t('Rating')}</span>
               <select
                 value={filters.rating}
@@ -1894,7 +1933,7 @@ export default function ImageHubBrowser({
                 ))}
               </select>
             </label>
-            <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+            <label className="flex min-w-0 flex-col gap-1">
               <span className="font-medium">{t('Color')}</span>
               <select
                 value={filters.label}
@@ -1914,7 +1953,7 @@ export default function ImageHubBrowser({
                 ))}
               </select>
             </label>
-            <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+            <label className="flex min-w-0 flex-col gap-1">
               <span className="font-medium">{t('Origin')}</span>
               <select
                 value={filters.origin ?? ''}
@@ -1932,7 +1971,7 @@ export default function ImageHubBrowser({
               </select>
             </label>
             {canSource || !canDo('server') ? (
-              <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+              <label className="flex min-w-0 flex-col gap-1">
                 <span className="font-medium">
                   {canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}
                 </span>
@@ -1948,17 +1987,14 @@ export default function ImageHubBrowser({
               // A photo that was just deleted may have been the only one with the chosen value.
               if (!options.length && !filters[key]) return null
               return (
-                <label
-                  key={key}
-                  className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
-                >
+                <label key={key} className="flex min-w-0 flex-col gap-1">
                   <span className="font-medium">{key === 'camera' ? t('Camera') : t('Lens')}</span>
                   <select
                     value={filters[key] ?? ''}
                     onChange={(event) =>
                       setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
                     }
-                    className={`${fieldClass} lg:max-w-44`}
+                    className={fieldClass}
                   >
                     <option value="">
                       {key === 'camera' ? t('All cameras') : t('All lenses')}
@@ -1973,8 +2009,8 @@ export default function ImageHubBrowser({
               )
             })}
             {shown.selects.map(({ key, label, all, options, chosen }) => (
-              <div key={key} className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center">
-                <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+              <div key={key} className="flex min-w-0 flex-col gap-1">
+                <label className="flex min-w-0 flex-col gap-1">
                   <span className="font-medium">{label}</span>
                   {/* Each choice adds one more that has to be in the photo. */}
                   <select
@@ -1982,7 +2018,7 @@ export default function ImageHubBrowser({
                     onChange={(event) =>
                       change({ [key]: [...(filters[key] ?? []), event.target.value] })
                     }
-                    className={`${fieldClass} lg:max-w-44`}
+                    className={fieldClass}
                   >
                     <option value="">{chosen.length ? t('And also…') : all}</option>
                     {options.map((option) => (
@@ -2005,16 +2041,13 @@ export default function ImageHubBrowser({
                 ))}
               </div>
             ))}
-            <div className="contents lg:flex lg:gap-4">
+            <div className="contents">
               {/* The dates beside the photos are the place for it, unless a period is set. */}
               {(tab === 'date' && !filters.dateFrom && !filters.dateTo
                 ? []
                 : (['dateFrom', 'dateTo'] as const)
               ).map((key) => (
-                <label
-                  key={key}
-                  className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
-                >
+                <label key={key} className="flex min-w-0 flex-col gap-1">
                   <span className="font-medium">{key === 'dateFrom' ? t('From') : t('To')}</span>
                   <input
                     type="date"
@@ -2029,34 +2062,14 @@ export default function ImageHubBrowser({
             </div>
             <div className="col-span-full flex flex-wrap items-center justify-end gap-2 empty:hidden">
               {saveAlbumButton}
-              {filterCount ? (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="btn btn--plain btn--compact"
-                >
-                  {t('Clear filters')}
-                </button>
-              ) : null}
-              {compact ? (
-                <button
-                  type="button"
-                  onClick={() => setFiltersOpen(false)}
-                  className="btn btn--primary"
-                >
-                  {unanswered || (assetQuery.isFetching && !tiles.length)
-                    ? t('Show photos')
-                    : t('Show {total}', { total: countLabel(total) })}
-                </button>
-              ) : null}
             </div>
-          </div>
+          </FilterDialog>
         ) : null}
 
         <div className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-1 lg:flex-row lg:gap-4">
           {tab === 'all' ? null : (
             <aside
-              className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-border bg-surface lg:max-h-none lg:w-72 ${compact && (!sourceOpen || filtersOpen) ? 'hidden' : 'flex'}`}
+              className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-border bg-surface lg:max-h-none lg:w-72 ${compact && (!sourceOpen || inlineFilters) ? 'hidden' : 'flex'}`}
             >
               {tab === 'project' ? (
                 <ProjectList
@@ -2122,16 +2135,16 @@ export default function ImageHubBrowser({
                 {compact && tab !== 'all' ? (
                   <button
                     type="button"
-                    aria-expanded={sourceOpen && !filtersOpen}
+                    aria-expanded={sourceOpen && !inlineFilters}
                     onClick={() => {
-                      setSourceOpen(filtersOpen || !sourceOpen)
-                      setFiltersOpen(false)
+                      setSourceOpen(inlineFilters || !sourceOpen)
+                      setFiltersAt(null)
                     }}
                     className="btn btn--plain min-w-0 shrink px-0"
                   >
                     <span className="truncate">{sourceLabel}</span>
                     <ChevronRightIcon
-                      className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen && !filtersOpen ? '-rotate-90' : 'rotate-90'}`}
+                      className={`h-4 w-4 flex-shrink-0 transition-transform ${sourceOpen && !inlineFilters ? '-rotate-90' : 'rotate-90'}`}
                       aria-hidden="true"
                     />
                   </button>
@@ -2149,7 +2162,7 @@ export default function ImageHubBrowser({
                     inRow
                     filters={currentFilters}
                     // Selected photos have their actions in this row.
-                    action={pickedTiles.length ? null : saveAlbumButton}
+                    action={filtersOpen || pickedTiles.length ? null : saveAlbumButton}
                     onClear={clearAll}
                   />
                 ) : null}
@@ -2196,7 +2209,7 @@ export default function ImageHubBrowser({
                   rowHeight={
                     viewMode === 'list' ? 68 : (width) => (compact ? width : (width * 2) / 3 + 56)
                   }
-                  columnWidth={compact ? thumbSize : 220}
+                  columnWidth={compact ? thumbSize : gridSize}
                   pinch={compact}
                   place={place}
                   listKey={listKey}
@@ -2210,7 +2223,7 @@ export default function ImageHubBrowser({
                       notAtHome={notAtHome}
                       viewMode={viewMode}
                       compact={compact}
-                      width={compact ? Math.round(width) : undefined}
+                      width={compact || gridSize > MIN_TILE_WIDTH ? Math.round(width) : undefined}
                       selected={
                         tile.phone
                           ? undefined

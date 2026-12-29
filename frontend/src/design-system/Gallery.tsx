@@ -3,6 +3,7 @@ import ActionBar from '../components/ActionBar'
 import { MASK_NAMES } from '../features/workspace/layers/layerState'
 import { LineIcon, MASK_PATHS } from '../features/workspace/components/maskIcons'
 import ActionList from '../components/ActionList'
+import ThumbnailSize from '../components/ThumbnailSize'
 import ActiveFilters from '../components/ActiveFilters'
 import CommandToCopy from '../components/CommandToCopy'
 import Disclosure from '../components/Disclosure'
@@ -39,7 +40,8 @@ import ProgressButton, { type ProgressSign } from '../features/hub/components/Pr
 import ImportBar from '../features/hub/components/ImportBar'
 import ScrollTimeline from '../features/hub/components/ScrollTimeline'
 import { AiMark } from '../features/ai/AiMark'
-import { CountBadge, OverlayDialog } from '../features/workspace/components/Common'
+import FilterDialog from '../components/FilterDialog'
+import { CountBadge } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
 import { CullingBar } from '../features/workspace/components/MobileComponents'
 import { PanelSection } from '../features/workspace/components/PanelSection'
@@ -361,6 +363,7 @@ function Choices() {
     { value: 'color', label: 'Color', example: 'White balance', changed: true },
     { value: 'crop', label: 'Crop', example: 'Aspect ratio' },
   ]
+  const [width, setWidth] = useState(220)
   const [tags, setTags] = useState(['Family'])
   const [on, setOn] = useState(true)
   return (
@@ -377,6 +380,7 @@ function Choices() {
         value={size}
         onChange={setSize}
       />
+      <ThumbnailSize value={width} min={220} max={380} initial={220} onChange={setWidth} />
       <Tabs label="Parts" panelId="gallery-tabs" tabs={parts} value={part} onChange={setPart} />
       <div id="gallery-tabs" role="tabpanel" aria-labelledby={`tab-${part}`}>
         {parts.find(({ value }) => value === part)?.example}
@@ -1159,9 +1163,9 @@ export default function Gallery() {
         </ModalShell>
       ) : null}
       {dialog === 'overlay' ? (
-        <OverlayDialog title="Filters" onClose={close}>
+        <FilterDialog showLabel="Show 23 photos" onClose={close}>
           <p className="text-body">Closes with Escape and with a tap beside it.</p>
-        </OverlayDialog>
+        </FilterDialog>
       ) : null}
       {notice ? (
         <NoticeBar notice={notice} onUndo={nothing} onClose={() => setNotice(null)} />

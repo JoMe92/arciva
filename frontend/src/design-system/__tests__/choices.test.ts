@@ -208,8 +208,6 @@ describe('a value on a scale', () => {
     expect(
       above(counts(inputs('type="range"')), {
         'features/workspace/components/QuickFixSlider.tsx': 1,
-        // Left over: the size of the tiles, and the watermark of an export.
-        'features/workspace/components/TopBar.tsx': 1,
       })
     ).toEqual([])
   })

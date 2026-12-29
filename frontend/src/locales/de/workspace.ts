@@ -821,7 +821,6 @@ const texts: Texts = {
   Videos: 'Videos',
   'Back to projects': 'Zurück zu den Projekten',
   'Picks only': 'Nur behaltene',
-  'Filters, {filterCount} active': 'Filter, {filterCount} aktiv',
   'Analog photography': 'Analoge Fotografie',
   'Develop film scans': 'Filmscans entwickeln',
   'Undo last edit': 'Letzte Bearbeitung rückgängig machen',

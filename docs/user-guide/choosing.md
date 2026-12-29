@@ -2,7 +2,7 @@
 
 ## Grid and detail
 
-A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. Change the size of the photos with the slider **Size**, on a phone with two fingers. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
+A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. On a wide screen, use **Size** beside **Grid** to change the thumbnail size. On a phone, pinch the grid or choose **Settings → Thumbnails**. The library uses the same size on your phone. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
 
 ![An open photo with its details](images/photo-info.webp "The detail view with the Info tab")
 
@@ -36,7 +36,7 @@ A way that works well: go through all photos once and only press `P` or `X`. The
 
 ![The filters of a project](images/filters.webp "The button at the bottom shows how many photos remain.")
 
-**Filters** narrows the project by search, camera, lens, stars, colour, file type, [exports](importing.md#originals-and-exports), and picked or rejected photos. **Sort** above the photos orders them by newest, oldest, last added or name. In **Date** on the left, click a year, a month or a day to see only its photos, and click it again to see all. The arrow beside a year or a month opens it without changing the photos.
+Press `/` to go straight to **Search photos** in **Filters**. You can combine a search with camera, lens, stars, colour, file type, [exports](importing.md#originals-and-exports), and picked or rejected photos. The button with the number of matches takes you back to the photos. **Sort** above the photos orders them by newest, oldest, last added or name. In **Date** on the left, click a year, a month or a day to see only its photos, and click it again to see all. The arrow beside a year or a month opens it without changing the photos.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 

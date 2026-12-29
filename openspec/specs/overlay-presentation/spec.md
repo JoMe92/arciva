@@ -9,8 +9,12 @@ Define how dialogs, menus and popovers are presented so they always fit the view
 Dialogs, menus and popovers SHALL be fully inside the viewport, and their content SHALL scroll when it is taller than the available space.
 
 #### Scenario: Filters on a phone
-- **WHEN** a user opens the workspace filters at 390 px width
-- **THEN** a bottom sheet is shown whose controls, including Reset and Close, can all be tapped
+- **WHEN** a user opens Filters on the projects page, in a project or on the library page at 360×640
+- **THEN** a bottom sheet leaves the grid in place and the controls for clearing filters and showing the results can be tapped
+
+#### Scenario: Filters in landscape
+- **WHEN** a user opens Filters on one of these pages at 844×390
+- **THEN** the button to show the matching results stays in the header while the fields scroll
 
 #### Scenario: Filters on desktop
 - **WHEN** a user opens the filters at 1440 px width

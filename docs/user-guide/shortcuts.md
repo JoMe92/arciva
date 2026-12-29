@@ -40,6 +40,8 @@ On a phone or in a narrow window, `Ctrl`+`A` selects all photos shown in the gri
 
 | Key | Effect |
 | --- | --- |
+| `/` | Go to the search in **Filters** |
+| `Enter` in the search | [Search by meaning](suggestions.md#search-by-meaning), if it is ready |
 | `G` / `D` | Grid / detail view |
 | `←` `→` | Move between photos |
 | `↑` `↓` | Photo above / below (grid) |

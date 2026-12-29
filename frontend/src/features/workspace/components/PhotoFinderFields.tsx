@@ -6,7 +6,14 @@ import type { PhotoFinder } from '../photoFinder'
 import { t } from '../../../shared/i18n'
 
 /** Search, camera and lens for the photos of a project. */
-export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
+export default function PhotoFinderFields({
+  finder,
+  focusSearch = false,
+}: {
+  finder: PhotoFinder
+  /** Only the shortcut asks to type. A tap on Filters must leave the phone keyboard closed. */
+  focusSearch?: boolean
+}) {
   const { projectId } = finder
   const { data: facets } = useQuery({
     queryKey: ['project-facets', projectId],
@@ -39,6 +46,8 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
         </span>
         <input
           type="search"
+          autoFocus={focusSearch}
+          title={t('Search photos (/)')}
           aria-label={t('Search photos')}
           placeholder={t('Search name, camera, May 2024…')}
           value={finder.search}

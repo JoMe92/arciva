@@ -106,6 +106,8 @@ const PROJECT: ShortcutSection[] = [
   {
     title: t('Look and move'),
     keys: [
+      ['/', t('Search the photos')],
+      [t('Enter in the search'), t('Search by meaning, if it is ready')],
       ['G', t('Switch to the grid view')],
       ['D', t('Open detail view')],
       [t('Arrow keys'), t('Move between photos')],

@@ -29,6 +29,11 @@ Shortcuts without Ctrl SHALL do nothing while the user writes. The shortcuts for
 ### Requirement: Same key for the same action
 `E` SHALL export, `I` SHALL show the info, `R` SHALL turn, and `/` SHALL go to the search wherever the page has it. `N` SHALL create a project on the projects page.
 
+#### Scenario: Search in a project
+- **WHEN** the project grid has focus and the user presses `/`
+- **THEN** the filters open with the focus in the photo search, ready to type
+- **AND** opening the filters with their button instead leaves the focus on the dialog
+
 #### Scenario: Export from a project and the library
 - **WHEN** photos are selected and a user presses `E`
 - **THEN** the export dialog opens for these photos, in a project as well as in the library

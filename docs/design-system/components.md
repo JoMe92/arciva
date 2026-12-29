@@ -97,7 +97,7 @@ The icon in a button never shrinks: with large text, the word gets less room and
 
 The assistant uses `.icon-button--send` and `.icon-button--stop` on the same `.icon-button` in the input. The arrow for sending changes to a square for stopping. Both keep the same size (BTN-2).
 
-**Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters". Mark a `.btn--secondary` with `data-active` while filters apply. `aria-expanded` says whether the dialog is open.
+**Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters". Mark a `.btn--secondary` with `data-active` while filters apply. `aria-expanded` says whether the dialog is open. `FilterDialog.tsx` keeps the controls for clearing criteria and returning to the results together. The number of matches stays in view, also on [short screens](screens.md#search-filters-and-thumbnail-size).
 
 **Link:** what opens a page is an `<a>` or `Link`, also if it looks like a button.
 
@@ -429,6 +429,7 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 ## Cards and tiles
 
+- **Size of photos:** `ThumbnailSize.tsx` uses `SliderControl` in one line before the view switch. Show the minimum width in px. Resizing keeps the top photo in sight (NAV-8).
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
 - **Pictures to choose from:** use `.choice-tile` for the photos in the assistant, the import and pairs of colour charts. For groups of small pictures, `.tile-choice` has three in a row, and two if large text would leave no room for the names. Looks and lookup tables use it.

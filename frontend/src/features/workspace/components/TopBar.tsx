@@ -1,3 +1,5 @@
+import ThumbnailSize from '../../../components/ThumbnailSize'
+import { useShortcuts } from '../../../shared/hooks/useShortcuts'
 import ViewSegments from '../../../components/ViewSegments'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import { canDo } from '../../../shared/library'
@@ -29,7 +31,7 @@ import {
 } from './icons'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
-import { usePageFrom, useRoomBesideAgent } from '../../agent/agentSize'
+import { usePageFrom } from '../../agent/agentSize'
 import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
@@ -55,7 +57,8 @@ import {
   type PhotoActions,
 } from './photoActions'
 import PhotoFinderFields from './PhotoFinderFields'
-import { OverlayDialog, CountBadge, StarIcon } from './Common'
+import FilterDialog from '../../../components/FilterDialog'
+import { CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 import { count, t } from '../../../shared/i18n'
@@ -159,7 +162,8 @@ export function TopBar({
 
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [openedFor, setOpenedFor] = useState<'filters' | 'search' | null>(null)
+  const filtersOpen = openedFor !== null
   const inputRef = useRef<HTMLInputElement | null>(null)
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -171,7 +175,7 @@ export function TopBar({
   }, [])
 
   const closeFilters = useCallback(() => {
-    setFiltersOpen(false)
+    setOpenedFor(null)
     setFiltersAnchorRect(null)
     filtersButtonRef.current?.focus()
   }, [])
@@ -250,13 +254,11 @@ export function TopBar({
     void commitRename()
   }, [commitRename, renamePending])
 
-  const filterLabel = filterCount
-    ? t('Filters, {filterCount} active', { filterCount })
-    : t('Filters')
+  const filterLabel = filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')
   const compact = layout === 'mobile'
   const narrow = !usePageFrom(1180) && !compact
-  const room = useRoomBesideAgent()
   // Before the name of the project is cut to a few letters.
+  const showSize = usePageFrom(1280)
   const roomy = usePageFrom(1400)
   const wide = usePageFrom(1680)
   const canExport = selectedCount > 0
@@ -455,14 +457,11 @@ export function TopBar({
     return <OverflowMenu items={items} />
   }
 
-  const toggleFilters = () => {
-    if (filtersOpen) {
-      closeFilters()
-      return
-    }
-    setFiltersOpen(true)
+  const openFilters = (target: 'filters' | 'search') => {
     syncFiltersAnchor()
+    setOpenedFor(target)
   }
+  useShortcuts({ '/': photoOpen || waiting ? undefined : () => openFilters('search') })
 
   usePageTitle(projectName)
 
@@ -515,6 +514,7 @@ export function TopBar({
       {filtersOpen ? (
         <FiltersDialog
           controls={filters}
+          focusSearch={openedFor === 'search'}
           onReset={() => {
             onResetFilters()
             closeFilters()
@@ -548,11 +548,14 @@ export function TopBar({
               <button
                 type="button"
                 ref={filtersButtonRef}
-                onClick={toggleFilters}
-                className="icon-button relative"
+                onClick={() => openFilters('filters')}
+                className={`icon-button relative ${filterCount ? 'border-primary! bg-surface-muted!' : ''}`}
                 aria-haspopup="dialog"
                 aria-expanded={filtersOpen}
+                aria-controls={filtersOpen ? FILTERS_DIALOG_ID : undefined}
                 aria-label={filterLabel}
+                aria-description={t('Search photos (/)')}
+                aria-keyshortcuts="/"
                 title={filterLabel}
               >
                 <FilterIcon className="h-5 w-5" aria-hidden="true" />
@@ -600,24 +603,14 @@ export function TopBar({
         </nav>
         <ProgressSlot />
         <SaveStatus />
-        {view === 'grid' && (room === null || room >= 1200) ? (
-          <label
-            data-testid="top-bar-size-control"
-            className="hidden h-9 w-[140px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-text-muted xl:flex"
-          >
-            {t('Size')}
-            <input
-              type="range"
-              min={minGridSize}
-              max={Math.max(240, minGridSize + 80)}
-              value={gridSize}
-              onChange={(event) => onGridSizeChange(Number(event.target.value))}
-              // The arrow keys belong to the photos again.
-              onPointerUp={(event) => event.currentTarget.blur()}
-              aria-label={t('Thumbnail size')}
-              className="h-1.5 min-w-0 flex-1 accent-text"
-            />
-          </label>
+        {view === 'grid' && showSize ? (
+          <ThumbnailSize
+            value={gridSize}
+            min={minGridSize}
+            max={Math.max(240, minGridSize + 80)}
+            initial={Math.max(140, minGridSize)}
+            onChange={onGridSizeChange}
+          />
         ) : null}
         <ViewSegments
           label={t('View')}
@@ -631,12 +624,16 @@ export function TopBar({
         <button
           type="button"
           ref={filtersButtonRef}
-          onClick={toggleFilters}
+          onClick={() => openFilters('filters')}
           className={pillClasses}
           data-active={filterCount > 0 || undefined}
           aria-haspopup="dialog"
           aria-expanded={filtersOpen}
-          title={filterLabel}
+          aria-controls={filtersOpen ? FILTERS_DIALOG_ID : undefined}
+          aria-label={filterLabel}
+          aria-description={t('Search photos (/)')}
+          aria-keyshortcuts="/"
+          title={narrow ? filterLabel : `${filterLabel} · ${t('Search photos (/)')}`}
           data-testid="topbar-filters"
         >
           <FilterIcon className="h-4 w-4" aria-hidden="true" />
@@ -761,47 +758,34 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
 
 export function FiltersDialog({
   controls,
+  focusSearch,
   onReset,
   onClose,
   anchorRect,
 }: {
   controls: WorkspaceFilterControls
+  focusSearch?: boolean
   onReset: () => void
   onClose: () => void
   anchorRect?: DOMRect | null
 }) {
-  const showButton = (className: string) => (
-    <button type="button" onClick={onClose} className={`btn btn--primary ${className}`}>
-      {controls.resultCount === null
-        ? t('Show photos')
-        : controls.resultCount
-          ? t('Show {value}{value2}', {
-              value: countLabel(controls.resultCount),
-              value2: controls.resultsSoFar ?? '',
-            })
-          : t('No photos match{value}', { value: controls.resultsSoFar ?? '' })}
-    </button>
-  )
   return (
-    <OverlayDialog
+    <FilterDialog
       id={FILTERS_DIALOG_ID}
-      title={t('Filters')}
       onClose={onClose}
-      headerAction={
-        <>
-          <button
-            type="button"
-            onClick={onReset}
-            className="btn btn--plain btn--compact whitespace-nowrap"
-          >
-            {t('Clear all')}
-          </button>
-          {/* A phone on its side has no height to spare for a footer. */}
-          {showButton('hidden short:inline-flex')}
-        </>
-      }
-      footer={showButton('w-full')}
+      onClear={onReset}
+      clearLabel={t('Clear all')}
       anchorRect={anchorRect}
+      showLabel={
+        controls.resultCount === null
+          ? t('Show photos')
+          : controls.resultCount
+            ? t('Show {value}{value2}', {
+                value: countLabel(controls.resultCount),
+                value2: controls.resultsSoFar ?? '',
+              })
+            : t('No photos match{value}', { value: controls.resultsSoFar ?? '' })
+      }
     >
       {controls.dateFilterActive ? (
         <div className="mb-3 rounded-xl border border-border bg-surface-subtle px-3 py-2">
@@ -822,7 +806,7 @@ export function FiltersDialog({
         </div>
       ) : null}
       <div className="space-y-3 short:grid short:grid-cols-2 short:items-start short:gap-x-6 short:gap-y-3 short:space-y-0">
-        <PhotoFinderFields finder={controls.finder} />
+        <PhotoFinderFields finder={controls.finder} focusSearch={focusSearch} />
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-text-muted">
             {t('Rating')}
@@ -890,7 +874,7 @@ export function FiltersDialog({
           </Field>
         ) : null}
       </div>
-    </OverlayDialog>
+    </FilterDialog>
   )
 }
 

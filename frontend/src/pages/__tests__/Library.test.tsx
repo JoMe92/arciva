@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
+import ImageHubBrowser from '../../features/hub/ImageHubBrowser'
 import ImportStatus from '../../features/hub/components/ImportStatus'
 import {
   fetchCompactPhotos,
@@ -97,13 +98,13 @@ const photo = (id: string, projects: string[] = []): ImageHubAsset => ({
   projects: projects.map((title) => ({ project_id: title, title, linked_at: '' })),
 })
 
-function renderLibrary(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderLibrary(page = <Library />, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={['/library']}>
           <Routes>
-            <Route path="/library" element={<Library />} />
+            <Route path="/library" element={page} />
             <Route
               path="/projects/:id"
               element={
@@ -307,6 +308,83 @@ describe('Library', () => {
     )
   })
 
+  it.each([
+    [1440, 900],
+    [360, 640],
+    [844, 390],
+  ])('opens Filters above the grid at %i × %i (D62)', async (width, height) => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    try {
+      renderLibrary()
+      const photo = await tile('one')
+      const filters = screen.getByRole('button', { name: 'Filters' })
+      if (width < 1024) expect(screen.queryByRole('slider', { name: 'Thumbnail size' })).toBeNull()
+      filters.focus()
+      fireEvent.click(filters)
+      const dialog = screen.getByRole('dialog', { name: 'Filters' })
+      expect(dialog).toHaveFocus()
+      expect(dialog).toHaveClass(width < 1024 ? 'sheet-in' : 'absolute')
+      expect(filters).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.keyDown(dialog, { key: '/' })
+      expect(dialog).toHaveFocus()
+      fireEvent.keyDown(dialog, { key: 'Escape' })
+      expect(filters).toHaveFocus()
+      expect(photo).toBeInTheDocument()
+      fireEvent.keyDown(filters, { key: '/' })
+      expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveFocus()
+      fireEvent.click(filters)
+      const show = within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Show 240 photos',
+      })
+      expect(Boolean(show.closest('header'))).toBe(height < 500)
+      fireEvent.click(show)
+      expect(filters).toHaveAttribute('aria-expanded', 'false')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps filters inside the photo picker without a second dialog (D62)', async () => {
+    renderLibrary(
+      <div role="dialog" aria-label="Choose photos">
+        <ImageHubBrowser mode="select" />
+      </div>
+    )
+    const picker = within(screen.getByRole('dialog', { name: 'Choose photos' }))
+    const filters = await picker.findByRole('button', { name: 'Filters' })
+    fireEvent.click(filters)
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(picker.getByLabelText('Rating')).toBeInTheDocument()
+    fireEvent.click(filters)
+    expect(picker.queryByLabelText('Rating')).toBeNull()
+  })
+
+  it('resizes just the desktop grid without asking for the photos again (D62)', async () => {
+    const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1000)
+    try {
+      renderLibrary()
+      const photo = await tile('one')
+      const grid = photo.closest('.grid')
+      expect(grid).toHaveStyle({ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' })
+      const requests = fetchAssets.mock.calls.length
+      const size = screen.getByRole('slider', { name: 'Thumbnail size' })
+      fireEvent.change(size, { target: { value: '50' } })
+      expect(size).toHaveAttribute('aria-valuetext', '300 px')
+      expect(grid).toHaveStyle({ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' })
+      expect(fetchAssets).toHaveBeenCalledTimes(requests)
+      fireEvent.click(screen.getByRole('button', { name: 'List' }))
+      expect(screen.queryByRole('slider', { name: 'Thumbnail size' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Grid' }))
+      expect(screen.getByRole('slider', { name: 'Thumbnail size' })).toHaveAttribute(
+        'aria-valuetext',
+        '300 px'
+      )
+    } finally {
+      width.mockRestore()
+    }
+  })
+
   it('sorts all photos, and has one place for the date', async () => {
     renderLibrary()
     await tile('one')
@@ -320,8 +398,11 @@ describe('Library', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     expect(screen.getByLabelText('From')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Filters' }))
     fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Filters' }))
     // The photos of a project begin with those that were added last.
     fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'added' } })
@@ -353,7 +434,7 @@ describe('Library', () => {
     ])
     onlineManager.setOnline(false)
     try {
-      renderLibrary(client)
+      renderLibrary(undefined, client)
       expect(await tile('one')).toBeEnabled()
       if (width === 360) {
         expect(screen.queryByText('No connection')).not.toBeInTheDocument()
@@ -407,7 +488,7 @@ describe('Library', () => {
       if (always) return
       fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Best RAW' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Close Filters' }))
       // The open one can be closed again without the filters.
       expect(album()).toHaveAttribute('aria-pressed', 'true')
       fireEvent.click(album()!)
@@ -542,8 +623,12 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.click(screen.getByRole('button', { name: 'RAW' }))
     fireEvent.change(screen.getByLabelText('Rating'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close Filters' }))
     fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'alps' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
+    expect(screen.getByRole('button', { name: 'Filters (2)' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    )
 
     const bar = await screen.findByRole('group', { name: 'Active filters' })
     expect(bar).toHaveTextContent('“alps”')

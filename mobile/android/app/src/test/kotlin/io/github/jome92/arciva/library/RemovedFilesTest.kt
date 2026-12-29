@@ -67,4 +67,23 @@ class RemovedFilesTest {
         val list = list()
         assertThrows(IOException::class.java) { list.keep(mapOf("" to setOf(one))) }
     }
+
+    @Test
+    fun `a list that cannot be read is empty, and is written again`() {
+        for (broken in listOf("", "{", "[]", """{"now":{"":[[1]]},"lost":{}}""")) {
+            file.writeText(broken)
+            assertEquals(emptySet<RemovedFile>(), list().lost(""))
+            list().keep(mapOf("" to setOf(one)))
+            list().databaseIsLost()
+            assertEquals(setOf(one), list().lost(""))
+        }
+    }
+
+    @Test
+    fun `if the app ends before the library says so, the next change corrects the list`() {
+        list().keep(mapOf("" to setOf(one, two)))
+        list().keep(mapOf("" to setOf(one)))
+        list().databaseIsLost()
+        assertEquals(setOf(one), list().lost(""))
+    }
 }

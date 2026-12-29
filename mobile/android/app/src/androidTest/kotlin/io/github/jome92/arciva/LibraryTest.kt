@@ -3,6 +3,7 @@ package io.github.jome92.arciva
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.net.Uri
@@ -329,6 +330,21 @@ class LibraryTest {
             look(after, "server me", *files)
             assertEquals(setOf("here"), states(after, "server me").values.toSet())
         }
+    }
+
+    @Test
+    fun aPhotoIsOnlyRemovedIfTheListCanBeWritten() {
+        look(store, "", item(1, "a.jpg"))
+        val inTheWay = File(context.getDatabasePath(NAME).path + ".removed.new")
+        assertTrue(inTheWay.mkdirs())
+        try {
+            assertThrows(SQLiteDiskIOException::class.java) { run("UPDATE photos SET state = 'removed'") }
+            assertEquals(mapOf("a.jpg" to "here"), states(store, ""))
+        } finally {
+            inTheWay.delete()
+        }
+        run("UPDATE photos SET state = 'removed'")
+        assertEquals(mapOf("a.jpg" to "removed"), states(store, ""))
     }
 
     @Test

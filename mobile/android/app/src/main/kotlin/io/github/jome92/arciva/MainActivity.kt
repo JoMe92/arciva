@@ -51,6 +51,8 @@ class MainActivity : BridgeActivity() {
             .setAndroidScheme(scheme)
             .setHostname(host)
             .setHTML5mode(true)
+            // On by default, also in a release. The log of the phone gets no contents, see `forLog`.
+            .setLoggingEnabled(false)
             // The list of devices then says that this is the app, see `devices.py`.
             .setAppendedUserAgentString("ArcivaApp")
             // The WebView does not always tell the page about the system bars, and the clock would

@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteException
 import android.net.ConnectivityManager
 import android.util.Log
+import io.github.jome92.arciva.forLog
 import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryStore
 
@@ -42,7 +43,7 @@ class BackupFiles(
         library.scopeOf(account)?.let { library.store.question(it) }
     } catch (error: SQLiteException) {
         if (forSending) throw LibraryUnreadable(error)
-        Log.w("Arciva", "The library cannot be used", error)
+        Log.w("Arciva", "The library cannot be used", error.forLog())
         null
     }
 

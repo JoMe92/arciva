@@ -31,6 +31,8 @@ const texts: Texts = {
     'Der Inhaber dieses Servers hat dieses Konto gesperrt.',
   'The current password is wrong.': 'Das aktuelle Passwort ist falsch.',
   'This device is not logged in any more.': 'Dieses Gerät ist nicht mehr angemeldet.',
+  'Account activity has changed. Reload Arciva to check it.':
+    'Die Kontoaktivität hat sich geändert. Lade Arciva neu, um sie zu prüfen.',
   'The second factor is on already.': 'Der zweite Faktor ist schon eingeschaltet.',
   'Please start again.': 'Bitte fang noch einmal an.',
   'This code is wrong. Is the clock of the phone right?':

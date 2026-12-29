@@ -255,6 +255,10 @@ class RecoveryCodes(BaseModel):
     codes: List[str]
 
 
+class DevicesSeen(BaseModel):
+    ids: set[UUID] = Field(min_length=1)
+
+
 class DeviceOut(BaseModel):
     id: UUID
     name: str

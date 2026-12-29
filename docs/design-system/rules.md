@@ -206,7 +206,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-7 | A failure has a sign, stays until it is closed, and offers "Try again" if that can help | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
 | FB-8 | A message stays where it belongs: in the form, dialog or panel. Its text says what kind it is, not only its colour | [Message](components.md#message) | Eye |
 | FB-9 | What waits for an answer stands above the page, takes its height from the page, at most 45 % of the window, covers nothing, and can always be closed. If it can wait, it comes with the next page; what is about the safety of the account comes at once (LAY-17) | [News above the page](components.md#news-above-the-page) | Eye |
-| FB-10 | News that somebody else has caused is announced where the user is, on every page, until it was looked at | [Feedback](patterns.md#feedback) | `AppNav.test.tsx` |
+| FB-10 | News that somebody else has caused is announced where the user is, on every page, until the user has seen the current items or confirmed the news | [Feedback](patterns.md#feedback) | `AppNav.test.tsx`, `GeneralSettingsDialog.test.tsx`, `accounts.test.tsx` |
 | FB-11 | The alerts of the browser are not used | [Feedback](patterns.md#feedback) | `rules.test.ts` |
 | FB-12 | An empty page has an icon, a title, one sentence what it is for, and the first step. When filters hide everything, `NoResults.tsx` offers "Clear filters" | [Empty page](components.md#empty-page) | `states.test.ts`, Eye |
 | FB-13 | What only hides something that goes on says so in words, and never looks like the control that stops it | [Progress](components.md#progress) | Eye |

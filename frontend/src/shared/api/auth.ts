@@ -68,7 +68,9 @@ export const signupState = () => request<{ open: boolean; needs_code: boolean }>
 
 export const DEVICES_KEY = ['auth', 'devices']
 export const fetchDevices = () => request<Device[]>('/auth/devices')
-export const devicesSeen = () => post<void>('/auth/devices:seen')
+/** Only an explicit "That was me" also confirms other changes to the login. */
+export const devicesSeen = (ids?: string[]) =>
+  post<void>('/auth/devices:seen', ids ? { ids } : undefined)
 export const logOutDevice = (id: string) =>
   request<void>(`/auth/devices/${id}`, { method: 'DELETE' })
 export const logOutOthers = () => post<void>('/auth/devices:log-out-others')

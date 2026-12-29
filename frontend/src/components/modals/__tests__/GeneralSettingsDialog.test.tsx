@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -7,16 +8,11 @@ import * as auth from '../../../shared/api/auth'
 import { goBackOnPage } from '../../../shared/back'
 import GeneralSettingsDialog from '../GeneralSettingsDialog'
 
-const user = vi.hoisted(() => ({ is_owner: false }))
+const user = vi.hoisted(() => ({ id: "1", is_owner: false, new_devices: 0 }))
 const logout = vi.fn()
 const noteChange = vi.fn()
 vi.mock('../../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user, logout, noteChange }),
-}))
-vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({}),
-  useMutation: () => ({}),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 vi.mock('../../../features/galleries/GalleryHostSettings', () => ({ default: () => null }))
 vi.mock('../../../features/ai/AiSettings', () => ({ default: () => <h3>AI</h3> }))
@@ -37,22 +33,34 @@ vi.mock('../../StorageSettings', () => ({ default: () => null }))
 
 const seen: string[] = []
 const original = Element.prototype.scrollIntoView
+const requests = vi.fn(async (url: string, init?: RequestInit) => {
+  if (init?.method === 'POST') return new Response(null, { status: 204 })
+  return Response.json(
+    url.endsWith('/auth/devices')
+      ? [{ id: 'b', name: 'Chrome on Android', current: false, new: true }]
+      : { photos: 0, bytes: 0 }
+  )
+})
 beforeEach(() => {
   seen.length = 0
   user.is_owner = false
+  user.new_devices = 0
+  vi.stubGlobal('fetch', requests)
   Element.prototype.scrollIntoView = function () {
     seen.push(this.id)
   }
 })
 afterEach(() => {
   vi.restoreAllMocks()
-  vi.clearAllMocks()
   Element.prototype.scrollIntoView = original
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
 })
 
 const parts = () => within(screen.getByRole('navigation', { name: 'Parts of the settings' }))
 const settings = (onClose = vi.fn(), section?: SettingsSection) =>
   render(
+    <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter>
       <Routes>
         <Route
@@ -62,7 +70,20 @@ const settings = (onClose = vi.fn(), section?: SettingsSection) =>
         <Route path="*" element={<p>Left Settings</p>} />
       </Routes>
     </MemoryRouter>
+    </QueryClientProvider>
   )
+
+it('does not confirm a new device below the fold when opening and closing Settings', async () => {
+  user.new_devices = 1
+  const { unmount } = settings()
+  await screen.findByRole('button', { name: 'Log out Chrome on Android' })
+  expect(parts().getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  unmount()
+  const paths = requests.mock.calls.map(([url]) => new URL(url).pathname)
+  expect(paths).not.toContain('/auth/devices:seen')
+  expect(noteChange).not.toHaveBeenCalled()
+})
 
 it('leads to the parts, and marks the one that was chosen', () => {
   settings()
@@ -117,7 +138,7 @@ it.each(['optional', 'required'])(
     const back = () => window.dispatchEvent(new PopStateEvent('popstate', { state: { idx: 1 } }))
     const close = vi.fn()
     const required = kind === 'required'
-    if (required) render(<SecondFactorGate />)
+    if (required) render(<QueryClientProvider client={new QueryClient()}><SecondFactorGate /></QueryClientProvider>)
     else {
       user.is_owner = true
       settings(close)

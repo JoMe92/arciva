@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
@@ -575,12 +576,42 @@ async def test_changes_of_the_login_are_told_on_other_devices(browser, account):
     await _login(computer, {**account, "password": body["new_password"]})
     changes = (await computer.get("/auth/me")).json()["login_changes"]
     assert changes == ["password_changed"]
+    devices = (await computer.get("/auth/devices")).json()
+    seen = {"ids": [device["id"] for device in devices if device["new"]]}
+    assert seen["ids"]
+    assert (await computer.post("/auth/devices:seen", json=seen)).status_code == 409
+    assert (await computer.get("/auth/me")).json()["login_changes"] == changes
     stranger = browser()
     login = {"email": "test@example.com", "password": OWNER_PASSWORD}
     await stranger.post("/auth/login", json=login)
     assert (await stranger.get("/auth/me")).json()["login_changes"] == []
     await computer.post("/auth/devices:seen")
     assert (await computer.get("/auth/me")).json()["login_changes"] == []
+
+
+@pytest.mark.asyncio
+async def test_only_the_devices_in_the_current_list_are_confirmed(
+    browser: Callable[[], AsyncClient], account: dict[str, str], owner: AsyncClient
+) -> None:
+    computer, phone, tablet = browser(), browser(), browser()
+    await _login(computer, account)
+    await _login(phone, account)
+    devices = (await computer.get("/auth/devices")).json()
+    seen = {"ids": [device["id"] for device in devices if device["new"]]}
+    assert len(seen["ids"]) == 1
+    url = "/auth/devices:seen"
+    assert (await owner.post(url, json=seen)).status_code == 409
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 1
+
+    # The count is unchanged, but the list on the computer is out of date.
+    await phone.post("/auth/logout")
+    await _login(tablet, account)
+    assert (await computer.post(url, json=seen)).status_code == 409
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 1
+    devices = (await computer.get("/auth/devices")).json()
+    current = {"ids": [device["id"] for device in devices if device["new"]]}
+    assert (await computer.post(url, json=current)).status_code == 204
+    assert (await computer.get("/auth/me")).json()["new_devices"] == 0
 
 
 @pytest.mark.asyncio

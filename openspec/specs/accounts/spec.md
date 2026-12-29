@@ -147,7 +147,20 @@ A user SHALL see the devices that are logged in, SHALL be able to log out each o
 
 #### Scenario: New device
 - **WHEN** somebody logs in to the account from another device
-- **THEN** the devices of the user say so until the user has looked at the list
+- **THEN** the devices of the user say so until the user confirms the message or has seen each new device in the current list
+
+#### Scenario: Settings opened for another reason
+- **WHEN** the user opens and closes Settings while the new devices are below the visible part of the dialog
+- **THEN** the message and the new marks stay
+
+#### Scenario: Looking at the devices
+- **WHEN** all new devices have come into view in the dialog opened from the message, in Settings or on the Devices page
+- **THEN** the message goes away after the server confirms the list, and the marks stay in the open list
+- **AND** if the message also reports changes to the login, it stays until the user confirms it
+
+#### Scenario: Outdated device list
+- **WHEN** the list is still loading, fails to refresh or no longer matches the new devices on the server
+- **THEN** the list confirms nothing, including any changes to the login that arrived meanwhile
 
 #### Scenario: Login while Arciva is open
 - **WHEN** somebody logs in from another device while the user has Arciva open

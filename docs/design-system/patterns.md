@@ -92,6 +92,7 @@ Until confirmation, "Cancel" is the way out and is never highlighted. Once delet
 - Every press is visible at once, below 100 ms.
 - What takes longer than about a second shows progress; what takes longer than about ten can be cancelled or goes on in the background.
 - News that somebody else has caused, such as the selection of a client, is announced where the user is: `.badge--news` with a number on the way there, on every page, until it was looked at.
+- A new login is [news above the page](components.md#news-above-the-page) (FB-9, FB-10). Keep the message until every new device in the current list has come into view or the user chooses **That was me**. Opening Settings, loading an old list or choosing **Ask me later** confirms nothing. Changes to the login that the list cannot show still need an answer.
 - `window.alert` and `window.confirm` are not used.
 - An address that does not exist says so, and offers a way on.
 

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
+import { DEVICES_KEY } from '../../../shared/api/auth'
 import AccountSettings from '../AccountSettings'
 import AuthGate from '../AuthGate'
 import NewDeviceNotice from '../NewDeviceNotice'
@@ -28,9 +29,9 @@ vi.mock('../AuthContext', () => ({ useAuth: () => auth }))
 const type = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
-const show = (page: ReactNode) =>
+const show = (page: ReactNode, client = new QueryClient()) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter>{page}</MemoryRouter>
     </QueryClientProvider>
   )
@@ -57,6 +58,36 @@ function serve(answers: Record<string, unknown>) {
   return sent
 }
 const failure = (status: number, detail: string) => () => Response.json({ detail }, { status })
+
+const phone = {
+  id: 'b',
+  name: 'Chrome on Android',
+  current: false,
+  new: true,
+  last_seen_at: '2026-12-24T12:00:00Z',
+  created_at: '2026-12-24T12:00:00Z',
+}
+
+/** jsdom has no layout. Report which marks have actually scrolled into view. */
+function watchDevices() {
+  const marks = new Map<Element, (ratio: number) => void>()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe: (target: Element) => void
+      constructor(report: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+        this.observe = (target) =>
+          marks.set(target, (ratio) =>
+            report([{ target, isIntersecting: ratio > 0, intersectionRatio: ratio }])
+          )
+      }
+      disconnect() {
+        marks.clear()
+      }
+    }
+  )
+  return (mark: Element, ratio = 1) => act(async () => marks.get(mark)?.(ratio))
+}
 
 beforeEach(() => {
   Object.assign(auth.user, { is_owner: true, second_factor: false, new_devices: 0 })
@@ -247,31 +278,96 @@ describe('own account', () => {
     press('That was me')
     const seen = { new_devices: 0, login_changes: [] }
     await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith(seen))
-    expect(sent[0].path).toBe('/auth/devices:seen')
+    expect(sent).toEqual([{ method: 'POST', path: '/auth/devices:seen', body: undefined }])
   })
 
   it('can be closed without an answer', () => {
     const sent = serve({})
     auth.user.new_devices = 1
-    show(<NewDeviceNotice />)
+    const { unmount } = show(<NewDeviceNotice />)
     press('Ask me later')
     expect(screen.queryByRole('alert')).toBeNull()
+    unmount()
+    show(<NewDeviceNotice />)
+    expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
     expect(sent).toHaveLength(0)
   })
 
-  it('leads from the message to the devices', async () => {
-    const device = { last_seen_at: '2026-12-24T12:00:00Z', created_at: '2026-12-24T12:00:00Z' }
-    const sent = serve({
-      'GET /auth/devices': [
-        { ...device, id: 'b', name: 'Chrome on Android', current: false, new: true },
-      ],
+  it('confirms the device when it comes into view in the dialog from the notice', async () => {
+    const reveal = watchDevices()
+    const sent = serve({ 'GET /auth/devices': [phone] })
+    auth.user.new_devices = 1
+    show(<NewDeviceNotice />)
+    press('Look at the devices')
+    const dialog = within(screen.getByRole('dialog', { name: 'Devices' }))
+    const mark = await dialog.findByText('New')
+    expect(sent).toHaveLength(0)
+    await reveal(mark)
+    await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ new_devices: 0 }))
+    expect(sent).toEqual([{ method: 'POST', path: '/auth/devices:seen', body: { ids: ['b'] } }])
+    expect(mark).toBeVisible()
+  })
+
+  it('waits for all new devices in Settings, including those further down', async () => {
+    const reveal = watchDevices()
+    const tablet = { ...phone, id: 'c', name: 'Safari on iPad' }
+    const sent = serve({ 'GET /auth/devices': [phone, tablet] })
+    auth.user.new_devices = 2
+    show(<AccountSettings />)
+    const [first, last] = await screen.findAllByText('New')
+    await reveal(first)
+    await reveal(last, 0.1)
+    expect(sent).toHaveLength(0)
+    await reveal(last)
+    await waitFor(() => expect(sent[0].body).toEqual({ ids: ['b', 'c'] }))
+    expect(sent).toHaveLength(1)
+  })
+
+  it('does not confirm a cached list when refreshing it fails', async () => {
+    const reveal = watchDevices()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(DEVICES_KEY, [phone])
+    const sent = serve({ 'GET /auth/devices': failure(503, 'Could not refresh the devices.') })
+    auth.user.new_devices = 1
+    show(<NewDeviceNotice />, client)
+    press('Look at the devices')
+    await reveal(screen.getByText('New'))
+    await screen.findByText('Could not refresh the devices.')
+    await reveal(screen.getByText('New'))
+    press('Done')
+    expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
+    expect(sent).toHaveLength(0)
+  })
+
+  it.each([
+    { new_devices: 2, login_changes: [] },
+    { new_devices: 1, login_changes: ['password_changed'] },
+  ])('keeps news that the list does not cover: %o', async (news) => {
+    const reveal = watchDevices()
+    const sent = serve({ 'GET /auth/devices': [phone] })
+    Object.assign(auth.user, news)
+    show(<NewDeviceNotice />)
+    press('Look at the devices')
+    await reveal(await screen.findByText('New'))
+    press('Done')
+    expect(screen.getByRole('alert')).toBeVisible()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('keeps the notice if the server knows of another login meanwhile', async () => {
+    const reveal = watchDevices()
+    serve({
+      'GET /auth/devices': [phone],
+      'POST /auth/devices:seen': failure(409, 'Account activity has changed.'),
     })
     auth.user.new_devices = 1
     show(<NewDeviceNotice />)
     press('Look at the devices')
-    expect(await screen.findByRole('button', { name: 'Log out Chrome on Android' })).toBeVisible()
-    // Whoever has seen the list is not asked again.
-    await waitFor(() => expect(sent[0].path).toBe('/auth/devices:seen'))
+    await reveal(await screen.findByText('New'))
+    await screen.findByText('Account activity has changed.')
+    press('Done')
+    expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
+    expect(auth.noteChange).not.toHaveBeenCalled()
   })
 
   it('tells about changes of the login on another device', () => {

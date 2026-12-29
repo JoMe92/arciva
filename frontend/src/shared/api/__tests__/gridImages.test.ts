@@ -40,6 +40,19 @@ describe('gridSizes', () => {
     }
   )
 
+  it('saves data on high-density cropped tiles without shrinking large photos', () => {
+    vi.stubGlobal('devicePixelRatio', 3)
+    vi.stubGlobal('navigator', { connection: { saveData: true } })
+    expect(parseFloat(gridSizes(190, 190, 1.5, 'cover')) * 3).toBeCloseTo(512)
+    expect(parseFloat(gridSizes(190, 190, 2 / 3, 'cover')) * 3).toBeCloseTo(341)
+    // The medium photo would no longer have 1.5 pixels per CSS pixel.
+    expect(gridSizes(280, 280, 1.5, 'cover')).toBe('420px')
+    expect(gridSizes(240, 240, 1.5, 'contain')).toBe('240px')
+    vi.stubGlobal('navigator', { connection: { saveData: false, effectiveType: '4g' } })
+    expect(gridSizes(190, 190, 1.5, 'cover')).toBe('285px')
+    expect(gridSizes(190, 190, 2 / 3, 'cover')).toBe('190px')
+  })
+
   it('keeps the explicit tolerance at the medium size on a phone', () => {
     vi.stubGlobal('devicePixelRatio', 3)
     expect(parseFloat(gridSizes(190, 190, 1, 'cover')) * 3).toBeCloseTo(512)

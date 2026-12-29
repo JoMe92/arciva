@@ -1,3 +1,4 @@
+import { connection } from '../imageConnection'
 import { withBase } from './base'
 
 /** Grid files are limited by their long edge. Width descriptors are always horizontal. */
@@ -42,6 +43,11 @@ export function gridSizes(
   const medium = Math.round(512 * Math.min(1, ratio))
   const density = window.devicePixelRatio || 1
   const pixels = across * density
-  if (pixels > medium && pixels <= medium * (600 / 512)) return `${medium / density}px`
+  if (pixels > medium) {
+    // At 3x, pixels outside a cropped tile can be the only reason to fetch the
+    // large file. Respect Data Saver while keeping at least 1.5x for the crop.
+    const save = fit === 'cover' && across * 1.5 <= medium && connection()?.saveData
+    if (save || pixels <= medium * (600 / 512)) return `${medium / density}px`
+  }
   return `${across}px`
 }

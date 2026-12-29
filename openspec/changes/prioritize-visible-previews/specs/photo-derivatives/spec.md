@@ -23,8 +23,13 @@ The system SHALL provide grid images with a long edge of 256, 512 and 1024 px fo
 - **THEN** the tiles load the 512 px images
 
 #### Scenario: Larger tiles on a phone
-- **WHEN** a 3:2 or 2:3 photo fills a 190 px square tile at three pixels per CSS pixel
+- **WHEN** a 3:2 or 2:3 photo fills a 190 px square tile at three pixels per CSS pixel with normal data use
 - **THEN** the tile loads the 1024 px image to keep the cropped area sharp
+
+#### Scenario: Data Saver on a high-density screen
+- **WHEN** the browser requests reduced data use for the same cropped tile
+- **THEN** the tile can use the 512 px file if the cropped area keeps at least 1.5 pixels per CSS pixel
+- **AND** opening and zooming the photo retain the usual resolution
 
 #### Scenario: Photo imported before this change
 - **WHEN** a photo has no 512 px image

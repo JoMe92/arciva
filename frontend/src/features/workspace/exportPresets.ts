@@ -6,8 +6,8 @@ import type {
   RawHandlingStrategy,
   ExportSizeMode,
 } from '../../shared/api/exports'
-import { t } from '../../shared/i18n'
 import { newId } from '../../shared/newId'
+import { t } from '../../shared/i18n'
 
 const STORAGE_KEY = 'workspace-export-presets'
 const LAST_KEY = 'workspace-export-last'

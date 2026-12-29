@@ -1,6 +1,6 @@
 # User guide
 
-This guide explains how to work with Arciva. If there is no server yet, install the [desktop application](../desktop.md), or set up a [server](../installation.md).
+On Android, you can [start with just your phone](phone.md#use-it-on-this-phone). You need neither an account nor a server. To share a library across devices, install the [desktop application](../desktop.md) or set up a [server](../installation.md).
 
 For a quick look at everything, see [What Arciva can do](overview.md).
 
@@ -9,13 +9,13 @@ For a quick look at everything, see [What Arciva can do](overview.md).
 - **The library** holds every photo of your account, once.
 - **A project** is a collection of photos from the library, for example a trip, a client or a day. Ratings and edits belong to a photo *in a project*. The same photo can be black and white in one project and in colour in another.
 
-Taking a photo out of a project therefore never deletes it. Only the [trash](library.md#trash) deletes photos.
+Taking a photo out of a project therefore never deletes it. On a server, deleted photos go to the [trash](library.md#trash). On Android without a server, removing a photo from Arciva and deleting it from the phone are separate choices.
 
 ## Your first ten minutes
 
 ![A project with nine photos, the project panel on the left and the photo panel on the right](images/project-grid.webp "A project: date, details and import on the left, photos in the middle, information and tools on the right.")
 
-1. **Log in.** On a new server, create the first account with the [setup code](../installation.md#6-create-the-first-account). Otherwise, ask the owner of the server to add an account for you. Change the password that you get in the settings.
+1. **Choose where to start.** On Android, choose **Use on this phone** and select albums under **This phone**. For a shared library, log in instead. On a new server, create the first account with the [setup code](../installation.md#6-create-the-first-account). Otherwise, ask the owner of the server to add an account for you. Change the password that you get in the settings.
 2. **Create a project** with **New project** on the start page. Only the name is required.
 3. **Import photos.** Drop files or folders onto the import window, or choose them. You can keep working while they upload. If your photos are in Lightroom or another app, [bring them along](switching.md) with their ratings and edits.
 4. **Choose the best ones.** Open a photo and move on with the arrow keys. Press `1` to `5` for stars, `P` to pick, `X` to reject.

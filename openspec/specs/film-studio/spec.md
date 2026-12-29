@@ -25,7 +25,7 @@ Users SHALL be able to show and hide the tools for film with one switch, "Analog
 - **THEN** the tools are offered, and the switch is not
 
 ### Requirement: One tool beside the others
-Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode: digital and analog photos of one project SHALL be edited in the same place. It SHALL be in the first part, "Develop", and MUST NOT be among the tools for light, whose white and black are those of the finished photo. For a photo that is not developed it SHALL be one closed line, unless the user opened it. A developed scan SHALL show, from top to bottom: the kind of film, known films as pictures, the print styles behind one more line that names the chosen one, "Pick black" and "Pick white" with the room in the shadows and highlights, and the buttons to develop again and to use the development for the whole roll. The key N SHALL open the tool, whichever part is shown.
+Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode: digital and analog photos of one project SHALL be edited in the same place. It SHALL be in the first part, "Develop", and MUST NOT be among the tools for light, whose white and black are those of the finished photo. For a photo that is not developed it SHALL be one closed line, unless the user opened it. A developed scan SHALL show, from top to bottom: the kind of film, films as pictures, the print styles behind one more line that names the chosen one, "Pick black" and "Pick white" with the room in the shadows and highlights, and the buttons to develop again and to use the development for the whole roll. The key N SHALL open the tool, whichever part is shown.
 
 #### Scenario: Mixed project
 - **WHEN** a user goes from a developed scan to a digital photo
@@ -97,10 +97,10 @@ Developing SHALL crop a scan to the picture, without holder, light around the fi
 - **THEN** the photo is cropped to the picture and straightened, also in place of an own crop, or a message says that the crop fits already or that no edge was found
 
 ### Requirement: Development profiles
-Users SHALL be able to choose which film a photo looks like, or how it is printed, from pictures of the open photo with each profile. Films with known names SHALL come first, and print styles SHALL be told apart from them. Negatives in color, positives, and black and white film SHALL have films of their own. It SHALL say that they are approximations and not made by the makers of the films. The sliders SHALL stay when the profile changes. The values of a profile SHALL be stored with the photo, so that a later version of Arciva does not change it.
+Users SHALL be able to choose which film a photo looks like, or how it is printed, from pictures of the open photo with each profile. Films SHALL come first, with names that say the kind of film and MUST NOT name a product, and print styles SHALL be told apart from them. Negatives in color, positives, and black and white film SHALL have films of their own. It SHALL say that they are approximations and not made by the makers of the films. The sliders SHALL stay when the profile changes. The values of a profile SHALL be stored with the photo, so that a later version of Arciva does not change it.
 
-#### Scenario: Known film
-- **WHEN** a user develops a color negative and chooses "Kodak Gold 200"
+#### Scenario: Kind of film
+- **WHEN** a user develops a color negative and chooses "Warm 200"
 - **THEN** the photo gets warm colors, and films in black and white are not offered
 
 #### Scenario: Compare profiles

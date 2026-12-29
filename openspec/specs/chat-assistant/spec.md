@@ -248,14 +248,14 @@ The assistant SHALL be able to list the templates for layers, those of Arciva an
 - **THEN** the photo has no new layer, and the answer does not claim a change
 
 ### Requirement: Film and grain
-The assistant SHALL be able to develop scans of film with values measured for each scan, as a known film or a print style, and to list these. The films SHALL be the same as in the interface. A scan that is developed already SHALL only change its film and keep its other values and its crop, unless the film is of another kind, which SHALL be measured again. A photo that is probably no scan SHALL stay as it is until the user says that it shows film, and the answer SHALL say so: a RAW photo with a camera, any photo with a lens in its data, and one without the base of a negative. This MUST NOT hold up the scans among the same photos. It SHALL NOT apply to a photo that is developed already or has film data. It SHALL be able to choose the grain of each kind of film and all its values. Grain that a look brought SHALL become that of the photo when it is changed, and SHALL stay away when it is taken away. Photos SHALL NOT share the same pattern of grain.
+The assistant SHALL be able to develop scans of film with values measured for each scan, as a kind of film or a print style, and to list these. The films SHALL be the same as in the interface. A scan that is developed already SHALL only change its film and keep its other values and its crop, unless the film is of another kind, which SHALL be measured again. A photo that is probably no scan SHALL stay as it is until the user says that it shows film, and the answer SHALL say so: a RAW photo with a camera, any photo with a lens in its data, and one without the base of a negative. This MUST NOT hold up the scans among the same photos. It SHALL NOT apply to a photo that is developed already or has film data. It SHALL be able to choose the grain of each kind of film and all its values. Grain that a look brought SHALL become that of the photo when it is changed, and SHALL stay away when it is taken away. Photos SHALL NOT share the same pattern of grain.
 
 #### Scenario: Roll of negatives
-- **WHEN** a user asks to develop scans of negatives like Kodak Gold 200
+- **WHEN** a user asks to develop scans of negatives as "Warm 200"
 - **THEN** each scan has values of its own and this film, and one step takes all of it back
 
 #### Scenario: Another film
-- **WHEN** a user then asks for Kodak Portra 400
+- **WHEN** a user then asks for "Portrait 400"
 - **THEN** only the film changes, and brightness and crop stay
 
 #### Scenario: Digital photo
@@ -263,8 +263,8 @@ The assistant SHALL be able to develop scans of film with values measured for ea
 - **THEN** the scans are developed, that photo stays, and the assistant asks whether it shows film
 
 #### Scenario: Unknown film
-- **WHEN** a user asks for a film that Arciva does not have
-- **THEN** nothing changes, and the assistant knows which films there are
+- **WHEN** a user asks for a film that Arciva does not have, such as a product of a maker
+- **THEN** the assistant learns which films there are and what they look like, and says so if it uses one that is only similar
 
 ### Requirement: Measured comparison
 The assistant SHALL be able to compare all edited photos of a project, or chosen ones, as finished pictures side by side, with measured brightness, contrast, lost shadows and highlights and the tint of the grays, and with the distance of each photo from the middle of them. It SHALL say if a photo has too little gray to judge the white balance. It SHALL NOT even out differences that belong to the scenes.

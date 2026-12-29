@@ -15,3 +15,11 @@ At 100 % an upright JPEG uses the decoded bitmap directly. Rotation, reflection 
 ## Verification
 
 Use generated colours in all eight EXIF orientations. Check focus at 100 %, a pan, changing photos, a crop and a slider while a request is pending. On a low-memory phone, repeat with 24, 45 and 100 MP sources and check peak and retained memory after backgrounding. Device performance and colour comparisons still require hardware.
+
+## Competing work
+
+Local decoding runs on the requesting threads. Reserve one quarter of the VM heap limit, clamped to 24–96 MiB, for sizing the queue. The estimate is 4 MiB plus 16 bytes per pixel of the square containing a preview. This includes space for scaling, rotation and the codec. The estimate controls concurrency only. Running native code and WebView buffers can use more. Never overlap a 1:1 decode with a full render without measuring the device first.
+
+A request for the largest preview or a zoom takes priority over tiles. After three admissions with an export waiting, let the oldest export through. Wait for enough room for the next job, even when a smaller new request would fit. The WebView callback does not tell us when one image scrolls away. Share an in-flight decode within the same page, account, source version and size. On stop, wake queued readers, signal active Android thumbnail providers and discard late results. A cancelled provider must never trigger the full-image fallback.
+
+The first write after launch starts a walk of local previews. Count subsequent writes in memory. Concurrent writes, replacements and Android's own evictions can overestimate the size and trigger an early walk. Trim only above 256 MiB to leave 32 MiB of headroom. The offline answer store retains its own limit and protection for pinned projects.

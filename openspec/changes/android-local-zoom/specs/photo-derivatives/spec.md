@@ -14,3 +14,19 @@ When a photo is only on the phone, the Android library and project viewers SHALL
 #### Scenario: No suitable original
 - **WHEN** the format or edits are unsupported, the photo changed, permission was withdrawn or the file belongs to another account
 - **THEN** the viewer keeps its preview without requesting the original from a server
+
+### Requirement: Android preview work
+
+Local Android decoders SHALL share a memory allowance and give priority to pending detail requests. Exports SHALL still make progress. In-flight preview work SHALL only be shared within the current page and account for the same source version and size.
+
+#### Scenario: An export waits for a slot
+- **WHEN** a local export is waiting while the user continues zooming
+- **THEN** at most three new foreground jobs pass it and full-resolution jobs do not overlap
+
+#### Scenario: The page stops
+- **WHEN** an Android thumbnail provider is still working as the page stops
+- **THEN** the app signals cancellation and does not fall back to a full decode after cancellation
+
+#### Scenario: Local preview storage fills
+- **WHEN** new previews push the cache over its budget
+- **THEN** one cleanup at a time frees space for more previews and leaves pinned photos and lists in place

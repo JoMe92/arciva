@@ -51,11 +51,14 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
     /** Unlike `find`, it does not count as used. */
     fun has(kind: Kind, path: String): Boolean = fileOf(kind, path).isFile
 
-    fun find(kind: Kind, path: String): StoredAnswer? {
+    fun find(kind: Kind, path: String, touchAfterMs: Long = 0): StoredAnswer? {
         val file = fileOf(kind, path)
         val answer = read(file)?.takeIf { it.path == path } ?: return null
         // So that `trim` knows what is still used.
-        if (kind == Kind.PICTURE) file.setLastModified(System.currentTimeMillis())
+        if (kind == Kind.PICTURE) {
+            val now = System.currentTimeMillis()
+            if (touchAfterMs == 0L || now - file.lastModified() !in 0 until touchAfterMs) file.setLastModified(now)
+        }
         return answer
     }
 
@@ -145,15 +148,21 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
 
     /** Removes the pictures that were not shown for the longest time. */
     fun trim(limit: Long) {
+        trimTo(limit, limit)
+    }
+
+    /** Once over the limit, leave headroom for new previews before the next walk. */
+    internal fun trimTo(limit: Long, target: Long): Long {
         val pictures = files(Kind.PICTURE).map { Triple(it, it.length(), it.lastModified()) }.toList()
         var total = pictures.sumOf { it.second }
-        if (total <= limit) return
+        if (total <= limit) return total
         photos.remove(folder)
         val wanted = keptProjects().flatMapTo(HashSet()) { kept(it).readLines() }
         for ((file, size, _) in pictures.sortedBy { it.third }) {
-            if (total <= limit) return
+            if (total <= target) break
             if (file.name !in wanted && file.delete()) total -= size
         }
+        return total
     }
 
     fun clear(delete: (File) -> Unit = { it.deleteRecursively() }) {

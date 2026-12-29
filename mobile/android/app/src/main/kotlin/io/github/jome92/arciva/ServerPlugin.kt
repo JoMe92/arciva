@@ -25,6 +25,10 @@ class ServerPlugin : Plugin() {
         // Also for what does not come to `ServerRequests`. Only a new WebView holds back a WebSocket
         // with it, so the page may not open one either, see `ServerRequests.ONLY_HERE`.
         bridge.webView.settings.blockNetworkLoads = Server.saved(context) == null
+        if (Server.saved(context) == null) WayOut.close() else WayOut.open()
+        // Otherwise the services of Google Play look up each address of the page, in the name of the app.
+        // There is nothing to warn of: without a server, the WebView only shows files of the app.
+        bridge.webView.settings.safeBrowsingEnabled = Server.saved(context) != null
         MovedSettings.install(bridge.webView, Server.saved(context) ?: Server.NONE, Server.moved(context))
     }
 
@@ -70,6 +74,7 @@ class ServerPlugin : Plugin() {
     @PluginMethod
     fun startAlone(call: PluginCall) {
         if (Server.saved(context) != null) return call.reject("This app is connected with a server.")
+        if (!WayOut.canClose) return call.reject(TOO_OLD)
         Server.startAlone(context)
         call.resolve()
     }
@@ -77,6 +82,7 @@ class ServerPlugin : Plugin() {
     /** Back to choosing a server, or with `alone` to the library of this phone. Nothing on the server changes. */
     @PluginMethod
     fun disconnect(call: PluginCall) {
+        if (call.getBoolean("alone") == true && !WayOut.canClose) return call.reject(TOO_OLD)
         // The photos are for this server. Another one gets them only if the user wants it.
         // The rules stay, and wait until the user confirms them.
         BackupSettings(context).disconnect()
@@ -95,5 +101,9 @@ class ServerPlugin : Plugin() {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         activity.runOnUiThread { context.startActivity(intent) }
+    }
+
+    private companion object {
+        const val TOO_OLD = "Android System WebView is too old for this. Update it first."
     }
 }

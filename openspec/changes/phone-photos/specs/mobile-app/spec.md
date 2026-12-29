@@ -305,6 +305,14 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** a user opens the app for the first time and chooses to use it on this phone
 - **THEN** the app asks for the photos of the phone, shows them, and asks for no address and no login
 
+#### Scenario: A form without a server
+- **WHEN** a user without a server opens a page or a dialog with fields, or the first page of the app
+- **THEN** the phone sends nothing, also not what the browser of Android would ask about these fields by itself
+
+#### Scenario: The way to the network cannot be closed
+- **WHEN** somebody uses the app without a server, and the browser of Android is too old to keep everything on the phone, or does not confirm it
+- **THEN** the app shows no page and says why, and nothing of the library is lost
+
 #### Scenario: Edited and exported
 - **WHEN** a user edits a photo, closes the app, opens it the next day and exports the photo
 - **THEN** the edits are still there, the export has them, and the photo in the gallery is as it was

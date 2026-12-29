@@ -840,7 +840,7 @@ export function FiltersDialog({
         </div>
       ) : null}
       <div className="space-y-3 short:grid short:grid-cols-2 short:items-start short:gap-x-6 short:gap-y-3 short:space-y-0">
-        <PhotoFinderFields finder={controls.finder} focusSearch={focusSearch} />
+        {canDo('search') ? <PhotoFinderFields finder={controls.finder} focusSearch={focusSearch} /> : null}
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-text-muted">
             {t('Rating')}

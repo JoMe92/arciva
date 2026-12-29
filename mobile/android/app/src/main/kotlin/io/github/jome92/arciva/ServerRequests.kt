@@ -1,9 +1,11 @@
 package io.github.jome92.arciva
 
 import android.net.Uri
+import android.text.Html
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import androidx.webkit.WebViewCompat
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeWebViewClient
 import io.github.jome92.arciva.data.Choice
@@ -37,6 +39,8 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         // Capacitor would answer these with files of the phone, which the interface never asks for.
         if (path.startsWith("/_capacitor_")) return answer(404, "Not Found", "There is nothing at this address.")
         val origin = Server.saved(context)
+        if (origin == null && Server.isAlone(context) && !WayOut.canClose) return notShown(request, R.string.page_too_old)
+        if (!WayOut.isSettled()) return notShown(request, R.string.page_not_closed)
         // Photos of the phone and the login are only for the interface and its server.
         val asked = ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}")
         // These also work without a server.
@@ -83,6 +87,22 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         responseHeaders = responseHeaders.orEmpty() + ("Content-Security-Policy" to ONLY_HERE)
     }
 
+    /** Instead of the page, because it could not be shown without a way to the network. */
+    private fun notShown(request: WebResourceRequest, why: Int): WebResourceResponse {
+        val text = context.getString(why)
+        if (!request.isForMainFrame) return answer(503, "Service Unavailable", text)
+        // Before Android 10, the WebView is part of Chrome. A tap opens the store, as any link that leads away.
+        val app = if (why == R.string.page_too_old) WebViewCompat.getCurrentWebViewPackage(context)?.packageName else null
+        val update = app?.let {
+            "<p><a href='https://play.google.com/store/apps/details?id=$it' style='display:inline-block;padding:.75rem 1.25rem;" +
+                "border-radius:.5rem;background:#222;color:#fff;text-decoration:none'>${Html.escapeHtml(context.getString(R.string.page_update))}</a>"
+        }.orEmpty()
+        val page = "<!doctype html><meta name=viewport content='width=device-width'><title>Arciva</title>" +
+            "<body style='font:1.1rem/1.5 sans-serif;margin:4rem 1.5rem'><p>${Html.escapeHtml(text)}</p>$update"
+        val headers = mapOf("Cache-Control" to "no-store")
+        return onlyHere(WebResourceResponse("text/html", "utf-8", 503, "Service Unavailable", headers, page.byteInputStream()))
+    }
+
     /** Null if the request may leave the device, with the login. */
     private fun refuse(origin: String, request: WebResourceRequest): WebResourceResponse? = try {
         val path = request.url.path.orEmpty()
@@ -120,7 +140,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
 
     companion object {
         private const val NOT_ALLOWED = "Arciva may not use mobile data."
-        private const val NO_SERVER = "Arciva has no server. Nothing leaves this phone."
+        private const val NO_SERVER = "Arciva has no server, and sends nothing."
 
         /** The page may only ask the app itself. This adds to the rules in `build.gradle.kts`, which always hold. */
         private const val ONLY_HERE = "default-src 'self' blob: data:; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'"

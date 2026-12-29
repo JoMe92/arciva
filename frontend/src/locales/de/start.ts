@@ -569,6 +569,8 @@ const texts: Texts = {
   '{host} · Change server': '{host} · Server wechseln',
   // features/auth/LogoutDialog.tsx
   'Logging out…': 'Wird abgemeldet…',
+  'Arciva is copying your projects to this phone. With many projects, this can take a minute.':
+    'Arciva kopiert deine Projekte auf dieses Handy. Bei vielen Projekten kann das eine Minute dauern.',
   'Remove and log out': 'Entfernen und abmelden',
   'You are logged out': 'Du bist abgemeldet',
   'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}':

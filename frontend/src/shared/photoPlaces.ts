@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { hasPlugin } from './native'
-import { isConnected, keptOf, pathOf, subscribeConnection } from './offline'
+import { isOfPhone, isConnected, keptOf, pathOf, subscribeConnection } from './offline'
 
 /** Without a connection: whether something opens from this phone, or only with the server. */
 export type PhotoPlace = 'phone' | 'server'
@@ -37,9 +37,6 @@ subscribeConnection(() => {
   changed()
 })
 
-/** The app makes these from the photos of the phone. */
-const isOwn = (url: string) => url.includes('/_phone/')
-
 async function askApp() {
   timer = undefined
   const answers = known
@@ -55,7 +52,7 @@ async function askApp() {
 
 function ask(files: readonly Shown[]) {
   const before = asked.size
-  for (const file of files) if (file && !isOwn(file)) asked.add(pathOf(file))
+  for (const file of files) if (file && !isOfPhone(file)) asked.add(pathOf(file))
   if (asked.size === before || timer !== undefined) return
   // Without an answer, for example of an older app, nothing is marked.
   timer = setTimeout(() => void askApp().catch(console.error), COLLECT_MS)
@@ -63,7 +60,7 @@ function ask(files: readonly Shown[]) {
 
 function placeOf(file: Shown): PhotoPlace | undefined {
   if (file === undefined || isConnected() || !hasPlugin(PLUGIN)) return undefined
-  if (file && isOwn(file)) return 'phone'
+  if (file && isOfPhone(file)) return 'phone'
   const here = file === null ? false : known.get(pathOf(file))
   return here === undefined ? undefined : here ? 'phone' : 'server'
 }

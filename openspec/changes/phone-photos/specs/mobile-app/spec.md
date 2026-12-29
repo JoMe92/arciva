@@ -260,6 +260,10 @@ A photo that is on the server and has no picture on the phone SHALL stay at its 
 - **WHEN** a user chooses to see only what is on this phone
 - **THEN** only photos that have a picture on this phone are shown, and the filter is named above them
 
+#### Scenario: Not sent yet, and no connection
+- **WHEN** a user of a server opens a photo that is only on this phone, while there is no connection
+- **THEN** the large picture from the gallery is shown, and nothing says that the photo is not on this phone
+
 #### Scenario: Rate without a picture
 - **WHEN** a user selects blurred tiles and moves them to a project
 - **THEN** it works, as it needs no picture
@@ -337,6 +341,10 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 #### Scenario: Deleted from the phone as well
 - **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
 - **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again
+
+#### Scenario: Phone without a trash
+- **WHEN** the phone has a version before Android 11
+- **THEN** the dialog offers to remove the photo from Arciva only, says that these versions have no trash, and names the gallery app for deleting
 
 #### Scenario: Removed from Arciva, then restored in the gallery
 - **WHEN** a photo was removed from Arciva, and its file goes to the trash of the phone and is restored there

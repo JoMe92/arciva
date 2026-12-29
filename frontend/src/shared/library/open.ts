@@ -107,6 +107,9 @@ export function look(): Promise<void> {
   return looking
 }
 
+/** Until the look that runs now has an end. Begins none. */
+export const untilLooked = async () => void (await looking)
+
 const NOTE_MS = 1_000
 let noting: ReturnType<typeof setTimeout> | undefined
 

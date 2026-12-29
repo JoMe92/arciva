@@ -265,7 +265,11 @@ async def only_uploaded(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
     their way. The list also shows the places of photos that were not uploaded.
     """
     link = models.ProjectAsset.asset_id
-    return and_(not_a_stand_in(link), link.not_in(await not_uploaded(db, user_id)))
+    present = not_a_stand_in(link)
+    # Avoid an empty NOT IN subquery for every link in a settled library.
+    if missing := await not_uploaded(db, user_id):
+        return and_(present, link.not_in(missing))
+    return present
 
 
 async def photo_list_json(

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import Row, Select, and_, func, select, text
+from sqlalchemy import Row, Select, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -16,6 +16,7 @@ from ..security import get_current_user
 from ..services.assets import only_uploaded
 from ..services.derivatives import derivative_urls
 from ..services.pairing import set_stacks_pairs, stacks_pairs
+from ..services.project_covers import card_covers
 from ..services.trash import move_to_trash
 from ..storage import PosixStorage
 
@@ -35,7 +36,7 @@ def _covers(user_id: UUID) -> Select:
     """Photos that can be a cover although nobody chose them as one."""
     link = models.ProjectAsset
     return (
-        select(link, models.Asset)
+        select(link.project_id, models.Asset)
         .join(models.Asset, models.Asset.id == link.asset_id)
         .where(
             link.user_id == user_id,
@@ -51,6 +52,10 @@ async def _find_covers(
     db: AsyncSession, project_ids: list[UUID], user_id: UUID, count: int
 ) -> list[Row]:
     """Picks first, then the newest photos, up to ``count`` of each project."""
+    if count == 1:
+        cards = card_covers(project_ids, user_id).options(_COVER_COLUMNS)
+        return list(await db.execute(cards))
+
     link, state = models.ProjectAsset, models.MetadataState
     picks = (
         select(link.project_id)
@@ -62,8 +67,8 @@ async def _find_covers(
     )
     with_picks = set(await db.scalars(picks))
     covers: list[Row] = []
-    # One question for each project: the index has its photos in this order, so only a
-    # few of them are read. Sorting the photos of all projects takes seconds.
+    # Only the settings of one project ask for several photos. Read those
+    # straight from the index in the order they were added.
     for project_id in project_ids:
         found = 0
         for picked in (True, False) if project_id in with_picks else (False,):
@@ -143,8 +148,7 @@ async def load_preview_map(
     if fallback_targets:
         # Every project gets a cover, also if nobody chose one.
         fallback_rows = await _find_covers(db, fallback_targets, user_id, count)
-        for link, asset in fallback_rows:
-            project_id = link.project_id
+        for project_id, asset in fallback_rows:
             if project_id not in slots_remaining:
                 continue
             if slots_remaining[project_id] <= 0:
@@ -245,23 +249,23 @@ async def list_projects(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("list_projects: fetching projects")
+    # Count from the index per project. Grouping a join sorts a copy of the
+    # whole project row for every photo, including its notes and tags.
+    count = (
+        select(func.count())
+        .select_from(models.ProjectAsset)
+        .where(
+            models.ProjectAsset.project_id == models.Project.id,
+            models.ProjectAsset.user_id == current_user.id,
+            await only_uploaded(db, current_user.id),
+        )
+        .scalar_subquery()
+    )
     rows = (
         await db.execute(
-            select(
-                models.Project,
-                func.count(models.ProjectAsset.project_id).label("asset_count"),
-            )
-            .outerjoin(
-                models.ProjectAsset,
-                and_(
-                    models.ProjectAsset.project_id == models.Project.id,
-                    models.ProjectAsset.user_id == current_user.id,
-                    await only_uploaded(db, current_user.id),
-                ),
-            )
+            select(models.Project, count.label("asset_count"))
             .where(models.Project.user_id == current_user.id)
-            .group_by(models.Project.id)
-            .order_by(models.Project.created_at.desc())
+            .order_by(models.Project.created_at.desc(), models.Project.id)
         )
     ).all()
 

@@ -281,6 +281,10 @@ async def test_covers_and_trash_read_only_their_photos(app, database):
             db, [project, other_project], user_id=user
         )
 
+    async def cards(db) -> None:
+        account = await db.get(models.User, user)
+        found["cards"] = await projects.list_projects(db=db, current_user=account)
+
     async def trashed(db) -> None:
         account = await db.get(models.User, user)
         page = await trash.list_trash(cursor=0, limit=100, db=db, user=account)
@@ -311,6 +315,23 @@ async def test_covers_and_trash_read_only_their_photos(app, database):
     used = "\n".join(plan for _, plan in plans)
     assert "project_assets USING INDEX ix_project_assets_chosen" in used
     assert "asset_metadata_states USING INDEX ix_metadata_states_picked" in used
+
+    # The overview ranks only picks. For the other projects it should
+    # read at most the newest eligible additions, using the existing order.
+    async with async_sessionmaker(database)() as db:
+        await db.execute(
+            update(models.ProjectAsset)
+            .where(models.ProjectAsset.user_id == user)
+            .values(is_preview=False)
+        )
+        await db.commit()
+    plans = await _plans(database, cards)
+    [card] = found["cards"]
+    assert card.id == project and card.preview_images[0].asset_id == expected[1]
+    used = "\n".join(plan for _, plan in plans)
+    assert "asset_metadata_states USING INDEX ix_metadata_states_picked" in used
+    assert "project_assets USING INDEX ix_project_assets_shown" in used
+    assert "TEMP B-TREE FOR GROUP BY" not in used
 
     plans = await _plans(database, trashed)
     assert found["trash"] == ["0.jpg"]
@@ -352,7 +373,7 @@ async def test_new_indexes_get_statistics_if_the_others_have_them(database):
 
 @pytest.mark.asyncio
 async def test_a_copy_without_triggers_gets_its_dates(tmp_path):
-    """A backup of PostgreSQL is such a file, with times that SQLite counts otherwise."""
+    """SQLite counts times differently in a backup from PostgreSQL."""
     from backend.app.services import backup_copy
 
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'copy.db'}")

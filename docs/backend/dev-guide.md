@@ -81,6 +81,8 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 
 The list of a project is read from two indexes that have all its columns, `ix_assets_row_source` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
 
+The project overview counts the links of each project in the same query that reads the projects. The [automatic covers](../../backend/app/services/project_covers.py) share one query across all cards. The database ranks only picked photos, then uses `ix_project_assets_shown` to find the newest usable photo for each project without a pick. Keep the tests for the query count in `test_projects.py` and the SQLite query plans in `test_photo_date.py` when changing the order.
+
 The SQL files in `backend/migrations/` are history and are not run.
 
 ### Measure with many photos

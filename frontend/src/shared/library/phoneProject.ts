@@ -15,9 +15,13 @@ export const PHONE_PROJECT = 'phone.project'
 export const ITS_ID = `(SELECT value FROM facts WHERE scope = '' AND name = '${PHONE_PROJECT}')`
 const MARKED = 'coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL'
 
-/** In a statement about `projects` without an account: the app has made it, and nobody has touched it. */
+/**
+ * In a statement about `projects` without an account: the app has made it, and nobody has touched it.
+ * A photo that the user has put there, also with a card, only shows in `changes`.
+ */
 export const UNTOUCHED = `(coalesce(projects.id = ${ITS_ID}, 0) AND projects.updatedAt = projects.createdAt
   AND NOT ${wasThere('project')}
+  AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = '' AND c.project = projects.id)
   AND NOT EXISTS (SELECT 1 FROM inProjects i WHERE i.project = projects.id AND ${MARKED}))`
 
 /** The app begins with the camera as long as there are no rules, see `Library.kt`. */

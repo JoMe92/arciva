@@ -7,7 +7,11 @@ import { FakePhone, idOf } from '../../shared/library/__tests__/fakePhone'
 import type { PhotoSource } from '../../features/workspace/worker/client'
 import { ThemeProvider } from '../../shared/theme'
 
-/** Every page of the app on a phone that has no server. Nothing may leave it. */
+/**
+ * Every page of the app on a phone that has no server. Nothing may leave it. This is the wide view, as
+ * on a tablet. `withoutServerPhone.test.tsx` does all of it again on a small screen.
+ */
+const isSmall = window.innerWidth < 1024
 
 const outside: string[] = []
 const refused: string[] = []
@@ -225,7 +229,8 @@ it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', as
     return status
   })
   await open(path)
-  fireEvent.click(screen.getAllByRole('button', { name: /^(Import photos|Add photos)$/ })[0])
+  const name = isSmall ? /^(Import photos|Import)$/ : /^(Import photos|Add photos)$/
+  fireEvent.click(screen.getAllByRole('button', { name })[0])
   fireEvent.click(await screen.findByRole('button', { name: /Memory card or drive/ }))
   expect(await screen.findByText(/^The photos are copied to this phone/)).toBeInTheDocument()
   expect(screen.queryByRole('checkbox', { name: /Copy to this phone/ })).toBeNull()
@@ -363,6 +368,7 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
   await open(path)
   expect(await offered(screen.getByRole('button', { name: 'More actions' }))).toEqual([
     'This phone',
+    ...(isSmall ? ['Settings'] : []),
     'User guide',
   ])
   for (const name of [/import/i, /assistant/i, /more ways/i])
@@ -382,7 +388,8 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
 
 it('has only settings of the phone', async () => {
   await open('/')
-  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  if (isSmall) fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(await screen.findByRole(isSmall ? 'menuitem' : 'button', { name: 'Settings' }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
   await settled()
   const titles = within(dialog)
@@ -391,6 +398,7 @@ it('has only settings of the phone', async () => {
   expect(titles).toEqual([
     'Appearance',
     'Around an open photo',
+    ...(isSmall ? ['Thumbnails'] : []),
     'Language',
     'RAW and JPEG',
     'Connect with your server',
@@ -726,7 +734,15 @@ async function pressEverything(path: string, first: string[]) {
 const PLACES: [path: string, first: string[], among: string[]][] = [
   ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
   ['/archive', [], ['HEADER > More actions']],
-  ['/library', [], ['Add to project > Create', 'HEADER > Settings', 'Remove photos > Remove']],
+  [
+    '/library',
+    [],
+    [
+      'Add to project > Create',
+      isSmall ? 'More actions > Settings' : 'HEADER > Settings',
+      'Remove photos > Remove',
+    ],
+  ],
   [
     '/this-phone',
     [],
@@ -739,11 +755,14 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   ],
   [
     `/projects/${PROJECT}`,
-    ['HEADER > Detail', 'HEADER > Edit'],
+    isSmall
+      ? ['MAIN > Open 1111.jpg, only on this phone', 'Workspace > Edit']
+      : ['HEADER > Detail', 'HEADER > Edit'],
     [
       'Export 1 photo > Export',
-      'Share and print > Social media image…',
-      'Photo panel > Retouch',
+      `${isSmall ? 'More actions' : 'Share and print'} > Social media image…`,
+      // A small screen only says that this needs a server.
+      isSmall ? 'Photo panel > Grain' : 'Photo panel > Retouch',
       'Layer > Duplicate layer',
     ],
   ],

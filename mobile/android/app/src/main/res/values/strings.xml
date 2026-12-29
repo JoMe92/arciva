@@ -17,4 +17,7 @@
     <string name="lock_title">Unlock Arciva</string>
     <string name="lock_locked">Arciva is locked</string>
     <string name="lock_unlock">Unlock</string>
+    <string name="page_not_closed">Arciva could not make sure that nothing is sent from this phone, so it shows nothing. Close the app and open it again. Your projects and edits are still on this phone.</string>
+    <string name="page_too_old">Nothing is lost: your projects and edits are still on this phone. The part of Android that shows Arciva is too old. Update “Android System WebView”, or “Chrome” on an older phone, and open Arciva again. Until then, Arciva cannot make sure that nothing is sent from this phone.</string>
+    <string name="page_update">Open the update</string>
 </resources>

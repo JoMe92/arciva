@@ -4,11 +4,14 @@ import android.app.job.JobScheduler
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
+import android.net.TrafficStats
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.CookieManager
@@ -78,6 +81,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
@@ -644,6 +648,84 @@ class AppTest {
         }
         assertEquals(emptyList<String>(), outside.asked.toList())
         assertEquals(emptyList<String>(), paths.toList())
+    }
+
+    /** `safeBrowsingEnabled` is off there, because the WebView only shows files of the app. */
+    @Test
+    fun linksLeaveThePageToTheBrowserOfThePhone() {
+        Server.startAlone(context)
+        open()
+        waitFor("projects of the phone", "location.origin === '${Server.NONE}' && !!document.querySelector('main') && !document.querySelector('input[name=address]')")
+        val browser = IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https"); addDataScheme("http") }
+        // The browser itself is not opened.
+        val monitor = instrumentation.addMonitor(browser, null, true)
+        try {
+            val ways = listOf(
+                "location.assign('https://page.example/1')",
+                "window.open('https://page.example/2', '_blank', 'noopener')",
+                "document.body.appendChild(Object.assign(document.createElement('a'), {href: 'http://page.example/3', target: '_blank'})).click()",
+            )
+            ways.forEachIndexed { index, way ->
+                run("$way; 1")
+                val end = System.currentTimeMillis() + 20_000
+                while (monitor.hits <= index && System.currentTimeMillis() < end) Thread.sleep(100)
+                assertEquals(way, index + 1, monitor.hits)
+                assertEquals("\"${Server.NONE}\"", run("location.origin"))
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    /**
+     * What the WebView does by itself does not come to a test as a request: it asks a server of
+     * Google how to fill in a form, and lets the services of Google Play look up each address. And a
+     * proxy as in `Outside` would take the place of the one that closes the way. So this counts what
+     * Android says that was sent for the app.
+     */
+    @Test
+    fun theWebViewSendsNothingWithoutAServer() {
+        fun sent() = TrafficStats.getUidTxBytes(Process.myUid())
+        fun packets() = TrafficStats.getUidTxPackets(Process.myUid())
+        // An address that is nowhere. The first packet to it counts, also without the internet.
+        val ask = "fetch('http://192.0.2.1/' + Math.random(), {mode: 'no-cors'}).catch(() => 0); 1"
+        // The WebView remembers what it was told, so each form is a new one.
+        val addForm = """(() => {
+            const form = document.createElement('form');
+            for (const name of ['street', 'town', 'phone', 'mail'])
+                form.append(Object.assign(document.createElement('input'), {name: name + Math.random().toString(36).slice(2)}));
+            document.body.append(form);
+            form.querySelector('input').focus();
+            return 1;
+        })()"""
+        openSignedIn()
+        val before = sent()
+        assertNotEquals("Android counts nothing", TrafficStats.UNSUPPORTED.toLong(), before)
+        run(ask)
+        val end = System.currentTimeMillis() + 30_000
+        while (sent() == before && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertTrue("What leaves the phone is not counted", sent() > before)
+
+        Server.save(context, null)
+        Server.startAlone(context)
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
+        // What was on its way before has an end.
+        Thread.sleep(5_000)
+        val (bytes, count) = sent() to packets()
+        // Nobody has looked up the last ones before.
+        for (path in listOf("/library", "/this-phone") + List(3) { "/page-${System.nanoTime() + it}" }) {
+            run("window.isBefore = true; location.assign('$path')")
+            waitFor("page $path", "!window.isBefore && location.pathname === '$path' && !!document.querySelector('header')")
+            assertEquals("1", run(addForm))
+            run(ask)
+            Thread.sleep(4_000)
+        }
+        // A try at the proxy that is not there also counts, but has only the 60 bytes of its head.
+        // Whoever sends something has larger packets.
+        val (moreBytes, morePackets) = sent() - bytes to packets() - count
+        assertTrue("$moreBytes bytes in $morePackets packets", moreBytes <= 60 * morePackets)
     }
 
     @Test

@@ -1294,6 +1294,29 @@ class AppTest {
             assertEquals("here 800x1200 0", rows("state || ' ' || width || 'x' || height || ' ' || onServer", "jpg"))
             assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === ${1 + LibraryDatabase.UPGRADES.size} && a.photos >= 3))"))
 
+            val region = "?part=0.25,0.5,0.5,0.25,800"
+            Server.startAlone(context)
+            assertEquals("image/jpeg 400x300", picture("region/$id", region))
+            assertEquals("400", picture("region/$id", "?part=0,0,2,1,800"))
+            assertEquals("415", picture("region/${rows("id", "dng")}", region))
+            assertEquals("ok:no-store", await("fetch('/_phone/library/region/$id$region').then(a => a.headers.get('Cache-Control'))"))
+
+            // Same file and ID, but moved to another account, removed or already on the server.
+            val db = LibraryDatabase.of(context).writableDatabase
+            fun change(scope: String, state: String, sent: Int) = db.execSQL(
+                "UPDATE photos SET scope = ?, state = ?, onServer = ? WHERE id = ?", arrayOf(scope, state, sent, id),
+            )
+            try {
+                change("other account", "here", 0)
+                assertEquals("404", picture("region/$id", region))
+                change("", "removed", 0)
+                assertEquals("404", picture("region/$id", region))
+                change("", "here", 1)
+                assertEquals("404", picture("region/$id", region))
+            } finally {
+                change("", "here", 0)
+            }
+
             // Upright, whatever the file says.
             for ((address, expected) in listOf("?size=512" to "341x512", "?size=1024" to "682x1024", "?pixels=15000" to "100x150", "?pixels=9000000" to "800x1200")) {
                 assertEquals(address, "image/jpeg $expected", picture(id, address))
@@ -1356,6 +1379,7 @@ class AppTest {
             assertEquals("here", rows("state", "jpg").split(',').minus("old").single())
             val next = await("$call'run', {steps: [{sql: 'SELECT replacedBy AS x FROM photos WHERE id = ?', values: ['$id']}]}).then(a => a.results[0].rows[0].x)").removePrefix("ok:")
             assertEquals("no longer this content", "404", picture(id, "?size=256"))
+            assertEquals("404", picture("region/$id", region))
             assertEquals("cannot be decoded", "415", picture(next, "?pixels=100"))
             waitFor("event", "window.told > 0")
         } finally {

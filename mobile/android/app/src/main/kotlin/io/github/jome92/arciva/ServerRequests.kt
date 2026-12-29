@@ -39,6 +39,13 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         val origin = Server.saved(context)
         // Photos of the phone and the login are only for the interface and its server.
         val asked = ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}")
+        // A page may outlive its login or a change of server. A region never goes to the network.
+        if (path.startsWith(LibraryPictures.REGIONS)) {
+            if (asked != (origin ?: Server.NONE) || page != asked || request.method != "GET" || request.isForMainFrame) {
+                return answer(404, "Not Found", "There is nothing at this address.")
+            }
+            return library.answer(request.url)
+        }
         // These also work without a server.
         if (asked == (origin ?: Server.NONE)) {
             if (path.startsWith(LibraryPictures.PATH)) return library.answer(request.url)

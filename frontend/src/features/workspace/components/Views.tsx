@@ -23,6 +23,7 @@ import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import { profilePreviewUrl, type Development } from '../../../shared/api/profiles'
+import { canReadPhonePart, fetchPhonePart } from '../../../shared/api/phonePart'
 import { finishedSize, FULL_FRAME, visibleRect, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
 import { tellPhotoZoom } from '../photoZoom'
@@ -1590,8 +1591,6 @@ export function DetailView({
   }
 
   const isRaw = cur?.type === 'RAW' && !cur.onPhone
-  // Zooming would load a part of the original.
-  const holdsBack = useHoldsBack()
   const sharpAdjustments = useMemo(() => {
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
@@ -1600,8 +1599,20 @@ export function DetailView({
   /** The preview of a small photo has all of its pixels, and shows them one by one. */
   const previewIsExact =
     zoomValue === realZoom && previewWidth > 0 && previewWidth === finishedWidth
+  // The phone decodes the original directly. Never cover an edit, even while its render is pending.
+  const canShowOriginal =
+    !cur?.onPhone ||
+    (cur.type === 'JPEG' &&
+      !cur.turn &&
+      !cur.hasEdits &&
+      !sharpAdjustments &&
+      !working &&
+      !splitShown &&
+      !adjusting &&
+      canReadPhonePart(cur.id, cur.name, developedSrc))
   const sharp = useSharpPart({
     assetId: cur?.id,
+    loadPart: cur?.onPhone ? fetchPhonePart : undefined,
     previewUrl: developedSrc,
     previewWidth,
     adjustments: sharpAdjustments,
@@ -1615,8 +1626,7 @@ export function DetailView({
       // Each picture costs the server up to seconds, so others wait for the release.
       (!adjusting || judgesDetail) &&
       !rendered?.first &&
-      !cur?.onPhone &&
-      !holdsBack &&
+      canShowOriginal &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
     onLoading: setLoadsSharp,

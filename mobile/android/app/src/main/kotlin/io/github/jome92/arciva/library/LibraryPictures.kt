@@ -18,14 +18,17 @@ import android.webkit.WebResourceResponse
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.offline.AnswerStore
+import io.github.jome92.arciva.offline.Offline
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.max
@@ -56,7 +59,9 @@ class LibraryPictures(private val context: Context) {
         val size = address.getQueryParameter("size")
         val pixels = address.getQueryParameter("pixels")
         val id = ADDRESS.matchEntire(address.path.orEmpty())?.groupValues?.get(1)
+        val regionId = REGION.matchEntire(address.path.orEmpty())?.groupValues?.get(1)
         when {
+            regionId != null -> region(regionId, address.getQueryParameter("part").orEmpty())
             id == null -> empty(404, "Not Found")
             size != null -> size.toIntOrNull()?.takeIf(SIZES::contains)?.let { picture(photo(id), it) } ?: empty(400, "Bad Request")
             else -> pixels?.toLongOrNull()?.takeIf { it > 0 }?.let { synchronized(whole) { whole(photo(id), it) } } ?: empty(400, "Bad Request")
@@ -82,6 +87,37 @@ class LibraryPictures(private val context: Context) {
         return media.read(places.map { it.spot.mediaId }).orEmpty()
             .firstOrNull { file -> places.any { it.spot == file.spot && it.version == file.version } }
             ?: throw FileNotFoundException()
+    }
+
+    private fun region(id: String, value: String): WebResourceResponse {
+        val part = PhotoRegion.parse(value) ?: return empty(400, "Bad Request")
+        val scope = library.scope() ?: throw FileNotFoundException()
+        fun allowed(): Boolean {
+            if (scope != library.scope() || Offline.isLoggingOut(context) || !media.mayReadSome()) return false
+            if (scope.isEmpty() && !Server.isAlone(context)) return false
+            val row = library.store.photo(scope, id) ?: return false
+            return row.state == PhotoRow.HERE && !row.onServer
+        }
+
+        // A pan supersedes only this photo. Comparisons can have several different photos open.
+        val request = Any()
+        pending[id] = request
+        try {
+            return synchronized(whole) {
+                if (pending[id] !== request || !allowed()) throw FileNotFoundException()
+                val source = photo(id)
+                if (source.type != JPEG || source.size !in 1..RegionDecoder.MAX_BYTES) throw Unreadable()
+                val file = context.contentResolver.openFileDescriptor(source.uri, "r") ?: throw FileNotFoundException()
+                val bytes = RegionDecoder.read(file, part) { pending[id] === request } ?: throw Unreadable()
+                // Permission, the file, the account or the row may have changed during the decode.
+                if (pending[id] !== request || !allowed()) throw FileNotFoundException()
+                val now = photo(id)
+                if (now.spot != source.spot || now.version != source.version) throw FileNotFoundException()
+                response(200, "OK", bytes, cache = false)
+            }
+        } finally {
+            pending.remove(id, request)
+        }
     }
 
     private fun picture(photo: PhonePhoto, size: Int): WebResourceResponse {
@@ -281,13 +317,13 @@ class LibraryPictures(private val context: Context) {
     // An empty answer: with null, the WebView would ask the server.
     private fun empty(status: Int, reason: String) = response(status, reason, ByteArray(0).inputStream())
 
-    private fun response(status: Int, reason: String, content: InputStream) = WebResourceResponse(
+    private fun response(status: Int, reason: String, content: InputStream, cache: Boolean = status == 200) = WebResourceResponse(
         if (status == 200) JPEG else "text/plain",
         null,
         status,
         reason,
         mapOf(
-            "Cache-Control" to if (status == 200) "private, max-age=86400" else "no-store",
+            "Cache-Control" to if (cache) "private, max-age=86400" else "no-store",
             "X-Content-Type-Options" to "nosniff",
         ),
         content,
@@ -295,6 +331,12 @@ class LibraryPictures(private val context: Context) {
 
     companion object {
         const val PATH = "/_phone/library/"
+        const val REGIONS = "${PATH}region/"
+        private val REGION = Regex("$REGIONS([0-9A-Za-z-]{1,64})")
+        private val pending = ConcurrentHashMap<String, Any>()
+
+        fun cancelRegions() = pending.clear()
+
         private const val JPEG = "image/jpeg"
         // Export and requests of the WebView share the limit even across page changes.
         private val whole = Any()

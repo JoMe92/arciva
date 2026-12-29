@@ -7,6 +7,7 @@ import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeAway, type Away } from '../../../shared/hooks/useSwipeAway'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { canReadPhonePart, fetchPhonePart } from '../../../shared/api/phonePart'
 import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
 import { t } from '../../../shared/i18n'
@@ -72,7 +73,7 @@ export default function ZoomablePhoto({
   adjustments?: object | null
   /** False if the preview is so small that the real pixels are always needed. */
   previewComplete?: boolean
-  /** No server has the photo, so there are no more pixels than those of the preview. */
+  /** Only the phone has this photo. Never request it from a server. */
   onPhone?: boolean
   /** Tells the size of the preview, once it is there. */
   onLoaded?: (size: { width: number; height: number }) => void
@@ -288,6 +289,7 @@ export default function ZoomablePhoto({
   }
   const sharp = useSharpPart({
     assetId,
+    loadPart: onPhone ? fetchPhonePart : undefined,
     previewUrl: preview,
     // However small the photo is on the screen, such a preview is not enough.
     previewWidth: loaded ? (previewComplete ? loaded.width : 1) : 0,
@@ -297,7 +299,7 @@ export default function ZoomablePhoto({
     photoHeight: shownHeight * density,
     fullWidth: width ?? 0,
     enabled:
-      !onPhone &&
+      (!onPhone || (previewComplete && !adjustments && canReadPhonePart(assetId, name, preview))) &&
       (!previewComplete || (zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE)),
   })
   // From the whole photo only: the size of a part is rounded.

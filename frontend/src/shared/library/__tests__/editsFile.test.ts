@@ -10,8 +10,8 @@ const NOW = Date.UTC(2026, 6, 1)
 let phone: FakePhone
 let server: FakeServer
 
-const load = async () => {
-  const page = await start(phone, server, 'this-phone')
+const load = async (account = 'this-phone') => {
+  const page = await start(phone, server, account)
   const file = await import('../editsFile')
   const lib = () => page.currentLibrary()!
   const editsToSave = () => file.editsToSave(lib())
@@ -316,4 +316,28 @@ it('still reminds of what was here before a file was read', async () => {
   const page = await used()
   await page.read((await save(page)).text)
   expect(await page.editsState(page.lib())).toEqual({ saved: null, hasNew: true, remind: true })
+})
+
+it('neither saves nor changes anything of another account', async () => {
+  const { text } = await save(await used())
+  phone.remove()
+  phone = new FakePhone('server account')
+  phone.photo({ id: TWO, scope: 'server other', sha256: RED, name: 'secret.jpg' })
+  phone.db.exec(`INSERT INTO projects (id, scope, title, createdAt, updatedAt, confirmed, gone)
+    VALUES ('${Q}', 'server other', 'Secret', 1, 1, 0, 0);
+    INSERT INTO inProjects (project, photo, rating, updatedAt) VALUES ('${Q}', '${TWO}', 2, 1)`)
+  const others = () => [
+    phone.rows("SELECT * FROM photos WHERE scope = 'server other'"),
+    phone.rows("SELECT * FROM projects WHERE scope = 'server other'"),
+    phone.rows('SELECT * FROM inProjects WHERE photo = ?', TWO),
+  ]
+  const before = others()
+  phone.photo({ id: ONE, sha256: RED })
+  const page = await load('account')
+  expect(await page.editsToSave()).toBeNull()
+  expect(await page.editsState(page.lib())).toMatchObject({ hasNew: false })
+  await page.read(text)
+  expect(others()).toEqual(before)
+  expect((await save(page)).text).not.toMatch(/secret/i)
+  expect(phone.rows('SELECT rating FROM inProjects WHERE photo = ?', ONE)).toEqual([{ rating: 5 }])
 })

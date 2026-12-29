@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useId } from 'react'
 import {
   analyzeLibrary,
   chooseAiProgram,
@@ -32,6 +33,7 @@ const checkOften = (state: AiState | undefined) =>
 /** Unlocks descriptions, suggested ratings and the search by meaning. */
 export default function AiSettings() {
   const { data: state, error, refetch } = useAi(checkOften)
+  const analysisHint = useId()
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const takeAnswer = useTakeAiState()
@@ -172,14 +174,23 @@ export default function AiSettings() {
         ) : null}
         {state?.enabled && state.signed_in ? <PhoneConsent state={state} /> : null}
         {state?.enabled && state.signed_in && state.new + state.failed > 0 ? (
-          <button
-            type="button"
-            className="btn btn--secondary"
-            disabled={busy}
-            onClick={() => library.mutate()}
-          >
-            {t('Analyze {value} from before', { value: photos(state.new + state.failed) })}
-          </button>
+          <div className="space-y-2">
+            <p id={analysisHint} className={muted}>
+              {t(
+                'Arciva sends smaller copies to {company} through {program}. Analysis counts towards your plan. There is no reliable estimate for time or usage. If you reach your limit, analysis pauses and resumes automatically.',
+                { company: state.company, program: state.program }
+              )}
+            </p>
+            <button
+              type="button"
+              className="btn btn--secondary"
+              aria-describedby={analysisHint}
+              disabled={busy}
+              onClick={() => library.mutate()}
+            >
+              {t('Analyze {value} from before', { value: photos(state.new + state.failed) })}
+            </button>
+          </div>
         ) : null}
         {state?.enabled && state.signed_in && state.unexplained > 0 ? (
           <div className="space-y-1">

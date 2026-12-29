@@ -308,7 +308,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 ## Suggestions of the AI
 
-AI-9 to AI-13 follow the [chat-assistant specification](../../openspec/specs/chat-assistant/spec.md). AI-11 also follows [interface-language](../../openspec/specs/interface-language/spec.md).
+AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.md). AI-9 to AI-13 follow the [chat-assistant specification](../../openspec/specs/chat-assistant/spec.md). AI-11 also follows [interface-language](../../openspec/specs/interface-language/spec.md).
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
@@ -318,7 +318,7 @@ AI-9 to AI-13 follow the [chat-assistant specification](../../openspec/specs/cha
 | AI-4 | A suggestion says why. The reasons are closed at first and open with one press | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-5 | The assistant is in reach on every page, and the photo stays visible beside it | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-6 | Without AI, nothing of it is visible, and nothing is missing | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
-| AI-7 | Before the AI works on photos, the interface says where they go, how long it takes and what it uses up | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-7 | Before the AI works on photos, say where they go, how many are involved if known, how long it takes and what it uses up, indicating when estimates are unavailable | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `ai.test.tsx`, Eye |
 | AI-8 | Settings of the AI first show what works already, and with what. What costs extra comes after that and says that it is optional, what it changes, who bills it and what is sent | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 | AI-9 | The chat names the current context and sends the project, open photo and selection that apply to the request, giving the visible viewer precedence | [Context and guidance](agents.md#context-and-guidance) | `agent.test.tsx` |
 | AI-10 | A dialog shares its title, current part and failure with the assistant, keeping field values and secrets out of the request | [Context and guidance](agents.md#context-and-guidance) | `besideDialogs.test.tsx` |

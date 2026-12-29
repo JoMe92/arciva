@@ -186,11 +186,34 @@ describe('AI', () => {
   it('is switched on, and then does older photos too', async () => {
     const { calls } = show(<AiSettings />, { ...SIGNED_OUT, signed_in: true })
     fireEvent.click(screen.getByRole('button', { name: 'Turn on AI' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Analyze 3 photos from before' }))
+    const analyze = await screen.findByRole('button', { name: 'Analyze 3 photos from before' })
+    expect(analyze).toHaveAccessibleDescription(/Anthropic through Claude Code/)
+    expect(calls).toHaveLength(1)
+    fireEvent.click(analyze)
     expect(await screen.findByText('0 of 3 photos analyzed')).toBeTruthy()
+    expect(screen.queryByText(/no reliable estimate/)).toBeNull()
     expect(calls[0][0]).toMatch(/^PUT .*\/v1\/ai$/)
     expect(calls[0][1]).toEqual({ enabled: true, account: 'anna' })
     expect(calls[1][0]).toMatch(/^POST .*\/v1\/ai\/photos$/)
+  })
+
+  it('explains time and plan use before analyzing older photos, including retries', () => {
+    const { calls } = show(<AiSettings />, {
+      ...CODEX,
+      enabled: true,
+      signed_in: true,
+      search_company: 'Anthropic',
+      new: 1199,
+      failed: 1,
+      waiting: 2,
+      done: 5,
+    })
+    const analyze = screen.getByRole('button', { name: 'Analyze 1,200 photos from before' })
+    expect(screen.getByText(/no reliable estimate for time or usage/)).toBeVisible()
+    expect(analyze).toHaveAccessibleDescription(/smaller copies to OpenAI through Codex/)
+    expect(analyze).toHaveAccessibleDescription(/counts towards your plan.*no reliable estimate/)
+    expect(analyze).toHaveAccessibleDescription(/limit.*pauses and resumes automatically/)
+    expect(calls).toEqual([])
   })
 
   it('loads the lists again when it is switched, as they have its suggestions', async () => {

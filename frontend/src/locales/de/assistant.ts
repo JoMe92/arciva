@@ -138,6 +138,8 @@ const texts: Texts = {
     'Eine kleine Version jedes Fotos und deine Fragen werden an {company} geschickt und auf deinen Tarif angerechnet. Für die Suche gehen Beschreibungen und Fragen an {search_service}.',
   'A small version of each photo, and what you ask, is sent to {company} and counts towards your plan.':
     'Eine kleine Version jedes Fotos und deine Fragen werden an {company} geschickt und auf deinen Tarif angerechnet.',
+  'Arciva sends smaller copies to {company} through {program}. Analysis counts towards your plan. There is no reliable estimate for time or usage. If you reach your limit, analysis pauses and resumes automatically.':
+    'Arciva sendet über {program} verkleinerte Kopien an {company}. Die Analyse wird auf deinen Tarif angerechnet. Dauer und Verbrauch lassen sich vorab nicht verlässlich schätzen. Erreichst du dein Limit, pausiert die Analyse und läuft später automatisch weiter.',
   'Analyze {value} from before': '{value} nachträglich analysieren',
   'An earlier version kept no reasons. Your own stars stay.':
     'Eine frühere Version hat keine Begründungen gespeichert. Deine eigenen Sterne bleiben.',

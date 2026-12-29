@@ -106,6 +106,8 @@ The pictures below show example values.
 
 ### Descriptions and suggested ratings
 
+For photos you already have, open **Settings → AI**. The number on **Analyze … from before** includes photos whose analysis failed. The note above the button tells you who receives smaller copies. The analysis counts towards your plan. Arciva cannot predict how much it will use or how long it will take.
+
 The AI describes in English and in detail what a photo shows, so that the search also finds small things in it, and suggests one to five stars. Only the best photos of your whole library get a suggested pick.
 
 ![A photo with a suggested rating of four stars](images/ai-photo.webp "Suggestions have a dashed border and the sign of the AI. Your own stars look different.")

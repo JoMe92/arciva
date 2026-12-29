@@ -30,7 +30,7 @@ import {
   projectPhotos,
   updateProject,
 } from './projects'
-import { cannot, refusal, reply } from './reply'
+import { cannot, isMissing, refusal, reply } from './reply'
 import { NEW_ID, type Step } from './rows'
 import { sync, syncSoon } from './sync'
 import { waitingMarks } from './waiting'
@@ -175,6 +175,8 @@ async function photo({ lib, ids: [id], query, ask }: Question): Promise<Response
       ? refusal(404, 'asset not found')
       : reply(detail(row, link))
   const answer = await ask()
+  // Its file is here, so it opens without the server.
+  if (isMissing(answer) && row.state === 'here') return reply(detail(row, link), 200, answer)
   if (!answer.ok || !link || !project) return answer
   const known = (await answer.json()) as AssetDetail
   const waiting = (await waitingMarks(lib, project)).get(`${project}/${id}`)
@@ -194,10 +196,14 @@ async function photo({ lib, ids: [id], query, ask }: Question): Promise<Response
   return reply({ ...known, ...marks, metadata_state }, 200, answer)
 }
 
-async function projectsOfPhoto({ lib, ids: [id] }: Question): Promise<Response | null> {
+async function projectsOfPhoto({ lib, ids: [id], ask }: Question): Promise<Response | null> {
   const row = await rowOf(lib, id)
   if (!row) return lib.alone ? refusal(404, 'asset not found') : null
-  if (row.onServer && !lib.alone) return null
+  let answer: Response | undefined
+  if (row.onServer && !lib.alone) {
+    answer = await ask()
+    if (!isMissing(answer)) return answer
+  }
   const rows = await lib.rows<{ id: string; title: string; updatedAt: number | null }>(
     `SELECT projects.id, projects.title, coalesce(link.updatedAt, link.addedAt) AS updatedAt
      FROM inProjects link JOIN projects ON projects.id = link.project
@@ -214,7 +220,9 @@ async function projectsOfPhoto({ lib, ids: [id] }: Question): Promise<Response |
       last_modified: utcTime(updatedAt),
       preview_image_url: null,
       last_updated_label: null,
-    }))
+    })),
+    200,
+    answer
   )
 }
 

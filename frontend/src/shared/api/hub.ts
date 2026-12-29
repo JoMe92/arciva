@@ -18,6 +18,8 @@ export type ImageHubProject = {
 export type ImageHubProjectListResponse = {
   projects: ImageHubProject[]
   next_cursor?: string | null
+  /** Without a connection: these are only the projects and photos that the phone has itself. */
+  server_missing?: boolean
 }
 
 export type ImageHubAssetType = 'JPEG' | 'RAW' | 'VIDEO'
@@ -86,6 +88,8 @@ export type ImageHubAssetsPage = {
   buckets?: ImageHubDateBucket[]
   /** Photos that only the phone has are missing, as it cannot answer one of the filters. */
   phone_left_out?: boolean
+  /** Without a connection: photos of the server are missing, as the app has not kept them. */
+  server_missing?: boolean
 }
 
 /** In degrees. West is greater than east if the area crosses the date line. */
@@ -254,6 +258,8 @@ export type CompactPhotoList = {
   pairs: string
   /** Positions of the photos in the project `memberOf`, as uint32. */
   members: string
+  /** As in `ImageHubAssetsPage`. */
+  server_missing?: boolean
 }
 
 /** All photos of a list from the cursor on, in the same order, with hardly any details. */

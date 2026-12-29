@@ -42,5 +42,6 @@ it('never fills the deleting, and gives the focus to the way out', () => {
 
 it('holds both buttons while it deletes', () => {
   show(true)
-  for (const button of screen.getAllByRole('button')) expect(button).toHaveProperty('disabled', true)
+  for (const button of screen.getAllByRole('button'))
+    expect(button).toHaveProperty('disabled', true)
 })

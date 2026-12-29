@@ -41,8 +41,10 @@ const LINK =
   'link.project, link.photo, link.rating, link.label, link.flag, link.editsJson, link.addedAt, ' +
   'link.updatedAt'
 
+/** Photos whose file is on the phone. Values: the scope. */
+export const HERE = "photos.scope = ? AND photos.state = 'here'"
 /** What only the phone has. Values: the scope. */
-export const ONLY_HERE = "photos.scope = ? AND photos.state = 'here' AND photos.onServer = 0"
+export const ONLY_HERE = `${HERE} AND photos.onServer = 0`
 
 /**
  * Photos of a project that its list on the server lacks. The server may have the photo already,
@@ -54,7 +56,7 @@ export const IN_PROJECT =
   "AND changes.kind = 'link' AND changes.project = link.project))"
 
 /** The same if the answer of the server is an old one, which may lack what has arrived since. */
-const IN_OLD_PROJECT = "photos.scope = ? AND link.project = ? AND photos.state = 'here'"
+export const IN_OLD_PROJECT = "photos.scope = ? AND link.project = ? AND photos.state = 'here'"
 
 export const FROM_LINKS = 'FROM inProjects link JOIN photos ON photos.id = link.photo'
 
@@ -198,7 +200,7 @@ export function detail(photo: PhotoRow, link?: LinkRow): AssetDetail {
     exported: false,
     source: 'phone',
     kind: photo.kind,
-    on_phone: true,
+    on_phone: !photo.onServer,
   }
 }
 
@@ -253,7 +255,7 @@ export async function hubItems(
       projects,
       source: 'phone',
       kind: photo.kind,
-      on_phone: true,
+      on_phone: !photo.onServer,
     }
   })
 }
@@ -329,9 +331,9 @@ export const linkOf = (lib: Library, project: string, photo: string) =>
     photo
   )
 
-export async function countLinked(lib: Library, project: string): Promise<number> {
+export async function countLinked(lib: Library, project: string, old = false): Promise<number> {
   const row = await lib.one<{ n: number }>(
-    `SELECT count(*) AS n ${FROM_LINKS} WHERE ${IN_PROJECT}`,
+    `SELECT count(*) AS n ${FROM_LINKS} WHERE ${old ? IN_OLD_PROJECT : IN_PROJECT}`,
     lib.scope,
     project
   )

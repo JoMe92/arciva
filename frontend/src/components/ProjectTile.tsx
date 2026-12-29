@@ -8,7 +8,7 @@ import PlaceSign, { placeText } from './PlaceSign'
 import { RawPlaceholder } from './RawPlaceholder'
 import { count as countOf, t } from '../shared/i18n'
 import type { PhotoPlace } from '../shared/photoPlaces'
-import { countPhotos } from '../shared/countPhotos'
+import { knownCountLabel } from '../shared/countPhotos'
 
 /** A project on the start page and in the archive. All tiles have the same height. */
 export default function ProjectTile({
@@ -71,8 +71,10 @@ export default function ProjectTile({
           <span className="block truncate text-sm font-semibold">{project.title}</span>
           <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
             {[
-              countPhotos(count),
-              here === undefined ? null : t('{n} on this phone', { n: here }),
+              knownCountLabel(count, project.serverMissing),
+              here === undefined || project.serverMissing
+                ? null
+                : t('{n} on this phone', { n: here }),
               client,
             ]
               .filter(Boolean)

@@ -16,7 +16,9 @@ function Texts({ ids }: { ids: string[] }) {
 
 const show = (ids: string[]) =>
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <Texts ids={ids} />
     </QueryClientProvider>
   )

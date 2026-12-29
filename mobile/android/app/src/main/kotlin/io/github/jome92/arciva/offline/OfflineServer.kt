@@ -86,7 +86,7 @@ class OfflineServer(
         val asker = asker()
         val stored = asker.account?.let(owner::store)?.find(AnswerStore.Kind.PICTURE, path)
         if (stored != null && !DEVELOPED.matches(path)) answer(stored, FOREVER)?.let { return it }
-        if (mayCross() != State.FULL || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
+        if (mayCross() != State.FULL || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable(asker)
         return try {
             val got = ask(path, asker, quick = stored != null)
             if (got.status == 200) keep(AnswerStore.Kind.PICTURE, path, got, asker)
@@ -94,7 +94,7 @@ class OfflineServer(
             got.answer(if (got.status == 200 && got.fixed) FOREVER else NEVER)
         } catch (_: IOException) {
             lost()
-            stored?.let { answer(it, NEVER) } ?: unavailable()
+            stored?.let { answer(it, NEVER) } ?: unavailable(asker)
         }
     }
 
@@ -102,7 +102,7 @@ class OfflineServer(
         val asker = asker()
         val stored = asker.account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
         if (keptFirst && stored != null) answer(stored, NEVER)?.let { return it }
-        if (mayCross() == State.NONE || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
+        if (mayCross() == State.NONE || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable(asker)
         return try {
             val got = ask(path, asker, quick = stored != null)
             if (got.status == 200) {
@@ -112,7 +112,7 @@ class OfflineServer(
             stored?.takeIf { got.status in GATEWAY }?.let { answer(it, NEVER) } ?: got.answer(NEVER)
         } catch (_: IOException) {
             lost()
-            stored?.let { answer(it, NEVER) } ?: unavailable()
+            stored?.let { answer(it, NEVER) } ?: unavailable(asker)
         }
     }
 
@@ -294,16 +294,23 @@ class OfflineServer(
         null
     }
 
-    private fun unavailable() = Answer(
+    /**
+     * The interface may show what the phone has itself instead, but only to somebody who is logged in
+     * and only for this reason. So no answer of the server says it.
+     */
+    private fun unavailable(asker: Asker) = Answer(
         503,
         "application/json",
-        mapOf("Cache-Control" to NEVER),
+        mapOf("Cache-Control" to NEVER) + if (asker.account == null) emptyMap() else mapOf(NOT_KEPT to "1"),
         """{"detail": "There is no connection to the server, and this phone has not kept this."}""".byteInputStream(),
     )
 
     companion object {
         /** In an answer: when it was kept. In a question, `first` asks for a kept answer at once. */
         const val KEPT = "X-Arciva-Kept"
+
+        /** There is no connection, and this was not kept. */
+        const val NOT_KEPT = "X-Arciva-Not-Kept"
 
         private const val ME = "/auth/me"
         private const val PAUSE = 10_000L

@@ -1,7 +1,7 @@
 import type { ImageHubAssetFilters } from '../api/hub'
 import { kindIn, NO_PAPERS } from '../sourceFilter'
 import { needsServerFor } from './abilities'
-import { IN_PROJECT, ONLY_HERE, TYPE } from './photos'
+import { HERE, IN_OLD_PROJECT, IN_PROJECT, ONLY_HERE, TYPE } from './photos'
 import { marks as places, type Value } from './rows'
 
 /** The filters of the library for photos that only the phone has. */
@@ -31,8 +31,11 @@ const ONLY: Record<string, string> = {
   without_project: 'NOT EXISTS (SELECT 1 FROM inProjects i WHERE i.photo = photos.id)',
 }
 
-/** The photos of the phone in a list of the library. Null if only the server can say it. */
-export function choiceOf(scope: string, query: URLSearchParams): Choice | null {
+/**
+ * The photos of the phone in a list of the library. Null if only the server can say it. With
+ * `sentToo`, those that the server has as well, for a list that it cannot answer now.
+ */
+export function choiceOf(scope: string, query: URLSearchParams, sentToo = false): Choice | null {
   let filters: Filters = {}
   try {
     filters = (JSON.parse(query.get('filters') || '{}') ?? {}) as Filters
@@ -43,11 +46,11 @@ export function choiceOf(scope: string, query: URLSearchParams): Choice | null {
   if (needsServerFor(filters) || query.get('folder') || query.get('best_first') === 'true')
     return null
   const project = query.get('project_id')
-  const conditions = [ONLY_HERE]
+  const conditions = [sentToo ? HERE : ONLY_HERE]
   const values: Value[] = [scope]
   if (project) {
     conditions[0] = `photos.id IN (SELECT link.photo FROM inProjects link
-      JOIN photos ON photos.id = link.photo WHERE ${IN_PROJECT})`
+      JOIN photos ON photos.id = link.photo WHERE ${sentToo ? IN_OLD_PROJECT : IN_PROJECT})`
     values.push(project)
   }
   const add = (condition: string, ...more: Value[]) => {

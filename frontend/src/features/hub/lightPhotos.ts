@@ -5,6 +5,7 @@ import {
   type ImageHubAsset,
   type ImageHubAssetType,
 } from '../../shared/api/hub'
+import { NO_CONNECTION } from '../../shared/api/send'
 import { bytesOf } from '../../shared/base64'
 import type { HubTile } from './types'
 
@@ -203,7 +204,7 @@ function plan(delay: number) {
 }
 
 function askForSome(): boolean {
-  const open = [...wanted].filter(([photo]) => !asked.has(photo))
+  const open = [...wanted].filter(([photo]) => !asked.has(photo) && !photo.details)
   if (!open.length) return false
   // Those that came last are on the screen now.
   const projectId = open[open.length - 1][1]
@@ -235,7 +236,7 @@ function askForSome(): boolean {
 
 async function loadDetails(photos: LightPhoto[], projectId?: string) {
   const ids = photos.map((photo) => photo.asset_id)
-  const { assets } = await fetchImageHubAssets({
+  const { assets, server_missing } = await fetchImageHubAssets({
     mode: 'all',
     projectId,
     limit: ids.length,
@@ -244,6 +245,8 @@ async function loadDetails(photos: LightPhoto[], projectId?: string) {
   const found = new Map(assets.map((asset) => [asset.asset_id, asset]))
   for (const photo of photos) photo.details = found.get(photo.asset_id) ?? photo.details
   listeners.forEach((listener) => listener())
+  // Without a connection, the phone only knows its own. The others are asked for again.
+  if (server_missing && photos.some((photo) => !photo.details)) throw new Error(NO_CONNECTION)
 }
 
 /** The photos with their details, for those who cannot do without. */

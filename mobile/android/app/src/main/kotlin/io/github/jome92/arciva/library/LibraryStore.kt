@@ -49,7 +49,7 @@ class LibraryStore(private val database: LibraryDatabase) {
             }
         }
         // One question alone need not wait for somebody who writes.
-        if (steps.size == 1 && steps[0].first.isQuestion) work(reading) else writing.run { if (steps.any { (step) -> !step.isQuestion && OF_PHOTOS.containsMatchIn(step.sql) }) changePhotos { work(this) } else inTransaction { work(this) } }
+        if (steps.size == 1 && steps[0].first.isQuestion) work(reading) else writing.run { if (steps.any { (step) -> changesPhotos(step.sql) }) changePhotos { work(this) } else inTransaction { work(this) } }
         return results
     }
 
@@ -60,7 +60,8 @@ class LibraryStore(private val database: LibraryDatabase) {
     private inline fun <T> SQLiteDatabase.changePhotos(action: () -> T): T {
         var isOther = false
         val result = inTransaction {
-            val before = removedFiles()
+            // The list has all that the rows say, so nobody has to ask for these.
+            val before = database.removed.now
             val result = action()
             val after = removedFiles()
             isOther = before != after
@@ -647,8 +648,11 @@ class LibraryStore(private val database: LibraryDatabase) {
         /** Older versions of SQLite take 999 values. */
         private const val IDS_AT_ONCE = 500
         private const val MARKS = "rating, label, flag, editsJson, addedAt, updatedAt"
-        private val OF_PHOTOS = Regex("\\b(photos|places)\\b", RegexOption.IGNORE_CASE)
+        private val OF_PHOTOS = Regex("""\b(UPDATE(\s+OR\s+\w+)?|INTO|DELETE\s+FROM)\s+(main\.)?["'`\[]?(photos|places)\b""", RegexOption.IGNORE_CASE)
         private val UUID_FORM = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+        /** Stars and projects only ask for photos. With many removed ones, that has to stay quick. */
+        fun changesPhotos(sql: String) = OF_PHOTOS.containsMatchIn(sql)
 
         fun isId(id: String) = UUID_FORM.matches(id)
 

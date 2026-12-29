@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from '../../../shared/library/__tests__/fakePhone'
@@ -113,6 +113,35 @@ it('removes photos that are gone only after a question', async () => {
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(count('photos', '1')).toBe(0))
   await waitFor(() => expect(card).not.toBeInTheDocument())
+})
+
+/** Another list of the same page, which is read again more slowly after a change. */
+function SlowList() {
+  useQuery({
+    queryKey: ['imagehub-slow'],
+    queryFn: () => new Promise((done) => setTimeout(done, 300, 1)),
+  })
+  return null
+}
+
+it('does not show a dialog again that was answered', async () => {
+  phone.photo({ id: ONE, state: 'gone' })
+  show(
+    <>
+      <PhoneLeftovers />
+      <SlowList />
+    </>
+  )
+  const card = await screen.findByRole('region', { name: 'Photos that are gone' })
+  fireEvent.click(within(card).getByRole('button', { name: 'Remove from Arciva…' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  // It was the last card, and it leaves before the dialog has heard that everything is done.
+  await waitFor(() => expect(card).not.toBeInTheDocument())
+  await new Promise((done) => setTimeout(done, 500))
+  phone.photo({ id: TWO, state: 'gone' })
+  fireEvent(window, new Event('visibilitychange'))
+  expect(await screen.findByRole('region', { name: 'Photos that are gone' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 it('names photos that are in the trash of the server or were deleted there', async () => {

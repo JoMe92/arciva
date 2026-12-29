@@ -29,6 +29,7 @@ import {
 } from '../../shared/offline'
 import {
   beforeLogout,
+  bringHere,
   closeLibrary,
   openLibrary,
   partLibrary,
@@ -239,6 +240,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           sendNow().then(sendLibrary),
           new Promise((done) => setTimeout(done, 3000)),
         ])
+        // While the server still answers. Without it, the login does not end.
+        if (goodbye === 'phone') await bringHere()
         await endSession()
       } catch (error) {
         await cancelLogout()

@@ -39,6 +39,8 @@ const texts: Texts = {
   'User guide': 'Anleitung',
   'Log out': 'Abmelden',
   'Could not log out. {message}': 'Das Abmelden hat nicht geklappt. {message}',
+  'Your server did not send the present stars and edits. Try again.':
+    'Dein Server hat die aktuellen Sterne und Bearbeitungen nicht geschickt. Versuche es noch einmal.',
   // components/AppearanceSettings.tsx
   'Automatic ¦ short': 'Auto',
   System: 'System',

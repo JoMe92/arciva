@@ -566,6 +566,101 @@ describe('a logout', () => {
     expect(await back.otherLibraries()).toEqual([])
   })
 
+  describe('that leaves photos to the phone which the server has', () => {
+    const FREED = idOf('5555')
+    const onServer = () => ({
+      photos: phone.rows("SELECT id FROM photos WHERE scope = 'server account' AND onServer = 1"),
+      projects: phone.rows("SELECT id FROM projects WHERE scope = 'server account' AND confirmed"),
+    })
+    const go = async () => {
+      // Another device has rated both since the phone has sent them.
+      server.photo(ONE, JUNE, { project: P, rating: 4, edits: { quick_fix: GRAIN } })
+      server.photo(TWO, JUNE, { project: Q, flag: 'picked' })
+      server.photo(FREED, JUNE, { project: P, rating: 1 })
+      phone.photo({ id: TWO, onServer: true })
+      phone.photo({ id: FREED, state: 'gone', onServer: true })
+      const page = await rated()
+      phone.db.exec(`DELETE FROM changes; UPDATE photos SET onServer = 1`)
+      return page
+    }
+    beforeEach(() => server.project(Q, 'Wedding', { note: 'Church' }))
+    const alone = async () => {
+      phone.scope = ''
+      const page = await start(phone, server)
+      const photos = async (project: string) =>
+        (await page.ask(`/v1/projects/${project}/assets?sort=added`)).body
+      return { ...page, photos }
+    }
+
+    it('shows their projects, stars and edits as they are now', async () => {
+      const page = await go()
+      await page.bringHere()
+      await page.partLibrary('phone')
+      server.offline = true
+      const { ask, photos } = await alone()
+      const projects = (await ask('/v1/projects')).body as { title: string }[]
+      expect(projects.sort((a, b) => a.title.localeCompare(b.title))).toMatchObject([
+        { id: P, title: 'Trip', asset_count: 1 },
+        { id: Q, title: 'Wedding', note: 'Church', asset_count: 1 },
+      ])
+      expect(await photos(P)).toMatchObject([
+        { id: ONE, rating: 4, metadata_state: { edits: { quick_fix: GRAIN } } },
+      ])
+      expect(await photos(Q)).toMatchObject([{ id: TWO, picked: true }])
+      // The one that is only on the server is neither shown nor missed.
+      expect((await ask('/v1/image-hub/assets?mode=all')).body.total).toBe(2)
+      expect(await page.photosInState('gone')).toEqual([])
+    })
+
+    it('knows afterwards what the server has, and only sends what is new', async () => {
+      const page = await go()
+      await page.bringHere()
+      const before = onServer()
+      expect(before.photos).toHaveLength(3)
+      expect(before.projects).toHaveLength(2)
+      await page.partLibrary('phone')
+      const { ask } = await alone()
+      await ask(...mark(P, [ONE], { rating: 2 }))
+      server.calls.length = 0
+
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      await back.sendLibrary()
+      expect(onServer()).toEqual(before)
+      expect(server.marks(P, ONE)).toMatchObject({ rating: 2, edits: { quick_fix: GRAIN } })
+      expect(server.marks(Q, TWO)).toMatchObject({ rating: 0, flag: 'picked' })
+      expect(server.asked('POST', /projects$|assets:link/)).toEqual([])
+      expect((await back.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(3)
+      expect(phone.rows("SELECT name FROM facts WHERE name LIKE 'was.%'")).toEqual([])
+    })
+
+    it('keeps what still waits here, and forgets what was taken out of a project', async () => {
+      const page = await go()
+      phone.db.exec(`INSERT INTO inProjects (project, photo, rating) VALUES ('${P}', '${TWO}', 5);
+        INSERT INTO changes (id, scope, kind, project, photo, at)
+        VALUES ('wait', 'server account', 'phone-marks', '${P}', '${ONE}', 1)`)
+      await page.bringHere()
+      expect(phone.rows(`SELECT rating, editsJson FROM inProjects WHERE photo = '${ONE}'`)).toEqual(
+        [{ rating: 5, editsJson: JSON.stringify({ quick_fix: GRAIN }) }]
+      )
+      // Without a star, a color or an edit, it does not count as changed.
+      expect(
+        phone.rows(
+          `SELECT project, rating, label, flag, editsJson FROM inProjects WHERE photo = '${TWO}'`
+        )
+      ).toEqual([{ project: Q, rating: null, label: null, flag: 'picked', editsJson: null }])
+    })
+
+    it('changes nothing without an answer', async () => {
+      const page = await go()
+      const all = () => phone.rows('SELECT * FROM inProjects ORDER BY project, photo')
+      const before = all()
+      server.offline = true
+      await expect(page.bringHere()).rejects.toThrow()
+      expect(all()).toEqual(before)
+    })
+  })
+
   it('does not offer it if the phone has a library that was kept apart', async () => {
     phone.photo({ id: TWO, scope: '' })
     phone.db.exec(

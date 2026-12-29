@@ -136,6 +136,12 @@ export async function closeLibrary(): Promise<void> {
 export const beforeLogout = () =>
   withLibrary<BeforeLogout | null>(null, (found, lib) => found.beforeLogout(lib))
 
+/**
+ * Before the session ends, for a library that stays open on the phone. Fails if the server does not
+ * say what the photos of the phone have by now.
+ */
+export const bringHere = () => withLibrary<void>(undefined, (found, lib) => found.bringHere(lib))
+
 /** Instead of `closeLibrary`, if the user does not want the library to be locked. */
 export async function partLibrary(goodbye: 'phone' | 'remove'): Promise<void> {
   const found = await parts

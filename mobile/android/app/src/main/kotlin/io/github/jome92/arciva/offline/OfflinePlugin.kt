@@ -43,7 +43,8 @@ class OfflinePlugin : Plugin() {
     private val events = pageClock()
     private val arrived = ConcurrentHashMap.newKeySet<String>()
     private val isPlanned = AtomicBoolean(false)
-    private val told = AtomicBoolean(true)
+    /** So that an older state never arrives after a newer one. */
+    private val telling = Any()
 
     private val onData: () -> Unit = { tell() }
     private val onPicture: (String) -> Unit = { path ->
@@ -69,10 +70,16 @@ class OfflinePlugin : Plugin() {
 
     /** The connection, a setting or the network has changed. */
     private fun tell() {
-        val status = status()
-        val connected = status.getBoolean("connected")
-        if (told.getAndSet(connected) != connected) {
-            bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
+        val status = synchronized(telling) {
+            status().also {
+                // Each time: nobody knows here what the page has heard, and it notices what is new.
+                bridge.triggerWindowJSEvent("arciva:connection", "{connected: ${it.getBoolean("connected")}}")
+            }
+        }
+        // The network is back, but only the server can say that it is there.
+        val server = Offline.server
+        if (server?.connected == false && PhoneData.of(context).status().state != State.NONE) {
+            asked.execute(server::lookAgain)
         }
         bridge.triggerWindowJSEvent("arciva:data", JSONObject().put("data", status.get("data")).toString())
         if (!mayFill()) return
@@ -106,8 +113,12 @@ class OfflinePlugin : Plugin() {
                 .put("small", store.isKeptSmall(project))
         }
         val data = PhoneData.of(context).status()
-        val answers = Offline.server?.connected ?: true
-        val isForbidden = data.reason == "choice"
+        val server = Offline.server
+        // Any network counts, also one in which Android finds no internet: the server can be there.
+        if (!data.network.connected) server?.networkIsGone()
+        // Without a server, there is no connection that could be missing.
+        val answers = server?.connected ?: true
+        val isForbidden = server != null && data.reason == "choice"
         val (state, reason) = if (answers || isForbidden) data.state to data.reason else State.NONE to "no-connection"
         return JSObject().put("connected", answers && !isForbidden).put("projects", JSArray(projects)).put(
             "data",

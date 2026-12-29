@@ -1,5 +1,13 @@
 /* eslint-disable react-hooks/set-state-in-effect -- the rule could not read this file before the import moved out */
-import React, { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
+import React, {
+  useMemo,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useCallback,
+  useSyncExternalStore,
+} from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { developedPreview, TOKENS } from './utils'
@@ -245,6 +253,7 @@ import {
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
+import { CloudIcon } from '../../shared/icons/CloudIcon'
 import NoConnection from '../../components/NoConnection'
 import { useNoConnection } from '../../shared/hooks/useNoConnection'
 import WarningIcon from '../../shared/icons/WarningIcon'
@@ -1075,6 +1084,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [photosComplete])
   const [photosMissing, setPhotosMissing] = useState(false)
   const noConnection = useNoConnection()
+  // The app has asked for it, and this phone has not kept the project.
+  const notKept = !useSyncExternalStore(subscribeConnection, isConnected)
 
   /** Takes over the adjustments of a list, so that photos do not flicker when opened. */
   const showEdits = useCallback(
@@ -4278,6 +4289,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <div className="flex h-full overflow-auto">
           <NoConnection />
         </div>
+      ) : photosMissing && notKept ? (
+        <div className="flex h-full overflow-auto p-6">
+          <div role="status" className="m-auto">
+            <EmptyState icon={<CloudIcon />} title={t('Not on this phone')}>
+              {t('The photos load by themselves as soon as the server can be reached.')}
+            </EmptyState>
+          </div>
+        </div>
       ) : photosMissing ? (
         <div className="flex h-full items-center justify-center overflow-auto p-6">
           <LoadFailed onRetry={refreshAssets} className="max-w-xl">
@@ -4514,7 +4533,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     <>
                       <MobileGridToolbar
                         sort={<SortSelect finder={finder} compact />}
-                        count={finder.meaning.unanswered ? null : visible.length - missingCount}
+                        count={
+                          // Below, the page says why there is none.
+                          finder.meaning.unanswered || (photosMissing && !hasAny)
+                            ? null
+                            : visible.length - missingCount
+                        }
                         missing={missingLabel}
                         complete={photosComplete}
                         hiddenRejects={hiddenRejects}

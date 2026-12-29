@@ -4,6 +4,7 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +23,7 @@ import io.github.jome92.arciva.backup.KeepRunning
 import io.github.jome92.arciva.backup.UncheckedWifi
 import io.github.jome92.arciva.backup.WorkNetwork
 import io.github.jome92.arciva.card.CardWorker
+import io.github.jome92.arciva.data.PhoneData
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -51,6 +53,14 @@ class WorkNetworkTest {
     }
 
     private fun begins(network: WorkNetwork) = KeepRunning.during(context, JOB, network) { true }
+
+    /** Whether the network costs money for the rules of mobile data. Android must see it the same way. */
+    private fun costs(): Boolean {
+        val network = PhoneData.of(context).status().network
+        assertTrue("There is a network", network.connected)
+        assertEquals(context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered, network.metered)
+        return network.metered
+    }
 
     private fun capabilities(request: NetworkRequest) = (0..63).filter(request::hasCapability).toSet()
 
@@ -84,8 +94,10 @@ class WorkNetworkTest {
         assertNull(begins(WorkNetwork.FREE_CHECKED))
         assertEquals(true, begins(WorkNetwork.FREE))
         assertTrue(UncheckedWifi.isUnchecked(context))
+        assertEquals(false, costs())
         // It costs money there, so the photos wait as before.
         TestWifi.metered {
+            assertEquals(true, costs())
             assertNull(begins(WorkNetwork.FREE))
             assertNull(UncheckedWifi.reason(context))
         }
@@ -109,6 +121,8 @@ class WorkNetworkTest {
             }
             assertEquals(true, begins(WorkNetwork.FREE_CHECKED))
             assertEquals(true, begins(WorkNetwork.FREE))
+            // The network below it decides.
+            assertEquals(false, costs())
             // What every new request asks for would never begin.
             val direct = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED).build()

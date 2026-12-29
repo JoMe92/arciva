@@ -25,7 +25,7 @@ const data: MobileDataStatus = {
 
 beforeEach(() => {
   callNative.mockReset()
-  callNative.mockImplementation(async (_plugin, _method, { limitBytes }) => ({
+  callNative.mockImplementation(async (_plugin, _method, { limitBytes = data.limitBytes }) => ({
     connected: true,
     projects: [],
     data: { ...data, limitBytes },
@@ -60,6 +60,15 @@ it.each([
 
 it.each(['', '0', '-5'])('goes back to the amount of before after "%s"', (typed) => {
   type(typed)
-  expect(callNative).not.toHaveBeenCalled()
+  expect(callNative).not.toHaveBeenCalledWith('ArcivaOffline', 'setData', expect.anything())
   expect(field()).toHaveValue(500)
 })
+
+it('counts on while it is open', async () => {
+  const used = { total: 3 * MB, pictures: 3 * MB, uploads: 0 }
+  callNative.mockResolvedValue({ connected: true, projects: [], data: { ...data, used } })
+  expect(screen.getByText(/^Used this month: 0/)).toBeInTheDocument()
+  expect(await screen.findByText(/^Used this month: 3/, {}, { timeout: 6_000 })).toBeInTheDocument()
+  // Asking alone changes nothing.
+  expect(callNative.mock.calls.every(([, method]) => method === 'status')).toBe(true)
+}, 8_000)

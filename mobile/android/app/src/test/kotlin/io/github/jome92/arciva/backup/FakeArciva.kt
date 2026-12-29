@@ -82,6 +82,7 @@ class FakeArciva : Dispatcher() {
     var signedIn = true
     var breaksAfterPart = false
     var tooLarge = false
+    var full = false
     var busy = false
     val features = mutableListOf<String>()
 
@@ -160,9 +161,11 @@ class FakeArciva : Dispatcher() {
             }
             path.startsWith("/v1/projects/") && request.method == "GET" ->
                 if (id in projects) json(JSONObject().put("id", id)) else error(404, "Project not found")
+            path == "/auth/me" -> json(JSONObject().put("id", "me"))
             path.endsWith("/uploads/init") -> {
                 if (path.startsWith("/v1/projects/") && path.split('/')[3] !in projects) return error(404, "Project not found")
                 paths += path
+                if (full) return error(507, "The space for this account is used up.")
                 if (tooLarge) return error(413, "The file is larger than 1 MB.")
                 val file = JSONObject(request.body.readUtf8())
                 announced += file

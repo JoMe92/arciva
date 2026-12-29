@@ -8,6 +8,7 @@ const app = vi.hoisted(() => ({
   isOffered: true,
   library: null as BeforeLogout | null,
   failure: null as string | null,
+  unread: null as string | null,
   done: [] as string[],
 }))
 vi.mock('../../../shared/native', async (original) => ({
@@ -20,6 +21,10 @@ vi.mock('../../../shared/native', async (original) => ({
 vi.mock('../../../shared/library', async (original) => ({
   ...(await original<object>()),
   beforeLogout: async () => app.library,
+  bringHere: async () => {
+    if (app.unread) throw new Error(app.unread)
+    app.done.push('bring')
+  },
   partLibrary: async (goodbye: string) => {
     app.done.push(goodbye)
     if (app.failure) throw new Error(app.failure)
@@ -43,7 +48,7 @@ const show = async () => {
 }
 
 beforeEach(() => {
-  Object.assign(app, { isOffered: true, failure: null, done: [] })
+  Object.assign(app, { isOffered: true, failure: null, unread: null, done: [] })
   app.library = { photos: 3, unsent: 2, canStay: true }
   vi.stubGlobal('fetch', async (url: string) => {
     if (url.endsWith('/auth/logout')) app.done.push('session')
@@ -89,7 +94,16 @@ it('opens the library on the phone once the session has ended', async () => {
   await show()
   fireEvent.click(await screen.findByRole('radio', { name: /Open on this phone/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
-  await waitFor(() => expect(app.done).toEqual(['session', 'phone', 'disconnect true']))
+  await waitFor(() => expect(app.done).toEqual(['bring', 'session', 'phone', 'disconnect true']))
+})
+
+it('stays logged in if the server does not say what the phone needs', async () => {
+  app.unread = 'No answer'
+  await show()
+  fireEvent.click(await screen.findByRole('radio', { name: /Open on this phone/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not log out. No answer')
+  expect(app.done).toEqual([])
 })
 
 it('cannot leave two libraries to the phone', async () => {
@@ -119,5 +133,5 @@ it('says that the library is locked if it could not be opened, and does not leav
   const dialog = await screen.findByRole('dialog', { name: 'You are logged out' })
   expect(dialog).toHaveTextContent('What is left of it is locked. No space')
   expect(screen.getByText('Login')).toBeInTheDocument()
-  expect(app.done).toEqual(['session', 'phone'])
+  expect(app.done).toEqual(['bring', 'session', 'phone'])
 })

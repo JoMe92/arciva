@@ -134,7 +134,8 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
   }
   // Photos may have been sent between the change of a rule and this look, but not later.
   const last = isNew ? (JSON.parse(fact?.value ?? '[]') as LastRules) : []
-  steps.push(...leftBehind(lib, rules, last, now))
+  // Without a server, nothing has to be sent. The first look with an account finds the same photos.
+  if (!lib.alone) steps.push(...leftBehind(lib, rules, last, now))
   if (isNew)
     steps.push({
       sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, 'rules', ?)",
@@ -145,6 +146,14 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
     lib.places.clear()
     lib.held.clear()
     await adopt(lib)
+    // A changed rule moves photos that the lists know already. An open project has to hear of it.
+    const joined = await lib.allRows<{ id: string }>(
+      `SELECT i.photo AS id FROM inProjects i JOIN photos ON photos.id = i.photo
+       WHERE photos.scope = ? AND i.addedAt = ?`,
+      lib.scope,
+      now
+    )
+    lib.note(joined.map(({ id }) => id))
   }
 }
 

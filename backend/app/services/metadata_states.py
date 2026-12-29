@@ -5,6 +5,7 @@ from typing import Iterable
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from .. import models
 
@@ -112,26 +113,29 @@ async def ensure_state_for_link(
 async def ensure_states_for_links(
     db: AsyncSession,
     links: Iterable[models.ProjectAsset],
+    *,
+    lock: bool = False,
+    marks_only: bool = False,
 ) -> dict[uuid.UUID, models.MetadataState]:
-    link_ids = [link.id for link in links]
+    link_ids = {link.id for link in links}
     if not link_ids:
         return {}
-    rows = (
-        (
-            await db.execute(
-                select(models.MetadataState).where(
-                    models.MetadataState.link_id.in_(link_ids)
-                )
-            )
+    state = models.MetadataState
+    query = select(state).where(state.link_id.in_(link_ids))
+    if lock:
+        # Devices and the import lock these rows in the same order. Read the
+        # current values under the lock even if this session saw them earlier.
+        query = (
+            query.order_by(state.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
-        .scalars()
-        .all()
-    )
-    by_id = {row.link_id: row for row in rows}
-    missing = [link for link in links if link.id not in by_id]
-    for link in missing:
-        state = models.MetadataState(link_id=link.id)
-        db.add(state)
+    if marks_only:
+        query = query.options(defer(state.edits, raiseload=True))
+    by_id = {row.link_id: row for row in await db.scalars(query)}
+    if missing := link_ids - by_id.keys():
+        for link_id in sorted(missing):
+            by_id[link_id] = state(link_id=link_id)
+            db.add(by_id[link_id])
         await db.flush()
-        by_id[link.id] = state
     return by_id

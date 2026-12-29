@@ -39,7 +39,11 @@ def create_missing(conn: Connection) -> None:
     if conn.dialect.name == "sqlite":
         _sqlite(conn)
         return
-    if conn.scalar(text("SELECT 1 FROM pg_trigger WHERE tgname = 'library_changed'")):
+    trigger = text(
+        "SELECT 1 FROM pg_trigger WHERE tgname = 'library_changed' "
+        "AND tgrelid = 'assets'::regclass"
+    )
+    if conn.scalar(trigger):
         return
     conn.exec_driver_sql(
         f"""

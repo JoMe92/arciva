@@ -119,6 +119,12 @@ it('shows all files of the phone if nothing was kept, and says so', async () => 
   const { ids, total, missing } = await shown(page)
   expect(ids).toEqual([id(1), ...range(12, 20)])
   expect({ total, missing }).toEqual({ total: 9, missing: true })
+  // Their pictures are there, also in the short list.
+  const short = await unpackPhotos((await page.ask(SHORT)).body)
+  expect(short.map((photo) => [photo.on_phone, photo.from_file])).toEqual([
+    [true, false],
+    ...Array(8).fill([false, true]),
+  ])
   // Only what is nowhere else is called so.
   const { body } = await page.ask(LIST)
   expect(body.assets.map((asset: { on_phone: boolean }) => asset.on_phone)).toEqual([
@@ -231,6 +237,34 @@ it.each([401, 403, 500, 503])('keeps an answer %i of the server as it is', async
     expect([path, (await ask(path)).status]).toEqual([path, status])
   expect((await ask(`/v1/assets/${id(2)}`)).status).toBe(status)
 })
+
+it.each(['trashed', 'deleted'] as const)(
+  'lets a photo go again that the server has %s',
+  async (state) => {
+    for (let n = 10; n < 13; n++) both(n)
+    const page = await start(phone, server)
+    expect((await shown(page)).ids).toEqual(range(10, 13))
+    // In the browser at home. This phone has not heard of it.
+    server.photos.get(id(11))!.state = state
+    server.cut = true
+    const away = await start(phone, server)
+    expect((await shown(away)).ids).toEqual(range(10, 13))
+
+    server.cut = false
+    server.calls.length = 0
+    for (const next of [away, await start(phone, server)]) {
+      expect((await shown(next)).ids).toEqual([id(10), id(12)])
+      await next.sendLibrary()
+    }
+    // Nothing brings it back: neither its file nor its place in a project.
+    const sent = server.calls.filter(({ method }) => method !== 'GET')
+    expect(JSON.stringify(sent)).not.toContain(id(11))
+    expect(sent.filter(({ path }) => path !== '/v1/uploads/check')).toEqual([])
+    expect(phone.rows('SELECT onServer FROM photos WHERE id = ?', id(11))).toEqual([
+      { onServer: 1 },
+    ])
+  }
+)
 
 it('shows another account nothing of it', async () => {
   for (let n = 10; n < 30; n++) onServer(n)

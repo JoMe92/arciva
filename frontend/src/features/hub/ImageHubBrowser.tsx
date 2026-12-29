@@ -558,6 +558,7 @@ export default function ImageHubBrowser({
     const here = allTiles.filter(
       (tile) =>
         tile.primary.on_phone ||
+        tile.primary.from_file ||
         (tile.isPaired
           ? tile.assetIds.some((id) => photosHere.ids.has(id))
           : photosHere.ids.has(tile.id))

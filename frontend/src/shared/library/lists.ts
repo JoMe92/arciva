@@ -18,7 +18,7 @@ import {
   wallMilliseconds,
   type PhotoRow,
 } from './photos'
-import { isMissing, isOld, isWithoutServer, reply } from './reply'
+import { isMissing, isWithoutServer, reply } from './reply'
 import type { Row } from './rows'
 import { waitingMarks } from './waiting'
 
@@ -317,7 +317,8 @@ async function offlinePage(
   const wanted: Choice = { ...choice, values: [...choice.values] }
   if (goesOn && !ids) {
     // What was sent since then may also be on a later page, which only its date can tell.
-    if (isByAdding(query)) wanted.where += ' AND photos.onServer = 0'
+    if (isByAdding(query) || (query.get('sort') ?? 'newest') !== 'newest')
+      wanted.where += ' AND photos.onServer = 0'
     else if (last) {
       wanted.where += ' AND photos.taken >= ?'
       wanted.values.push(spotOf(last).time)
@@ -500,6 +501,8 @@ const KINDS = { JPEG: 0, RAW: 1, VIDEO: 2 }
 const IMPORT_DATE = 4
 /** Only the phone has it. The list of a server never says this. */
 const ON_PHONE = 8
+/** The server has it as well, but the picture comes from the file on the phone. */
+const FROM_FILE = 16
 export const NO_PHOTOS: CompactPhotoList = {
   total: 0,
   count: 0,
@@ -730,7 +733,7 @@ async function compactAnswer(
       seen.push(photo.id)
       putId(nextIds, place, photo.id)
       nextTimes[place] = wallMilliseconds(photo.taken ?? 0)
-      nextKinds[place] = KINDS[typeOf(photo)] | (photo.onServer ? 0 : ON_PHONE)
+      nextKinds[place] = KINDS[typeOf(photo)] | (photo.onServer ? FROM_FILE : ON_PHONE)
       if (members.has(photo.id)) nextMembers.push(place)
       place++
     }

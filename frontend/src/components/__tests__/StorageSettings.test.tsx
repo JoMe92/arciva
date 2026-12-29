@@ -9,9 +9,7 @@ vi.mock('../../shared/api/storageSpace', () => ({ fetchStorageSpace: vi.fn() }))
 const GB = 1024 ** 3
 const show = () =>
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <StorageSettings />
     </QueryClientProvider>
   )

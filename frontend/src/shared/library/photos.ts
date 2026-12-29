@@ -256,6 +256,7 @@ export async function hubItems(
       source: 'phone',
       kind: photo.kind,
       on_phone: !photo.onServer,
+      ...(photo.onServer && { from_file: true }),
     }
   })
 }

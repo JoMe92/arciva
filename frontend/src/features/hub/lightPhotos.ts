@@ -20,6 +20,7 @@ const KINDS: ImageHubAssetType[] = ['JPEG', 'RAW', 'VIDEO']
 const IMPORT_DATE = 4
 /** Set by the local library of the app, see `shared/library/lists.ts`. */
 const ON_PHONE = 8
+const FROM_FILE = 16
 
 /**
  * A photo of a list with hundreds of thousands of them. The list knows only what it needs
@@ -53,6 +54,9 @@ export class LightPhoto implements ImageHubAsset {
   }
   get on_phone() {
     return Boolean(this.bits & ON_PHONE)
+  }
+  get from_file() {
+    return Boolean(this.bits & FROM_FILE)
   }
   get is_paired() {
     return this.pair_id !== null

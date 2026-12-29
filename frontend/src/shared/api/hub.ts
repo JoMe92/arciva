@@ -38,6 +38,8 @@ export type ImageHubAsset = {
   placeholder?: string | null
   /** Only the phone has it, see `shared/library`. The server never says this. */
   on_phone?: boolean
+  /** The server has it as well, but the picture comes from the file on this phone. */
+  from_file?: boolean
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
   /** Its import was left before the file arrived. Only in the trash. */

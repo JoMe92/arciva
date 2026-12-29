@@ -21,9 +21,21 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 - **WHEN** a photo is imported, deleted or moved in the order between two requests
 - **THEN** the client never combines positions from different revisions or accounts
 
+#### Scenario: Return to a photo by ID
+- **WHEN** a photo is found by ID in a library with a directory
+- **THEN** the server identifies its block by date and ID and locates it within that block
+
+#### Scenario: Score updates during navigation
+- **WHEN** an AI score changes while the visible order remains the same
+- **THEN** the directory stays valid and the next request uses the new scores for suggested picks
+
 #### Scenario: Select over a gap
 - **WHEN** a range or all photos are selected with windows missing
 - **THEN** the selection includes every matching photo or stops if its scope cannot be verified
+
+#### Scenario: A short selection over a gap
+- **WHEN** a range of up to 256 photos crosses a gap in a large library with direct jumps
+- **THEN** one window can resolve it without downloading all other photos
 
 #### Scenario: Covers and trash
 - **WHEN** a user opens the overview of projects or the trash

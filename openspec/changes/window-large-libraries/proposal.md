@@ -8,4 +8,4 @@ Offer direct access to positions in a large, unfiltered server library ordered n
 
 ## Impact
 
-Amend [photo-library](specs/photo-library/spec.md). Keep a revision per account in the database and sparse date and ID anchors on the server. Check the revision again after reading. For selections spanning missing rows, resolve the complete order using the compact format before acting. No change to action limits, originals, native code or project lists.
+Amend [photo-library](specs/photo-library/spec.md). Keep a revision per account in the database and sparse date and ID anchors on the server. Check the revision again after reading. Resolve short selections spanning missing rows with one checked window and longer ones with the compact list. Locate a photo by searching the directory. Reuse suggested pick thresholds while order and AI scores are unchanged in the account. No change to action limits, originals, native code or project lists.

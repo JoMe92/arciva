@@ -258,11 +258,13 @@ export function fetchLibraryWindow(
   revision: string,
   target: number | string,
   overview: boolean,
-  signal: AbortSignal
+  signal: AbortSignal,
+  limit?: number
 ) {
   const search = buildQueryString({
     mode: 'all',
     revision,
+    limit,
     ...(typeof target === 'number' ? { at: target } : { around: target }),
     overview: overview ? 1 : undefined,
   })

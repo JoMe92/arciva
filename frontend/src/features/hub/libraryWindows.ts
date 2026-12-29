@@ -210,8 +210,8 @@ export function useLibraryWindows(
     target,
   ])
 
-  // Only selection across a gap needs the full order. Freeze the IDs before any
-  // action and replace the windows together, including the first page.
+  // A short range fits in one server window. Larger selections still use
+  // the compact order. Verify every overlapping ID before applying either.
   const selecting = useRef<AbortController | null>(null)
   useLayoutEffect(
     () => () => {
@@ -231,6 +231,40 @@ export function useLibraryWindows(
     selecting.current = controller
     const { signal } = controller
     try {
+      const start = Math.min(from, to)
+      const count = Math.abs(to - from) + 1
+      if (count <= 2 * WINDOW && count < first.total) {
+        const page = await fetchLibraryWindow(revision, start, false, signal, count)
+        if (signal.aborted) return
+        const data = client.getQueryData<Pages>(key)
+        if (data?.pages[0]?.window_revision !== revision) return
+        const known = windowTiles(data.pages)
+        const ids = page.assets.map((photo) => photo.asset_id)
+        if (
+          page.revision !== revision ||
+          page.start !== start ||
+          page.total !== first.total ||
+          ids.length !== count ||
+          new Set(ids).size !== count ||
+          page.assets.some(({ asset_id, is_paired }, i) => {
+            const previous = known.at(start + i)
+            const position = known.positions.get(asset_id)
+            return (
+              is_paired ||
+              (previous && previous.id !== asset_id) ||
+              (position !== undefined && position !== start + i)
+            )
+          })
+        ) {
+          onFailure()
+          refresh()
+          return
+        }
+        const keep = new Set([...(pickedNow() ?? []), ...ids])
+        client.setQueryData<Pages>(key, addWindow(data, page, rangeNow(), keep))
+        apply(ids)
+        return
+      }
       const compact = await fetchCompactPhotos({ mode: 'all', revision }, signal)
       const assets = await unpackPhotos(compact, undefined, signal)
       if (signal.aborted) return

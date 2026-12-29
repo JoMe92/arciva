@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import math
+from collections import OrderedDict
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from typing import Any, NamedTuple
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from sqlalchemy import ColumnElement, Select, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -78,7 +81,48 @@ def stars_of(score: ColumnElement[int]) -> ColumnElement[int | None]:
     )
 
 
+_Version = tuple[UUID | None, UUID | None]
+_limits: OrderedDict[UUID, tuple[_Version, int]] = OrderedDict()
+_computing: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
+_MAX_ACCOUNTS = 128
+
+
+async def _version(db: AsyncSession, user_id: UUID) -> _Version:
+    # The first revision covers imports, status and trash. Scoring a photo must
+    # not discard the library's positions, so it has its own revision.
+    order, scores = models.LibraryRevision, models.ScoreRevision
+    row = await db.execute(
+        select(
+            select(order.revision).where(order.user_id == user_id).scalar_subquery(),
+            select(scores.revision).where(scores.user_id == user_id).scalar_subquery(),
+        )
+    )
+    position, score = row.one()
+    return position, score
+
+
 async def pick_limit(db: AsyncSession, user_id: UUID) -> int:
+    """Share one calculation across requests for an unchanged library."""
+    # Get a connection before taking the lock. Other requests can already
+    # hold all connections and be waiting for this same calculation.
+    version = await _version(db, user_id)
+    async with _computing.setdefault(user_id, asyncio.Lock()):
+        known = _limits.get(user_id)
+        if known and known[0] == version:
+            _limits.move_to_end(user_id)
+            return known[1]
+        limit = await _calculate_limit(db, user_id)
+        # Another process can change the data between the histogram and the
+        # counts. Never publish that result under either revision.
+        if version != (None, None) and version == await _version(db, user_id):
+            _limits[user_id] = version, limit
+            _limits.move_to_end(user_id)
+            if len(_limits) > _MAX_ACCOUNTS:
+                _limits.popitem(last=False)
+        return limit
+
+
+async def _calculate_limit(db: AsyncSession, user_id: UUID) -> int:
     """The score from which photos are picks. More good photos raise it."""
     analysis, asset = models.PhotoAnalysis, models.Asset
     rows = await db.execute(

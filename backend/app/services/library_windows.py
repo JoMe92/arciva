@@ -10,7 +10,7 @@ from uuid import UUID, uuid5
 from weakref import WeakValueDictionary
 
 from fastapi import HTTPException
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -84,15 +84,32 @@ async def _directory(
         return directory
 
 
-async def _position(db: AsyncSession, photos: Select, photo: UUID) -> int:
+async def _position(
+    db: AsyncSession, photos: Select, photo: UUID, directory: Directory
+) -> int:
     """Recover a photo by ID after an import or a change of its date."""
     date = await db.scalar(
         photos.with_only_columns(PHOTO_DATE).where(_ASSET.id == photo)
     )
     if date is None:
         raise HTTPException(404, "Photo not found.")
-    before = or_(PHOTO_DATE > date, and_(PHOTO_DATE == date, _ASSET.id < photo))
-    return await db.scalar(photos.with_only_columns(func.count()).where(before)) or 0
+    # Find the last anchor at or before this photo, including equal timestamps.
+    left, right = 0, len(directory.anchors)
+    while left < right:
+        middle = (left + right) // 2
+        stamp, first = directory.anchors[middle]
+        if stamp > date or (stamp == date and first <= photo):
+            left = middle + 1
+        else:
+            right = middle
+    if left:
+        block = left - 1
+        ids = await newest_ids(db, photos, STRIDE, 0, directory.anchors[block])
+        for offset, candidate in enumerate(ids):
+            if candidate == photo:
+                return block * STRIDE + offset
+    # A concurrent import may have moved the photo between the two reads.
+    raise HTTPException(409, "The library has changed. Load it again.")
 
 
 async def window(
@@ -110,7 +127,7 @@ async def window(
     directory = await _directory(db, photos, user_id, expected)
     position = None
     if around is not None:
-        position = await _position(db, photos, around)
+        position = await _position(db, photos, around, directory)
         at = max(0, position - limit // 2)
     start = min(at, directory.total)
     ids: list[UUID] = []

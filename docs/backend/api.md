@@ -154,7 +154,7 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 
 For `mode=all` with at least 5,101 files, newest first, no filters and pairs shown separately, the first page can include `window_revision`. Continue with `next_cursor` as before or use this revision for direct jumps. The revision belongs to this account and order. The server checks it before and after each window. On 409 discard old positions and ask again for the first page. A changed order needs new positions even when the total stayed the same.
 
-For a selection across missing rows the browser requests the complete compact list with the same `revision` and no cursor. A conflict stops the selection. Existing actions take the resolved IDs and keep their limits.
+For a selection across missing rows the browser can resolve up to 256 photos with one window covering the range. For a longer range or Select all it requests the complete compact list with the same `revision` and no cursor. In both cases it checks the IDs at overlapping positions. A conflict stops the selection. Existing actions take the resolved IDs and keep their limits.
 
 | Request | Purpose |
 | --- | --- |

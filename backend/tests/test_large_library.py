@@ -1,5 +1,6 @@
 """Lists that are fast with hundreds of thousands of photos."""
 
+import asyncio
 import base64
 import json
 import uuid
@@ -514,11 +515,25 @@ async def test_window_jumps_match_the_full_order(
         assert page["total"] == 58 and page["revision"] == revision
         assert page["stride"] == 8 and len(page["dates"]) == 9
         assert [p["asset_id"] for p in page["assets"]] == expected[start : start + 5]
-    around = await client.get(
-        base + "/window", params={**params, "around": expected[41]}
-    )
-    assert around.json()["position"] == 41
-    assert around.json()["assets"][2]["asset_id"] == expected[41]
+    requests = []
+    find = library_windows.newest_ids
+
+    async def from_anchor(session, photos, limit, offset, anchor):
+        requests.append((limit, offset, anchor))
+        return await find(session, photos, limit, offset, anchor)
+
+    monkeypatch.setattr(library_windows, "newest_ids", from_anchor)
+    scan = expected.index(str(library["photos"][-1].id))
+    for index in (0, 7, 8, 15, 16, 24, 41, scan, 57):
+        around = await client.get(
+            base + "/window", params={**params, "around": expected[index]}
+        )
+        page = around.json()
+        assert page["position"] == index
+        assert page["assets"][index - page["start"]]["asset_id"] == expected[index]
+        limit, offset, anchor = requests[-2]
+        assert (limit, offset) == (8, 0)
+        assert str(anchor[1]) == expected[index // 8 * 8]
     for missing in (library["foreign"].id, library["trashed"].id, uuid.uuid4()):
         answer = await client.get(
             base + "/window", params={**params, "around": str(missing)}
@@ -581,3 +596,91 @@ async def test_window_revisions_cover_changes_and_pairs(
         async with TestSessionLocal() as db:
             await pairing.set_stacks_pairs(db, USER, False)
             await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_window_revisions_change_only_for_effective_order_changes(
+    library, TestSessionLocal
+):
+    from backend.app.services.library_windows import revision
+
+    async with TestSessionLocal() as db:
+
+        async def stamps():
+            return [await revision(db, owner) for owner in (USER, OTHER)]
+
+        initial = await stamps()
+        photo = library["photos"][0].id
+        change = update(models.Asset).where(models.Asset.id == photo)
+        await db.execute(change.values(taken_at=models.Asset.taken_at))
+        await db.execute(change.values(created_at=datetime(2023, 5, 6)))
+        assert await stamps() == initial
+        await db.execute(change.values(taken_at=None))
+        moved = await stamps()
+        assert moved[0] != initial[0] and moved[1] == initial[1]
+        await db.execute(change.values(created_at=datetime(2024, 6, 8)))
+        imported = await stamps()
+        assert imported[0] != moved[0] and imported[1] == moved[1]
+        await db.execute(change.values(user_id=OTHER))
+        transferred = await stamps()
+        assert all(a != b for a, b in zip(imported, transferred))
+        await db.rollback()
+        assert await stamps() == initial
+
+
+@pytest.mark.asyncio
+async def test_pick_limit_caches_only_one_account_and_consistent_scores(
+    library, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import library_windows, photo_suggestions as picks
+
+    photos = library["photos"]
+    scores = models.PhotoAnalysis
+    async with TestSessionLocal() as db:
+        for index, value in enumerate((99, 98, 97, 96)):
+            db.add(scores(asset_id=photos[index].id, user_id=USER, score=value))
+        db.add(scores(asset_id=library["foreign"].id, user_id=OTHER, score=91))
+        await db.commit()
+        calls = []
+        count = picks._count_scored
+
+        async def counting(session, owner):
+            calls.append(owner)
+            return await count(session, owner)
+
+        monkeypatch.setattr(picks, "_count_scored", counting)
+
+        async def read():
+            async with TestSessionLocal() as reader:
+                return await picks.pick_limit(reader, USER)
+
+        assert await asyncio.gather(read(), read()) == [97, 97]
+        assert await picks.pick_limit(db, OTHER) == 91
+        assert await picks.pick_limit(db, USER) == 97
+        assert calls == [USER, OTHER]
+        revision = await library_windows.revision(db, USER)
+        top = scores.asset_id == photos[0].id
+        await db.execute(update(scores).where(top).values(score=99))
+        assert await picks.pick_limit(db, USER) == 97
+        assert calls == [USER, OTHER]
+        await db.execute(update(scores).where(top).values(score=20))
+        assert await picks.pick_limit(db, USER) == 96
+        assert await library_windows.revision(db, USER) == revision
+        assert await picks.pick_limit(db, OTHER) == 91
+        assert calls == [USER, OTHER, USER]
+        await db.rollback()
+        assert await picks.pick_limit(db, USER) == 97
+        await db.execute(delete(scores).where(top))
+        assert await picks.pick_limit(db, USER) == 96
+        db.add(scores(asset_id=photos[0].id, user_id=USER, score=100))
+        await db.flush()
+        assert await picks.pick_limit(db, USER) == 97
+        change = update(models.Asset).where(models.Asset.id == photos[0].id)
+        await db.execute(change.values(trashed_at=datetime(2024, 4, 5)))
+        assert await picks.pick_limit(db, USER) == 96
+        await db.execute(
+            change.values(trashed_at=None).execution_options(include_deleted=True)
+        )
+        assert await picks.pick_limit(db, USER) == 97
+        await db.execute(change.values(status=models.AssetStatus.QUEUED))
+        assert await picks.pick_limit(db, USER) == 96

@@ -138,6 +138,17 @@ class LibraryRevision(Base):
     revision: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
 
 
+class ScoreRevision(Base):
+    """AI scores can change while the order of the library remains the same."""
+
+    __tablename__ = "score_revisions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+
+
 @event.listens_for(Base.metadata, "after_create")
 def _library_triggers(metadata: Any, conn: Any, tables: list[Any], **_: Any) -> None:
     # Tools and tests build fresh databases from the models alone. On an upgrade

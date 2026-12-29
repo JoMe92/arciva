@@ -28,7 +28,7 @@ from ..services import (
     subjects,
     upright,
 )
-from ..services.assets import PhotoOrder, by_bytes, only_uploaded
+from ..services.assets import PhotoOrder, by_bytes
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -50,6 +50,7 @@ from ..services.photo_suggestions import (
     pick_condition,
     stars_condition,
 )
+from ..services.project_counts import project_page
 from ..services.turning import turn_photos
 from ..storage import PosixStorage
 from ..utils.archive_response import send_archive
@@ -75,59 +76,17 @@ async def list_hub_projects(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubProjectListResponse:
-    # Query Projects that have at least one asset linked by this user
-    # We join ProjectAsset to check user ownership of the link
-    # Group by Project to count assets
-
-    # Base query for aggregation
-    # We want: project_id, title, max(added_at), count(asset_id)
-    # Filter by user_id in ProjectAsset
-
-    q = (
-        select(
-            models.Project.id,
-            models.Project.title,
-            func.max(models.ProjectAsset.added_at).label("last_linked"),
-            func.count(models.ProjectAsset.asset_id)
-            .filter(await only_uploaded(db, current_user.id))
-            .label("asset_count"),
-        )
-        .join(
-            models.ProjectAsset,
-            models.ProjectAsset.project_id == models.Project.id,
-        )
-        .where(
-            models.ProjectAsset.user_id == current_user.id,
-        )
-        .group_by(models.Project.id)
-    )
-
-    if query:
-        term = f"%{query}%"
-        q = q.where(models.Project.title.ilike(term))
-
-    # Apply sorting
-    # Default is recently updated (linked) first
-    q = q.order_by(func.max(models.ProjectAsset.added_at).desc())
-
-    # Pagination relies on offset here since cursor logic for grouped agg
-    # is complex
-    paged_q = q.limit(limit + 1).offset(cursor)
-    result = await db.execute(paged_q)
-    rows = result.all()
+    page = project_page(current_user.id, query, cursor, limit)
+    rows = (await db.execute(page)).all()
 
     projects = []
-    has_more = False
-
-    if len(rows) > limit:
-        has_more = True
-        rows = rows[:limit]
+    has_more = bool(rows) and rows[0].has_more
 
     # The same cover as on the project card.
     covers = await load_preview_map(
         db, [row.id for row in rows], user_id=current_user.id, count=1
     )
-    for pid, title, last_linked, count in rows:
+    for pid, title, last_linked, count, _ in rows:
         previews = covers.get(pid)
         projects.append(
             schemas.ImageHubProject(

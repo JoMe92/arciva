@@ -23,6 +23,7 @@ from .folders import is_exported
 from .pairing import library_pairs, stacks_pairs
 from .photo_discard import suggested
 from .photo_suggestions import pick_limit, stars_of
+from .project_counts import project_count
 from .unfinished_uploads import given_up_since
 
 #: More than this is loaded faster from the start.
@@ -255,13 +256,5 @@ async def find_changes(
 
 async def project_total(db: AsyncSession, user_id: UUID, project_id: UUID) -> int:
     """Count visible links, checking duplicate uploads only for the few in flight."""
-    link, upload = models.ProjectAsset, models.Upload
-    all_links = select(func.count()).where(
-        link.user_id == user_id, link.project_id == project_id
-    )
-    # Probe the same account and project index for the few stand-ins.
-    # Joining uploads here can instead scan every photo and probe per row.
-    duplicates = select(upload.asset_id).where(upload.duplicate_id.is_not(None))
-    hidden = all_links.where(link.asset_id.in_(duplicates))
-    visible = all_links.scalar_subquery() - hidden.scalar_subquery()
-    return (await db.execute(select(visible))).scalar_one()
+    total = project_count(user_id, project_id, include_abandoned=True)
+    return (await db.execute(select(total))).scalar_one()

@@ -16,6 +16,7 @@ from backend.app.schema_utils import ensure_base_schema
 from backend.app.services import assets as assets_service
 from backend.app.services import library
 from backend.app.services.photo_index import PHOTO_DATE
+from backend.app.services.project_counts import project_page
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 POSTGRESQL = os.environ.get("TEST_POSTGRESQL_URL")
@@ -332,6 +333,14 @@ async def test_covers_and_trash_read_only_their_photos(app, database):
     used = "\n".join(plan for _, plan in plans)
     assert "asset_metadata_states USING INDEX ix_metadata_states_picked" in used
     assert "project_assets USING INDEX ix_project_assets_shown" in used
+    assert "TEMP B-TREE FOR GROUP BY" not in used
+
+    async def page(db) -> None:
+        await db.execute(project_page(user, None, 0, 20))
+
+    [(_, used)] = await _plans(database, page)
+    assert "COVERING INDEX ix_project_assets_shown" in used
+    assert "SCAN project_assets" not in used
     assert "TEMP B-TREE FOR GROUP BY" not in used
 
     plans = await _plans(database, trashed)

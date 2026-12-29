@@ -6,7 +6,7 @@ from typing import Any, Literal, Sequence
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import ColumnElement, Select, and_, case, exists, func, select
+from sqlalchemy import ColumnElement, Select, case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
@@ -258,18 +258,6 @@ def not_a_stand_in(asset_id: Any) -> ColumnElement[bool]:
     return ~exists().where(
         models.Upload.asset_id == asset_id, models.Upload.duplicate_id.is_not(None)
     )
-
-
-async def only_uploaded(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
-    """For the number of photos in a project: only links to photos that are there, or on
-    their way. The list also shows the places of photos that were not uploaded.
-    """
-    link = models.ProjectAsset.asset_id
-    present = not_a_stand_in(link)
-    # Avoid an empty NOT IN subquery for every link in a settled library.
-    if missing := await not_uploaded(db, user_id):
-        return and_(present, link.not_in(missing))
-    return present
 
 
 async def photo_list_json(

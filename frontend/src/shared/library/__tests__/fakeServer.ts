@@ -29,6 +29,8 @@ export class FakeServer {
   /** Photos that the server has turned, in quarters. */
   readonly turns = new Map<string, number>()
   readonly versions: { photo: string; name: string }[] = []
+  /** What the real one would not accept in a request, with a 422. */
+  refuses: RegExp | null = null
   readonly calls: { method: string; path: string; body: Record<string, unknown> }[] = []
 
   constructor() {
@@ -38,6 +40,8 @@ export class FakeServer {
       const body = JSON.parse((init?.body as string) ?? '{}')
       const method = init?.method ?? 'GET'
       this.calls.push({ method, path: pathname, body })
+      if (this.refuses?.test((init?.body as string) ?? ''))
+        return new Response('{"detail":"Invalid"}', { status: 422 })
       const answer = this.answer(method, pathname, searchParams, body)
       const [status, content] = answer ?? [404, { detail: 'Not found' }]
       return new Response(status === 204 ? null : JSON.stringify(content), { status })

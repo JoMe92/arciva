@@ -449,6 +449,64 @@ describe('a library that was taken over', () => {
       { kind: 'phone-marks' },
     ])
   })
+
+  it('sends a flag from there with its own time, next to a later star of this account', async () => {
+    const first = await start(phone, server)
+    const [{ scope }] = await first.otherLibraries()
+    await first.takeOverLibrary(scope)
+    const [{ project, photo }] = phone.rows<{ project: string; photo: string }>(
+      `SELECT i.project, i.photo FROM inProjects i JOIN photos ON photos.id = i.photo
+       WHERE photos.scope = 'second account'`
+    )
+    server.project(project)
+    server.photo(photo, JUNE, { project })
+    // It has arrived without a star.
+    phone.db.exec(`DELETE FROM changes WHERE scope = 'second account';
+      UPDATE inProjects SET rating = NULL, editsJson = NULL WHERE project = '${project}';
+      UPDATE projects SET confirmed = 1 WHERE id = '${project}'`)
+    const later = () => new Promise((done) => setTimeout(done, 5))
+    await later()
+
+    phone.scope = scope
+    phone.rules = [ruleFor(P)]
+    const back = await start(phone, server)
+    await back.ask(...mark(P, [ONE], { picked: true }))
+    const [{ at }] = phone.rows<{ at: number }>(
+      "SELECT at FROM changes WHERE kind = 'phone-marks' AND scope = ? AND photo = ?",
+      scope,
+      ONE
+    )
+    await later()
+    // The row is newer than its flag now.
+    await back.ask(...edit(P, ONE, GRAIN))
+
+    phone.scope = 'second account'
+    phone.rules = []
+    const mine = await start(phone, server)
+    await later()
+    const setOnServer = (value: number) =>
+      phone.db.prepare('UPDATE photos SET onServer = ? WHERE id = ?').run(value, photo)
+    setOnServer(0)
+    await mine.ask(...mark(project, [photo], { rating: 3 }))
+    await mine.takeOverLibrary(scope)
+    setOnServer(1)
+    server.calls.length = 0
+    await mine.sendLibrary()
+    expect(server.marks(project, photo)).toMatchObject({
+      rating: 3,
+      flag: 'picked',
+      edits: { quick_fix: GRAIN },
+    })
+    const said = server
+      .asked('POST', /device-changes/)
+      .flatMap(({ body }) => body.photos as { marks?: { changed_at: string; now: object } }[])
+    expect(
+      said.flatMap(({ marks }) =>
+        marks && 'flag' in marks.now ? [Date.parse(marks.changed_at)] : []
+      )
+    ).toEqual([at])
+    expect(changes().filter((change) => change.project === project)).toEqual([])
+  })
 })
 
 describe('the library of the phone, which never had an account', () => {

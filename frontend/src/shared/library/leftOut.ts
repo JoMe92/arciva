@@ -31,6 +31,10 @@ export const leftOut = (lib: Library, project: string) => {
   }
 }
 
+/** In a statement, with the scope as its value: the user has taken this photo out of this project. */
+export const isLeftOut = (project: string, photo: string) =>
+  `EXISTS (SELECT 1 FROM facts f WHERE f.scope = ? AND f.name = '${LEFT}' || ${project} || '/' || ${photo})`
+
 /** The project was deleted here, and nothing makes it again. */
 export const isDeleted = async (lib: Library, project: string) =>
   Boolean(

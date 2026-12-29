@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
-import { GRAIN, mark, ONE, P, Q, start, THREE, TWO } from './start'
+import { edit, GRAIN, mark, ONE, P, Q, start, THREE, TWO } from './start'
 
 /** Projects, stars and edits as a file, and back into a library. */
 
@@ -340,4 +340,201 @@ it('neither saves nor changes anything of another account', async () => {
   expect(others()).toEqual(before)
   expect((await save(page)).text).not.toMatch(/secret/i)
   expect(phone.rows('SELECT rating FROM inProjects WHERE photo = ?', ONE)).toEqual([{ rating: 5 }])
+})
+
+describe('what comes from a file', () => {
+  const MARKED = { rating: null, label: 'Red', flag: 'picked' }
+  /** Only the label and the flag, which were set on another day. */
+  async function marked() {
+    const page = await used()
+    phone.db
+      .prepare(
+        'UPDATE inProjects SET rating = NULL, label = ?, flag = ?, updatedAt = ? WHERE photo = ?'
+      )
+      .run(MARKED.label, MARKED.flag, NOW, ONE)
+    return (await save(page)).text
+  }
+  /** The account takes the library over, and its photo is on the server. */
+  async function login() {
+    phone.scope = 'server account'
+    const page = await load('account')
+    await page.takeOverLibrary('')
+    const [{ project }] = phone.rows<{ project: string }>(
+      'SELECT project FROM inProjects WHERE photo = ?',
+      ONE
+    )
+    server.project(project)
+    server.photo(ONE, NOW, { project, sha: RED })
+    phone.db.prepare('UPDATE photos SET onServer = 1 WHERE id = ?').run(ONE)
+    return { page, project }
+  }
+
+  it('reaches the server with its own time, next to a later star', async () => {
+    const text = await marked()
+    const page = await load()
+    phone.db.exec(`UPDATE inProjects SET label = NULL, flag = NULL, editsJson = NULL;
+      DELETE FROM changes WHERE kind IN ('phone-marks', 'phone-edits')`)
+    await rate(page, P, ONE, 3)
+    await page.read(text)
+    const { page: mine, project } = await login()
+    await mine.sendLibrary()
+    expect(server.marks(project, ONE)).toMatchObject({
+      rating: 3,
+      color_label: 'Red',
+      flag: 'picked',
+      edits: { quick_fix: GRAIN },
+    })
+    const said = server
+      .asked('POST', /device-changes/)
+      .flatMap(({ body }) => body.photos as { marks?: { changed_at: string; now: object } }[])
+    expect(said.find(({ marks }) => marks && 'flag' in marks.now)?.marks?.changed_at).toBe(
+      new Date(NOW).toISOString()
+    )
+    expect(
+      phone.rows("SELECT kind FROM changes WHERE kind IN ('phone-marks', 'phone-edits')")
+    ).toEqual([])
+  })
+
+  it('replaces nothing that somebody has said later on the server', async () => {
+    const text = await marked()
+    const page = await load()
+    phone.db.exec(`UPDATE inProjects SET label = NULL, flag = NULL, editsJson = NULL;
+      DELETE FROM changes WHERE kind IN ('phone-marks', 'phone-edits')`)
+    await rate(page, P, ONE, 3)
+    await page.read(text)
+    const { page: mine, project } = await login()
+    Object.assign(server.marks(project, ONE)!, { color_label: 'Blue' })
+    server.projects.get(project)!.markedAt.set(ONE, NOW + 1)
+    await mine.sendLibrary()
+    expect(server.marks(project, ONE)).toMatchObject({
+      rating: 3,
+      color_label: 'Blue',
+      flag: 'picked',
+    })
+  })
+
+  it('does not put a photo back that was taken out of the project', async () => {
+    const page = await used()
+    await page.ask(...mark(P, [ONE], { rating: 5 }))
+    const { text } = await save(page)
+    await page.ask(`/v1/projects/${P}/assets:remove`, 'POST', { asset_ids: [ONE] })
+    const state = () => [
+      phone.rows('SELECT project, photo FROM inProjects ORDER BY photo'),
+      phone.rows('SELECT kind, project, photo, at FROM changes ORDER BY kind, photo'),
+      phone.rows("SELECT name, value FROM facts WHERE name LIKE 'left/%'"),
+    ]
+    const before = state()
+    await page.read(text)
+    expect(state()).toEqual(before)
+    await page.ask(`/v1/projects/${P}/assets:restore`, 'POST', { asset_ids: [ONE] })
+    expect(
+      phone.rows('SELECT kind FROM changes WHERE photo = ? GROUP BY kind HAVING count(*) > 1', ONE)
+    ).toEqual([])
+    expect(phone.rows("SELECT name FROM facts WHERE name LIKE 'left/%'")).toEqual([])
+    expect(links()).toContainEqual(expect.objectContaining({ sha256: RED, rating: 5 }))
+  })
+
+  it('brings back a project that was deleted here', async () => {
+    const page = await used()
+    const { text } = await save(page)
+    await page.ask(`/v1/projects/${P}/assets:remove`, 'POST', { asset_ids: [TWO] })
+    const { status } = await page.ask(`/v1/projects/${P}`, 'DELETE', { confirm_title: 'Trip' })
+    expect(status).toBeLessThan(300)
+    await page.read(text)
+    expect(links().map(({ sha256 }) => sha256)).toEqual([RED, BLUE])
+  })
+})
+
+describe('a project that the server has deleted', () => {
+  const titles = (text: string) =>
+    (
+      JSON.parse(text) as { projects: { title: string; photos: { rating: number }[] }[] }
+    ).projects.map(({ title, photos }) => [title, photos.map(({ rating }) => rating)])
+  const gone = async () => {
+    const page = await used()
+    await page.ask('/v1/projects', 'POST', { id: Q, title: 'Still there' })
+    phone.db.exec(`UPDATE projects SET gone = 1 WHERE id = '${P}'; DELETE FROM changes`)
+    return page
+  }
+
+  it('is not in the file, and nothing reminds of it', async () => {
+    const page = await gone()
+    expect(titles((await save(page)).text)).toEqual([['Still there', []]])
+    expect(await page.editsState(page.lib())).toMatchObject({ hasNew: false, remind: false })
+  })
+
+  it('is there with the photos that have changes which never reached the server', async () => {
+    const page = await gone()
+    phone.db.exec(`INSERT INTO changes (id, scope, kind, project, photo, at)
+      VALUES ('waits', '', 'phone-marks', '${P}', '${ONE}', ${NOW})`)
+    expect(titles((await save(page)).text)).toEqual([
+      ['Trip', [5]],
+      ['Still there', []],
+    ])
+    expect(await page.editsState(page.lib())).toMatchObject({ hasNew: true })
+  })
+
+  it('leaves such changes to another project of the photo', async () => {
+    const page = await gone()
+    phone.db.exec(`INSERT INTO changes (id, scope, kind, project, photo, at)
+      VALUES ('waits', '', 'phone-marks', '${P}', '${ONE}', ${NOW})`)
+    await page.ask(`/v1/projects/${Q}/assets:link`, 'POST', { asset_ids: [ONE] })
+    expect(titles((await save(page)).text)).toEqual([['Still there', [5]]])
+  })
+})
+
+describe('edits that make no sense', () => {
+  const SENSELESS = { exposure: { exposure: 'much' }, grain: { amount: 'some' } }
+  /** The file of `used`, with other edits of its first photo. */
+  const withEdits = async (value: object) => {
+    const file = JSON.parse((await save(await used())).text) as {
+      projects: { photos: { rating: number; edits: object }[] }[]
+    }
+    file.projects[0].photos.find(({ rating }) => rating)!.edits = value
+    return JSON.stringify(file)
+  }
+
+  it.each([
+    { crop: 5 },
+    { layers: {} },
+    { layers: [null] },
+    { layers: [{ mask: 5 }] },
+    { layers: [{ mask: [], adjustments: { pointColors: [null] } }] },
+    { pointColors: [null] },
+    { retouch: ['x'] },
+  ])('are refused with the file if the editor would stop at %j', async (value) => {
+    const text = await withEdits(value)
+    const { parseEdits } = await import('../editsFile')
+    expect(() => parseEdits(text)).toThrow(/Nothing was changed\.$/)
+  })
+
+  it('count as none in the editor, and stop neither the lists nor what else is sent', async () => {
+    const text = await withEdits(SENSELESS)
+    newPhone()
+    phone.photo({ id: ONE, sha256: RED })
+    phone.photo({ id: TWO, sha256: BLUE })
+    const alone = await load()
+    await alone.read(text)
+    const [{ id }] = phone.rows<{ id: string }>("SELECT id FROM projects WHERE title = 'Trip'")
+    await alone.ask(...edit(id, TWO, GRAIN))
+    expect((await alone.ask(`/v1/projects/${id}/assets`)).body).toHaveLength(2)
+    const { quickFixStateFromApi } = await import('../../../features/workspace/quickFixState')
+    expect(quickFixStateFromApi(SENSELESS)).toEqual(quickFixStateFromApi({}))
+
+    phone.scope = 'server account'
+    const mine = await load('account')
+    await mine.takeOverLibrary('')
+    const [{ project }] = phone.rows<{ project: string }>('SELECT DISTINCT project FROM inProjects')
+    server.project(project)
+    for (const [photo, sha] of [
+      [ONE, RED],
+      [TWO, BLUE],
+    ])
+      server.photo(photo, NOW, { project, sha })
+    phone.db.exec('UPDATE photos SET onServer = 1')
+    server.refuses = /"much"/
+    await mine.sendLibrary()
+    expect(server.marks(project, TWO)?.edits).toEqual({ quick_fix: GRAIN })
+    expect(await mine.waitingChanges()).toMatchObject([{ photo: ONE, reason: 'refused' }])
+  })
 })

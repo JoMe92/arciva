@@ -344,6 +344,21 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** a user reads a file, and a photo was edited on this phone after the file was saved
 - **THEN** the newer edits stay
 
+#### Scenario: What the file adds reaches the server later
+
+- **WHEN** a file adds a flag to a photo that got a star on this phone after the file was saved, and the user connects the phone with a server
+- **THEN** the server gets both, each with its own time, and what somebody has said later there stays
+
+#### Scenario: The user has taken something out
+
+- **WHEN** a user reads a file with a photo that they have removed from Arciva, or have taken out of the project, on this phone
+- **THEN** it stays removed, or out of the project
+
+#### Scenario: The server has deleted a project
+
+- **WHEN** a user saves a file, and a project was deleted on the server before they went on without it
+- **THEN** the file has only those of its photos that have changes which never reached the server
+
 #### Scenario: Broken file
 - **WHEN** a user reads a file that is broken, cut off or not of Arciva
 - **THEN** the app says so, and nothing changes

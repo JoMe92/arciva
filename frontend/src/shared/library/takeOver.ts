@@ -1,10 +1,11 @@
 import { callNative } from '../native'
 import { sharedSteps } from './bringHere'
-import { copyLeft, forgetDeleted } from './leftOut'
+import { copyLeft, forgetDeleted, isLeftOut } from './leftOut'
 import type { Library } from './library'
 import { PHONE_PROJECT, settlePhoneProject, UNTOUCHED } from './phoneProject'
 import { FIELDS } from './projects'
-import { findLost, loginMark, NEW_ID, type Step } from './rows'
+import { findLost, loginMark, NEW_ID, type Step, type Value } from './rows'
+import { MARKS, type MarkName } from './waiting'
 
 /**
  * The libraries of other servers and accounts on this phone. Each stays as it is, and nobody sees
@@ -166,9 +167,102 @@ function renameSteps(from: string, to: string, since: number): Step[] {
   ]
 }
 
-const MARKS = ['rating', 'label', 'flag', 'editsJson']
+const SET = [...MARKS, 'editsJson'] as const
 /** Of the row `k` here and the new one `n`. */
 const IS_LATER = 'coalesce(k.updatedAt, -1) < coalesce(n.updatedAt, 0)'
+/** What the row here gets from the new one: what was said later there, or never here. */
+const comes = (name: (typeof SET)[number]) =>
+  `(n.${name} IS NOT NULL AND n.${name} IS NOT k.${name} AND (k.${name} IS NULL OR ${IS_LATER}))`
+
+type Part = { sql: string; values: Value[] }
+
+/**
+ * The photos `n` in projects of the other library, with the IDs of this one, and what is here
+ * already as `k`. What the user has taken out of a project here stays out of it.
+ */
+const pairs = (from: string, to: string, since: number): Part => ({
+  sql: `(SELECT * FROM (SELECT ${mapped('project', 'i.project')} AS project,
+             ${mapped('photo', 'i.photo')} AS photo, i.project AS oldProject, i.photo AS oldPhoto,
+             i.rating, i.label, i.flag, i.editsJson, i.addedAt, i.updatedAt
+           FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
+           JOIN projects ON projects.id = i.project AND projects.scope = ?
+           WHERE coalesce(i.updatedAt, i.addedAt, 0) > ?) m
+         WHERE NOT ${isLeftOut('m.project', 'm.photo')}) n
+        LEFT JOIN inProjects k ON k.project = n.project AND k.photo = n.photo`,
+  values: [to, to, from, from, since, to],
+})
+
+/** `{"times":{"rating":1,"flag":2}}`, see `timesOf` in waiting.ts. `at` is null for what is not in it. */
+const timesJson = (at: (name: MarkName) => string) =>
+  `'{"times":{' || substr(${MARKS.map((name) => `coalesce(',"${name}":' || ${at(name)}, '')`).join(' || ')}, 2) || '}'`
+
+/**
+ * When the other library was told a mark. SQLite of Android 8 cannot read JSON, but a cast reads the
+ * digits at the start of a text. Without a waiting change, only the row has a time.
+ */
+function saidAt(name: MarkName, from: string): Part {
+  const json = "coalesce(c.dataJson, '')"
+  const times = `substr(${json}, instr(${json}, '"times":{'))`
+  const own = `substr(${times}, 1, instr(${times}, '}'))`
+  const key = `"${name}":`
+  return {
+    sql: `max(1, coalesce((SELECT max(CASE WHEN instr(${json}, '"times":{') = 0 THEN c.at
+              WHEN instr(${own}, '${key}') = 0 THEN NULL
+              ELSE CAST(substr(${own}, instr(${own}, '${key}') + ${key.length}) AS INTEGER) END)
+            FROM changes c WHERE c.scope = ? AND c.kind = 'phone-marks'
+            AND c.project = n.oldProject AND c.photo = n.oldPhoto), n.updatedAt, n.addedAt, 1))`,
+    values: [from],
+  }
+}
+
+/**
+ * Before the copy: what comes from the other library has to be sent, with the time of that one. So
+ * it replaces nothing on a server that somebody has said later. What waits here keeps its own time.
+ */
+function noteSteps(from: string, to: string, since: number): Step[] {
+  const all = pairs(from, to, since)
+  const said = MARKS.map((name) => ({ name, ...saidAt(name, from) }))
+  return [
+    {
+      // Without a list, the change would also name what comes now, and with its own time.
+      sql: `UPDATE changes SET dataJson = coalesce((SELECT ${timesJson((name) => `CASE WHEN k.${name} IS NULL THEN NULL ELSE changes.at END`)}
+              FROM inProjects k WHERE k.project = changes.project AND k.photo = changes.photo),
+              '{"times":{}') || CASE WHEN length(dataJson) > 2 THEN ',' || substr(dataJson, 2) ELSE '}' END
+            WHERE scope = ? AND kind = 'phone-marks' AND instr(coalesce(dataJson, ''), '"times":{') = 0`,
+      values: [to],
+    },
+    {
+      sql: `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
+            SELECT ${NEW_ID}, ?, 'phone-marks', project, photo, ${timesJson((name) => name)} || '}',
+              max(${MARKS.map((name) => `coalesce(${name}, 0)`).join(', ')})
+            FROM (SELECT n.project, n.photo, ${said.map(({ name, sql }) => `CASE WHEN ${comes(name)} THEN ${sql} END AS ${name}`).join(', ')}
+              FROM ${all.sql})
+            WHERE coalesce(${MARKS.join(', ')}) IS NOT NULL`,
+      values: [to, ...said.flatMap(({ values }) => values), ...all.values],
+    },
+    {
+      sql: `DELETE FROM changes WHERE scope = ? AND kind = 'phone-edits' AND project || '/' || photo IN
+              (SELECT n.project || '/' || n.photo FROM ${all.sql} WHERE ${comes('editsJson')})`,
+      values: [to, ...all.values],
+    },
+    {
+      sql: `INSERT INTO changes (id, scope, kind, project, photo, at)
+            SELECT ${NEW_ID}, ?, 'phone-edits', n.project, n.photo, max(coalesce(
+              (SELECT max(c.at) FROM changes c WHERE c.scope = ? AND c.kind = 'phone-edits'
+                 AND c.project = n.oldProject AND c.photo = n.oldPhoto), n.updatedAt, n.addedAt, 1))
+            FROM ${all.sql} WHERE ${comes('editsJson')} GROUP BY n.project, n.photo`,
+      values: [to, from, ...all.values],
+    },
+    {
+      sql: `INSERT INTO changes (id, scope, kind, project, photo, at)
+            SELECT ${NEW_ID}, ?, 'link', n.project, n.photo, max(coalesce(n.updatedAt, n.addedAt, 0))
+            FROM ${all.sql} WHERE k.photo IS NULL AND NOT EXISTS (SELECT 1 FROM changes c
+              WHERE c.scope = ? AND c.kind = 'link' AND c.project = n.project AND c.photo = n.photo)
+            GROUP BY n.project, n.photo`,
+      values: [to, ...all.values, to],
+    },
+  ]
+}
 
 /** `editsJson` always has this form, see `jsonOf` in writes.ts. */
 const EDITS = '{"quick_fix":'
@@ -213,17 +307,7 @@ export function copySteps(
     sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'",
     values: [to],
   }
-  const change = (kind: string, condition: string): Step => ({
-    sql: `INSERT INTO changes (id, scope, kind, project, photo, at)
-          SELECT ${NEW_ID}, ?, '${kind}', i.project, i.photo, coalesce(i.updatedAt, i.addedAt, 0)
-          FROM inProjects i JOIN projects p ON p.id = i.project AND p.scope = ?
-          JOIN photos ON photos.id = i.photo AND photos.scope = ?
-          WHERE (${condition}) AND coalesce(i.updatedAt, i.addedAt, 0) > ? AND i.project IN
-            (SELECT value FROM facts WHERE scope = ? AND name LIKE 'take.project/%')
-          AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = p.scope AND c.kind = '${kind}'
-                          AND c.project = i.project AND c.photo = i.photo)`,
-    values: [to, to, to, since, to],
-  })
+  const all = pairs(from, to, since)
   return [
     forget,
     {
@@ -279,32 +363,16 @@ export function copySteps(
       values: [to, to, from],
     },
     ...(keepAs ? [keepReplaced(from, to, now, keepAs)] : []),
+    ...noteSteps(from, to, since),
     {
       // The same photo in the same project: what was said later counts. What was never set on one side
       // comes from the other, as the app itself puts photos into projects.
       sql: `INSERT OR REPLACE INTO inProjects (project, photo, rating, label, flag, editsJson, addedAt, updatedAt)
-            SELECT n.project, n.photo, ${MARKS.map((name) => `CASE WHEN ${IS_LATER} THEN coalesce(n.${name}, k.${name}) ELSE coalesce(k.${name}, n.${name}) END`).join(', ')},
+            SELECT n.project, n.photo, ${SET.map((name) => `CASE WHEN ${comes(name)} THEN n.${name} ELSE k.${name} END`).join(', ')},
               coalesce(k.addedAt, n.addedAt),
               CASE WHEN ${IS_LATER} THEN n.updatedAt ELSE k.updatedAt END
-            FROM (SELECT ${mapped('project', 'i.project')} AS project,
-                ${mapped('photo', 'i.photo')} AS photo, i.rating, i.label, i.flag, i.editsJson,
-                i.addedAt, i.updatedAt
-              FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
-              JOIN projects ON projects.id = i.project AND projects.scope = ?
-              WHERE coalesce(i.updatedAt, i.addedAt, 0) > ?) n
-            LEFT JOIN inProjects k ON k.project = n.project AND k.photo = n.photo
-            WHERE ${IS_LATER} OR ${MARKS.map((name) => `(k.${name} IS NULL AND n.${name} IS NOT NULL)`).join(' OR ')}`,
-      values: [to, to, from, from, since],
-    },
-    {
-      // A change that waits since the earlier copy does not name what has just come.
-      sql: `UPDATE changes SET dataJson = NULL, at = (SELECT i.updatedAt FROM inProjects i
-              WHERE i.project = changes.project AND i.photo = changes.photo)
-            WHERE scope = ? AND kind IN ('phone-marks', 'phone-edits')
-            AND project IN (SELECT value FROM facts WHERE scope = ? AND name LIKE 'take.project/%')
-            AND at < (SELECT i.updatedAt FROM inProjects i
-              WHERE i.project = changes.project AND i.photo = changes.photo)`,
-      values: [to, to],
+            FROM ${all.sql} WHERE ${IS_LATER} OR ${SET.map(comes).join(' OR ')}`,
+      values: all.values,
     },
     {
       sql: `INSERT INTO changes (id, scope, kind, project, at)
@@ -313,15 +381,14 @@ export function copySteps(
             AND id NOT IN (SELECT value FROM facts WHERE scope = ? AND name LIKE '${COPIED_PROJECT}%')`,
       values: [to, to, to, to],
     },
-    change('link', '1'),
-    change('phone-marks', 'coalesce(i.rating, i.label, i.flag) IS NOT NULL'),
-    change('phone-edits', 'i.editsJson IS NOT NULL'),
     {
       sql: `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
-            SELECT ${NEW_ID}, ?, kind, ${mapped('project', 'project')}, ${mapped('photo', 'photo')},
-              dataJson, at
-            FROM changes WHERE scope = ? AND kind IN ('version', 'look') AND at > ?`,
-      values: [to, to, to, from, since],
+            SELECT ${NEW_ID}, ?, kind, project, photo, dataJson, at FROM
+              (SELECT kind, ${mapped('project', 'project')} AS project,
+                 ${mapped('photo', 'photo')} AS photo, dataJson, at
+               FROM changes WHERE scope = ? AND kind IN ('version', 'look') AND at > ?) m
+            WHERE m.photo IS NULL OR NOT ${isLeftOut('m.project', 'm.photo')}`,
+      values: [to, to, to, from, since, to],
     },
     {
       sql: `INSERT OR REPLACE INTO facts (scope, name, value)

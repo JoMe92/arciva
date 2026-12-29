@@ -4,6 +4,7 @@ import { PHONE_PROJECT, putIntoPhoneProject, UNTOUCHED } from './phoneProject'
 import { checksum, NEW_ID, parts, type Step, type Value } from './rows'
 import { COPIED, COPIED_PROJECT, copySteps } from './takeOver'
 import { dataOf } from './waiting'
+import { adopt } from './writes'
 
 /**
  * Projects, stars and edits as a file, which is their only protection without a server. It names
@@ -89,10 +90,20 @@ type LinkRow = {
   updatedAt: number | null
 }
 
+/**
+ * A project that the server has deleted is not shown any more, and not saved. The exception are
+ * photos `i` with changes that never reached the server and that have no other project: "This
+ * phone" shows them as waiting, and the file is their only copy.
+ */
+const COUNTS = `(projects.gone = 0 OR EXISTS (SELECT 1 FROM changes c WHERE c.scope = projects.scope
+  AND c.project = i.project AND c.photo = i.photo AND c.kind IN ('phone-marks', 'phone-edits', 'version')))`
+
 /** All that the user has made here. Null if there is nothing. */
 export async function editsToSave(lib: Library, now = Date.now()): Promise<ToSave | null> {
+  // Changes of a deleted project go to another one of the photo, as before each sending.
+  await adopt(lib)
   const chosen = `FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
-    JOIN projects ON projects.id = i.project AND projects.scope = photos.scope
+    JOIN projects ON projects.id = i.project AND projects.scope = photos.scope AND ${COUNTS}
     WHERE (coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL OR projects.id NOT IN
       (SELECT value FROM facts WHERE scope = '' AND name = '${PHONE_PROJECT}'))`
   const unread = await lib.allRows<{ id: string }>(
@@ -164,7 +175,9 @@ export async function editsToSave(lib: Library, now = Date.now()): Promise<ToSav
   }>(
     `SELECT id, title, dataJson, createdAt, updatedAt, id IN
        (SELECT value FROM facts WHERE scope = '' AND name = '${PHONE_PROJECT}') AS phone
-     FROM projects WHERE scope = ? AND NOT (scope = '' AND ${UNTOUCHED}) ORDER BY createdAt, id`,
+     FROM projects WHERE scope = ? AND NOT (scope = '' AND ${UNTOUCHED})
+       AND (gone = 0 OR EXISTS (SELECT 1 FROM inProjects i WHERE i.project = projects.id AND ${COUNTS}))
+     ORDER BY createdAt, id`,
     lib.scope
   )
   const looks = await lib.allRows<{ dataJson: string; at: number }>(
@@ -250,9 +263,32 @@ function isPlain(value: unknown, depth = 0): boolean {
     ([name, part]) => name !== '__proto__' && isPlain(part, depth + 1)
   )
 }
+
+/** The parts of edits that are not a group of fields. */
+const LISTS = ['pointColors', 'retouch', 'layers']
+const VALUES = ['profile', 'neutral']
+
+/**
+ * The editor walks through the lists, and counts any other wrong value as not set. Whether each
+ * number makes sense is for the server to say: it refuses this photo alone, and the rest goes on.
+ */
+function hasShape(value: Edits): boolean {
+  const areFields = (entries: unknown) => Array.isArray(entries) && entries.every(isFields)
+  return Object.entries(value).every(([name, part]) => {
+    if (part === null || VALUES.includes(name)) return true
+    if (!LISTS.includes(name)) return isFields(part)
+    if (!areFields(part)) return false
+    return (part as Fields[]).every(
+      ({ mask, adjustments }) =>
+        (mask == null || areFields(mask)) &&
+        (adjustments == null || (isFields(adjustments) && hasShape(adjustments)))
+    )
+  })
+}
 function edits(value: unknown): Edits {
   const found = fields(value)
-  return isPlain(found) && JSON.stringify(found).length <= MAX_EDITS ? found : fail()
+  const isFine = isPlain(found) && hasShape(found) && JSON.stringify(found).length <= MAX_EDITS
+  return isFine ? found : fail()
 }
 /** Masks and patches are files of a server, which the phone does not have. */
 const needsImages = (value: Edits) => /"image":"/.test(JSON.stringify(value))
@@ -587,7 +623,8 @@ export async function editsState(lib: Library, now = Date.now()): Promise<EditsS
   const facts = await factsOf(lib)
   const saved = facts.get(SAVED) ?? null
   const row = await lib.one(
-    `SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo WHERE photos.scope = ?
+    `SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
+     JOIN projects ON projects.id = i.project AND ${COUNTS} WHERE photos.scope = ?
      AND coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL
      AND coalesce(i.updatedAt, i.addedAt, 0) > ? LIMIT 1`,
     lib.scope,

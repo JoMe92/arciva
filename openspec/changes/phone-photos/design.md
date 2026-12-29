@@ -297,11 +297,13 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 - **The file** has projects, stars, flags, labels, edits, versions and saved looks, and names the photos by their checksum. Android asks where it goes.
   - It is not encrypted, and the page says that whoever has it can read the names of projects and photos. It has no email, no address of a server, no token and no place on the phone. It has no parts of pictures either: masks and patches that were found by a server are files there, and the edits only name them. The phone leaves such edits out when it reads a file.
   - A photo that nobody can read any more, and whose checksum is not known, is left out, and the app says how many.
-- **Reading a file** treats it as input from a stranger. It may have up to 64 MB, and everything in it is checked before the first row is written. If one value is wrong, nothing changes. A time in the future counts as now, so it cannot win against later changes. Then the content is taken over as from another library of the phone, in one step:
+- **A project that the server has deleted** is not in the file. If changes of its photos have never reached the server, they first go to another project of the photo, as before each sending. Without one, the project is in the file with only these photos, because "This phone" shows these changes as waiting, and the file is their only copy.
+- **Reading a file** treats it as input from a stranger. It may have up to 64 MB, and everything in it is checked before the first row is written. If one value is wrong, nothing changes. Edits are checked for their form, so that no list stops the editor. A number that makes no sense counts there as not set, and the server refuses this photo alone: "This phone" says so, and the rest is sent. A time in the future counts as now, so it cannot win against later changes. Then the content is taken over as from another library of the phone, in one step:
   - The same photo is found by its checksum, whatever its name or album is. For photos that are not on the phone, the stars and edits wait until they come.
-  - What is newer on the phone stays. Edits that are replaced stay as the version "Before reading a file". What was never set on one side comes from the other.
+  - What is newer on the phone stays. Edits that are replaced stay as the version "Before reading a file". What was never set on one side comes from the other. Once there is an account, it is sent with the time of the side it comes from, so it replaces nothing that somebody has said later on the server.
   - The same file can be read twice, and changes nothing then.
-  - A photo that was removed from Arciva on this phone stays removed. The file itself does not say which photos were removed, because nobody could tell whether that is newer than what the user has done here since then.
+  - A photo that was taken out of a project here stays out of it. A project that was deleted here comes back, because that is what the file is for.
+  - A photo that was removed from Arciva on this phone stays removed, also if the library has broken since then and the file is read before the app has looked at the gallery. The file itself does not say which photos were removed, because nobody could tell whether that is newer than what the user has done here since then.
   - "Phone photos" of the file goes into the one of this phone.
 - **No backup by Android.** The app has the backup of the system switched off, and it would take nothing above 25 MB. It stays off. The protection of edits without a server is "Save as a file".
 
@@ -313,7 +315,7 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 2. The user sets the rules of the backup. Photos are sent with their IDs, projects are created with theirs, changes follow. Sending a project twice changes nothing, which the server already guarantees.
 3. Until a photo has arrived, it is "On phone", as above. Nothing has to be done at once, and nothing is asked twice.
 
-If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects.
+If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects. A mark that comes this way keeps the time at which it was set there.
 
 **The question at the first login** is about a library that never had an account.
 

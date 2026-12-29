@@ -21,6 +21,8 @@ data class PhotoRow(
     val sha256: String? = null,
     val replacedBy: String? = null,
     val onServer: Boolean = false,
+    /** What the gallery says instead of `taken`, if that was read in the file. Both find the photo again. */
+    val fileDate: Long? = null,
 ) {
     companion object {
         const val HERE = "here"
@@ -33,8 +35,8 @@ data class PhotoRow(
         const val DELETED = "deleted"
 
         /**
-         * The user has removed it from Arciva without a server. The file stays in the gallery, and
-         * stars and edits stay here in case the photo comes back. No backup sends it.
+         * The user has removed it from Arciva without a server. Whatever happens to the file, only the
+         * user brings the photo back, with its stars and edits. No backup sends it.
          */
         const val REMOVED = "removed"
 
@@ -74,6 +76,8 @@ data class PlaceRow(
     val taken: Long,
     /** Changes with the file. */
     val version: String,
+    /** Whether the date in the file was read. Null if Android knows it, so nobody has to. */
+    val isRead: Boolean? = null,
 )
 
 /** Stars, label, flag and edits of a photo in a project. */

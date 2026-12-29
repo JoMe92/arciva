@@ -39,6 +39,8 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
   - Measured on 2026-12-28 on the Redmi A3 with Android 15, for 62 minutes each: Wi-Fi without the check of Android, server not there, one photo waits, screen off, without power as far as the apps know. v0.55.1: no try of the backup. With 2.16: 4 tries. Its jobs, with the one that notices new photos, took 1.2 seconds in all. The use of the battery itself was not measured
   - Then the server was back, still without that check: two photos were sent in the background, unchanged. That took 8 minutes, as the pause after each failed try gets longer
 - [ ] 2.18 Checked on the Redmi A3 with a SIM card, together with 6.10: Android uses mobile data instead of a Wi-Fi without internet, and the app says so
+- [x] 2.19 A server that is not there: the pause of the backup and of the import of a card is 30 minutes at most, and opening the app ends it
+- [x] 2.20 Checked on the Redmi A3: how long photos wait once the server is back. Unplugged, screen off, lying still: 108 minutes, as Android only let the app run in its own windows, 18 to 121 minutes apart. The pause of 30 minutes was never reached there. On USB power, one run each: 16 minutes with the limit, 41 without
 
 ## 3. State of the backup
 - [x] 3.1 `BackupLog` keeps the rule and the time of each file
@@ -80,18 +82,24 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 ## 5. Without a server
 - [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over
 - [x] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
-- [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library. The app makes the project "Phone photos", and one that nobody has touched does not count as own work when a server is connected (`hasNews`), with a test
+- [x] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library. The app makes the project "Phone photos", and one that nobody has touched does not count as own work when a server is connected (`hasNews`), with a test
 - [x] 5.15 Screenshots by their album, without a server
-- [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
-- [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
-- [ ] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
-- [ ] 5.16 Photos that other apps share without a server belong to the phone. They never go by themselves to an account that logs in later, with a test. Before the button of 5.1
-- [ ] 5.13 Only selected photos allowed: show these, offer to allow all
+- [x] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
+- [x] 5.5 Remove from Arciva, and delete from the phone as a second question. Take photos out of a project and delete projects. With tests: the next look at the gallery neither puts a photo back nor makes a project again, also after a login. Deleting from the phone only uses the trash of Android with its own question, and is not offered before Android 11
+- [x] 5.21 An import of a shared photo waits for the first look at the whole gallery, about half a minute with 53,000 files on a slow phone. The page "Import" says that it is still working. Every later import takes about a second there, as it does not look at the whole gallery again
+- [x] 5.22 Photos that the user has removed stay removed if the file of the library breaks, for each library on its own, also after a login has taken it over. Whoever has removed nothing notices nothing
+- [x] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
+- [x] 5.16 Photos that other apps share without a server belong to the phone. They never go by themselves to an account that logs in later, with a test. Before the button of 5.1
+- [x] 5.13 Only selected photos allowed: show these, offer to allow all
+- [x] 5.18 The date of photos for which Android has none: many cameras write no time zone, and a copy from a card or another app then counts as taken at the time of the copy. The app reads it from the file, before the button of 5.1. A library of 0.55.1 stays as it is, and nothing is sent again
+- [ ] 5.20 The date of films on the server: the app sends the local time of a film with its distance to UTC, of the time zone on that day. It only counts instead of `QuickTime:CreateDate`: a correction by the user and a local time in the file go first. Without a date, for 1904, 1970 or the future, or more than a day from `CreateDate`, all stays as it is. It has a name in `features.py`, so that the app sends it only to a server that knows it. Films that are there already do not change without a word. Tests for half past midnight in summer and winter, a second account and an older server. Not needed for the next version
 - [x] 5.6 Everything that needs a server is hidden or says so. Tests open each page and count every request that wants to leave the phone
-- [ ] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow. Settings of the interface move along, with a test for new keys. The app is killed at each step of the change of address. A failed login leads back to the phone alone
-- [ ] 5.8 Logout asks what happens with the library of the phone. The app still knows from before the connection that it was used without a server (`alone`), and would open the library of the phone at once after the server is left. That must not get around the answer: with "Keep locked", nothing of the account is shown there, with a test
+- [x] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow. Settings of the interface move along, with a test for new keys. The app is killed at each step of the change of address. A failed login leads back to the phone alone
+- [x] 5.8 Logout asks what happens with the library of the phone. The app still knows from before the connection that it was used without a server (`alone`), and would open the library of the phone at once after the server is left. That must not get around the answer: with "Keep locked", nothing of the account is shown there, with a test
+- [ ] 5.17 Try on the phone before the button of 5.1: a logout without a connection, a login that has expired, and "Open on this phone" for an account with very many projects
 - [ ] 5.9 Save the edits as a file and read them again. Offered at the first edit and from time to time
 - [x] 5.14 The interface without an account: the user "this phone", changes and imports without a login
+- [x] 5.19 An app that is newer than its server sends no edits that this server would lose, on any way, and says so. On the phone with a server of version 0.55
 - [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account. The next test of an update also has a cold start with a server, with and without a connection, because the rules for requests hold from the first page on now
 - [ ] 5.11 User guide: both ways to start, and what each can do
 

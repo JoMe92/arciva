@@ -1,8 +1,10 @@
 package io.github.jome92.arciva
 
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.net.Uri
@@ -29,6 +31,7 @@ import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryDatabase
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.library.PhotoRow
+import io.github.jome92.arciva.library.PlaceRow
 import io.github.jome92.arciva.library.Refused
 import io.github.jome92.arciva.library.Renamed
 import io.github.jome92.arciva.library.Said
@@ -42,6 +45,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -191,19 +195,77 @@ class LibraryTest {
             db.execSQL("DELETE FROM changes")
             db.execSQL("NOT A STATEMENT")
         }
-        assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME, listOf(add, fail)).use { it.writableDatabase } }
+        val before = LibraryDatabase.UPGRADES
+        assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME, before + add + fail).use { it.writableDatabase } }
         LibraryDatabase(context, NAME).use {
-            assertEquals(1, it.readableDatabase.version)
+            assertEquals(1 + before.size, it.readableDatabase.version)
             assertEquals(1, LibraryStore(it).counts("").waiting)
         }
-        LibraryDatabase(context, NAME, listOf(add)).use {
-            assertEquals(2, it.writableDatabase.version)
+        LibraryDatabase(context, NAME, before + add).use {
+            assertEquals(2 + before.size, it.writableDatabase.version)
             it.writableDatabase.execSQL("UPDATE photos SET later = 'x'")
             assertEquals(listOf(1, 1), LibraryStore(it).counts("").run { listOf(photos, waiting) })
         }
         // An older app does not touch what a newer one has made.
         assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME).use { it.readableDatabase } }
-        LibraryDatabase(context, NAME, listOf(add)).use { assertEquals(1, LibraryStore(it).counts("").waiting) }
+        LibraryDatabase(context, NAME, before + add).use { assertEquals(1, LibraryStore(it).counts("").waiting) }
+    }
+
+    /** The tables of 0.55.1, with photos that wait and photos that the server has. */
+    @Test
+    fun theLibraryOfAnEarlierVersionStaysAsItIs() {
+        val old = LibraryDatabase(context, OLDER, emptyList())
+        val before = LibraryStore(old)
+        fun put(sql: String, vararg values: Any?) = before.run(listOf(Statement.of(sql) to values.toList()))
+        for (id in 1L..20L) {
+            put(
+                "INSERT INTO photos (id, scope, state, sha256, name, type, size, width, height, taken, added, album, rule, onServer)" +
+                    " VALUES (?, 's a', 'here', ?, ?, 'image/jpeg', ?, 4, 3, ?, ?, '7', 'r', ?)",
+                "photo-$id", if (id <= 10) "sum-$id" else null, "$id.jpg", id, id, id, id <= 10,
+            )
+            put(
+                "INSERT INTO places (photo, volume, mediaId, folder, name, size, taken, version) VALUES (?, 'external_primary', ?, 'DCIM/Camera', ?, ?, ?, ?)",
+                "photo-$id", id, "$id.jpg", id, id, "$id-1",
+            )
+        }
+        put("INSERT INTO inProjects (project, photo, rating, editsJson) VALUES ('p', 'photo-12', 5, '{\"quick_fix\":{\"a\":1}}')")
+        put("INSERT INTO changes (id, scope, kind, project, photo, at) VALUES ('c', 's a', 'phone-edits', 'p', 'photo-12', 1)")
+        put("INSERT INTO facts (scope, name, value) VALUES ('s a', 'rules', '[]')")
+        fun all(store: LibraryStore) = listOf("photos", "inProjects", "changes", "facts").map { table ->
+            val names = if (table == "photos") "id, state, sha256, taken, added, rule, onServer" else "*"
+            store.run(listOf(Statement.of("SELECT $names FROM $table ORDER BY 1, 2") to emptyList<Any?>())).toString()
+        }
+        val rows = all(before)
+        old.close()
+
+        val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+        // Android has no date for each second one.
+        val items = (1L..20L).map {
+            GalleryItem("$it", Spot("external_primary", it), "DCIM/Camera", "$it.jpg", "image/jpeg", it, "$it-1", it, it, 4, 3, "7", null, "r", isDated = it % 2 == 0L)
+        }
+        fun look(store: LibraryStore) = store.update("s a") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }.first
+        LibraryDatabase(context, OLDER).use { now ->
+            val store = LibraryStore(now)
+            assertEquals(rows, all(store))
+            // Nobody knows yet which dates are missing, so no file is read before the next look.
+            assertEquals(0, store.undated("s a").size)
+            val plan = look(store)
+            assertEquals(listOf(0, 0, 0, 0), plan.run { listOf(added, gone, back, replaced) })
+            assertEquals(emptyList<GalleryItem>(), plan.unread)
+            assertEquals(rows, all(store))
+            assertEquals(10, store.undated("s a").size)
+            store.keepDates("s a", store.undated("s a").take(4).associateWith { 1_000L + it.spot.mediaId })
+        }
+        // The app has ended in the middle. The rest is still to be read, and what was read stays.
+        LibraryDatabase(context, OLDER).use { now ->
+            val store = LibraryStore(now)
+            assertEquals(6, store.undated("s a").size)
+            val read = store.photos("s a").filter { it.fileDate != null }
+            assertEquals(4, read.size)
+            assertTrue(read.all { it.taken == 1_000L + it.fileDate!! })
+            assertTrue(look(store).isEmpty)
+            assertEquals(6, store.undated("s a").size)
+        }
     }
 
     @Test
@@ -215,6 +277,88 @@ class LibraryTest {
         file.writeBytes(ByteArray(8_192) { 7 })
         LibraryDatabase(context, NAME).use { assertEquals(0, LibraryStore(it).counts("").photos) }
         assertTrue(file.parentFile!!.list()!!.any { it.startsWith("$NAME.broken-") })
+    }
+
+    private fun item(id: Long, name: String) = GalleryItem(
+        "$id", Spot("external_primary", id), "DCIM/Camera", name, "image/jpeg", id, "$id-1", id, id, 4, 3, "7", null, "r",
+    )
+
+    /** As the look at the gallery does it, with these files. */
+    private fun look(store: LibraryStore, scope: String, vararg items: GalleryItem) {
+        val rows = store.rows(scope)
+        val view = GalleryView(complete = true, stable = true, volumes = setOf("external_primary"))
+        assertNotNull(store.write(scope, rows, GalleryCompare(items.toList(), rows.photos, rows.places, view, newId = LibraryStore::newId).plan()))
+    }
+
+    private fun states(store: LibraryStore, scope: String) = store.photos(scope).associate { it.name to it.state }
+
+    private fun breakFile() {
+        database.close()
+        val file = context.getDatabasePath(NAME)
+        File(file.path + "-wal").delete()
+        file.writeBytes(ByteArray(8_192) { 7 })
+    }
+
+    /** The backup would send them otherwise, and nobody could say any more which ones they were. */
+    @Test
+    fun whatWasRemovedStaysRemovedIfTheFileBreaks() {
+        val files = arrayOf(item(1, "a.jpg"), item(2, "b.jpg"), item(3, "c.jpg"))
+        look(store, "", *files)
+        look(store, "server other", *files.map { GalleryItem("${it.key}+", Spot("external_primary", it.spot.mediaId + 10), it.folder, it.name, it.type, it.size, it.version, it.taken, it.added, 4, 3, "7", null, "r") }.toTypedArray())
+        run("UPDATE photos SET state = 'removed' WHERE scope = '' AND name IN ('a.jpg', 'c.jpg')")
+        run("UPDATE photos SET state = 'here' WHERE scope = '' AND name = 'c.jpg'")
+        // An account takes the library over, as the interface does it.
+        run("UPDATE photos SET scope = 'server me' WHERE scope = ''")
+        breakFile()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            assertEquals(0, after.counts("server me").photos)
+            // Before anybody has looked at the gallery.
+            assertEquals(setOf(1L), after.removed("server me").map { it.mediaId }.toSet())
+            assertTrue(after.hasLost("server me"))
+            for (scope in listOf("", "server other")) assertEquals(emptySet<Spot>() to false, after.removed(scope) to after.hasLost(scope))
+            look(after, "server me", *files)
+            assertEquals(mapOf("a.jpg" to "removed", "b.jpg" to "here", "c.jpg" to "here"), states(after, "server me"))
+            assertEquals(setOf(1L), after.removed("server me").map { it.mediaId }.toSet())
+            assertFalse(after.hasLost("server me"))
+            // The user brings it back, and that counts.
+            after.run(listOf(Statement.of("UPDATE photos SET state = 'here'") to emptyList()))
+            assertEquals(emptySet<Spot>(), after.removed("server me"))
+        }
+        breakFile()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            look(after, "server me", *files)
+            assertEquals(setOf("here"), states(after, "server me").values.toSet())
+        }
+    }
+
+    @Test
+    fun aPhotoIsOnlyRemovedIfTheListCanBeWritten() {
+        look(store, "", item(1, "a.jpg"))
+        val inTheWay = File(context.getDatabasePath(NAME).path + ".removed.new")
+        assertTrue(inTheWay.mkdirs())
+        try {
+            assertThrows(SQLiteDiskIOException::class.java) { run("UPDATE photos SET state = 'removed'") }
+            assertEquals(mapOf("a.jpg" to "here"), states(store, ""))
+        } finally {
+            inTheWay.delete()
+        }
+        run("UPDATE photos SET state = 'removed'")
+        assertEquals(mapOf("a.jpg" to "removed"), states(store, ""))
+    }
+
+    @Test
+    fun withoutRemovedPhotosABrokenFileChangesNothingForTheBackup() {
+        look(store, "server me", item(1, "a.jpg"))
+        breakFile()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            assertFalse(after.hasLost("server me"))
+            look(after, "server me", item(1, "a.jpg"))
+            assertEquals(mapOf("a.jpg" to "here"), states(after, "server me"))
+            assertEquals(emptySet<Spot>(), after.removed("server me"))
+        }
     }
 
     @Test
@@ -362,6 +506,16 @@ class LibraryTest {
     }
 
     @Test
+    fun aLibraryLeftToThePhoneFindsItsServerWithTheKey() {
+        photo("a")
+        store.keepFact("", "owner", "https://x me")
+        store.moveScope("https://x:8080 me", "other me")
+        assertEquals("https://x me", store.fact("", "owner"))
+        store.moveScope("https://x me", "key me")
+        assertEquals("key me", store.fact("", "owner"))
+    }
+
+    @Test
     fun marksHaveTheTimeOfTheOldestThatWaits() {
         photo(ONE)
         mark(ONE, "p", 4, "Red", "{\"exposure\":1}", 90)
@@ -468,7 +622,7 @@ class LibraryTest {
     fun aRowThatIsWrittenDuringAnUploadGetsItsChecksum() {
         val uri = Uri.parse("content://media/external_primary/images/media/1")
         val spot = Spot("external_primary", 1)
-        val file = PhonePhoto(context, uri, "$ONE.jpg", "image/jpeg", "DCIM/Camera/", 5, 1, 1, 1, "7", "Camera", spot, 4, 3)
+        val file = PhonePhoto(context, uri, "$ONE.jpg", "image/jpeg", "DCIM/Camera/", 5, 1, 1, true, 1, "7", "Camera", spot, 4, 3)
         val library: PhoneLibrary = BackupLibrary(store, "")
         library.keepChecksum(file, "s")
         // The gallery is only read now.
@@ -517,6 +671,74 @@ class LibraryTest {
     )
 
     @Test
+    fun aDateInAFileIsReadOnceAndCountsForThisVersionOfIt() {
+        val items = listOf(1L, 2L).map {
+            GalleryItem("$it", Spot("external_primary", it), "DCIM/Camera", "$it.jpg", "image/jpeg", it, "$it-1", 9, 9, 4, 3, "7", null, "r", isDated = false)
+        }
+        val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+        store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
+        val (one, two) = store.undated("").sortedBy { it.spot.mediaId }
+        assertFalse("the file has changed", store.keepDates("", mapOf(one.copy(version = "other") to 5L)))
+        assertEquals(2, store.undated("").size)
+        assertTrue(store.keepDates("", mapOf(one to 5L, two to null)))
+        assertEquals(listOf(5L, 9L), listOf(one, two).map { store.photo("", it.photo)!!.taken })
+        assertEquals(emptyList<PlaceRow>(), store.undated(""))
+        // Both files are as they were, so nothing is new.
+        val again = store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
+        assertTrue(again.first.isEmpty)
+    }
+
+    /** Android throws nearly anything for a broken file, and this must not end the app at each start. */
+    @Test
+    fun aFileThatCannotBeReadDoesNotKeepOthersFromTheirDate() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        for (permission in PhoneMedia.permissions()) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        val run = "dates-${System.currentTimeMillis()}"
+        val pictures = mutableListOf<Uri>()
+        try {
+            for (name in listOf("good", "broken", "refused", "last")) pictures += picture("$run-$name.jpg", ByteArray(1_000) { 1 })
+            val files = PhoneMedia(context).read(pictures.map { it.lastPathSegment!!.toLong() })!!
+            assertEquals(4, files.size)
+            // The first are the newest.
+            val items = files.map {
+                val added = 10L - pictures.indexOfFirst { picture -> picture.lastPathSegment == "${it.spot.mediaId}" }
+                GalleryItem(it.key, it.spot, "DCIM/Camera", it.name, it.type, it.size, it.version, 9, added, 4, 3, "7", null, "r", isDated = false)
+            }
+            val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+            store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
+
+            val read = mutableListOf<String>()
+            var isRefused = true
+            fun dateOf(file: PhonePhoto): Long? {
+                val name = file.name.removePrefix("$run-").removeSuffix(".jpg").also(read::add)
+                if (name == "broken") throw IllegalArgumentException("setDataSource failed")
+                if (name == "refused" && isRefused) throw SecurityException("not this one")
+                return 5
+            }
+            fun dates() = rows("SELECT name, taken FROM photos").let { all ->
+                (0 until all.length()).map(all::getJSONObject).associate { it.getString("name").removePrefix("$run-").removeSuffix(".jpg") to it.getLong("taken") }
+            }
+            val library = Library(context, store)
+            library.readDates("", ::dateOf)
+            assertEquals(listOf("good", "broken", "refused", "last"), read)
+            assertEquals(mapOf("good" to 5L, "broken" to 9L, "refused" to 9L, "last" to 5L), dates())
+            // The broken one is done with. The other one can be allowed by now.
+            read.clear()
+            isRefused = false
+            library.readDates("", ::dateOf)
+            assertEquals(listOf("refused"), read)
+            assertEquals(5L, dates()["refused"])
+            read.clear()
+            library.readDates("", ::dateOf)
+            assertEquals(emptyList<String>(), read)
+        } finally {
+            pictures.forEach { context.contentResolver.delete(it, null, null) }
+        }
+    }
+
+    @Test
     fun aComparisonIsNotWrittenOverAStar() {
         val items = listOf(GalleryItem("1", Spot("external_primary", 1), "DCIM/Camera", "1.jpg", "image/jpeg", 1, "1", 1, 1, 4, 3, "7", null, "r"))
         val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
@@ -538,11 +760,29 @@ class LibraryTest {
         photo("foreign", scope = "server me", state = PhotoRow.REMOVED)
         for ((number, id) in listOf("removed", "removed", "here", "foreign").withIndex()) place(id, number + 1L)
         assertEquals(setOf(1L, 2L), store.removed("").map { it.mediaId }.toSet())
-        // Now they are in the trash of the phone. The ones of others stay as they are.
-        store.markGone("", listOf("removed", "foreign", "unknown"))
-        assertTrue(store.removed("").isEmpty())
-        assertEquals("gone", one("SELECT state FROM photos WHERE id = 'removed'"))
-        assertEquals("removed", one("SELECT state FROM photos WHERE id = 'foreign'"))
+        // Now they are in the trash of the phone. Only the one that was not removed can come back by itself.
+        store.markGone("", listOf("removed", "here", "foreign", "unknown"))
+        assertEquals(setOf(1L, 2L), store.removed("").map { it.mediaId }.toSet())
+        assertEquals("removed gone removed", listOf("removed", "here", "foreign").joinToString(" ") { one("SELECT state FROM photos WHERE id = '$it'").toString() })
+    }
+
+    @Test
+    fun knowsWhichPhotosTheUserHasTakenOutOfProjects() {
+        val project = "aaaaaaaa-0000-4000-8000-000000000001"
+        photo("out")
+        photo("old", state = PhotoRow.OLD)
+        run("UPDATE photos SET replacedBy = 'new' WHERE id = 'old'")
+        photo("new")
+        photo("here")
+        photo("foreign", scope = "server me")
+        for ((number, id) in listOf("out", "new", "here", "foreign").withIndex()) place(id, number + 1L)
+        for (id in listOf("out", "old")) store.keepFact("", "left/$project/$id", "{}")
+        store.keepFact("server me", "left/$project/here", "{}")
+        assertEquals(mapOf(1L to setOf(project), 2L to setOf(project)), store.leftOut("").mapKeys { it.key.mediaId })
+        // Another ID from the server, or a second file with the same content.
+        store.follow("", listOf(Said("out", "other", PhotoRow.HERE, true, null)))
+        assertEquals("{}", store.fact("", "left/$project/other"))
+        assertNull(store.fact("", "left/$project/out"))
     }
 
     @Test
@@ -568,11 +808,11 @@ class LibraryTest {
         assertTrue(store.mediaIds("", setOf("1a2b-3c4d")).isEmpty())
     }
 
-    private fun picture(name: String, bytes: ByteArray): Uri {
+    private fun picture(name: String, bytes: ByteArray, folder: String = "DCIM/Camera/"): Uri {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/Camera/")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
         }
         return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!.also { fill(it, bytes) }
     }
@@ -624,6 +864,18 @@ class LibraryTest {
             photo("restored")
             assertTrue(refresh().whole)
             assertFalse(refresh().whole)
+            // A photo of an album without a rule, which every look so far has left out.
+            pictures += picture("$run-3.jpg", ByteArray(4_000) { 4 }, "Pictures/$run/")
+            refresh().let { assertEquals(listOf(0, 0, 0, 0) to false, counts(it) to it.whole) }
+            val shared = Spot(MediaStore.VOLUME_EXTERNAL_PRIMARY, ContentUris.parseId(pictures.last()))
+            assertNull(store.photoAt("", shared))
+            library.look("", null, setOf(shared)).let { assertEquals(listOf(1, 0, 0, 0) to false, counts(it) to it.whole) }
+            val row = store.photoAt("", shared)
+            assertNotNull(row)
+            // The next one neither takes it away nor finds it again.
+            library.look("", null, setOf(shared)).let { assertEquals(listOf(0, 0, 0, 0) to false, counts(it) to it.whole) }
+            refresh().let { assertEquals(listOf(0, 0, 0, 0) to false, counts(it) to it.whole) }
+            assertEquals(row, store.photoAt("", shared))
         } finally {
             pictures.forEach { context.contentResolver.delete(it, null, null) }
             settings.save(RuleOwners.PHONE, rules)
@@ -632,6 +884,7 @@ class LibraryTest {
 
     private companion object {
         const val NAME = "library-test.db"
+        const val OLDER = "library-test-older.db"
         const val KILLED = "library-test-killed.db"
         const val ONE = "0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0001"
         const val TWO = "0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0002"

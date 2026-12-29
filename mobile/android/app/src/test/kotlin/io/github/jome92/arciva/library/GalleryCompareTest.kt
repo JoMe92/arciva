@@ -15,9 +15,9 @@ class GalleryCompareTest {
 
     private fun file(
         id: Long, name: String = "$id.jpg", size: Long = 1_000 + id, version: String = "$size-1", taken: Long = id * 1_000,
-        volume: String = MAIN, folder: String = "DCIM/Camera", rule: String? = "r", sha256: String? = null, assetId: String? = null,
+        volume: String = MAIN, folder: String = "DCIM/Camera", rule: String? = "r", sha256: String? = null, assetId: String? = null, isDated: Boolean = true,
     ) = GalleryItem(
-        "$volume/$id", Spot(volume, id), folder, name, "image/jpeg", size, version, taken, 5, 40, 30, "7", null, rule, sha256, assetId,
+        "$volume/$id", Spot(volume, id), folder, name, "image/jpeg", size, version, taken, 5, 40, 30, "7", null, rule, sha256, assetId, isDated,
     )
 
     /** `contents` are the files that can be read. Returns the last plan. */
@@ -48,6 +48,18 @@ class GalleryCompareTest {
     private fun know(id: String, sha256: String) { photos = photos + (id to photos.getValue(id).copy(sha256 = sha256)) }
 
     @Test
+    fun `after a deletion, only photos without any file are gone`() {
+        val card = Spot("card", 1)
+        val files = mapOf("one" to listOf(Spot(MAIN, 1)), "two" to listOf(Spot(MAIN, 2)), "twice" to listOf(Spot(MAIN, 3), card))
+        assertEquals(files.keys, photosWithoutFile(files, emptyList()))
+        // Android has moved only some of the files.
+        assertEquals(setOf("one"), photosWithoutFile(files, listOf(Spot(MAIN, 2), card)))
+        assertEquals(emptySet<String>(), photosWithoutFile(files, files.values.flatten()))
+        // Android does not answer.
+        assertEquals(emptySet<String>(), photosWithoutFile(files, null))
+    }
+
+    @Test
     fun `new photos of the rules get a row, once`() {
         gallery += listOf(file(1), file(2), file(3, rule = null))
         refresh().expect(added = 2)
@@ -66,6 +78,36 @@ class GalleryCompareTest {
     }
 
     @Test
+    fun `a date that was read in the file stays until the file changes`() {
+        gallery += listOf(file(1, isDated = false), file(2))
+        refresh()
+        assertEquals(listOf(false, null), listOf(1L, 2L).map { places.getValue(Spot(MAIN, it)).isRead })
+        val id = idAt(1)!!
+        val spot = Spot(MAIN, 1)
+        // As `keepDates` does it.
+        photos = photos + (id to photos.getValue(id).copy(taken = 77))
+        places = places + (spot to places.getValue(spot).copy(isRead = true))
+        assertTrue(refresh().isEmpty)
+        assertEquals(77, photos.getValue(id).taken)
+        // The gallery still knows it by the date of the file.
+        assertEquals(1_000, places.getValue(spot).taken)
+        gallery[0] = file(1, version = "changed", isDated = false)
+        refresh()
+        assertEquals(false, places.getValue(spot).isRead)
+    }
+
+    @Test
+    fun `rows from before learn whether their date has to be read`() {
+        gallery += listOf(file(1, isDated = false), file(2))
+        refresh()
+        places = places.mapValues { it.value.copy(isRead = null) }
+        // Only what is needed is written, as others wait meanwhile.
+        assertEquals(1, refresh().newPlaces.size)
+        assertEquals(listOf(false, null), listOf(1L, 2L).map { places.getValue(Spot(MAIN, it)).isRead })
+        assertTrue(refresh().isEmpty)
+    }
+
+    @Test
     fun `a photo is gone and comes back`() {
         gallery += listOf(file(1), file(2))
         refresh()
@@ -79,19 +121,23 @@ class GalleryCompareTest {
     }
 
     @Test
-    fun `a photo that the user has removed stays removed, until its file was gone`() {
+    fun `a photo that the user has removed stays removed, also if its file was gone`() {
         gallery += listOf(file(1), file(2))
         refresh()
         val id = idAt(1)!!
         photos = photos + (id to photos.getValue(id).copy(state = PhotoRow.REMOVED))
         refresh().expect()
         assertEquals(id to PhotoRow.REMOVED, idAt(1) to photos.getValue(id).state)
-        // Restored from the trash of the phone.
-        val file = gallery.removeAt(0)
-        refresh().expect(gone = 1)
-        gallery += file
-        refresh().expect(back = 1)
-        assertEquals(id to PhotoRow.HERE, idAt(1) to photos.getValue(id).state)
+        // Restored from the trash of the phone, first as the same file and then with another ID.
+        gallery.removeAt(0)
+        for (restored in listOf(file(1), file(9, name = "1.jpg", size = 1_001, taken = 1_000))) {
+            gallery.removeAll { it.name == restored.name }
+            refresh().expect()
+            assertEquals(PhotoRow.REMOVED, photos.getValue(id).state)
+            gallery += restored
+            refresh().expect()
+            assertEquals(id to PhotoRow.REMOVED, idAt(restored.spot.mediaId) to photos.getValue(id).state)
+        }
     }
 
     @Test

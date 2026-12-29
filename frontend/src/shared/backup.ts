@@ -15,6 +15,7 @@ export type BackupProblem =
   | 'signed-out'
   | 'other-server'
   | 'no-connection'
+  | 'no-library'
   | (string & {})
 
 /** Why the photos of a rule wait. A newer app may have more reasons. */
@@ -26,6 +27,7 @@ export type WaitsFor =
   | 'signed-out'
   | 'other-server'
   | 'month'
+  | 'no-library'
   | 'not-connected'
   | 'no-internet'
   | 'unknown-server'

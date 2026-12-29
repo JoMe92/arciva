@@ -63,6 +63,8 @@ const numberOf = (words: string) => parseInt(words.replaceAll(',', ''), 10)
 
 /** One of several values, such as `exposure +0.3`. */
 function listed(entry: string): string {
+  // The number of a film such as `Classic 400` belongs to its name.
+  if (texts[entry]) return texts[entry]
   const [, name, sign, value] = /^(.+) ([+-]?)(\d+(?:\.\d+)?)$/.exec(entry) ?? []
   if (!name) return fromServer(entry)
   const digits = localNumber(Number(value), { maximumFractionDigits: 6 })

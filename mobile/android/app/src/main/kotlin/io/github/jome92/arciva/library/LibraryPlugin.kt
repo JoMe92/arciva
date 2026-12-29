@@ -164,6 +164,18 @@ class LibraryPlugin : Plugin() {
         JSObject().put("ids", JSONObject(sums))
     }
 
+    @PluginMethod
+    fun removedInGallery(call: PluginCall) = answer(call, files) {
+        JSObject().put("ids", JSONArray(library.removedInGallery(scope())))
+    }
+
+    /** Before the interface asks an account about the library without a server. */
+    @PluginMethod
+    fun findLost(call: PluginCall) = answer(call, files) {
+        library.findLost()
+        JSObject()
+    }
+
     /** See `LoginMark`. The answer never says which address it was. */
     @PluginMethod
     fun loginMark(call: PluginCall) = answer(call, rows) {

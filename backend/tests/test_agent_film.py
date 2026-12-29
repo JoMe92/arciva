@@ -1,4 +1,4 @@
-"""The assistant develops scans as known films, and gives photos the grain of film."""
+"""The assistant develops scans like kinds of film, and gives photos the grain of film."""
 
 import pytest
 from sqlalchemy import update
@@ -57,10 +57,10 @@ def _steps(call):
 
 
 @pytest.mark.asyncio
-async def test_develops_a_scan_as_a_known_film(chat, add_photo, found):  # noqa: F811
+async def test_develops_a_scan_as_a_film(chat, add_photo, found):  # noqa: F811
     asset, call, edits = await _scan(chat, add_photo)
-    said = await call("develop_film", photos="open", film="gold 200")
-    assert "Developed 1 photo as “Kodak Gold 200”" in _steps(call)
+    said = await call("develop_film", photos="open", film="warm 200")
+    assert "Developed 1 photo: Warm 200" in _steps(call)
     assert "The result" in said
     after = await edits()
     gold = film_profiles.PROFILES["film-gold-200"]
@@ -85,7 +85,7 @@ async def test_another_film_keeps_the_values_of_the_scan(
     assert (await client.patch(path, json={"film": own, "crop": None})).is_success
     before, asked = await edits(), len(found.asked)
 
-    await call("develop_film", photos="open", film="Ektar")
+    await call("develop_film", photos="open", film="Landscape")
     after = await edits()
     assert after["film"]["profile"] == "film-ektar-100"
     changed = {**after["film"], "profile": None, "paper": None}
@@ -93,7 +93,7 @@ async def test_another_film_keeps_the_values_of_the_scan(
     assert after.get("crop") == before.get("crop") and len(found.asked) == asked
 
     # A film of another kind needs other values, and keeps what the user chose.
-    await call("develop_film", photos="open", film="Tri-X")
+    await call("develop_film", photos="open", film="Classic 400")
     film = (await edits())["film"]
     assert (film["kind"], film["profile"]) == ("bw", "film-tri-x-400")
     assert (film["contrast"], film["brightness"]) == (0.3, 0.1)
@@ -136,13 +136,13 @@ async def test_asks_before_it_develops_a_digital_photo(
     asset, call, edits = await _scan(chat, add_photo)
     await _set(asset, original_filename=name, **data)
     found.kind = kind
-    said = await call("develop_film", photos="open", film="Gold 200")
+    said = await call("develop_film", photos="open", film="Warm 200")
     assert "probably no scan" in said and "is_film" in said
     assert await edits() == {} and call.turn.undo == []
 
     # The user says that it is one. The picture has to be readable for the answer.
     await _set(asset, original_filename="shot.jpg", lens="Main")
-    await call("develop_film", photos="open", film="Gold 200", is_film=True)
+    await call("develop_film", photos="open", film="Warm 200", is_film=True)
     assert (await edits())["film"]["profile"] == "film-gold-200"
 
 
@@ -183,13 +183,17 @@ async def test_lists_the_films_and_says_what_does_not_exist(
     _, call, edits = await _scan(chat, add_photo)
     listed = (await call("develop_film")).splitlines()
     assert len(listed) == len(film_profiles.PROFILES)
-    assert any(line.startswith("Kodak Gold 200 | color | Warm") for line in listed)
-    with pytest.raises(Exception, match="no such film.*Kodak Gold 200"):
-        await call("develop_film", photos="open", film="Agfa Vista")
-    with pytest.raises(Exception, match="Several fit: .*Tri-X"):
-        await call("develop_film", photos="open", film="Kodak")
+    assert any(line.startswith("Warm 200 | color | Warm") for line in listed)
+    with pytest.raises(
+        Exception, match=r"no film of this name.*Warm 200 \(color\): Warm"
+    ):
+        await call("develop_film", photos="open", film="Kodak Gold 200")
+    with pytest.raises(
+        Exception, match="Several fit: Classic 64, Classic 400, Classic 125"
+    ):
+        await call("develop_film", photos="open", film="Classic")
     with pytest.raises(Exception, match="only for the kind bw"):
-        await call("develop_film", photos="open", film="HP5", kind="slide")
+        await call("develop_film", photos="open", film="Soft 400", kind="slide")
     assert found.asked == [] and await edits() == {}
 
 
@@ -204,7 +208,7 @@ async def test_does_not_develop_photos_of_others(
     with second_account() as other:
         call.turn.user_id = other
         with pytest.raises(Exception):
-            await call("develop_film", photos=number, film="Gold 200")
+            await call("develop_film", photos=number, film="Warm 200")
     call.turn.user_id = mine
     assert found.asked == [] and await edits() == {}
 

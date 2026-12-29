@@ -1,3 +1,4 @@
+import { ownSteps } from './bringHere'
 import type { Library } from './library'
 import type { Step } from './rows'
 import { moveSteps, ownsNothing, putAwayName, sealSteps } from './takeOver'
@@ -29,7 +30,7 @@ export async function beforeLogout(lib: Library): Promise<BeforeLogout> {
 
 /** From now on, the phone shows it without an account. The same account gets it back by itself. */
 export const openSteps = (scope: string, now: number): Step[] => [
-  // Only photos of the gallery, which `ownsNothing` does not count.
+  // Only photos of the gallery that nobody has removed, which `ownsNothing` does not count.
   ...moveSteps('', putAwayName(scope, now)),
   { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
   ...moveSteps(scope, ''),
@@ -39,6 +40,7 @@ export const openSteps = (scope: string, now: number): Step[] => [
     sql: "UPDATE changes SET scope = ? WHERE scope = '' AND kind IN ('marks', 'edits')",
     values: [scope],
   },
+  ...ownSteps(),
   ...sealSteps(scope),
 ]
 

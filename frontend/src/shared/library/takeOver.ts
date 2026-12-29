@@ -1,8 +1,10 @@
 import { callNative } from '../native'
+import { sharedSteps } from './bringHere'
+import { copyLeft, forgetDeleted } from './leftOut'
 import type { Library } from './library'
 import { PHONE_PROJECT, settlePhoneProject, UNTOUCHED } from './phoneProject'
 import { FIELDS } from './projects'
-import { loginMark, NEW_ID, type Step } from './rows'
+import { findLost, loginMark, NEW_ID, type Step } from './rows'
 
 /**
  * The libraries of other servers and accounts on this phone. Each stays as it is, and nobody sees
@@ -57,6 +59,9 @@ const OF_NOBODY = `NOT EXISTS (SELECT 1 FROM facts WHERE scope = '' AND name IN 
  * only those of this other login, as the user knows it.
  */
 export async function otherLibraries(lib: Library, email?: string): Promise<OtherLibrary[]> {
+  // Without this, the account would find photos in the gallery that were removed, and send them.
+  if (!lib.alone)
+    await findLost().catch((error) => console.warn('Removed photos are not known', error))
   const mark = email === undefined ? null : await loginMark(email)
   const rows = await lib.allRows<{ scope: string; photos: number; changed: number }>(
     `SELECT scope, count(*) AS photos, sum(EXISTS (SELECT 1 FROM inProjects i
@@ -98,7 +103,8 @@ async function copiedAt(lib: Library): Promise<Map<string, number>> {
 
 /**
  * Photos alone are no news, as the open library finds them in the gallery as well. Their time also
- * comes from the clock of the phone or of a camera app, and can be in the future.
+ * comes from the clock of the phone or of a camera app, and can be in the future. One that the user
+ * has removed without a server is news: the account would find it in the gallery and send it.
  */
 async function hasNews(lib: Library, from: string, since: number): Promise<boolean> {
   const row = await lib.one<{ news: number }>(
@@ -108,8 +114,10 @@ async function hasNews(lib: Library, from: string, since: number): Promise<boole
        OR EXISTS (SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
                   LEFT JOIN projects ON projects.id = i.project
                   WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?
-                  AND NOT (photos.scope = '' AND ${UNTOUCHED})) AS news`,
-    ...[1, 2, 3].flatMap(() => [from, since])
+                  AND NOT (photos.scope = '' AND ${UNTOUCHED}))
+       OR EXISTS (SELECT 1 FROM photos WHERE scope = ? AND scope = '' AND state = 'removed') AS news`,
+    ...[1, 2, 3].flatMap(() => [from, since]),
+    from
   )
   return Boolean(row?.news)
 }
@@ -178,6 +186,13 @@ const keepReplaced = (from: string, to: string, now: number, name: string): Step
   values: [to, `{"name":${JSON.stringify(name)},"adjustments":`, now, from, to, to],
 })
 
+/** What the gallery says. The app may have read another date in the file of only one of two rows. */
+const galleryDate = (row: 'old' | 'new') => `coalesce(${row}.fileDate, ${row}.taken)`
+
+/** The other row, which gets this file, may not have its date yet. The app reads it once more. */
+const READ_AGAIN = `dated = CASE WHEN photo IN (SELECT id FROM photos WHERE fileDate IS NOT NULL)
+  THEN 0 ELSE dated END`
+
 /**
  * Copies with new IDs. The other library keeps its rows, and stays locked. `since` is the time of
  * an earlier copy: its projects are used again, and only what is newer is copied and sent. Edits
@@ -217,7 +232,7 @@ export function copySteps(
             SELECT ?, 'take.photo/' || old.id, coalesce(
               (SELECT new.id FROM photos new WHERE new.scope = ? AND new.sha256 = old.sha256),
               (SELECT new.id FROM photos new WHERE new.scope = ? AND new.state = 'here'
-                 AND new.taken = old.taken AND new.name = old.name AND new.size = old.size
+                 AND ${galleryDate('new')} = ${galleryDate('old')} AND new.name = old.name AND new.size = old.size
                  AND (new.sha256 IS NULL OR old.sha256 IS NULL)),
               ${NEW_ID})
             FROM photos old WHERE old.scope = ?`,
@@ -234,11 +249,11 @@ export function copySteps(
     {
       // What another server says about its trash does not count here.
       sql: `INSERT OR IGNORE INTO photos (id, scope, state, sha256, name, type, size, width, height,
-              taken, added, album, kind, rule, replacedBy, onServer)
+              taken, added, album, kind, rule, replacedBy, onServer, fileDate)
             SELECT ${mapped('photo', 'photos.id')}, ?,
               CASE WHEN state IN ('trashed', 'deleted') THEN 'here' ELSE state END, sha256, name,
               type, size, width, height, taken, added, album, kind, rule,
-              CASE WHEN replacedBy IS NULL THEN NULL ELSE ${mapped('photo', 'replacedBy')} END, 0
+              CASE WHEN replacedBy IS NULL THEN NULL ELSE ${mapped('photo', 'replacedBy')} END, 0, fileDate
             FROM photos WHERE scope = ?`,
       values: [to, to, to, from],
     },
@@ -251,10 +266,11 @@ export function copySteps(
     },
     {
       // A file has one place. If the other library is opened again, it finds its files again.
-      sql: `UPDATE places SET photo = ${mapped('photo', 'photo')}
+      sql: `UPDATE places SET photo = ${mapped('photo', 'photo')}, ${READ_AGAIN}
             WHERE photo IN (SELECT id FROM photos WHERE scope = ?)`,
       values: [to, from],
     },
+    copyLeft(from, to, mapped),
     ...renameSteps(from, to, since),
     {
       sql: `INSERT OR IGNORE INTO projects (id, scope, title, dataJson, createdAt, updatedAt, confirmed, gone)
@@ -336,7 +352,83 @@ export async function takeBack(lib: Library): Promise<void> {
     "SELECT value FROM facts WHERE scope = '' AND name = ?",
     OWNER
   )
-  if (!lib.alone && owner?.value === lib.scope) await bringOver(lib, '')
+  if (lib.alone || owner?.value !== lib.scope) return
+  const now = Date.now()
+  await lib.write([
+    ...settlePhoneProject(),
+    ...sameSteps(lib.scope),
+    ...moveSteps('', lib.scope),
+    ...sharedSteps(lib.scope),
+    {
+      // Removed after the logout. The server has it, so it is there, as the server would say itself.
+      sql: "UPDATE photos SET state = 'here' WHERE scope = ? AND state = 'removed' AND onServer = 1",
+      values: [lib.scope],
+    },
+    ...joinSteps(lib.scope),
+    ...putAway(lib.scope, now),
+  ])
+  lib.held.clear()
+  lib.noteAll()
+}
+
+/**
+ * The account can have rows already, if an earlier attempt has failed and the gallery was looked at
+ * since then. They are about the same files, but nobody has said anything about them. So the
+ * photos of the phone keep their IDs, and the other rows go. This finds both, and `joinSteps`
+ * makes them one. Should the server know a photo by another ID, the backup asks it by the checksum.
+ */
+const sameSteps = (to: string): Step[] => [
+  { sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'", values: [to] },
+  {
+    sql: `INSERT INTO facts (scope, name, value) SELECT ?, 'take.photo/' || id, same FROM
+            (SELECT new.id, coalesce(
+              (SELECT old.id FROM photos old WHERE old.scope = '' AND old.sha256 = new.sha256),
+              (SELECT old.id FROM photos old WHERE old.scope = '' AND old.state = 'here'
+                 AND ${galleryDate('old')} = ${galleryDate('new')} AND old.name = new.name AND old.size = new.size
+                 AND (new.sha256 IS NULL OR old.sha256 IS NULL))) AS same
+             FROM photos new WHERE new.scope = ?)
+          WHERE same IS NOT NULL`,
+    values: [to, to],
+  },
+  // What the phone knows of its rules and of its gallery is from later.
+  {
+    sql: `DELETE FROM facts WHERE scope = ? AND name IN ('rules', 'app.gallerySeen')
+          AND EXISTS (SELECT 1 FROM facts f WHERE f.scope = '' AND f.name = facts.name)`,
+    values: [to],
+  },
+]
+
+function joinSteps(scope: string): Step[] {
+  const twice = `(SELECT substr(name, ${'take.photo/'.length + 1}) FROM facts
+    WHERE scope = ? AND name LIKE 'take.photo/%')`
+  const kept = mapped('photo', 'photo')
+  return [
+    {
+      sql: `UPDATE places SET photo = ${kept}, ${READ_AGAIN} WHERE photo IN ${twice}`,
+      values: [scope, scope],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO inProjects (project, photo, rating, label, flag, editsJson, addedAt, updatedAt)
+            SELECT project, ${kept}, rating, label, flag, editsJson, addedAt, updatedAt
+            FROM inProjects WHERE photo IN ${twice}`,
+      values: [scope, scope],
+    },
+    { sql: `DELETE FROM inProjects WHERE photo IN ${twice}`, values: [scope] },
+    {
+      // The outbox names photos as the server does, and it does not have all of them by this ID.
+      sql: `UPDATE changes SET photo = ${kept} WHERE scope = ? AND photo IN ${twice}
+            AND (kind NOT IN ('marks', 'edits') OR EXISTS (SELECT 1 FROM photos
+              WHERE photos.id = ${kept} AND photos.onServer = 1))`,
+      values: [scope, scope, scope, scope],
+    },
+    {
+      sql: `UPDATE photos SET replacedBy = ${mapped('photo', 'replacedBy')}
+            WHERE scope = ? AND replacedBy IN ${twice}`,
+      values: [scope, scope, scope],
+    },
+    { sql: `DELETE FROM photos WHERE scope = ? AND id IN ${twice}`, values: [scope, scope] },
+    { sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'", values: [scope] },
+  ]
 }
 
 async function bringOver(lib: Library, from: string): Promise<void> {
@@ -346,8 +438,8 @@ async function bringOver(lib: Library, from: string): Promise<void> {
   )
   const since = (await copiedAt(lib)).get(from) ?? -1
   const now = Date.now()
-  const copied = () => copySteps(from, lib.scope, since, now)
-  const steps = !own?.n && from === '' ? moveSteps(from, lib.scope) : copied()
+  const steps =
+    !own?.n && from === '' ? moveSteps(from, lib.scope) : copySteps(from, lib.scope, since, now)
   await lib.write(
     from === '' ? [...settlePhoneProject(), ...steps, ...putAway(lib.scope, now)] : steps
   )
@@ -384,6 +476,7 @@ const putAway = (to: string, now: number): Step[] => [
           WHERE scope = '' AND (name LIKE 'copied.%' OR name LIKE 'library.%' OR name = '${PHONE_PROJECT}')`,
     values: [to],
   },
+  forgetDeleted(to),
   ...moveSteps('', putAwayName(to, now)),
   { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
   { sql: 'DELETE FROM facts WHERE scope = ? AND name IN (?, ?)', values: [to, COPIED, OWNER] },

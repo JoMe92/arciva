@@ -107,13 +107,14 @@ export default function RecognitionSettings() {
           ) : null}
         </div>
       ))}
-      {state?.things || state?.people ? (
+      {/* An older server does not know it, and would ignore the switch. */}
+      {(state?.things || state?.people) && state.tell_names !== undefined ? (
         <SwitchRow
           label={t('Tell the assistant the names')}
           hint={t(
             'It then finds “Anna by the lake” in the chat. The names go to Claude or ChatGPT with your request, what Arciva knows about faces never does.'
           )}
-          checked={state.tell_names ?? false}
+          checked={state.tell_names}
           disabled={act.isPending}
           onChange={(on) =>
             act.mutate(() =>

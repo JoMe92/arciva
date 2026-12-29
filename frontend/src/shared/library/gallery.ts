@@ -1,8 +1,18 @@
 import { fetchBackup, type BackupRule, type BackupStatus } from '../backup'
+import { wasThere } from './bringHere'
 import type { Library } from './library'
-import { keepCopies, withPhoneProject } from './phoneProject'
+import { ITS_ID, keepCopies, withPhoneProject } from './phoneProject'
 import { MADE_HERE } from './projects'
-import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
+import { isDeleted, leftOut } from './leftOut'
+import {
+  marks as places,
+  NEW_ID,
+  parts,
+  refresh,
+  removedInGallery,
+  type Refreshed,
+  type Step,
+} from './rows'
 import { adopt, DROPPED } from './writes'
 
 /** Brings the rows, the gallery and the rules of the backup together. */
@@ -105,7 +115,8 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
   const isNew = fact?.value !== present
   const steps: Step[] = []
   for (const { id, project, title, projectGone } of rules) {
-    if (!project) continue
+    if (!project || (await isDeleted(lib, project))) continue
+    const out = leftOut(lib, project)
     if (projectGone) {
       steps.push({
         // The backup cannot find a project that was made here and still has to be sent.
@@ -122,19 +133,24 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
         values: [project, lib.scope, title ?? '', now, now],
       },
       {
-        // A photo that the server has only counts if its changes still look for a project.
+        // A photo that the server has only counts if its changes still look for a project. Without a
+        // server, its projects are those that it had there. If it had none, the app has one for it.
         sql: `INSERT OR IGNORE INTO inProjects (project, photo, addedAt, updatedAt)
               SELECT ?, id, ?, ? FROM photos WHERE scope = ? AND rule = ? AND state = 'here'
+              AND (NOT ${wasThere('photo')}
+                   OR (? = ${ITS_ID} AND id NOT IN (SELECT photo FROM inProjects)))
               AND (onServer = 0 OR id IN (SELECT changes.photo FROM changes
                    JOIN projects ON projects.id = changes.project AND projects.gone = 1
-                   WHERE changes.scope = ? AND changes.photo IS NOT NULL))`,
-        values: [project, now, now, lib.scope, id, lib.scope],
+                   WHERE changes.scope = ? AND changes.photo IS NOT NULL))
+              AND id NOT IN ${out.sql}`,
+        values: [project, now, now, lib.scope, id, project, lib.scope, ...out.values],
       }
     )
   }
   // Photos may have been sent between the change of a rule and this look, but not later.
   const last = isNew ? (JSON.parse(fact?.value ?? '[]') as LastRules) : []
-  steps.push(...leftBehind(lib, rules, last, now))
+  // Without a server, nothing has to be sent. The first look with an account finds the same photos.
+  if (!lib.alone) steps.push(...leftBehind(lib, rules, last, now))
   if (isNew)
     steps.push({
       sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, 'rules', ?)",
@@ -145,6 +161,14 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
     lib.places.clear()
     lib.held.clear()
     await adopt(lib)
+    // A changed rule moves photos that the lists know already. An open project has to hear of it.
+    const joined = await lib.allRows<{ id: string }>(
+      `SELECT i.photo AS id FROM inProjects i JOIN photos ON photos.id = i.photo
+       WHERE photos.scope = ? AND i.addedAt = ?`,
+      lib.scope,
+      now
+    )
+    lib.note(joined.map(({ id }) => id))
   }
 }
 
@@ -207,7 +231,10 @@ export type OddPhoto = {
   changed: boolean
 }
 
-/** Photos that are gone from the gallery, or that the server has in its trash or has deleted. */
+/**
+ * Photos that are gone from the gallery, that the server has in its trash or has deleted, or that
+ * the user has removed and that are still in the gallery.
+ */
 export async function photosInState(lib: Library, state: OddState): Promise<OddPhoto[]> {
   const rows = await lib.allRows<Omit<OddPhoto, 'changed'> & { changed: number }>(
     `SELECT id, name, taken, EXISTS (SELECT 1 FROM changes WHERE changes.photo = photos.id
@@ -216,7 +243,11 @@ export async function photosInState(lib: Library, state: OddState): Promise<OddP
     lib.scope,
     state
   )
-  return rows.map((row) => ({ ...row, changed: row.changed > 0 }))
+  // Nobody can bring back a photo whose file is in the trash of the phone.
+  const there = state === 'removed' && rows.length ? new Set(await removedInGallery()) : null
+  return rows
+    .filter(({ id }) => !there || there.has(id))
+    .map((row) => ({ ...row, changed: row.changed > 0 }))
 }
 
 /**

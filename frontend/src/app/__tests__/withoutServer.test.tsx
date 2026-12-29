@@ -97,8 +97,15 @@ async function open(path: string, { empty = false } = {}) {
   await waitFor(() => expect(document.querySelector('header')).toBeTruthy())
   await settled()
 }
+/** Nobody has a server here. Only the way to one may name it. */
+const namedServer = () => {
+  const text = document.body.textContent!.replaceAll('Connect with your server', '')
+  return /.{0,60}\b(your|the) server\b.{0,30}/i.exec(text)?.[0]
+}
+
 /** An error page would ask nobody either. */
 const nothingAsked = () => {
+  expect(namedServer()).toBeUndefined()
   expect(screen.queryByRole('alert')).toBeNull()
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 }
@@ -150,7 +157,7 @@ it('shows the albums, and which photos Android allows', async () => {
   phone.access = 'none'
   phone.allows = 'selected'
   phone.rules = [{ id: 'first', albums: ['cam'], project: null, title: null }]
-  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true }]
+  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true, rule: 'first' }]
   await open('/this-phone')
   expect(screen.queryByText('Camera')).toBeNull()
   fireEvent.click(await screen.findByRole('button', { name: 'Allow photos…' }))
@@ -162,6 +169,27 @@ it('shows the albums, and which photos Android allows', async () => {
   // Nothing about a backup, which there is not.
   expect(dialog).not.toHaveTextContent(/back|mobile data/i)
   expect(screen.queryByRole('button', { name: 'Remove Camera' })).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add albums' }))
+  expect(await screen.findByText('Now in “Phone photos”')).toBeInTheDocument()
+  nothingAsked()
+})
+
+it('says of no change that it waits, and what was deleted while there was a server', async () => {
+  phone.photo({ id: idOf('2222'), state: 'trashed' })
+  phone.photo({ id: idOf('3333'), state: 'deleted' })
+  await open('/this-phone')
+  const { send } = await import('../../shared/api/send')
+  const body = JSON.stringify({ asset_ids: [PHOTO], rating: 4 })
+  const url = `/v1/projects/${PROJECT}/assets/interactions:apply`
+  expect((await send(url, { method: 'POST', body })).ok).toBe(true)
+  expect(phone.rows('SELECT kind FROM changes WHERE photo = ?', PHOTO)).toContainEqual({
+    kind: 'phone-marks',
+  })
+  expect(await screen.findByText(/^2 photos were deleted in Arciva while/)).toBeInTheDocument()
+  await settled()
+  expect(screen.queryByRole('region', { name: 'Changes that wait' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Open the trash' })).toBeNull()
   nothingAsked()
 })
 
@@ -264,6 +292,43 @@ it.each([
       saved
     )
   ).toEqual([{ title: choice === 'Trip' ? 'Trip' : 'Phone photos' }])
+  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
+})
+
+it('says that it still works while the library looks at the whole gallery', async () => {
+  const saved = idOf('cccc')
+  let found = () => {}
+  let waiting = [{ key: '1', name: 'a.jpg', type: 'image/jpeg' }]
+  phone.withShared((method) => {
+    if (method === 'save') return { volume: 'v', id: 7 }
+    if (method === 'add')
+      return new Promise((resolve) => {
+        found = () => {
+          phone.photo({ id: saved, rule: null })
+          resolve({ photos: [saved] })
+        }
+      })
+    if (method === 'forget') waiting = []
+    return { photos: waiting, failed: 0, hasNew: false }
+  })
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:', revokeObjectURL() {} }))
+  const nowhere = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    String(url).includes('/_phone/shared/') ? new Response('photo') : nowhere(url, init)
+  )
+  await open('/share')
+  fireEvent.click(await screen.findByRole('button', { name: 'Trip' }))
+  const name = 'Adding the photos to your library…'
+  expect(await screen.findByRole('progressbar', { name })).toBeInTheDocument()
+  // Only if it takes longer.
+  expect(screen.queryByText(/^They are saved on this phone/)).toBeNull()
+  await screen.findByText(/^They are saved on this phone/, undefined, { timeout: 5_000 })
+  // Nothing says "1 of 1", as if it were done.
+  expect(screen.queryByText('1 of 1')).toBeNull()
+  expect(waiting).toHaveLength(1)
+  found()
+  await waitFor(() => expect(window.location.pathname).toBe(`/projects/${PROJECT}`))
+  expect(waiting).toEqual([])
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 })
 
@@ -403,6 +468,24 @@ it('reminds of a file at the first stars, and saves and reads it', async () => {
   fireEvent.change(input, { target: { files: [fileOf(text)] } })
   expect(await within(card).findByRole('status')).toHaveTextContent('The file has 1 photo.')
   expect(phone.rows('SELECT rating FROM inProjects')).toEqual([{ rating: 4 }])
+})
+
+it('deletes a project after its name, and keeps the photos', async () => {
+  await open('/')
+  fireEvent.contextMenu(await screen.findByTestId(`project-card-open-${PROJECT}`), { button: 2 })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete project…' }))
+  const dialog = await screen.findByRole('dialog', { name: /^Delete project/ })
+  expect(dialog).toHaveTextContent('The photos stay in Arciva and in the gallery.')
+  // There is no trash of Arciva.
+  expect(within(dialog).queryByRole('radio')).toBeNull()
+  const remove = within(dialog).getByRole('button', { name: 'Delete project' })
+  expect(remove).toBeDisabled()
+  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Trip' } })
+  fireEvent.click(remove)
+  await waitFor(() =>
+    expect(phone.rows('SELECT * FROM projects WHERE title = ?', 'Trip')).toEqual([])
+  )
+  expect(stateOf(PHOTO)).toBe('here')
   nothingAsked()
 })
 
@@ -466,6 +549,40 @@ it('deletes a photo from the phone only if the user chooses it and agrees', asyn
   expect(await screen.findByText('1 photo is in the trash of this phone.')).toBeInTheDocument()
   expect(dialog).not.toBeInTheDocument()
   expect(stateOf(PHOTO)).toBe('gone')
+  nothingAsked()
+})
+
+it('keeps the photos that Android has not deleted', async () => {
+  const OTHER = idOf('2222')
+  phone.photo({ id: OTHER })
+  phone.trash = () => ({ photos: [PHOTO], kept: 1, cancelled: false })
+  await open('/library')
+  for (const name of [/^1111\.jpg/, /^2222\.jpg/])
+    fireEvent.click(await screen.findByRole('button', { name }), { ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  const phoneToo = within(dialog).getByRole('radio', { name: /^Also from this phone/ })
+  await waitFor(() => expect(phoneToo).toBeEnabled())
+  fireEvent.click(phoneToo)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete from this phone…' }))
+  expect(
+    await screen.findByText(/^1 photo is in the trash of this phone\. 1 photo stays/)
+  ).toBeInTheDocument()
+  expect([stateOf(PHOTO), stateOf(OTHER)]).toEqual(['gone', 'here'])
+  expect(await screen.findByRole('button', { name: /^2222\.jpg/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^1111\.jpg/ })).toBeNull()
+  nothingAsked()
+})
+
+it('says before Android 11 why photos cannot be deleted', async () => {
+  await open('/library')
+  fireEvent.click(await screen.findByRole('button', { name: /^1111\.jpg/ }), { ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  await within(dialog).findByText(
+    'Needs Android 11 or newer. Delete them in the gallery app instead.'
+  )
+  expect(within(dialog).getByRole('radio', { name: /^Also from this phone/ })).toBeDisabled()
   nothingAsked()
 })
 
@@ -560,6 +677,8 @@ async function pressEverything(path: string, first: string[]) {
     for (const link of document.querySelectorAll('a'))
       if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
     if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
+    const named = namedServer()
+    if (named) problems.add(`${after}: ${named}`)
     // What is behind an error is not seen.
     if (screen.queryByRole('button', { name: 'Reload' })) problems.add(`${after}: an error`)
   }
@@ -608,7 +727,12 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   [
     '/this-phone',
     [],
-    ['MAIN > Bring back…', 'Bring photos back > Select all', 'MAIN > Read a file…'],
+    [
+      'MAIN > Add albums',
+      'MAIN > Bring back…',
+      'Bring photos back > Select all',
+      'MAIN > Read a file…',
+    ],
   ],
   [
     `/projects/${PROJECT}`,

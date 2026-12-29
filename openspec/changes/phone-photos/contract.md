@@ -6,7 +6,7 @@ For those who build parts 1 to 3 at the same time. [design.md](design.md) says w
 
 | Request | Content |
 | --- | --- |
-| `GET /v1/features` | `{"features": ["photo-source", …]}`. An older server answers 404, which counts as an empty list. The names are in `backend/app/features.py` |
+| `GET /v1/features` | `{"features": ["photo-source", …]}`. An older server answers 404, which counts as an empty list. The names are in `backend/app/features.py`. Without `look-steps`, the server leaves out a part of newer edits without an error, see [the API](../../../docs/backend/api.md). The app does not send these |
 | Begin of an upload | New: `source`, only `"phone"` or missing. An older server ignores it |
 | `POST /v1/uploads/from-phone` | `{"files": [{"asset_id", "sha256"}, …]}`, up to 1,000. Answer: `{"marked": 3}`. IDs of others, wrong checksums and `not-phone` are left out without an error |
 | `PUT /v1/assets/source` | `{"asset_ids": […], "source": "phone" \| "not-phone" \| "unknown" \| null}`. Answer: what each photo had before, `{"before": {"<id>": "phone" \| "not-phone" \| "unknown" \| null}}`, for undo. Photos that were `unknown` then wait for the AI, as far as the user allows it |
@@ -60,7 +60,7 @@ A rule in `rules`:
 | `failed` | `[{name, reason}]` |
 | `leftOut` | Photos that came to the phone before `from` |
 | `lastAt` | When the last photo arrived, in milliseconds, or `0` |
-| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `not-connected`, `no-internet` (before Android 9, Wi-Fi without internet), `unknown-server` (the same, and the app cannot recognise the server), `wifi-not-used` (Android uses mobile data instead of this Wi-Fi). `month` comes with part 6 |
+| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `no-library` (the app cannot read its library, and may not know what the user has removed), `not-connected`, `no-internet` (before Android 9, Wi-Fi without internet), `unknown-server` (the same, and the app cannot recognise the server), `wifi-not-used` (Android uses mobile data instead of this Wi-Fi). `month` comes with part 6 |
 | `projectGone` | The project was deleted. Photos go into the library, and the rule asks for a project |
 
 An unknown value of `waitsFor` is shown as "Waits".
@@ -121,8 +121,9 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | Table | Columns |
 | --- | --- |
 | `facts` | `scope`, `name`, `value`. Primary key: the first two |
-| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `removed`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1) |
-| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`. Primary key: `volume`, `mediaId`. A photo can have several |
+| | Without a server, `left/<project>/<photo>` says that the user has taken the photo out of the project. The value has its marks and changes in JSON, in case it comes back. The interface writes it. The app reads it for the backup, and moves it if the photo gets another ID. `deleted/<project>` says that the project was deleted. It does not go to an account |
+| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `removed`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1), `fileDate`. If the app has read the date in the file, `taken` is that one, and `fileDate` is what the gallery says. Otherwise `fileDate` is null. Whether two rows are the same photo is only decided by the date of the gallery |
+| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`. A photo can have several. `taken` is what the gallery says. `dated` is null if Android knows when the photo was taken. Otherwise it is 0 until the app has read the date in the file, and 1 afterwards |
 | `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |
 | `inProjects` | `project`, `photo`, `rating`, `label`, `flag`, `editsJson`, `addedAt`, `updatedAt`. Primary key: the first two |
 | `changes` | `id` (primary key), `scope`, `kind`, `project`, `photo`, `dataJson`, `at`. All that waits for the server, also for photos of the server |
@@ -132,8 +133,10 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | `run({steps: [{sql, values}]})` | All steps in one transaction, or none. Answer: `{results: [{rows: [...], changed: 1}]}`. Only `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `WITH`, one statement each |
 | `refresh()` | Compares the rows of the current scope with the gallery, for the albums of the rules. Finds moved files again, makes rows for new ones, marks missing ones as `gone`. Answer: `{added, gone, back, replaced, left}`. After 20 seconds it stops, and `left` says how many files are still to be read: call it again until that is 0. `gone` is certain only when `left` is 0, and after a new list of media of Android only with the second call |
 | `checksum({ids})` | Reads the files and stores `sha256`. Answer: `{ids: {id: sha256}}` |
-| `status()` | `{version, scope, photos, waiting, gone, broken}`. `broken`: a file that could not be read was put aside, and the library is new. `gone` leaves out photos that the server has |
+| `status()` | `{version, scope, photos, waiting, gone, broken}`. `broken`: a file that could not be read was put aside, and the library is new. Photos that the user had removed get their row back as `removed` with the next `refresh`, and the backup does not send them before that either. `gone` leaves out photos that the server has |
 
+- `removedInGallery()` answers `{ids}`: the photos that the user has removed and whose files are in the gallery now.
+- `findLost()` looks at the gallery for the library without a server, if its file broke and the photos that were removed from it are not found yet. Otherwise it does nothing. The interface calls it before it asks an account about that library.
 - `loginMark({email})` answers `{mark}`: always the same text for the same email on this phone, however it was typed. The secret for it stays in the app. The interface keeps it as `login` in `facts`, and compares it.
 - `run` fails with the code `refused` (not one of these statements), `full`, `storage` or `failed`.
 - Rows are objects with the names of the columns. Long lists are read in pages.
@@ -174,7 +177,7 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 
 - A photo, a project and a kind have one row, apart from `version`. After two photos have become one, there can be two: the later one counts.
 - Marks that were set at different times are sent one after the other, the oldest first, because the server has one time for all marks of a photo.
-- `facts` has the names `rules` (which rule leads to which project, to notice a change), `pairs`, `copied.at/<scope>` and `copied.project/<ID>` (when another library was copied into this one, and which project became which), `copied.rules` (the rules of the phone have not followed yet), `login` (a mark of the email), `owner` (only without a server: the scope of the account that has left its library to the phone), and `take.…` during a copy.
+- `facts` has the names `rules` (which rule leads to which project, to notice a change), `pairs`, `copied.at/<scope>` and `copied.project/<ID>` (when another library was copied into this one, and which project became which), `copied.rules` (the rules of the phone have not followed yet), `was.photo/<ID>` and `was.project/<ID>` (what the server has, while the library is open on the phone without an account), `login` (a mark of the email), `owner` (only without a server: the scope of the account that has left its library to the phone), and `take.…` during a copy.
 - Without a server, `changes` is filled as well. So connecting one later sends everything.
 - Dropped edits: the server clears its note when it gets edits, also if they are the same as before. So the interface sends the edits back that the server has. Empty ones would replace those of another device.
 - If the photo is in no project on the server any more, no request clears the note `edits_pending`. The photo then gets no suggested X until it is edited again.

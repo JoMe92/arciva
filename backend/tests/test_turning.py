@@ -1,5 +1,7 @@
+import json
 import uuid
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -73,6 +75,20 @@ def test_edits_turn_with_the_photo():
     assert back["geometry"]["vertical"] == 0.3
     assert back["geometry"]["flipVertical"] is True
     assert turn_edits(None, 1) is None
+
+
+def test_phone_undoes_the_same_turns():
+    """The app turns edits back when a phone is used without its server.
+
+    `turning.test.ts` of the interface checks that with the same file. If this test fails
+    after a change of `turning.py`, `turning.ts` has to follow.
+    """
+    file = Path(__file__).parent / "fixtures" / "turned_edits.json"
+    turned = json.loads(file.read_text())
+    for quarters, expected in enumerate(turned["server"], start=1):
+        assert turn_edits({"quick_fix": turned["phone"]}, quarters) == {
+            "quick_fix": expected
+        }
 
 
 @pytest.mark.asyncio

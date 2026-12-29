@@ -30,6 +30,7 @@ import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
 import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
 import { rich, count as countOf, t } from '../../shared/i18n'
+import { needsServer } from '../../shared/native'
 import { countPhotos } from '../../shared/countPhotos'
 
 /** Share sheets take no more files than this at once. */
@@ -299,17 +300,22 @@ function ExportContent({
         ) : null}
         {make ? (
           <p className="message">
-            {connected
-              ? countOf(
-                  onlyHere,
-                  '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
-                  '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+            {needsServer()
+              ? t(
+                  'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.',
                   { DEVICE_MEGAPIXELS, DEVICE_EDGE }
                 )
-              : t(
-                  'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
-                  { DEVICE_MEGAPIXELS, DEVICE_EDGE }
-                )}
+              : connected
+                ? countOf(
+                    onlyHere,
+                    '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                    '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                    { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                  )
+                : t(
+                    'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
+                    { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                  )}
           </p>
         ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">

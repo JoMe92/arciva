@@ -24,6 +24,7 @@ import {
   StackIcon,
 } from './icons'
 import { count, t } from '../../../shared/i18n'
+import { canDo } from '../../../shared/library'
 
 /** What can be done with the open or the selected photos. Undefined: not at the moment. */
 export type PhotoActions = {
@@ -359,12 +360,17 @@ export function photoItems({
       onSelect: () => onRemove?.('project'),
       disabled: !onRemove,
     },
-    {
-      key: 'trash',
-      label: t('Move to trash'),
-      icon: <TrashIcon className="h-5 w-5" />,
-      onSelect: () => onRemove?.('trash'),
-      disabled: !onRemove,
-    },
+    // Without a server, there is no trash of Arciva. The timeline removes photos from the library.
+    ...(canDo('trash')
+      ? [
+          {
+            key: 'trash',
+            label: t('Move to trash'),
+            icon: <TrashIcon className="h-5 w-5" />,
+            onSelect: () => onRemove?.('trash'),
+            disabled: !onRemove,
+          },
+        ]
+      : []),
   ])
 }

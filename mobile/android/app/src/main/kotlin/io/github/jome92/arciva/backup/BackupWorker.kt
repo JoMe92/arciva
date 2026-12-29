@@ -32,7 +32,11 @@ open class BackupWorker(
         if (!turn.take(name, WAIT_MS, ::mustStop)) return Result.retry()
         try {
             val work = BackupWork(applicationContext, mobile, { mustStop || turn.isWanted }, ::showProgress)
-            return if (work.run() == BackupWork.End.LATER) Result.retry() else Result.success()
+            return when (work.run()) {
+                BackupWork.End.LATER -> Result.retry()
+                BackupWork.End.AWAY -> waitForServer { BackupSchedule.runAfterPause(applicationContext, name) }
+                else -> Result.success()
+            }
         } finally {
             BackupSchedule.runMissed(applicationContext, turn.leave())
         }

@@ -37,6 +37,7 @@ import io.github.jome92.arciva.library.LibraryEvents
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.library.PlaceRow
 import io.github.jome92.arciva.library.Spot
+import io.github.jome92.arciva.library.photosWithoutFile
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.pageThread
 import io.github.jome92.arciva.whileOpen
@@ -190,22 +191,37 @@ class PhonePlugin : Plugin() {
             val ids = call.getArray("photos")?.toList<String>().orEmpty().distinct()
             val store = LibraryStore(LibraryDatabase.of(context))
             val files = ids.associateWith { filesOf(store, it) }.filterValues { it.isNotEmpty() }
-            val answer = JSObject().put("kept", ids.size - files.size)
             fun end(allowed: Boolean) {
+                // Android may have moved only some of them. What is still in the gallery is not gone.
+                val gone = if (allowed) goneOf(files) else emptySet()
                 if (allowed) {
-                    store.markGone(RuleOwners.PHONE, files.keys)
+                    store.markGone(RuleOwners.PHONE, gone)
                     PhoneMedia.forget()
                     LibraryEvents.changed()
                 }
-                call.resolve(answer.put("photos", JSArray(if (allowed) files.keys else emptySet<String>())).put("cancelled", !allowed))
+                val kept = if (allowed) ids.size - gone.size else ids.size - files.size
+                call.resolve(JSObject().put("photos", JSArray(gone)).put("kept", kept).put("cancelled", !allowed))
             }
             if (files.isEmpty()) return@execute end(allowed = true)
             val request = MediaStore.createTrashRequest(context.contentResolver, files.values.flatten().map(PhonePhoto::uri), true)
-            waiting = ::end
+            waiting = { allowed ->
+                try {
+                    end(allowed)
+                } catch (error: RuntimeException) {
+                    // Android has moved them already. The next look at the gallery finds out which.
+                    call.reject("Arciva could not note what was deleted. It looks at the gallery again by itself.", error)
+                }
+            }
             whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
         } catch (error: RuntimeException) {
             call.reject("The photos cannot be deleted from this phone.", error)
         }
+    }
+
+    /** The next look at the gallery finds those that Android does not name now. */
+    private fun goneOf(files: Map<String, List<PhonePhoto>>): Set<String> {
+        val left = PhoneMedia(context).read(files.values.flatten().map { it.spot.mediaId })
+        return photosWithoutFile(files.mapValues { (_, list) -> list.map(PhonePhoto::spot) }, left?.map(PhonePhoto::spot))
     }
 
     /** All files of a photo. None if one of them cannot go, or was changed since the library has seen it. */

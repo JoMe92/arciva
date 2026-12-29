@@ -98,6 +98,11 @@ class AppTest {
 
     @Volatile
     private var signedIn = false
+        set(value) {
+            field = value
+            // As a real login. When it expires on the server, the phone still has it.
+            if (value) WebCookies(context, origin).write("session=me; HttpOnly; Path=/; Max-Age=3600")
+        }
 
     @Volatile
     private var reachable = true
@@ -739,6 +744,61 @@ class AppTest {
 
     private fun sharedNow() = await("Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.map((p) => p.name).join())")
 
+    private fun waitForNotice(isThere: Boolean) =
+        waitFor("notice: $isThere", "document.body.innerText.includes('No connection')", "$isThere")
+
+    /** The interface as it starts without the one of before, with an app that has heard nothing yet. */
+    private fun openAgain() {
+        open()
+        waitFor("page of the account", "!!document.querySelector('a[href=\"/library\"]')")
+    }
+
+    /** The server is on this phone, so it would answer. But Arciva asks nobody without a network. */
+    @Test
+    fun saysThatNoNetworkIsThere() {
+        openSignedIn()
+        waitForNotice(false)
+        run("window.told = []; addEventListener('arciva:connection', (event) => window.told.push(event.connected))")
+        TestWifi.none {
+            // The app was open, and nobody has asked for it.
+            waitFor("news of the app", "window.told.includes(false)")
+            waitForNotice(true)
+            openAgain()
+            waitForNotice(true)
+            reachable = false
+        }
+        // The network is back, and the server is not.
+        Thread.sleep(3_000)
+        waitForNotice(true)
+        reachable = true
+        waitForNotice(false)
+    }
+
+    /** At home without the internet, the server is there. */
+    @Test
+    fun saysNothingInAWifiThatAndroidHasNotChecked() {
+        openSignedIn()
+        TestWifi.unchecked {
+            openAgain()
+            assertEquals("ok:true", await("Capacitor.nativePromise('ArcivaOffline', 'status', {}).then(x => x.connected)"))
+            Thread.sleep(3_000)
+            waitForNotice(false)
+        }
+    }
+
+    /** Without a server, no connection is missing. */
+    @Test
+    fun missesNoConnectionWithoutAServer() {
+        context.getSharedPreferences("server", Context.MODE_PRIVATE).edit().putBoolean("alone", true).commit()
+        TestWifi.none {
+            open()
+            waitFor("page of the app", "typeof Capacitor === 'object' && document.readyState === 'complete' && !!document.body.innerText")
+            assertEquals("ok:true", await("Capacitor.nativePromise('ArcivaOffline', 'status', {}).then(x => x.connected)"))
+            Thread.sleep(2_000)
+            waitForNotice(false)
+        }
+    }
+
     private fun use(account: String) = await("Capacitor.nativePromise('ArcivaOffline', 'use', {account: '$account'})")
 
     @Test
@@ -1158,7 +1218,7 @@ class AppTest {
                 server.dispatcher = object : Dispatcher() {
                     override fun dispatch(request: RecordedRequest) = answer.clone().also { seen += request }
                 }
-                assertEquals(name, BackupWork.End.LATER, BackupWork(context, false, { false }, {}).run())
+                assertEquals(name, BackupWork.End.AWAY, BackupWork(context, false, { false }, {}).run())
                 assertEquals(name, 1, seen.size)
                 assertTrue(name, seen.single().path!!.startsWith("/health?nonce="))
                 assertNull(name, seen.single().getHeader("Cookie"))
@@ -1223,7 +1283,7 @@ class AppTest {
             assertTrue(refreshed, refreshed.startsWith("ok:"))
             val id = rows("id", "jpg")
             assertEquals("here 800x1200 0", rows("state || ' ' || width || 'x' || height || ' ' || onServer", "jpg"))
-            assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === 1 && a.photos >= 3))"))
+            assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === 2 && a.photos >= 3))"))
 
             // Upright, whatever the file says.
             for ((address, expected) in listOf("?size=512" to "341x512", "?size=1024" to "682x1024", "?pixels=15000" to "100x150", "?pixels=9000000" to "800x1200")) {

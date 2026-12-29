@@ -84,7 +84,12 @@ const TRASH_AT_ONCE = 500
 export async function trashOnPhone(ids: readonly string[]): Promise<Trashed> {
   const all: Trashed = { photos: [], kept: 0, cancelled: false }
   for (let from = 0; from < ids.length && !all.cancelled; from += TRASH_AT_ONCE) {
-    const step = await call<Trashed>('trash', { photos: ids.slice(from, from + TRASH_AT_ONCE) })
+    const photos = ids.slice(from, from + TRASH_AT_ONCE)
+    const step = await call<Trashed>('trash', { photos }).catch((error: unknown) => {
+      // Those before are gone, which the user has to hear.
+      if (!all.photos.length) throw error
+      return { photos: [], kept: ids.length - from, cancelled: true }
+    })
     all.photos.push(...step.photos)
     all.kept += step.kept
     all.cancelled = step.cancelled

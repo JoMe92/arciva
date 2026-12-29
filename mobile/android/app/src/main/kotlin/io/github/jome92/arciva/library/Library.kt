@@ -2,7 +2,10 @@ package io.github.jome92.arciva.library
 
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import android.os.SystemClock
+import android.util.Log
+import androidx.annotation.VisibleForTesting
 import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.KnownFile
 import io.github.jome92.arciva.Server
@@ -18,8 +21,10 @@ import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.offline.Offline
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
 
 /** The photos, projects and changes that this phone knows itself, together with its gallery. */
 class Library(private val context: Context, val store: LibraryStore = LibraryStore(LibraryDatabase.of(context))) {
@@ -47,6 +52,9 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
      */
     fun refresh(scope: String, account: String?, limitMs: Long = READ_MS): Refreshed = refresh(scope, account, limitMs, emptySet())
 
+    @VisibleForTesting
+    fun look(scope: String, account: String?, wanted: Set<Spot>) = refresh(scope, account, READ_MS, wanted)
+
     /** `wanted` get a row whatever their album is, because the user has asked for them. */
     private fun refresh(scope: String, account: String?, limitMs: Long, wanted: Set<Spot>): Refreshed = synchronized(REFRESHING) {
         val before = GalleryState.of(context)
@@ -56,7 +64,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
             val seen = seenState(scope, account, before, rules)
             val last = store.fact(scope, SEEN)?.split('\n', limit = 2)
             val since = last?.takeIf { before.generation != null && it.getOrNull(1) == seen }?.get(0)?.toLongOrNull()
-            since?.takeIf { wanted.isEmpty() }?.let { refreshChanged(scope, account, rules, before, it, end) } ?: refreshAll(scope, account, rules, before, end, wanted)
+            since?.let { refreshChanged(scope, account, rules, before, it, end, wanted) } ?: refreshAll(scope, account, rules, before, end, wanted)
         } catch (_: SecurityException) {
             Refreshed(0, 0, 0, 0, 0)
         }
@@ -67,27 +75,31 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         gallery.version, gallery.volumes.sorted(), media.isPermitted(), PhoneMedia.mayReadPlaces(context), account, rules,
         // Rows that somebody has added, or whose files belong to another library now.
         store.countWithoutPlace(scope),
+        // Libraries from before look at everything once, so that all photos get their date.
+        "dates",
     ).joinToString(" ")
 
     /** Null if it needs a look at everything. With 50,000 photos, that takes long. */
     private fun refreshChanged(
-        scope: String, account: String?, rules: List<Rule>, before: GalleryState, since: Long, end: Long,
+        scope: String, account: String?, rules: List<Rule>, before: GalleryState, since: Long, end: Long, wanted: Set<Spot>,
     ): Refreshed? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || before.scanning) return null
         val changed = media.readChanged(since) ?: return null
-        if (changed.size > MANY) return null
+        if (changed.size > MANY || wanted.size > MANY) return null
+        // They can be older than the last look, in an album without a rule.
+        val asked = if (wanted.isEmpty()) emptyList() else media.read(wanted.map(Spot::mediaId)) ?: return null
         val there = media.ids() ?: return null
         val missing = store.mediaIds(scope, before.volumes).filter { it !in there }
         if (missing.size > MANY) return null
         // Another file of any album may be the same photo, but only one of the same size.
         val alike = if (missing.isEmpty()) emptyList() else media.readSizes(store.sizesAt(scope, missing)) ?: return null
-        val news = (changed + alike).distinctBy(PhonePhoto::spot)
+        val news = (changed + asked + alike).distinctBy(PhonePhoto::spot)
         val ids = news.mapTo(HashSet(missing)) { it.spot.mediaId }
         val rows = store.rowsAbout(scope, ids, itemsOf(news, rules, account).mapNotNullTo(HashSet(), GalleryItem::sha256))
         // Other files of the same photos, which are as they were.
         val others = rows.places.map { it.spot.mediaId }.filter { it !in ids && it in there }.distinct()
         val known = if (others.isEmpty()) emptyList() else media.read(others) ?: return null
-        return follow(scope, account, rules, news + known, before, GalleryState.of(context), end, rows)
+        return follow(scope, account, rules, news + known, before, GalleryState.of(context), end, rows, wanted)
     }
 
     private fun refreshAll(scope: String, account: String?, rules: List<Rule>, before: GalleryState, end: Long, wanted: Set<Spot>): Refreshed {
@@ -144,7 +156,66 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         }
         LibraryEvents.renamed(renamed.orEmpty())
         if (!plan.isEmpty) LibraryEvents.changed()
+        readDatesSoon(scope)
         return Refreshed(plan.added, plan.gone, plan.back, plan.replaced, plan.unread.size, whole = about == null, written = !plan.isEmpty)
+    }
+
+    /** Nobody waits for this. If the app ends before, the next look at the gallery goes on. */
+    private fun readDatesSoon(scope: String) {
+        if (!reading.add(scope)) return
+        DATES.execute {
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                readDates(scope)
+            } catch (error: SecurityException) {
+                // Somebody has just taken the permission away.
+                Log.i("Arciva", "The dates of photos cannot be read now", error)
+            } catch (error: RuntimeException) {
+                // It would end the app, and again after each start. Its text can name a file.
+                Log.w("Arciva", "The dates of photos could not be read or kept: ${error.javaClass.name}")
+            } finally {
+                reading.remove(scope)
+            }
+        }
+    }
+
+    /** Reads the dates that Android does not know, each file once. */
+    @VisibleForTesting
+    fun readDates(scope: String, dateOf: (PhonePhoto) -> Long? = PhonePhoto::cameraDate) {
+        val tried = HashSet<PlaceRow>()
+        var told = SystemClock.elapsedRealtime()
+        var changed = false
+        while (true) {
+            // Others can have come while these were read.
+            val places = store.undated(scope).filter(tried::add).ifEmpty { break }
+            for (some in places.chunked(DATES_AT_ONCE)) {
+                val files = media.read(some.map { it.spot.mediaId })?.associateBy { it.spot to it.version } ?: return
+                val dates = HashMap<PlaceRow, Long?>()
+                for (place in some) {
+                    val file = files[place.spot to place.version] ?: continue
+                    try {
+                        dates[place] = dateOf(file)
+                    } catch (error: SecurityException) {
+                        // Without any permission, this is the end. A single file waits for the next look.
+                        if (!media.mayReadSome()) throw error
+                    } catch (_: IOException) {
+                        dates[place] = null
+                    } catch (error: RuntimeException) {
+                        // A broken file has no date. If it stayed unread, it would come again each time.
+                        Log.i("Arciva", "The date in a file cannot be read: ${error.javaClass.name}")
+                        dates[place] = null
+                    }
+                }
+                // Between two looks at the gallery, which would have to begin again otherwise.
+                if (synchronized(REFRESHING) { store.keepDates(scope, dates) }) changed = true
+                if (changed && SystemClock.elapsedRealtime() - told > TELL_MS) {
+                    LibraryEvents.changed()
+                    told = SystemClock.elapsedRealtime()
+                    changed = false
+                }
+            }
+        }
+        if (changed) LibraryEvents.changed()
     }
 
     /**
@@ -206,15 +277,30 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
                 photo.added, photo.width, photo.height, photo.albumId,
                 GalleryKind.of(photo.name) ?: kinds.getOrPut(photo.folder to photo.albumName) { GalleryKind.of(photo.folder, photo.albumName) },
                 (BackupRules.of(rules, photo.albumId, photo.isCamera, photo.folder)?.takeUnless { it.leavesOut(photo.added) } ?: rules.firstOrNull()?.takeIf { areSelected || photo.spot in wanted })?.id,
-                known?.sha256, known?.assetId,
+                known?.sha256, known?.assetId, photo.isDated,
             )
         }
     }
 
     /** The user has asked for these files of the gallery. Returns their photos, without those that are not there. */
     fun add(scope: String, account: String?, files: Set<Spot>): Map<Spot, String> {
-        refresh(scope, account, READ_MS, files)
+        look(scope, account, files)
         return files.mapNotNull { spot -> store.photoAt(scope, spot)?.let { spot to it } }.toMap()
+    }
+
+    /** The photos that the user has removed from Arciva and that are in the gallery now. */
+    fun removedInGallery(scope: String): Set<String> {
+        val places = store.removedPlaces(scope)
+        val there = media.read(places.map { it.second.mediaId }.distinct()).orEmpty().mapTo(HashSet(), PhonePhoto::spot)
+        return places.filter { it.second in there }.mapTo(LinkedHashSet()) { it.first }
+    }
+
+    /**
+     * If the file of the library broke, the one without a server knows only after a look at the
+     * gallery what the user has removed. An account that takes it over has to hear of that before.
+     */
+    fun findLost() {
+        if (store.hasLost(RuleOwners.PHONE)) refresh(RuleOwners.PHONE, null)
     }
 
     /** Null if the file cannot be read, or was changed while it was read. */
@@ -261,9 +347,13 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         /** With more changed files, reading all of them is not slower. */
         private const val MANY = 2_000
         private const val ASKED_AT_ONCE = 1_000
+        private const val DATES_AT_ONCE = 100
+        private const val TELL_MS = 10_000L
         private const val ATTEMPTS = 3
         private const val READ_MS = 20_000L
         private val REFRESHING = Any()
+        private val DATES = Executors.newSingleThreadExecutor()
+        private val reading: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private val moved: MutableSet<String> = ConcurrentHashMap.newKeySet()
     }
 }

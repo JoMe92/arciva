@@ -4,8 +4,12 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteProgram
 import android.os.Build
+import android.util.Log
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -45,9 +49,46 @@ class LibraryStore(private val database: LibraryDatabase) {
             }
         }
         // One question alone need not wait for somebody who writes.
-        if (steps.size == 1 && steps[0].first.isQuestion) work(reading) else writing.run { inTransaction { work(this) } }
+        if (steps.size == 1 && steps[0].first.isQuestion) work(reading) else writing.run { if (steps.any { (step) -> !step.isQuestion && OF_PHOTOS.containsMatchIn(step.sql) }) changePhotos { work(this) } else inTransaction { work(this) } }
         return results
     }
+
+    /**
+     * What the user has removed is also written down beside the database, before it counts here.
+     * So a break at any moment leaves too many files in that list, and never too few.
+     */
+    private inline fun <T> SQLiteDatabase.changePhotos(action: () -> T): T {
+        var isOther = false
+        val result = inTransaction {
+            val before = removedFiles()
+            val result = action()
+            val after = removedFiles()
+            isOther = before != after
+            try {
+                database.removed.keep((before.keys + after.keys).associateWith { before[it].orEmpty() + after[it].orEmpty() })
+            } catch (error: IOException) {
+                throw SQLiteDiskIOException(error.message)
+            }
+            result
+        }
+        if (isOther) removedAsNow()
+        return result
+    }
+
+    /** Without those that the user has brought back. */
+    private fun SQLiteDatabase.removedAsNow() = try {
+        // Nobody changes the rows meanwhile.
+        inTransaction { database.removed.keep(removedFiles()) }
+    } catch (error: IOException) {
+        Log.w("Arciva", "The list of removed photos is longer than it has to be", error)
+    } catch (error: SQLiteException) {
+        Log.w("Arciva", "The list of removed photos is longer than it has to be", error)
+    }
+
+    private fun SQLiteDatabase.removedFiles(): Map<String, Set<RemovedFile>> = all(
+        "SELECT scope, volume, mediaId, places.name, version FROM photos JOIN places ON places.photo = photos.id WHERE state = 'removed'",
+    ) { it.getString(0) to RemovedFile(Spot(it.getString(1), it.getLong(2)), it.getString(3), it.getString(4)) }
+        .groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
 
     private fun ask(db: SQLiteDatabase, sql: String, values: List<Any?>): JSONArray {
         // `rawQuery` would turn all values into texts, and `1 = '1'` is false.
@@ -125,10 +166,13 @@ class LibraryStore(private val database: LibraryDatabase) {
         val old = from.substringBeforeLast(' ') + " "
         val new = to.substringBeforeLast(' ') + " "
         val length = old.length.toString()
+        database.removed.moveScopes(old, new)
         val tables = listOf("photos", "projects", "changes", "facts")
+        // An account may have left its library to the phone. The interface looks for this at its next login.
+        if (fact("", OWNER)?.startsWith(old) == true) keepFact("", OWNER, new + fact("", OWNER)!!.substring(old.length))
         if (tables.none { count("SELECT EXISTS (SELECT 1 FROM $it WHERE substr(scope, 1, CAST(? AS INTEGER)) = ?)", length, old) > 0 }) return
         writing.run {
-            inTransaction {
+            changePhotos {
                 for (table in tables) {
                     execSQL(
                         "UPDATE OR IGNORE $table SET scope = ? || substr(scope, ?) WHERE substr(scope, 1, ?) = ?",
@@ -151,14 +195,38 @@ class LibraryStore(private val database: LibraryDatabase) {
         scope, photo, make = ::placeOf,
     )
 
-    /** Files of photos that the user has removed from Arciva. */
-    fun removed(scope: String): Set<Spot> = all(
-        "SELECT volume, mediaId FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.REMOVED}'", scope,
-    ) { Spot(it.getString(0), it.getLong(1)) }.toSet()
+    /** Files of photos that the user has removed from Arciva, also those that only a broken database had. */
+    fun removed(scope: String): Set<Spot> = removedHere(scope) + database.removed.lost(scope).map(RemovedFile::spot).filter { spot ->
+        first(
+            "SELECT 1 FROM places l JOIN photos p ON p.id = l.photo WHERE p.scope = ? AND l.volume = ? AND l.mediaId = ?", scope, spot.volume, "${spot.mediaId}",
+        ) { true } == null
+    }
 
-    /** Their files have just gone into the trash of the phone. If one comes back, so does its photo. */
+    /** Whether a broken database had removed photos that nobody has found in the gallery since then. */
+    fun hasLost(scope: String) = database.removed.lost(scope).isNotEmpty()
+
+    private fun removedHere(scope: String): Set<Spot> = removedPlaces(scope).map { it.second }.toSet()
+
+    /** The photos that the user has removed from Arciva, with each of their files. */
+    fun removedPlaces(scope: String): List<Pair<String, Spot>> = all(
+        "SELECT photo, volume, mediaId FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.REMOVED}'", scope,
+    ) { it.getString(0) to Spot(it.getString(1), it.getLong(2)) }
+
+    /**
+     * Files of photos that the user has taken out of projects without a server, with these projects.
+     * Also of photos that such a file has become since then. The interface writes the facts as
+     * `left/<project>/<photo>`, see `leftOut.ts`.
+     */
+    fun leftOut(scope: String): Map<Spot, Set<String>> = all(
+        "WITH out AS (SELECT substr(name, 6, 36) AS project, substr(name, 43) AS photo FROM facts WHERE scope = ? AND name > 'left/' AND name < 'left0')," +
+            " both AS (SELECT * FROM out UNION SELECT out.project, photos.replacedBy FROM out JOIN photos ON photos.id = out.photo WHERE replacedBy IS NOT NULL)" +
+            " SELECT volume, mediaId, project FROM both JOIN places ON places.photo = both.photo",
+        scope,
+    ) { Spot(it.getString(0), it.getLong(1)) to it.getString(2) }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+
+    /** Their files have just gone into the trash of the phone. If one comes back, so does its photo, unless it was removed. */
     fun markGone(scope: String, ids: Collection<String>) = writing.run {
-        inTransaction { ids.forEach { id -> photo(scope, id)?.let { save(it.copy(state = PhotoRow.GONE)) } } }
+        changePhotos { ids.forEach { id -> photo(scope, id)?.takeIf { it.state != PhotoRow.REMOVED }?.let { save(it.copy(state = PhotoRow.GONE)) } } }
     }
 
     fun photoAt(scope: String, spot: Spot): String? = first(
@@ -226,26 +294,39 @@ class LibraryStore(private val database: LibraryDatabase) {
     fun write(scope: String, rows: Rows, plan: GalleryPlan): List<Renamed>? {
         if (plan.isEmpty) return emptyList()
         return writing.run {
-            inTransaction {
-                if (!Writers.nobodySince(rows.moment)) return@inTransaction null
-                write(scope, plan)
+            changePhotos {
+                if (!Writers.nobodySince(rows.moment)) return@changePhotos null
+                write(scope, withRemoved(scope, plan))
                 mergeSameContent(scope)
             }
-        }
+        }.also { if (it != null) forgetFound(scope) }
+    }
+
+    /** What was removed before the database broke is removed in the new one as well. */
+    private fun withRemoved(scope: String, plan: GalleryPlan): GalleryPlan {
+        val lost = database.removed.lost(scope).ifEmpty { return plan }.mapTo(HashSet()) { it.name to it.version }
+        val removed = plan.newPlaces.filter { (it.name to it.version) in lost }.mapTo(HashSet(), PlaceRow::photo)
+        return plan.withNew(plan.newPhotos.map { if (it.id in removed && it.state == PhotoRow.HERE && !it.onServer) it.copy(state = PhotoRow.REMOVED) else it })
+    }
+
+    private fun forgetFound(scope: String) {
+        val lost = database.removed.lost(scope).ifEmpty { return }
+        val here = reading.removedFiles()[scope].orEmpty().mapTo(HashSet()) { it.name to it.version }
+        database.removed.found(scope, lost.filterTo(HashSet()) { (it.name to it.version) in here })
     }
 
     /** Compares and writes in one transaction, if others write all the time. */
     fun update(scope: String, compare: (Rows) -> GalleryPlan): Pair<GalleryPlan, List<Renamed>> = writing.run {
-        inTransaction {
-            val plan = compare(rows(scope))
+        changePhotos {
+            val plan = withRemoved(scope, compare(rows(scope)))
             write(scope, plan)
             plan to if (plan.isEmpty) emptyList() else mergeSameContent(scope)
         }
-    }
+    }.also { forgetFound(scope) }
 
     private fun SQLiteDatabase.write(scope: String, plan: GalleryPlan) {
         compileStatement(
-            "INSERT INTO photos ($COLUMNS, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO photos ($COLUMNS, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).use { insert ->
             for (photo in plan.newPhotos) {
                 bind(insert, valuesOf(photo) + scope)
@@ -260,14 +341,14 @@ class LibraryStore(private val database: LibraryDatabase) {
             }
         }
         compileStatement(
-            "INSERT OR REPLACE INTO places (photo, volume, mediaId, folder, name, size, taken, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO places (photo, volume, mediaId, folder, name, size, taken, version, dated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).use { insert ->
             for (place in plan.newPlaces) {
                 bind(
                     insert,
                     listOf(
                         place.photo, place.spot.volume, place.spot.mediaId, place.folder, place.name, place.size,
-                        place.taken, place.version,
+                        place.taken, place.version, place.isRead,
                     ),
                 )
                 insert.executeInsert()
@@ -275,8 +356,30 @@ class LibraryStore(private val database: LibraryDatabase) {
         }
     }
 
+    /** Photos whose date in the file nobody has read yet, the newest first. */
+    fun undated(scope: String): List<PlaceRow> = all(
+        "SELECT $PLACE FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.HERE}' AND dated = 0 ORDER BY added DESC",
+        scope, make = ::placeOf,
+    )
+
+    /** The dates that were found in these files, or null. Returns whether a photo has another one now. */
+    fun keepDates(scope: String, dates: Map<PlaceRow, Long?>): Boolean = writing.run {
+        inTransaction {
+            dates.count { (place, date) ->
+                val values = listOf(place.spot.volume, place.spot.mediaId, place.version)
+                // The file may have been changed since.
+                val isSame = change(this, "UPDATE places SET dated = 1 WHERE volume = ? AND mediaId = ? AND version = ?", values) > 0
+                isSame && date != null &&
+                    change(
+                        this, "UPDATE photos SET fileDate = coalesce(fileDate, taken), taken = ? WHERE scope = ? AND id = ? AND taken IS NOT ?",
+                        listOf(date, scope, place.photo, date),
+                    ) > 0
+            } > 0
+        }
+    }
+
     private fun valuesOf(photo: PhotoRow): List<Any?> = photo.run {
-        listOf(id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer)
+        listOf(id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer, fileDate)
     }
 
     private fun SQLiteDatabase.save(photo: PhotoRow) {
@@ -335,7 +438,7 @@ class LibraryStore(private val database: LibraryDatabase) {
 
     /** Rows with the same content become one. */
     fun keepChecksum(scope: String, id: String, sha256: String): List<Renamed> = writing.run {
-        inTransaction {
+        changePhotos {
             val changed = compileStatement("UPDATE photos SET sha256 = ? WHERE scope = ? AND id = ? AND sha256 IS NOT ?").use {
                 bind(it, listOf(sha256, scope, id, sha256))
                 it.executeUpdateDelete()
@@ -375,7 +478,7 @@ class LibraryStore(private val database: LibraryDatabase) {
      * in all tables in one step. Null if every row said so already.
      */
     fun follow(scope: String, photos: List<Said>): List<Renamed>? = writing.run {
-        inTransaction {
+        changePhotos {
             var changed = false
             val renamed = photos.mapNotNull { said ->
                 val renamed = said.assetId?.let { rename(scope, said.id, it) }
@@ -429,6 +532,15 @@ class LibraryStore(private val database: LibraryDatabase) {
             insertWithOnConflict("inProjects", null, row, SQLiteDatabase.CONFLICT_REPLACE).let { check(it >= 0) }
         }
         execSQL("DELETE FROM inProjects WHERE photo = ?", arrayOf(from))
+        execSQL(
+            "UPDATE OR REPLACE facts SET name = substr(name, 1, 42) || ? WHERE scope = ? AND name > 'left/' AND name < 'left0' AND substr(name, 43) = ?",
+            arrayOf(to, scope, from),
+        )
+        // One of two rows is still in the project, so the photo is.
+        execSQL(
+            "DELETE FROM facts WHERE scope = ? AND name IN (SELECT 'left/' || project || '/' || photo FROM inProjects WHERE photo = ?)",
+            arrayOf(scope, to),
+        )
         // No change is ever dropped here. Both photos may have some.
         execSQL("UPDATE changes SET photo = ? WHERE photo = ?", arrayOf(to, from))
         // An order of photos, for example, names them inside. IDs are long enough to be found as text.
@@ -506,11 +618,12 @@ class LibraryStore(private val database: LibraryDatabase) {
         rule = row.getString(12),
         replacedBy = row.getString(13),
         onServer = row.getInt(14) != 0,
+        fileDate = if (row.isNull(15)) null else row.getLong(15),
     )
 
     private fun placeOf(row: Cursor) = PlaceRow(
         row.getString(0), Spot(row.getString(1), row.getLong(2)), row.getString(3), row.getString(4).orEmpty(),
-        row.getLong(5), row.getLong(6), row.getString(7).orEmpty(),
+        row.getLong(5), row.getLong(6), row.getString(7).orEmpty(), if (row.isNull(8)) null else row.getInt(8) != 0,
     )
 
     private fun markOf(row: Cursor, start: Int = 0): MarkRow {
@@ -522,15 +635,19 @@ class LibraryStore(private val database: LibraryDatabase) {
 
     companion object {
         private const val COLUMNS =
-            "id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer"
+            "id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer, fileDate"
         private const val PLACE =
-            "places.photo, places.volume, places.mediaId, places.folder, places.name, places.size, places.taken, places.version"
+            "places.photo, places.volume, places.mediaId, places.folder, places.name, places.size, places.taken, places.version, places.dated"
         private const val WITHOUT_PLACE =
             "state <> '${PhotoRow.OLD}' AND NOT EXISTS (SELECT 1 FROM places WHERE places.photo = photos.id)"
+
+        /** Whose library the phone shows without an account, see `takeOver.ts`. */
+        private const val OWNER = "owner"
 
         /** Older versions of SQLite take 999 values. */
         private const val IDS_AT_ONCE = 500
         private const val MARKS = "rating, label, flag, editsJson, addedAt, updatedAt"
+        private val OF_PHOTOS = Regex("\\b(photos|places)\\b", RegexOption.IGNORE_CASE)
         private val UUID_FORM = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
         fun isId(id: String) = UUID_FORM.matches(id)

@@ -31,6 +31,9 @@ const REASONS: Partial<Record<WaitingFor, string>> = {
     'The photos were taken out of the project on the server. Add them again to keep them.'
   ),
   refused: t('Your server does not accept them.'),
+  'server-old': t(
+    'Your server is too old for these edits. They stay on this phone until Arciva is updated there.'
+  ),
 }
 /** Nothing of these happens without the user. */
 const STUCK: WaitingFor[] = ['project-gone', 'not-in-project', 'refused']
@@ -159,7 +162,11 @@ function DropDialog({ photos, onClose }: { photos: Dropped; onClose: () => void 
               )
             : t('None of them has stars or edits.')}
         </p>
-        <p>{t('The gallery of this phone and your server stay as they are.')}</p>
+        <p>
+          {needsServer()
+            ? t('The gallery of this phone stays as it is.')
+            : t('The gallery of this phone and your server stay as they are.')}
+        </p>
         {drop.error ? (
           <p role="alert" className="field-error">
             {drop.error.message}
@@ -203,10 +210,14 @@ export default function PhoneLeftovers() {
   const replaced = questions?.replaced ?? []
   const libraries = questions?.libraries ?? []
   const waiting = useMemo(() => {
+    // There is nobody to send them to.
+    if (needsServer()) return []
     const asked = new Set(questions?.replaced.map(({ id }) => id))
     return (data?.waiting ?? []).filter(({ photo, reason }) => REASONS[reason] && !asked.has(photo))
   }, [data, questions])
   const { gone = [], trashed = [], deleted = [], removed = [] } = data ?? {}
+  // From the time with a server. Its trash cannot be reached now.
+  const away = needsServer() ? [...trashed, ...deleted] : []
   const dropButton = (photos: OddPhoto[]) =>
     changedOf(photos).length ? (
       <button
@@ -298,7 +309,19 @@ export default function PhoneLeftovers() {
         </p>
       </Card>
     ) : null,
-    trashed.length ? (
+    away.length ? (
+      <Card key="away" title={t('Deleted in Arciva')}>
+        <p>
+          {count(
+            away.length,
+            '{n} photo was deleted in Arciva while this phone was connected with a server, so it is not shown here. It is still in the gallery of this phone.',
+            '{n} photos were deleted in Arciva while this phone was connected with a server, so they are not shown here. They are still in the gallery of this phone.'
+          )}
+        </p>
+        <Names names={namesOf(away)} />
+      </Card>
+    ) : null,
+    trashed.length && !away.length ? (
       <Card
         key="trashed"
         title={t('In the trash of Arciva')}
@@ -322,7 +345,7 @@ export default function PhoneLeftovers() {
         <Names names={namesOf(trashed)} />
       </Card>
     ) : null,
-    deleted.length ? (
+    deleted.length && !away.length ? (
       <Card key="deleted" title={t('Deleted in Arciva')} actions={dropButton(deleted)}>
         <p>
           {count(
@@ -361,10 +384,10 @@ export default function PhoneLeftovers() {
       </Card>
     )),
   ].filter(Boolean)
-  if (!cards.length) return null
   return (
     <>
-      <div className="grid gap-3 lg:grid-cols-2">{cards}</div>
+      {cards.length ? <div className="grid gap-3 lg:grid-cols-2">{cards}</div> : null}
+      {/* Also without any card. The answer can take the last one away before its dialog has closed. */}
       {dropping ? <DropDialog photos={dropping} onClose={() => setDropping(null)} /> : null}
       {settling && replaced.length ? (
         <ReplacedDialog photos={replaced} onClose={() => setSettling(false)} />

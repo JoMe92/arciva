@@ -5,6 +5,9 @@ const texts: Texts = {
   // pages/Share.tsx
   'The photos are saved in the gallery of this phone, in the album “Shared”. Those that are there already are not saved again.':
     'Die Fotos werden in der Galerie dieses Handys gespeichert, im Album „Shared“. Was dort schon ist, wird nicht noch einmal gespeichert.',
+  'Adding the photos to your library…': 'Fotos kommen in die Bibliothek…',
+  'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.':
+    'Sie sind auf diesem Handy gespeichert. Beim ersten Mal sieht Arciva alle Fotos des Handys durch, das kann eine Minute dauern.',
   // features/phone/PhoneAccess.tsx
   'Arciva shows only the photos that you have selected. New ones do not come by themselves.':
     'Arciva zeigt nur die Fotos, die du ausgewählt hast. Neue kommen nicht von selbst dazu.',
@@ -24,6 +27,8 @@ const texts: Texts = {
     'Die Fotos kommen in das Projekt, das Arciva für sie angelegt hat.',
 
   // features/hub/ImageHubBrowser.tsx
+  'Here you can add photos to a project. There you can rate, edit and export them.':
+    'Hier kannst du Fotos zu einem Projekt hinzufügen. Dort kannst du sie bewerten, bearbeiten und exportieren.',
   'Photos that only this phone has are not in this list. Only your server can find them like this.':
     'Fotos, die nur dieses Handy hat, fehlen in dieser Liste. So kann nur dein Server suchen.',
   '{n} photo is only on this phone, so it can only be added to a project. Everything else needs your server.':
@@ -34,10 +39,14 @@ const texts: Texts = {
     'Fotos, die nur dieses Handy hat, fehlen hier. Das braucht deinen Server.',
 
   // features/hub/components/PhotoDetailsDialog.tsx
+  'Changing the date, place and texts needs a server.':
+    'Um Datum, Ort und Texte zu ändern, braucht es einen Server.',
   'Only this phone has it so far. As soon as your server has it, you can change its date, place and texts.':
     'Bisher hat es nur dieses Handy. Sobald dein Server es hat, kannst du Datum, Ort und Texte ändern.',
 
   // features/hub/components/PhotoViewer.tsx
+  'Add it to a project to rate and edit it.':
+    'Füge es zu einem Projekt hinzu, um es zu bewerten und zu bearbeiten.',
   'Only this phone has it so far.': 'Bisher hat es nur dieses Handy.',
   'Only this phone has it so far. Add it to a project to rate and edit it.':
     'Bisher hat es nur dieses Handy. Füge es zu einem Projekt hinzu, um es zu bewerten und zu bearbeiten.',
@@ -57,6 +66,8 @@ const texts: Texts = {
   'The photos were taken out of the project on the server. Add them again to keep them.':
     'Die Fotos wurden auf dem Server aus dem Projekt entfernt. Füge sie wieder hinzu, um die Änderungen zu behalten.',
   'Your server does not accept them.': 'Dein Server nimmt sie nicht an.',
+  'Your server is too old for these edits. They stay on this phone until Arciva is updated there.':
+    'Dein Server ist zu alt für diese Bearbeitungen. Sie bleiben auf diesem Handy, bis Arciva dort aktualisiert ist.',
   'and {n} more': 'und {n} weitere',
   'Changes that wait': 'Wartende Änderungen',
   'Delete the changes of {n} photo…': 'Änderungen von {n} Foto löschen…',
@@ -73,6 +84,7 @@ const texts: Texts = {
   'The stars and edits of {n} photos that only this phone has are deleted. This cannot be undone.':
     'Sterne und Bearbeitungen von {n} Fotos, die nur dieses Handy hat, werden gelöscht. Das lässt sich nicht rückgängig machen.',
   'None of them has stars or edits.': 'Keines davon hat Sterne oder Bearbeitungen.',
+  'The gallery of this phone stays as it is.': 'Die Galerie des Handys bleibt, wie sie ist.',
   'The gallery of this phone and your server stay as they are.':
     'Die Galerie dieses Handys und dein Server bleiben, wie sie sind.',
   '{n} of them has stars or edits that only this phone has.':
@@ -87,14 +99,18 @@ const texts: Texts = {
   'Photos that are gone': 'Verschwundene Fotos',
   'Looking…': 'Wird gesucht…',
   'Look again': 'Noch einmal suchen',
+  '{n} photo was deleted in Arciva while this phone was connected with a server, so it is not shown here. It is still in the gallery of this phone.':
+    '{n} Foto wurde in Arciva gelöscht, als dieses Handy mit einem Server verbunden war. Deshalb steht es hier nicht. In der Galerie dieses Handys ist es noch.',
+  '{n} photos were deleted in Arciva while this phone was connected with a server, so they are not shown here. They are still in the gallery of this phone.':
+    '{n} Fotos wurden in Arciva gelöscht, als dieses Handy mit einem Server verbunden war. Deshalb stehen sie hier nicht. In der Galerie dieses Handys sind sie noch.',
+  '{n} photo is not in the gallery any more. If it comes back, Arciva still knows its stars and edits.':
+    '{n} Foto ist nicht mehr in der Galerie. Wenn es zurückkommt, kennt Arciva seine Sterne und Bearbeitungen noch.',
+  '{n} photos are not in the gallery any more. If they come back, Arciva still knows their stars and edits.':
+    '{n} Fotos sind nicht mehr in der Galerie. Wenn sie zurückkommen, kennt Arciva ihre Sterne und Bearbeitungen noch.',
   '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.':
     '{n} Foto ist nicht mehr in der Galerie, und dein Server hat es nie bekommen. Kommt es zurück, kennt Arciva seine Sterne und Bearbeitungen noch.',
   '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.':
     '{n} Fotos sind nicht mehr in der Galerie, und dein Server hat sie nie bekommen. Kommen sie zurück, kennt Arciva ihre Sterne und Bearbeitungen noch.',
-  '{n} photo is not in the gallery any more. If it comes back, Arciva still knows its stars and edits.':
-    '{n} Foto ist nicht mehr in der Galerie. Kommt es zurück, kennt Arciva seine Sterne und Bearbeitungen noch.',
-  '{n} photos are not in the gallery any more. If they come back, Arciva still knows their stars and edits.':
-    '{n} Fotos sind nicht mehr in der Galerie. Kommen sie zurück, kennt Arciva ihre Sterne und Bearbeitungen noch.',
   'There are too many edits for one file.': 'Für eine Datei sind es zu viele Bearbeitungen.',
   'This is no file with edits of Arciva, or it is broken. Nothing was changed.':
     'Das ist keine Datei mit Bearbeitungen von Arciva, oder sie ist beschädigt. Es wurde nichts geändert.',
@@ -262,7 +278,12 @@ const texts: Texts = {
   'Only this phone has it so far. Auto, turning, masks and retouching follow when your server has it.':
     'Bisher hat es nur dieses Handy. Auto, Drehen, Masken und Retusche gibt es, sobald dein Server es hat.',
 
+  'Auto, turning, masks and retouching need a server.':
+    'Auto, Drehen, Masken und Retusche brauchen einen Server.',
+
   // features/workspace/ExportDialog.tsx
+  'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.':
+    'Dieses Handy erstellt JPEG-Dateien mit deinen Bearbeitungen: von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen einen Server.',
   '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
     '{n} Foto ist nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
   '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
@@ -273,6 +294,9 @@ const texts: Texts = {
     'Masken und Retusche fehlen bei Fotos, die nur dieses Handy hat.',
   'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.':
     'Um Fotos zu bearbeiten, die nur dieses Handy hat, braucht es Android 10 oder neuer. Du kannst es bearbeiten, sobald dein Server es hat.',
+  'Editing photos needs Android 10 or later.':
+    'Um Fotos zu bearbeiten, braucht es Android 10 oder neuer.',
+  'Developing film needs a server.': 'Um Film zu entwickeln, braucht es einen Server.',
   'Your server develops film. It can do so as soon as it has this photo.':
     'Film entwickelt dein Server. Das geht, sobald er dieses Foto hat.',
 
@@ -284,6 +308,10 @@ const texts: Texts = {
   'only on this phone': 'nur auf diesem Handy',
 
   // features/phone/rawText.ts
+  'This is the picture inside the RAW file. Developing the file itself needs a server.':
+    'Das ist das Bild in der RAW-Datei. Um die Datei selbst zu entwickeln, braucht es einen Server.',
+  'This is the picture inside the RAW file, with only {width} × {height} pixels. Developing the file itself needs a server.':
+    'Das ist das Bild in der RAW-Datei, mit nur {width} × {height} Pixeln. Um die Datei selbst zu entwickeln, braucht es einen Server.',
   'This is the picture inside the RAW file. Your server develops the file itself.':
     'Das ist das Bild in der RAW-Datei. Die Datei selbst entwickelt dein Server.',
   'This is the picture inside the RAW file, with only {width} × {height} pixels. Your server develops the file itself.':
@@ -306,6 +334,8 @@ const texts: Texts = {
   // features/phone/MissingPicture.tsx
   'The picture could not be loaded.': 'Das Bild konnte nicht geladen werden.',
   'This photo is not on this phone.': 'Dieses Foto ist nicht auf diesem Handy.',
+  'The photos load by themselves as soon as the server can be reached.':
+    'Die Fotos laden von selbst, sobald der Server erreichbar ist.',
   'This is a smaller picture. To judge and edit the photo, load the large one.':
     'Das ist ein kleineres Bild. Um das Foto zu beurteilen und zu bearbeiten, lade das große.',
   'This is a smaller picture. The large one is not on this phone.':

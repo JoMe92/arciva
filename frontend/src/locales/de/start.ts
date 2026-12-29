@@ -39,6 +39,8 @@ const texts: Texts = {
   'User guide': 'Anleitung',
   'Log out': 'Abmelden',
   'Could not log out. {message}': 'Das Abmelden hat nicht geklappt. {message}',
+  'Your server did not send the present stars and edits. Try again.':
+    'Dein Server hat die aktuellen Sterne und Bearbeitungen nicht geschickt. Versuche es noch einmal.',
   // components/AppearanceSettings.tsx
   'Automatic ¦ short': 'Auto',
   System: 'System',
@@ -71,6 +73,8 @@ const texts: Texts = {
     'Du wurdest abgemeldet. Die Sicherung geht weiter, sobald du dich wieder anmeldest.',
   'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.':
     'In diesem Netzwerk hat ein anderes Gerät die Adresse deines Servers. Die Sicherung wartet auf deinen. Wenn er neu eingerichtet wurde, wähle ihn auf der Anmeldeseite noch einmal aus.',
+  'Arciva cannot read its library on this phone. Until then, nothing is sent, as you may have removed some of the photos. The backup tries it again by itself. If this stays, restart the phone.':
+    'Arciva kann seine Bibliothek auf diesem Handy nicht lesen. Bis dahin wird nichts gesendet, denn du hast vielleicht Fotos davon entfernt. Die Sicherung versucht es von selbst wieder. Bleibt das so, starte das Handy neu.',
   'The server does not answer. The backup tries it again later.':
     'Der Server antwortet nicht. Die Sicherung versucht es später noch einmal.',
   'There are no photos in the chosen albums.': 'In den ausgewählten Alben sind keine Fotos.',
@@ -273,6 +277,13 @@ const texts: Texts = {
   '{waiting} not saved yet': '{waiting} noch nicht gespeichert',
   'No connection': 'Keine Verbindung',
   'The server does not answer': 'Der Server antwortet nicht',
+  'The server has not answered yet. Try again.':
+    'Der Server hat noch nicht geantwortet. Versuche es noch einmal.',
+  'The server needs an update to save this': 'Der Server braucht ein Update, um das zu speichern',
+  'The server needs an update for this. Update Arciva there first.':
+    'Der Server braucht dafür ein Update. Aktualisiere zuerst dort Arciva.',
+  'The server needs an update for this. Arciva does not send it, as a part would be lost.':
+    'Der Server braucht dafür ein Update. Arciva sendet es nicht, weil ein Teil verloren ginge.',
   '{why}. {what}. Arciva keeps the changes on this device and tries again by itself.':
     '{why}. {what}. Arciva behält die Änderungen auf diesem Gerät und versucht es von selbst noch einmal.',
   '{waiting} unsaved': '{waiting} ungespeichert',
@@ -328,6 +339,8 @@ const texts: Texts = {
   'This action cannot be undone.': 'Das lässt sich nicht rückgängig machen.',
   'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.':
     'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Originale bleiben, wenn du unten nichts anderes auswählst.',
+  'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The photos stay in Arciva and in the gallery. New photos of its albums belong to no project then.':
+    'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Fotos bleiben in Arciva und in der Galerie. Neue Fotos aus seinen Alben gehören dann zu keinem Projekt.',
   'Type <0>“{normalizedTitle}”</0> to confirm':
     'Gib zur Bestätigung <0>„{normalizedTitle}“</0> ein',
   'Photos of this project': 'Fotos dieses Projekts',
@@ -548,6 +561,8 @@ const texts: Texts = {
   'You are logged out': 'Du bist abgemeldet',
   'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}':
     'Die Bibliothek dieses Handys ließ sich nicht so ändern, wie du wolltest. Was davon noch da ist, ist gesperrt. {message}',
+  'The app could not leave the server, so nobody sees the library of this phone for now. Nothing of it is lost: it comes back when you log in to this account again. {message}':
+    'Die App konnte den Server nicht verlassen, deshalb sieht gerade niemand die Bibliothek dieses Handys. Nichts davon ist verloren: Sie ist wieder da, wenn du dich mit diesem Konto anmeldest. {message}',
   '{n} change has not reached the server and is gone for good.':
     '{n} Änderung ist nicht auf dem Server angekommen und ist dann endgültig weg.',
   '{n} changes have not reached the server and are gone for good.':

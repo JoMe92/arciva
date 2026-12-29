@@ -3,6 +3,18 @@ package io.github.jome92.arciva.data
 /** What the network of the phone is like at the moment. */
 data class NetworkNow(val connected: Boolean, val metered: Boolean, val saver: Boolean)
 
+/**
+ * `used` is what Android names as the network of the app. While it tells that the last network is
+ * gone, it still names that one, and nothing comes after that. So the `lost` one does not count.
+ * Any other does at once: it may cost money, even if Android has not told of it yet.
+ *
+ * If nobody knows whether it costs money (`isMetered` is null), it does.
+ */
+fun <N : Any> networkOf(used: N?, lost: N?, isMetered: Boolean?, saver: Boolean): NetworkNow {
+    val isThere = used != null && used != lost
+    return NetworkNow(connected = isThere, metered = isThere && isMetered != false, saver = saver)
+}
+
 /** What the user allows on a network that costs money. */
 enum class Choice { NOTHING, LISTS, PICTURES, EVERYTHING }
 

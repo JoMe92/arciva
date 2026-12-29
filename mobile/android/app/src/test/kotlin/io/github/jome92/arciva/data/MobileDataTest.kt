@@ -55,6 +55,41 @@ class MobileDataTest {
     }
 
     @Test
+    fun `a network that is gone does not count although Android still names it`() {
+        for (isMetered in listOf(true, false, null)) {
+            assertFalse(networkOf("wifi", lost = "wifi", isMetered, saver = false).connected)
+        }
+        assertFalse(networkOf(null, lost = null, isMetered = null, saver = false).connected)
+        assertTrue(networkOf("wifi", lost = null, isMetered = false, saver = false).connected)
+    }
+
+    /** The app may hear late that there is a new network. Until then, `lost` is the one before. */
+    @Test
+    fun `the next network counts at once with what it costs`() {
+        assertEquals(mobile, networkOf("mobile", lost = "wifi", isMetered = true, saver = false))
+        assertEquals(wifi, networkOf("other wifi", lost = "wifi", isMetered = false, saver = false))
+        assertEquals(mobile, networkOf("unknown", lost = "wifi", isMetered = null, saver = false))
+    }
+
+    @Test
+    fun `the rules for mobile data hold before Android tells of the new network`() {
+        network = networkOf("wifi", lost = "wifi", isMetered = false, saver = false)
+        data.choose(Choice.NOTHING, null)
+        assertEquals(State.NONE to "no-connection", state())
+        network = networkOf("mobile", lost = "wifi", isMetered = true, saver = false)
+        assertEquals(State.NONE to "choice", state())
+        assertEquals(0L, data.left())
+        assertFalse(data.lets(Weight.SMALL, "/v1/projects"))
+        assertEquals("choice", data.whyNot(isAsked = true, pastLimit = true))
+        // The amount of the month holds as well, and the bytes count for it.
+        data.choose(Choice.PICTURES, 100 * MB)
+        counted += 100 * MB
+        assertEquals(State.SAVING to "month", state())
+        assertEquals(0L, data.left())
+        assertEquals(100 * MB, data.status().total)
+    }
+
+    @Test
     fun `only what crosses a metered network counts for the month`() {
         data.choose(Choice.PICTURES, 100 * MB)
         // From before the first look.

@@ -571,6 +571,16 @@ class AppTest {
                 override fun connectFailed(uri: URI, address: SocketAddress, error: IOException) = Unit
             })
             assertTrue(WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE))
+            listenToWebView()
+        }
+
+        /**
+         * The WebView has only one proxy, and `WayOut` sets or removes it whenever the app opens. So
+         * this is needed again after each `open`, once its page is there. Without a server, it takes
+         * the place of the proxy that is not there, which would hide what `ServerRequests` lets
+         * through. That proxy has a test of its own, `theWebViewSendsNothingWithoutAServer`.
+         */
+        fun listenToWebView() {
             val changed = CountDownLatch(1)
             // As the first test, this also starts the WebView, which only the main thread can.
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -618,6 +628,7 @@ class AppTest {
         // With a server, every way out is seen. Otherwise an empty list would say nothing. Only a
         // frame is missing here, because the page may never have one, see `build.gradle.kts`.
         openSignedIn()
+        outside.listenToWebView()
         askFor("http://page.example")
         runCatching { (URL("http://code.example/").openConnection() as HttpURLConnection).responseCode }
         for (host in listOf("picture", "fetch", "beacon", "socket").map { "$it.page.example" } + "code.example") {
@@ -633,6 +644,7 @@ class AppTest {
         waitFor("choose this phone", "!!$local")
         run("$local.click()")
         waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
+        outside.listenToWebView()
         outside.asked.clear()
         paths.clear()
         // The first page is loaded while the app still starts.
@@ -646,7 +658,10 @@ class AppTest {
             assertEquals("ok:504", await("fetch('/v1/projects').then(r => r.status)"))
             Thread.sleep(3_000)
         }
-        assertEquals(emptyList<String>(), outside.asked.toList())
+        // The WebView asks this one by itself, past `ServerRequests`. Only the proxy that is not there
+        // stops it, and `outside` is in its place here. See `theWebViewSendsNothingWithoutAServer`.
+        val forms = "CONNECT content-autofill.googleapis.com:443 "
+        assertEquals(emptyList<String>(), outside.asked.filterNot { it.startsWith(forms) })
         assertEquals(emptyList<String>(), paths.toList())
     }
 

@@ -43,6 +43,8 @@ type QuickFixGroupProps = {
   wholePhotoOnly?: boolean
   /** Its controls are in use. */
   alwaysOpen?: boolean
+  /** Ends the action on the photo when its controls are no longer in sight. */
+  onHidden?: () => void
   /** A small button beside the title. */
   action?: React.ReactNode
 }
@@ -117,6 +119,7 @@ export function QuickFixGroup({
   defaultOpen,
   wholePhotoOnly = false,
   alwaysOpen = false,
+  onHidden,
   action,
 }: QuickFixGroupProps) {
   const [chosenOpen, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
@@ -145,10 +148,16 @@ export function QuickFixGroup({
     rememberGroup(name, !open)
   }
 
-  if (shown && !shown.includes(title)) return null
+  const listed = (!shown || shown.includes(title)) && (activeGroup === null || activeGroup === title)
+  const unavailable = onLayer && wholePhotoOnly
+  const visible = listed && (activeGroup !== null || (open && !unavailable))
+  useEffect(() => {
+    if (!visible) onHidden?.()
+  }, [visible, onHidden])
+
+  if (!listed) return null
 
   if (activeGroup !== null) {
-    if (activeGroup !== title) return null
     const hasButtons = Boolean(action || onAuto || toolActions.onReset || toolActions.onHide)
     return (
       <section aria-label={title}>
@@ -184,7 +193,7 @@ export function QuickFixGroup({
     )
   }
 
-  if (onLayer && wholePhotoOnly)
+  if (unavailable)
     return (
       <section
         aria-label={title}

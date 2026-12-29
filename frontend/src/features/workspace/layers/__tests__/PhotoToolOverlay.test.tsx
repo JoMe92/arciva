@@ -23,12 +23,13 @@ const dust = (x: number, radius: number): Repair => ({
   dust: true,
 })
 
-describe('marks of dust', () => {
-  const open = () => {
+describe('marks of repairs', () => {
+  const open = (type = 'dust', step: number | null = null) => {
     const local = {
-      tool: { type: 'dust' },
+      tool: { type },
       brush: { size: 0.5, softness: 0.5, opacity: 1 },
-      step: null,
+      step,
+      changeStep: vi.fn(),
       layer: null,
       works: [],
       failure: null,
@@ -37,7 +38,10 @@ describe('marks of dust', () => {
       addRepair: vi.fn(),
     }
     const touched = vi.fn()
-    const state = { ...createDefaultQuickFixState(), retouch: [dust(0.2, 0.01), dust(0.6, 0.1)] }
+    const state = {
+      ...createDefaultQuickFixState(),
+      retouch: [dust(0.2, 0.01), dust(0.6, 0.1), { ...dust(0.9, 0.01), dust: undefined }],
+    }
     render(
       <div onPointerDown={touched}>
         <PhotoToolOverlay
@@ -55,10 +59,25 @@ describe('marks of dust', () => {
     return { local, touched }
   }
 
-  it('are not larger than what is seen, so that dust beside them can be painted over', () => {
-    open()
-    expect(screen.getByRole('button', { name: 'Dust 1' })).toHaveStyle({ width: '18px' })
-    expect(screen.getByRole('button', { name: 'Dust 2' })).toHaveStyle({ width: '86px' })
+  it.each(['dust', 'heal'])('offers at least 44 px for every mark with %s', (type) => {
+    open(type)
+    for (const name of ['Dust 1', 'Repair 3'])
+      expect(screen.getByRole('button', { name })).toHaveStyle({ width: '44px', height: '44px' })
+    if (type === 'dust')
+      expect(screen.getByRole('button', { name: 'Dust 2' })).toHaveStyle({ width: '86px' })
+  })
+
+  it('moves the source of the chosen repair with the arrow keys', () => {
+    const { local } = open('heal', 0)
+    const source = screen.getByRole('button', { name: 'Move the source' })
+    expect(source).toHaveStyle({ width: '44px', height: '44px' })
+    source.focus()
+    fireEvent.keyDown(source, { key: 'ArrowRight' })
+    expect(local.changeStep).toHaveBeenCalledWith(
+      0,
+      expect.objectContaining({ offset: [expect.closeTo(0.11), 0] }),
+      true
+    )
   })
 
   it('choose the repair, but only once the finger is lifted', () => {

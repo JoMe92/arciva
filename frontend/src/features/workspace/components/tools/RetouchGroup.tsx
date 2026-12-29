@@ -1,4 +1,5 @@
 import { t } from '../../../../shared/i18n'
+import { isRetouchTool } from '../../layers/dust'
 import { useEditPanel, useWholeEdits } from '../editContext'
 import { QuickFixGroup } from '../QuickFixGroup'
 import { RetouchTool } from '../RetouchTool'
@@ -9,7 +10,12 @@ export function RetouchGroup() {
   if (!local) return null
 
   return (
-    <QuickFixGroup name="Retouch" title={t('Retouch')} wholePhotoOnly>
+    <QuickFixGroup
+      name="Retouch"
+      title={t('Retouch')}
+      wholePhotoOnly
+      onHidden={isRetouchTool(local.tool) ? local.endTool : undefined}
+    >
       <RetouchTool
         state={{ retouch }}
         local={local}

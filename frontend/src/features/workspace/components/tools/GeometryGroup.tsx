@@ -19,6 +19,7 @@ export function GeometryGroup() {
       name="Geometry"
       title={t('Geometry')}
       subtitle={lines ? t('Straighten buildings with lines') : undefined}
+      onHidden={lines?.active ? lines.close : undefined}
       wholePhotoOnly
     >
       <div className="space-y-4">

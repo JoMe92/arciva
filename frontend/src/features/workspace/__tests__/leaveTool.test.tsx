@@ -127,15 +127,84 @@ it('leaves an open photo with one step after its tool was left on', async () => 
   expect(inGrid()).toBe(true)
 })
 
-it('ends the tool with its photo, also on a desktop', async () => {
+const editOnDesktop = async () => {
   await openSmallProject(PHOTOS)
   fireEvent.keyDown(window, { key: 'd' })
   fireEvent.keyDown(window, { key: 'q' })
+}
+
+const startOnDesktop = async () => {
+  await editOnDesktop()
   await startTool(false)
+}
+
+it('keeps the photo and its tool until Escape gives the arrow keys back', async () => {
+  await startOnDesktop()
+  const first = await button(/^View a\.jpg/)
+  const second = await button(/^View b\.jpg/)
+  for (const event of [
+    { key: 'ArrowRight' },
+    { key: 'End' },
+    { key: '#', shiftKey: true, code: 'Digit3' },
+  ]) {
+    fireEvent.keyDown(window, event)
+    expect(first).toHaveAttribute('aria-current', 'true')
+    expect(await tool()).toHaveAttribute('aria-pressed', 'true')
+  }
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
   fireEvent.keyDown(window, { key: 'ArrowRight' })
-  await waitFor(async () => expect(await tool()).toHaveAttribute('aria-pressed', 'false'))
-  fireEvent.keyDown(window, { key: 'ArrowLeft' })
-  await settle()
+  expect(second).toHaveAttribute('aria-current', 'true')
+})
+
+it('ends the tool when another photo is opened from the film strip', async () => {
+  await startOnDesktop()
+  await press(/^View b\.jpg/)
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+  await press(/^View a\.jpg/)
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+})
+
+it.each([
+  ['Retouch', 'Retouch'],
+  ['Collapse photo panel', 'Expand photo panel'],
+])('ends the tool when its controls disappear with %s', async (close, open) => {
+  await startOnDesktop()
+  await press(close)
+  expect(phoneBack()).toBe(false)
+  await press(open)
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+})
+
+it('ends the tool in photo-only view so one Escape brings back the controls', async () => {
+  await startOnDesktop()
+  fireEvent.keyDown(window, { key: 'f' })
+  expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(await tool()).toHaveAttribute('aria-pressed', 'false')
+})
+
+it('ends picking a color when its controls disappear, but not with another section', async () => {
+  await editOnDesktop()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Color' }))
+  await press('Point Color')
+  await press('Take a color')
+  await press('HSL')
+  await press('HSL')
+  expect(screen.getAllByText('Tap the color in the photo.').length).toBeGreaterThan(0)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Light' }))
+  expect(phoneBack()).toBe(false)
+  fireEvent.click(await screen.findByRole('tab', { name: 'Color' }))
+  expect(await button('Take a color')).toBeEnabled()
+})
+
+it('ends retouching when a phone shows another tool in the same part', async () => {
+  await openSmallProject(PHOTOS, { phone: true })
+  await press('Edit')
+  await startTool()
+  await press('Layers')
+  expect(phoneBack()).toBe(false)
+  await press('Retouch')
   expect(await tool()).toHaveAttribute('aria-pressed', 'false')
 })
 

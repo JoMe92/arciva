@@ -24,7 +24,7 @@ import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
 import { findObject, prepareFilling, prepareFinding } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
 import { findHealSource, renderColor, renderLayerMask, type PhotoSource } from '../worker/client'
-import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust } from './dust'
+import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust, isRetouchTool } from './dust'
 import {
   createMaskPart,
   emptyMask,
@@ -257,9 +257,7 @@ export function useLocalEdits({
   /** Whether a finger on the photo paints. */
   const paints =
     chosenPart?.type === 'brush' ||
-    (tool !== null &&
-      ['heal', 'clone', 'remove', 'dust'].includes(tool.type) &&
-      !(tool.type === 'remove' && removeBy === 'object'))
+    (isRetouchTool(tool) && !(tool?.type === 'remove' && removeBy === 'object'))
 
   const findsObjects = tool?.type === 'object' || (tool?.type === 'remove' && removeBy === 'object')
   const fillsGaps = tool?.type === 'remove'

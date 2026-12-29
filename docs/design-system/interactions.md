@@ -149,9 +149,13 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | --- | --- |
 | Start | A button in the panel, which stays pressed while the tool is on (BTN-9). Only one tool is on at a time |
 | What the pointer will do | Is shown before the press: a ring in the size of the brush, a cross for picking, handles of 44 px for what can be dragged |
-| Meanwhile | The pointer does nothing else on the photo: no menu, no swipe to the next photo. Zooming still works. Keys that would change the photo are off |
-| End | Escape, the same button again, opening another photo, or leaving the edits or the photo. The tool is then off when somebody comes back, and what was drawn stays. The controls of a tool that is on are always in sight |
+| Meanwhile | The pointer opens no menu and a swipe cannot change photos. Zooming still works. Keys that would change the photo are off. Arrow keys move the focused handle or control. They never open another photo, even after a tap or click. Home and End do not change photos either |
+| End | Escape, the same button again, closing the section or panel, switching away from its controls, or opening another photo ends the tool. What was drawn stays. Returning leaves the tool off, so Escape has no hidden tool to close (INPUT-6) |
 | Result | Every stroke or drag counts at once and is one step for undo |
+
+**Repairs** keep their small dots and outlines. Each mark, including a speck of dust, has a target of at least 44 × 44 px (INPUT-9). The source of a repair can be dragged or moved with the arrow keys. Zooming separates marks that are close together.
+
+**The mask brush** stays ready while adjusting the same layer in another part of the panel (specification `photo-layers`). Closing the panel ends it too.
 
 Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. The photo keeps its place too (EDIT-14): what is below it on a desktop becomes pale and keeps its room. How it starts and ends is a bar at the lower edge of the panel, `CropBar`, which does not scroll and is there before the frame is. "Done" always shows its word. The buttons beside it (`BarButton`) show only their symbol where the words do not fit, such as with text at 200 %. With large text or little height, the bar does not stay fixed (EDIT-18): `useLowHeight` measures the panel in rem, and below 18 rem on a phone, the parts, the tools and the bar scroll together, with the bar after the tools. Going on to another part confirms the crop.
 
@@ -214,7 +218,7 @@ Buttons in the header that would change photos wait: they are disabled and keep 
 - **Limits** are said before they are reached: the button to add is disabled and says why (LAYER-8, BTN-6).
 - A mask is made of areas that add, take away or intersect. The kinds are object, brush, gradient, circle, brightness and colour (specification `photo-layers`). Beside the tools there is only "Add" and "Remove"; the list of areas is under "More".
 - An object is found with one click on it. A click adds what the layer does not cover, and takes away what it covers, so "Add" and "Remove" are gone meanwhile. "+" and "−" on the photo say what the layer covers since then, also for an object that it leaves out. With the keyboard, the arrow keys move a cross, and Enter taps. "Only this part" and "The whole object" say how much was meant.
-- With the keyboard, the focus goes to the photo when a tool is chosen, to its cross or its first handle, and back to the tool when it ends (`useToolFocus` in `toolFocus.ts`). After a click it stays where it is, so that the arrow keys still show other photos.
+- With the keyboard, the focus goes to the photo when a tool is chosen, to its cross or its first handle, and back to the tool when it ends (`useToolFocus` in `toolFocus.ts`). After a click it stays where it is. Arrow keys show other photos again once the tool ends.
 - Deleting, duplicating and inverting are in the menu of the layer, as they are needed rarely.
 - The order of layers is changed by dragging the handle of a row, or with the arrow keys on it.
 - Keys: B paints with the brush, E takes away with it, and Alt changes between both while it is held. M shows or hides the mask, O changes between lightening and darkening in Dodge & Burn, and [ and ] change the size of the brush (`useLayerKeys.ts`).

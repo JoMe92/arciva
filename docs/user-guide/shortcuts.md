@@ -91,7 +91,7 @@ While a layer is chosen, its mask has keys of its own. To see the photo without 
 | `O` | Dodge & Burn: change between lightening and darkening |
 | `[` / `]` | Smaller / larger brush, also for repairs |
 
-While a mask or a repair is being made, `Esc` puts the tool away.
+While a tool is active on the photo, the arrow keys, `Home` and `End` stay on that photo. Rating shortcuts are paused too. Use `Tab` to reach a handle, such as the source of a repair, and the arrow keys to move it. Press `Esc` to put the tool away. Closing its section or the editing panel also ends it. The mask brush stays ready while you adjust the same layer.
 
 If you choose **Object**, **Gradient** or **Circle** with `Enter`, you go on at the photo at once: move the cross or the handle with the arrow keys. `Tab` leads to the next handle, and `Esc` back to the tool.
 

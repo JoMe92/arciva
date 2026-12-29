@@ -2080,6 +2080,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     gridRef.current?.show(to)
   }, [])
 
+  const toolOnPhoto = useRef(false)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const normalizedKey = event.key.length === 1 ? event.key.toLowerCase() : event.key
@@ -2151,6 +2152,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (photoShown) setPhotoOnly((only) => !only)
         return
       }
+      // Ratings can also open the next photo. A handle or slider keeps its own keys.
+      if (toolOnPhoto.current) return
       if (normalizedKey === 'p') {
         paginatorRef.current?.focus({ preventScroll: true })
         markWithKey({ picked: true }, { picked: false })
@@ -3481,7 +3484,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onLive: handleLiveQuickFixChange,
     onNotice: noticeOfStep,
   })
-  const editing = isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details'
+  const editing =
+    !photoOnlyWanted &&
+    (isMobileLayout
+      ? activeMobilePanel === 'edit'
+      : !rightPanelCollapsed && activeInspectorTab === 'quick-fix')
   /** B, E and M belong to the mask of the chosen layer. */
   const layerKeys = photoInWork && editing && Boolean(local.layer)
   useLayerKeys({
@@ -3512,6 +3519,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
   })
   const closeLines = lineTool?.active ? lineTool.close : null
+  useLayoutEffect(() => {
+    toolOnPhoto.current = cropping || (toolPossible && Boolean(localTool || closeLines))
+  }, [cropping, toolPossible, localTool, closeLines])
   // Handles and brushes need the photo itself. Without the edits, nobody could end the tool, and
   // it would open the photo again and again.
   useEffect(() => {
@@ -4051,7 +4061,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
   )
   const cropsInPanel = isMobileLayout || !(rightPanelCollapsed || activeInspectorTab === 'details')
-  const localShown = editorShown && !cropping && !comparing
+  const localShown = editing && !cropping && !comparing
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
       {photoOnly || cropping || !currentPhoto ? null : (
@@ -4084,7 +4094,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         // The edge of the film is outside of the crop, but black is taken from it.
         uncropped={localShown && localTool?.type === 'film'}
         savedStateOf={savedEditsOf}
-        editing={editorShown}
+        editing={editing}
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}

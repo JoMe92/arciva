@@ -219,7 +219,9 @@ function QuickFixPanelComponent({
   const hasMask = onLayer || lookingFor
   const [maskWanted, setMaskWanted] = useState(false)
   const maskTool =
-    local?.tool?.type === 'mask' || local?.tool?.type === 'object' ? local.tool : null
+    local?.tool?.type === 'mask' || local?.tool?.type === 'object' || local?.tool?.type === 'place'
+      ? local.tool
+      : null
   const [seenMaskTool, setSeenMaskTool] = useState(maskTool)
   // Whoever takes a tool for the mask, also with a key, wants to see what it can.
   if (maskTool !== seenMaskTool) {
@@ -253,7 +255,9 @@ function QuickFixPanelComponent({
   const changeTab = (next: ToolTab | 'mask') => {
     // Whoever goes on is done, and one step brings the earlier crop back.
     if (inCrop && next !== 'crop') crop?.onDone()
-    if (lines?.active && next !== 'crop') lines.close()
+    // The brush stays ready while adjusting the same layer.
+    if (showsMask && next !== 'mask' && maskTool && local?.part?.type !== 'brush')
+      local?.endTool()
     setMaskWanted(next === 'mask')
     if (next !== 'mask') setTab(next)
   }
@@ -285,7 +289,6 @@ function QuickFixPanelComponent({
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
-    if (lines?.active && title !== tool) lines.close()
     if (title === tool) showToolRow()
     rememberTool(tab, title)
     setTools(lastTools())

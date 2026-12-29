@@ -258,7 +258,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | INPUT-6 | Escape and Android Back leave one visible step at a time, the innermost first, as specified for Back in `mobile-app` | [Three ways in](interactions.md#three-ways-in) | `back.test.tsx`, `firstPage.test.tsx`, Eye |
 | INPUT-7 | Page shortcuts work wherever focus is except while typing or while a dialog or menu is open, and Delete also leaves photos in place while a field or slider has focus or a tool is active on the photo | [Keys](interactions.md#keys) | `toolKeys.test.tsx`, `CompareButton.test.tsx`, Eye |
 | INPUT-8 | While files are dragged over a page that takes them, the whole page says what a drop will do. There is always a button that does the same | [Files from the computer](interactions.md#files-from-the-computer) | Eye |
-| INPUT-9 | What can be dragged on a photo has a handle of at least 44 px, and can be focused and moved with the arrow keys | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
+| INPUT-9 | Handles and repair marks on a photo have a target of at least 44 × 44 px, and anything draggable can be focused and moved with the arrow keys | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
 
 ## Editing a photo
 

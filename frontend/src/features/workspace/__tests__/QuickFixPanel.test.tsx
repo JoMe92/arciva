@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CropBar } from '../components/CropControls'
 import { CropFrame } from '../components/CropFrame'
+import { TAB_KEY } from '../components/editTools'
+import { rememberGroup } from '../components/openGroups'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createCropDraft } from '../cropUtils'
 import { createMaskPart } from '../layers/layerState'
@@ -120,6 +122,19 @@ describe('QuickFixPanel', () => {
       expect(selected()).toBe('Color')
     }
   )
+
+  it('ends drawing lines when Geometry closes', () => {
+    window.localStorage.setItem(TAB_KEY, 'crop')
+    rememberGroup('Geometry', true)
+    const close = vi.fn()
+    const lines = { active: true, lines: [], close } as unknown as React.ComponentProps<
+      typeof QuickFixPanel
+    >['lines']
+    renderPanel(false, undefined, { lines })
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /^Geometry/ }))
+    expect(close).toHaveBeenCalledOnce()
+  })
 
   it('waits for the edits before it decides that a photo is no scan', () => {
     const props = { hasSelection: true, selectionCount: 1, cropping: false, film: true }

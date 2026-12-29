@@ -487,6 +487,19 @@ The tools SHALL be in parts, in the order of the work and the same on every devi
 - **WHEN** a user goes from a RAW photo to a JPEG while "Develop" is open
 - **THEN** "Develop" stays open and says that there is nothing to develop, and the bar has the same parts
 
+### Requirement: Tools on the photo
+While a tool acts on the photo, arrow keys, Home and End SHALL NOT open another photo. Rating shortcuts that can advance to another photo SHALL wait as well. A focused handle or control SHALL keep its own keys. Closing the section or panel that holds the tool, or switching away from its controls, SHALL end the tool and keep completed edits. The mask brush stays ready while adjusting the same layer as specified in `photo-layers`. The crop keeps its own Done and Cancel controls as specified in `photo-crop`.
+
+#### Scenario: Arrow keys after a click
+- **WHEN** a user clicks Heal and presses the right arrow key
+- **THEN** the same photo stays open and Heal stays pressed
+- **AND** after Escape ends Heal, the right arrow key opens the next photo
+
+#### Scenario: Close the controls
+- **WHEN** a user closes Retouch on a wide screen or chooses another tool on a phone while repairing a photo
+- **THEN** the repairs stay, the brush is gone and Escape has no hidden tool to end
+- **AND** opening Retouch again leaves its buttons unpressed
+
 ### Requirement: One tool at a time
 A tool with changes SHALL offer in its head to reset it, and to show the photo without it for as long as a button is held. Holding SHALL NOT change the edits. The crop cannot be hidden, because the photo would change its shape.
 

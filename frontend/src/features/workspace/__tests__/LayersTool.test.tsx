@@ -214,6 +214,17 @@ it('leaves the room below the list to the mask or to the sliders of the layer', 
   expect(parts()).toEqual(['Develop', 'Light', 'Color', 'Crop', 'Detail', 'Looks', 'Retouch'])
 })
 
+it('ends the mask tool when leaving its controls, keeping the layer and its gradient', () => {
+  render(<Page layers={[]} />)
+  newLayer(/^Gradient/)
+  expect(tool('Gradient')).toHaveAttribute('aria-pressed', 'true')
+  openPart('Light')
+  expect(now.local.tool).toBeNull()
+  expect(now.local.layer?.mask[0].type).toBe('linear')
+  openPart('Mask')
+  expect(tool('Gradient')).toHaveAttribute('aria-pressed', 'false')
+})
+
 it('waits for a tap before there is a layer for an object', () => {
   render(<Page layers={[]} />)
   newLayer(/^Background/)

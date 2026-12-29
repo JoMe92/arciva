@@ -11,7 +11,7 @@ import {
   type BrushSettings,
 } from './brush'
 import { shared, type Box } from './besidePlace'
-import { isDust, middleOf } from './dust'
+import { isDust, isRetouchTool, middleOf } from './dust'
 import { hintOf } from './hints'
 import { createMaskPart, isReversed, partOfTool } from './layerState'
 import { MaskShade } from './MaskShade'
@@ -60,8 +60,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const layer = state.layers[layerIndex]
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = tool?.type === 'mask' ? partOfTool(layer?.mask, tool) : undefined
-  const retouching =
-    tool !== null && !['mask', 'object', 'place', 'point', 'film', 'tone'].includes(tool.type)
+  const retouching = isRetouchTool(tool)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -321,7 +320,7 @@ export function Handle({
   onMove,
   active = true,
   small = false,
-  size = small ? 28 : TOUCH,
+  size = TOUCH,
   bare = false,
   first,
   step = 0.01,
@@ -374,8 +373,8 @@ export function Handle({
         top,
         width: size,
         height: size,
-        // Above other handles at the same place, if this one was chosen.
-        zIndex: active ? 1 : undefined,
+        // The source must stay draggable even where it overlaps the chosen repair.
+        zIndex: active || !onPress ? 1 : undefined,
         pointerEvents: untouched ? 'none' : undefined,
       }}
       onClick={(event) => {
@@ -861,8 +860,6 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
       )
     })
   }
-  const markSize = (step: RetouchStep) =>
-    isDust(step) ? Math.max(18, 2 * step.strokes[0].radius * longEdge + 6) : 18
   const source: Position | null =
     chosen && chosen.type !== 'patch'
       ? [middleOf(chosen)[0] + chosen.offset[0], middleOf(chosen)[1] + chosen.offset[1]]
@@ -899,8 +896,11 @@ function RepairMarks({ width, height, map, state, local }: OverlayProps) {
               : t('Repair {value}', { value: index + 1 })
           }
           small
-          // Not larger than what is seen, so that dust right beside it can be painted over.
-          size={local.tool?.type === 'dust' ? markSize(step) : undefined}
+          size={
+            local.tool?.type === 'dust' && isDust(step)
+              ? Math.max(TOUCH, 2 * step.strokes[0].radius * longEdge + 6)
+              : TOUCH
+          }
           bare={isDust(step)}
           active={index === local.step}
           onPress={() => local.selectStep(index)}

@@ -153,7 +153,9 @@ On screens lower than 500 px, controls above the content SHALL take one row, and
 - **THEN** the photos stay where they are, and the number of selected photos, "Select all" and "Done" are in the first row
 
 ### Requirement: Room for the photo on wide screens
-On wide screens, an open project SHALL give the photo at least half of the width at 1440 px with both side panels open. The side panels SHALL fill their columns without gaps around them. A width that the user has chosen SHALL be kept.
+On wide screens, an open project without the assistant SHALL give the photo at least half of the width at 1440 px with both side panels open by default. The side panels SHALL fill their columns without gaps around them. A width that the user has chosen SHALL be kept.
+
+Beside the assistant, the project SHALL reserve at least half of the width left after the chat and the two resize handles, and at least 360 px, for the grid or the open photo. A user MAY explicitly open one panel even when this leaves less room. Automatic changes SHALL preserve the chosen panel widths and thumbnail size.
 
 #### Scenario: Both panels open
 - **WHEN** a project is opened at 1440×900 for the first time
@@ -162,6 +164,14 @@ On wide screens, an open project SHALL give the photo at least half of the width
 #### Scenario: Chosen width
 - **WHEN** a user has made a panel wider and opens the project again
 - **THEN** the panel has the chosen width
+
+#### Scenario: Browse beside the assistant
+- **WHEN** the assistant is 380 px wide or takes half the screen and the project uses the default thumbnail size
+- **THEN** at least three photos fit side by side at 1440 px and at least two at 1024 px
+
+#### Scenario: Close the assistant
+- **WHEN** a user closes the assistant after the project has narrowed or collapsed panels to make room
+- **THEN** the panels return to their previous widths and open or closed states
 
 ### Requirement: Zoom on the photo
 On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on the photo. While zoomed in, an overview SHALL show the photo with its adjustments and mark the visible part. The overview SHALL move the visible part when it is clicked or dragged. The controls SHALL say how large the pixels of the photo are, where 100 % means that each one is a pixel of the screen. A double click, `Z` and the button in the middle SHALL change between the whole photo and 100 %, and `+` and `-` SHALL zoom.

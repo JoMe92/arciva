@@ -178,7 +178,7 @@ import { isDrawn } from './layers/layerState'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useRoomBesideAgent } from '../agent/agentSize'
-import { fitPanels, type Side } from './panelFit'
+import { fitGridSize, fitPanels, usePanelWidth, type Side } from './panelFit'
 import { useAgentChanges, useTellAgent } from '../agent/agentStore'
 import { AgentButton } from '../agent/Agent'
 import RatingReasons from '../ai/RatingReasons'
@@ -1330,12 +1330,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [pairLookup, pushStep, writeMarks]
   )
 
-  const leftWidthKey = 'workspace:left-width'
   const leftCollapsedKey = 'workspace:left-panel-collapsed'
-  const rightWidthKey = 'workspace:right-width'
   const rightCollapsedKey = 'workspace:right-panel-collapsed'
-  const [leftWidth, setLeftPanelWidth] = useState(LEFT_DEFAULT_WIDTH)
-  const [rightWidth, setRightPanelWidth] = useState(RIGHT_DEFAULT_WIDTH)
+  const [leftWidth, setLeftPanelWidth] = usePanelWidth(
+    'workspace:left-width',
+    LEFT_DEFAULT_WIDTH,
+    LEFT_MIN_WIDTH,
+    LEFT_MAX_WIDTH
+  )
+  const [rightWidth, setRightPanelWidth] = usePanelWidth(
+    'workspace:right-width',
+    RIGHT_DEFAULT_WIDTH,
+    RIGHT_MIN_WIDTH,
+    RIGHT_MAX_WIDTH
+  )
   const [leftCollapsed, storeLeftCollapsed] = useState(
     () => window.innerWidth < LEFT_PANEL_MIN_VIEWPORT
   )
@@ -1347,43 +1355,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const storedWidth = window.localStorage.getItem(leftWidthKey)
-    if (storedWidth) {
-      const parsed = Number(storedWidth)
-      if (Number.isFinite(parsed)) {
-        setLeftPanelWidth(clampNumber(parsed, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
-      }
-    }
     const storedCollapsed = window.localStorage.getItem(leftCollapsedKey)
     if (storedCollapsed !== null) {
       storeLeftCollapsed(storedCollapsed === '1')
     }
-  }, [leftWidthKey, leftCollapsedKey])
+  }, [leftCollapsedKey])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const storedWidth = window.localStorage.getItem(rightWidthKey)
-    if (storedWidth) {
-      const parsed = Number(storedWidth)
-      if (Number.isFinite(parsed)) {
-        setRightPanelWidth(clampNumber(parsed, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH))
-      }
-    }
     const storedCollapsed = window.localStorage.getItem(rightCollapsedKey)
     if (storedCollapsed !== null) {
       storeRightCollapsed(storedCollapsed === '1')
     }
-  }, [rightWidthKey, rightCollapsedKey])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(leftWidthKey, String(leftWidth))
-  }, [leftWidth, leftWidthKey])
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(rightWidthKey, String(rightWidth))
-  }, [rightWidth, rightWidthKey])
+  }, [rightCollapsedKey])
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1445,7 +1429,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const contentRef = useRef<HTMLDivElement | null>(null)
   const [contentNode, setContentNode] = useState<HTMLDivElement | null>(null)
-  const [contentW, setContentW] = useState(1200)
+  const [contentW, setContentW] = useState(0)
   const paginatorRef = useRef<HTMLDivElement | null>(null)
   const setContentRef = useCallback((node: HTMLDivElement | null) => {
     contentRef.current = node
@@ -1462,10 +1446,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [contentNode])
 
   const GAP = 12
-  const minThumbForSix = Math.max(96, Math.floor((contentW - (6 - 1) * GAP) / 6))
-  const [gridSize, setGridSizeState] = useState(Math.max(140, minThumbForSix))
-  useEffect(() => setGridSizeState((s) => Math.max(s, minThumbForSix)), [minThumbForSix])
-  const setGridSize = (n: number) => setGridSizeState(Math.max(n, minThumbForSix))
+  const [chosenGridSize, setGridSize] = useState<number | null>(null)
+  const { min: minThumbForSix, size: gridSize } = fitGridSize(
+    contentW,
+    GAP,
+    chosenGridSize,
+    roomBesideAgent !== null
+  )
 
   const handleLeftHandlePointerDown = useCallback(
     (event: React.PointerEvent<HTMLButtonElement>) => {

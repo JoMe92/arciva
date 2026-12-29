@@ -235,6 +235,8 @@ To compare a series, it measures the finished photos: brightness, contrast, lost
 
 **Share the screen:** the chat never covers the page. On a computer it is beside the page: drag its left edge to make it as wide as you like, up to half of the screen, and double-click the edge to reset it. **Half of the screen** gives the chat and the page a half each, and the width from before when you press it again. On a phone the page is in the upper half and the chat in the lower one. Escape closes the chat.
 
+In a project, the side panels can narrow or collapse to leave room for your photos. You can still open a panel with its arrow. When you close the chat, the panels return to the widths you chose.
+
 **In the settings and other dialogs:** the button **Assistant** at the top opens the chat beside the dialog, on a phone below it. What you have entered stays. The assistant learns which dialog and which part is open, shown as **About:** above the field, and the error message that is there. It never gets what is in the fields, and passwords, tokens and keys are taken out of the message. Below an error in **Settings → Sharing**, **Ask the assistant** prepares the question for you. To let the assistant open another page, close the dialog first.
 
 **Copy:** **Copy** below an answer copies all of it. Commands for a terminal stand in a block of their own, with **Copy command**. If your browser does not allow this, for example without HTTPS, the text is selected, and you copy it yourself.

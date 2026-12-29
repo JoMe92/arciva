@@ -95,6 +95,8 @@ const known = new Map<string, Map<string, Basis>>()
 const waitingByPhoto = new Map<string, number>()
 let phoneChanges = 0
 let entries = new Map<string, Entry>()
+// New work or an independent confirmation changes the order of the remaining requests.
+let revision = 0
 let state: OutboxState = { waiting: 0, sending: false, problem: null, savedAt: null }
 let sending: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -125,6 +127,7 @@ function put(key: string, entry: Entry) {
   if (before?.onPhone) phoneChanges--
   if (entry.onPhone) phoneChanges++
   entries.set(key, entry)
+  revision++
   browser?.dirty.add(key)
   pending?.rows.set(key, entry)
 }
@@ -458,12 +461,11 @@ function schedule(delay: number) {
   timer = setTimeout(() => void sendNow(), delay)
 }
 
-const phones = () => [...entries.values()].filter(({ onPhone }) => onPhone)
 const hasPhones = () => phoneChanges > 0
 /** While the server does not answer, the next attempt is already planned. */
 const isStuck = () => (state.problem === 'offline' || state.problem === 'server') && !hasPhones()
 
-// Each batch checks what an older server can keep. Inspect the recipe once per revision.
+// Inspect each recipe just once, even if a new change interrupts the current delivery.
 const needsUpdateByEntry = new WeakMap<Entry, boolean>()
 
 /** The library of the phone takes edits of its photos in any case. */
@@ -563,44 +565,71 @@ function marksNow(marks: Marks, base: ServerMarks): ServerMarks {
 /** `late` changes can be of several projects. */
 type Bundle = { projectId: string; list: Entry[]; late?: boolean }
 
-const isLate = (entry: Entry) =>
-  Boolean(entry.base && (entry.restored || Date.now() - entry.at > LATE_MS))
+const isLate = (entry: Entry, now = Date.now()) =>
+  Boolean(entry.base && (entry.restored || now - entry.at > LATE_MS))
 
-/** The oldest changes that fit into one request. Edits go first, see `ageSeconds`. */
-function nextBundle(waits: (entry: Entry) => boolean): Bundle | null {
-  // Those of the phone do not wait for a connection.
-  const here = hasPhones() ? phones() : []
-  const all = here.length ? here : [...entries.values()].filter((entry) => !waits(entry))
-  const late = all.filter(isLate)
-  if (late.length) {
-    // Edits and marks of a photo go together, as the server takes each photo once.
-    const photos = new Set<string>()
-    const list = late.filter((entry) => {
-      const photo = `${entry.projectId}/${entry.assetId}`
-      if (photos.size < MAX_CHANGES) photos.add(photo)
-      return photos.has(photo)
-    })
-    return { projectId: list[0].projectId, list, late: true }
-  }
-  const edits = all.filter((entry) => entry.kind === 'edits')
-  const [first] = edits.length ? edits : all
-  if (!first) return null
-  const list: Entry[] = []
-  for (const entry of all) {
-    if (entry.kind !== first.kind || entry.projectId !== first.projectId) continue
-    if (
-      first.kind === 'marks' &&
-      entry.kind === 'marks' &&
-      (entry.marks.rating !== first.marks.rating ||
-        entry.marks.colorLabel !== first.marks.colorLabel ||
-        entry.marks.picked !== first.marks.picked ||
-        entry.marks.rejected !== first.marks.rejected)
-    )
+function groupOf(entry: Entry) {
+  if (entry.kind === 'edits') return `edits/${entry.projectId}`
+  const { rating, colorLabel, picked, rejected } = entry.marks
+  return `marks/${entry.projectId}/${rating}/${colorLabel}/${picked}/${rejected}`
+}
+
+/** Group once in insertion order. Each request takes its place when its first photo arrives. */
+function planBundles(waits: (entry: Entry) => boolean) {
+  const now = Date.now()
+  let until = Infinity
+  let blocked = false
+  const phone = hasPhones()
+  const late: Bundle[] = []
+  const edits: Bundle[] = []
+  const marks: Bundle[] = []
+  const byPhoto = new Map<string, Bundle>()
+  const open = new Map<string, Bundle>()
+  for (const entry of entries.values()) {
+    if (waits(entry)) {
+      blocked = true
       continue
-    list.push(entry)
-    if (list.length === BATCH) break
+    }
+    // Those of the phone do not wait for a connection.
+    if (phone && !entry.onPhone) continue
+    const { projectId } = entry
+    if (isLate(entry, now)) {
+      // The server takes each photo once, even when its marks arrive after a full batch.
+      const photo = `${projectId}/${entry.assetId}`
+      let batch = byPhoto.get(photo)
+      if (!batch) {
+        if (byPhoto.size % MAX_CHANGES === 0) late.push({ projectId, list: [], late: true })
+        batch = late[late.length - 1]
+        byPhoto.set(photo, batch)
+      }
+      batch.list.push(entry)
+      continue
+    }
+    if (entry.base) until = Math.min(until, entry.at + LATE_MS)
+    const key = groupOf(entry)
+    let batch = open.get(key)
+    if (!batch || batch.list.length === BATCH) {
+      batch = { projectId, list: [] }
+      const requests = entry.kind === 'edits' ? edits : marks
+      requests.push(batch)
+      open.set(key, batch)
+    }
+    batch.list.push(entry)
   }
-  return { projectId: first.projectId, list }
+  // Release each request as it leaves. Edits go first, see ageSeconds.
+  const requests = [...late, ...edits, ...marks].reverse()
+  return { requests, revision, phone, blocked, keeps: keepsNewEdits(), now, until }
+}
+
+function currentPlan(plan: ReturnType<typeof planBundles>) {
+  const now = Date.now()
+  return (
+    plan.revision === revision &&
+    plan.phone === hasPhones() &&
+    plan.keeps === keepsNewEdits() &&
+    now >= plan.now &&
+    now <= plan.until
+  )
 }
 
 const toSave = (list: Entry[]) =>
@@ -711,12 +740,6 @@ function pause(status: number | undefined) {
 /** What became of the question whether the server keeps all edits. */
 type Keeps = { answer: boolean | null; status?: number }
 
-function isAnyTooNew() {
-  if (keepsNewEdits()) return false
-  for (const entry of entries.values()) if (isTooNew(entry)) return true
-  return false
-}
-
 /** Without an answer, `answer` is null. */
 async function askServerForEdits(): Promise<Keeps> {
   try {
@@ -747,15 +770,20 @@ async function sendAll() {
   /** Not sent for the sake of an older server. This attempt leaves them alone, whatever they are. */
   const refused = new Set<Entry>()
   const waits = (entry: Entry) => !keepsNewEdits() && (isTooNew(entry) || refused.has(entry))
+  let plan: ReturnType<typeof planBundles> | undefined
   for (;;) {
-    // Edits can come while others are sent.
-    if (!keeps && isAnyTooNew()) {
-      keeps = await askServerForEdits()
-      if (entries !== current) return
+    if (!attempts.length && (!plan || !currentPlan(plan))) {
+      plan = planBundles(waits)
+      if (!keeps && plan.blocked) {
+        keeps = await askServerForEdits()
+        if (entries !== current) return
+        // The answer or a new edit may have changed what can leave the device.
+        continue
+      }
     }
-    const bundle = attempts.shift() ?? nextBundle(waits)
+    const bundle = attempts.shift() ?? plan?.requests.pop()
     if (!bundle) {
-      if (keeps && [...entries.values()].some(waits)) waitForUpdate(keeps, waits)
+      if (keeps && plan?.blocked) waitForUpdate(keeps, waits)
       return
     }
     // A local library asks this itself, as it also knows changes that need no server.
@@ -837,20 +865,23 @@ function sendWhileClosing() {
   const current = entries
   if (storing !== undefined || browser?.dirty.size) store()
   if (!owner || sending || !isConfirmed(owner)) return
-  const edits = [...entries.values()].filter(
-    (entry) =>
-      entry.kind === 'edits' &&
-      !isLate(entry) &&
-      (keepsNewEdits() || !losesEdits(entry.adjustments))
-  )
-  const projects = new Set(edits.map((entry) => entry.projectId))
-  for (const projectId of projects) {
-    const list = edits.filter((entry) => entry.projectId === projectId).slice(0, BATCH)
+  const projects = new Map<string, Entry[]>()
+  for (const entry of entries.values()) {
+    if (entry.kind !== 'edits' || isLate(entry)) continue
+    const list = projects.get(entry.projectId) ?? []
+    if (list.length === BATCH || (!keepsNewEdits() && losesEdits(entry.adjustments))) continue
+    if (!list.length) projects.set(entry.projectId, list)
+    list.push(entry)
+  }
+  for (const [projectId, list] of projects) {
     if (JSON.stringify(list).length > KEEPALIVE_BYTES) continue
     // They stay in the browser as well, and are sent again if this does not arrive.
     void saveManyEdits(projectId, toSave(list), { keepalive: true }).then(
       () => {
-        if (entries === current) settle(list)
+        if (entries !== current) return
+        // Another send may have started while this page was hidden.
+        revision++
+        settle(list)
       },
       () => {}
     )

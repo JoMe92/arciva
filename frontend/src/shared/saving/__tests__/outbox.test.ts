@@ -8,6 +8,9 @@ vi.mock('../../api/deviceChanges', () => ({ sendDeviceChanges, MAX_CHANGES: 200 
 
 const failure = (status?: number) =>
   Object.assign(new Error(status ? 'Refused' : 'Failed to fetch'), { status })
+const manyEdits = (count: number) =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => ['photo-' + i, { grain: i }]))
+
 const load = async () => {
   // As after a reload of the page.
   vi.resetModules()
@@ -43,16 +46,137 @@ describe('outbox', () => {
   it('checks each recipe once while draining several requests to an older server', async () => {
     const box = await load()
     const inspect = vi.spyOn(await import('../../api/newEdits'), 'losesEdits')
+    const checks = vi.spyOn(await import('../../api/oldServer'), 'keepsNewEdits')
     try {
       await box.openOutbox('u')
-      const edits = Array.from({ length: 201 }, (_, i) => ['photo-' + i, { grain: i }])
-      box.queueEdits('p', Object.fromEntries(edits))
+      const count = 201
+      box.queueEdits('p', manyEdits(count))
       expect(await box.sendNow()).toBe(true)
       expect(api.saveManyEdits).toHaveBeenCalledTimes(5)
-      expect(inspect).toHaveBeenCalledTimes(201)
+      expect(inspect).toHaveBeenCalledTimes(count)
+      // No new filter of every remaining entry after each batch.
+      expect(checks.mock.calls.length).toBeLessThan(2 * count)
     } finally {
+      checks.mockRestore()
       inspect.mockRestore()
     }
+  })
+
+  it('refreshes unsent requests when changes arrive and sends phone photos first', async () => {
+    const box = await load()
+    await box.openOutbox('u')
+    box.noteServerPhotos('q', [{ id: 'local', on_phone: true }] as never)
+    box.queueEdits('p', manyEdits(51))
+    api.saveManyEdits.mockImplementationOnce(async () => {
+      box.queueEdits('p', { 'photo-50': { grain: 99 } })
+      box.queueEdits('q', { local: { grain: 1 } })
+      return { items: [], refused: [] }
+    })
+    expect(await box.sendNow()).toBe(true)
+    expect(api.saveManyEdits.mock.calls.map(([project]) => project)).toEqual(['p', 'q', 'p'])
+    expect(api.saveManyEdits.mock.lastCall![1]).toMatchObject([
+      { assetId: 'photo-50', adjustments: { grain: 99 } },
+    ])
+  })
+
+  it('includes the basis when the next batch has aged during a request', async () => {
+    const box = await load()
+    await box.openOutbox('u')
+    box.noteServerPhotos('p', [{ id: 'photo-50', turn: 1 }] as never)
+    box.queueEdits('p', manyEdits(51))
+    api.saveManyEdits.mockImplementationOnce(async () => {
+      vi.setSystemTime(Date.now() + 30_001)
+      return { items: [], refused: [] }
+    })
+    expect(await box.sendNow()).toBe(true)
+    expect(api.saveManyEdits).toHaveBeenCalledOnce()
+    expect(sendDeviceChanges.mock.lastCall![1]).toMatchObject([
+      { asset_id: 'photo-50', edits: { turn: 1, now: { grain: 50 } } },
+    ])
+  })
+
+  it('keeps late marks and edits together across the 200-photo limit', async () => {
+    const photos = Array.from({ length: 201 }, (_, i) => ({
+      projectId: 'p',
+      assetId: 'photo-' + i,
+      at: i,
+      base: {},
+    }))
+    const entries = [
+      ...photos.map((photo) => ({ ...photo, kind: 'edits', adjustments: { grain: 1 } })),
+      ...photos.map((photo) => ({
+        ...photo,
+        at: photo.at + 201,
+        kind: 'marks',
+        marks: { rating: 5 },
+      })),
+    ]
+    localStorage.setItem('arciva:unsaved:u:1', JSON.stringify(entries))
+    const box = await load()
+    await box.openOutbox('u')
+    expect(await box.sendNow()).toBe(true)
+    expect(sendDeviceChanges.mock.calls.map(([, list]) => list.length)).toEqual([200, 1])
+    expect(sendDeviceChanges.mock.calls.flatMap(([, list]) => list)).toMatchObject(
+      photos.map(({ assetId }) => ({
+        asset_id: assetId,
+        edits: { now: { grain: 1 } },
+        marks: { now: { rating: 5 } },
+      }))
+    )
+  })
+
+  it('groups marks by project and exact changes in first-seen order', async () => {
+    const entries = [
+      ['p', 'a', { rating: 4 }],
+      ['p', 'b', { rating: 4, picked: false }],
+      ['q', 'c', { rating: 4 }],
+      ['p', 'd', { rating: 4 }],
+    ].map(([projectId, assetId, marks]) => ({ projectId, assetId, marks, at: 1, kind: 'marks' }))
+    localStorage.setItem('arciva:unsaved:u:1', JSON.stringify(entries))
+    const box = await load()
+    await box.openOutbox('u')
+    expect(await box.sendNow()).toBe(true)
+    expect(api.updateAssetInteractions.mock.calls.map(([id, marks]) => [id, marks])).toEqual([
+      ['p', { assetIds: ['a', 'd'], rating: 4 }],
+      ['p', { assetIds: ['b'], rating: 4, picked: false }],
+      ['q', { assetIds: ['c'], rating: 4 }],
+    ])
+  })
+
+  it('skips later batches already confirmed by pagehide requests', async () => {
+    const box = await load()
+    await box.openOutbox('u')
+    box.queueEdits('p', manyEdits(51))
+    box.queueEdits('q', { other: { grain: 1 } })
+    window.dispatchEvent(new Event('pagehide'))
+    // Resume before the keepalive promises have settled.
+    expect(await box.sendNow()).toBe(true)
+    expect(
+      api.saveManyEdits.mock.calls.map(([id, list, options]) => [
+        id,
+        list.length,
+        !!options.keepalive,
+      ])
+    ).toEqual([
+      ['p', 50, true],
+      ['q', 1, true],
+      ['p', 50, false],
+      ['p', 1, false],
+    ])
+  })
+
+  it('discards unsent batches when another account opens', async () => {
+    const box = await load()
+    await box.openOutbox('u')
+    box.queueEdits('p', manyEdits(51))
+    const sending = box.sendNow()
+    await box.openOutbox('other')
+    box.queueEdits('q', { other: { grain: 1 } })
+    await sending
+    expect(api.saveManyEdits).toHaveBeenCalledOnce()
+    expect(await box.sendNow()).toBe(true)
+    expect(api.saveManyEdits.mock.calls.map(([id]) => id)).toEqual(['p', 'q'])
+    expect(box.waitingEdits('p', 'photo-50')).toBeNull()
   })
 
   it('keeps changes over a reload and sends them with their age', async () => {

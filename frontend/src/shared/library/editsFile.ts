@@ -1,6 +1,7 @@
 import { t } from '../i18n'
 import type { Library } from './library'
 import { PHONE_PROJECT, putIntoPhoneProject, UNTOUCHED } from './phoneProject'
+import { COUNTS } from './projects'
 import { checksum, NEW_ID, parts, type Step, type Value } from './rows'
 import { COPIED, COPIED_PROJECT, copySteps } from './takeOver'
 import { dataOf } from './waiting'
@@ -89,14 +90,6 @@ type LinkRow = {
   addedAt: number | null
   updatedAt: number | null
 }
-
-/**
- * A project that the server has deleted is not shown any more, and not saved. The exception are
- * photos `i` with changes that never reached the server and that have no other project: "This
- * phone" shows them as waiting, and the file is their only copy.
- */
-const COUNTS = `(projects.gone = 0 OR EXISTS (SELECT 1 FROM changes c WHERE c.scope = projects.scope
-  AND c.project = i.project AND c.photo = i.photo AND c.kind IN ('phone-marks', 'phone-edits', 'version')))`
 
 /** All that the user has made here. Null if there is nothing. */
 export async function editsToSave(lib: Library, now = Date.now()): Promise<ToSave | null> {

@@ -435,6 +435,10 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 - **WHEN** two people have used the app on one phone, and both log in on another server
 - **THEN** each is only offered the library that was used with the same email, and hears nothing of the other one
 
+#### Scenario: The server of before has deleted a project
+- **WHEN** a user takes over a library with a project that its server has deleted
+- **THEN** all photos come along, and the project only with photos that have changes which never reached that server and that are in no other project
+
 #### Scenario: Another email on the new server
 - **WHEN** a user has another email on the new server, and enters the one of before on "This phone"
 - **THEN** the app offers the library of that login, and says the same as for an unknown email if there is none

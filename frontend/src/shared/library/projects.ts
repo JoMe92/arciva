@@ -39,6 +39,14 @@ type ProjectData = Pick<ProjectApiResponse, 'client' | 'note' | 'tags' | 'archiv
 type Fetch = () => Promise<Response>
 
 /**
+ * A project that the server has deleted is not shown any more, not saved and not taken over. The
+ * exception are photos `i` with changes that never reached the server: "This phone" shows them as
+ * waiting, and nobody else has them.
+ */
+export const COUNTS = `(projects.gone = 0 OR EXISTS (SELECT 1 FROM changes c WHERE c.scope = projects.scope
+  AND c.project = i.project AND c.photo = i.photo AND c.kind IN ('phone-marks', 'phone-edits', 'version')))`
+
+/**
  * In a statement about `projects`: only the phone has it, until its change is sent. The project of
  * a rule does not count, as the backup may have made it already.
  */

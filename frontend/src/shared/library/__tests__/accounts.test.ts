@@ -450,6 +450,88 @@ describe('a library that was taken over', () => {
     ])
   })
 
+  describe('with a project that its server has deleted', () => {
+    const OLD = 'server account'
+    const photosOf = (scope: string) =>
+      phone.rows<{ title: string; name: string; rating: number | null }>(
+        `SELECT j.title, p.name, i.rating FROM inProjects i JOIN photos p ON p.id = i.photo
+         JOIN projects j ON j.id = i.project AND j.gone = 0 WHERE p.scope = ? ORDER BY 1, 2`,
+        scope
+      )
+    /** All of the first library has arrived, and then its server has deleted the project. */
+    const deleteThere = (arrived = `scope = '${OLD}'`) =>
+      phone.db.exec(`DELETE FROM changes WHERE scope = '${OLD}' AND ${arrived};
+        UPDATE projects SET confirmed = 1, gone = 1 WHERE id = '${P}'`)
+    const sentTitles = () => server.asked('POST', /projects$/).map(({ body }) => body.title)
+    const link = (project: string, photo: string, rating: number | null = null) =>
+      phone.db.exec(`INSERT INTO inProjects (project, photo, rating, addedAt, updatedAt)
+        VALUES ('${project}', '${photo}', ${rating}, 1, 1)`)
+
+    beforeEach(() => {
+      phone.db.exec(`INSERT INTO photos (id, scope, state, sha256, name, onServer)
+          VALUES ('${TWO}', '${OLD}', 'here', 'two', 'two.jpg', 0);
+        INSERT INTO projects (id, scope, title, createdAt, updatedAt, confirmed, gone)
+          VALUES ('${Q}', '${OLD}', 'Kept', 1, 1, 1, 0);
+        UPDATE projects SET title = 'Deleted' WHERE id = '${P}'`)
+      link(P, TWO, 2)
+    })
+
+    it('leaves it there, and brings all photos', async () => {
+      link(Q, TWO, 3)
+      deleteThere()
+      const { otherLibraries, takeOverLibrary, sendLibrary } = await start(phone, server)
+      await takeOverLibrary(OLD)
+      expect(
+        phone.rows("SELECT id FROM photos WHERE scope = 'second account' AND state = 'here'")
+      ).toHaveLength(2)
+      expect(photosOf('second account')).toEqual([{ title: 'Kept', name: 'two.jpg', rating: 3 }])
+      await sendLibrary()
+      expect(sentTitles()).toEqual(['Kept'])
+      expect(await otherLibraries()).toEqual([])
+      expect(phone.rows('SELECT gone FROM projects WHERE id = ?', P)).toEqual([{ gone: 1 }])
+    })
+
+    it('brings it back with the photos whose changes never reached the server', async () => {
+      deleteThere(`photo <> '${ONE}'`)
+      const { takeOverLibrary } = await start(phone, server)
+      await takeOverLibrary(OLD)
+      expect(photosOf('second account')).toMatchObject([{ title: 'Deleted', rating: 5 }])
+    })
+
+    it('gives such changes to another project of the photo', async () => {
+      link(Q, ONE)
+      deleteThere(`photo <> '${ONE}'`)
+      const { takeOverLibrary, sendLibrary } = await start(phone, server)
+      await takeOverLibrary(OLD)
+      expect(photosOf('second account')).toMatchObject([{ title: 'Kept', rating: 5 }])
+      await sendLibrary()
+      expect(sentTitles()).toEqual(['Kept'])
+      expect(photosOf(OLD)).toMatchObject([{ title: 'Kept', rating: null }])
+    })
+
+    it('takes only what is new from it the second time, into the same project', async () => {
+      const { otherLibraries, takeOverLibrary } = await start(phone, server)
+      await takeOverLibrary(OLD)
+      const before = photosOf('second account')
+      expect(before.map(({ title }) => title)).toEqual(['Deleted', 'Deleted'])
+      const later = Date.now() + 1000
+      phone.db.exec(`UPDATE inProjects SET rating = 1, updatedAt = ${later} WHERE project = '${P}'`)
+      deleteThere()
+      expect(await otherLibraries()).toEqual([])
+
+      phone.db.exec(`INSERT INTO changes (id, scope, kind, project, photo, at)
+        VALUES ('new', '${OLD}', 'phone-marks', '${P}', '${ONE}', ${later})`)
+      expect(await otherLibraries()).toHaveLength(1)
+      await takeOverLibrary(OLD)
+      const ratings = (rows: typeof before) =>
+        Object.fromEntries(rows.map(({ title, name, rating }) => [`${title} ${name}`, rating]))
+      expect(ratings(photosOf('second account'))).toEqual({
+        ...ratings(before),
+        [`Deleted ${ONE.slice(0, 4)}.jpg`]: 1,
+      })
+    })
+  })
+
   it('sends a flag from there with its own time, next to a later star of this account', async () => {
     const first = await start(phone, server)
     const [{ scope }] = await first.otherLibraries()
@@ -585,6 +667,27 @@ describe('the library of the phone, which never had an account', () => {
       { rating: 5 },
     ])
     expect((await first.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(1)
+  })
+
+  it.each([
+    ['into an empty library', false],
+    ['into one with the same photo', true],
+  ])('leaves out a project that is gone, taken over %s', async (_, hasPhoto) => {
+    phone.db.exec(`UPDATE projects SET gone = 1, confirmed = 1 WHERE id = '${Q}';
+      DELETE FROM changes WHERE scope = ''`)
+    phone.scope = ''
+    const alone = await start(phone, server)
+    await alone.ask('/v1/projects', 'POST', { title: 'Also mine' })
+    phone.scope = 'server account'
+    if (hasPhoto) phone.photo({ id: TWO, scope: 'server account', sha256: 'one' })
+    const first = await start(phone, server)
+    await first.takeOverLibrary('')
+    await first.sendLibrary()
+    expect((await first.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(1)
+    const { body } = await first.ask('/v1/projects')
+    const titles = body.map(({ title }: { title: string }) => title)
+    expect(titles).toContain('Also mine')
+    expect(titles).not.toContain('Mine')
   })
 
   it('only offers to bring a removed photo back while its file is there', async () => {

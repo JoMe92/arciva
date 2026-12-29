@@ -1,17 +1,21 @@
 import { forgetEarlyAnswers } from '../api/early'
 import { askServer, type Answer } from '../api/send'
 import { answerOf } from './answer'
+import { bringHere as readFromServer } from './bringHere'
+import { beforeLogout, openSteps, removeSteps } from './leave'
 import { dropChanges, lookAtGallery, noteOutside, photosInState } from './gallery'
 import { Library } from './library'
-import { keptChanges } from './outboxRows'
+import { keepOutboxHere, keptChanges, waitingEntries } from './outboxRows'
 import { isOnServer } from './projects'
 import { status } from './rows'
 import { onSync, stopSync, sync, syncSoon, waitingChanges } from './sync'
-import { noteLogin, otherLibraries, takeOver } from './takeOver'
+import { bringRules, noteLogin, otherLibraries, takeBack, takeOver } from './takeOver'
 
 /** The library that is open now, one at a time. Loaded only in an app that has the plugin. */
 
 export {
+  beforeLogout,
+  bringRules,
   dropChanges,
   isOnServer,
   keptChanges,
@@ -20,6 +24,7 @@ export {
   otherLibraries,
   photosInState,
   sync,
+  takeBack,
   takeOver,
   waitingChanges,
 }
@@ -60,6 +65,24 @@ export async function open(account?: string): Promise<boolean> {
 }
 
 export const close = () => use(null)
+
+/** What waited in the outbox when the server was asked. It can arrive while the answers come. */
+const waited = new WeakMap<Library, Awaited<ReturnType<typeof waitingEntries>>>()
+
+/** Before the end of the session, for a library that stays open on the phone. */
+export async function bringHere(lib: Library): Promise<void> {
+  waited.set(lib, await waitingEntries(lib))
+  await readFromServer(lib)
+}
+
+/** After the end of the session. Nothing of this account writes any more. */
+export async function part(goodbye: 'phone' | 'remove'): Promise<void> {
+  const lib = current
+  close()
+  if (!lib || lib.alone) return
+  if (goodbye === 'phone') await keepOutboxHere(lib, waited.get(lib))
+  await lib.write(goodbye === 'phone' ? openSteps(lib.scope, Date.now()) : removeSteps(lib.scope))
+}
 
 let looking: Promise<void> | null = null
 let lookAgain = false

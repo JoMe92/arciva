@@ -1,0 +1,284 @@
+{
+  "phone": {
+    "exposure": 0.5,
+    "crop": {
+      "aspect_ratio": "3:2",
+      "rect": {
+        "x": 0.125,
+        "y": 0.25,
+        "width": 0.5,
+        "height": 0.375
+      }
+    },
+    "geometry": {
+      "vertical": 10,
+      "horizontal": -5,
+      "flipVertical": false,
+      "flipHorizontal": true,
+      "corners": [
+        [0, 0],
+        [1, 0],
+        [1, 0.875],
+        [0, 1]
+      ],
+      "guides": {
+        "mode": "vertical",
+        "aspect": 2,
+        "lines": [
+          {
+            "from": [0.25, 0],
+            "to": [0.25, 1],
+            "direction": "vertical"
+          }
+        ]
+      }
+    },
+    "retouch": [
+      {
+        "type": "heal",
+        "strokes": [
+          {
+            "points": [0.125, 0.25, 0.5, 0.75],
+            "size": 0.125
+          }
+        ],
+        "offset": [0.25, -0.125]
+      }
+    ],
+    "layers": [
+      {
+        "id": "a",
+        "mask": [
+          {
+            "type": "radial",
+            "center": [0.25, 0.5],
+            "angle": 30
+          },
+          {
+            "type": "linear",
+            "from": [0, 0.25],
+            "to": [1, 0.25]
+          },
+          {
+            "type": "brush",
+            "image": "x",
+            "quarters": 1,
+            "rect": [0.125, 0.25, 0.5, 0.375]
+          }
+        ]
+      }
+    ]
+  },
+  "server": [
+    {
+      "exposure": 0.5,
+      "crop": {
+        "aspect_ratio": "2:3",
+        "rect": {
+          "x": 0.375,
+          "y": 0.125,
+          "width": 0.375,
+          "height": 0.5
+        }
+      },
+      "geometry": {
+        "vertical": -5,
+        "horizontal": -10,
+        "flipVertical": true,
+        "flipHorizontal": false,
+        "corners": [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+          [0.125, 1]
+        ],
+        "guides": {
+          "mode": "horizontal",
+          "aspect": -2.0,
+          "lines": [
+            {
+              "from": [1, 0.25],
+              "to": [0, 0.25],
+              "direction": "horizontal"
+            }
+          ]
+        }
+      },
+      "retouch": [
+        {
+          "type": "heal",
+          "strokes": [
+            {
+              "points": [0.75, 0.125, 0.25, 0.5],
+              "size": 0.125
+            }
+          ],
+          "offset": [0.125, 0.25]
+        }
+      ],
+      "layers": [
+        {
+          "id": "a",
+          "mask": [
+            {
+              "type": "radial",
+              "center": [0.5, 0.25],
+              "angle": 120
+            },
+            {
+              "type": "linear",
+              "from": [0.75, 0],
+              "to": [0.75, 1]
+            },
+            {
+              "type": "brush",
+              "image": "x",
+              "quarters": 2,
+              "rect": [0.375, 0.125, 0.375, 0.5]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "exposure": 0.5,
+      "crop": {
+        "aspect_ratio": "3:2",
+        "rect": {
+          "x": 0.375,
+          "y": 0.375,
+          "width": 0.5,
+          "height": 0.375
+        }
+      },
+      "geometry": {
+        "vertical": -10,
+        "horizontal": 5,
+        "flipVertical": false,
+        "flipHorizontal": true,
+        "corners": [
+          [0, 0.125],
+          [1, 0],
+          [1, 1],
+          [0, 1]
+        ],
+        "guides": {
+          "mode": "vertical",
+          "aspect": 2.0,
+          "lines": [
+            {
+              "from": [0.75, 1],
+              "to": [0.75, 0],
+              "direction": "vertical"
+            }
+          ]
+        }
+      },
+      "retouch": [
+        {
+          "type": "heal",
+          "strokes": [
+            {
+              "points": [0.875, 0.75, 0.5, 0.25],
+              "size": 0.125
+            }
+          ],
+          "offset": [-0.25, 0.125]
+        }
+      ],
+      "layers": [
+        {
+          "id": "a",
+          "mask": [
+            {
+              "type": "radial",
+              "center": [0.75, 0.5],
+              "angle": 30
+            },
+            {
+              "type": "linear",
+              "from": [1, 0.75],
+              "to": [0, 0.75]
+            },
+            {
+              "type": "brush",
+              "image": "x",
+              "quarters": 3,
+              "rect": [0.375, 0.375, 0.5, 0.375]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "exposure": 0.5,
+      "crop": {
+        "aspect_ratio": "2:3",
+        "rect": {
+          "x": 0.25,
+          "y": 0.375,
+          "width": 0.375,
+          "height": 0.5
+        }
+      },
+      "geometry": {
+        "vertical": 5,
+        "horizontal": 10,
+        "flipVertical": true,
+        "flipHorizontal": false,
+        "corners": [
+          [0, 0],
+          [0.875, 0],
+          [1, 1],
+          [0, 1]
+        ],
+        "guides": {
+          "mode": "horizontal",
+          "aspect": -2.0,
+          "lines": [
+            {
+              "from": [0, 0.75],
+              "to": [1, 0.75],
+              "direction": "horizontal"
+            }
+          ]
+        }
+      },
+      "retouch": [
+        {
+          "type": "heal",
+          "strokes": [
+            {
+              "points": [0.25, 0.875, 0.75, 0.5],
+              "size": 0.125
+            }
+          ],
+          "offset": [-0.125, -0.25]
+        }
+      ],
+      "layers": [
+        {
+          "id": "a",
+          "mask": [
+            {
+              "type": "radial",
+              "center": [0.5, 0.75],
+              "angle": 120
+            },
+            {
+              "type": "linear",
+              "from": [0.25, 1],
+              "to": [0.25, 0]
+            },
+            {
+              "type": "brush",
+              "image": "x",
+              "quarters": 0,
+              "rect": [0.25, 0.375, 0.375, 0.5]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

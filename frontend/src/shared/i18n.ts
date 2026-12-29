@@ -1,5 +1,5 @@
 import { cloneElement, type ReactElement, type ReactNode } from 'react'
-import { LANGUAGE, LOCALE, type Language } from './language'
+import { LANGUAGE, localNumber, type Language } from './language'
 
 export type Texts = Readonly<Record<string, string>>
 /** What the interface says itself, and what the server says. */
@@ -57,15 +57,17 @@ export function t(text: string, values?: Values, context?: string): string {
 
 /** The server writes 6,128, which is another number in German. */
 const inOwnDigits = (value: string) =>
-  /^\d{1,3}(,\d{3})+$/.test(value) ? numberOf(value).toLocaleString(LOCALE) : value
+  /^\d{1,3}(,\d{3})+$/.test(value) ? localNumber(numberOf(value)) : value
 
 const numberOf = (words: string) => parseInt(words.replaceAll(',', ''), 10)
 
 /** One of several values, such as `exposure +0.3`. */
 function listed(entry: string): string {
+  // The number of a film such as `Classic 400` belongs to its name.
+  if (texts[entry]) return texts[entry]
   const [, name, sign, value] = /^(.+) ([+-]?)(\d+(?:\.\d+)?)$/.exec(entry) ?? []
   if (!name) return fromServer(entry)
-  const digits = Number(value).toLocaleString(LOCALE, { maximumFractionDigits: 6 })
+  const digits = localNumber(Number(value), { maximumFractionDigits: 6 })
   return `${fromServer(name)} ${sign}${digits}`
 }
 
@@ -132,7 +134,7 @@ const FORMS: Partial<Record<Intl.LDMLPluralRule, number>> = { one: 0 }
 /** `count(3, '{n} photo', '{n} photos')`: the right one of the two, with the number. */
 export function count(n: number, one: string, many: string, values?: Values): string {
   const form = FORMS[rules.select(n)] === 0 ? one : many
-  return t(form, { ...values, n: n.toLocaleString(LOCALE) })
+  return t(form, { ...values, n: localNumber(n) })
 }
 
 /**

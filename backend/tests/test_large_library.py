@@ -53,7 +53,13 @@ async def library(client, TestSessionLocal):
         foreign = _photo("foreign.jpg", start + timedelta(days=1), user=OTHER)
         db.add_all([*photos, raw, video, trashed, waiting, foreign])
         await db.commit()
-    yield {"photos": photos, "raw": raw, "video": video, "foreign": foreign}
+    yield {
+        "photos": photos,
+        "raw": raw,
+        "video": video,
+        "foreign": foreign,
+        "trashed": trashed,
+    }
     async with TestSessionLocal() as db:
         await db.execute(delete(models.Asset))
         await db.commit()
@@ -217,8 +223,10 @@ async def test_compact_list_has_the_order_of_the_pages(client, library):
     everything = await _all(client)
     compact = await _compact(client)
     assert compact["total"] == compact["count"] == 38
+    assert compact["paired"] == compact["pairs"] == compact["members"] == []
     assert compact["ids"] == [photo["asset_id"] for photo in everything]
     assert str(library["foreign"].id) not in compact["ids"]
+    assert str(library["trashed"].id) not in compact["ids"]
     for photo, time, kind in zip(everything, compact["times"], compact["kinds"]):
         date = photo.get("taken_at") or photo["created_at"]
         assert time == datetime.fromisoformat(date).timestamp() * 1000
@@ -228,6 +236,11 @@ async def test_compact_list_has_the_order_of_the_pages(client, library):
     rest = await _compact(client, cursor="30")
     assert (rest["total"], rest["count"]) == (38, 8)
     assert rest["ids"] == compact["ids"][30:]
+
+    empty = await _compact(client, cursor="38")
+    assert (empty["total"], empty["count"]) == (38, 0)
+    for field in ("ids", "times", "kinds", "paired", "pairs", "members"):
+        assert len(empty[field]) == 0
 
 
 @pytest.mark.asyncio

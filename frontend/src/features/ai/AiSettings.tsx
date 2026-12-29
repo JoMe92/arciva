@@ -1,5 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { analyzeLibrary, judgeAgain, switchAi, type AiState } from '../../shared/api/ai'
+import {
+  analyzeLibrary,
+  chooseAiProgram,
+  type AiProgram,
+  judgeAgain,
+  switchAi,
+  type AiState,
+} from '../../shared/api/ai'
 import { withReset } from './limitReset'
 import PhoneConsent from './PhoneConsent'
 import SearchSettings from './SearchSettings'
@@ -10,6 +17,8 @@ import { refreshLibrary } from '../hub/libraryUpdates'
 import { t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
 import { countPhotos as photos } from '../../shared/countPhotos'
+import HelpLink from '../../components/HelpLink'
+import OptionCards from '../../components/OptionCards'
 import Section from '../../components/Section'
 import StateSign from '../../components/StateSign'
 import LoadFailed from '../../components/LoadFailed'
@@ -26,8 +35,16 @@ export default function AiSettings() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const takeAnswer = useTakeAiState()
+  const choose = useMutation({
+    mutationFn: ({ program, account }: { program: AiProgram; account: string }) =>
+      chooseAiProgram(program, account),
+    ...takeAnswer,
+    onError: () => void refetch(),
+  })
   const onOff = useMutation({
-    mutationFn: (enabled: boolean) => switchAi(enabled, user?.id),
+    mutationFn: (enabled: boolean) =>
+      switchAi(enabled, user?.id, enabled ? state?.program_id : undefined),
+    onError: () => void refetch(),
     ...takeAnswer,
     onSuccess: (next, enabled, before) => {
       takeAnswer.onSuccess(next, enabled, before)
@@ -37,8 +54,8 @@ export default function AiSettings() {
   })
   const library = useMutation({ mutationFn: analyzeLibrary, ...takeAnswer })
   const again = useMutation({ mutationFn: () => judgeAgain(), ...takeAnswer })
-  const busy = onOff.isPending || library.isPending || again.isPending
-  const failure = onOff.error ?? library.error ?? again.error
+  const busy = choose.isPending || onOff.isPending || library.isPending || again.isPending
+  const failure = choose.error ?? onOff.error ?? library.error ?? again.error
 
   return (
     <>
@@ -48,25 +65,66 @@ export default function AiSettings() {
           'Describes every imported photo, turns it upright and suggests a rating, which you can take over or ignore. You can then search for what photos show, and tell an assistant what to do.'
         )}
       >
-        {!state ? null : !state.installed ? (
+        {state?.programs && state.program_id ? (
+          state.enabled ? (
+            <p className={muted}>
+              {t('Photos and chat use {program}. Turn off AI to change programs.', {
+                program: state.program,
+              })}
+            </p>
+          ) : (
+            <OptionCards
+              legend={t('Program for photos and chat')}
+              name="ai-program"
+              value={state.program_id}
+              disabled={busy || !user}
+              options={state.programs.map(({ id, name, company, installed }) => ({
+                value: id,
+                title: name,
+                text: installed
+                  ? t('Photos and requests go to {company}.', { company })
+                  : t('Not installed on the server.'),
+                disabled: !installed,
+              }))}
+              onChange={(program) => {
+                onOff.reset()
+                if (user) choose.mutate({ program, account: user.id })
+              }}
+            />
+          )
+        ) : null}
+        {state?.programs?.some((program) => !program.installed) && !state.enabled ? (
+          <p className={muted}>
+            <HelpLink to="aiSetup">{t('How to install Claude Code or Codex')}</HelpLink>
+          </p>
+        ) : null}
+        {state && !state.installed && (state.enabled || !state.programs) ? (
           <p className={muted}>
             {t('{program} is not installed on the server. This page continues once it is.', {
               program: state.program,
             })}
           </p>
-        ) : (
+        ) : !state?.installed || state.signed_in ? null : (
+          <SignIn
+            key={state.program}
+            codex={state.program_id === 'codex'}
+            program={state.program}
+            command={state.sign_in_command ?? ''}
+          />
+        )}
+        {state ? (
           <>
-            {state.signed_in ? null : (
-              <SignIn program={state.program} command={state.sign_in_command ?? ''} />
-            )}
             {/* Turning it on takes a sign-in first, so it is a button and not a switch. */}
-            {state.signed_in || state.enabled ? (
+            {(state.installed && state.signed_in) || state.enabled ? (
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   className="btn btn--secondary"
                   disabled={busy}
-                  onClick={() => onOff.mutate(!state.enabled)}
+                  onClick={() => {
+                    choose.reset()
+                    onOff.mutate(!state.enabled)
+                  }}
                 >
                   {state.enabled ? t('Turn off AI') : t('Turn on AI')}
                 </button>
@@ -76,13 +134,13 @@ export default function AiSettings() {
                 />
               </div>
             ) : null}
-            {!state.signed_in ? null : state.enabled ? (
+            {!state.installed || !state.signed_in ? null : state.enabled ? (
               <Progress state={state} />
             ) : (
               <p className={muted}>{t('Signed in to {program}.', { program: state.program })}</p>
             )}
           </>
-        )}
+        ) : null}
         {/* Also while it is on: before more photos are analyzed, it matters most. */}
         {state?.installed && state.signed_in ? (
           <p className={muted}>
@@ -95,6 +153,21 @@ export default function AiSettings() {
                   'A small version of each photo, and what you ask, is sent to {company} and counts towards your plan.',
                   { company: state.company }
                 )}
+          </p>
+        ) : null}
+        {state?.search_company && state.signed_in ? (
+          <p className={muted}>
+            {t('For search, your questions and photo descriptions also go to {company}.', {
+              company: state.search_company,
+            })}
+          </p>
+        ) : null}
+        {state?.program_id && !state.enabled && state.signed_in ? (
+          <p className={muted}>
+            {t(
+              'If you continue an earlier chat, {company} will also receive previous messages from it.',
+              { company: state.company }
+            )}
           </p>
         ) : null}
         {state?.enabled && state.signed_in ? <PhoneConsent state={state} /> : null}

@@ -1,26 +1,28 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import SegmentedChoice from '../../../components/SegmentedChoice'
-import SwitchRow from '../../../components/SwitchRow'
+import Disclosure from '../../../components/Disclosure'
 import {
   MAX_POINT_COLORS,
-  type GradingPart,
   type LevelChannel,
   type LevelRange,
   type PointColor,
   type QuickFixBlackWhiteState,
-  type QuickFixColorGradingState,
   type QuickFixHslState,
   type QuickFixLevelsState,
 } from '../quickFixState'
+import { LEVEL_GAP } from '../layers/pickTone'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { useShownTones } from '../shownPixels'
-import { ColorWheel } from './ColorWheel'
 import { ToneCurves } from './PhotoTonesPanel'
 import { QuickFixGroup } from './QuickFixGroup'
 import { formatSigned, SliderControl, type SliderEvents } from './QuickFixSlider'
+import { ToneDroppers } from './ToneDroppers'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
+
+/** For the panel, which looks for all tools of tones and colors here. */
+export { ColorGradingTool } from './ColorGradingTool'
 
 type ToolProps<T> = {
   state: T
@@ -38,15 +40,17 @@ const LEVEL_CHANNELS: { value: LevelChannel; label: string }[] = [
 const tone = (value: number) => String(Math.round(value * 255))
 const isUnchanged = ({ black, gamma, white, outBlack, outWhite }: LevelRange) =>
   [black, gamma - 1, white - 1, outBlack, outWhite - 1].every((part) => Math.abs(part) < 1e-3)
-/** Black always stays a little below white. */
-const GAP = 0.02
 
 export function LevelsTool({
   state,
   onChange,
   disabled,
   sliderEvents,
-}: ToolProps<QuickFixLevelsState>) {
+  local,
+}: ToolProps<QuickFixLevelsState> & {
+  /** Without it, no tone can be taken from the photo. */
+  local?: LocalEdits
+}) {
   const [channel, setChannel] = useRemembered(
     'workspace-levels-channel',
     LEVEL_CHANNELS.map(({ value }) => value),
@@ -75,15 +79,34 @@ export function LevelsTool({
             <ToneCurves tones={tones} only={channel === 'master' ? undefined : channel} />
           </div>
         ) : null}
+        {local ? (
+          <ToneDroppers
+            key={channel}
+            local={local}
+            disabled={disabled}
+            options={[
+              {
+                target: { group: 'levels', channel, end: 'black' },
+                label: t('Pick black'),
+                hint: t('Choose a place in the photo that should be black.'),
+              },
+              {
+                target: { group: 'levels', channel, end: 'white' },
+                label: t('Pick white'),
+                hint: t('Choose a place in the photo that should be white.'),
+              },
+            ]}
+          />
+        ) : null}
         <SliderControl
           {...common}
           label={t('Black point')}
           value={range.black}
-          onChange={(value) => set({ black: Math.min(value, range.white - GAP) })}
+          onChange={(value) => set({ black: Math.min(value, range.white - LEVEL_GAP) })}
         />
         <SliderControl
           {...common}
-          label={t('Middle')}
+          label={t('Midtones')}
           min={0.2}
           max={5}
           center={1}
@@ -97,7 +120,7 @@ export function LevelsTool({
           label={t('White point')}
           initial={1}
           value={range.white}
-          onChange={(value) => set({ white: Math.max(value, range.black + GAP) })}
+          onChange={(value) => set({ white: Math.max(value, range.black + LEVEL_GAP) })}
         />
         <SliderControl
           {...common}
@@ -128,132 +151,89 @@ const MIXED: { key: keyof QuickFixHslState; label: string }[] = [
   { key: 'magenta', label: t('Magentas') },
 ]
 
+type Mix = Record<keyof QuickFixHslState, number>
+const mixOf = (
+  red: number,
+  orange: number,
+  yellow: number,
+  green: number,
+  aqua: number,
+  blue: number,
+  purple: number,
+  magenta: number
+): Mix => ({ red, orange, yellow, green, aqua, blue, purple, magenta })
+
+/** Like a colored glass in front of the lens: its own color becomes brighter, the opposite darker. */
+const FILTERS: { value: string; label: string; mix: Mix }[] = [
+  { value: 'none', label: t('None', undefined, 'filter'), mix: mixOf(0, 0, 0, 0, 0, 0, 0, 0) },
+  { value: 'yellow', label: t('Yellow'), mix: mixOf(0.1, 0.15, 0.2, 0.1, -0.15, -0.35, -0.2, 0) },
+  {
+    value: 'orange',
+    label: t('Orange'),
+    mix: mixOf(0.25, 0.3, 0.2, -0.05, -0.35, -0.55, -0.25, 0.1),
+  },
+  { value: 'red', label: t('Red'), mix: mixOf(0.45, 0.35, 0.1, -0.25, -0.6, -0.8, -0.25, 0.3) },
+  {
+    value: 'green',
+    label: t('Green'),
+    mix: mixOf(-0.3, -0.1, 0.15, 0.4, 0.1, -0.2, -0.3, -0.35),
+  },
+]
+
 export function BlackWhiteTool({
   state,
   onChange,
   disabled,
   sliderEvents,
-}: ToolProps<QuickFixBlackWhiteState>) {
+  onFilter,
+  children,
+}: ToolProps<QuickFixBlackWhiteState> & {
+  /** A filter is one step to undo, with its own name. */
+  onFilter: (mix: Record<keyof QuickFixHslState, number>) => void
+  /** What is needed rarely. */
+  children?: ReactNode
+}) {
+  const filter = FILTERS.find(({ mix }) =>
+    MIXED.every(({ key }) => Math.abs(mix[key] - state[key]) < 1e-3)
+  )
   return (
     <QuickFixGroup name="Black & White" title={t('Black & White')}>
       <div className="space-y-4">
-        <SwitchRow
-          label={t('Show in black and white')}
-          checked={state.enabled}
-          disabled={disabled}
-          onChange={(enabled) => onChange((prev) => ({ ...prev, enabled }))}
-        />
-        {state.enabled ? (
-          <>
-            <p className="field-hint">{t('How bright each color becomes.')}</p>
-            {MIXED.map(({ key, label }) => (
-              <SliderControl
-                key={key}
-                label={label}
-                min={-1}
-                max={1}
-                value={state[key]}
-                disabled={disabled}
-                onChange={(value) => onChange((prev) => ({ ...prev, [key]: value }))}
-                {...sliderEvents}
-              />
-            ))}
-          </>
-        ) : null}
-      </div>
-    </QuickFixGroup>
-  )
-}
-
-const PARTS: { value: GradingPart; label: string }[] = [
-  { value: 'shadows', label: t('Dark') },
-  { value: 'midtones', label: t('Middle') },
-  { value: 'highlights', label: t('Bright') },
-  { value: 'global', label: t('All', undefined, 'tones') },
-]
-
-export function ColorGradingTool({
-  state,
-  onChange,
-  disabled,
-  sliderEvents,
-}: ToolProps<QuickFixColorGradingState>) {
-  const [part, setPart] = useRemembered(
-    'workspace-grading-part',
-    PARTS.map(({ value }) => value),
-    'shadows'
-  )
-  const wheel = state[part]
-  const set = (change: Partial<typeof wheel>) =>
-    onChange((prev) => ({ ...prev, [part]: { ...prev[part], ...change } }))
-  const common = { disabled, ...sliderEvents }
-  return (
-    <QuickFixGroup name="Color Grading" title={t('Color Grading')}>
-      <div className="space-y-4">
-        <SegmentedChoice
-          label={t('Tones to color')}
-          name="grading-part"
-          options={PARTS.map((option) => ({
-            ...option,
-            changed: state[option.value].saturation > 1e-3 || state[option.value].luminance !== 0,
-          }))}
-          value={part}
-          onChange={setPart}
-        />
-        <ColorWheel
-          hue={wheel.hue}
-          saturation={wheel.saturation}
-          disabled={disabled}
-          onChange={set}
-          sliderEvents={sliderEvents}
-        />
-        <SliderControl
-          {...common}
-          label={t('Hue')}
-          min={0}
-          max={360}
-          steps={360}
-          format={(value) => `${Math.round(value)}°`}
-          value={wheel.hue}
-          onChange={(hue) => set({ hue })}
-        />
-        <SliderControl
-          {...common}
-          label={t('Saturation')}
-          min={0}
-          max={1}
-          value={wheel.saturation}
-          onChange={(saturation) => set({ saturation })}
-        />
-        <SliderControl
-          {...common}
-          label={t('Brightness')}
-          min={-1}
-          max={1}
-          value={wheel.luminance}
-          onChange={(luminance) => set({ luminance })}
-        />
-        {part === 'global' ? null : (
-          <>
+        <div>
+          <SegmentedChoice
+            label={t('Color filter')}
+            labelled
+            name="black-white-filter"
+            options={FILTERS}
+            value={filter?.value ?? ''}
+            disabled={disabled}
+            wraps
+            onChange={(value) => {
+              const chosen = FILTERS.find((entry) => entry.value === value)
+              if (chosen) onFilter(chosen.mix)
+            }}
+          />
+          <p className="field-hint">
+            {t('Sets how bright each color becomes. You can change it below.')}
+          </p>
+        </div>
+        {/* Two columns for fingers, so that a phone shows all of them at once (LAY-20). With large
+            text, there is only room for the names in one. */}
+        <div className="grid gap-x-4 gap-y-2 pointer-coarse:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] pointer-coarse:gap-y-0">
+          {MIXED.map(({ key, label }) => (
             <SliderControl
-              {...common}
-              label={t('Blending')}
-              min={0}
-              max={1}
-              initial={0.5}
-              value={state.blending}
-              onChange={(blending) => onChange((prev) => ({ ...prev, blending }))}
-            />
-            <SliderControl
-              {...common}
-              label={t('Balance')}
+              key={key}
+              label={label}
               min={-1}
               max={1}
-              value={state.balance}
-              onChange={(balance) => onChange((prev) => ({ ...prev, balance }))}
+              value={state[key]}
+              disabled={disabled}
+              onChange={(value) => onChange((prev) => ({ ...prev, [key]: value }))}
+              {...sliderEvents}
             />
-          </>
-        )}
+          ))}
+        </div>
+        {children ? <Disclosure title={t('More')}>{children}</Disclosure> : null}
       </div>
     </QuickFixGroup>
   )

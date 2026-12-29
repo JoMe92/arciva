@@ -1,5 +1,5 @@
 import { send } from '../../shared/api/send'
-import { isNative } from '../../shared/native'
+import { isNative, renderJpeg, releaseImages, type DeviceImage } from '../../shared/native'
 import { withBase } from '../../shared/api/base'
 import { phoneOriginal } from '../../shared/phone'
 import type { ExportSettingsSnapshot } from './exportPresets'
@@ -73,8 +73,8 @@ export async function exportOnDevice(
     onProgress: (progress: { completed: number; total: number }) => void
     onSkipped: (names: string[]) => void
   }
-): Promise<File[]> {
-  const files: File[] = []
+): Promise<DeviceImage[]> {
+  const files: DeviceImage[] = []
   const skipped: string[] = []
   const names = new Set<string>()
   const longest = settings.sizeMode === 'original' ? Infinity : settings.longEdge
@@ -84,24 +84,51 @@ export async function exportOnDevice(
     try {
       // There would only be its poster.
       if (photo.type === 'VIDEO') throw new Error('A video cannot be made here')
-      const picture = await load(photo, adjustments[photo.id] ?? null, options.signal)
-      const scale = Math.min(1, longest / Math.max(picture.width, picture.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(picture.width * scale))
-      canvas.height = Math.max(1, Math.round(picture.height * scale))
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error(t('Could not get a canvas'))
-      context.imageSmoothingQuality = 'high'
-      context.drawImage(picture, 0, 0, canvas.width, canvas.height)
-      picture.close()
+      options.signal.throwIfAborted()
       let name = nameOf(photo)
       for (let number = 2; names.has(name); number += 1) name = `${nameOf(photo)}-${number}`
+      const state = adjustments[photo.id] ?? null
+      const native =
+        photo.onPhone && photo.type !== 'RAW' && !state?.film
+          ? await renderJpeg(
+              photo.id,
+              name + '.jpg',
+              (state && renderedPayload(state)) ?? {},
+              Number.isFinite(longest) ? longest : 0,
+              settings.jpegQuality
+            )
+          : null
+      if (native) {
+        files.push(native)
+      } else {
+        options.signal.throwIfAborted()
+        const picture = await load(photo, state, options.signal)
+        const canvas = document.createElement('canvas')
+        try {
+          const scale = Math.min(1, longest / Math.max(picture.width, picture.height))
+          canvas.width = Math.max(1, Math.round(picture.width * scale))
+          canvas.height = Math.max(1, Math.round(picture.height * scale))
+          const context = canvas.getContext('2d')
+          if (!context) throw new Error(t('Could not get a canvas'))
+          context.imageSmoothingQuality = 'high'
+          context.drawImage(picture, 0, 0, canvas.width, canvas.height)
+        } finally {
+          picture.close()
+        }
+        files.push(await toFile(canvas, name, settings.jpegQuality / 100))
+      }
       names.add(name)
-      files.push(await toFile(canvas, name, settings.jpegQuality / 100))
     } catch (error) {
-      options.signal.throwIfAborted()
+      if (options.signal.aborted) {
+        void releaseImages(files)
+        options.signal.throwIfAborted()
+      }
       console.error('A photo could not be exported on this device', error)
       skipped.push(photo.name ?? 'photo')
+    }
+    if (options.signal.aborted) {
+      void releaseImages(files)
+      options.signal.throwIfAborted()
     }
     options.onProgress({ completed: index + 1, total: photos.length })
   }

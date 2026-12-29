@@ -11,7 +11,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { CommentIcon, DownloadIcon } from '../shared/icons/FeedbackIcons'
 import { count, t } from '../shared/i18n'
 import { trapTab } from '../shared/trapTab'
-import { photoUrl, type Gallery, type Photo, type Shape, type ShapeKind } from './api'
+import { canSelect, photoUrl, type Gallery, type Photo, type Shape, type ShapeKind } from './api'
 import { Shapes, type Placed } from './Shapes'
 import { Stars } from './Stars'
 import { Comments, Composer } from './Talk'
@@ -37,6 +37,11 @@ export function Viewer({
   const { token } = visit
   const { compact } = useCompactLayout()
   const dialogRef = useRef<HTMLDivElement>(null)
+  /** So that the keys mean the photo again, and not the button that was clicked last. */
+  const handleClick = (event: React.MouseEvent) => {
+    // Without a mouse or a finger, the button keeps the focus.
+    if (event.detail > 0 && document.activeElement?.tagName === 'BUTTON') dialogRef.current?.focus()
+  }
   const [photoOnly, setPhotoOnly] = useState(false)
   const [talking, setTalking] = useState(false)
   const [tool, setTool] = useState<ShapeKind | null>(null)
@@ -62,6 +67,7 @@ export function Viewer({
     [placed]
   )
 
+  const toggle = () => void visit.mark(photo, { chosen: !photo.chosen })
   const step = (delta: 1 | -1) => {
     const next = photos[index + delta]
     if (!next) return
@@ -105,7 +111,9 @@ export function Viewer({
     } else if (writing) return trapTab(event, dialogRef.current)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key === 'ArrowLeft') step(-1)
-    else return trapTab(event, dialogRef.current)
+    else if (event.key === ' ' && event.target === dialogRef.current) {
+      if (canSelect(gallery) && !event.repeat) toggle()
+    } else return trapTab(event, dialogRef.current)
     event.preventDefault()
   }
 
@@ -124,12 +132,13 @@ export function Viewer({
   const canTalk = gallery.comments_allowed
   const showsPanel = !compact || talking
   const chooseButton = (dark: boolean) =>
-    gallery.selection ? (
+    gallery.selection || canSelect(gallery) ? (
       <button
         type="button"
         aria-pressed={photo.chosen}
         disabled={locked}
-        onClick={() => void visit.mark(photo, { chosen: !photo.chosen })}
+        onClick={toggle}
+        title={compact ? undefined : t('Select (Space)')}
         className={`btn ${photo.chosen ? 'btn--primary' : dark ? 'btn--photo' : 'btn--secondary'}`}
       >
         {photo.chosen ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
@@ -156,6 +165,7 @@ export function Viewer({
       aria-label={t('Photo {value} of {length}', { value: index + 1, length: photos.length })}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
+      onClick={handleClick}
       className="fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none lg:flex-row"
     >
       <div className="relative min-h-0 min-w-0 flex-1">
@@ -198,7 +208,7 @@ export function Viewer({
               {t('{value} of {length}', { value: index + 1, length: photos.length })}
             </span>
             <span className="pointer-events-none! flex-1" />
-            {gallery.downloads ? (
+            {gallery.downloads && !gallery.downloads_paused ? (
               <a href={photoUrl(token, photo, 'download')} download className="btn btn--photo">
                 <DownloadIcon className="h-4 w-4" />
                 {t('Download')}
@@ -263,7 +273,8 @@ export function Viewer({
         >
           {compact ? (
             <header className="flex items-center justify-between py-1 pl-4 pr-1">
-              <h2 className="text-headline">{t('Comments')}</h2>
+              <h2 className="min-w-0 flex-1 truncate text-headline">{t('Comments')}</h2>
+              {chooseButton(false)}
               <button
                 type="button"
                 onClick={() => {
@@ -276,12 +287,12 @@ export function Viewer({
                 <CloseIcon className="h-5 w-5" aria-hidden="true" />
               </button>
             </header>
-          ) : gallery.selection || gallery.stars ? (
+          ) : gallery.selection || gallery.stars || canSelect(gallery) ? (
             <div className="space-y-2 border-b border-border p-4">
               <div className="grid">{chooseButton(false)}</div>
               <div className="flex justify-center text-primary">{stars}</div>
               {locked ? (
-                <p className="field-hint text-center">{t('Your selection was sent. Thank you.')}</p>
+                <p className="field-hint text-center">{t('Your selection was sent.')}</p>
               ) : null}
             </div>
           ) : null}
@@ -321,10 +332,11 @@ export function Viewer({
           ) : null}
         </aside>
       ) : (
-        <div className={`safe-bottom safe-x ${bar}`}>
+        <div className="safe-bottom safe-x">
           <div className="flex items-center justify-between gap-1 p-2 [&>.btn]:flex-shrink-0 [&>.btn]:px-4">
+            {/* Stays when a tap hides the rest, because it is what most have come for. */}
             {chooseButton(true)}
-            {stars}
+            <div className={`min-w-0 ${bar}`}>{stars}</div>
             {canTalk || comments.length ? (
               <button
                 type="button"
@@ -334,7 +346,7 @@ export function Viewer({
                     ? count(comments.length, '{n} comment', '{n} comments')
                     : t('Comment on this photo')
                 }
-                className="btn btn--photo"
+                className={`btn btn--photo ${bar}`}
               >
                 <CommentIcon className="h-5 w-5" />
                 {comments.length ? <span className="tabular-nums">{comments.length}</span> : null}

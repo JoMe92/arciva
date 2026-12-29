@@ -26,9 +26,21 @@ object BackupRules {
     /** The rule that was made from the settings of older versions. */
     const val FIRST = "first"
 
-    /** A chosen album counts more than the camera that nobody has chosen. */
-    fun of(rules: List<Rule>, albumId: String, isCamera: Boolean): Rule? =
-        rules.firstOrNull { it.albums?.contains(albumId) == true }
+    val CAMERA = Rule(FIRST, null, null, null, mobileData = false, from = null)
+
+    private const val COPIES = "copies/"
+
+    /** Without a server, copies of a card stay in the library of the phone, and in the project of their import. */
+    fun ofCopies(import: ImportFolder) =
+        Rule(COPIES + import.path, emptySet(), import.project, import.title, mobileData = false, from = null)
+
+    private fun Rule.hasCopies(folder: String) =
+        id.startsWith(COPIES) && "$folder/".startsWith(id.removePrefix(COPIES) + "/")
+
+    /** A chosen album counts more than the camera that nobody has chosen, and the import of a card more than both. */
+    fun of(rules: List<Rule>, albumId: String, isCamera: Boolean, folder: String? = null): Rule? =
+        folder?.let { rules.firstOrNull { rule -> rule.hasCopies(it) } }
+            ?: rules.firstOrNull { it.albums?.contains(albumId) == true }
             ?: if (isCamera) rules.firstOrNull { it.albums == null } else null
 
     /** Adds or changes a rule. Its albums leave the others. `camera` are the albums of the camera. */

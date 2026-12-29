@@ -13,11 +13,12 @@ class AccountBackup<out P : GalleryFile>(
     permitted: Boolean,
     picked: (account: String) -> List<Queued>,
     logs: (account: String) -> BackupMemory,
+    isOut: (GalleryFile, String) -> Boolean = { _, _ -> false },
 ) {
     val seen = settings.seenBy(account)
     private val log = account?.let(logs)
     val entries: Map<String, Entry> = log?.entries().orEmpty()
-    val queue = queueOf(settings, photos, if (permitted) seen.rules else emptyList(), account, account?.let(picked).orEmpty())
+    val queue = queueOf(settings, photos, if (permitted) seen.rules else emptyList(), account, account?.let(picked).orEmpty(), isOut)
     private val ofRule = queue.files.groupBy(Queued::rule)
 
     /** How far everything is that this account sends. */
@@ -62,12 +63,14 @@ class AccountBackup<out P : GalleryFile>(
             rules: List<Rule>,
             account: String?,
             picked: List<Queued>,
+            isOut: (GalleryFile, String) -> Boolean = { _, _ -> false },
         ) = BackupQueue.of(
             photos,
             rules,
             settings.imports.filter { it.account == account },
             account != null && settings.importsMobile(account),
             picked,
+            isOut,
         )
     }
 }

@@ -3,7 +3,8 @@
 use crate::{photo, profile};
 use color_profiles::profile::Look;
 use color_profiles::table::{Fault, Input, Table};
-use quickfix_renderer::{operations, QuickFixAdjustments};
+use quickfix_renderer::look::{LookAdjustments, LookSettings, Luts};
+use quickfix_renderer::{operations, LayerAdjustments, QuickFixAdjustments};
 use serde::Deserialize;
 use std::path::PathBuf;
 
@@ -13,9 +14,21 @@ const EDITS_SIDE: usize = 52;
 /// Pixels per side of a HaldCLUT with 256 colors per side. No table that is read has more.
 const LARGEST_HALD: u32 = 4096;
 
-/// The part of the edits that belongs to this module. The server adds the file.
+/// The part of the edits that belongs to this module. The server adds the files.
 #[derive(Deserialize)]
 struct Edits {
+    lut: Option<Lut>,
+    look: Option<LookOfEdits>,
+}
+
+#[derive(Deserialize)]
+struct LookOfEdits {
+    #[serde(default)]
+    adjustments: TableOfLook,
+}
+
+#[derive(Deserialize, Default)]
+struct TableOfLook {
     lut: Option<Lut>,
 }
 
@@ -34,18 +47,44 @@ fn message(fault: Fault) -> String {
     .into()
 }
 
-/// The table in the edits of a photo.
-pub fn in_edits(adjustments: Option<&str>) -> Result<Option<Table>, String> {
-    let Some(adjustments) = adjustments else {
-        return Ok(None);
-    };
-    let edits: Edits =
-        serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
-    let Some(file) = edits.lut.and_then(|lut| lut.file) else {
+/// The tables in the edits of a photo: its own, and that of its look.
+#[derive(Default)]
+pub struct Tables {
+    photo: Option<Table>,
+    look: Option<Table>,
+}
+
+impl Tables {
+    pub fn for_renderer(&self) -> Luts<'_> {
+        fn borrowed(table: &Option<Table>) -> Option<(&[f32], u32)> {
+            let table = table.as_ref()?;
+            Some((table.colors().as_flattened(), table.size() as u32))
+        }
+        Luts {
+            photo: borrowed(&self.photo),
+            look: borrowed(&self.look),
+        }
+    }
+}
+
+fn from_file(lut: Option<Lut>) -> Result<Option<Table>, String> {
+    let Some(file) = lut.and_then(|lut| lut.file) else {
         return Ok(None);
     };
     let bytes = std::fs::read(file).map_err(|e| format!("lookup table: {e}"))?;
     Table::from_bytes(&bytes).map(Some).map_err(message)
+}
+
+pub fn in_edits(adjustments: Option<&str>) -> Result<Tables, String> {
+    let Some(adjustments) = adjustments else {
+        return Ok(Tables::default());
+    };
+    let edits: Edits =
+        serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
+    Ok(Tables {
+        photo: from_file(edits.lut)?,
+        look: from_file(edits.look.and_then(|look| look.adjustments.lut))?,
+    })
 }
 
 /// From a file of the user.
@@ -80,13 +119,33 @@ pub fn of_look(look: &str, input: &str, size: usize, stops: f64) -> Result<Vec<u
     Ok(Table::of_look(&look, input, profile::standard(), size, stops).bytes())
 }
 
+/// Without what depends on the surroundings of a pixel.
+fn colors_only(all: LayerAdjustments) -> LayerAdjustments {
+    LayerAdjustments {
+        sharpen: None,
+        texture: None,
+        clarity: None,
+        dehaze: None,
+        ..all
+    }
+}
+
 /// What the adjustments do to each color. Everything that depends on the place or on its
 /// surroundings cannot be part of a table and is left out.
 pub fn of_edits(adjustments: &str) -> Result<Vec<u8>, String> {
-    let table = in_edits(Some(adjustments))?;
+    let tables = in_edits(Some(adjustments))?;
     let all: QuickFixAdjustments =
         serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
+    let look = all.look.map(|look| LookSettings {
+        strength: look.strength,
+        adjustments: LookAdjustments {
+            colors: colors_only(look.adjustments.colors),
+            lut: look.adjustments.lut,
+            ..Default::default()
+        },
+    });
     let colors = QuickFixAdjustments {
+        look,
         exposure: all.exposure,
         color: all.color,
         curves: all.curves,
@@ -113,9 +172,7 @@ pub fn of_edits(adjustments: &str) -> Result<Vec<u8>, String> {
         count as u32,
         EDITS_SIDE as u32,
         &colors,
-        table
-            .as_ref()
-            .map(|t| (t.colors().as_flattened(), t.size() as u32)),
+        tables.for_renderer(),
         &Default::default(),
     )?;
     let shown = shown.as_chunks::<4>().0.iter();
@@ -134,10 +191,15 @@ mod tests {
 
     #[test]
     fn edits_without_a_file_have_no_table() {
-        assert!(in_edits(None).unwrap().is_none());
-        assert!(in_edits(Some("{\"lut\": {\"intensity\": 1}}"))
-            .unwrap()
-            .is_none());
+        for edits in [
+            None,
+            Some("{\"lut\": {\"intensity\": 1}}"),
+            Some("{\"look\": {\"strength\": 1}}"),
+            Some("{\"look\": null}"),
+        ] {
+            let tables = in_edits(edits).unwrap();
+            assert!(tables.photo.is_none() && tables.look.is_none());
+        }
         assert!(in_edits(Some("{\"lut\": {\"file\": \"/no/such\"}}")).is_err());
     }
 
@@ -153,9 +215,43 @@ mod tests {
             "crop": {"rotation": 20.0},
         });
         assert_eq!(of_edits(&place.to_string()).unwrap(), nothing.bytes());
+        let look = serde_json::json!({"look": {"strength": 0.5, "adjustments": {
+            "vignette": {"amount": -1.0, "midpoint": 0.5, "roundness": 0.0, "feather": 0.5},
+            "grain": {"amount": 1.0, "size": "coarse"},
+            "clarity": {"amount": 1.0},
+        }}});
+        assert_eq!(of_edits(&look.to_string()).unwrap(), nothing.bytes());
         let bright = of_edits("{\"exposure\": {\"exposure\": 0.5}}").unwrap();
         let bright = Table::from_bytes(&bright).unwrap().at([0.4; 3]);
         assert!(bright[1] > 0.45, "{bright:?}");
+    }
+
+    #[test]
+    fn the_look_has_a_table_of_its_own() {
+        let folder = std::env::temp_dir().join(format!("arciva-look-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let write = |name: &str, edits: &str| {
+            let file = folder.join(name);
+            std::fs::write(&file, of_edits(edits).unwrap()).unwrap();
+            serde_json::json!({"intensity": 1.0, "file": file})
+        };
+        let bright = write("bright", "{\"exposure\": {\"exposure\": 0.5}}");
+        let gray = write("gray", "{\"color\": {\"saturation\": -1.0}}");
+        let look = |strength: f32| {
+            let edits = serde_json::json!({
+                "lut": gray, "look": {"strength": strength, "adjustments": {"lut": bright}},
+            });
+            Table::from_bytes(&of_edits(&edits.to_string()).unwrap())
+                .unwrap()
+                .at([0.2, 0.4, 0.6])
+        };
+        let (none, half, full) = (look(0.0), look(0.5), look(1.0));
+        // Both work: all is gray, and the look makes it brighter.
+        for color in [none, half, full] {
+            assert!((color[0] - color[2]).abs() < 0.01, "{color:?}");
+        }
+        assert!(none[1] + 0.02 < half[1] && half[1] + 0.02 < full[1]);
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

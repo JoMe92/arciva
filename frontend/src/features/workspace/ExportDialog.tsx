@@ -2,7 +2,7 @@ import DeleteQuestion from '../../components/DeleteQuestion'
 import Disclosure from '../../components/Disclosure'
 import List, { ListRow } from '../../components/List'
 import OptionCards from '../../components/OptionCards'
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import { SkippedPhotos } from './SkippedPhotos'
@@ -30,6 +30,7 @@ import { ExportSettingsForm, exportSettingsError } from './ExportSettingsForm'
 import { DEVICE_EDGE, DEVICE_MEGAPIXELS, type exportOnDevice } from './deviceExport'
 import type { Photo } from './types'
 import { rich, count as countOf, t } from '../../shared/i18n'
+import { needsServer, deliverImages, releaseImages, type DeviceImage } from '../../shared/native'
 import { countPhotos } from '../../shared/countPhotos'
 
 /** Share sheets take no more files than this at once. */
@@ -44,6 +45,8 @@ export type ExportablePhoto = Pick<Photo, 'id' | 'thumbSrc' | 'pairedAssetType' 
 type ExportDialogProps = {
   isOpen: boolean
   photos: ExportablePhoto[]
+  /** The small picture of a photo with its edits. The library has only the files. */
+  pictureOf?: (id: string) => ReactNode
   /** The photos are all that are shown, not a selection. */
   everything?: boolean
   /** More photos are on their way. The export waits for them. */
@@ -57,10 +60,16 @@ type ExportDialogProps = {
   onDevice?: (
     settings: ExportSettingsSnapshot,
     options: Parameters<typeof exportOnDevice>[3]
-  ) => Promise<File[]>
+  ) => Promise<DeviceImage[]>
 }
 
-type Result = { count: number; images: File[]; download: ExportedFile[]; toHome?: boolean }
+type Result = {
+  device?: DeviceImage[]
+  count: number
+  images: File[]
+  download: ExportedFile[]
+  toHome?: boolean
+}
 
 export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
   // Each export starts afresh.
@@ -69,6 +78,7 @@ export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
 
 function ExportContent({
   photos,
+  pictureOf,
   everything = false,
   incomplete = false,
   projectId,
@@ -98,13 +108,21 @@ function ExportContent({
   const [deleting, setDeleting] = useState(false)
   const [presetName, setPresetName] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [result, setResult] = useState<Result | null>(null)
   const [skipped, setSkipped] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => () => abortRef.current?.abort(), [])
-  useEffect(() => () => result?.download.forEach(({ url }) => URL.revokeObjectURL(url)), [result])
+  useEffect(
+    () => () => {
+      result?.download.forEach(({ url }) => URL.revokeObjectURL(url))
+      if (result?.device) void releaseImages(result.device)
+    },
+    [result]
+  )
 
   const chosen = findPreset(presets, settings)
   const ownPreset = presets.find((preset) => preset.id === chosen?.id)
@@ -123,8 +141,18 @@ function ExportContent({
     (Boolean(make) ||
       (!settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))))
 
-  const download = (files: Result['download']) =>
-    files.forEach(({ url, filename }) => triggerBrowserDownload(url, filename))
+  const download = ({ device, download }: Result) => {
+    if (device) {
+      setError(null)
+      setSaving(true)
+      void deliverImages(device, 'save')
+        .then(() => setSaved(true))
+        .catch(() => setError(t('The file could not be saved.')))
+        .finally(() => setSaving(false))
+    } else {
+      download.forEach(({ url, filename }) => triggerBrowserDownload(url, filename))
+    }
+  }
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -147,17 +175,26 @@ function ExportContent({
       let next: Result
       if (asImages) {
         const images = await (make ? make(settings, options) : exportAsImages(payload, options))
-        next = {
-          count,
-          images,
-          download: images.map((file) => ({ url: URL.createObjectURL(file), filename: file.name })),
-        }
+        const browser = images.filter((file): file is File => !('nativeId' in file))
+        next =
+          browser.length !== images.length
+            ? { count, images: [], device: images, download: [] }
+            : {
+                count,
+                images: browser,
+                download: browser.map((file) => ({
+                  url: URL.createObjectURL(file),
+                  filename: file.name,
+                })),
+              }
       } else {
         const file = await exportSelectedPhotos(payload, options)
         next = { count, images: [], download: [file], toHome }
       }
+      if (controller.signal.aborted && next.device) void releaseImages(next.device)
+      controller.signal.throwIfAborted()
       setResult(next)
-      if (!toHome && !(prefersSharing() && canShare(next.images))) download(next.download)
+      if (!toHome && !next.device && !(prefersSharing() && canShare(next.images))) download(next)
     } catch (reason) {
       if (controller.signal.aborted) return
       setError(reason instanceof Error ? reason.message : t('The export failed.'))
@@ -169,7 +206,8 @@ function ExportContent({
   const share = async () => {
     try {
       setError(null)
-      await navigator.share({ files: result!.images })
+      if (result!.device) await deliverImages(result!.device, 'share')
+      else await navigator.share({ files: result!.images })
     } catch (reason) {
       // Closing the share sheet is not a failure.
       if ((reason as Error)?.name === 'AbortError') return
@@ -178,12 +216,12 @@ function ExportContent({
   }
 
   if (result) {
-    const shareable = canShare(result.images)
-    const downloaded = !(prefersSharing() && shareable)
+    const shareable = result.device ? result.device.length <= MAX_SHARED : canShare(result.images)
+    const downloaded = !result.device && !(prefersSharing() && shareable)
     return (
       <ModalShell
         title={t('Export ready')}
-        subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length || result.toHome ? '' : ` ${t('in a ZIP archive')}`}`}
+        subtitle={`${countPhotos(result.count - skipped.length)}${result.device || result.images.length || result.toHome ? '' : ` ${t('in a ZIP archive')}`}`}
         onClose={onClose}
         footerRight={
           <button type="button" onClick={onClose} className="btn btn--secondary">
@@ -209,26 +247,39 @@ function ExportContent({
                     'It goes to the folder arciva-exports of your storage at home, as soon as it is connected again. This has to be within a day.',
                     'They go to the folder arciva-exports of your storage at home, as soon as it is connected again. This has to be within a day.'
                   )
-              : downloaded
-                ? t('The download has started.')
-                : countOf(
-                    result.count - skipped.length,
-                    'Send it to an app, or save it to the photos of this device.',
-                    'Send them to an app, or save them to the photos of this device.'
-                  )}
+              : result.device
+                ? saved
+                  ? t('Saved in the Arciva album.')
+                  : t('Save a copy in the Arciva album on this phone.')
+                : downloaded
+                  ? t('The download has started.')
+                  : countOf(
+                      result.count - skipped.length,
+                      'Send it to an app, or save it to the photos of this device.',
+                      'Send them to an app, or save them to the photos of this device.'
+                    )}
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (
-              <button type="button" onClick={() => void share()} className="btn btn--primary">
-                {t('Share or save to photos')}
+              <button
+                type="button"
+                onClick={() => void share()}
+                className={result.device ? 'btn btn--secondary' : 'btn btn--primary'}
+              >
+                {result.device ? t('Share') : t('Share or save to photos')}
               </button>
             ) : null}
             <button
               type="button"
-              onClick={() => download(result.download)}
-              className="btn btn--secondary"
+              onClick={() => download(result)}
+              disabled={saving || saved}
+              className={result.device ? 'btn btn--primary' : 'btn btn--secondary'}
             >
-              {downloaded && !result.toHome ? t('Download again') : t('Download')}
+              {result.device
+                ? t('Save to photos')
+                : downloaded && !result.toHome
+                  ? t('Download again')
+                  : t('Download')}
             </button>
           </div>
           {error ? (
@@ -296,26 +347,31 @@ function ExportContent({
         ) : null}
         {make ? (
           <p className="message">
-            {connected
-              ? countOf(
-                  onlyHere,
-                  '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
-                  '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+            {needsServer()
+              ? t(
+                  'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.',
                   { DEVICE_MEGAPIXELS, DEVICE_EDGE }
                 )
-              : t(
-                  'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
-                  { DEVICE_MEGAPIXELS, DEVICE_EDGE }
-                )}
+              : connected
+                ? countOf(
+                    onlyHere,
+                    '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                    '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                    { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                  )
+                : t(
+                    'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
+                    { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                  )}
           </p>
         ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
           {photos.slice(0, SHOWN_PHOTOS).map((photo) => (
             <span
               key={photo.id}
-              className="h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
+              className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
             >
-              <SmallPicture src={photo.thumbSrc} />
+              {pictureOf ? pictureOf(photo.id) : <SmallPicture src={photo.thumbSrc} />}
             </span>
           ))}
         </div>
@@ -343,7 +399,7 @@ function ExportContent({
         {onSocialImage ? (
           <List>
             <ListRow
-              title={t('Social media image')}
+              title={t('Social media image…')}
               detail={t('With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16')}
               onOpen={onSocialImage}
             />

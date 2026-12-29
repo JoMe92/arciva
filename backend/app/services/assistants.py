@@ -1,7 +1,7 @@
-"""Asks Claude Code or Codex: the one chosen on the server, unless another one is named.
+"""Asks Claude Code or Codex: the account choice or the server default.
 
-Users sign in to the program themselves, with its own command. Arciva never sees their
-credentials: each account only has a folder of its own, in which the program keeps them.
+Users sign in with the program's own command or the Codex device flow. Each
+program stores credentials in its own folder for the account.
 """
 
 from __future__ import annotations
@@ -24,9 +24,13 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models
 from ..deps import get_settings
 from ..exiftool import NO_CONSOLE
-from ..imaging import common_jpeg
+from .app_settings import get_app_setting, set_app_setting
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +61,7 @@ CODEX_TOOLS = (
     "image_generation",
     "in_app_browser",
     "multi_agent",
+    "goals",
 )
 
 
@@ -105,11 +110,11 @@ def name(program: Program | None = None) -> str:
     return "Codex" if _is_codex(program) else "Claude Code"
 
 
-def judge() -> str:
+def judge(program: Program | None = None) -> str:
     """Whose opinion of a photo it is, with the model if it is known."""
     settings = get_settings()
-    model = settings.codex_model if _is_codex() else settings.claude_model
-    return f"{name()} ({model})" if model else name()
+    model = settings.codex_model if _is_codex(program) else settings.claude_model
+    return f"{name(program)} ({model})" if model else name(program)
 
 
 def company(program: Program | None = None) -> str:
@@ -168,7 +173,6 @@ async def _start(
     arguments: list[str],
     folder: Path | None = None,
     extra: dict[str, str] | None = None,
-    stderr: Any = asyncio.subprocess.DEVNULL,
     program: Program | None = None,
 ) -> asyncio.subprocess.Process:
     executable = _executable(program)
@@ -181,7 +185,7 @@ async def _start(
         *arguments,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
-        stderr=stderr,
+        stderr=asyncio.subprocess.DEVNULL,
         env={**_environment(user_id, program), **(extra or {})},
         cwd=folder or config,
         limit=_LONGEST_LINE,
@@ -303,7 +307,8 @@ def _refuse(
         or "exceeded retry limit" in lower
     ):
         raise NotReady(f"{name(program)} cannot be reached at the moment.")
-    raise ValueError(text[:300] or f"{name(program)} reported an error")
+    # Provider diagnostics can contain prompts or account details.
+    raise ValueError(f"{name(program)} reported an error")
 
 
 def read_claude(output: bytes) -> dict[str, Any]:
@@ -326,7 +331,7 @@ def read_codex(output: bytes) -> dict[str, Any]:
             error = message.get("error") or message
             _refuse(str(error.get("message") or ""), "codex")
         item = message.get("item") or {}
-        if item.get("type") == "agent_message":
+        if item.get("type") == "agent_message" and item.get("phase") != "commentary":
             answer = json.loads(item.get("text") or "")
             if isinstance(answer, dict):
                 return answer
@@ -380,29 +385,30 @@ async def _ask_claude(user_id, instructions, text, schema, jpeg, timeout, model)
     return read_claude(output)
 
 
-async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout, model):
+async def _ask_codex(
+    user_id: UUID,
+    instructions: str,
+    text: str,
+    schema: dict[str, Any],
+    jpeg: bytes | None,
+    timeout: float,
+    model: str,
+) -> dict[str, Any]:
     # An empty folder of its own, as Codex reads files instead of arguments.
     with tempfile.TemporaryDirectory(prefix="arciva-codex-") as name_:
         folder = Path(name_)
         (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
-        arguments = [
-            *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
-            *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
-            *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
-            *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
-            *("--output-schema", "schema.json"),
-        ]
+        arguments = [*_codex_arguments(instructions), "--output-schema", "schema.json"]
         if model := model or get_settings().codex_model:
             arguments += ["--model", model]
         if jpeg:
-            photo = await asyncio.to_thread(common_jpeg, jpeg)
-            (folder / "photo.jpg").write_bytes(photo)
+            (folder / "photo.jpg").write_bytes(jpeg)
             arguments += ["--image", "photo.jpg"]
         _, output = await _run(
             user_id,
             [*arguments, "-"],
             folder=folder,
-            stdin=f"{instructions}\n\n{text}".encode(),
+            stdin=text.encode(),
             timeout=timeout,
             program="codex",
         )
@@ -429,6 +435,7 @@ async def work(
     tools_url: str,
     key: str,
     before: Callable[[], Awaitable[None]],
+    program: Program,
 ) -> AsyncIterator[str]:
     """Lets the program work with the tools at the address, and nothing else. `before`
     is called each time before the text is sent, and can refuse it.
@@ -438,25 +445,24 @@ async def work(
     """
     with tempfile.TemporaryDirectory(prefix="arciva-agent-") as name_:
         folder = Path(name_)
-        if _is_codex():
-            arguments = _codex_work(tools_url)
-            text, read = f"{instructions}\n\n{text}", _codex_text
+        if _is_codex(program):
+            arguments = _codex_work(tools_url, instructions)
+            read = _codex_text
         else:
             arguments = _claude_work(folder, instructions, tools_url)
             read = _claude_text
         for attempt in (1, 2):
             await before()
             started, written = False, ""
+            commentary = False
             limit: dict[str, Any] | None = None
-            complaints = folder / "complaints.txt"
-            with complaints.open("wb") as stderr:
-                process = await _start(
-                    user_id,
-                    arguments,
-                    folder,
-                    {KEY_VARIABLE: key, **CHAT_ENVIRONMENT},
-                    stderr,
-                )
+            process = await _start(
+                user_id,
+                arguments,
+                folder,
+                {KEY_VARIABLE: key, **CHAT_ENVIRONMENT},
+                program=program,
+            )
             try:
                 assert process.stdin and process.stdout
                 process.stdin.write(text.encode())
@@ -464,23 +470,37 @@ async def work(
                 async for line in process.stdout:
                     for message in _messages(line):
                         started = True
-                        _note_usage(message)
+                        _note_usage(message, program)
                         limit = _claude_limit(message) or limit
                         if (new := read(message, written, limit)) is not None:
                             written = new
+                            if program == "codex":
+                                commentary = (
+                                    message["item"].get("phase") == "commentary"
+                                )
                             yield written
-                if not await process.wait() or written:
+                status = await process.wait()
+                # Codex can announce a change before a tool runs. A crash or an
+                # interrupted turn must not leave that announcement as its result.
+                if program == "codex":
+                    if not status and written.strip() and not commentary:
+                        return
+                elif not status or written:
                     return
             finally:
                 await _end(process)
-            said = complaints.read_text("utf-8", "replace")[-500:].strip()
-            logger.warning("%s ended without an answer: %s", name(), said)
+            # CLI diagnostics can include private prompts or credentials.
+            logger.warning(
+                "%s ended without an answer (exit %s)",
+                name(program),
+                process.returncode,
+            )
             # Several of them at once sometimes disturb each other while they start.
             if started or attempt == 2:
-                raise ValueError(f"{name()} ended without an answer")
+                raise ValueError(f"{name(program)} ended without an answer")
 
 
-def _note_usage(message: dict[str, Any]) -> None:
+def _note_usage(message: dict[str, Any], program: Program) -> None:
     """For the log: what a request takes from the plan of the user."""
     if message.get("type") not in ("result", "turn.completed"):
         return
@@ -488,7 +508,7 @@ def _note_usage(message: dict[str, Any]) -> None:
     cached = usage.get("cache_read_input_tokens", usage.get("cached_input_tokens", 0))
     logger.info(
         "%s: rounds=%s input=%s written=%s cached=%s output=%s value=%s",
-        name(),
+        name(program),
         message.get("num_turns"),
         usage.get("input_tokens"),
         usage.get("cache_creation_input_tokens"),
@@ -537,7 +557,21 @@ def _claude_text(
     return None
 
 
-def _codex_work(tools_url: str) -> list[str]:
+def _codex_arguments(instructions: str) -> list[str]:
+    """The read-only sandbox alone still offers web search."""
+    return [
+        *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
+        *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
+        *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
+        *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
+        *("-c", 'web_search="disabled"'),
+        # Only Arciva's fixed instructions belong here. Requests, photo details
+        # and earlier messages stay on stdin, out of the list of processes.
+        *("-c", f"developer_instructions={json.dumps(instructions)}"),
+    ]
+
+
+def _codex_work(tools_url: str, instructions: str) -> list[str]:
     server = {
         "url": tools_url,
         "bearer_token_env_var": KEY_VARIABLE,
@@ -547,10 +581,7 @@ def _codex_work(tools_url: str) -> list[str]:
         "tool_timeout_sec": _TOOL_SECONDS,
     }
     arguments = [
-        *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
-        *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
-        *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
-        *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
+        *_codex_arguments(instructions),
         *(
             part
             for key, value in server.items()
@@ -571,3 +602,31 @@ def _codex_text(
     if item.get("type") == "agent_message":
         return str(item.get("text") or "")
     return None
+
+
+def program_key(user_id: UUID) -> str:
+    return f"ai_program:{user_id}"
+
+
+async def lock_choice(db: AsyncSession, user_id: UUID) -> None:
+    """Serialize activation and program changes, even from different devices."""
+    if db.get_bind().dialect.name == "sqlite":
+        # SQLite ignores FOR UPDATE. Acquire its writer lock before reading.
+        setting = models.AppSetting
+        await db.execute(
+            update(setting)
+            .where(setting.key == program_key(user_id))
+            .values(value=setting.value)
+        )
+    else:
+        await db.scalar(
+            select(models.User.id).where(models.User.id == user_id).with_for_update()
+        )
+
+
+async def selected(db: AsyncSession, user_id: UUID) -> Program:
+    return await get_app_setting(db, program_key(user_id), get_settings().ai_program)
+
+
+async def select_program(db: AsyncSession, user_id: UUID, program: Program) -> None:
+    await set_app_setting(db, program_key(user_id), program)

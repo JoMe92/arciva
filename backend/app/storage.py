@@ -261,6 +261,11 @@ class PosixStorage:
         """See services/lookup_tables.py."""
         return self.root / "lookup-tables" / f"{content}.lut"
 
+    @property
+    def object_views(self) -> Path:
+        """See services/object_views.py."""
+        return self.root / "object-views"
+
     def has_original(self, storage_key: str | None) -> bool:
         """An original that cannot be reached now is not gone."""
         try:
@@ -298,3 +303,5 @@ class PosixStorage:
         if not sha256_hex:
             return
         shutil.rmtree(self.derivatives / sha256_hex, ignore_errors=True)
+        for seen in self.object_views.glob(f"{sha256_hex}-*"):
+            seen.unlink(missing_ok=True)

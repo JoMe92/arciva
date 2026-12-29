@@ -46,7 +46,6 @@ describe('badges', () => {
     expectNoMoreThan(pills, {
       'features/hub/components/AssetTile.tsx': 4,
       'features/workspace/components/Views.tsx': 1,
-      'features/workspace/layers/PhotoToolOverlay.tsx': 1,
       // A button.
       'features/workspace/components/CompareButton.tsx': 1,
     })
@@ -104,9 +103,9 @@ describe('waiting', () => {
       'pages/FilmProfile.tsx',
       'pages/Galleries.tsx',
       'pages/People.tsx',
+      'pages/Person.tsx',
       'pages/PhotoMap.tsx',
       'pages/Share.tsx',
-      'pages/SharedGallery.tsx',
       'pages/Similar.tsx',
       'pages/Trash.tsx',
       'pages/WhereElse.tsx',
@@ -120,6 +119,8 @@ describe('waiting', () => {
     })
     expectNoMoreThan(own, {
       'components/Splash.tsx': 1,
+      // The bar of a model, and the number below it.
+      'components/WorkMessage.tsx': 2,
       // The word of a sign.
       'features/devices/DeviceMap.tsx': 1,
       'features/hub/ImageHubBrowser.tsx': 2,
@@ -131,10 +132,21 @@ describe('waiting', () => {
       // The button for more of them.
       'features/hub/components/ProjectList.tsx': 1,
       'features/workspace/components/InspectorPanel.tsx': 1,
+      // A line beside the button that zooms, while the tool stays usable.
+      'features/workspace/grain/GrainFilms.tsx': 1,
       // How much of a long list is there.
       'features/workspace/components/LoadingPhotos.tsx': 1,
       'features/workspace/components/MobileComponents.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 2,
+    })
+  })
+
+  it('is not over while a question waits for the network (FB-18)', () => {
+    // `isLoading` is false then, and the page would say that there is nothing.
+    const used = places((text) => (text.match(/(\.|^\s*|, |\{ )isLoading\b(?!=)/gm) ?? []).length)
+    expect(used).toEqual({
+      // Only the name of a property, which gets `isPending`.
+      'features/hub/components/ProjectList.tsx': 2,
     })
   })
 
@@ -143,10 +155,15 @@ describe('waiting', () => {
     expect(own).toEqual({ 'components/NoResults.tsx': 1 })
     expect(source('pages/Share.tsx')).toContain('<EmptyState')
   })
+
+  it('begin at the top without enough room, instead of being cut there', () => {
+    for (const name of ['EmptyState', 'ProgressState'])
+      expect(source(`components/${name}.tsx`), name).toContain('className="m-auto flex')
+  })
 })
 
 describe('selected photos', () => {
-  const PAGES = ['pages/SharedGallery.tsx', 'pages/Similar.tsx', 'pages/WhereElse.tsx']
+  const PAGES = ['features/things/PhotoTile.tsx', 'pages/Similar.tsx']
 
   it('have the mark of `SelectMark` and a border (SEL-4)', () => {
     for (const path of PAGES) {
@@ -185,7 +202,6 @@ describe('selected photos', () => {
     )
     for (const path of [
       ...PAGES,
-      'features/galleries/Choosing.tsx',
       'features/hub/components/SimilarViewer.tsx',
       'pages/Galleries.tsx',
       'visitor/Dialogs.tsx',

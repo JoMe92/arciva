@@ -138,6 +138,8 @@ Rule
 - `backup` on networks that are not metered, for everything.
 - `backup-mobile` on any network, only for files of rules with mobile data. It is planned again whenever such a file is added.
 - "Metered" is not the same as mobile: a Wi-Fi network can be metered, and the rules follow what Android says. On the screen and in this text, "Wi-Fi" stands for a network that is not metered and "mobile data" for a metered one, as Android reports them.
+- "Not metered" does not ask whether Android has found the internet there: a server at home can be reached without it. Then the server must be one that the app can recognise, by its certificate or its key. Everything else about the condition is that of Android, so a VPN counts as before. Before Android 9, the check cannot be left out.
+- With a SIM card, Android usually leaves a Wi-Fi without internet for mobile data. The app does not hold on to the Wi-Fi, as that would concern all its requests, and only says what the user can do.
 - If the network changes during a file, the upload stops at the next part and continues later. That exists.
 - What rules send with mobile data is counted for the month (see [On the way](#on-the-way)).
 
@@ -162,7 +164,7 @@ Rule
 The backup moves out of the settings to a page "This phone", reachable from the start page. Per rule:
 
 - backed up, waiting, failed, and the size of what waits,
-- why it waits: for Wi-Fi, for the server, for the permission, for another account, for the limit of the month, not connected,
+- why it waits: for Wi-Fi, because Android finds no internet in the Wi-Fi, for the server, for the permission, for another account, for the limit of the month, not connected,
 - when the last photo arrived, and what is sent now,
 - the photos that failed, with the reason and "Try again",
 - what the rule leaves out because of `from`,
@@ -192,9 +194,9 @@ Two wishes need the same thing: to edit a photo before its backup, and to use th
 
 **What it answers** in the first step, as the meaning of "a photo of the phone can be edited": the user of the phone; projects (list, make with an ID, one, change); the photos of a project in its four orders, their order and their changes; putting photos into a project; stars, flags and labels; edits; one photo and its projects; the lists of the library and what changed in them; saved looks; versions of a photo; the settings that the workspace reads; and empty answers for profiles, lookup tables, suggestions, stacks and processing. These are about 30 of about 119 kinds of requests.
 
-**Hidden in the first step:** "Auto", the analysis of film, zoom beyond the preview, selection of objects, fill, dust, turning, masks and retouching, the export of the server, and developing RAW.
+**Hidden in the first step:** "Auto", the analysis of film, zoom beyond the preview, selection of objects, fill, dust, turning, the export of the server, and developing RAW.
 
-**Masks and retouching** are pictures that the server stores and names. In the first step, the tools for brush, objects and retouching are hidden for photos that the server does not have. Later the local library keeps these pictures as files and sends them before the edits.
+**Masks and retouching** with brush strokes, gradients, healing and cloning are part of the edit data on the phone. Object selections and patches refer to separate image files. The phone cannot keep those yet, so it only offers tools that work without them.
 
 **With a server, lists are merged.** The server filters, sorts, pages and counts its photos. Photos of the phone appear in the timeline without filters and in their projects. Filters by stars, flag, label, type, date and origin are also applied to them by the local library. All other filters show photos of the server only, and the row of the filters says so. Without a server, the local library answers all lists alone.
 
@@ -245,6 +247,12 @@ With a server, a photo of the phone is in the local library until the server has
 
 - **Gone from the gallery.** The photo disappears from the timeline and from its projects. Its changes are never dropped because time has passed. They are dropped when the user removes the photo in Arciva, or confirms the list "Photos that are gone" on "This phone". So they are still there if the photo comes back, for example after a move between folders. While the permission is missing, a drive is absent or Android rebuilds its list of media, nothing counts as gone.
 - **How a row finds its file again.** The ID that Android gives a photo can change: after a move to another drive, after Android has rebuilt its list, and always on another phone. So a row keeps the drive, this ID, folder, name, size, the time the photo was taken, and the checksum. A file is looked for by its ID, then by name, size and time, then by checksum. On a new phone, on which the saved file of the edits was read, only the checksum counts. A row gets its checksum at the latest with its first change, so that no edit is without one.
+- **The date of a photo.** Android names none if the file has a date without a time zone that is more than a day from the date of the file, as with many cameras. After a copy from a card or another app, such a photo would count as taken at the time of the copy. So the app reads these dates itself: the first valid one of `DateTimeOriginal`, `DateTimeDigitized` and `DateTime`, as the clock of the phone. The server takes the clock of the camera as well, so the photo stays on its day after a connection. One case is different: before `DateTime`, the server also looks at the dates of the maker, XMP and IPTC. A photo with only `DateTime` and one of these, for example from an image editor, can get another day there.
+  - The app reads the head of each such file once, in the background after a look at the gallery. It needs no network and makes no checksums. If the app ends, the next look goes on with the rest. A file that cannot be read keeps the date of the file and is not read again. If Android refuses a single file, it waits for the next look, and the others go on. Measured on a Redmi A3: about 43 files in a second, so 53,000 photos without a date take about 20 minutes, while the page reacts and the backup goes on.
+  - The date of the gallery stays beside it (`photos.fileDate`). Only that one finds a file again and says whether rows of two libraries are the same photo, because the app may have read only one of them.
+  - A date with a time zone comes from Android: a photo from a journey can be some hours off until the server has it. RAW files that Android cannot read, such as CR3, keep the date of the file.
+  - **Films** are right on the phone, but not on the server. Phones write their time in UTC, and the server shows this as if it were the time on the clock (`QuickTime:CreateDate`). A film of half past midnight in summer is on the day before there. This will be solved on the server, see task 5.20.
+  - An app from before version 2 of the tables cannot open them. Android does not install an older app over a newer one.
 - **Deleted in Arciva before.** A photo of the phone whose file the account has in the trash or has deleted gets the state "In the trash of Arciva" or "Deleted in Arciva". It is counted on "This phone", keeps its changes, and has two actions: get it back, or remove its changes. A photo in the trash is restored there. One that was deleted is chosen under "Import photos" in a project, because the import by hand sends every file.
 - **Changed by another app.** The file gets a new row and a new ID, see above.
 
@@ -263,6 +271,9 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 | Lock of the app | Kinds and suggested deletions, except screenshots by their album |
 
 - **No account.** The library belongs to the phone. The lock of the app protects it. The interface shows only the login without a user today, keeps no changes and imports nothing. So the local library answers as the user "this phone". On the side of the app, the pictures of the gallery, the list of its photos, the log, copies of memory cards and shared photos lose their tie to an account in the same way.
+- **Arciva sends nothing from the phone** is a rule of the app, not only of the interface: without a server, the app lets no request out, also not to other addresses such as those of a map. A test on a device catches every request that wants to leave, and one of the interface opens each page and fails with the first question for a server.
+- **Also the WebView by itself sends nothing.** Found while building: it asks a server of Google how to fill in the fields of each new form, past all rules for requests. No setting of the WebView prevents that. So without a server, also on the first page, the app gives it a proxy that is not there. It also lets the services of Google Play look up each address of the page (Safe Browsing), in the name of the app and past the proxy. That is off without a server: the page then only has files of the app. What an app cannot turn off are reports about a crash of the WebView, which Android sends to Google if the user has allowed that for the phone. No page is shown before the WebView has confirmed the proxy. If it does not, the app says so and shows nothing. A test on a device counts the bytes that the app sends.
+- **Pages of a server** are not in the menus. Whoever has their address reads that the page needs a server.
 - **RAW files** show the picture that the camera put inside them, and say that a server develops them. Tried on the Redmi A3 with Android 15 and eight free DNG files of phones (task 5.2):
 
   | Phone | What Android gives |
@@ -274,27 +285,53 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
   | OnePlus 6, Redmi Note 8T, Galaxy S9+ | No picture inside: Android develops the file itself, in full size |
 
   All eight can be shown. The first picture of 1,024 px takes 0.3 to 3 s, later ones come from the store. Developed in full size, a file takes about 10 s on this slow phone. A small picture inside is not enough to judge sharpness, so the page says its size. Android forgets to turn a file if only the file itself says how, as with the Pixel 7 Pro, so the app turns RAW files itself. RAW files of cameras other than DNG, and older versions of Android, were not tried.
-- **Removing a photo** from Arciva leaves it in the gallery. Deleting it from the phone is a second question, which Android asks again.
-- **Only selected photos allowed** (Android 14 and later): the app shows these and offers to allow all.
-- **The only copy of the edits is on the phone.** The settings say so, and offer to save them as a file. They offer it again from time to time, and at the first edit the app says that a lost phone loses the edits.
+- **The project "Phone photos".** Stars and edits need a project. So the interface makes one for all photos whose rule names none, and one that nobody has touched does not count as work of the user when a server is connected. It is touched as soon as it has another name, a star or an edit, or a photo that the user has put there, also with a card. Its ID is `phone.project` in `facts`.
+- **Memory cards** are always copied to the phone, into a project that the user names or into "Phone photos". The import counts as if the user had put the photos into the project by hand. So they stay in it after a login, but nothing sends them before a rule covers their album.
+- **Photos that other apps share** belong to the phone, and no login gets them, not even one that follows. The page "Import" asks for the project as with a server. Only then is a photo saved in the gallery, byte for byte as it was shared, in the album `DCIM/Arciva/Shared`. If a file with the same checksum is in the gallery already, this one is used, whatever its album is. Exports go to another folder and never mix with them. What was not imported waits for a week, also while the phone is connected with a server. Before the first look at the whole gallery has ended, the photo waits for it, and the page says so. Later, only this photo and what has changed are looked at. On the Redmi A3 with 53,000 files: 29 seconds right after the permission, then 1 second instead of 18.
+- **Removing a photo** from Arciva leaves it in the gallery, and this is the choice that the dialog suggests. The photo leaves the library and its projects. Arciva keeps its stars, edits and projects, and "This phone" can bring it back. No backup sends it after a login, until the user brings it back.
+- **Taking a photo out of a project** leaves it in the library. No look at the gallery puts it back, although the rule of its album leads there, and neither does the backup of an account that takes the library over. Its stars, edits and versions in this project come back if the user undoes it or puts the photo there again.
+- **Deleting a project** asks for its name, as with a server. Its photos stay in the library, and their stars, edits and versions in it are lost. The rules do not make it again, not even "Phone photos": new photos then belong to no project until the user chooses one. If the library had belonged to an account, nothing is deleted on its server. After the next login, the project is there again as the server has it.
+- **Deleting a photo from the phone** is a second choice in the same dialog, and Android asks again. The file goes to the trash of Android, never past it. The dialog says that it may be the only copy, and names no number of days. If the photo is restored in the gallery app, it is in the library again with its stars and edits. This counts for photos that were visible in Arciva. One that the user had removed from Arciva before stays removed, whatever happens to its file, until the user brings it back in Arciva or shares it with Arciva again. "This phone" only counts and offers those whose file is in the gallery now. All files of a photo go together, or none. A file stays if Android does not know it as a photo, or if it is another one than the library has seen. Before Android 11 there is no trash, so the app does not offer this and names the gallery app.
+- **The albums** are on "This phone". The first one is the camera, and adding another one does not take it away. An album that is removed brings no new photos, and those that are here stay.
+- **Only selected photos allowed** (Android 14 and later): the app shows these, whatever their album is, and offers to select more or to allow all. New photos do not come by themselves then. If the user takes a permission away later, photos that are here keep their stars and edits, and none counts as gone. With a server, the backup needs all photos, as before.
+- **The only copy of the edits is on the phone.** "This phone" says so, and offers to save them as a file. A notice says it at the first star or edit, and again a month after the last file or the last notice, if there is something new. A file that is read into a library without stars and edits counts as the last file.
+- **The file** has projects, stars, flags, labels, edits, versions and saved looks, and names the photos by their checksum. Android asks where it goes.
+  - It is not encrypted, and the page says that whoever has it can read the names of projects and photos. It has no email, no address of a server, no token and no place on the phone. It has no parts of pictures either: masks and patches that were found by a server are files there, and the edits only name them. The phone leaves such edits out when it reads a file.
+  - A photo that nobody can read any more, and whose checksum is not known, is left out, and the app says how many.
+- **A project that the server has deleted** is not in the file. If changes of its photos have never reached the server, they first go to another project of the photo, as before each sending. Without one, the project is in the file with only these photos, because "This phone" shows these changes as waiting, and the file is their only copy.
+- **Reading a file** treats it as input from a stranger. It may have up to 64 MB, and everything in it is checked before the first row is written. If one value is wrong, nothing changes. Edits are checked for their form, so that no list stops the editor. A number that makes no sense counts there as not set, and the server refuses this photo alone: "This phone" says so, and the rest is sent. A time in the future counts as now, so it cannot win against later changes. Then the content is taken over as from another library of the phone, in one step:
+  - The same photo is found by its checksum, whatever its name or album is. For photos that are not on the phone, the stars and edits wait until they come.
+  - What is newer on the phone stays. Edits that are replaced stay as the version "Before reading a file". What was never set on one side comes from the other. Once there is an account, it is sent with the time of the side it comes from, so it replaces nothing that somebody has said later on the server.
+  - The same file can be read twice, and changes nothing then.
+  - A photo that was taken out of a project here stays out of it. A project that was deleted here comes back, because that is what the file is for.
+  - A photo that was removed from Arciva on this phone stays removed, also if the library has broken since then and the file is read before the app has looked at the gallery. The file itself does not say which photos were removed, because nobody could tell whether that is newer than what the user has done here since then.
+  - "Phone photos" of the file goes into the one of this phone.
 - **No backup by Android.** The app has the backup of the system switched off, and it would take nothing above 25 MB. It stays off. The protection of edits without a server is "Save as a file".
 
 ### A server later
 
 "Connect with a server" in the settings, at any time:
 
-1. The user logs in. The library of the phone now belongs to this account.
+1. The user logs in. If something was made in the library of the phone, the app asks whose it becomes, see below.
 2. The user sets the rules of the backup. Photos are sent with their IDs, projects are created with theirs, changes follow. Sending a project twice changes nothing, which the server already guarantees.
 3. Until a photo has arrived, it is "On phone", as above. Nothing has to be done at once, and nothing is asked twice.
 
-If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects.
+If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects. A mark that comes this way keeps the time at which it was set there.
 
-A library without a server that has nothing but photos of the gallery is not offered: nobody has made anything in it. Up to version 0.54.0 the app could write such rows by mistake, as the page of a server lives on for a moment after the user has left it. The app now refuses what such a page still asks for.
+**The question at the first login** is about a library that never had an account.
+
+- It names the account, suggests neither answer, and sends nothing before one is given.
+- **"Take over"**: the library belongs to this account from now on, with its rules, which wait until the backup is turned on. Nothing of it stays where the phone looks without an account, and no other account hears of it. If the library of the account is not empty, the rows are copied, and those of before are kept under a name that no login shows.
+- **"Keep apart"**: nothing goes to the server, and nothing is deleted. The account is not asked again, and can still take the library over under "This phone". So can every other account, which sees there how many photos it has, and nothing else: it belongs to nobody yet, and whoever holds the phone can open it without an account. Without a server, it is there as before. From then on, these are two separate libraries: what was removed from one is not removed from the other, so the backup of the account may send such a photo.
+- This is another case than a library that had an account and does not say which. That one is offered to nobody, see "Whose library it is".
+
+A library without a server that has nothing but photos of the gallery is not offered: nobody has made anything in it. A photo that the user has removed from Arciva counts as something made. Otherwise the account would find it in the gallery, and the backup would send it. Up to version 0.54.0 the app could write such rows by mistake, as the page of a server lives on for a moment after the user has left it. The app now refuses what such a page still asks for.
 
 **The change of the address**, in this order: first everything is in the SQLite file and confirmed, then the address of the server is saved, then the page is loaded again. If the app ends in between, the next start finds the old state or the new one, never half of both.
 
 - **Settings of the interface** move along: every key in the storage of the page, except those that belong to an account and those that are caches. A new key has to be put in one of these groups, or a test fails.
-- **If the login fails**, its page leads back to "Use Arciva on this phone", with the library as it was. Only a successful login ties the library to the account.
+- **Before the address changes**, every change that the page still has goes into the library. If that does not work, the app stays without a server and says so.
+- **If the login fails**, its page leads back to this phone, with the library as it was. Only a successful login ties the library to the account.
 
 Photos that no rule covers stay on the phone only, with their changes. The page "This phone" counts them.
 
@@ -303,12 +340,21 @@ Photos that no rule covers stay on the phone only, with their changes. The page 
 - Only the same account on the same server takes it over without a question.
 - **After a change of the server**, the account has another ID, and two people with one phone may both move to the new server. So the library also remembers with which login it was used: a mark of the email, made with a secret that stays in the app. The email itself is not kept.
 - With the same email on the other server, the app asks: start with an empty library, while the old one is kept apart and locked, or take over the photos with new IDs for photos and projects.
+- **Projects that the other server has deleted** stay there, by the same rule as for a file: only photos with changes that never reached that server bring one along, if they are in no other project. All photos of the library come in any case. What was taken over before stays, also if that server deletes its project later.
 - The answer is kept with the library in the app, not in the page. After "Begin empty", "This phone" still offers to take the old one over. The old library itself stays as it was in both cases.
 - With another email, the app says nothing: no question, no number, no name of a server. "This phone" always has "Take over photos of another login…", which asks for the email of the other login. If there is nothing to take over for it, the answer is always the same, whether there is such a library or not. So nobody loses edits who uses another email on the new server, and nobody learns by chance of somebody else. It is no protection from a person who knows the email and has the unlocked phone: that person also sees the photos in its gallery.
 - A library that does not say whose it is, is not offered.
 - Another account on the same server starts with an empty library, and the old one is kept apart and locked. It sees no photo, project or change of it.
 
-**Logging out** asks what happens with the library of the phone: it stays on the phone without an account, or it is removed from Arciva. Staying is the first choice, because it is the only copy of the edits. What was kept of the server is removed in both cases, as today.
+**Logging out** asks what happens with the library of the phone. The question says how many changes the server does not have yet.
+
+- **"Keep locked"** is the first choice. Nobody sees the library until the same account logs in again, and the dialog says that this needs this server and this account. If the phone was used without a server before, its own library is there after the server is left, and nothing of the account is in it.
+- **"Open on this phone"**: the app goes on without a server, with the same photos, projects and rules. Right before the logout, it reads the present projects, stars and edits of the photos in the gallery from the server, because the library only has what was changed before the server got a photo. If the server does not send them, nobody is logged out. Photos that were taken out of a project elsewhere are not in it any more, and a project that was deleted there is gone. What waits on the phone is newer than what the server says, also a change that was still on its way. It becomes a change of the photo on the phone, so that a later one replaces it. The edits of a photo that was turned on the server are turned back, because the file on the phone is as it was: the phone shows the photo as in the gallery. What is only on the server is not shown. The app remembers what the server has, so that the next login sends only what is new. The next login of the same account gets all of it back without a question, with the same IDs. If that fails, the library stays complete where it is, the account goes on without a library on this phone, and the next start tries it again. Rows that the app has made for the account meanwhile become one with those of the library. Other accounts hear nothing of it. Changes that wait for photos of the server stay with the account. The phone has room for one library without an account, so this is not possible if there is one that was kept apart.
+- **"Remove from Arciva"** asks once more, and says how many changes are gone for good. It also removes the rules and the log of the backup of this account. The photos stay in the gallery, and nothing on the server changes.
+
+What was kept of the server is removed in all cases, as today. If the login has only expired, nothing is asked and nothing changes. If the library cannot be changed after the end of the session, it stays locked, and the app says so. If the app only cannot leave the server, it says that the library comes back with the next login. If the app ends in the moment between the end of the session and the change, the library stays locked, also after "Remove from Arciva": nothing is deleted later, when nobody has asked for it. The same login shows it again, and the user can remove it then.
+
+Only an Android app with a phone library asks this question. Other clients keep the library locked at logout.
 
 ## On the way
 
@@ -407,6 +453,7 @@ A phone screen is 1,080 to 1,344 px wide. So:
 | The address of the server changes, or the system empties the storage of the WebView (not confirmed) | Waiting changes are not kept there any more |
 | The app is removed while changes wait | Cannot be prevented. The page and the row above the photos say that something waits |
 | A photo is gone from the gallery before its backup | Its changes stay until the user confirms the list "Photos that are gone". Nothing counts as gone while the permission is missing, a drive is absent or Android rebuilds its list |
+| The file of the library breaks | It is put aside, and a new library begins. Stars and edits that no server has are only in the broken file. The photos that the user has removed are also in a list beside it (`library.db.removed`), written before the library says so. The app finds them again by name, size and time, so they stay removed and are not sent, and the user has to confirm nothing. If the list cannot be written, the photo is not removed. If the app ends between the list and the library, the list names too many photos and never too few, and the next change of a photo corrects it. If the list is missing or cannot be read, the library alone counts, and the next change of a photo writes the list again. Only if the library breaks before that, removed photos come back. Before an account is asked about the library without a server, the app finds the photos of the list in the gallery, so that the account hears of them. The list does not know which photos were only taken out of a project |
 | The project of a rule was deleted | The photos go into the library, their changes wait, and "gone" drops none of them |
 | A photo that was deleted in Arciva is still on the phone | A rule does not send it again. It keeps its changes and is counted on "This phone" |
 | A photo arrives at night, without its edits, and looks dull | Its marks come with the upload, and it gets no suggested X until the edits have arrived |
@@ -587,8 +634,8 @@ New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva
 | `BackupSettings` of the app | A list of rules instead of `enabled`, `mobileData` and `albums`. Each has `id`, `albums`, `project`, `title`, `mobileData` and `from` | Rules for the backup |
 | `BackupLog` of the app | Rule, project, time and where each file came from | State, rules, photos from before |
 | App | SQLite file of the local library, with a plugin for rows. It holds the server, by its key, and the account, and per server and account: photos with ID, checksum and place in the gallery (drive, ID of Android, folder, name, size, time taken), projects, stars, flags, labels and edits, all waiting changes, and what the server confirmed (project created, photos arrived, photos marked, the answer about the AI) | Photos, projects and changes of the phone, safe from the WebView |
-| App | In the same file, for each photo: its state (here, gone, "In the trash of Arciva", "Deleted in Arciva", or the old row of a file that was changed), and the kind that its album gives without a server | "Photos that are gone", photos that were deleted in Arciva, screenshots without a server |
-| App | File of "Save as a file": the projects and changes of the local library, with the checksum of each photo | The only protection of edits without a server |
+| App | In the same file, for each photo: its state (here, gone, removed by the user, "In the trash of Arciva", "Deleted in Arciva", or the old row of a file that was changed), and the kind that its album gives without a server | "Photos that are gone", photos that were deleted in Arciva, screenshots without a server |
+| App | File of "Save as a file": the projects, marks, edits, versions and looks of the local library, with the checksum of each photo | The only protection of edits without a server |
 | App | Addresses below `/_phone/` for the pictures of a photo of the gallery | Pictures of the local library |
 | App | Call that answers which sizes of which photos are on the phone, and an event when that changes | Blurred tiles, "Only on this phone" |
 | App | Choice for mobile data, counter of the month, and mobile data that is allowed for a while: until a time or for a project | Saving |
@@ -618,7 +665,7 @@ Each can be changed until its part is built.
 | 4 | Suggested X for photos of a camera? | No | A strict judge is right for snapshots, and wrong for work |
 | 5 | Mobile data at the start | "Changes and lists". A limit for pictures is off until the user sets one, and then starts at 500 MB | Nobody is surprised by a bill |
 | 6 | Announced photos | Not in this change. Changes follow the original | It is a new state on every device. Later, as a change of its own |
-| 7 | Logout with a library on the phone | The app asks. "Stays on this phone" is the first choice | It is the only copy of the edits |
+| 7 | Logout with a library on the phone | The app asks. "Keep locked" is the first choice | Whoever logs out may hand the phone on. Nothing is lost, and the same login shows it again |
 | 8 | Start without a server | The camera album, others can be added | As the backup does |
 | 9 | AI for phone photos | Asked once, off at first, and screenshots and documents are left out unless the user includes them | They show accounts, chats and codes |
 | 10 | Who sends changes while the app is closed | Nobody. The background run sends files. Changes are sent by the interface when the app is open | Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin |

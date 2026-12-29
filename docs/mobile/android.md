@@ -2,7 +2,7 @@
 
 How to install and use it is in the [user guide](../user-guide/phone.md#app-for-android). This page is for those who work on it.
 
-The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/releases/latest), and the app is not in a store yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/releases/latest), and the app is not in a store yet. It can work with the gallery alone or connect with a server. It shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -11,6 +11,16 @@ The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/r
 | `frontend/` | The interface, the same as in the browser |
 | `frontend/src/shared/native.ts` | What the interface uses of the app |
 | `mobile/android/` | The app, in Kotlin with [Capacitor](https://capacitorjs.com) |
+
+## Editing on the phone
+
+The grid admits up to three reads at a time. Removing the last tile of a photo cancels its pending read. Source and edited pixels share a cache of 24 to 96 MiB on Android, or 48 MiB if the WebView does not report memory. The editor uses recent render times to choose a draft of 512 to 960 pixels for the next photo. A draft is used only while a control moves.
+
+For exposure, levels, colour temperature and channel curves the worker can ask Chroma Lab for a table of 256 values per channel. It tries WebGL 2 after a slow draft. The phone must produce identical bytes and finish sooner, including the time to read the result. If it loses the graphics context the worker returns to WebAssembly.
+
+For a JPEG of a local photo the page sends the library ID, edits, size, quality and file name to `ArcivaFiles.render`. Android looks up the current version of the file in the user's library and decodes upright sRGB pixels. A single full photo at a time enters the native renderer. It uses Chroma Lab v0.9.0, like the page, on up to three worker threads. Keep both versions together when updating. The JPEG goes to a private file. The page gets an ID to save or share it. The app drops unused copies when the dialog closes. Shared copies are kept for the receiving app and cleaned up after a day on the next start.
+
+The page still handles RAW previews, scans, transparent images, inputs with separate files and builds without the library. It can only apply edits whose inputs it has. The app uses the picture embedded in a RAW file. Full RAW development needs a decoder and camera profiles. Object masks need model files and a way to keep the resulting masks with the edits. The app downloads neither when working alone.
 
 ## Backup of the phone
 
@@ -47,8 +57,12 @@ What a rule does with a file depends on what the server has of it:
 
 - **Projects:** the backup creates a project once for each server and account. If the server does not know it later, the user has deleted it. The photos then go into the library, and the status says `projectGone`. A file whose rule names another project waits again and is only put there.
 - **Networks:** a run of `WorkManager` keeps the network that it was planned with. So `backup` sends everything on networks that are not metered, and `backup-mobile` sends only files of rules with mobile data, on any network. If the network becomes metered, `backup` stops after the next part of the file and goes on later. Copies of cards follow the first rule.
+- **Wi-Fi without internet:** the usual condition "not metered" of Android also asks for a network in which Android has found the internet (`VALIDATED`). A server at home can be there without it, or behind a filter for names. So `WorkNetwork.FREE` is the same condition without the check, from Android 9 on. Before that, the system always checks it. `backup-mobile` keeps the check. A download follows the rule of the backup: it only begins there if the app knows the server. Work that was planned with another condition gets the new one at the start of the app and stays the same work (`BackupSchedule.giveNetwork`). What runs then goes on.
+- **Which server, without the check:** anybody can answer in such a Wi-Fi. So the backup only begins there if the server has a certificate, or if the app knows its key. The app keeps the key when it is connected with the server, or when the interface asks the server for the first time. A server without a key, from an older version, waits for a network that Android has checked. Neither photos nor the login are sent before the server has shown who it is.
+- **Mobile data instead:** with a SIM card, Android usually uses mobile data if it finds no internet in the Wi-Fi. The app does not hold on to the Wi-Fi then. `waitsFor` says `wifi-not-used`, and the interface tells the user to stay connected in the settings of Android. This is only tested with simulated networks, as the test phone has no SIM card.
 - **Start of the process:** if a new photo starts the process, WorkManager often plans all work anew and cancels the job of the photo. This happens after the app was swiped away, but also after Android ended it. So `ArcivaApplication` compares the newest change of the gallery with the one that the last complete run has seen, and plans a run if there is a newer one. It first waits until WorkManager is done. After **Force stop** in the settings of Android, nothing runs until somebody opens the app.
 - **Kept running:** Android freezes an app in the background after about ten seconds, unless one of its jobs runs. WorkManager can also start work without a job, for example when Wi-Fi comes back after Android has ended the app. So every long run in the background, also that of a memory card, holds a job of its own (`KeepRunning.kt`) until it ends, with the same condition for the network. The run begins once the job has started, and stops if Android takes the job away, for example after ten minutes. Then it is planned anew. The numbers of these jobs are below 0: WorkManager counts from 0, and only removes jobs of its own service. The app only asks for a notification service while it is open, or if the user lets it use the battery freely. It does not rely on a service that already runs, for example for a memory card. If it is refused, WorkManager still counts the work as in the foreground, and Android can no longer stop it.
+- **A server that is away:** WorkManager doubles the pause after each try, up to five hours. That is right for a server with a problem. But in the Wi-Fi of somebody else, the server is only not there. So the backup and the import of a card then plan their next try after 30 minutes at most (`ServerPause.kt`), and Android can move it to later: the run plans the next one behind itself and ends. That makes 53 tries a day at most, instead of 14. A phone that lies still with its screen off decides by itself: on a Redmi A3 with Android 15, unplugged and with the app in the background, the tries came after 18, 30, 60 and 121 minutes, and a photo waited 108 minutes after the server was back. There, the 30 minutes were never reached. On USB power, with the server away for 70 minutes, the last pause was 34 minutes and a photo waited 16 minutes. Without the limit, it was 58 and 41 minutes. That was one run each, and Android rated the app as active all the time (standby group 10). The app accepts that: it has no service that always runs, and asks for no exception from saving the battery for it. Opening the app is the quick way. Only one next run waits, and turning the backup off or a logout takes it away. If the server answers with an error, WorkManager counts as before. If surely nobody is logged in, a run ends without a question, and the next login starts the backup anew. That Android cannot read the cookies, for example while it updates its WebView, is no logout: the run tries again later. The first question of a run waits 5 seconds for a connection, without the time for the name and TLS. Once connected, each read may take 120 seconds. Who opens the app or taps on "Back up now" ends the pause (`BackupSchedule.endPauses`). There is no try right after a change of the network: Android tells a closed app about a network only once, and at once if one is there already.
 - **Long backups:** since Android 14, `run({rule})` starts a transfer of the user (`BackupTransfer.kt`), which goes first. Other work may take 6 hours a day while the app is closed (Android 15). Then it goes on in parts of ten minutes until somebody opens the app.
 - **Photos from the phone:** only files of the gallery are sent with `source: "phone"`. Those of a memory card or drive are `not-phone`, see `Card.isRemovable`, and all others `unknown`. Once for each server, the app also names the photos it sent before, if the server knows `photo-source`.
 - **Another server or account:** each account has its own rules (`RuleOwners.kt`), and only one backup is on. The interface hears only what belongs to the account that uses the app. Who has no rules yet is offered the albums of the last ones, without their projects. The rules wait until the user confirms them. Only turning the backup on takes it from another account; a change of the own rules never does. Rules from a build that did not note whose they are stay with the account that has the backup. Their projects are in doubt: the next run never creates them, and if this account does not have one, the photos go into its library, and the rule asks for a project.
@@ -94,8 +108,11 @@ The phone keeps photos, projects and changes itself, so that they can be rated a
 
 The other half is in `frontend/src/shared/library/`: it answers the requests of the interface for these photos, merges its lists with those of the server, and sends the changes after the upload. `index.ts` is all that the pages need of it. If a request of the server changes that is in `backend/tests/fixtures/phone_library.json`, a test asks for the same change there ([contract](../../openspec/changes/phone-photos/contract.md#answers-of-the-local-library)).
 
+- **Without a server**, the page asks `state` of `ServerPlugin.kt` whether the user works on this phone alone. The first page offers this choice before it asks for an address. The build without the internet permission opens the library directly and hides the connection form. The local library then answers as the user `this-phone`, and `canDo()` hides what needs a server: every new page, button, menu entry and link that needs a server has to ask it. `frontend/src/app/__tests__/withoutServer.test.tsx` opens every page, presses everything on the ones that work without a server, fills in the fields and chooses files. It fails if something asks for what only a server has, or links to a page of it. It does not see what needs a RAW file, a second photo or a gesture. `nothingLeavesAPhoneWithoutAServer` in `AppTest.kt` catches every request that wants to leave the app. The page is tested in the wide view and, with `withoutServerPhone.test.tsx`, on a small screen.
+- **The WebView by itself** asks `content-autofill.googleapis.com` how to fill in each new form. `blockNetworkLoads`, `importantForAutofill` and `saveFormData` do not prevent it. So `WayOut.kt` gives the WebView a proxy that is not there while there is no server, and `ServerRequests.kt` holds back the page until that is confirmed. Safe Browsing lets the services of Google Play look up each new address of the page, which no proxy prevents, so it is off without a server. `theWebViewSendsNothingWithoutAServer` counts the bytes that Android books for the app. Tries at the proxy that is not there also count, with 52 bytes each. A WebView before Chromium 73 cannot take such a proxy: the third version of `PROXY_OVERRIDE`, which `androidx.webkit` asks for, is in the source of Chromium from 73 on. It cannot show the interface either, with or without a server: the first script contains `??=`, which needs Chrome 85, and [Vite 7](https://v7.vite.dev/config/build-options) builds for Chrome 107. So for somebody who already works without a server, `ServerRequests.kt` itself shows a page that nothing is lost, with a link to the update. No old WebView was at hand: this was tried with a build that pretends to have one.
+- **Statistics of the WebView:** if the user has allowed Android to send usage data, the WebView sends its own for each app. `MetricsOptOut` in the manifest turns that off, with and without a server. [Reports about crashes of the WebView](https://developer.android.com/develop/ui/views/layout/webapps/webview-privacy) stay as the user has set it for the phone. An app cannot turn them off.
 - **New columns and tables:** add a step to `UPGRADES`, and never change an older one. Android 8 brings SQLite 3.18, so `ON CONFLICT … DO UPDATE`, `RETURNING` and window functions are missing there.
-- **Nothing half written:** every write is a transaction, and is on the disk before it is confirmed (WAL with `synchronous=FULL`). If the phone is full, the call fails with the code `full`, and the rows stay as they were. A file that SQLite cannot read is put aside as `library.db.broken-…` and not deleted. `status` counts such files in `broken`.
+- **Nothing half written:** every write is a transaction, and is on the disk before it is confirmed (WAL with `synchronous=FULL`). If the phone is full, the call fails with the code `full`, and the rows stay as they were. A file that SQLite cannot read is put aside as `library.db.broken-…` and not deleted. `status` counts such files in `broken`. Which photos the user has removed is also in `library.db.removed`, so that they are not sent afterwards.
 - **Whose library:** `scope` is empty without a server, otherwise it is the public key of the server and the account. A server without a key is known by its address, until it has one. Then the libraries of all accounts of this address move to the key.
 - **Statements** come from the interface, and so from a server. They reach only the rows of this file. `ATTACH`, `PRAGMA` and several statements at once are refused with the code `refused`.
 - **`refresh`** finds a file by its drive and ID, then by name, size and time, then by its checksum. It reads files only if a photo without a file has the same size, and for 20 seconds at most. `left` says how many are still to be read: call it again. Without a server and without rules, it takes the camera.
@@ -111,7 +128,7 @@ Share photos or videos in the gallery and choose **Arciva**. The app asks where 
 | File | Task |
 | --- | --- |
 | `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
-| `SharedFolder.kt` | Keeps the copies of each account apart. Without Android, so that it can be tested |
+| `SharedFolder.kt` | Keeps the copies of each account apart, and those of a phone without a server. Without Android, so that it can be tested |
 | `SharePlugin.kt` | Tells the page about them |
 
 - If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.
@@ -132,11 +149,14 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 
 - At the start, the list of projects and the library are shown at once with what the phone has kept, while the server is asked. The interface asks for this with the header `X-Arciva-Kept: first`, see `requestKept` in `frontend/src/shared/api/early.ts`. A project waits for the server, because nobody should edit an old state of it.
 - A server that has not answered is asked again after 10 seconds, so pages do not wait for it. A proxy that does not reach Arciva counts as no answer.
+- Without any network, nobody asks the server, so the app counts it as away at once. Any network ends that, also a Wi-Fi in which Android finds no internet: the app then asks who is logged in, and only an answer takes the message away. A page asks once at its start whether there is a connection, because the app only tells it about changes. Without a server, no connection is missing.
 - Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
-- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer to an earlier question sets no account, no cookie and is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
 - The app can end in the middle of a logout or while it leaves a server. So the account goes first, and the folders get another name before they are deleted (`Vanish.kt`). The next start deletes what is left, and all folders of other servers and accounts, see `putAway` in `Offline.kt`.
+- A logout counts from the tap on. The mark `leaving` is written first, then the last changes are sent, and then the server ends the login. If the app ends before that, the next start finds the mark: it shows nothing of the account, answers 401 to what needs a login, and gives the backup no cookie. The interface ends the login on the server as soon as there is a connection, at the latest before the next login, see `finishLogout` in `AuthContext.tsx`. If the server does not answer while the app is open, the mark goes again, and the account stays.
+- Android writes cookies only after some seconds. So the app has them written right after each login and logout.
 - A kept answer can be deleted between the look for it and its use. Then it counts as not kept. An exception in `shouldInterceptRequest` would end the app.
 
 ## Mobile data
@@ -169,7 +189,7 @@ With HTTPS, the system loads files of the server (`DownloadManager`), as in a br
 | `Downloads.kt` | Starts and ends them, and takes over those that older versions gave to the system |
 
 - **Going on:** the app asks for the rest with `Range` and `If-Range`. If the server has another version by now, it sends the whole file, and the app begins anew. A project that changes on the way is such a case. After five times, the download ends with a message.
-- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing.
+- **Login:** a download belongs to an account. It ends with a logout, with another account and with another server, and leaves nothing. If the app has ended in the middle of the logout, the download gets no login any more, ends, and says so.
 - **Refused:** if the server says that there is no such file, the app does not ask again. If it cannot be reached, the app tries for six days, as Android removes incomplete files after a week.
 - **After the update** from a version before, the app ends what the system had not completed yet, and begins it anew on Wi-Fi. Android does not say which account began it. So it only does this if somebody is logged in, and the server refuses files of others. If nobody is, a notification says that the download has ended.
 - **When it is complete,** the app first notes that and then makes the file visible. If it ends between the two, the next run loads nothing again.
@@ -238,9 +258,14 @@ You need JDK 21 and the Android SDK 37 on an x64 computer or a Mac. The build to
 ```bash
 pnpm --filter ./frontend build
 cd mobile/android
+./renderer/build.sh
 ./gradlew assembleDebug
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
+
+The renderer needs stable Rust with rustup and an NDK from r28 on. Set `ANDROID_NDK_HOME` to its folder. The two 64-bit libraries are aligned for phones with memory pages of 16 KB, and the script fails if they are not. Run its script after a clean or a change to the renderer. A debug build can omit the script to exercise the WebAssembly fallback. The device tests expect the native library.
+
+For an installation without the internet permission, build `./gradlew assembleLocalOnly` with the same signing settings as for a release. The package `io.github.jome92.arciva.local` can be installed alongside Arciva. The Android workflow checks the permissions of this APK and the four copies of the renderer and keeps it as `arciva-local-only-apk` for tests. The test key changes with each run.
 
 `adb` also works on a Raspberry Pi, with an app from GitHub.
 
@@ -250,3 +275,15 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ./gradlew lintDebug testDebugUnitTest
 ./gradlew connectedDebugAndroidTest   # needs a device or an emulator
 ```
+
+The tests of the whole app wait up to 3 minutes for a network that is not metered and that Android has checked, because Android begins no backup without one. Without such a network they fail, and do not count as skipped. After a failed test, the state of the network, the planned jobs and the log are in `app/build/outputs/connected_android_test_additional_output`, in CI in the artifact `reports`. See `CheckedNetwork.kt`.
+
+**On a real phone, before each version:** Safe Browsing asks through the services of Google Play. It is not known whether those of the emulator in CI do so, so `theWebViewSendsNothingWithoutAServer` could pass there although something is sent. Run it on a phone with Google Play and the internet, along with the two others:
+
+```bash
+T=io.github.jome92.arciva.AppTest
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=\
+$T#theWebViewSendsNothingWithoutAServer,$T#nothingLeavesAPhoneWithoutAServer,$T#linksLeaveThePageToTheBrowserOfThePhone
+```
+
+Do not use a phone with your own Arciva: the tests change its settings, and Gradle removes the app with its data afterwards.

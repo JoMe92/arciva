@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { askForCard, CARD_KEY, startCardImport, type Card } from '../../../shared/card'
+import { needsServer } from '../../../shared/native'
 import { newId } from '../../../shared/newId'
 import { useAuth } from '../../auth/AuthContext'
 import { countLabel } from '../../hub/utils'
@@ -28,9 +29,20 @@ export default function ImportFromCard({
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const [title, setTitle] = useState('')
-  const [copy, setCopy] = useState(false)
+  // Without a server, there is no other place for the photos.
+  const alone = needsServer()
+  const [copy, setCopy] = useState(alone)
   // Android becomes slow, and stops apps, if nothing is left.
   const fits = card.bytes + 500_000_000 < card.freeBytes
+  const hindered = !alone
+    ? null
+    : !card.canCopy
+      ? t('Arciva can only copy a card to this phone from Android 10 on.')
+      : card.photos && !fits
+        ? t('The phone has only {value} left. That is not enough for the photos of this card.', {
+            value: formatBytes(card.freeBytes),
+          })
+        : null
   const start = useMutation({
     mutationFn: async () => {
       // A copy on the phone needs no network, and the backup sends it by its own rules.
@@ -68,7 +80,7 @@ export default function ImportFromCard({
       footerRight={
         <button
           type="button"
-          disabled={!card.photos || !user || start.isPending}
+          disabled={!card.photos || !user || Boolean(hindered) || start.isPending}
           onClick={() => start.mutate()}
           className="btn btn--primary"
         >
@@ -98,11 +110,19 @@ export default function ImportFromCard({
               onChange={(event) => setTitle(event.target.value)}
             />
             <span className="field-hint mt-1 block">
-              {t('Leave it empty to add the photos to the library only.')}
+              {alone
+                ? t('Leave it empty to put the photos into “{name}”.', { name: t('Phone photos') })
+                : t('Leave it empty to add the photos to the library only.')}
             </span>
           </label>
         )}
-        {card.canCopy ? (
+        {hindered ? <p className="message message--warning">{hindered}</p> : null}
+        {alone && !hindered ? (
+          <p className="field-hint">
+            {t('The photos are copied to this phone. Each copy is compared with the card.')}
+          </p>
+        ) : null}
+        {card.canCopy && !alone ? (
           <div>
             <label className="flex min-h-control items-center gap-2.5 text-body">
               <input

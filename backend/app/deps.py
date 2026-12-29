@@ -87,6 +87,8 @@ class Settings(BaseSettings):
     ai_text_model: str = "z-ai/glm-5.3-flash"
     # The models that find and remove objects. In the media folder if not set.
     edit_models_dir: str = ""
+    # Recognises people and things on the graphics card, if there is one that works.
+    use_graphics_card: bool = True
     # Pictures of a detailed map, with {z}, {x} and {y}. Whoever runs them learns which
     # places are looked at, so there are none unless somebody chooses them.
     map_tiles_url: str = ""

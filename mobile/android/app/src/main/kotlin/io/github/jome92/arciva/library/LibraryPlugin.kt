@@ -128,7 +128,7 @@ class LibraryPlugin : Plugin() {
      */
     private fun settle(scope: String, account: String) = asking.execute {
         val origin = Server.saved(context) ?: return@execute
-        val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
+        val api = ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }
         try {
             library.settle(scope, BackupLog.of(context, origin, account)) { checksums ->
                 api.check(checksums).also {
@@ -162,6 +162,18 @@ class LibraryPlugin : Plugin() {
         val ids = call.getArray("ids") ?: throw Refused("Of which photos?")
         val sums = library.checksum(scope(), (0 until ids.length()).map(ids::getString))
         JSObject().put("ids", JSONObject(sums))
+    }
+
+    @PluginMethod
+    fun removedInGallery(call: PluginCall) = answer(call, files) {
+        JSObject().put("ids", JSONArray(library.removedInGallery(scope())))
+    }
+
+    /** Before the interface asks an account about the library without a server. */
+    @PluginMethod
+    fun findLost(call: PluginCall) = answer(call, files) {
+        library.findLost()
+        JSObject()
     }
 
     /** See `LoginMark`. The answer never says which address it was. */

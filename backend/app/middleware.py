@@ -12,6 +12,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from backend.share.app import HEADERS as VISITOR_HEADERS
+
 from . import security
 from .deps import Settings
 from .originals import LocationState
@@ -109,8 +111,17 @@ class SecurityHeadersMiddleware:
             "Permissions-Policy": "camera=(), microphone=(), payment=(), usb=()",
             "Content-Security-Policy": content_security_policy(settings.map_tiles_url),
         }
-        # As they are sent, so that nothing has to be converted for each answer.
-        self._headers = [
+        self._headers = self._as_sent(headers)
+        # Neither search engines nor other websites may learn the address, and the page
+        # needs less than the application.
+        self._visitor_headers = self._as_sent(
+            {**headers, **VISITOR_HEADERS, "Cache-Control": "no-store"}
+        )
+
+    @staticmethod
+    def _as_sent(headers: dict[str, str]) -> list[tuple[bytes, bytes]]:
+        """So that nothing has to be converted for each answer."""
+        return [
             (name.lower().encode("latin-1"), value.encode("latin-1"))
             for name, value in headers.items()
         ]
@@ -126,12 +137,14 @@ class SecurityHeadersMiddleware:
         # anyway, and other programs on the same computer would become unreachable.
         host = re.sub(r":\d+$", "", request.get("host", "").lower())
         remember_https = self._secure and not host.endswith(".ts.net")
+        for_visitors = scope["path"].startswith(("/g/", "/v1/shared/"))
+        usual = self._visitor_headers if for_visitors else self._headers
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 own = message.get("headers", ())
                 known = {name.lower() for name, _ in own}
-                more = (h for h in self._headers if h[0] not in known)
+                more = (h for h in usual if h[0] not in known)
                 message["headers"] = [*own, *more]
                 if is_https:
                     headers = MutableHeaders(scope=message)

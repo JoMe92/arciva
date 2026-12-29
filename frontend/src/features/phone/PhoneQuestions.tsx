@@ -3,7 +3,38 @@ import { PageNotice } from '../../components/PageNotices'
 import { count, t } from '../../shared/i18n'
 import OtherLibraryDialog from './OtherLibraryDialog'
 import ReplacedDialog from './ReplacedDialog'
+import { useEditsState, useLater, useSaveEdits } from './useEditsFile'
 import { usePhoneQuestions } from './usePhoneLibrary'
+
+/** At the first edit without a server, and later from time to time. */
+function OnlyCopy() {
+  const { data } = useEditsState()
+  const save = useSaveEdits()
+  const later = useLater()
+  if (!data?.remind) return null
+  return (
+    <PageNotice
+      title={t('Your stars and edits are only on this phone')}
+      onClose={later}
+      actions={
+        <button
+          type="button"
+          disabled={save.isPending}
+          onClick={() => save.mutate()}
+          className="btn btn--secondary btn--compact"
+        >
+          {save.isPending ? t('Saving…') : t('Save as a file…')}
+        </button>
+      }
+    >
+      {save.error
+        ? save.error.message
+        : data.saved
+          ? t('There are new ones since the last file. If the phone is lost, so are they.')
+          : t('If it is lost, so are they. “This phone” can also save them later.')}
+    </PageNotice>
+  )
+}
 
 /** News of the local library that wait for an answer. "This phone" asks them as well. */
 export default function PhoneQuestions() {
@@ -20,17 +51,20 @@ export default function PhoneQuestions() {
   const replaced = data?.replaced ?? []
   return (
     <>
+      <OnlyCopy />
       {library && !hidden.has('library') ? (
         <PageNotice
           title={
             library.server
               ? t('This phone has photos of another server')
-              : t('This phone has photos from before')
+              : t('This phone has projects without an account')
           }
           onClose={() => hide('library')}
           actions={answer('library')}
         >
-          {t('Take over their projects, stars and edits, or begin empty.')}
+          {library.server
+            ? t('Take over their projects, stars and edits, or begin empty.')
+            : t('Nothing of them goes to the server until you decide.')}
         </PageNotice>
       ) : null}
       {replaced.length && !hidden.has('replaced') ? (

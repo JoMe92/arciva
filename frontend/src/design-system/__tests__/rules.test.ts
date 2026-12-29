@@ -36,7 +36,7 @@ const total = (places: { count: number }[]) => places.reduce((sum, { count }) =>
 const inNavigation = (path: string) =>
   path.includes('/pages/') && SOURCES[path].includes('<AppHeader') && !path.endsWith('/Share.tsx')
 
-const SHARED_BUTTON = /\b(btn|icon-button|chip|nav-link|color-swatch)\b/
+const SHARED_BUTTON = /\b(btn|icon-button|chip|nav-link|color-swatch|choice-tile)\b/
 const ownButtons = () =>
   Object.values(SOURCES)
     .flatMap((text) => text.match(/<button\b[^>]*?className=(?:"[^"]*"|\{`[^`]*`\})/g) ?? [])
@@ -71,6 +71,11 @@ describe('rules of the design system', () => {
       () => true,
     ],
     ['texts below 11 px', /text-\[(\d|10)px\]/g, () => true],
+    [
+      'words in the bars of a phone that do not grow with the letters',
+      /rounded-xl[^"'`]*text-\[\d+px\]/g,
+      () => true,
+    ],
     ['a look of its own for progress', /<progress[^>]*className/g, () => true],
     ['the pale focus ring', /(outline|ring)-\[var\(--focus-ring/g, () => true],
     ['"image" where a photo is meant', /\} images? selected|> ?Batch ?</g, () => true],
@@ -96,6 +101,6 @@ describe('rules of the design system', () => {
     expect(guards.filter((name) => !TESTS.some((path) => path.endsWith(`/${name}`)))).toEqual([])
     const repaired = FINDINGS.slice(FINDINGS.indexOf('## Repaired'), FINDINGS.indexOf('## Limits'))
     for (const row of repaired.split('\n').filter((line) => /^\| D/.test(line)))
-      expect(row).toMatch(/(Eye|`[\w.]+`) \|$/)
+      expect(row).toMatch(/(Eye|Audit|`[\w.]+`) \|$/)
   })
 })

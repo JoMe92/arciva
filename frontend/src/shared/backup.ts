@@ -15,6 +15,7 @@ export type BackupProblem =
   | 'signed-out'
   | 'other-server'
   | 'no-connection'
+  | 'no-library'
   | (string & {})
 
 /** Why the photos of a rule wait. A newer app may have more reasons. */
@@ -26,7 +27,11 @@ export type WaitsFor =
   | 'signed-out'
   | 'other-server'
   | 'month'
+  | 'no-library'
   | 'not-connected'
+  | 'no-internet'
+  | 'unknown-server'
+  | 'wifi-not-used'
   | (string & {})
 
 /** Which albums go into which project. See openspec/changes/phone-photos/contract.md. */
@@ -78,6 +83,10 @@ export type BackupStatus = {
   sending?: { name: string; sent: number; size: number }
   /** Missing if the app knows no rules, such as the one for iPhone. */
   rules?: BackupRule[]
+  /** Android shows only the photos that the user has selected. Only without a server. */
+  selected?: boolean
+  /** Folders with copies of memory cards, and their projects. Only without a server. */
+  copies?: Pick<BackupRule, 'id' | 'project' | 'title'>[]
   /** Photos of the phone that no rule covers. */
   uncovered?: number
   tooLarge?: { name: string; size: number }[]

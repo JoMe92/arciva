@@ -1,13 +1,11 @@
 package io.github.jome92.arciva.download
 
 import android.app.PendingIntent
-import android.app.job.JobInfo
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.OsConstants
-import android.webkit.CookieManager
 import androidx.annotation.StringRes
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -19,7 +17,10 @@ import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.ProgressNotification
+import io.github.jome92.arciva.backup.UncheckedWifi
+import io.github.jome92.arciva.backup.WorkNetwork
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -29,7 +30,7 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
     parameters,
     R.string.download_running,
     notificationId = parameters.inputData.getInt(NUMBER, 100),
-    if (parameters.inputData.getBoolean(ANY, false)) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED,
+    network(context, parameters.inputData.getBoolean(ANY, false)),
     ProgressNotification.DOWNLOADS,
     cancel = cancelButton(context, parameters.inputData),
 ) {
@@ -46,14 +47,21 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
     private fun load(): Result {
         val download = Downloads.find(applicationContext, id) ?: return Result.success()
         if (download.isComplete) return complete(download)
+        // The app has ended in the middle of it, and nobody may use that login any more.
+        if (Offline.isLoggingOut(applicationContext)) return fail(download, R.string.download_signed_out)
         if (System.currentTimeMillis() - download.since > LONGEST_MS) return fail(download, R.string.download_too_long)
         // It began a few times and lost what it had each time: that would never end.
         if (download.restarts >= MOST_RESTARTS) return fail(download, R.string.download_stay_open)
+        val check = {
+            // While somebody uses the app, its interface asks the same server.
+            Server.check(applicationContext, download.origin, mayLearn = isAppOpen || !UncheckedWifi.isUnchecked(applicationContext))
+        }
+        val cookies = WebCookies(applicationContext, download.origin)
         var part: PartFile? = null
         return try {
             if (!mayGoOn()) return Result.retry()
             if (download.account != null) {
-                val api = ArcivaApi(download.origin, WebCookies(download.origin)) { Server.check(applicationContext, download.origin) }
+                val api = ArcivaApi(download.origin, cookies, check)
                 if (api.account() != download.account) return fail(download, R.string.download_signed_out)
             }
             part = PartFile.find(applicationContext, download) ?: PartFile.create(applicationContext, download).also { new ->
@@ -62,8 +70,8 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
             }
             val loader = FileLoader(
                 download.url,
-                { CookieManager.getInstance().getCookie(download.url) },
-                { Server.check(applicationContext, download.origin) },
+                cookies::read,
+                check,
                 { mustStop || !mayGoOn() },
             ) { loaded, total -> showProgress(progress(download.name, loaded, total), loaded, total) }
             if (loader.load(part, Memory())) finish(part) else Result.retry()
@@ -122,7 +130,8 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
         lookedAt = now
         val data = PhoneData.of(applicationContext)
         val isMetered = data.status().network.metered
-        mayGoOn = (!isMetered || isAny && !data.isForbidden) && Downloads.find(applicationContext, id) != null
+        mayGoOn = (!isMetered || isAny && !data.isForbidden) &&
+            Downloads.find(applicationContext, id) != null && !Offline.isLoggingOut(applicationContext)
         return mayGoOn
     }
 
@@ -144,6 +153,10 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : LongWorke
     companion object {
         const val NUMBER = "number"
         const val ANY = "any"
+
+        /** The same as for the backup. */
+        fun network(context: Context, isAny: Boolean) = if (isAny) WorkNetwork.ANY else WorkNetwork.forAll(context)
+
         private const val LOOK_MS = 1_000L
         private const val MOST_RESTARTS = 5
 

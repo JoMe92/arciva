@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebView
 import android.widget.Toast
@@ -21,6 +20,7 @@ import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.card.CardWorker
 import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.download.Downloads
@@ -41,6 +41,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before the backup is planned below: its notification shows how far it is.
         LongWorker.isOpen(this)
+        CardWorker.goOnWhileOpen(this)
         enableEdgeToEdge()
         // A grid asks for more pictures at once than the 5 connections that Android keeps open.
         System.setProperty("http.maxConnections", "16")
@@ -73,7 +74,6 @@ class MainActivity : BridgeActivity() {
         // The plugin tells the page, together with what mobile data allows.
         Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
-        bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, length ->
             download(url, disposition, type, length.takeIf { it > 0 })
         }
@@ -89,6 +89,8 @@ class MainActivity : BridgeActivity() {
     override fun onStart() {
         super.onStart()
         LongWorker.isOpen(this)
+        BackupSchedule.isOpened(applicationContext)
+        CardWorker.goOnWhileOpen(this)
     }
 
     override fun onStop() {
@@ -125,7 +127,7 @@ class MainActivity : BridgeActivity() {
      * Without HTTPS, the app does it itself: the system would not ask who the server is.
      */
     private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
-        if (!URLUtil.isNetworkUrl(url)) return
+        if (!URLUtil.isNetworkUrl(url) || Server.saved(this) == null) return
         val isOwn = ServerAddress.origin(url) == Server.saved(this) && url.startsWith("http:", ignoreCase = true)
         val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes, isOwn)
         if (decision == MobileData.Download.ASK) {
@@ -147,7 +149,7 @@ class MainActivity : BridgeActivity() {
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(decision == MobileData.Download.ANY_NETWORK)
         if (ServerAddress.origin(url) == Server.saved(this)) {
-            CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
+            WebCookies(this, url).read()?.let { request.addRequestHeader("Cookie", it) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)

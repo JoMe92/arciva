@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ActionList, { type ListedAction } from '../../../components/ActionList'
 import ModalShell from '../../../components/modals/ModalShell'
+import { canDo } from '../../../shared/library'
 import {
   canReadFolders,
   folderOf,
@@ -205,6 +206,7 @@ function FolderRow({
           type="button"
           aria-expanded={open}
           aria-label={t('Photos in {name}', { name })}
+          title={t('Photos in {name}', { name })}
           onClick={() => setOpen(!open)}
           className="flex h-control w-control flex-shrink-0 items-center justify-center"
         >
@@ -232,7 +234,9 @@ export default function ImportDialog({
   onFiles,
   onAdded,
 }: ImportDialogProps) {
-  const [fromLibrary, setFromLibrary] = useState(false)
+  // Without a server, photos only come from there or from a memory card.
+  const isOnlySource = !canDo('import') && !hasPlugin('ArcivaCard')
+  const [fromLibrary, setFromLibrary] = useState(isOnlySource)
   const { data: backup } = useBackup(Boolean(projectId))
   // An app that knows rules has a queue for picked files. Before, the app had to stay open.
   const byBackup = Boolean(projectId && backup?.rules)
@@ -365,7 +369,7 @@ export default function ImportDialog({
     return (
       <ImportFromLibrary
         projectId={projectId}
-        onBack={() => setFromLibrary(false)}
+        onBack={isOnlySource ? undefined : () => setFromLibrary(false)}
         onClose={onClose}
         onAdded={() => onAdded?.()}
       />
@@ -449,8 +453,9 @@ export default function ImportDialog({
       setFolderHint(t('The browser cannot open this folder. Drop it here instead.'))
     }
   }
-  const sources: ListedAction[] = [
-    {
+  const sources: ListedAction[] = []
+  if (canDo('import'))
+    sources.push({
       key: 'device',
       icon: <PhotosIcon />,
       title: t('From this device'),
@@ -458,9 +463,8 @@ export default function ImportDialog({
         ? t('Choose photos and videos. They are sent also while the app is closed')
         : t('Choose photos and videos to upload'),
       disabled: pickInApp.isPending,
-    },
-  ]
-  if (!touch)
+    })
+  if (!touch && canDo('import'))
     sources.push({
       key: 'folder',
       icon: <FolderIcon />,
@@ -552,7 +556,7 @@ export default function ImportDialog({
           <ReadingFiles reading={reading} />
         ) : photos.length ? (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 text-[13px]">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 text-footnote">
               <p className="flex-1 whitespace-nowrap text-[var(--text-muted,#6B645B)]">
                 {photos.length === chosen.length
                   ? mediaLabel(photos.map(({ file }) => file.name))
@@ -614,7 +618,7 @@ export default function ImportDialog({
               actions={sources}
               onSelect={openSource}
             />
-            {touch ? null : (
+            {touch || !canDo('import') ? null : (
               <div className="drop-area min-h-20 flex-1" data-over={dragging || undefined}>
                 <ImportIcon aria-hidden="true" />
                 {dragging ? t('Drop to add the photos') : t('Drop photos, videos or folders here')}
@@ -649,7 +653,7 @@ export default function ImportDialog({
           </p>
         ) : null}
         {leftOut && !reading ? (
-          <p role="status" className="mt-3 text-[13px] text-[var(--text-muted,#6B645B)]">
+          <p role="status" className="mt-3 text-footnote text-[var(--text-muted,#6B645B)]">
             {count(
               leftOut,
               '1 file is no photo or video and was left out.',

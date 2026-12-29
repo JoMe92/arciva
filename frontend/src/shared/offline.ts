@@ -104,6 +104,26 @@ export async function keepFor(account: string) {
   // The app keeps this answer. Without it, the next start without a connection shows the login.
   void me().catch(() => undefined)
 }
+/**
+ * Before anything else of a logout. If the app ends before the logout has, its next start shows
+ * nothing of the account. An app that is older than the interface does not know this.
+ */
+export async function beginLogout() {
+  if (isNative()) await call('leaving', { value: true }).catch(() => undefined)
+}
+/** The server did not end the login, so the account stays. */
+export async function cancelLogout() {
+  if (isNative()) await call('leaving', { value: false }).catch(() => undefined)
+}
+/** Whether the app has ended in the middle of a logout, and the login may still be valid. */
+export const isLogoutUnfinished = () =>
+  isNative()
+    ? call<{ leaving: boolean }>('leaving').then(
+        ({ leaving }) => leaving === true,
+        () => false
+      )
+    : Promise.resolve(false)
+
 /** After the logout, nothing of the account stays on this phone. */
 export async function forgetAccount() {
   if (isNative()) await call('clear').catch(console.error)
@@ -125,15 +145,18 @@ export function editImages(value: unknown, found = new Set<string>()): Set<strin
   return found
 }
 
-/** The preview of a RAW photo with its camera profile and calibration, and the lookup table. */
+type WithTable = { lut?: { externalId?: string } | null }
+
+/** The preview of a RAW photo with its camera profile and calibration, and the lookup tables. */
 function editFiles({ original_filename, preview_url, metadata_state }: AssetListItem) {
-  const edits = metadata_state?.edits?.quick_fix as { lut?: { externalId?: string } } | null
-  const table = edits?.lut?.externalId
+  const edits = metadata_state?.edits?.quick_fix as
+    (WithTable & { look?: { adjustments?: WithTable } | null }) | null
+  const tables = [edits?.lut?.externalId, edits?.look?.adjustments?.lut?.externalId]
   return [
     isRawFile(original_filename ?? '')
       ? profilePreviewPath(preview_url, developmentOfEdits(edits))
       : null,
-    table ? tableContentPath(table) : null,
+    ...tables.map((table) => (table ? tableContentPath(table) : null)),
   ]
 }
 
@@ -186,12 +209,32 @@ let connected = true
 let lostAt = Infinity
 const listeners = new Set<() => void>()
 
+let heard = 0
+
+function noteConnection(now: boolean, since: number) {
+  if (now === connected) return
+  connected = now
+  if (!now) lostAt = since
+  listeners.forEach((listener) => listener())
+}
+
 if (typeof window !== 'undefined')
   window.addEventListener(CONNECTION, (event) => {
-    connected = (event as Event & { connected?: boolean }).connected !== false
-    if (!connected) lostAt = Date.now()
-    listeners.forEach((listener) => listener())
+    heard += 1
+    noteConnection((event as Event & { connected?: boolean }).connected !== false, Date.now())
   })
+
+/**
+ * The app only tells about changes. It cannot reach a page that is still loading, and one that
+ * opens later hears nothing of a connection that is gone already. So each page asks once.
+ */
+export async function lookAtConnection(): Promise<OfflineStatus> {
+  const before = heard
+  const status = await fetchOffline()
+  // What was heard meanwhile is newer. Nobody knows since when it is gone.
+  if (heard === before) noteConnection(status.connected !== false, -Infinity)
+  return status
+}
 
 export const isConnected = () => connected
 /** Whether what was loaded at this time may come from the phone. */

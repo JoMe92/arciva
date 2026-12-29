@@ -1,6 +1,6 @@
 # User guide
 
-This guide explains how to work with Arciva. If there is no server yet, install the [desktop application](../desktop.md), or set up a [server](../installation.md).
+On Android, you can [start with just your phone](phone.md#use-it-on-this-phone). You need neither an account nor a server. To share a library across devices, install the [desktop application](../desktop.md) or set up a [server](../installation.md).
 
 For a quick look at everything, see [What Arciva can do](overview.md).
 
@@ -9,13 +9,13 @@ For a quick look at everything, see [What Arciva can do](overview.md).
 - **The library** holds every photo of your account, once.
 - **A project** is a collection of photos from the library, for example a trip, a client or a day. Ratings and edits belong to a photo *in a project*. The same photo can be black and white in one project and in colour in another.
 
-Taking a photo out of a project therefore never deletes it. Only the [trash](library.md#trash) deletes photos.
+Taking a photo out of a project therefore never deletes it. On a server, deleted photos go to the [trash](library.md#trash). On Android without a server, removing a photo from Arciva and deleting it from the phone are separate choices.
 
 ## Your first ten minutes
 
 ![A project with nine photos, the project panel on the left and the photo panel on the right](images/project-grid.webp "A project: date, details and import on the left, photos in the middle, information and tools on the right.")
 
-1. **Log in.** On a new server, create the first account with the [setup code](../installation.md#6-create-the-first-account). Otherwise, ask the owner of the server to add an account for you. Change the password that you get in the settings.
+1. **Choose where to start.** On Android, choose **Use on this phone** and select albums under **This phone**. For a shared library, log in instead. On a new server, create the first account with the [setup code](../installation.md#6-create-the-first-account). Otherwise, ask the owner of the server to add an account for you. Change the password that you get in the settings.
 2. **Create a project** with **New project** on the start page. Only the name is required.
 3. **Import photos.** Drop files or folders onto the import window, or choose them. You can keep working while they upload. If your photos are in Lightroom or another app, [bring them along](switching.md) with their ratings and edits.
 4. **Choose the best ones.** Open a photo and move on with the arrow keys. Press `1` to `5` for stars, `P` to pick, `X` to reject.
@@ -26,13 +26,14 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 
 | Place | What it is for |
 | --- | --- |
-| **Projects** (start page) | All projects, with a search and filters. |
-| **Library** | All photos, the map, people and things, similar photos, collages, shared galleries, color profiles and the trash. |
+| **Projects** (start page) | All projects, with a search and filters, and below them all your collages, books and films. |
+| **Library** | All photos, the map, people and things, similar photos, shared galleries and the trash. |
 | **Archive** | Projects that are finished, see [Archive](projects.md#archive). |
+| **Color profiles** | Your cameras, films and lookup tables, see [Color charts and lookup tables](color-profiles.md). |
 | **A project** | Viewing, choosing, editing and exporting its photos. |
 | **Settings** | Six parts: General (appearance, language, analog photography, RAW and JPEG), Account, AI, Photos (storage, switching, download of all originals), and Sharing and Server for whoever set it up. |
 
-Inside a project on a computer, the date filter, **Import** and **Overview** are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
+Inside a project on a computer, the date filter, **Import**, **Overview** and the **collages, books and films** of the project are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
 
 ## All topics
 
@@ -73,7 +74,7 @@ The menu **⋮** at the top right leads to this guide and to **Log out**. **Sett
 - **Devices:** only for the owner. Shows [all computers that work for Arciva](devices.md), and connects a faster one that helps a small server. Also shows the last [backup](../backup.md).
 - **Phone and other devices:** only in the desktop application. Lets [your phone](../desktop.md#phone-and-other-devices) open Arciva.
 - **Place of the database:** only in the desktop application. Moves the database to [a faster disk](../desktop.md#database-on-a-faster-disk), which opens large projects faster if the photos are on a hard disk.
-- **Galleries on the internet:** only for the owner, under **Sharing**. Connects a small server on the internet, so that clients can open [galleries](exporting.md#where-visitors-find-it) with only a browser.
+- **Galleries on the internet:** only for the owner, under **Sharing**. Connects a small server on the internet, so that clients can open [galleries](exporting.md#who-can-open-it) with only a browser.
 - **Updates:** only for the owner. Tells you when there is a newer version. Arciva asks once whether it may look, and sends nothing before you agree.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
 - **Storage of the originals:** only if the server keeps them on a [drive of their own](../network-storage.md). Shows whether it is connected.

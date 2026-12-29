@@ -2,12 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { rememberGroup } from '../components/openGroups'
-import {
-  BlackWhiteTool,
-  ColorGradingTool,
-  LevelsTool,
-  PointColorTool,
-} from '../components/ToneTools'
+import { BlackWhiteTool, LevelsTool, PointColorTool } from '../components/ToneTools'
+import { QuickFixCurves } from '../components/QuickFixCurves'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { createDefaultQuickFixState, NEW_POINT_COLOR } from '../quickFixState'
 
@@ -46,9 +42,7 @@ const slide = (name: string, value: number) =>
 
 // On a new device, most tools are closed.
 beforeEach(() =>
-  ['Levels', 'Black & White', 'Color Grading', 'Point Color'].forEach((title) =>
-    rememberGroup(title, true)
-  )
+  ['Levels', 'Black & White', 'Point Color'].forEach((title) => rememberGroup(title, true))
 )
 
 describe('Levels', () => {
@@ -71,29 +65,60 @@ describe('Levels', () => {
 })
 
 describe('Black & White', () => {
-  it('shows the mix only when it is on', () => {
-    const state = show(BlackWhiteTool, createDefaultQuickFixState().blackWhite)
-    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('switch', { name: 'Show in black and white' }))
+  it('starts with a filter, and changes the mix from there', () => {
+    const { blackWhite } = createDefaultQuickFixState()
+    const Tool = (props: ToolProps<typeof blackWhite>) => (
+      <BlackWhiteTool
+        {...props}
+        onFilter={(mix) => props.onChange((prev) => ({ ...prev, ...mix }))}
+      />
+    )
+    const state = show(Tool, { ...blackWhite, enabled: true })
+    expect(screen.getByRole('radio', { name: 'None' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'Red' }))
+    expect(state.current.red).toBeGreaterThan(0)
+    expect(state.current.blue).toBeLessThan(-0.5)
     slide('Blues', -50)
-    expect(state.current).toMatchObject({ enabled: true, blue: -0.5, red: 0 })
+    expect(state.current).toMatchObject({ enabled: true, blue: -0.5 })
+    expect(screen.queryByRole('radio', { checked: true })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'None' }))
+    expect(state.current).toEqual({ ...blackWhite, enabled: true })
   })
 })
 
-describe('Color Grading', () => {
-  it('takes hue and saturation from the wheel, as one step like a slider', () => {
-    const onPointerDown = vi.fn()
-    const grading = createDefaultQuickFixState().colorGrading
-    const state = show(ColorGradingTool, grading, { onPointerDown })
-    fireEvent.click(screen.getByRole('radio', { name: 'Middle' }))
-    const wheel = screen.getByTestId('color-wheel')
-    wheel.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect
-    fireEvent.pointerDown(wheel, { clientX: 75, clientY: 50 })
-    expect(onPointerDown).toHaveBeenCalledOnce()
-    expect(state.current.midtones).toMatchObject({ hue: 90, saturation: 0.5 })
-    fireEvent.pointerMove(wheel, { clientX: 50, clientY: 300, buttons: 1 })
-    expect(state.current.midtones).toMatchObject({ hue: 180, saturation: 1 })
-    expect(state.current.shadows).toEqual(grading.shadows)
+describe('Taking a tone from the photo', () => {
+  const selectTool = vi.fn()
+  const waiting = (tool: LocalEdits['tool']) =>
+    ({ tool, working: false, error: null, selectTool }) as unknown as LocalEdits
+  const { levels, curves } = createDefaultQuickFixState()
+  const common = { disabled: false, onChange: vi.fn(), sliderEvents: {} }
+  beforeEach(() => {
+    selectTool.mockClear()
+    window.localStorage.removeItem('workspace-levels-channel')
+  })
+
+  it('offers black and white of the channel, and forgets it with another channel', () => {
+    const target = { group: 'levels', channel: 'master', end: 'black' } as const
+    const { rerender } = render(<LevelsTool {...common} state={levels} local={waiting(null)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pick black' }))
+    expect(selectTool).toHaveBeenLastCalledWith({ type: 'tone', target })
+    rerender(<LevelsTool {...common} state={levels} local={waiting({ type: 'tone', target })} />)
+    expect(screen.getByRole('button', { name: 'Pick black' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('should be black')
+    fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))
+    expect(selectTool).toHaveBeenLastCalledWith(null)
+  })
+
+  it('offers a point for the chosen curve', () => {
+    rememberGroup('Curves', true)
+    render(<QuickFixCurves {...common} state={curves} local={waiting(null)} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Red' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pick a tone in the photo' }))
+    const target = { group: 'curves', channel: 'red' }
+    expect(selectTool).toHaveBeenLastCalledWith({ type: 'tone', target })
   })
 })
 

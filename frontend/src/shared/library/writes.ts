@@ -2,6 +2,7 @@ import type { AssetListItem, SavedEdits } from '../api/assets'
 import type { MergedPhoto, PhotoChange } from '../api/deviceChanges'
 import type { EditVersion } from '../api/editVersions'
 import { t } from '../i18n'
+import { putBack } from './leftOut'
 import { IdChanges, type Library, type PhoneKind } from './library'
 import {
   adjustmentsOf,
@@ -30,7 +31,7 @@ const GONE = 'The photo is no longer in this project.'
 const NO_IMAGE = 'A file of these edits is missing.'
 
 /** Stay if they are not mentioned, see `quick_fixes.py`. */
-const KEPT = ['film', 'layers', 'retouch', 'lut', 'ownProfile', 'calibration', 'neutral']
+const KEPT = ['film', 'layers', 'retouch', 'lut', 'ownProfile', 'calibration', 'neutral', 'look']
 
 /** What the server keeps of adjustments: everything that is set. */
 export function cleaned(adjustments: Adjustments): Adjustments {
@@ -524,7 +525,7 @@ const utcName = (source: string, time: number) =>
   `${source}, ${new Date(time).toISOString().slice(0, 19).replace('T', ' ')} UTC`
 
 /** As `device_changes.py` does it, for a photo whose state is here. */
-async function mergeOne(
+export async function mergeOne(
   lib: Library,
   { project_id: project, asset_id: id, marks, edits }: PhotoChange,
   device = '',
@@ -614,6 +615,8 @@ export async function linkPhotos(
   if (answer && !answer.ok) return answer
   const row = await projectOf(lib, project)
   if (!answer && (!row || row.gone)) return refusal(404, 'Project not found')
+  // Whoever had taken them out finds them again as they were.
+  await putBack(lib, project, phone)
   const now = Date.now()
   const steps: Step[] = []
   if (!row) {

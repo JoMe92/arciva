@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.share.SharedFolder
 import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
 
@@ -21,9 +23,31 @@ object Offline {
     var owner: Owner? = null
         private set
 
+    /**
+     * Who uses the app now. Without a server, all of it belongs to the phone. Null if there is a
+     * server and nobody is logged in.
+     */
+    fun viewer(context: Context): String? = if (Server.saved(context) == null) RuleOwners.PHONE else owner?.account
+
     /** Told about pictures that are on this phone now. */
     @Volatile
     var onPicture: (path: String) -> Unit = {}
+
+    /**
+     * Who is known, for the whole app. A page that was closed may still wait for an answer, and a
+     * logout in the next page has to count for it as well.
+     */
+    private val lock = Any()
+
+    @Volatile
+    private var logouts = 0
+
+    /** The server of `account`. Whoever still asks another one knows nobody. */
+    @Volatile
+    private var origin: String? = null
+
+    @Volatile
+    private var account: String? = null
 
     private fun folder(context: Context) = File(context.filesDir, "answers")
 
@@ -31,15 +55,20 @@ object Offline {
         val app = context.applicationContext
         // Also if the app has ended while its server was left.
         if (origin == null) leaveServer(app)
+        endBrokenLogout(app)
         val left = putAway(app, origin)
         if (left.isNotEmpty()) Thread { left.forEach { it.deleteRecursively() } }.start()
         if (origin == null) return
+        synchronized(lock) {
+            this.origin = origin
+            account = settings(app).getString(ACCOUNT, null)
+        }
         // Reading the size of all pictures takes a moment, and nobody waits for it.
         val known = PhoneOwner(app, origin)
         owner = known
         val data = PhoneData.of(app)
         server = OfflineServer(
-            origin, WebCookies(origin), known,
+            origin, WebCookies(app, origin), known,
             checkServer = { Server.check(app, origin) },
             // Lists count for the month, too, so the interface may not know yet that it is used up.
             mayCross = { data.look().state },
@@ -56,7 +85,8 @@ object Offline {
     fun account(context: Context): String? = settings(context).getString(ACCOUNT, null)
 
     /** Who is known here, as a name for files. Another server has other accounts. */
-    fun known(context: Context): String? = keyOf(Server.saved(context), settings(context).getString(ACCOUNT, null))
+    fun known(context: Context): String? =
+        if (Server.isAlone(context)) SharedFolder.PHONE else keyOf(Server.saved(context), settings(context).getString(ACCOUNT, null))
 
     private fun keyOf(origin: String?, account: String?) =
         if (origin == null || account == null) null else hash("$origin $account")
@@ -70,8 +100,56 @@ object Offline {
     private fun putAway(context: Context, origin: String?): List<File> {
         val settings = settings(context)
         val kept = listOf(ACCOUNT, ENDED).mapNotNullTo(HashSet()) { keyOf(origin, settings.getString(it, null)) }
-        return SharedPhotos.folder(context).start(known(context), kept) +
+        // The phone alone gets nothing that waits for the next login, or that an earlier version kept.
+        val account = if (origin == null) null else known(context)
+        return SharedPhotos.folder(context).start(account, kept + SharedFolder.PHONE) +
             folder(context).putAway { it.name in kept } + context.filesDir.putAway { true }
+    }
+
+    /** The page that sends the last changes of a logout, and asks the server to end the login. */
+    @Volatile
+    private var isSending = false
+
+    /**
+     * Somebody has tapped on "Log out". The mark is written before anything else happens, because
+     * the app can end at any moment. The next start then shows nothing of the account.
+     */
+    fun beginLogout(context: Context) {
+        isSending = true
+        settings(context).edit(commit = true) { putBoolean(LEAVING, true) }
+    }
+
+    /** The server did not end the login, so the account stays. */
+    fun cancelLogout(context: Context) {
+        settings(context).edit(commit = true) { remove(LEAVING) }
+        isSending = false
+    }
+
+    /** The page has closed. What is left of its logout is for the next one, also if the backup still runs. */
+    fun pageIsGone() {
+        isSending = false
+    }
+
+    /**
+     * Whether the app has ended in the middle of a logout. The login may still be valid on the
+     * server, but nobody uses it here any more, except to end it.
+     */
+    fun isLoggingOut(context: Context) = !isSending && settings(context).getBoolean(LEAVING, false)
+
+    /** Before the folders are looked at: what is kept is for nobody any more. */
+    private fun endBrokenLogout(context: Context) {
+        isSending = false
+        if (isLoggingOut(context)) forgetAccount(context)
+    }
+
+    private fun forgetAccount(context: Context) = synchronized(lock) {
+        account = null
+        // Later than the account, see `Asker`.
+        logouts++
+        settings(context).edit(commit = true) {
+            remove(ACCOUNT)
+            remove(ENDED)
+        }
     }
 
     /** Somebody has logged out. */
@@ -80,6 +158,7 @@ object Offline {
         server?.clear()
         SharedPhotos.folder(context).forgetAll(left)
         PhoneData.forgetPage(context)
+        cancelLogout(context)
     }
 
     /** The server is not chosen any more. The next start does what is left of this. */
@@ -89,25 +168,36 @@ object Offline {
         PhoneData.forgetPage(context)
         server = null
         owner = null
-        settings(context).edit(commit = true) { clear() }
-        SharedPhotos.folder(context).start(null, emptySet()).forEach { it.deleteRecursively() }
+        // Nobody can end this login any more. Without it, the same server asks for a new one.
+        if (settings(context).getBoolean(LEAVING, false)) WebCookies.forgetAll()
+        isSending = false
+        synchronized(lock) {
+            forgetAccount(context)
+            origin = null
+            settings(context).edit(commit = true) { clear() }
+        }
+        SharedPhotos.folder(context).start(null, setOf(SharedFolder.PHONE)).forEach { it.deleteRecursively() }
         folder(context).vanish()
     }
 
     private const val ACCOUNT = "account"
     private const val ENDED = "ended"
+    private const val LEAVING = "leaving"
 
     private fun settings(context: Context) = context.getSharedPreferences("offline", Context.MODE_PRIVATE)
 
     private class PhoneOwner(private val context: Context, private val origin: String) : Owner {
-        @Volatile
-        private var known = settings(context).getString(ACCOUNT, null)
+        private val isHere get() = Offline.origin == origin
+
+        override val lock get() = Offline.lock
+
+        override val logouts get() = Offline.logouts
 
         override var account: String?
-            get() = known
-            set(value) {
-                if (known == value) return
-                known = value
+            get() = Offline.account.takeIf { isHere }
+            set(value) = synchronized(lock) {
+                if (!isHere || Offline.account == value) return
+                Offline.account = value
                 // At once, as the next start goes by it.
                 settings(context).edit(commit = true) {
                     putString(ACCOUNT, value)
@@ -120,13 +210,7 @@ object Offline {
             get() = settings(context).getString(ENDED, null)
             set(value) = settings(context).edit(commit = true) { putString(ENDED, value) }
 
-        override fun leave() {
-            known = null
-            settings(context).edit(commit = true) {
-                remove(ACCOUNT)
-                remove(ENDED)
-            }
-        }
+        override fun leave() = forgetAccount(context)
 
         override fun store(account: String) = AnswerStore(File(folder(context), keyOf(origin, account)!!))
     }

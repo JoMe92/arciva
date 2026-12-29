@@ -16,7 +16,8 @@ from sqlalchemy import delete, select
 
 from backend.app import models
 from backend.app.security import require_owner
-from backend.app.services import fly_setup, gallery_host
+from backend.app.services import fly_setup, galleries, gallery_host
+from backend.app.version import VERSION
 from backend.share.app import create_app
 from backend.tests.test_galleries import _account, _share, stranger  # noqa: F401
 from backend.tests.test_image_pipeline import _jpeg, add_photo  # noqa: F401
@@ -138,6 +139,16 @@ async def test_publish_see_and_answer(
     assert detail["visitors"][0]["message"] == "Done"
     comment = detail["comments"][0]
     assert (comment["name"], comment["shape"]) == ("Jana", said["shape"])
+    assert comment["frame"] == {"turn": 0}
+    grid = await client.get(f"/v1/galleries/project/{add_photo.project_id}")
+    assert grid.json() == [
+        {
+            "asset_id": str(second.id),
+            "chosen": True,
+            "open_comments": 1,
+            "galleries": [gallery["id"]],
+        }
+    ]
     assert (await client.post(f"{url}/seen")).is_success
 
     answer = {"number": 2, "text": "Will do"}
@@ -155,7 +166,7 @@ async def test_publish_see_and_answer(
         ("Lighter, please", False, True),
         ("Will do", True, False),
     ]
-    assert seen["me"] == {"name": "Jana", "sent": False}
+    assert seen["me"] == {"name": "Jana", "sent": False, "sent_at": None}
 
 
 @pytest.mark.asyncio
@@ -362,18 +373,27 @@ async def test_the_key_is_kept_sealed(client, connected):
     assert KEY not in (await client.get("/v1/gallery-host")).text
 
 
+TOKEN = "FlyV1 secret-token-for-test"
+
+
 class _Fly:
     """As much of Fly.io as the setup needs."""
 
-    def __init__(self) -> None:
+    def __init__(self, public: bool = True) -> None:
+        self.public = public
         self.app = False
         self.ips: list = []
         self.volumes: list = []
         self.machines: list = []
+        self.restarts = 0
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.host == "ghcr.io":
-            return httpx.Response(200, json={"token": "t"})
+            assert "secret" not in str(request.headers)
+            if "/manifests/" in request.url.path:
+                wanted = f"/v2/jome92/arciva-gallery-host/manifests/{VERSION}"
+                assert request.url.path == wanted
+            return httpx.Response(200 if self.public else 403, json={"token": "t"})
         assert request.headers["Authorization"] == "FlyV1 secret-token-for-test"
         path = request.url.path.removeprefix("/v1/apps")
         body = json.loads(request.content) if request.content else None
@@ -392,6 +412,14 @@ class _Fly:
         if not parts:
             return httpx.Response(200, json={})
         rows = kept[parts[0]]
+        if request.method == "GET" and len(parts) > 1:
+            return httpx.Response(200, json=rows[0])
+        if parts[-1] == "extend":
+            rows[0].update(body)
+            return httpx.Response(200, json={"volume": rows[0], "needs_restart": True})
+        if parts[-1] == "restart":
+            self.restarts += 1
+            return httpx.Response(200, json={"ok": True})
         if request.method == "GET":
             found = {"ips": rows} if parts[0] == "ip_assignments" else rows
             return httpx.Response(200, json=found)
@@ -424,14 +452,236 @@ async def test_set_up_at_fly(client, monkeypatch, caplog):
     assert key not in json.dumps(config)
     assert "secret-token" not in caplog.text
 
+    # The limit that somebody has set there stays, and so does a version that runs when
+    # there is no newer one to load.
+    fly.machines[0]["config"]["env"]["GALLERY_GB_A_DAY"] = "7"
+    fly.machines[0]["config"]["image"] = "ghcr.io/jome92/arciva:gallery-host-0.54.0"
+    fly.public = False
+    await fly_setup.set_up(TOKEN, "my-gallery", "personal", existing=True)
+    config = fly.machines[0]["config"]
+    assert config["env"]["GALLERY_GB_A_DAY"] == "7"
+    assert config["image"].endswith("gallery-host-0.54.0")
+
     fly.machines[0]["config"]["env"] = {}
     with pytest.raises(gallery_host.HostProblem, match="another application"):
         await fly_setup.set_up("FlyV1 secret-token-for-test", "my-gallery", "personal")
 
 
+@pytest.fixture
+def at_fly(monkeypatch):
+    """Answers like Fly.io, and what `change` says before."""
+
+    def use(fly, change=lambda request: None):
+        def answer(request):
+            return change(request) or fly(request)
+
+        monkeypatch.setattr(fly_setup, "transport", httpx.MockTransport(answer))
+        return fly
+
+    return use
+
+
+@pytest.mark.asyncio
+async def test_image_that_is_not_public(client, host, at_fly):
+    async def state() -> str:
+        return (await client.get("/v1/gallery-host/image")).json()["state"]
+
+    at_fly(_Fly())
+    assert await state() == "ready"
+    fly = at_fly(_Fly(public=False))
+    assert await state() == "missing"
+    with pytest.raises(gallery_host.HostProblem, match="not published yet"):
+        await fly_setup.set_up(TOKEN, "my-gallery", "personal")
+    assert not fly.app
+
+    def silent(request):
+        if request.url.host == "ghcr.io":
+            raise httpx.ConnectError("offline")
+
+    fly = at_fly(_Fly(), silent)
+    assert await state() == "unknown"
+    with pytest.raises(gallery_host.HostProblem, match="GitHub does not answer"):
+        await fly_setup.set_up(TOKEN, "my-gallery", "personal")
+    assert not fly.app
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "image, asked",
+    [
+        ("ghcr.io/me/own", "/v2/me/own/manifests/latest"),
+        ("ghcr.io/me/own:1", "/v2/me/own/manifests/1"),
+        ("ghcr.io/me/own:1@sha256:ab", "/v2/me/own/manifests/sha256:ab"),
+        ("registry.fly.io/own:1", None),
+    ],
+)
+async def test_own_image(monkeypatch, image, asked):
+    paths = []
+
+    def answer(request):
+        paths.append(request.url.path)
+        return httpx.Response(200, json={"token": "t"})
+
+    monkeypatch.setattr(fly_setup.get_settings(), "gallery_host_image", image)
+    monkeypatch.setattr(fly_setup, "transport", httpx.MockTransport(answer))
+    assert fly_setup.image_name() == image
+    assert await fly_setup.image_state() == "ready"
+    assert paths[1:] == ([asked] if asked else [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "app, listed, existing, message",
+    [
+        (403, 401, False, "“FlyV1” at the beginning"),
+        (401, 401, False, "“FlyV1” at the beginning"),
+        (403, 200, False, "name is taken"),
+        (403, 404, False, "Create one for the organisation"),
+        (403, 401, True, "for this name"),
+        (403, 200, True, "Check the name"),
+        (404, 200, True, "no gallery host with this name"),
+    ],
+)
+async def test_what_is_wrong_with_a_token(at_fly, app, listed, existing, message):
+    def refuse(request):
+        if request.url.host != "api.machines.dev":
+            return None
+        assert request.method == "GET"
+        if request.url.path == "/v1/apps":
+            assert request.url.params["org_slug"] == "personal"
+            return httpx.Response(listed, json={"apps": []})
+        return httpx.Response(app, json={"error": "unauthorized"})
+
+    at_fly(_Fly(), refuse)
+    with pytest.raises(gallery_host.HostProblem, match=message):
+        await fly_setup.set_up(TOKEN, "my-gallery", "personal", existing)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "status, error, message",
+    [
+        (403, "unauthorized", "Create one for the organisation"),
+        (422, "Name has already been taken", "name is taken"),
+    ],
+)
+async def test_application_cannot_be_created(at_fly, status, error, message):
+    def refuse(request):
+        if request.method == "POST" and request.url.path == "/v1/apps":
+            return httpx.Response(status, json={"error": error})
+
+    at_fly(_Fly(), refuse)
+    with pytest.raises(gallery_host.HostProblem, match=message):
+        await fly_setup.set_up(TOKEN, "my-gallery", "personal")
+
+
+@pytest.mark.asyncio
+async def test_the_first_word_of_a_token_was_not_copied(monkeypatch):
+    for given, sent in (
+        ("fm2_abc", "FlyV1 fm2_abc"),
+        ("FlyV1 fm2_abc", "FlyV1 fm2_abc"),
+        ("personal", "Bearer personal"),
+    ):
+        async with fly_setup._client(given) as client:
+            assert client.headers["Authorization"] == sent
+
+
+@pytest.mark.asyncio
+async def test_enlarge_the_storage(client, host, at_fly, monkeypatch, caplog):
+    fly = at_fly(_Fly())
+    url = "/v1/gallery-host/fly/storage"
+    body = {"token": TOKEN, "size_gb": 10, "price_accepted": True}
+    assert (await client.post(url, json=body)).status_code == 409  # Not at Fly.io
+
+    async def address(db):
+        return "https://my-gallery.fly.dev"
+
+    async def connect(address, key):
+        pass
+
+    monkeypatch.setattr(gallery_host, "address", address)
+    monkeypatch.setattr(fly_setup, "_connect", connect)
+    assert (await client.post(url, json=body)).status_code == 422  # Nothing there
+    await fly_setup.set_up(TOKEN, "my-gallery", "personal")
+    fly.volumes.append({"id": "volumes-2", "state": "created", "size_gb": 1})
+
+    # Only with a yes to the price.
+    for wrong in ({"price_accepted": False}, {"size_gb": 1}, {"size_gb": 1000}):
+        assert (await client.post(url, json={**body, **wrong})).status_code == 422
+    without = {name: body[name] for name in ("token", "size_gb")}
+    assert (await client.post(url, json=without)).status_code == 422
+    assert fly.volumes[0]["size_gb"] == 1
+
+    fly.machines[0]["state"] = "started"
+    answer = await client.post(url, json=body)
+    assert answer.status_code == 204, answer.text
+    assert [volume["size_gb"] for volume in fly.volumes] == [10, 1]
+    assert fly.restarts == 1
+    again = await client.post(url, json=body)
+    assert again.status_code == 422 and "10 GB already" in again.text
+    assert "secret-token" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_space_and_limit_of_a_day(client, connected, visitor):
+    connected.state.store.set_bytes_a_day(2 * 1000**3)
+    space = (await client.get("/v1/gallery-host/space")).json()
+    assert 0 < space["free_bytes"] < space["total_bytes"]
+    url = "/v1/gallery-host/limit"
+    assert (await client.put(url, json={"gb_a_day": 5})).status_code == 204
+    assert connected.state.store.bytes_a_day == 5 * 1000**3
+    for wrong in (0, 1001, "x"):
+        assert (await client.put(url, json={"gb_a_day": wrong})).status_code == 422
+    # Nobody else may ask or change it.
+    assert (await visitor.get("/v1/host/space")).status_code == 401
+    limit = {"gb_a_day": 1000}
+    assert (await visitor.put("/v1/host/limit", json=limit)).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_gallery_host_of_an_older_version(client, connected, monkeypatch):
+    def old(request):
+        return httpx.Response(404, json={"detail": "Not Found"})
+
+    monkeypatch.setattr(gallery_host, "transport", httpx.MockTransport(old))
+    space = await client.get("/v1/gallery-host/space")
+    assert space.status_code == 200 and set(space.json().values()) == {None}
+    answer = await client.put("/v1/gallery-host/limit", json={"gb_a_day": 5})
+    assert answer.status_code == 502 and "Update it first" in answer.text
+
+
+@pytest.mark.asyncio
+async def test_what_a_gallery_needs(client, add_photo, stranger):  # noqa: F811
+    photo = await add_photo(_jpeg(), "a.jpg")
+    body = {"photo_ids": [str(photo.id)], "full_size": True}
+    url = "/v1/gallery-host/need"
+    full = (await client.post(url, json=body)).json()
+    web = (await client.post(url, json={**body, "full_size": False})).json()
+    assert full["stored_bytes"] > web["stored_bytes"] > web["download_bytes"] > 0
+    with stranger:
+        nothing = (await client.post(url, json=body)).json()
+    assert nothing == {"stored_bytes": 0, "download_bytes": 0}
+
+
+def test_estimate_of_full_size():
+    stored, downloads = galleries.estimate([(6000, 4000)] * 60, True)
+    assert 0.9e9 < stored < 1.1e9
+    assert downloads < stored
+    # A small photo is not made larger, and an unknown size counts as usual.
+    assert galleries.estimate([(100, 100)], False)[0] < 10_000
+    assert galleries.estimate([(None, None)], True)[0] == round(stored / 60)
+
+
 @pytest.mark.asyncio
 async def test_only_the_owner_connects(client):
-    for method, path in (("PUT", ""), ("POST", "/fly"), ("DELETE", "")):
+    for method, path in (
+        ("PUT", ""),
+        ("POST", "/fly"),
+        ("DELETE", ""),
+        ("GET", "/image"),
+        ("PUT", "/limit"),
+        ("POST", "/fly/storage"),
+    ):
         body = {"address": ADDRESS, "key": KEY, "token": KEY, "name": "my-gallery"}
         answer = await client.request(method, f"/v1/gallery-host{path}", json=body)
         assert answer.status_code in (401, 403), path

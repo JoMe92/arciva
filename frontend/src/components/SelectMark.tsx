@@ -38,6 +38,7 @@ export function SelectButton({
       // The keys of the grid select as well, and the way through it stays short.
       tabIndex={-1}
       aria-label={t('Select {name}', { name })}
+      title={t('Select {name}', { name })}
       aria-pressed={selected}
       onClick={onClick}
       className={`absolute right-0 top-0 flex min-w-control justify-end transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${

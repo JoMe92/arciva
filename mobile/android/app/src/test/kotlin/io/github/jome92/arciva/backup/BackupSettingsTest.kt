@@ -48,6 +48,35 @@ class BackupSettingsTest {
     }
 
     @Test
+    fun `copies without a server stay when a server is left, and no account sends them`() {
+        settings.addImport(RuleOwners.PHONE, "DCIM/Arciva/Trip", "7", "Trip", isCard = true)
+        settings.addImport("me", "DCIM/Arciva/Party", "8", "Party", isCard = true)
+        settings.forgetImports()
+        assertEquals(listOf("DCIM/Arciva/Trip"), open().imports.map(ImportFolder::path))
+        assertEquals(listOf("7"), open().copiesOfPhone.map(ImportFolder::project))
+
+        settings.takePhoneRules("me", mapOf("7" to "9"), null)
+        assertEquals(emptyList<ImportFolder>(), open().copiesOfPhone)
+        assertEquals(emptyList<ImportFolder>(), open().imports.filter { it.account == "me" })
+        // Otherwise the next import could take the same folder, and send what is in it.
+        settings.forgetImports()
+        assertEquals(listOf("DCIM/Arciva/Trip"), open().imports.map(ImportFolder::path))
+        assertNull(open().imports.single().project)
+    }
+
+    @Test
+    fun `a phone alone begins with the camera, and an account does not`() {
+        val new = BackupSettings(Preferences()) { null }
+        assertEquals(listOf(BackupRules.CAMERA), new.rulesFor(RuleOwners.PHONE))
+        assertEquals(listOf(BackupRules.CAMERA), new.seenBy(RuleOwners.PHONE).rules)
+        assertFalse(new.seenBy(RuleOwners.PHONE).enabled)
+        assertEquals(emptyList<Rule>(), new.rulesFor("me"))
+        // Another album does not take the place of the camera.
+        new.save(RuleOwners.PHONE, BackupRules.save(new.rulesFor(RuleOwners.PHONE), alps, emptySet()))
+        assertEquals(listOf(BackupRules.CAMERA, alps), new.rulesFor(RuleOwners.PHONE))
+    }
+
+    @Test
     fun `turning the backup on takes no project over, and the first one waits with its rules`() {
         settings.connect("you")
         assertEquals("you", open().account)

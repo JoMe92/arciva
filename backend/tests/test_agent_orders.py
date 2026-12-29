@@ -41,7 +41,9 @@ class Chat:
         self.asked = []
         self.answers = []
 
-    async def work(self, user_id, *, instructions, text, tools_url, key, before):
+    async def work(
+        self, user_id, *, instructions, text, tools_url, key, before, program
+    ):
         from mcp import Client
         from mcp.client.streamable_http import (
             create_mcp_http_client,
@@ -99,7 +101,7 @@ async def chat(client, test_settings, TestSessionLocal, monkeypatch):
     monkeypatch.setattr(assistants, "get_settings", lambda: test_settings)
     monkeypatch.setattr(assistants, "work", chat.work)
 
-    async def yes(user_id):
+    async def yes(user_id, program=None):
         return True
 
     monkeypatch.setattr(assistants, "signed_in", yes)
@@ -115,7 +117,9 @@ async def chat(client, test_settings, TestSessionLocal, monkeypatch):
     yield chat
     for turn in list(agent._running.values()):
         turn.stop()
-        await turn.task
+        # An error here would keep pytest from putting back what is replaced, and the
+        # tests after it would fail.
+        await asyncio.wait([turn.task])
     await switch(False)
 
 
@@ -316,6 +320,38 @@ async def test_goes_on_after_a_stop(chat, library, halfway):
     # It had announced that all are done.
     assert last["text"] == ""
     assert len(await library.exposures()) == 30
+    await _check_the_rest(chat, library, path)
+
+
+@pytest.mark.asyncio
+async def test_is_over_only_when_it_is_saved(chat, library, halfway, monkeypatch):
+    reached, gate = halfway
+    path = await chat.ask(FOUR_STARS, EDIT)
+    await chat.decide(path)
+    await reached.wait()
+    [turn] = agent._running.values()
+    save, saving, free = turn.save, asyncio.Event(), asyncio.Event()
+
+    async def slowly():
+        if turn.answer.state != "working":
+            saving.set()
+            await free.wait()
+        await save()
+
+    monkeypatch.setattr(turn, "save", slowly)
+    turn.stop()
+    gate.set()
+    await saving.wait()
+    end = asyncio.create_task(chat.end(path))
+    # Such as from a tool that has just ended.
+    turn.tell()
+    await asyncio.sleep(0.3)
+    assert not end.done()
+    # Somebody presses the button again.
+    assert (await chat.client.post(f"{path}:stop")).status_code == 204
+    free.set()
+    assert (await end)["state"] == "stopped"
+    # The page offers it at once.
     await _check_the_rest(chat, library, path)
 
 
@@ -632,11 +668,12 @@ async def test_changes_are_taken_back_only_once(chat, library, monkeypatch):
     monkeypatch.setattr(agent_orders, "take_back", slowly)
     first = asyncio.create_task(chat.client.post(f"{path}:undo"))
     await begun.wait()
+    chat_id = (await chat.client.get("/v1/agent/turns")).json()["turns"][0]["chat_id"]
     for request in (
         chat.client.post(f"{path}:undo"),
         chat.client.post(f"{path}:continue"),
         chat.client.post("/v1/agent/turns", json={"text": "Work"}),
-        chat.client.delete("/v1/agent/turns"),
+        chat.client.delete(f"/v1/agent/chats/{chat_id}"),
     ):
         refused = await request
         assert refused.status_code == 409
@@ -650,10 +687,10 @@ async def test_changes_are_taken_back_only_once(chat, library, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_answers_that_nobody_sees_any_more_go(
+async def test_old_answers_keep_their_words_but_cannot_be_taken_back(
     chat, library, monkeypatch, TestSessionLocal
 ):
-    monkeypatch.setattr(agent, "SHOWN_TURNS", 2)
+    monkeypatch.setattr(agent, "UNDO_TURNS", 2)
     async with TestSessionLocal() as db:
         other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
         db.add(other)
@@ -669,15 +706,92 @@ async def test_answers_that_nobody_sees_any_more_go(
             rows = rows.where(order.turn_id == uuid.UUID(path.rsplit("/", 1)[1]))
             return await db.scalar(select(func.count()).select_from(rows.subquery()))
 
+    async def first():
+        turns = (await chat.client.get(f"/v1/agent/chats/{own}/turns")).json()["turns"]
+        return next(turn for turn in turns if path.endswith(turn["id"]))
+
     path = await chat.ask(FOUR_STARS, EDIT)
+    own = (await chat.client.get("/v1/agent/chats")).json()["chats"][0]["id"]
     await chat.decide(path)
     await chat.end(path)
     await chat.end(await chat.ask())
     assert await orders() == 60
-    await chat.end(await chat.ask())
+    assert ((await first())["undo"], (await first())["old"]) == ("possible", False)
+    # The third request is in another chat. The number counts for the account.
+    body = {"text": "Work", "chat_id": str(uuid.uuid4())}
+    other_chat = await chat.client.post("/v1/agent/turns", json=body)
+    await chat.end(f"/v1/agent/turns/{other_chat.json()['id']}")
     assert await orders() == 0
-    assert (await chat.client.post(f"{path}:undo")).status_code == 404
+    old = await first()
+    assert (old["undo"], old["old"], old["left"]) == ("expired", True, 0)
+    # What it said and did is still there.
+    assert old["steps"] and old["changed"] == 60 and old["request"] == "Work"
+    refused = await chat.client.post(f"{path}:undo")
+    assert refused.json()["detail"] == "There is nothing to take back."
+    async with TestSessionLocal() as db:
+        row = await db.get(models.AgentTurn, uuid.UUID(old["id"]))
+        assert (
+            row.undo == []
+            and await db.scalar(
+                select(models.AgentTurn.memory).where(models.AgentTurn.id == row.id)
+            )
+            is None
+        )
     # The changes stay, and so do the answers of others.
     assert len(await library.exposures()) == 60
     async with TestSessionLocal() as db:
         assert await db.get(models.AgentTurn, theirs.id)
+
+
+@pytest.mark.asyncio
+async def test_a_turned_photo_gets_a_frame(chat, library, TestSessionLocal):
+    wide, tall, framed, unknown, older = library.own[:5]
+    async with TestSessionLocal() as db:
+        for photo, size in ((wide, (6000, 4000)), (tall, (4000, 6000))):
+            asset = await db.get(models.Asset, photo)
+            asset.width, asset.height = size
+        asset = await db.get(models.Asset, framed)
+        asset.width, asset.height = 6000, 4000
+        # Nobody has opened it since sizes are saved.
+        for name, width, height in (("thumb_256", 256, 171), ("preview", 1536, 1024)):
+            db.add(
+                models.Derivative(
+                    asset_id=older,
+                    variant=name,
+                    format="jpg",
+                    width=width,
+                    height=height,
+                    storage_key=f"{older}/{name}",
+                )
+            )
+        await db.commit()
+    rect = {"x": 0.3, "y": 0.4, "width": 0.2, "height": 0.2}
+    path = f"/v1/projects/{library.project}/assets/{{}}/quick-fix"
+    saved = await chat.client.patch(
+        path.format(framed), json={"crop": {"rotation": 0, "rect": rect}}
+    )
+    assert saved.status_code == 200
+    turned = {"photos": "found-1", "advanced": {"crop": {"rotation": 4}}}
+    asked = await chat.ask(FOUR_STARS, ("adjust_photos", turned))
+    await chat.decide(asked)
+    await chat.end(asked)
+
+    async with TestSessionLocal() as db:
+        link, state = models.ProjectAsset, models.MetadataState
+        rows = await db.execute(
+            select(link.asset_id, state.edits)
+            .join(state, state.link_id == link.id)
+            .where(link.asset_id.in_([wide, tall, framed, unknown, older]))
+        )
+        crops = {
+            photo: ((edits or {}).get("quick_fix") or {}).get("crop")
+            for photo, edits in rows
+        }
+    # The same part of all, as they have the same shape.
+    for photo in (wide, tall, older):
+        assert crops[photo]["rotation"] == 4
+        assert crops[photo]["rect"]["width"] == pytest.approx(0.90723, abs=1e-4)
+        assert crops[photo]["rect"]["height"] == pytest.approx(0.90723, abs=1e-4)
+    assert crops[framed]["rect"] == rect
+    # Nobody can say where its corners are.
+    assert crops[unknown] is None

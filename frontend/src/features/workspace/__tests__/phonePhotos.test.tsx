@@ -97,22 +97,28 @@ afterEach(() => {
 it('leaves out what only a server does with a photo of the phone', async () => {
   open()
   const server = await menuOf('hill.jpg')
-  for (const action of ['Turn left', 'Change capture date', 'Move to trash'])
+  for (const action of ['Turn left', 'Change capture date…', 'Move to trash'])
     expect(server).toContain(action)
   const here = await menuOf('beach.jpg')
-  for (const action of ['Turn left', 'Change capture date', 'Move to trash', 'Remove from project'])
+  for (const action of [
+    'Turn left',
+    'Change capture date…',
+    'Move to trash',
+    'Remove from project',
+  ])
     expect(here).not.toContain(action)
   expect(here).toContain('Edit')
   expect(here).toContain('Export')
   expect(screen.getByText('On phone')).toBeInTheDocument()
 })
 
-it('edits a photo of the phone without masks, and says why', async () => {
+it('offers manual masks and repairs for a photo on the phone', async () => {
   open()
   fireEvent.doubleClick(await screen.findByRole('button', { name: 'Open beach.jpg' }))
   fireEvent.click(await screen.findByRole('tab', { name: 'Edit' }))
   expect(await screen.findByText(/Only this phone has it so far. Auto/)).toBeInTheDocument()
-  expect(screen.queryByText('Layers')).not.toBeInTheDocument()
+  expect(screen.getByText('Layers')).toBeInTheDocument()
+  expect(screen.getByText('Retouch')).toBeInTheDocument()
   expect(screen.getByTestId('quickfix-exposure-slider')).toBeEnabled()
 })
 

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AcceptedRatings, AiSuggestion } from '../../shared/api/ai'
-import { SparkIcon } from './SparkIcon'
+import { AiMark } from './AiMark'
 import { count as countOf, t } from '../../shared/i18n'
 import { countPhotos as photos } from '../../shared/countPhotos'
 
@@ -44,7 +44,7 @@ export function SuggestionBadge({
       title={suggestionLabel(suggestion)}
       className={`badge badge--ai ${onPhoto ? 'badge--photo' : ''}`}
     >
-      <SparkIcon className="h-2.5 w-2.5" />
+      <AiMark className="h-2.5 w-2.5" />
       {suggestion.rating}
       {suggestion.pick ? (
         <span aria-hidden="true" className={wordClass}>

@@ -31,6 +31,7 @@ import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
+import { needsServer } from '../../../shared/native'
 import MissingPicture, { useBestPicture } from '../../phone/MissingPicture'
 import { DiscardNote } from '../../ai/discard'
 import { suggestsDiscard } from '../discardPhotos'
@@ -100,7 +101,8 @@ export default function PhotoViewer({
   const inTrash = Boolean(onRestore)
   const isVideo = photo.type === 'VIDEO'
   // Some things need the server, which does not have a photo of the phone yet.
-  const canTrash = canDo('trash', photo)
+  const alone = needsServer()
+  const canTrash = alone || canDo('trash', photo)
   const pictureSizes = {
     thumb: withBase(photo.thumb_url),
     grid: withBase(photo.grid_url),
@@ -176,7 +178,7 @@ export default function PhotoViewer({
 
   // The project opens with the photo, so that it can be rated and edited at once.
   const inEditor = photo.on_phone ? { photo: photo.asset_id } : undefined
-  const deleteLabel = inTrash ? t('Delete for good') : t('Move to trash')
+  const deleteLabel = inTrash ? t('Delete for good') : alone ? t('Remove…') : t('Move to trash')
   const actions: ViewerAction[] = []
   if (onRestore)
     actions.push({
@@ -237,7 +239,7 @@ export default function PhotoViewer({
       key: 'date',
       more: true,
       separated: true,
-      label: t('Change capture date'),
+      label: t('Change capture date…'),
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: onChangeDate,
     })
@@ -245,7 +247,7 @@ export default function PhotoViewer({
     facts.push({
       key: 'place',
       more: true,
-      label: t('Change place'),
+      label: t('Change place…'),
       icon: <MapIcon className="h-5 w-5" />,
       onSelect: onChangePlace,
     })
@@ -253,7 +255,7 @@ export default function PhotoViewer({
     facts.push({
       key: 'texts',
       more: true,
-      label: t('Title and keywords'),
+      label: t('Title and keywords…'),
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: onChangeTexts,
     })
@@ -272,7 +274,7 @@ export default function PhotoViewer({
     separated: true,
     danger: true,
     label: deleteLabel,
-    shortLabel: inTrash ? t('Delete') : t('Trash'),
+    shortLabel: inTrash ? t('Delete') : alone ? t('Remove…') : t('Trash'),
     icon: <TrashIcon className="h-5 w-5" />,
     shortcut: 'Delete',
     onSelect: onDelete,
@@ -298,7 +300,10 @@ export default function PhotoViewer({
     ...ending,
   ]
 
-  const position = `${formatNumber(index + 1)} / ${formatNumber(total)}`
+  const position = t('{value} of {value2}', {
+    value: formatNumber(index + 1),
+    value2: formatNumber(total),
+  })
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
   // Beside the chat there is no room for words.
   const small = compact || narrow
@@ -465,13 +470,15 @@ export default function PhotoViewer({
         </button>
       </div>
 
-      {photo.on_phone ? (
+      {photo.on_phone && (photo.type === 'RAW' || !photo.projects?.length || !needsServer()) ? (
         <p className={`flex-shrink-0 px-4 pt-3 text-footnote ${photoOnly ? 'hidden' : ''}`}>
           {photo.type === 'RAW'
             ? rawText(pictureSize?.id === photo.asset_id ? pictureSize : null)
             : photo.projects?.length
               ? t('Only this phone has it so far.')
-              : t('Only this phone has it so far. Add it to a project to rate and edit it.')}
+              : needsServer()
+                ? t('Add it to a project to rate and edit it.')
+                : t('Only this phone has it so far. Add it to a project to rate and edit it.')}
         </p>
       ) : null}
       {onKeep && suggestsDiscard(photo) && canDo('ai', photo) ? (

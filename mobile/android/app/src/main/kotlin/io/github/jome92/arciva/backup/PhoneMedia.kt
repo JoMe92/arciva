@@ -6,6 +6,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +34,8 @@ class PhonePhoto(
     modified: Long,
     /** In milliseconds. */
     val taken: Long,
+    /** False if Android has no date of the photo, and `taken` is only that of the file. */
+    val isDated: Boolean,
     override val added: Long,
     override val albumId: String,
     val albumName: String,
@@ -64,6 +67,20 @@ class PhonePhoto(
         null
     }
 
+    /**
+     * The time on the clock of the camera, if Android does not know when the photo was taken: it leaves
+     * out dates without a time zone that are far from the date of the file. See [CameraDate] for the
+     * tags. Null if there is none. Only what is on this phone is read, and of that not more than the head.
+     *
+     * A broken file can make Android throw nearly anything here.
+     */
+    fun cameraDate(): Long? =
+        if (!type.startsWith("image/")) {
+            null
+        } else {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { CameraDate.of(ExifInterface(it.fileDescriptor)::getAttribute) }
+        }
+
     override fun open(): InputStream {
         // Android removes the place from what apps read, unless they ask for the original.
         val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && PhoneMedia.mayReadPlaces(context)) {
@@ -83,6 +100,14 @@ class PhoneMedia(context: Context) {
     fun isPermitted() = permissions().all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
+
+    /** From Android 14 on, the user can allow single photos. Then Android shows only these. */
+    fun isPartlyPermitted() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && !isPermitted() &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) ==
+        PackageManager.PERMISSION_GRANTED
+
+    /** Whether at least some photos may be read. */
+    fun mayReadSome() = SOME.any { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     /** The newest first. Without files that other apps are still writing. */
     fun photos(): List<PhonePhoto> = photosIfKnown().orEmpty()
@@ -173,6 +198,7 @@ class PhoneMedia(context: Context) {
                     modified = row.getLong(5),
                     // A picture without a date in it, such as a screenshot, has only that of the file.
                     taken = if (row.isNull(8)) row.getLong(5) * 1_000 else row.getLong(8),
+                    isDated = !row.isNull(8),
                     added = row.getLong(9) * 1_000,
                     albumId = row.getString(6) ?: "",
                     albumName = album,
@@ -253,6 +279,13 @@ class PhoneMedia(context: Context) {
         /** Without it, Android leaves the place out of a photo, and its checksum is another one. */
         fun mayReadPlaces(context: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+        /** One of these is enough for some photos. Which of them exist depends on the version of Android. */
+        private val SOME = listOf(
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+        )
 
         /** What is needed to read photos as they were taken. */
         fun permissions(): List<String> = when {

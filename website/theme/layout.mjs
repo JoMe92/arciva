@@ -91,22 +91,22 @@ export function home({ base, version, repository, shot }) {
   </section>`
   const body = `<main id="content" class="home">
   <section class="hero">
-    <h1>Your photos, sorted into projects, on your own computer or server</h1>
-    <p>Import from camera, computer or phone. Choose the best, edit them, and export the result, all in the browser.</p>
-    <p class="actions"><a class="button" href="${base}desktop/">Install on this computer</a><a class="button quiet" href="${base}installation/">Install on a server</a><a class="button quiet" href="${base}guide/overview/">See what it can do</a></p>
+    <h1>Your photo projects on Android, desktop and the web</h1>
+    <p>Choose, edit and export photos on your Android phone without an account. Connect to your own server to use one library across devices.</p>
+    <p class="actions"><a class="button" href="${base}desktop/">Install on this computer</a><a class="button quiet" href="${base}guide/phone/#use-it-on-this-phone">Start on Android</a><a class="button quiet" href="${base}installation/">Install on a server</a><a class="button quiet" href="${base}guide/overview/">See what it can do</a></p>
     ${picture('project-grid', 'A project with photos from Iceland in Arciva', true)}
   </section>
   ${row('projects', 'The start page with five projects', 'Projects are the heart of it', 'A trip, a client, a day: each gets a project. The same photo can be in several projects with its own edits in each, and is stored only once.', 'guide/projects/', 'How projects work')}
   ${row('compare', 'Two photos side by side', 'Find the best shot', 'Rate with one key, compare up to four photos at the same zoom, and let Arciva group the shots that look alike.', 'guide/choosing/', 'Viewing and choosing')}
   ${row('edit-exposure', 'The editing tools beside a photo', 'Edit without risk', 'Exposure, curves, colour, crop, grain and your own looks. The image in the original never changes, and every step can be undone.', 'guide/editing/', 'All editing tools')}
   ${row('film-photo', 'A developed scan of a negative with the profiles beside it', 'Bring your film along', 'Turn scans of negatives into photos: Arciva inverts them, finds the picture, and keeps camera and film with it.', 'guide/film/', 'Analog photography')}
-  ${row('auto', 'The menu of the automatic corrections', 'Suggestions you can overrule', 'Arciva looks at each photo and suggests exposure, white balance and a straight horizon. You keep, change or undo them. With your own Claude or ChatGPT subscription, an assistant can do whole tasks.', 'guide/suggestions/', 'Suggestions and AI')}
+  ${row('auto', 'The menu of the automatic corrections', 'Suggestions you can overrule', 'Arciva looks at each photo and suggests exposure, white balance and a straight horizon. You keep, change or undo them. Choose Claude Code or OpenAI Codex as your assistant to do whole tasks with your own plan.', 'guide/suggestions/', 'Suggestions and AI')}
   ${row('book', 'A photo book with its pages', 'Make something of it', 'Collages, photo books, films and prints. Or share a gallery by link, and let friends and clients choose their photos.', 'guide/exporting/', 'Export and share')}
   <section class="phones">
-    <div><h2>The same on your phone</h2><p>Install it like an app. Swipe through photos, edit with your thumb, and share from the gallery straight into a project.</p><a href="${base}guide/phone/">Arciva on the phone</a></div>
+    <div><h2>Your library on the go</h2><p>Use the Android app or open your server in a mobile browser. Swipe through photos, edit with your thumb, and share from the gallery straight into a project.</p><a href="${base}guide/phone/">Arciva on the phone</a></div>
     ${picture('phone-grid', 'A project on a phone')}${picture('phone-edit', 'Editing on a phone')}
   </section>
   <footer>Arciva ${version} is an alpha release under the MIT licence. Photos: <a href="${repository}/blob/main/docs/user-guide/images/README.md" rel="noopener">StockSnap</a>. <a href="${repository}" rel="noopener">Source code</a> · <a href="${repository}/issues" rel="noopener">Report a problem</a></footer>
 </main>`
-  return frame({ base, repository, title: 'Arciva: photo projects on your own server', description: 'Arciva is a self-hosted photo archive and editor for projects, on desktop and phone.', body, className: 'start' })
+  return frame({ base, repository, title: 'Arciva: photo projects on Android, desktop and the web', description: 'Organise and edit photos on Android or host a shared library on your own computer.', body, className: 'start' })
 }

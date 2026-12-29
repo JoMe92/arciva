@@ -4,7 +4,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 
 ## Using Arciva
 
-- [User guide](user-guide/README.md): from the first login to the export
+- [User guide](user-guide/README.md): start on Android or sign in to a server, then choose, edit and export photos
   - [What Arciva can do](user-guide/overview.md)
   - [Projects](user-guide/projects.md)
   - [Importing photos](user-guide/importing.md)
@@ -54,7 +54,8 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 ## Understanding the code
 
 - [Architecture overview](architecture/arc42.md) and [decision records](architecture/adrs/README.md)
+- [Large libraries with 50,000 and 200,000 photos](architecture/large-libraries/README.md) (measurements, design and implementation tasks)
 - [Learning hub](learning/README.md): short introductions to the technologies used
 - [Specifications](../openspec/specs): what the application must do, one folder per topic
 - [Comparison with Lightroom and Capture One](feature-comparison.md): what is missing, and in which order it comes
-- [Design system](design-system/README.md): colours, text, elements and patterns of the interface
+- [Design system](design-system/README.md) with guides to [designing a task](design-system/designing.md) and [using the interface with agents](design-system/agents.md)

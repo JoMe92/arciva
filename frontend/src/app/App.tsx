@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react'
+import React, { Suspense, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
@@ -23,32 +23,40 @@ import DamagedPhotosNotice from '../features/hub/components/DamagedPhotosNotice'
 import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportNotice from '../features/hub/components/ImportNotice'
 import ImportStatus from '../features/hub/components/ImportStatus'
-import Splash from '../components/Splash'
-import { pages, sharedToken } from './pages'
+import Splash, { PageLoading } from '../components/Splash'
+import StartWaits from '../features/auth/StartWaits'
+import { lazyFile } from '../components/lazyFile'
+import PageWaits from './PageWaits'
+import { pages } from './pages'
 import { createQueryClient } from './queryClient'
+import { needsServer } from '../shared/native'
 
-const ProjectIndex = lazy(pages.projects)
-const ProjectWorkspace = lazy(pages.workspace)
-const Library = lazy(pages.library)
-const Share = lazy(pages.share)
-const Trash = lazy(pages.trash)
-const ThisPhone = lazy(pages.thisPhone)
-const Similar = lazy(pages.similar)
-const SortOut = lazy(pages.sortOut)
-const People = lazy(pages.people)
-const WhereElse = lazy(pages.whereElse)
-const PhotoMap = lazy(pages.map)
-const Switch = lazy(pages.switch)
-const Devices = lazy(pages.devices)
-const Galleries = lazy(pages.galleries)
-const GalleryPage = lazy(pages.gallery)
-const Creations = lazy(pages.creations)
-const ColorProfiles = lazy(pages.colorProfiles)
-const FilmProfile = lazy(pages.filmProfile)
-const CreationEditor = lazy(pages.creationEditor)
-const SharedGallery = lazy(pages.sharedGallery)
+const ProjectIndex = lazyFile(pages.projects, PageWaits)
+const ProjectWorkspace = lazyFile(pages.workspace, PageWaits)
+const Library = lazyFile(pages.library, PageWaits)
+const Share = lazyFile(pages.share, PageWaits)
+const Trash = lazyFile(pages.trash, PageWaits)
+const ThisPhone = lazyFile(pages.thisPhone, PageWaits)
+const Similar = lazyFile(pages.similar, PageWaits)
+const SortOut = lazyFile(pages.sortOut, PageWaits)
+const People = lazyFile(pages.people, PageWaits)
+const Person = lazyFile(pages.person, PageWaits)
+const WhereElse = lazyFile(pages.whereElse, PageWaits)
+const PhotoMap = lazyFile(pages.map, PageWaits)
+const Switch = lazyFile(pages.switch, PageWaits)
+const Devices = lazyFile(pages.devices, PageWaits)
+const Galleries = lazyFile(pages.galleries, PageWaits)
+const GalleryPage = lazyFile(pages.gallery, PageWaits)
+const Creations = lazyFile(pages.creations, PageWaits)
+const ColorProfiles = lazyFile(pages.colorProfiles, PageWaits)
+const FilmProfile = lazyFile(pages.filmProfile, PageWaits)
+const CreationEditor = lazyFile(pages.creationEditor, PageWaits)
 
-const NotFound = lazy(pages.notFound)
+const NotFound = lazyFile(pages.notFound, PageWaits)
+const OnlyWithServer = lazyFile(pages.onlyWithServer, PageWaits)
+
+/** Without a server, the menus do not lead there, but an old address may. */
+const withServer = (page: React.ReactElement) => (needsServer() ? <OnlyWithServer /> : page)
 
 const AppRoutes: React.FC = () => (
   <BrowserRouter>
@@ -62,28 +70,29 @@ const AppRoutes: React.FC = () => (
       <NewVersion />
     </PageNotices>
     <PageBoundary>
-      <Suspense fallback={<div className="app-screen" />}>
+      <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<ProjectIndex key="projects" />} />
           <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />
           <Route path="/projects/:id" element={<ProjectWorkspace />} />
           <Route path="/library" element={<Library />} />
           <Route path="/share" element={<Share />} />
-          <Route path="/trash" element={<Trash />} />
+          <Route path="/trash" element={withServer(<Trash />)} />
           <Route path="/this-phone" element={<ThisPhone />} />
-          <Route path="/similar" element={<Similar />} />
-          <Route path="/sort-out" element={<SortOut />} />
-          <Route path="/people" element={<People />} />
-          <Route path="/where-else/:thingId" element={<WhereElse />} />
-          <Route path="/map" element={<PhotoMap />} />
-          <Route path="/switch" element={<Switch />} />
-          <Route path="/devices" element={<Devices />} />
-          <Route path="/galleries" element={<Galleries />} />
-          <Route path="/galleries/:id" element={<GalleryPage />} />
-          <Route path="/creations" element={<Creations />} />
-          <Route path="/creations/:id" element={<CreationEditor />} />
-          <Route path="/color-profiles" element={<ColorProfiles />} />
-          <Route path="/color-profiles/film/:id" element={<FilmProfile />} />
+          <Route path="/similar" element={withServer(<Similar />)} />
+          <Route path="/sort-out" element={withServer(<SortOut />)} />
+          <Route path="/people" element={withServer(<People />)} />
+          <Route path="/people/:subjectId" element={withServer(<Person />)} />
+          <Route path="/where-else/:thingId" element={withServer(<WhereElse />)} />
+          <Route path="/map" element={withServer(<PhotoMap />)} />
+          <Route path="/switch" element={withServer(<Switch />)} />
+          <Route path="/devices" element={withServer(<Devices />)} />
+          <Route path="/galleries" element={withServer(<Galleries />)} />
+          <Route path="/galleries/:id" element={withServer(<GalleryPage />)} />
+          <Route path="/creations" element={withServer(<Creations />)} />
+          <Route path="/creations/:id" element={withServer(<CreationEditor />)} />
+          <Route path="/color-profiles" element={withServer(<ColorProfiles />)} />
+          <Route path="/color-profiles/film/:id" element={withServer(<FilmProfile />)} />
           <Route path="/hub" element={<Navigate to="/library" replace />} />
           {/* fallback */}
           <Route path="*" element={<NotFound />} />
@@ -98,10 +107,10 @@ const AppRoutes: React.FC = () => (
 )
 
 const ProtectedApp: React.FC = () => {
-  const { user, initializing } = useAuth()
+  const { user, initializing, waitsFor } = useAuth()
 
   if (initializing) {
-    return <Splash />
+    return waitsFor ? <StartWaits for={waitsFor} /> : <Splash />
   }
 
   if (!user) {
@@ -127,20 +136,12 @@ const ProtectedApp: React.FC = () => {
 
 export default function App() {
   const [client] = useState(createQueryClient)
-  const [token] = useState(() => sharedToken(window.location.pathname))
 
   return (
     <QueryClientProvider client={client}>
-      {token ? (
-        // Visitors have no account, so nothing here may ask for one.
-        <Suspense fallback={<div className="app-screen" />}>
-          <SharedGallery token={token} />
-        </Suspense>
-      ) : (
-        <AuthProvider>
-          <ProtectedApp />
-        </AuthProvider>
-      )}
+      <AuthProvider>
+        <ProtectedApp />
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

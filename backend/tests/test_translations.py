@@ -1,6 +1,7 @@
 """The interface translates what the server says, so both have to know the same sentences."""
 
 import ast
+import json
 import re
 from pathlib import Path
 
@@ -15,15 +16,40 @@ _APP = _MAIN / "mobile/android/app/src/main/kotlin/io/github/jome92/arciva"
 _ANSWERS_OF_THE_APP = (_APP / "ServerRequests.kt", _APP / "card/CardWorker.kt")
 
 
+def _reasons_not_to_save() -> set[str]:
+    """Why the app could not put a shared photo into the gallery."""
+    photos = (_APP / "share/SharedPhotos.kt").read_text("utf-8")
+    plugin = (_APP / "share/SharePlugin.kt").read_text("utf-8")
+    save = plugin.split("fun save(call: PluginCall)")[1].split("@PluginMethod")[0]
+    return set(re.findall(r'throw NotSaved\("([^"]+)"\)', photos)) | set(
+        re.findall(r'call\.reject\("([^"]+)"', save)
+    )
+
+
 def _sentences_of_the_app() -> set[str]:
     """The app for phones answers in place of the server when it holds a request back, and
-    says why a file of a memory card failed."""
+    says why a file of a memory card or a shared photo failed."""
     code = "".join(path.read_text("utf-8") for path in _ANSWERS_OF_THE_APP)
-    return set(re.findall(r'const val \w+ =\s+"([^"]+)"', code))
+    constants = set(re.findall(r'const val \w+ =\s+"([^"]+)"', code))
+    return constants | _reasons_not_to_save()
+
+
+def _descriptions_of_profiles() -> set[str]:
+    profiles = json.loads(_MAIN.joinpath("native/src/profiles.json").read_text("utf-8"))
+    return {profile["description"] for profile in profiles}
+
+
+def _names_of_films_and_print_styles() -> set[str]:
+    path = _MAIN / "backend/app/knowledge/film_profiles.json"
+    names = {
+        profile["name"] for profile in json.loads(path.read_text("utf-8"))["profiles"]
+    }
+    # Alone, it is a format, see `develop_film`.
+    return names - {"Portrait"} | {"Portrait print"}
 
 
 def _sentences_of_the_server() -> set[str]:
-    found = set()
+    found = _descriptions_of_profiles() | _names_of_films_and_print_styles()
     for folder in ("app", "worker", "helper", "desktop"):
         for path in (_MAIN / "backend" / folder).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -53,6 +79,23 @@ def test_translated_sentences_are_still_used(path: Path) -> None:
     assert len(keys) > 100
     known = _sentences_of_the_server() | _sentences_of_the_app()
     assert [key for key in keys if _VALUE.sub("{}", key) not in known] == []
+
+
+@pytest.mark.parametrize("path", _TRANSLATIONS, ids=lambda path: path.parent.name)
+def test_reasons_not_to_save_a_shared_photo_are_translated(path: Path) -> None:
+    reasons = _reasons_not_to_save()
+    assert len(reasons) == 6
+    assert reasons - set(_keys(path)) == set()
+
+
+@pytest.mark.parametrize("path", _TRANSLATIONS, ids=lambda path: path.parent.name)
+def test_camera_profiles_are_translated(path: Path) -> None:
+    assert _descriptions_of_profiles() - set(_keys(path)) == set()
+
+
+@pytest.mark.parametrize("path", _TRANSLATIONS, ids=lambda path: path.parent.name)
+def test_print_styles_are_translated(path: Path) -> None:
+    assert _names_of_films_and_print_styles() - set(_keys(path)) == set()
 
 
 def _texts_in(node: ast.AST | None) -> set[str]:

@@ -73,7 +73,8 @@ Only for the owner, and changes need `own_password`:
 | `POST /v1/uploads/check` | Which of up to 1000 files the account has. Takes `checksums` (SHA-256, lowercase hex), answers with a `state` for each: `new`, `present`, `trashed` or `deleted`. |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
 | `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file, its `sha256`, and the `source`: `phone` from the backup of a phone, `not-phone` if it is from a memory card or drive, or `unknown`. Without it, a file from the app is `unknown`, also if its page sends it (`ArcivaApp` in the `User-Agent`), and any other file has no source. If the answer says `known`, the account has the file: skip the bytes and complete it. |
-| `POST /v1/uploads/begin` | Announce up to 50 `files` at once, with an optional `project_id`. For large imports. The answer has for each file, in the same order, either an `upload` as above, the `existing_id` of the photo if the account has the file (then nothing is left to do), or an `error` with its `status`: 413 if the file is too large, 507 if there is no space left for it. If there is none for any of them, the whole answer is 507. |
+| `POST /v1/uploads/begin` | Announce up to 50 `files` at once, with an optional `project_id`. For large imports. The answer has for each file, in the same order, either an `upload` as above, the `existing_id` of the photo if the account has the file (then nothing is left to do), or an `error` with its `status`: 413 if the file is too large, 507 if there is no space left for it. If there is none for any of them, the whole answer is 507. A file whose earlier upload was given up goes on with the same photo. |
+| `POST /v1/uploads/left` | The page that announced these files closes and does not send them any more. Takes up to 200 `asset_ids`. Their photos then have `NOT_UPLOADED` among their `metadata_warnings`, otherwise ten minutes after they were announced. |
 | `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Finish: true`, the processing starts at once, and `complete` below is not needed. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
 | `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
 | `POST /v1/uploads/{asset_id}/from-window` | Only for the window of the desktop application: the server copies the file from a folder that was chosen there, see below. Takes `folder`, `path`, `offset`, `length` and `finish`, and answers like `PUT`. Same header. |
@@ -137,8 +138,9 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `POST /v1/assets/{id}/selections` | Make an exact mask from rough places: `sky`, `object`, `outline` or `brush` |
 | `POST /v1/assets/{id}/mask-view` | The photo with a mask in red and a grid, `X-Covered` has its share |
 | `POST /v1/edit-tools/fill` | Fill the transparent places of a PNG, for devices that cannot do it |
+| `POST /v1/assets/{id}/objects/prepare` | Look at a photo before the first object is chosen in it, so that it is found fast |
 | `GET /v1/edit-models/{name}` | A model for devices that can |
-| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo |
+| `GET /v1/assets/{id}/profiles` | Camera profiles for a RAW photo. `check=false` answers before the file is read |
 | `GET /v1/assets/{id}/developed/{profile}/{size}` | A RAW photo with a profile, as `preview` or `thumb` |
 | `POST /v1/assets/{id}/reprocess` | Process the photo again, for example a RAW photo that an older version imported |
 
@@ -167,7 +169,7 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, how many photos of the user wait, and which ones were damaged lately, with the reasons and their projects |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
-| `GET /v1/image-hub/similar` | Groups of similar photos |
+| `GET /v1/image-hub/similar` | Groups of similar photos found so far. The worker compares in the background: `compared` of `photos` are done |
 | `POST /v1/image-hub/similar/keep` | All photos of a group stay, so it is not shown again. `kept: false` brings it back |
 | `GET`, `PUT /v1/settings/image-hub` | What a photo gets when it is added to another project, as `metadata_inheritance` |
 | `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
@@ -177,6 +179,9 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
+| `GET /v1/subjects/{id}/photos`, `POST /v1/subjects/{id}/answers` | All photos of somebody, the least certain first, and which of them are right or wrong |
+| `GET /v1/subjects/unknown`, `PUT /v1/things/name` | Clear faces that belong to nobody, and one name for several |
+| `GET /v1/subjects/questions`, `POST /v1/subjects/{id}/merge` | Groups that may be the same person, and that they are |
 | `GET /v1/subjects`, `PATCH`, `DELETE /v1/subjects/{id}` | Everybody and everything with a name or in a group. The filters `things` (kinds) and `subjects` find the photos. |
 | `POST /v1/image-hub/assets:turn`, `assets:date`, `assets:place`, `assets:texts`, `assets:film` | Turn photos, change the capture date, the place, title, caption, keywords and copyright, or the data of the film |
 | `GET /v1/image-hub/film-data` | What was entered for other photos on film, the most frequent first |
@@ -185,15 +190,25 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `POST /v1/projects/{id}/merges:preview`, `POST /v1/projects/{id}/merges` | Merge photos to HDR or a panorama: a small JPEG of the result, or a new photo that the worker makes |
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
-| `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login** |
+| `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login**. The same on the [gallery host](../gallery-host.md) |
+| `GET /v1/shared/{token}/download` | All photos as ZIP, or those in `numbers`, such as `1,4,7`, if the owner offers downloads. Up to 30 in an hour. 409 while photos are still added |
 | `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos with everything visitors said, mark it as seen, and make the copies again with the edits of now |
+| `GET /v1/galleries/project/{project_id}` | For photos still in this project, the asset ID, whether a visitor chose the photo, the number of open visitor comments and the IDs of galleries with photo comments. The owner reads the text in the gallery detail. A shaped comment there includes the `frame` of its copy, or `null` if unknown. |
+| `POST /v1/galleries/{id}/publish` | Move a gallery of this server to the [gallery host](../gallery-host.md). It gets a new link. What visitors said before stays, with `earlier: true`. `password` is only needed if `password_again` is true |
 | `POST /v1/galleries/{id}/photos`, `DELETE …/photos/{number}`, `GET …/photos/{number}/{thumb, preview}` | Add and remove photos, and the copies that visitors see, for the owner also after the link has ended |
-| `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. Only for galleries on the [gallery host](../gallery-host.md) |
+| `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. The IDs of comments and visitors at this server are negative |
 | `GET`, `PUT`, `DELETE /v1/gallery-host`, `POST /v1/gallery-host/fly` | Connection to the gallery host, only for the owner of the server |
+| `GET /v1/gallery-host/image` | Whether Fly.io can load the image for a new gallery host. Only for the owner |
+| `POST /v1/gallery-host/need`, `GET …/space` | About how much a gallery of these photos needs, and what is free. Empty values: the gallery host does not say it |
+| `PUT /v1/gallery-host/limit`, `POST …/fly/storage` | Limit of traffic for one day, and more storage at Fly.io, which needs `price_accepted`. Only for the owner |
 | `GET /v1/galleries/{id}/selection`, `POST …/selection/reopen` | What visitors chose, and let them change it again after they have sent it |
-| `PUT /v1/shared/{token}/choices/{number}`, `POST …/choices/send` | Visitors choose a photo or write about it, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent. |
+| `PUT /v1/shared/{token}/me` | Visitors say their name. A cookie then knows them. Without it, the rest answers 401 |
+| `PUT /v1/shared/{token}/marks/{number}`, `POST …/send` | Visitors choose a photo or give it stars, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent |
+| `PUT /v1/shared/{token}/marks` | Choose up to 2000 photos at once, with `numbers` and `chosen`. Their stars stay. 404 if one of them is not there, and then nothing changes |
+| `POST /v1/shared/{token}/comments`, `DELETE …/comments/{id}` | Visitors write about a photo or the gallery, and take it back |
 | `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |
-| `GET`, `PUT /v1/looks`, `DELETE /v1/looks/{id}` | Own looks |
+| `GET`, `PUT /v1/looks`, `PATCH`, `DELETE /v1/looks/{id}` | Own looks. `PUT` replaces the one of the same name, `PATCH` changes `name`, `category` (the group, may be empty) and `adjustments`. 409 if the name is taken, also if only capital letters differ |
+| `GET`, `POST /v1/layer-presets`, `PATCH`, `DELETE /v1/layer-presets/{id}` | Own templates for layers in their order: `name`, `opacity`, `adjustments`, `start`, `mask` and `brush`, or a `group` of 2 to 16 such layers. Parts of a mask that were painted or found are left out. `PATCH` with `position` moves one. 409 if the name is taken |
 | `GET`, `PUT /v1/projects/{id}/assets/{id}/versions`, `DELETE …/versions/{id}` | Versions of the edits of a photo in a project |
 | `GET`, `POST /v1/trash` | List the trash, move photos there |
 | `POST /v1/trash/restore`, `/v1/trash/delete` | Restore, delete for good |
@@ -248,13 +263,17 @@ A device gets changes with `GET /v1/image-hub/changes` and `GET /v1/projects/{id
 
 The edits of a photo (`quick_fix`) contain the values themselves: `profile` or `ownProfile` (id, name, look), `calibration` (id, name, lights), `neutral`, and `lut` (`externalId` is the SHA-256 of the table, `name`, `intensity`). `GET /v1/assets/{id}/developed/…?values=` shows a RAW photo with the first four.
 
+`look` is a look over the photo's own light and color: `id` and `name` only say which one it is, `strength` goes from 0 to 1, and `adjustments` has the values of a layer and `lut`, `grain` and `vignette`. `geometry.corners` are the four places of the upright photo that become its corners, and `geometry.guides` says how they were found. `grain.profile` chooses grain that behaves like film.
+
+A request that saves edits replaces all of them, except for `film`, `layers`, `retouch`, `lut`, `look`, `ownProfile`, `calibration` and `neutral`. These stay if they are missing, because a page from before an update does not know them; send `null` to remove one. If `look` is missing, the corners, guides and the profile of the grain stay as well.
+
 ## Drafts
 
 Collages, posts, photo books and films made of photos. `/docs` on a development server shows the format of the document.
 
 | Request | Purpose |
 | --- | --- |
-| `GET`, `POST /v1/creations` | List the drafts with their first page, save a new one. With `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
+| `GET`, `POST /v1/creations` | List the drafts with their first page and the `project_title`, save a new one. `GET` with `project_id` lists the drafts of one project. In `POST` with `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
 | `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
 | `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
 | `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. For pages in millimetres, `bleed` is more paper on each side for the print shop. Answers with the `job_id` of an [export job](export-service.md) |
@@ -273,18 +292,25 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 | Request | Effect |
 | --- | --- |
-| `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
+| `GET`, `PUT /v1/ai` | State of the AI functions, including the selected `program_id` and available `programs` with installation status. To switch on, send `enabled: true`, `account` and the displayed `program` ID so a stale choice can be rejected |
+| `POST /v1/ai/codex/sign-in` | With the displayed `account`, start a Codex device login or resume the pending one. Returns the attempt `id` and one-time `code` for `https://auth.openai.com/codex/device`. Do not cache or log the code. Leaves the program choice and activation unchanged |
+| `GET`, `DELETE /v1/ai/codex/sign-in/{id}` | Whether this account still waits for the attempt, or stop waiting (204). An ended attempt can also mean failure. Check `signed_in` in the AI or search settings for success |
+| `PUT /v1/ai/program` | Choose `program` (`claude` or `codex`) for photos and chat for the displayed `account` while AI is off. Returns the updated AI state. A different signed-in account, a missing program or active AI gives 409 |
 | `PUT /v1/ai/phone` | Whether the AI may see the photos of a phone (`consent`): `no`, `yes`, or `photos` for all but screenshots and documents. `GET /v1/ai` has it as `phone`, and `phone_answered` says whether the user has answered at all. A photo that may not be sent also keeps its description on the server. With `account`, the ID of the account that the page shows, the answer is 409 if somebody else is logged in by now. `PUT /v1/ai` takes it as well |
 | `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
 | `GET /v1/ai/photos/{id}` | The reasons of a suggested rating. For phone photos also `worth`: how much the owner would miss it in a year (`missed`, 0 to 100), why it could go, and whether it is `suggested` for deletion |
 | `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. The search goes on if the connection ends. The same question gets the answer of the running search, or the one from the last ten minutes. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings and picks of the photos in a project, and which could go (`discard`). Descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
-| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. The latest 30 are kept. |
+| `GET /v1/agent/chats` | All chats of the account, with those in the archive, the one used last first. `working` names the chat and the request the assistant works on. An account has one at a time. |
+| `GET /v1/agent/chats/{id}/turns` | The newest 100 requests of a chat. `earlier` says how many it leaves out. |
+| `PATCH /v1/agent/chats/{id}` | Rename a chat (`title`), put it into a project or none (`project_id`), move it to the archive or back (`archived`) |
+| `DELETE /v1/agent/chats/{id}` | Delete a chat with its requests and example pictures. What it changed stays. 409 while the assistant works in it. |
+| `GET`, `POST /v1/agent/turns` | The requests of the chat that was used last, and a new request. It names its chat with `chat_id`. An id that no chat has begins one, in the project of `context`, so the page chooses it. `context` says what the user sees: project, photo, selection, and the open `dialog` with its `part` and the `failure` it shows, never what is in its fields. Without one, the request goes to the chat that was used last. A request with the `id` of an earlier one is not started again, but answered with that one. The newest 30 answers of an account can be undone and continued; older ones have `undo: "expired"` and `old: true`. 409 while the assistant works, also in another chat. |
+| `POST /v1/agent/pictures?chat_id=`, `GET /v1/agent/pictures/{id}` | An example picture for a request, as the body. It belongs to the chat, and is deleted with it. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question (with the `id` of one of its `choices`, if there are any), undo an answer. A large one takes a while, and everything else in the chat is answered with 409 until then. |
-| `POST /v1/agent/turns/{id}:continue` | Go on with the last answer after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |
-| `POST /v1/agent/pictures`, `GET /v1/agent/pictures/{id}` | An example picture for a question in the chat. The file is the body of the request. |
+| `POST /v1/agent/turns/{id}:continue` | Go on with the last answer of its chat after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |
 | `GET`, `PATCH /v1/ai/search/settings` | How the search by meaning is prepared, and who answers it |
 | `PUT`, `DELETE /v1/ai/search/key` | An own key for the service that compares texts. It is tried before it is saved, and stored encrypted |
 | `POST /v1/image-hub/assets:find-turns` | Find photos that are not upright |
@@ -322,7 +348,9 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `upload-sources` for `not-phone` and `unknown` in an upload, `photo-kinds` for their kinds, `phone-ai` for what the AI may see of a phone and suggests to delete, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, and `library-order` for the parameter `sort` of the library.
+`GET /v1/features` names what the server can do, for apps that are newer than it. `codex-sign-in` offers device login in the AI settings. `photo-source` stands for everything about the `source` of photos, `upload-sources` for `not-phone` and `unknown` in an upload, `photo-kinds` for their kinds, `phone-ai` for what the AI may see of a phone and suggests to delete, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, `library-order` for the parameter `sort` of the library, `gallery-deliveries` for `delivers_id` of a new gallery, and `gallery-host-again` for `existing` when a gallery host is set up at Fly.io.
+
+`look-steps` stands for all of these in edits: a look as a step (`look`), `corners` and `guides` of `geometry`, everything of `grain` but `amount` and `size`, `aside` of `blackWhite`, and `preset` of a layer. It also stands for `category` and `over` of saved looks. A server without it leaves them out and answers that the edits are saved, so the app does not send them there. `backend/tests/fixtures/edit_fields.json` lists every field of the edits with the name that stands for it, and a test fails if one is missing.
 
 `GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
 

@@ -68,7 +68,7 @@ export default function PwaInstallPrompt() {
   }
 
   return (
-    <div className="install-hint" role="status" aria-live="polite">
+    <div className="install-hint beside-agent" role="status" aria-live="polite">
       {promptVisible && (
         <div className="install-hint__card">
           <div>

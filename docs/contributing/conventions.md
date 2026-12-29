@@ -27,6 +27,40 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 
 ## Checks
 
+### During development
+
+Run one failing example or test file while editing. For example, from the repository root with the development environment active:
+
+```bash
+python -m pytest -q backend/tests/test_accounts.py -x
+pnpm --filter ./frontend test --run --maxWorkers=2 src/shared/trapTab.test.tsx
+```
+
+Vitest without `--run` watches for changes in an interactive terminal. Use it for an editing session and stop it afterwards. Reuse installed packages. Install again after a dependency or lockfile change. Use [pnpm 12](../frontend/setup.md#install-the-packages) and run `npm ci` in `website/` before its first test.
+
+### Before a pull request or handoff
+
+For a localised change, check the changed files and the affected behaviour once. Use the following from the root:
+
+```bash
+python tools/check.py --plan
+python tools/check.py
+# Add existing tests when the change itself includes no test, or needs more coverage.
+python tools/check.py backend/tests/test_accounts.py frontend/src/shared/trapTab.test.tsx
+```
+
+The helper compares with the common ancestor of `origin/develop` and your branch, including staged, unstaged and new files. Use `--base HEAD` for uncommitted changes only, or name another base. It prints each command and its duration and stops on failure. It runs the following checks in sequence:
+
+- Black and flake8 on changed backend Python files, ESLint on changed TypeScript sources, changed and explicitly named test files, and checks for shared inputs such as translations and fixtures. Targeted pytest runs use one process, Vitest at most two workers.
+- Website tests for changes under `docs/` or `website/` and for the frontend files the site uses. Design system pages also run the frontend tests that read them.
+- The selection tests when you edit the helper. Run them directly with `python -m unittest tools.test_check`.
+
+When Python or TypeScript changes without a test in that part, pass a test file explicitly. Review the plan for omissions. A changed test can cover only one of several changes. For Rust, mobile, packaging and workflows, check the affected part separately. For text outside the website with no executable examples, review links and run `git diff --check`.
+
+### When to run full checks
+
+Run the full checks below for each affected part when changing shared infrastructure (database schema, account isolation, common test setup, dependencies or build configuration), when the impact is unclear, or when CI will not cover it. For a failure, isolate it first and rerun the affected checks after the fix. For a narrow change with passing focused tests, leave the full suite and production builds to CI. Check the results before merging. A full run on the same inputs already includes its focused tests.
+
 | Part | Commands |
 | --- | --- |
 | Backend, in `backend/` | `black --check .`, `flake8 .`, `pytest -q` |
@@ -35,21 +69,22 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 | Website, in `website/` | `npm ci`, `npm test` |
 | Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
 
-CI uses `black` 24.3.0. It runs the backend tests in several processes, and those marked `alone` afterwards, see [Test](../backend/dev-guide.md#test). The tests of the frontend also read `docs/design-system/`, so run them after a change there.
+CI uses `black` 24.3.0. It runs the backend tests in several processes, and those marked `alone` afterwards, see [Test](../backend/dev-guide.md#test). If a frontend test starts reading a file outside `frontend/`, update the workflow paths and `external_tests` in `tools/check.py` together.
 
 ## CI
 
 | Workflow | Task |
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
-| `frontend-ci.yml` | Lint, tests and build. Also builds the interface in the Dockerfile, as somebody does who [builds the image alone](../installation.md#option-a-build-it-yourself) |
+| `frontend-ci.yml` | For pull requests confined to backend, docs and specifications, run only the frontend tests that read those inputs. The design rules only read the names of Python tests, so editing one in place needs no frontend run. Other matching changes and pushes to develop and main run lint, tests and both builds, including the [Dockerfile](../installation.md#option-a-build-it-yourself). |
+| `interface-texts.yml` | Runs the tests of the backend that read the interface and the app |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
 | `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |
 | `codeql.yml` | Looks for security holes in our own code: Python, TypeScript, Rust and the workflows |
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
-| `docker-release.yml` | Publishes the image, and the one of the gallery host as `gallery-host-VERSION` |
+| `docker-release.yml` | Publishes the image, and the one of the gallery host as a package of its own. Then checks that everybody can load the latter (`tools/image/is_public.sh`) |
 | `ios.yml` | Builds and tests the app for iPhone. Runs only when it is started by hand |
 | `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release. If a pull request changes only `frontend/`, it uses only `linux-x64`, and of the backend tests only those that read the interface |
 | `ci-cache.yml` | Builds the native module for `desktop.yml` and downloads its packages, so that pull requests do not have to. Releases do not use this |
@@ -89,7 +124,7 @@ tools/sbom/check.sh source
 
 1. Set the new version in `backend/app/version.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`. Use a merge commit, not a squash, so that `main` has the whole history. Then merge `main` back into `develop`, also with a merge commit.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
-3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`, and the gallery host as `gallery-host-X.Y.Z`.
+3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`, and the gallery host as `ghcr.io/jome92/arciva-gallery-host`. If **Everybody can load the gallery host** fails, nobody can set one up at Fly.io with this version: the package is private, as every new one. Open it at GitHub under **Packages → arciva-gallery-host → Package settings → Change visibility**, and run the job again. A public package can never be made private again.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
 5. `android.yml` attaches the [signed app](../mobile/android.md#signed-app) `arciva-android.apk` and its checksum `arciva-android.apk.sha256`. The user guide links to the one of the newest release.
 6. `docker-release.yml` also attaches the SBOMs of the source code and the image. The check from step 3 stops the image if it finds a serious vulnerability with a fix: update the package, and publish a new version.

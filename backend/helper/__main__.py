@@ -86,8 +86,11 @@ async def _run(folder: Path, known: login.Login, background: bool) -> int:
             print(text, flush=True)
 
     graphics = None
-    if helping.choices_of(folder).get("graphics") is True:
-        graphics = Graphics(autostart.command(folder.parent, "--try-graphics"))
+    if helping.choices_of(folder).get("graphics") is not False:
+        graphics = Graphics(
+            autostart.command(folder.parent, "--try-graphics"),
+            folder / "graphics-crashes",
+        )
         model_sessions.card = graphics.open
 
     def reason_to_wait() -> str | None:
@@ -188,6 +191,7 @@ def main(
     if graphics:
         folder.mkdir(parents=True, exist_ok=True)
         helping.choices_of(folder).set("graphics", graphics == "on")
+        (folder / "graphics-crashes").unlink(missing_ok=True)
     if disconnect:
         known = login.load(folder)
         # A running helper notices it, and ends.

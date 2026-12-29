@@ -1,6 +1,10 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  'Your photos on this phone': 'Deine Fotos auf diesem Handy',
+  'Choose albums and edit photos without an account. You can connect a server later in Settings.':
+    'Wähle Alben aus und bearbeite Fotos ohne Konto. In den Einstellungen kannst du später einen Server verbinden.',
+  'Use on this phone': 'Auf diesem Handy verwenden',
   // components/ActionBar.tsx
   'Selected photos': 'Ausgewählte Fotos',
   More: 'Mehr',
@@ -39,6 +43,8 @@ const texts: Texts = {
   'User guide': 'Anleitung',
   'Log out': 'Abmelden',
   'Could not log out. {message}': 'Das Abmelden hat nicht geklappt. {message}',
+  'Your server did not send the present stars and edits. Try again.':
+    'Dein Server hat die aktuellen Sterne und Bearbeitungen nicht geschickt. Versuche es noch einmal.',
   // components/AppearanceSettings.tsx
   'Automatic ¦ short': 'Auto',
   System: 'System',
@@ -71,6 +77,8 @@ const texts: Texts = {
     'Du wurdest abgemeldet. Die Sicherung geht weiter, sobald du dich wieder anmeldest.',
   'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.':
     'In diesem Netzwerk hat ein anderes Gerät die Adresse deines Servers. Die Sicherung wartet auf deinen. Wenn er neu eingerichtet wurde, wähle ihn auf der Anmeldeseite noch einmal aus.',
+  'Arciva cannot read its library on this phone. Until then, nothing is sent, as you may have removed some of the photos. The backup tries it again by itself. If this stays, restart the phone.':
+    'Arciva kann seine Bibliothek auf diesem Handy nicht lesen. Bis dahin wird nichts gesendet, denn du hast vielleicht Fotos davon entfernt. Die Sicherung versucht es von selbst wieder. Bleibt das so, starte das Handy neu.',
   'The server does not answer. The backup tries it again later.':
     'Der Server antwortet nicht. Die Sicherung versucht es später noch einmal.',
   'There are no photos in the chosen albums.': 'In den ausgewählten Alben sind keine Fotos.',
@@ -179,8 +187,12 @@ const texts: Texts = {
   Later: 'Später',
   'Load it': 'Laden',
   // components/NoticeBar.tsx
-  Undo: 'Rückgängig',
   'Close message': 'Meldung schließen',
+  // components/WorkMessage.tsx
+  '{value} s': '{value} s',
+  'Loading the model': 'Modell wird geladen',
+  'Loading the model, {value}': 'Modell wird geladen, {value}',
+  '{value} more after this': 'Danach noch {value}',
   // components/OfflineNotice.tsx
   'Another account is logged in. Try again.':
     'Ein anderes Konto ist angemeldet. Versuche es noch einmal.',
@@ -262,10 +274,20 @@ const texts: Texts = {
   'Got it': 'Verstanden',
   // components/RawPlaceholder.tsx
   'Placeholder image': 'Platzhalterbild',
+  // components/NoConnection.tsx
+  'Nothing is lost. This loads by itself as soon as the connection is back.':
+    'Es ist nichts verloren. Sobald die Verbindung wieder da ist, wird das hier von selbst geladen.',
   // components/SaveStatus.tsx
   '{waiting} not saved yet': '{waiting} noch nicht gespeichert',
   'No connection': 'Keine Verbindung',
   'The server does not answer': 'Der Server antwortet nicht',
+  'The server has not answered yet. Try again.':
+    'Der Server hat noch nicht geantwortet. Versuche es noch einmal.',
+  'The server needs an update to save this': 'Der Server braucht ein Update, um das zu speichern',
+  'The server needs an update for this. Update Arciva there first.':
+    'Der Server braucht dafür ein Update. Aktualisiere zuerst dort Arciva.',
+  'The server needs an update for this. Arciva does not send it, as a part would be lost.':
+    'Der Server braucht dafür ein Update. Arciva sendet es nicht, weil ein Teil verloren ginge.',
   '{why}. {what}. Arciva keeps the changes on this device and tries again by itself.':
     '{why}. {what}. Arciva behält die Änderungen auf diesem Gerät und versucht es von selbst noch einmal.',
   '{waiting} unsaved': '{waiting} ungespeichert',
@@ -300,12 +322,13 @@ const texts: Texts = {
     'Fragt einmal am Tag bei GitHub nach. GitHub sieht dabei die Internetadresse dieses Servers, sonst nichts.',
   'Version {version} is available. <0>What is new</0>':
     'Version {version} ist verfügbar. <0>Was ist neu?</0>',
-  // components/libraryPages.ts
+  // components/navPages.ts
+  'All projects': 'Alle Projekte',
+  'Back to the projects': 'Zurück zu den Projekten',
   'All photos': 'Alle Fotos',
   Map: 'Karte',
   'People and things': 'Personen und Dinge',
   'Similar photos': 'Ähnliche Fotos',
-  Collages: 'Collagen',
   'Shared galleries': 'Geteilte Galerien',
   'Color profiles': 'Farbprofile',
   Trash: 'Papierkorb',
@@ -320,6 +343,8 @@ const texts: Texts = {
   'This action cannot be undone.': 'Das lässt sich nicht rückgängig machen.',
   'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.':
     'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Originale bleiben, wenn du unten nichts anderes auswählst.',
+  'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The photos stay in Arciva and in the gallery. New photos of its albums belong to no project then.':
+    'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Fotos bleiben in Arciva und in der Galerie. Neue Fotos aus seinen Alben gehören dann zu keinem Projekt.',
   'Type <0>“{normalizedTitle}”</0> to confirm':
     'Gib zur Bestätigung <0>„{normalizedTitle}“</0> ein',
   'Photos of this project': 'Fotos dieses Projekts',
@@ -350,6 +375,7 @@ const texts: Texts = {
   'Half frame': 'Halbformat',
   'Black and white': 'Schwarzweiß',
   'Film data': 'Filmdaten',
+  'Film data…': 'Filmdaten…',
   'The film data of the photo could not be loaded.':
     'Die Filmdaten des Fotos konnten nicht geladen werden.',
   'Please enter numbers for ISO, aperture and frame.':
@@ -433,6 +459,7 @@ const texts: Texts = {
     'Die Originale bleiben unverändert. Exporte enthalten den Ort nur, wenn du das auswählst.',
   // components/modals/PhotoTextsDialog.tsx
   'Title and keywords': 'Titel und Stichwörter',
+  'Title and keywords…': 'Titel und Stichwörter…',
   'The texts of the photo could not be loaded.':
     'Die Texte des Fotos konnten nicht geladen werden.',
   'The texts could not be changed.': 'Die Texte konnten nicht geändert werden.',
@@ -495,6 +522,14 @@ const texts: Texts = {
   'New password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Neues Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Recent activity': 'Letzte Aktivitäten',
+  // features/auth/AuthContext.tsx
+  'You are not logged in yet, because the last logout on this phone is not finished. Try again in a moment. {message}':
+    'Du bist noch nicht angemeldet, weil das letzte Abmelden auf diesem Handy noch nicht abgeschlossen ist. Versuch es gleich noch einmal. {message}',
+
+  // features/auth/StartWaits.tsx
+  'The server has a problem': 'Der Server hat ein Problem',
+  'Nothing is lost. Arciva goes on by itself as soon as the server answers again.':
+    'Es ist nichts verloren. Arciva macht von selbst weiter, sobald der Server wieder antwortet.',
   // features/auth/AuthGate.tsx
   'Authentication failed': 'Anmeldung fehlgeschlagen',
   'Log in': 'Anmelden',
@@ -524,6 +559,38 @@ const texts: Texts = {
   'Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this server, the owner can set a new password for you. If you are the owner, <0>set it on the server</0>.':
     'Arciva verschickt keine E-Mails. Frag, wer diesen Server betreibt: Unter Einstellungen, Konten dieses Servers, lässt sich ein neues Passwort für dich festlegen. Wenn du ihn selbst betreibst, <0>lege es auf dem Server fest</0>.',
   '{host} · Change server': '{host} · Server wechseln',
+  // features/auth/LogoutDialog.tsx
+  'Logging out…': 'Wird abgemeldet…',
+  'Arciva is copying your projects to this phone. With many projects, this can take a minute.':
+    'Arciva kopiert deine Projekte auf dieses Handy. Bei vielen Projekten kann das eine Minute dauern.',
+  'Remove and log out': 'Entfernen und abmelden',
+  'You are logged out': 'Du bist abgemeldet',
+  'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}':
+    'Die Bibliothek dieses Handys ließ sich nicht so ändern, wie du wolltest. Was davon noch da ist, ist gesperrt. {message}',
+  'The app could not leave the server, so nobody sees the library of this phone for now. Nothing of it is lost: it comes back when you log in to this account again. {message}':
+    'Die App konnte den Server nicht verlassen, deshalb sieht gerade niemand die Bibliothek dieses Handys. Nichts davon ist verloren: Sie ist wieder da, wenn du dich mit diesem Konto anmeldest. {message}',
+  '{n} change has not reached the server and is gone for good.':
+    '{n} Änderung ist nicht auf dem Server angekommen und ist dann endgültig weg.',
+  '{n} changes have not reached the server and are gone for good.':
+    '{n} Änderungen sind nicht auf dem Server angekommen und sind dann endgültig weg.',
+  'All changes have reached the server.': 'Alle Änderungen sind auf dem Server angekommen.',
+  'Projects, stars and edits are removed from this phone. The photos stay in the gallery, and nothing on the server changes.':
+    'Projekte, Sterne und Bearbeitungen werden von diesem Handy entfernt. Die Fotos bleiben in der Galerie, und auf dem Server ändert sich nichts.',
+  '{n} change is only on this phone. The server does not have it yet.':
+    '{n} Änderung ist nur auf diesem Handy. Der Server hat sie noch nicht.',
+  '{n} changes are only on this phone. The server does not have them yet.':
+    '{n} Änderungen sind nur auf diesem Handy. Der Server hat sie noch nicht.',
+  'Projects, stars and edits on this phone': 'Projekte, Sterne und Bearbeitungen auf diesem Handy',
+  'Keep locked': 'Gesperrt behalten',
+  'Nobody sees them until you log in again. That needs this server and this account.':
+    'Niemand sieht sie, bis du dich wieder anmeldest. Dafür braucht es diesen Server und dieses Konto.',
+  'Open on this phone': 'Offen auf diesem Handy',
+  'Arciva goes on without a server. Whoever has this phone sees them. With your next login, they belong to this account again.':
+    'Arciva läuft ohne Server weiter. Wer dieses Handy hat, sieht sie. Mit deiner nächsten Anmeldung gehören sie wieder zu diesem Konto.',
+  'Not possible, because this phone already has projects without an account.':
+    'Geht nicht, weil dieses Handy schon Projekte ohne Konto hat.',
+  'The photos stay in the gallery of the phone.': 'Die Fotos bleiben in der Galerie des Handys.',
+  '{host} · Back to this phone without a server': '{host} · Zurück zu diesem Handy ohne Server',
   // features/auth/AuthPage.tsx
   'Organize once, find forever.': 'Einmal ordnen, immer finden.',
   // features/auth/Devices.tsx
@@ -681,6 +748,7 @@ const texts: Texts = {
   'The file has no track with times.': 'Die Datei enthält keinen Track mit Uhrzeiten.',
   // shared/hooks/useFilmData.ts
   'Change film data': 'Filmdaten ändern',
+  'Change film data…': 'Filmdaten ändern…',
   'The photos had this film data already.': 'Die Fotos hatten diese Filmdaten schon.',
   'The film data could not be changed. {reason}':
     'Die Filmdaten konnten nicht geändert werden. {reason}',
@@ -696,6 +764,7 @@ const texts: Texts = {
   'Date of {count} changed.{missed}': 'Datum von {count} geändert.{missed}',
   // shared/hooks/usePhotoPlaces.ts
   'Change place': 'Ort ändern',
+  'Change place…': 'Ort ändern…',
   'No photo fits. Check the time zone, or whether the photos have a place already.':
     'Kein Foto passt. Prüfe die Zeitzone und ob die Fotos schon einen Ort haben.',
   'The places were right already.': 'Der Ort stimmte schon.',
@@ -733,10 +802,12 @@ const texts: Texts = {
   // shared/shortcuts.ts
   'With a layer chosen': 'Mit gewählter Ebene',
   'Brush for the mask': 'Pinsel für die Maske',
-  'Eraser for the mask': 'Radierer für die Maske',
+  'Take away from the mask with the brush': 'Mit dem Pinsel von der Maske wegnehmen',
   'Hold Alt': 'Alt halten',
-  'Change between brush and eraser': 'Zwischen Pinsel und Radierer wechseln',
-  'Show the mask always, while painting, or never': 'Maske immer, beim Malen oder nie anzeigen',
+  'Change between adding and taking away': 'Zwischen Dazunehmen und Wegnehmen wechseln',
+  'Show or hide the mask': 'Maske zeigen oder ausblenden',
+  'Dodge & Burn: change between lightening and darkening':
+    'Dodge & Burn: zwischen Aufhellen und Abdunkeln wechseln',
   'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',
@@ -819,7 +890,7 @@ const texts: Texts = {
   'Undo edits, marks and stacks, with Shift redo':
     'Bearbeitungen, Markierungen und Stapel rückgängig machen, mit Umschalt wiederholen',
   'Remove the selection from the project': 'Auswahl aus dem Projekt entfernen',
-  'Collages, books and films': 'Collagen, Fotobücher und Filme',
+  'Collages, books and films': 'Collagen, Bücher, Filme',
   'Go to the next photo or text': 'Zum nächsten Foto oder Text',
   Arrows: 'Pfeiltasten',
   'Move what is chosen, with Shift ten times as far':
@@ -830,6 +901,8 @@ const texts: Texts = {
   'Move without snapping to lines': 'Verschieben, ohne an Linien einzurasten',
   'Shift + drag a corner': 'Umschalt + Ecke ziehen',
   'Keep the proportions': 'Seitenverhältnis beibehalten',
+  'This needs a server. You use Arciva only on this phone.':
+    'Das braucht einen Server. Du nutzt Arciva nur auf diesem Handy.',
   'This needs your server. Only this phone has the photo so far.':
     'Dafür brauchst du deinen Server. Bisher hat nur dieses Handy das Foto.',
   'Undo, with Shift redo': 'Rückgängig machen, mit Umschalt wiederholen',
@@ -852,6 +925,8 @@ const texts: Texts = {
   'Sliders and curves': 'Regler und Kurven',
   'Move the slider, or the chosen point of a curve':
     'Regler oder gewählten Punkt einer Kurve bewegen',
+  'On a color wheel: change the hue (← →) or the saturation (↑ ↓)':
+    'Auf einem Farbrad: Farbton (← →) oder Sättigung (↑ ↓) ändern',
   'Move it ten times as far': 'Zehnmal so weit bewegen',
   'Alt + arrow keys': 'Alt + Pfeiltasten',
   'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',

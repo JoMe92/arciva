@@ -43,6 +43,37 @@ data class RuleOwners(
         return if (left.of(account).isNullOrEmpty()) left.disconnect(account) else left
     }
 
+    /**
+     * The library of the phone belongs to this account from now on, so its rules do as well, with the
+     * projects that are in `projects` by their ID on the phone. They wait until the user confirms them.
+     * Those without a project lead to `own`, the one that the app has made for them. Without any rule,
+     * the phone has begun with the camera. The phone keeps the albums only. Called again, it changes nothing.
+     */
+    fun takePhoneRules(account: String, projects: Map<String, String>, own: Pair<String, String?>? = null): RuleOwners {
+        val phone = others[PHONE]?.takeIf { it.isNotEmpty() } ?: if (own == null) return this else listOf(BackupRules.CAMERA)
+        val left = copy(others = others + (PHONE to phone.map { it.copy(project = null, title = null) }))
+        if (of(account) != null || (own == null && phone.all { it.project == null })) return left
+        return left.with(
+            account,
+            phone.map { rule ->
+                val project = rule.project
+                when {
+                    project == null -> rule.copy(project = own?.first, title = own?.second)
+                    // The user has deleted it on the phone.
+                    project !in projects -> rule.copy(project = null, title = null)
+                    else -> rule.copy(project = projects[project])
+                }
+            },
+        )
+    }
+
+    /** This account leaves its library to the phone, which goes on with the same albums and projects. */
+    fun givePhoneRules(account: String): RuleOwners = of(account)?.let { with(PHONE, it) } ?: this
+
+    /** Nothing of this account stays, and its backup is off. */
+    fun forget(account: String): RuleOwners =
+        if (account == owner) copy(owner = null, rules = emptyList(), active = false) else copy(others = others - account)
+
     /** The backup of this account is on now, and that of anybody else waits with its rules. */
     fun connect(account: String, new: List<Rule>): RuleOwners =
         if (account == owner) {

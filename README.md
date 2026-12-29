@@ -18,8 +18,8 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 - **Editing.** Crop, exposure, levels, curves, colour grading, HSL, black and white, layers with masks, repairs, detail, grain, vignette, geometry, automatic corrections and your own looks. Edits never change the pixels of the original.
 - **Analog photography.** Develop scans of negatives: invert them, find the picture, choose a profile, and add camera and film. If you only take digital photos, the tools for it stay hidden.
 - **People and things.** Find a person, an animal or a thing again. This runs on your own machine and is off until you turn it on.
-- **AI, if you want it.** With your own Claude or ChatGPT subscription: descriptions, suggested ratings, search by meaning, and an assistant that works in Arciva for you. [What it does and what is sent](docs/user-guide/suggestions.md).
-- **Export and share.** JPEG, TIFF, PNG or AVIF, print layouts, contact sheets, social media images, collages, photo books and films. Share a gallery by link, in which others choose photos. With a small [gallery host](docs/gallery-host.md) on the internet, clients can also rate them and write comments.
+- **AI, if you want it.** Choose Claude Code or OpenAI Codex for your account. With your own plan you get descriptions, suggested ratings, search by meaning and an assistant that works in Arciva for you. [What it does and what is sent](docs/user-guide/suggestions.md).
+- **Export and share.** JPEG, TIFF, PNG or AVIF, print layouts, contact sheets, social media images, collages, photo books and films. Share a gallery by link, in which others choose photos. Let clients rate photos and mark places that need work. [Read and resolve requests](docs/user-guide/exporting.md#client-comments-in-a-project) while editing. A [gallery host](docs/gallery-host.md) can serve the gallery on the internet.
 - **Your data.** Download all originals, back up a project as one file, and keep the originals on a NAS if you like.
 - **Phone.** Swipe through photos, and edit them with your thumb. The [app for Android](docs/user-guide/phone.md#app-for-android) also backs up the photos of the phone, and works without a connection.
 - **Accounts.** Each account has its own library, and can have a second factor and see the devices that are logged in.
@@ -31,7 +31,7 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 | Windows or Linux computer you work at | [Desktop application](docs/desktop.md), in its own window |
 | Raspberry Pi or server without a screen | [Docker](docs/installation.md), or [`arciva serve`](docs/desktop.md#without-a-screen) |
 | WSL | [`arciva serve`](docs/desktop.md#wsl) or Docker |
-| Phone or tablet, also iPhone | Browser, or the [app for Android](docs/user-guide/phone.md#app-for-android), with the address of one of the above |
+| Phone or tablet, also iPhone | [Android app](docs/user-guide/phone.md#use-it-on-this-phone) on its own, or connect the app or browser to a server |
 
 ## Get started
 

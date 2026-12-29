@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,12 +11,10 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services import broken_photos, jobs
 from ..services.assets import warnings_from_text
+from ..services.unfinished_uploads import not_uploaded
 from ..storage import PosixStorage
 
 router = APIRouter(prefix="/v1/processing", tags=["processing"])
-
-# Uploads that broke off stay in the database, and nobody is sending them any more.
-STILL_ARRIVING = timedelta(minutes=10)
 
 
 async def processing_state(
@@ -36,7 +32,7 @@ async def processing_state(
         select(func.count(models.Asset.id)).where(
             models.Asset.user_id == current_user.id,
             models.Asset.status == models.AssetStatus.UPLOADING,
-            models.Asset.created_at > datetime.now(timezone.utc) - STILL_ARRIVING,
+            models.Asset.id.not_in(await not_uploaded(db, current_user.id)),
         )
     )
     broken = await broken_photos.recently_broken(db, current_user.id)

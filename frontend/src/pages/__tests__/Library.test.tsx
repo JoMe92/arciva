@@ -23,6 +23,8 @@ import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
 import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
+import german from '../../locales/de'
+import { setTexts, t } from '../../shared/i18n'
 import { ThemeProvider } from '../../shared/theme'
 import { LibraryUpdates } from '../../features/hub/libraryUpdates'
 import { expectChanges } from '../../shared/hooks/useChanges'
@@ -68,6 +70,17 @@ vi.mock('../../shared/api/settings', () => ({
   getImageHubSettings: vi.fn(async () => ({ metadata_inheritance: 'ask' })),
 }))
 
+const drawnTile = vi.hoisted(() => vi.fn())
+vi.mock('../../features/hub/components/AssetTile', async (original) => {
+  const { default: Tile } =
+    await original<typeof import('../../features/hub/components/AssetTile')>()
+  return {
+    default: (props: React.ComponentProps<typeof Tile>) => {
+      drawnTile(props.tile.id)
+      return <Tile {...props} />
+    },
+  }
+})
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
 }))
@@ -123,6 +136,7 @@ const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^
 
 describe('Library', () => {
   beforeEach(() => {
+    window.innerWidth = 1440
     vi.clearAllMocks()
     vi.mocked(fetchFeatures).mockResolvedValue(['photo-source', 'library-order'])
     vi.mocked(fetchAlbums).mockResolvedValue([])
@@ -147,6 +161,18 @@ describe('Library', () => {
     expect(await tile('two')).toBeInTheDocument()
     expect(screen.getByText('240 photos')).toBeInTheDocument()
     expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
+  })
+
+  it('draws no photo again while somebody types, and only the one that is chosen', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('one'), { ctrlKey: true })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument())
+    drawnTile.mockClear()
+    fireEvent.click(await tile('two'))
+    expect(new Set(drawnTile.mock.calls.flat()).size).toBe(1)
+    drawnTile.mockClear()
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'a' } })
+    expect(drawnTile).not.toHaveBeenCalled()
   })
 
   it('replaces the photos that the phone has kept as soon as there are newer ones', async () => {
@@ -190,7 +216,8 @@ describe('Library', () => {
     expect(await tile('one')).toBeInTheDocument()
     expect(await tile('late')).toBeInTheDocument()
     expect(fetchCompactPhotos).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: 'all', cursor: '1' })
+      expect.objectContaining({ mode: 'all', cursor: '1' }),
+      expect.any(AbortSignal)
     )
     // The first photos, and those of the long list that are shown.
     expect(fetchAssets).toHaveBeenCalledTimes(2)
@@ -474,7 +501,10 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
 
     const bar = await screen.findByRole('group', { name: 'Active filters' })
-    await waitFor(() => expect(bar).toHaveTextContent('240 photos'))
+    expect(bar).toHaveTextContent('“alps”')
+    // In the row that is there anyway, beside the number, so that no photo moves (D188).
+    await waitFor(() => expect(bar.parentElement).toHaveTextContent('240 photos'))
+    expect(screen.queryByRole('heading', { name: 'All photos' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter: RAW' }))
     await waitFor(() =>
       expect(fetchAssets).toHaveBeenLastCalledWith(
@@ -487,11 +517,21 @@ describe('Library', () => {
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
   })
 
+  it('keeps "Select" in its place, disabled, while a search loads', async () => {
+    renderLibrary()
+    await tile('one')
+    expect(screen.getByRole('button', { name: 'Select' })).toBeEnabled()
+    fetchAssets.mockReturnValue(new Promise(() => {}))
+    fireEvent.change(screen.getByLabelText('Search photos'), { target: { value: 'zoo' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Select' })).toBeDisabled())
+  })
+
   it('adds selected photos to a project and offers to open it', async () => {
     const project = (title: string) => ({ id: title, title, preview_images: [] }) as never
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Coast')])
     renderLibrary()
-    fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
     fireEvent.click(await tile('one'))
     const open = screen.getByRole('button', { name: 'Add to project' })
     open.focus()
@@ -548,7 +588,7 @@ describe('Library', () => {
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Add to project' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
-    expect(await screen.findByText('1 / 1')).toBeInTheDocument()
+    expect(await screen.findByText('1 of 1')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'one.jpg' })).toBeInTheDocument()
   })
 
@@ -680,7 +720,9 @@ describe('Library', () => {
 
     await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['two']))
     await waitFor(() => expect(screen.queryByRole('button', { name: /^two.jpg/ })).toBeNull())
-    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    expect(undo.closest('[role="status"]')).toHaveTextContent('1 photo moved to the trash.')
+    fireEvent.click(undo)
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
   })
 
@@ -764,10 +806,28 @@ describe('Library', () => {
     fireEvent.click(await tile('one'))
     for (const name of ['Add to project', 'Export', 'Share gallery', 'Move to trash'])
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Change capture date' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Change capture date…' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
-    expect(screen.getByRole('menuitem', { name: 'Change capture date' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Change capture date…' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Export' })).toBeNull()
+  })
+
+  it('leaves the filters their room on a small desktop', async () => {
+    window.innerWidth = 1024
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument()
+    fireEvent.click(await tile('one'))
+    for (const name of ['Add to project', 'Export', 'Done'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    for (const name of ['Select all', 'Share gallery', 'Move to trash'])
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
+    expect(screen.getByRole('menuitem', { name: 'Share gallery' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select all' }))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
   })
 
   it('selects a range with shift', async () => {
@@ -780,18 +840,61 @@ describe('Library', () => {
     expect(screen.getByText('3 selected')).toBeInTheDocument()
   })
 
-  it('keeps what was selected if the trash fails, and offers another try', async () => {
-    vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))
-    renderLibrary()
-    await tile('one')
-    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
-    fireEvent.click(await tile('one'))
-    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/)
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('1 photo moved to the trash.')).toBeInTheDocument()
-  })
+  // The path in the design system (SEL-9, KEY-12) works by name and state alone.
+  it.each([
+    { width: 1440, language: 'en', count: '2 selected', name: 'Move to trash' },
+    { width: 390, language: 'de', count: '2 ausgewählt', name: 'In den Papierkorb' },
+  ])(
+    'keeps the same targets through retry and undo at $width px ($language)',
+    async ({ width, language, count, name }) => {
+      window.innerWidth = width
+      const all = { assets: [photo('one'), photo('two'), photo('three')], total: 3, buckets: [] }
+      fetchAssets.mockResolvedValue(all)
+      vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))
+      const checkSelection = async () => {
+        expect(
+          await screen.findByText(count, { selector: '[aria-live="polite"]' })
+        ).toBeInTheDocument()
+        expect(await tile('one')).toHaveAttribute('aria-pressed', 'true')
+        expect(await tile('two')).toHaveAttribute('aria-pressed', 'true')
+        expect(await tile('three')).toHaveAttribute('aria-pressed', 'false')
+      }
+      try {
+        if (language === 'de') setTexts(german.texts, german.fromServer)
+        renderLibrary()
+        await tile('one')
+        fireEvent.click(screen.getByRole('button', { name: t('Select') }))
+        fireEvent.click(await tile('one'))
+        fireEvent.click(await tile('two'))
+        await checkSelection()
+        const actions =
+          width === 390 ? within(screen.getByRole('group', { name: t('Selected photos') })) : screen
+        fireEvent.click(actions.getByRole('button', { name }))
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('No connection')
+        expect(moveToTrash).toHaveBeenCalledExactlyOnceWith(['one', 'two'])
+        await checkSelection()
+
+        fetchAssets.mockResolvedValue({ assets: [photo('three')], total: 1, buckets: [] })
+        fireEvent.click(within(alert).getByRole('button', { name: t('Try again') }))
+        const undo = await screen.findByRole('button', { name: t('Undo') })
+        expect(undo.closest('[role="status"]')).toHaveTextContent(
+          language === 'de' ? '2 Fotos in den Papierkorb gelegt.' : '2 photos moved to the trash.'
+        )
+        expect(moveToTrash).toHaveBeenCalledTimes(2)
+        expect(moveToTrash).toHaveBeenLastCalledWith(['one', 'two'])
+        expect(screen.queryByRole('button', { name: /^(one|two)\.jpg/ })).toBeNull()
+        expect(await tile('three')).toBeVisible()
+        fetchAssets.mockResolvedValue(all)
+        fireEvent.click(undo)
+        expect(await tile('one')).toBeVisible()
+        expect(await tile('two')).toBeVisible()
+        expect(restoreFromTrash).toHaveBeenCalledExactlyOnceWith(['one', 'two'])
+      } finally {
+        setTexts({})
+      }
+    }
+  )
 
   it('shows the photos again if the server refuses', async () => {
     vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))

@@ -11,6 +11,14 @@ const texts: Texts = {
     'Das würde mobile Daten verwenden, und niemand hat es erlaubt.',
   // The app for phones as well, about a memory card, see CardWorker.kt and Sender.kt
   'The file cannot be read.': 'Die Datei lässt sich nicht lesen.',
+  'The photo is not there any more.': 'Das Foto ist nicht mehr da.',
+  'Saving shared photos without a server needs Android 10.':
+    'Geteilte Fotos ohne Server zu speichern braucht Android 10.',
+  'This phone does not accept this kind of file.':
+    'Dieses Handy nimmt diese Art von Datei nicht an.',
+  'The photo could not be saved. The phone may be full.':
+    'Das Foto konnte nicht gespeichert werden. Vielleicht ist das Handy voll.',
+  'The photo could not be saved.': 'Das Foto konnte nicht gespeichert werden.',
   'This phone does not accept this kind of file. Import the card without copying it to the phone first.':
     'Dieses Handy nimmt diese Art von Datei nicht an. Importiere die Karte, ohne sie vorher aufs Handy zu kopieren.',
   // Log in and accounts
@@ -207,6 +215,11 @@ const texts: Texts = {
   'A photo can have {max} versions. Delete one first.':
     'Ein Foto kann {max} Versionen haben. Lösche zuerst eine.',
   'Look not found': 'Diesen Look gibt es nicht mehr.',
+  'There is a look with this name already.': 'Es gibt schon einen Look mit diesem Namen.',
+  'Template not found': 'Diese Vorlage gibt es nicht mehr.',
+  'There is a template with this name already.': 'Es gibt schon eine Vorlage mit diesem Namen.',
+  'You can have {most} templates. Delete one first.':
+    'Du kannst {most} Vorlagen haben. Lösche zuerst eine.',
   'Album not found': 'Dieses Album gibt es nicht mehr.',
   'You can have {max} albums. Delete one first.':
     'Du kannst {max} Alben haben. Lösche zuerst eins.',
@@ -277,12 +290,6 @@ const texts: Texts = {
     'Galerien können keine Videos enthalten. Nimm sie zuerst heraus.',
   'You can have {max} galleries. Delete one first.':
     'Du kannst {max} Galerien haben. Lösche zuerst eine.',
-  'This gallery does not exist any more.': 'Diese Galerie gibt es nicht mehr.',
-  'This gallery has a password.': 'Diese Galerie hat ein Passwort.',
-  'This password is wrong.': 'Dieses Passwort ist falsch.',
-  'The owner does not ask for a selection.': 'Für diese Galerie ist keine Auswahl vorgesehen.',
-  'The selection was already sent.': 'Die Auswahl wurde schon geschickt.',
-  'The owner does not offer downloads.': 'Diese Galerie bietet keine Downloads an.',
   'Not all photos could be prepared.': 'Nicht alle Fotos konnten vorbereitet werden.',
   'Enter an address such as https://my-gallery.fly.dev.':
     'Gib eine Adresse wie https://my-gallery.fly.dev ein.',
@@ -300,6 +307,12 @@ const texts: Texts = {
   'The gallery host lost some of the photos. Trying again.':
     'Dem Galerie-Server fehlen einige Fotos. Es wird noch einmal versucht.',
   'Arciva is not connected to a gallery host.': 'Arciva ist mit keinem Galerie-Server verbunden.',
+  'This selection is from before the gallery was put on the internet.':
+    'Diese Auswahl ist von vor dem Umzug der Galerie ins Internet.',
+  'This gallery is on the internet already.': 'Diese Galerie ist schon im Internet.',
+  'Enter the password for visitors again.': 'Gib das Passwort für Besucher noch einmal ein.',
+  'Some photos could not be prepared. Update the photos first.':
+    'Manche Fotos konnten nicht vorbereitet werden. Aktualisiere zuerst die Fotos.',
   'This gallery is not on the gallery host.': 'Diese Galerie ist nicht auf dem Galerie-Server.',
   'The photos of this gallery are still prepared.':
     'Die Fotos dieser Galerie werden noch vorbereitet.',
@@ -314,8 +327,26 @@ const texts: Texts = {
   'Fly.io asks for a way to pay. Add it at fly.io/dashboard, and try again.':
     'Fly.io verlangt ein Zahlungsmittel. Hinterlege es unter fly.io/dashboard, und versuch es noch einmal.',
   'Fly.io did not accept it: {reason}': 'Fly.io hat es nicht angenommen: {reason}',
-  'Fly.io does not accept this token, or the name is taken. Try another name or a new token.':
-    'Fly.io nimmt dieses Token nicht an, oder der Name ist vergeben. Versuch einen anderen Namen oder ein neues Token.',
+  'Fly.io does not accept this token. Paste all of it, with “FlyV1” at the beginning, and check that it has not expired.':
+    'Fly.io nimmt dieses Token nicht an. Füge es ganz ein, mit „FlyV1“ am Anfang, und prüfe, ob es noch gilt.',
+  'This name is taken. Choose another one.': 'Dieser Name ist vergeben. Wähle einen anderen.',
+  'This token may not set up anything in your organisation. Create one for the organisation.':
+    'Dieses Token darf in deiner Organisation nichts einrichten. Erstelle eines für die Organisation.',
+  'Fly.io does not accept this token for this name. Check the name, and that you pasted all of the token, with “FlyV1” at the beginning.':
+    'Fly.io nimmt dieses Token für diesen Namen nicht an. Prüfe den Namen, und ob du das ganze Token eingefügt hast, mit „FlyV1“ am Anfang.',
+  'Your token does not reach an application with this name. Check the name.':
+    'Dein Token erreicht keine Anwendung mit diesem Namen. Prüfe den Namen.',
+  'There is no gallery host with this name. Check the name, or set up a new one.':
+    'Es gibt keinen Galerie-Server mit diesem Namen. Prüfe den Namen, oder richte einen neuen ein.',
+  'Arciva cannot check the gallery host, because GitHub does not answer. Try again later.':
+    'Arciva kann den Galerie-Server nicht prüfen, weil GitHub nicht antwortet. Versuch es später noch einmal.',
+  'There is no gallery host with this name at Fly.io.':
+    'Bei Fly.io gibt es keinen Galerie-Server mit diesem Namen.',
+  'The gallery host does not run at Fly.io.': 'Der Galerie-Server läuft nicht bei Fly.io.',
+  'The storage has {size} GB already. It can only become larger.':
+    'Der Speicher hat schon {size} GB. Er kann nur größer werden.',
+  'The gallery host is too old for this. Update it first.':
+    'Der Galerie-Server ist dafür zu alt. Aktualisiere ihn zuerst.',
   'There is another application with this name.':
     'Es gibt schon eine andere Anwendung mit diesem Namen.',
   'The gallery host of this version of Arciva is not published yet.':
@@ -401,6 +432,10 @@ const texts: Texts = {
     'Inzwischen ist ein anderes Konto angemeldet. Bitte lade die Seite neu.',
   '{name} does not accept the key. Check the key and your credit there.':
     '{name} nimmt den Schlüssel nicht an. Prüfe den Schlüssel und dein Guthaben dort.',
+  'Already signed in to Codex. Please reload the page.':
+    'Du bist schon bei Codex angemeldet. Bitte lade die Seite neu.',
+  'Codex could not start the sign-in. Try again or use the command.':
+    'Codex konnte die Anmeldung nicht starten. Versuche es erneut oder verwende den Befehl im Terminal.',
   '{program} is not installed on the server.': '{program} ist auf dem Server nicht installiert.',
   'The {kind} limit of your {program} plan is reached.':
     'Das Limit deines Tarifs bei {program} ist erreicht ({kind}).',
@@ -419,6 +454,14 @@ const texts: Texts = {
   'Please attach the picture again.': 'Bitte hänge das Bild noch einmal an.',
   'The assistant is still working on your last request.':
     'Der Assistent arbeitet noch an deiner letzten Anfrage.',
+  'The assistant is still working in another chat.':
+    'Der Assistent arbeitet noch in einem anderen Chat.',
+  'Please start a new chat.': 'Bitte fang einen neuen Chat an.',
+  'This chat is in the archive. Unarchive it to go on.':
+    'Dieser Chat ist im Archiv. Hol ihn heraus, um weiterzumachen.',
+  'This request is too old to go on with. Please ask again.':
+    'Diese Anfrage ist zu alt, um damit weiterzumachen. Bitte frag noch einmal.',
+  'There is no such chat.': 'Diesen Chat gibt es nicht mehr.',
   'The assistant is busy. Please try again in a moment.':
     'Der Assistent ist beschäftigt. Bitte versuch es gleich noch einmal.',
   'Arciva was restarted meanwhile.': 'Arciva wurde inzwischen neu gestartet.',
@@ -437,6 +480,8 @@ const texts: Texts = {
   '{n} photos had these values already.': '{n} Fotos hatten diese Werte schon.',
   '1 photo could not be changed.': '1 Foto ließ sich nicht ändern.',
   '{n} photos could not be changed.': '{n} Fotos ließen sich nicht ändern.',
+  '1 photo does not look like a scan of film.': '1 Foto sieht nicht nach einem Scan von Film aus.',
+  '{n} photos do not look like scans of film.': '{n} Fotos sehen nicht nach Scans von Film aus.',
   'The steps above say what else was done.': 'Was sonst passiert ist, steht in den Schritten oben.',
   '“Continue” goes on with the rest.': '„Weiter“ macht mit dem Rest weiter.',
   '“Continue” goes on with your request.': '„Weiter“ macht mit deiner Anfrage weiter.',
@@ -592,6 +637,7 @@ const texts: Texts = {
   'Looked for photos to judge again': 'Fotos für eine neue Bewertung gesucht',
   'Has {photos} judged again in the background': 'Lässt {photos} im Hintergrund neu beurteilen',
   'Looked at your library': 'Mediathek angesehen',
+  'Looked at who Arciva recognises': 'Nachgesehen, wen Arciva erkennt',
   'Searching your photos': 'Durchsucht deine Fotos',
   'Searching {title}': 'Sucht {title}',
   'Searched: {photos}': 'Gesucht: {photos}',
@@ -615,6 +661,44 @@ const texts: Texts = {
   'Checking the mask of {title}': 'Prüft die Maske von {title}',
   'Working on {title}': 'Arbeitet an {title}',
   'Removed the layer {title} from {photos}': 'Ebene {title} von {photos} entfernt',
+  'Looked at the films': 'Filme angesehen',
+  'Developing {photos}': 'Entwickelt {photos}',
+  'Develop {photos} as film?': '{photos} als Film entwickeln?',
+  'Developed {photos}': '{photos} entwickelt',
+  'Developed {photos}: {list}': '{photos} entwickelt: {list}',
+  'Warm 200': 'Warm 200',
+  'Lively 400': 'Lebhaft 400',
+  'Portrait 400': 'Porträt 400',
+  'Landscape 100': 'Landschaft 100',
+  'Fresh 200': 'Frisch 200',
+  'Green 400': 'Grün 400',
+  'Tungsten 800': 'Kunstlicht 800',
+  'Vivid 50': 'Kräftig 50',
+  'Neutral 100': 'Neutral 100',
+  'Cool 100': 'Kühl 100',
+  'Classic 64': 'Klassisch 64',
+  'Classic 400': 'Klassisch 400',
+  'Modern 100': 'Modern 100',
+  'Soft 400': 'Weich 400',
+  'Classic 125': 'Klassisch 125',
+  'Low light 3200': 'Nacht 3200',
+  'Crisp 100': 'Klar 100',
+  Flat: 'Flach',
+  'Lab print': 'Laborabzug',
+  'Portrait print': 'Porträtabzug',
+  Vivid: 'Kräftig',
+  Golden: 'Golden',
+  'Cool green': 'Kühles Grün',
+  Cinema: 'Kino',
+  'Faded print': 'Verblasster Abzug',
+  'Normal paper': 'Normales Papier',
+  'Hard paper': 'Hartes Papier',
+  'Warm paper': 'Warmtonpapier',
+  Selenium: 'Selen',
+  Sepia: 'Sepia',
+  Cyanotype: 'Cyanotypie',
+  'Looked at the templates for layers': 'Vorlagen für Ebenen angesehen',
+  'Prepared {title} in {photos}': '{title} in {photos} vorbereitet',
   'Adjusted {title} in {photos}': '{title} in {photos} bearbeitet',
   'Measuring {photos}': 'Misst {photos}',
   'Compared {photos} side by side': '{photos} nebeneinander verglichen',
@@ -633,6 +717,7 @@ const texts: Texts = {
   'Opened the project {title}': 'Projekt {title} geöffnet',
   'Opened the projects': 'Projekte geöffnet',
   'Opened the library': 'Mediathek geöffnet',
+  'Opened people and things': 'Personen und Dinge geöffnet',
   'Opened the archive': 'Archiv geöffnet',
   'Opened the trash': 'Papierkorb geöffnet',
   'Opened the similar photos': 'Ähnliche Fotos geöffnet',
@@ -661,6 +746,7 @@ const texts: Texts = {
   levels: 'Tonwerte',
   texture: 'Struktur',
   'point color': 'Punktfarbe',
+  'strength of the look': 'Stärke des Looks',
   defringe: 'Farbsäume',
   grain: 'Körnung',
   denoise: 'Rauschen',
@@ -698,6 +784,7 @@ const texts: Texts = {
   select: 'Auswählen',
   rate: 'Bewerten',
   edit: 'Bearbeiten',
+  layers: 'Ebenen',
   'copy edits': 'Einstellungen übertragen',
   film: 'Film',
   looks: 'Looks',
@@ -747,6 +834,50 @@ const texts: Texts = {
   'editing sliders': 'Regler beim Bearbeiten',
   'film looks': 'Filmlooks',
   'rights to photos': 'Rechte an Fotos',
+  // Camera profiles, see native/src/profiles.json
+  'Amber highlights, rich shadows': 'Bernsteinfarbene Lichter, satte Schatten',
+  'Balanced, for everything': 'Ausgewogen, für alles',
+  'Black and white with rich detail': 'Schwarz-Weiß mit vielen Details',
+  'Bright and lively': 'Hell und lebendig',
+  'Bright and simple': 'Hell und schlicht',
+  'Bright, airy and soft': 'Hell, luftig und weich',
+  'Brown toned': 'Braun getönt',
+  'Clean highlights': 'Klare Lichter',
+  'Colors as measured in daylight': 'Farben wie bei Tageslicht gemessen',
+  'Crisp, for everything': 'Knackig, für alles',
+  'Dark and dense': 'Dunkel und dicht',
+  'Dark black and white': 'Dunkles Schwarz-Weiß',
+  'Dark skies, more contrast': 'Dunkler Himmel, mehr Kontrast',
+  'Gentle contrast, fine structures': 'Sanfter Kontrast, feine Strukturen',
+  'Glowing reds and oranges': 'Leuchtendes Rot und Orange',
+  'Hard tones, like a print from color negative film': 'Harte Töne, wie ein Abzug vom Farbnegativ',
+  'Less contrast in the dark': 'Weniger Kontrast in den Tiefen',
+  'Lively blues and greens': 'Lebendiges Blau und Grün',
+  'Matte, with less contrast': 'Matt, mit weniger Kontrast',
+  'Moody, with calm greens and skies': 'Stimmungsvoll, mit ruhigem Grün und Himmel',
+  'Muted colors, firm shadows': 'Gedämpfte Farben, kräftige Schatten',
+  'Natural, smooth skin': 'Natürliche, glatte Haut',
+  'Neutral, for the RAW files of all cameras': 'Neutral, für die RAW-Dateien aller Kameras',
+  'Pale colors, high contrast': 'Blasse Farben, hoher Kontrast',
+  'Plain black and white': 'Schlichtes Schwarz-Weiß',
+  'Pleasant skin': 'Angenehme Hauttöne',
+  'Portraits with more color': 'Porträts mit mehr Farbe',
+  'Portraits with soft tones': 'Porträts mit weichen Tönen',
+  'Portraits with some contrast': 'Porträts mit etwas Kontrast',
+  'Restrained, for editing': 'Zurückhaltend, zum Bearbeiten',
+  'Slightly darker skies': 'Etwas dunklerer Himmel',
+  'Smooth, rosy skin': 'Glatte, rosige Haut',
+  'Soft black and white': 'Weiches Schwarz-Weiß',
+  'Soft colors, flat like a movie': 'Weiche Farben, flach wie im Kino',
+  'Soft skin': 'Weiche Haut',
+  'Soft tones, lively colors': 'Weiche Töne, lebendige Farben',
+  'Strong blues and greens': 'Kräftiges Blau und Grün',
+  'Strong colors and contrast': 'Kräftige Farben und Kontraste',
+  'Strong colors, for landscapes': 'Kräftige Farben, für Landschaften',
+  'Strong reds and yellows': 'Kräftiges Rot und Gelb',
+  'True colors, crisp tones': 'Echte Farben, klare Töne',
+  'Very little contrast, for editing': 'Sehr wenig Kontrast, zum Bearbeiten',
+  'Very strong colors and contrast': 'Sehr kräftige Farben und Kontraste',
 }
 
 export default texts

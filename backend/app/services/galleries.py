@@ -1,7 +1,7 @@
 """Galleries that are shared by link.
 
-Visitors never reach the library: a gallery has its own copies of the photos, in the size
-of a screen, with the edits and without any metadata.
+Visitors never reach the library: a gallery has its own copies of the photos, at screen
+size, with the edits and without any metadata.
 """
 
 from __future__ import annotations
@@ -10,14 +10,14 @@ import asyncio
 import hashlib
 import logging
 import shutil
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 from PIL import Image
-from sqlalchemy import select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, photo_owner, schemas
@@ -45,6 +45,11 @@ _FULL_SETTINGS = schemas.ExportJobSettings(
     sharpening=schemas.ExportSharpening.LOW,
 )
 
+#: What a pixel of a copy needs in bytes. Photos with much detail, so the estimate is
+#: rather too high: with 24 megapixels, about 60 photos in full size are 1 GB.
+_BYTES = {THUMB: 0.4, PREVIEW: 0.4, FULL: 0.6}
+_USUAL_SIZE = (6000, 4000)
+
 #: Galleries this process makes. One that is neither here nor complete was interrupted.
 _rendering: set[UUID] = set()
 
@@ -60,6 +65,25 @@ def status(gallery: models.Gallery) -> str:
     if gallery.id in _rendering:
         return "rendering"
     return "ready" if len(gallery.photos) == gallery.total else "failed"
+
+
+def estimate(
+    sizes: Iterable[tuple[int | None, int | None]], full_size: bool
+) -> tuple[int, int]:
+    """How many bytes copies of these photos need, and those of them to download."""
+    stored = downloads = 0.0
+    for width, height in sizes:
+        if not width or not height:
+            width, height = _USUAL_SIZE
+        copies = {
+            size: width * height * min(1, edge / max(width, height)) ** 2 * _BYTES[size]
+            for size, edge in ((THUMB, _THUMB_EDGE), (PREVIEW, _SETTINGS.long_edge))
+        }
+        if full_size:
+            copies[FULL] = width * height * _BYTES[FULL]
+        stored += sum(copies.values())
+        downloads += copies[FULL if full_size else PREVIEW]
+    return round(stored), round(downloads)
 
 
 def folder(storage: PosixStorage, gallery_id: UUID) -> Path:
@@ -176,12 +200,26 @@ async def _render(
 
     loop = asyncio.get_running_loop()
     copies = []
+    frames = []
     for number, photo_id, asset_id in zip(numbers, photo_ids, sources):
         source = await home_files.bring(storage, assets[asset_id].storage_uri)
         if source is None or not source.is_file():
             raise RuntimeError(f"The file of {asset_id} is missing")
         edited_id, photo_edits, turn = export_jobs.edits_to_render(
             photo_id, asset_id, assets, edits
+        )
+        # A comment can arrive from the host after this copy has been replaced.
+        # Keep only what maps a place back to the original, never the entire edits.
+        quick = (photo_edits or {}).get("quick_fix") or {}
+        frames.append(
+            {
+                "turn": turn,
+                **{
+                    k: quick[k]
+                    for k in ("crop", "geometry", "distortion")
+                    if quick.get(k)
+                },
+            }
         )
         copies.append(
             loop.run_in_executor(
@@ -196,7 +234,7 @@ async def _render(
             )
         )
     try:
-        for number, photo_id, copy in zip(numbers, photo_ids, copies):
+        for number, photo_id, copy, frame in zip(numbers, photo_ids, copies, frames):
             made = await copy
             gallery = await db.get(models.Gallery, gallery_id, populate_existing=True)
             if gallery is None:
@@ -205,11 +243,13 @@ async def _render(
             photos = list(gallery.photos)
             before = photos[number - 1] if number <= len(photos) else {}
             # A new version, so that the gallery host and browsers load it again.
+            version = before.get("version", 1) + 1 if before else 1
             photos[number - 1 : number] = [
                 {
                     **before,
                     "asset_id": str(photo_id),
-                    "version": before.get("version", 0) + 1,
+                    "version": version,
+                    "frames": {**before.get("frames", {}), str(version): frame},
                     **made,
                 }
             ]
@@ -223,58 +263,48 @@ async def _render(
         remove_files(storage, gallery_id)
 
 
+def present_photos(gallery: models.Gallery) -> Select[tuple[UUID]]:
+    """Asks for those that are neither in the trash nor deleted."""
+    return select(models.Asset.id).where(
+        models.Asset.id.in_([UUID(photo["asset_id"]) for photo in gallery.photos]),
+        models.Asset.user_id == gallery.user_id,
+    )
+
+
+def shown_photos(
+    gallery: models.Gallery, present: set[UUID]
+) -> dict[int, dict[str, Any]]:
+    return {
+        number: photo
+        for number, photo in enumerate(gallery.photos, start=1)
+        if UUID(photo["asset_id"]) in present and not photo.get("removed")
+    }
+
+
 async def visible_photos(
     db: AsyncSession, gallery: models.Gallery
 ) -> dict[int, dict[str, Any]]:
     """The photos by number, without removed ones and those in the trash or deleted."""
-    ids = [UUID(photo["asset_id"]) for photo in gallery.photos]
-    there = set(
-        await db.scalars(
-            select(models.Asset.id).where(
-                models.Asset.id.in_(ids), models.Asset.user_id == gallery.user_id
-            )
-        )
-    )
+    return shown_photos(gallery, set(await db.scalars(present_photos(gallery))))
+
+
+def page_of(
+    gallery: models.Gallery, photos: dict[int, dict[str, Any]]
+) -> dict[str, Any]:
+    """What visitors may know beside the photos, see `backend.share.publish.Page`."""
     return {
-        number: photo
-        for number, (id_, photo) in enumerate(zip(ids, gallery.photos), start=1)
-        if id_ in there and not photo.get("removed")
+        "title": gallery.title,
+        "sender": gallery.sender or "",
+        "text": gallery.text or "",
+        "cover": gallery.cover if gallery.cover in photos else next(iter(photos), None),
+        "downloads": (
+            None if not gallery.downloads else "full" if gallery.full_size else "web"
+        ),
+        "selection": bool(gallery.selection),
+        "selection_limit": gallery.selection_limit,
+        "stars": bool(gallery.stars),
+        "comments_allowed": bool(gallery.comments_allowed),
     }
-
-
-async def choices(
-    db: AsyncSession, gallery_id: UUID
-) -> dict[int, models.GalleryChoice]:
-    rows = await db.scalars(
-        select(models.GalleryChoice)
-        .where(models.GalleryChoice.gallery_id == gallery_id)
-        .order_by(models.GalleryChoice.number)
-    )
-    return {choice.number: choice for choice in rows}
-
-
-async def choose(
-    db: AsyncSession, gallery_id: UUID, number: int, chosen: bool, note: str
-) -> None:
-    """Keep what a visitor says about one photo. Two may do so at the same time."""
-    choice = models.GalleryChoice
-    change = (
-        update(choice)
-        .where(choice.gallery_id == gallery_id, choice.number == number)
-        .values(chosen=chosen, note=note)
-        .execution_options(synchronize_session=False)
-    )
-    if not (await db.execute(change)).rowcount:
-        try:
-            async with db.begin_nested():
-                db.add(
-                    choice(
-                        gallery_id=gallery_id, number=number, chosen=chosen, note=note
-                    )
-                )
-        except IntegrityError:
-            await db.execute(change)
-    await db.commit()
 
 
 async def delete_unused(db: AsyncSession, storage: PosixStorage) -> None:

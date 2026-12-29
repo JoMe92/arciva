@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import People from '../../../pages/People'
+import Person from '../../../pages/Person'
 import WhereElse from '../../../pages/WhereElse'
 import { getAsset, type AssetDetail } from '../../../shared/api/assets'
 import * as api from '../../../shared/api/things'
@@ -29,6 +30,7 @@ const STATE: RecognitionState = {
   new: 0,
   waiting: 0,
   done: 3,
+  tell_names: false,
   failed: 0,
 }
 const BIKE: Thing = {
@@ -71,6 +73,8 @@ function show(element: React.ReactNode, path = '/') {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/" element={element} />
+            <Route path="/people" element={<People />} />
+            <Route path="/people/:subjectId" element={<Person />} />
             <Route path="/where-else/:thingId" element={<WhereElse />} />
             <Route path="/library" element={<Library />} />
           </Routes>
@@ -84,6 +88,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(api.getRecognition).mockResolvedValue(STATE)
   vi.mocked(api.fetchSubjects).mockResolvedValue([])
+  vi.mocked(api.fetchQuestions).mockResolvedValue([])
   vi.mocked(api.thingPicture).mockImplementation((id) => `/picture/${id}`)
 })
 
@@ -195,38 +200,129 @@ describe('Where else', () => {
 })
 
 describe('People and things', () => {
-  it('names a group, and warns about a name that is taken', async () => {
+  const photo = (id: string, confirmed = false) => ({
+    thing_id: id,
+    asset: { asset_id: `photo-${id}`, original_filename: `${id}.jpg`, type: 'JPEG' as const },
+    confirmed,
+  })
+  const page = (values: Partial<api.ThingPhotos>): api.ThingPhotos => ({
+    subject: { id: 'group', name: null },
+    kind: 'person',
+    hidden: false,
+    total: 3,
+    confirmed: 1,
+    photos: [photo('one'), photo('two'), photo('three', true)],
+    next_cursor: null,
+    ...values,
+  })
+
+  it('shows who is known, and leads to all photos of somebody', async () => {
     vi.mocked(api.fetchSubjects).mockResolvedValue([
       subject('anna', { name: 'Anna' }),
       subject('group', {}),
-      subject('bike', { name: 'Rosi', kind: 'thing' }),
       subject('ben', { name: 'Ben', hidden: true }),
     ])
+    vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(page({}))
     show(<People />)
     const people = await screen.findByRole('region', { name: 'People' })
-    expect(within(people).getAllByRole('button')).toHaveLength(1)
+    expect(within(people).getAllByRole('link')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Show hidden' }))
-    expect(within(people).getAllByRole('button')).toHaveLength(2)
+    expect(within(people).getAllByRole('link')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('link', { name: 'Who is this?, 3 photos' }))
+    expect(await screen.findByRole('button', { name: 'Select one.jpg' })).toBeInTheDocument()
+    expect(api.fetchSubjectPhotos).toHaveBeenCalledWith('group', 0)
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Who is this?, 3 photos' }))
-    const field = screen.getByRole('combobox', { name: 'Who is this?' })
+  it('takes wrong photos out, and says what else has left', async () => {
+    vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(page({}))
+    vi.mocked(api.answerPhotos).mockResolvedValue({ others: 2 })
+    show(null, '/people/group')
+    const guesses = await screen.findByRole('region', { name: 'Please check' })
+    expect(within(guesses).getAllByRole('button', { name: /^Select .*jpg/ })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not this person' }))
+    await waitFor(() =>
+      expect(api.answerPhotos).toHaveBeenCalledWith('group', { different: ['one'] })
+    )
+    expect(
+      await screen.findByText('1 photo taken out, and 2 photos with similar faces.')
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select two.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Belongs here' }))
+    await waitFor(() =>
+      expect(api.answerPhotos).toHaveBeenLastCalledWith('group', { same: ['two'] })
+    )
+  })
+
+  it('names a group, and warns about a name that is taken', async () => {
+    vi.mocked(api.fetchSubjects).mockResolvedValue([
+      subject('anna', { name: 'Anna' }),
+      subject('bike', { name: 'Rosi', kind: 'thing' }),
+    ])
+    vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(page({}))
+    vi.mocked(api.changeSubject).mockResolvedValue({ id: 'anna', name: 'Anna' })
+    show(null, '/people/group')
+    fireEvent.click(await screen.findByRole('button', { name: 'Give a name…' }))
+    const field = await screen.findByRole('combobox', { name: 'Who is this?' })
     fireEvent.change(field, { target: { value: 'Rosi' } })
     expect(screen.queryByText(/Both become one/)).toBeNull()
     fireEvent.change(field, { target: { value: 'anna' } })
-    expect(screen.getByText(/Both become one/)).toBeInTheDocument()
+    expect(await screen.findByText(/Both become one/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
     await waitFor(() => expect(api.changeSubject).toHaveBeenCalledWith('group', { name: 'anna' }))
+    // The page of the one they both are now.
+    await waitFor(() => expect(api.fetchSubjectPhotos).toHaveBeenCalledWith('anna', 0))
+  })
+
+  it('names unknown faces, and loads more of them', async () => {
+    vi.mocked(api.fetchUnknownFaces).mockImplementation(async (cursor) =>
+      cursor
+        ? page({ subject: null, photos: [photo('four')] })
+        : page({ subject: null, total: 4, confirmed: 0, next_cursor: 3 })
+    )
+    vi.mocked(api.nameThings).mockResolvedValue({ id: 'eva', name: 'Eva' })
+    show(null, '/people/unknown')
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Select four.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Say who this is…' }))
+    const field = await screen.findByRole('combobox', { name: 'Who is this?' })
+    fireEvent.change(field, { target: { value: 'Eva' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    await waitFor(() => expect(api.nameThings).toHaveBeenCalledWith(['four', 'one'], 'Eva'))
+    expect(await screen.findByText('2 photos now belong to Eva.')).toBeInTheDocument()
+  })
+
+  it('asks about two groups, one question after the other', async () => {
+    const question = (other: string) => ({
+      known: { id: 'anna', name: 'Anna' },
+      other: { id: other, name: null },
+      known_thing_id: 'anna-face',
+      other_thing_id: `${other}-face`,
+    })
+    vi.mocked(api.fetchQuestions).mockResolvedValue([question('a'), question('b')])
+    show(<People />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Not sure' }))
+    expect(api.answerPhotos).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }))
+    await waitFor(() =>
+      expect(api.mergeSubjects).toHaveBeenCalledWith('anna', 'b', ['anna-face', 'b-face'])
+    )
+    await waitFor(() => expect(screen.getByRole('button', { name: 'No' })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: 'No' }))
+    await waitFor(() =>
+      expect(api.answerPhotos).toHaveBeenCalledWith('anna', { different: ['b-face'] })
+    )
   })
 
   it('opens the photos in the library, and asks before it forgets', async () => {
-    vi.mocked(api.fetchSubjects).mockResolvedValue([subject('anna', { name: 'Anna' })])
-    show(<People />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Anna, 3 photos' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Forget…' }))
+    const anna = page({ subject: { id: 'anna', name: 'Anna' } })
+    vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(anna)
+    show(null, '/people/anna')
+    fireEvent.click(await screen.findByRole('button', { name: 'Forget…' }))
     expect(api.forgetSubject).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Forget Anna' }))
-    await waitFor(() => expect(api.forgetSubject).toHaveBeenCalledWith('anna'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Anna, 3 photos' }))
+    expect(screen.getByRole('button', { name: 'Forget Anna' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Show in the library' }))
     expect(screen.getByText('Library {"subjects":["anna"]}')).toBeInTheDocument()
   })
@@ -248,9 +344,17 @@ describe('Settings', () => {
       expect(api.switchRecognition).toHaveBeenCalledWith({ things: true, people: true })
     )
     await waitFor(() => expect(people).toBeChecked())
+    fireEvent.click(screen.getByRole('switch', { name: 'Tell the assistant the names' }))
+    await waitFor(() =>
+      expect(api.switchRecognition).toHaveBeenLastCalledWith({
+        things: true,
+        people: true,
+        tell_names: true,
+      })
+    )
 
     fireEvent.click(people)
-    expect(api.switchRecognition).toHaveBeenCalledTimes(1)
+    expect(api.switchRecognition).toHaveBeenCalledTimes(2)
     fireEvent.click(await screen.findByRole('button', { name: 'Turn off and delete' }))
     await waitFor(() =>
       expect(api.switchRecognition).toHaveBeenLastCalledWith({ things: true, people: false })

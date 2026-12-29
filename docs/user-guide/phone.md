@@ -1,14 +1,14 @@
 # Arciva on the phone
 
-There are two ways to use Arciva on a phone. Both show the same library, and both need [a server or a computer with Arciva](../installation.md#use-it-from-a-phone-or-another-computer) that the phone can reach.
+On Android you can start with the photos of this phone alone. To see the same library in a browser and on several devices, connect to [a server or a computer with Arciva](../installation.md#use-it-from-a-phone-or-another-computer).
 
 | | App for Android | From the browser |
 | --- | --- | --- |
 | Phones | Android 8 or later | Android, iPhone and iPad |
 | Get it | [Download a file](#app-for-android) | [Add it from the browser](#from-the-browser) |
-| Address of the server | `https://`, or `http://` in a network you trust | `https://` |
+| Address of the server | Optional. `https://`, or `http://` in a network you trust | `https://` |
 | Backup of the phone, also while Arciva is closed | Yes | No |
-| Work without a connection | Projects you have kept, with their edits and exports | No new photos |
+| Work without a connection | Albums on the phone and projects you have kept | No new photos |
 | Memory cards and drives | Yes | Only by choosing files |
 | Lock with fingerprint, face or code | Yes | No |
 
@@ -26,12 +26,33 @@ The app is not in the Play Store. You get it as a file from GitHub.
 
 If you download the app on a computer first, you can check that the file is complete. Download [arciva-android.apk.sha256](https://github.com/JoMe92/arciva/releases/latest/download/arciva-android.apk.sha256) into the same folder. On Linux, `sha256sum --check arciva-android.apk.sha256` must answer **OK**. On Windows (`Get-FileHash arciva-android.apk`) and macOS (`shasum -a 256 arciva-android.apk`), compare the result with the one in the file. This finds damaged downloads, but does not prove where the file comes from. Releases up to v0.54.0 have no such file.
 
+### Use it on this phone
+
+1. Choose **Use on this phone**. You can start in airplane mode, without an account or an address.
+2. Open **This phone** and choose the albums Arciva may show. Allow access to the photos you need.
+3. Open a photo in a project. With Android 10 or later you can crop it, adjust light and colour, paint a mask on a layer and repair a spot with **Heal** or **Clone**.
+4. Choose **Export** to save a separate JPEG or share it with another app. Your original stays as it was. An app you share with can send the copy elsewhere.
+
+Without a server, Arciva does not upload your library. If the Android WebView crashes, Android may send a crash report to Google if you have allowed this on the phone.
+
+### Save your work before changing phones
+
+1. Open **This phone → Projects, stars and edits as a file** and choose **Save as a file…**. Keep the file somewhere safe outside the phone. It is not encrypted and contains project and photo names.
+2. Copy the original photos separately. The file contains no photos, and an exported JPEG cannot restore individual edits.
+3. On the other phone, give Arciva access to the albums and choose **Read a file…** in the same section. Check the counts before clearing the old phone. If a photo is missing, its stars and edits wait for it.
+
+Removing a photo from Arciva leaves the original in the gallery. On Android 11 or later, deleting it from the phone takes a second confirmation. Look in the Android trash if you change your mind.
+
+The separate [Arciva Local build](../mobile/android.md#build-it) starts here automatically. Android gives it no internet permission. It has its own library and cannot connect to a server later.
+
 ### Connect it with your server
 
-1. Open Arciva and enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
+1. Choose **Connect with your server** at the start or in **Settings**. Enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
 2. Choose **Connect**, and log in with your account.
 
-To use another server, log out and choose **Change server** on the login page.
+Check the account before bringing your local projects into it. To use another server, log out and choose **Change server** on the login page.
+
+If Arciva asks what to do with the library when you log out, choose **Keep locked** on a shared phone. Only the same account on the same server can open it again. **Open on this phone** allows anyone using the phone to see it without logging in. This option is unavailable if the phone already has separate local projects. **Remove from Arciva** leaves the photos in the Android gallery.
 
 With `http://`, others in the network can read your password and photos on the way. Use [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer) if you can, for example with Tailscale. It also works when you are not at home.
 
@@ -55,6 +76,11 @@ You can also begin at a project: choose **Photos of this phone** in its menu **�
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
+**A Wi-Fi without internet** is enough if your server is in it. If photos wait there, **This phone** says why:
+
+- **Android does not use this Wi-Fi:** the phone uses mobile data instead. Open the Wi-Fi settings of the phone and choose to stay connected.
+- **Waits for Wi-Fi with internet:** update Arciva on your server and open the app once in your network. Then the app recognises the server. With Android 8, the backup always waits for internet.
+
 You may swipe Arciva away from the list of recent apps, and the backup goes on. Only **Force stop** in the settings of Android ends it, until you open Arciva again.
 
 - **Sort out phone photos** shows [what could go](library.md#sort-out-the-photos-of-your-phone).
@@ -71,13 +97,14 @@ You do not have to wait for the backup. Photos of the albums you have chosen are
 
 Some things need the server, and are not offered for such a photo until it has arrived:
 
-- **Auto**, turning, masks and retouching, and developing film
+- **Auto**, turning, object selection, automatic dust removal, filling from an image and developing film
 - date, place, title and keywords, stacks, and merging photos
 - galleries, printing, contact sheets and films. These windows say how many photos they leave out.
 
 Good to know:
 
 - **Editing** such photos needs Android 10 or later. You can rate them on every phone.
+- **The date** is the one on the clock of the camera. Some cameras write no time zone, and Android then does not know the date. Arciva reads it from these photos in the background. With thousands of them, this can take some minutes after an update.
 - **RAW photos** show the picture that the camera has put into the file, and Arciva says how large it is if it is small. The server develops the file itself, so colours and details can change a little when it has arrived.
 - **Videos** can be rated. **Play in the gallery** opens them in the gallery of the phone.
 - **Export:** if one of the photos is only on the phone, the phone makes the files itself, as JPEG with up to 24 megapixels. Photos of the server among them have up to 2048 pixels.
@@ -156,6 +183,8 @@ Several people can take turns in the app, each with an account of their own. Onl
 ### Update or remove the app
 
 - **Update:** download and open the file of the new release in the same way. Your login and settings stay. The app does not update itself.
+- **Update the server first, then the app.** The app may be newer than your server. What such a server cannot save yet, for example looks, lines for the perspective and grain like film, is switched off then, with a note. If an edit has some of it already, the app says **The server needs an update to save this**, keeps the edit on the phone and sends it after the update of the server. Stars and all other edits are saved as always.
+- **Before uninstalling or clearing app data**, [save your local work](#save-your-work-before-changing-phones) or check that it has reached your server.
 - **Android refuses the update:** if you installed a test version before, remove it once. Its signature is another one.
 - **Remove:** as any other app. Photos on the server and in the gallery of the phone stay. Edits that were not sent yet are lost, so open Arciva with a connection first.
 
@@ -192,7 +221,7 @@ To work with several photos, choose **Select** in the grid and tap them. The bar
 - **In the app for Android:** open **Import** in a project and choose **From this device**. You can close the app afterwards. The photos are sent like those of the backup, with mobile data only if the rule of the project allows it. If the project has no rule, they wait for Wi-Fi.
 - **In a browser, or into the library:** keep Arciva open until the upload is done, because phones stop apps in the background.
 - **By itself:** with the [backup of the app for Android](#back-up-the-photos-of-the-phone).
-- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them.
+- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them. Until then, only the account that was logged in while you shared them sees them, for up to a week.
 
 ## Get photos out
 

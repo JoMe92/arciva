@@ -46,6 +46,52 @@ New photos SHALL be sent while the app is closed, whether the user has swiped it
 - **WHEN** a user stops the app in the settings of Android
 - **THEN** nothing is sent until somebody opens it
 
+### Requirement: Wi-Fi without internet
+From Android 9 on, the backup SHALL also begin in a network that is not metered and in which Android finds no internet, if the app can recognise the server by its certificate or its key. The rules for metered networks MUST NOT change. Neither a photo nor the login MUST be sent before the server has shown who it is.
+
+#### Scenario: Server at home without internet
+- **WHEN** the phone is in the Wi-Fi of the server, Android finds no internet there, and the user has connected the app with the server
+- **THEN** new photos are sent, also while the app is closed
+
+#### Scenario: Metered network
+- **WHEN** Android finds no internet in a metered network, and the rule does not allow mobile data
+- **THEN** the photos wait
+
+#### Scenario: A login page answers
+- **WHEN** something else answers at the address of the server, for example the login page of a hotel
+- **THEN** it gets neither a photo nor the login
+
+#### Scenario: The server cannot show who it is
+- **WHEN** the server has no certificate, the app does not know its key, and Android finds no internet
+- **THEN** the backup waits in the background, and the app says why
+
+#### Scenario: Reason in the app
+- **WHEN** photos wait because of a Wi-Fi in which Android finds no internet
+- **THEN** the app says so and what the user can do, and it says nothing of it if no photo waits
+
+#### Scenario: Update of the app
+- **WHEN** a backup or an import was planned by a version before
+- **THEN** it follows this rule after the next start of the app, once, and nothing that runs or waits is lost
+
+### Requirement: Server that is not there
+If the server does not answer in the network of the phone, the backup and the import of a card SHALL plan their next try after at most 30 minutes. Android MAY move it to later. If the server answers with an error, the pause MAY grow further. Opening the app SHALL end the pause. No photo MUST be lost, and no second run MUST be planned.
+
+#### Scenario: Back at home
+- **WHEN** photos waited all day in a Wi-Fi without the server, and the phone comes home
+- **THEN** the next try is planned after at most 30 minutes and sends them, without opening the app. Android can move it to later
+
+#### Scenario: Somebody opens the app
+- **WHEN** the backup waits for its next try, and the user opens the app or taps on "Back up now"
+- **THEN** it begins at once
+
+#### Scenario: Nobody is logged in
+- **WHEN** no login is stored on the phone and the server is not there
+- **THEN** the backup asks no server until the next login, and sends nothing to another account that logs in
+
+#### Scenario: Server with a problem
+- **WHEN** the server answers with an error each time, also because it has no space left
+- **THEN** the pause grows, as with every other work
+
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
 
@@ -146,6 +192,52 @@ The app for Android SHALL send the login only to a server that it has checked, a
 - **WHEN** the app ends just after the last byte
 - **THEN** the next run loads nothing again, and there is one file
 
+### Requirement: Message without a connection
+The app SHALL say that there is no connection while the phone has no network or the server does not answer, also if it starts like that. The message SHALL go away by itself once the server answers. A Wi-Fi in which Android finds no internet SHALL count as a network. Mobile data that the user has turned off for Arciva SHALL have its own message. An app without a server MUST NOT show any of them.
+
+#### Scenario: Start without a network
+- **WHEN** the user opens the app with Wi-Fi off, and turns it on later
+- **THEN** the app says "No connection" from the start, and stops saying it once the server has answered
+
+#### Scenario: Network without the server
+- **WHEN** the phone gets a network in which the server does not answer
+- **THEN** the message stays
+
+#### Scenario: Server in an unchecked Wi-Fi
+- **WHEN** Android finds no internet in the Wi-Fi, and the server answers
+- **THEN** the app shows no message
+
+### Requirement: Server that is older than the app
+The app can be newer than its server, which leaves out fields that it does not know and answers that the edits are saved. The app SHALL ask what the server can do before it sends such fields, on every way: at once, late, while the page is closed, for many photos, and for versions and saved looks. It SHALL never leave a part out by itself without a word, and SHALL send everything that the server knows.
+
+#### Scenario: Tools that the server cannot save
+- **WHEN** the server does not name `look-steps`
+- **THEN** looks, lines for the perspective and grain like film cannot be used, and say that the server needs an update. All other tools work, and make only edits that this server keeps
+
+#### Scenario: Such an edit is there already
+- **WHEN** a photo has an edit with a part that the server does not know
+- **THEN** the edit stays on the device with the message that the server needs an update. The stars of the photo and the edits of other photos are sent at once
+
+#### Scenario: A look is taken off
+- **WHEN** a photo had a look, and new edits without one are sent to a server that does not know looks
+- **THEN** they are saved at once, as only what they are based on has the look
+
+#### Scenario: A change is held back for another reason than expected
+- **WHEN** a request is not sent because a part would be lost, and the app had not seen this before
+- **THEN** its edits wait like the others, and the app tries again after a minute at the earliest or when something changes. Everything else is sent
+
+#### Scenario: The server was updated
+- **WHEN** the server names `look-steps`, while the app is open or at its next start
+- **THEN** the edits that wait are sent, and the tools can be used
+
+#### Scenario: Nobody knows
+- **WHEN** the server cannot be reached, or answers with an error such as 503
+- **THEN** the edits wait as without a connection, and nothing is said about an update
+
+#### Scenario: A function that the server does not have
+- **WHEN** the app asks for something that came with a newer version, such as the questions about people
+- **THEN** it says that the server needs an update, and does not claim that something was not found
+
 ### Requirement: Photos without a picture on the phone
 A photo that is on the server and has no picture on the phone SHALL stay at its place, shown as a blurred tile with a sign, and SHALL NOT look like a photo that failed. The app SHALL say above the photos how many these are and how much data loading them needs, and SHALL offer to load them and to show only what is on the phone.
 
@@ -199,9 +291,21 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** a user opens the app for the first time and chooses to use it on this phone
 - **THEN** the app asks for the photos of the phone, shows them, and asks for no address and no login
 
+#### Scenario: A form without a server
+- **WHEN** a user without a server opens a page or a dialog with fields, or the first page of the app
+- **THEN** the phone sends nothing, also not what the browser of Android would ask about these fields by itself
+
+#### Scenario: The way to the network cannot be closed
+- **WHEN** somebody uses the app without a server, and the browser of Android is too old to keep everything on the phone, or does not confirm it
+- **THEN** the app shows no page and says why, and nothing of the library is lost
+
 #### Scenario: Edited and exported
 - **WHEN** a user edits a photo, closes the app, opens it the next day and exports the photo
 - **THEN** the edits are still there, the export has them, and the photo in the gallery is as it was
+
+#### Scenario: Photo of a camera without a time zone
+- **WHEN** a photo is copied to the phone days after it was taken, and the date in it has no time zone
+- **THEN** the timeline shows it on the day on the clock of the camera, and it stays there after a server is connected
 
 #### Scenario: Something that needs a server
 - **WHEN** a user opens a RAW file or looks for the search
@@ -212,8 +316,105 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **THEN** it is gone from the timeline and from its projects
 
 #### Scenario: Removed from Arciva
-- **WHEN** a user removes a photo in the app
-- **THEN** it stays in the gallery, unless the user chooses to delete it there as well
+- **WHEN** a user without a server removes a photo in the app
+- **THEN** it leaves the library and its projects, stays in the gallery, and can be brought back with its stars and edits
+
+#### Scenario: Taken out of a project
+- **WHEN** a user without a server takes a photo out of a project, and its album belongs to that project
+- **THEN** it stays in the library, and neither the next look at the gallery nor the backup after a login puts it back into the project
+
+#### Scenario: A project deleted without a server
+- **WHEN** a user without a server deletes a project, also the one that the app has made, and confirms it with its name
+- **THEN** its photos stay in the library, and the next look at the gallery does not make the project again
+
+#### Scenario: Deleted from the phone as well
+- **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
+- **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again
+
+#### Scenario: Removed from Arciva, then restored in the gallery
+- **WHEN** a photo was removed from Arciva, and its file goes to the trash of the phone and is restored there
+- **THEN** the photo stays removed and is not sent, until the user brings it back in Arciva or shares it with Arciva
+- **AND** while the file is in the trash, "This phone" does not say that it is in the gallery
+
+#### Scenario: The user says no to Android
+- **WHEN** the user does not agree when Android asks
+- **THEN** the photo stays in the gallery and in Arciva
+
+#### Scenario: Removed before the first login
+- **WHEN** an account takes over a library from which photos were removed, and turns the backup on
+- **THEN** no removed photo is sent or shown, until the user brings it back
+
+#### Scenario: Edits on a new phone
+- **WHEN** a user saves the edits as a file, and reads it on another phone that has some of the photos
+- **THEN** these photos have their projects, stars and edits again, and the others get them when they come
+
+#### Scenario: Newer edits on this phone
+- **WHEN** a user reads a file, and a photo was edited on this phone after the file was saved
+- **THEN** the newer edits stay
+
+#### Scenario: What the file adds reaches the server later
+
+- **WHEN** a file adds a flag to a photo that got a star on this phone after the file was saved, and the user connects the phone with a server
+- **THEN** the server gets both, each with its own time, and what somebody has said later there stays
+
+#### Scenario: The user has taken something out
+
+- **WHEN** a user reads a file with a photo that they have removed from Arciva, or have taken out of the project, on this phone
+- **THEN** it stays removed, or out of the project
+
+#### Scenario: The server has deleted a project
+
+- **WHEN** a user saves a file, and a project was deleted on the server before they went on without it
+- **THEN** the file has only those of its photos that have changes which never reached the server
+
+#### Scenario: Broken file
+- **WHEN** a user reads a file that is broken, cut off or not of Arciva
+- **THEN** the app says so, and nothing changes
+
+#### Scenario: First edit
+- **WHEN** a user without a server gives a photo its first stars or edits
+- **THEN** the app says that they are only on this phone, and offers to save them as a file
+
+#### Scenario: Only removed, and nothing else
+- **WHEN** a user without a server has only removed photos, and an account logs in for the first time
+- **THEN** the app asks whose the library becomes, as with any other work in it
+
+#### Scenario: The library cannot be read
+- **WHEN** the backup runs while the app cannot read its library
+- **THEN** it sends nothing, says why, tries again later, and then goes on as usual
+
+#### Scenario: The library breaks
+- **WHEN** the file of the library is broken and the app begins a new one
+- **THEN** photos that the user had removed stay removed and are not sent, and the backup of everything else goes on, also for other accounts on this phone
+- **AND** an account that logs in for the first time is asked about them before it can send them
+
+#### Scenario: Only some photos allowed
+- **WHEN** a user without a server allows only selected photos
+- **THEN** the app shows exactly these, says so, and offers to select more or to allow all
+
+#### Scenario: Another album
+- **WHEN** a user without a server adds an album
+- **THEN** its photos are in the library beside those of the camera
+
+#### Scenario: Photo from another app
+- **WHEN** another app shares a photo with Arciva on a phone without a server, and the user chooses a project
+- **THEN** the photo is in this project, and in the gallery exactly once with the bytes that were shared
+
+#### Scenario: Shared while the library is still being made
+- **WHEN** a photo is shared before the app has looked at the whole gallery
+- **THEN** the page says that the photo is saved and still being added, for how long already, and why it takes longer
+
+#### Scenario: Shared before a login
+- **WHEN** a photo that was shared without a server still waits, and an account logs in
+- **THEN** this account neither sees nor gets it
+
+#### Scenario: Memory card
+- **WHEN** a user imports a memory card and names a project
+- **THEN** each file is copied to the phone and compared with the card, the photos are in this project, and nothing on the card is changed
+
+#### Scenario: Card before the first login
+- **WHEN** an account then takes the library of the phone over
+- **THEN** the photos stay in their project, and none is sent before a rule of the backup covers their album
 
 ### Requirement: A server later
 A user who works without a server SHALL be able to connect one at any time. Photos, projects, ratings and edits of the phone SHALL then reach the server as the rules of the backup allow, each once, and SHALL stay usable on the phone meanwhile.
@@ -242,6 +443,66 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 - **WHEN** two people have used the app on one phone, and both log in on another server
 - **THEN** each is only offered the library that was used with the same email, and hears nothing of the other one
 
+#### Scenario: The server of before has deleted a project
+- **WHEN** a user takes over a library with a project that its server has deleted
+- **THEN** all photos come along, and the project only with photos that have changes which never reached that server and that are in no other project
+
 #### Scenario: Another email on the new server
 - **WHEN** a user has another email on the new server, and enters the one of before on "This phone"
 - **THEN** the app offers the library of that login, and says the same as for an unknown email if there is none
+
+#### Scenario: Whose library it becomes
+- **WHEN** a user logs in for the first time on a phone whose library has projects, stars or edits and never had an account
+- **THEN** the app asks once whether this account gets them, names the account, suggests no answer, and sends nothing of them before the answer
+
+#### Scenario: Kept apart
+- **WHEN** the user keeps the library apart
+- **THEN** nothing of it is sent or deleted, and the account can still take it over later
+
+#### Scenario: Another account after a takeover
+- **WHEN** one account has taken the library over, and another one logs in on the same phone
+- **THEN** the other account sees nothing of it and is asked nothing
+
+#### Scenario: Ended while the address changes
+- **WHEN** the app ends at any moment while a server is connected
+- **THEN** the next start has the old address or the new one, with all changes and with the settings of the interface
+
+#### Scenario: Failed login
+- **WHEN** the login on the new server does not work
+- **THEN** its page leads back to the phone without a server, with the library as it was
+
+### Requirement: Library of the phone after a logout
+A logout SHALL ask what happens with the library of the phone if there is one: keep it locked, open it on this phone without an account, or remove it from Arciva. "Keep locked" SHALL be the first choice. The question SHALL say how many changes the server does not have. Until the app can be started without a server, a logout SHALL keep the library locked without a question. An expired login SHALL NOT change anything.
+
+#### Scenario: Kept locked
+- **WHEN** a user logs out and keeps the library locked
+- **THEN** nobody sees anything of it, also not without a server, until the same account logs in on the same server
+
+#### Scenario: Opened on this phone
+- **WHEN** a user logs out and opens the library on this phone, changes a photo, and logs in again
+- **THEN** the account gets the library back with the change and without a question, and no other account hears of it in between
+
+#### Scenario: What the server has stays visible
+- **WHEN** the server has photos, projects, stars and edits of this phone, some of them from other devices, and the user opens the library on this phone at the logout
+- **THEN** the phone shows them as they were on the server right before
+- **AND** the next login of this account sends only what was changed since
+- **AND** if the server does not send them, the user stays logged in and nothing changes
+- **AND** a photo that was taken out of a project on another device, or whose project was deleted, is not in it on the phone either
+
+#### Scenario: A change is still on its way at the logout
+- **WHEN** a user gives 5 stars that the server does not get before the logout, opens the library on this phone, gives 3 stars there and logs in again
+- **THEN** the phone shows 5 stars after the logout
+- **AND** in the end, the phone and the server have 3 stars
+
+#### Scenario: The library does not come back at once
+- **WHEN** the library that was left to the phone cannot be given back at the login
+- **THEN** it stays complete on the phone, and the next start gives it back with the same photos and projects
+- **AND** the server has no project twice
+
+#### Scenario: The app ends during a logout
+- **WHEN** the app ends right after the session, before the library is opened on the phone or removed
+- **THEN** the library is locked, nothing is deleted later by itself, and the same login shows it again
+
+#### Scenario: Removed
+- **WHEN** a user removes the library at the logout
+- **THEN** the app asks once more and says how many changes are lost, the photos stay in the gallery, and nothing on the server changes

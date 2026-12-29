@@ -1,8 +1,8 @@
 import React from 'react'
-import { ExportIcon, FrameIcon, ImportIcon, InfoIcon, LayoutListIcon } from './icons'
+import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, StarIcon } from './Common'
 import { OverflowMenu } from '../../../components/OverflowMenu'
-import { SparkIcon } from '../../ai/SparkIcon'
+import { AiMark } from '../../ai/AiMark'
 import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
 import { photoItems, type PhotoActions } from './photoActions'
@@ -105,7 +105,7 @@ export function MobileNav({
             onClick={item.onClick}
             disabled={item.disabled}
             aria-current={item.active ? 'page' : undefined}
-            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+            className={`bar-word flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors disabled:opacity-40 ${
               rail ? 'min-h-[52px]' : 'min-h-[52px] px-1'
             } ${
               item.active
@@ -158,6 +158,7 @@ export function HiddenRejects({
 /** Grid header on compact screens: photo count and select mode. */
 export function MobileGridToolbar({
   count,
+  missing,
   complete = true,
   hiddenRejects = 0,
   onShowRejects,
@@ -171,6 +172,8 @@ export function MobileGridToolbar({
 }: {
   /** Null while a search has no answer. */
   count: number | null
+  /** Added to the number: photos whose file never arrived. */
+  missing: string
   /** False while more photos may come. */
   complete?: boolean
   /** Shown while nothing is being selected. */
@@ -191,13 +194,14 @@ export function MobileGridToolbar({
       : t('Tap photos to select')
     : count === null
       ? null
-      : !count && !complete
+      : !count && !missing && !complete
         ? t('Loading…')
-        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
+        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}${missing}`
   return (
-    <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
+    // With large letters, the buttons go to a line of their own.
+    <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
       <span
-        className="whitespace-nowrap font-medium text-[var(--text-muted,#6B645B)]"
+        className={`min-w-0 py-1.5 font-medium text-[var(--text-muted,#6B645B)] ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
         aria-live="polite"
       >
         {label}
@@ -208,7 +212,7 @@ export function MobileGridToolbar({
           </>
         ) : null}
       </span>
-      <div className="flex items-center">
+      <div className="ml-auto flex flex-wrap items-center justify-end">
         {onCompare ? (
           <button
             type="button"
@@ -233,11 +237,9 @@ export function MobileGridToolbar({
             <button
               type="button"
               onClick={onImport}
-              aria-label={t('Import', undefined, 'do it')}
-              className="btn btn--plain btn--compact min-h-control min-w-11 px-2 max-[400px]:px-0"
+              className="btn btn--plain btn--compact min-h-control px-2"
             >
-              <ImportIcon className="h-4 w-4" aria-hidden="true" />
-              <span className="max-[400px]:hidden">{t('Import', undefined, 'do it')}</span>
+              {t('Import', undefined, 'do it')}
             </button>
           </>
         )}
@@ -316,7 +318,7 @@ export function CullingBar({
       title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
       className={`btn btn--ai btn--compact whitespace-nowrap px-2.5 pointer-coarse:min-h-control ${className}`}
     >
-      <SparkIcon className="h-3.5 w-3.5" />
+      <AiMark className="h-3.5 w-3.5" />
       {suggestion ? (
         <>
           {t('Use')}
@@ -329,6 +331,7 @@ export function CullingBar({
   )
   return (
     <fieldset
+      data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
       className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"
@@ -343,6 +346,7 @@ export function CullingBar({
             // The current rating again removes it.
             onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
             aria-label={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
+            title={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
             aria-pressed={photo.rating >= value}
             className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
               photo.rating >= value
@@ -378,6 +382,7 @@ export function CullingBar({
         <button
           type="button"
           aria-label={t('Pick')}
+          title={t('Pick')}
           aria-pressed={photo.picked}
           onClick={() => onChange({ picked: !photo.picked })}
           className={flagClass(photo.picked, 'bg-success text-on-state')}
@@ -398,7 +403,7 @@ export function CullingBar({
         <button
           type="button"
           aria-label={suggestsDelete ? t('Reject. AI suggests to delete it') : t('Reject')}
-          title={suggestsDelete ? t('AI suggests to delete it') : undefined}
+          title={suggestsDelete ? t('AI suggests to delete it') : t('Reject')}
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
           className={
@@ -407,7 +412,7 @@ export function CullingBar({
               : flagClass(photo.rejected, 'bg-danger-fill text-white')
           }
         >
-          {suggestsDelete ? <SparkIcon className="absolute right-1 top-1 h-3 w-3" /> : null}
+          {suggestsDelete ? <AiMark className="absolute right-1 top-1 h-3 w-3" /> : null}
           <svg
             viewBox="0 0 24 24"
             className="h-5 w-5"

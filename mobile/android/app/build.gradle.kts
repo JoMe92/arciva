@@ -51,6 +51,7 @@ android {
     // Java on a computer drops headers with `Sec-`, Android sends them.
     testOptions { unitTests.all { it.systemProperty("sun.net.http.allowRestrictedHeaders", "true") } }
 
+    sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("renderer").get().asFile)
     namespace = "io.github.jome92.arciva"
     compileSdk = 37
 
@@ -80,6 +81,13 @@ android {
         }
         buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("release") }
     }
+    // A separate installation whose manifest removes network access, including permissions
+    // requested by libraries. Keep the release key when one was supplied.
+    buildTypes.create("localOnly") {
+        initWith(buildTypes.getByName("release"))
+        applicationIdSuffix = ".local"
+        matchingFallbacks += "release"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -101,6 +109,8 @@ dependencies {
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.core:core-ktx:1.20.0")
+    // The same version that Capacitor brings.
+    implementation("androidx.webkit:webkit:1.17.1")
     implementation("androidx.work:work-runtime:2.12.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")

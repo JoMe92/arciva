@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { deleteVersion, fetchVersions, saveVersion } from '../../../shared/api/editVersions'
 import {
@@ -11,6 +11,7 @@ import {
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
 import LoadFailed from '../../../components/LoadFailed'
+import { useNoConnection } from '../../../shared/hooks/useNoConnection'
 
 export type VersionsOf = {
   projectId: string
@@ -28,22 +29,27 @@ export function VersionsTool({
 }: VersionsOf & { state: QuickFixState | null; disabled: boolean }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
+  const nameRef = useRef<HTMLInputElement>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const queryKey = ['edit-versions', projectId, photoId]
   const {
     data: versions = [],
+    isPending,
     isError,
     refetch,
   } = useQuery({
     queryKey,
     queryFn: () => fetchVersions(projectId, photoId),
   })
+  const noConnection = useNoConnection()
   const refresh = () => queryClient.invalidateQueries({ queryKey })
   const save = useMutation({
     mutationFn: (version: { name: string; adjustments: Record<string, unknown> }) =>
       saveVersion(projectId, photoId, version),
     onSuccess: () => {
       setName('')
+      // The button is gray without a name and would drop the focus.
+      nameRef.current?.focus({ preventScroll: true })
       return refresh()
     },
   })
@@ -63,6 +69,11 @@ export function VersionsTool({
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
+      {isPending && noConnection ? (
+        <p role="status" className="field-hint">
+          {t('No connection. Your versions are here again as soon as it is back.')}
+        </p>
+      ) : null}
       {versions.length ? (
         <ul aria-label={t('Versions of this photo')} className="space-y-2">
           {versions.map((version) => {
@@ -87,6 +98,7 @@ export function VersionsTool({
                       type="button"
                       disabled={disabled}
                       aria-pressed={active}
+                      title={version.name}
                       onClick={() => onApply(edits)}
                       className={`btn btn--secondary btn--compact min-w-0 flex-1 justify-start ${
                         active ? 'border-text bg-surface-muted' : ''
@@ -120,6 +132,7 @@ export function VersionsTool({
         <label className="field-label">
           {t('Save the edits as a version')}
           <input
+            ref={nameRef}
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={60}

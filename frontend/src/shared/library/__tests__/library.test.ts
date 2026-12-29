@@ -211,6 +211,22 @@ describe('lists of server and phone', () => {
     expect(items).toMatchObject([{ id: TWO, on_phone: true }])
     expect(total).toBe(2)
   })
+
+  it('names photos that the phone knows already, and a changed rule puts into an open project', async () => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    ruled('camera', null as never)
+    const { ask, lookAtGallery } = await start()
+    const path = `/v1/projects/${P}/assets/changes?sort=newest`
+    const { until } = (await ask(path)).body
+    ruled()
+    await lookAtGallery()
+    const { items, total, until: next } = (await ask(`${path}&since=${until}`)).body
+    expect(items).toMatchObject([{ id: ONE, on_phone: true }])
+    expect(total).toBe(1)
+    // The next look finds nothing new, so the page loads nothing again.
+    await lookAtGallery()
+    expect((await ask(`${path}&since=${next}`)).body.items).toEqual([])
+  })
 })
 
 describe('changes of photos of the phone', () => {
@@ -441,10 +457,13 @@ describe('changes of the outbox', () => {
 })
 
 describe('projects of the phone', () => {
-  it('are made without a connection, and follow with their ID', async () => {
+  it.each([
+    ['without a connection', 'offline'],
+    ['if the app says that the server does not answer', 'away'],
+  ] as const)('are made %s, and follow with their ID', async (_, state) => {
     phone.photo({ id: ONE })
     const { ask, sendLibrary } = await start()
-    server.offline = true
+    server[state] = true
     const { status, body } = await ask('/v1/projects', 'POST', { title: 'Hike' })
     expect(status).toBe(201)
     await ask(`/v1/projects/${body.id}`, 'PATCH', { title: 'Long hike' })
@@ -455,7 +474,7 @@ describe('projects of the phone', () => {
       preview_images: [{ asset_id: ONE }],
     })
     expect((await ask(`/v1/projects/${body.id}/stacks`)).body).toEqual([])
-    server.offline = false
+    server[state] = false
     server.photo(ONE, JUNE)
     phone.uploaded(ONE)
     await sendLibrary()

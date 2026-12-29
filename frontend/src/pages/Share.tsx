@@ -9,6 +9,7 @@ import ProjectPicker from '../features/hub/components/ProjectPicker'
 import { importPhotos } from '../features/hub/importPhotos'
 import {
   forgetSharedPhotos,
+  keepSharedPhotos,
   loadSharedPhotos,
   type SharedPhoto,
 } from '../features/hub/sharedPhotos'
@@ -19,6 +20,8 @@ import { countLabel } from '../features/hub/utils'
 import { ImportIcon } from '../features/workspace/components/icons'
 import { createProject } from '../shared/api/projects'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { useSeconds } from '../shared/hooks/useSeconds'
+import { needsServer } from '../shared/native'
 import { t, count as countOf } from '../shared/i18n'
 import { formatNumber } from '../shared/format'
 
@@ -59,6 +62,32 @@ const missingLabel = (count: number) =>
     '{n} photos could not be read. Please share them again.'
   )
 
+/** Without a server, after the files are saved. The first look at a large gallery takes a while. */
+function AddingPhotos() {
+  const [since] = useState(() => Date.now())
+  const seconds = useSeconds(since)
+  const title = t('Adding the photos to your library…')
+  return (
+    <div className="space-y-1.5">
+      <div role="status" className="space-y-1.5">
+        <p className="text-body font-semibold">{title}</p>
+        {/* Mostly, it is done at once. */}
+        {seconds >= 2 ? (
+          <p className="text-footnote">
+            {t(
+              'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.'
+            )}
+          </p>
+        ) : null}
+      </div>
+      <div role="progressbar" aria-label={title} className="progress-unknown" />
+      <p className="text-footnote tabular-nums text-text-muted">
+        {t('{value} s', { value: seconds })}
+      </p>
+    </div>
+  )
+}
+
 /** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
   const { compact } = useCompactLayout()
@@ -66,7 +95,10 @@ export default function Share() {
   const queryClient = useQueryClient()
   const { key: visit } = useLocation()
   const [photos, setPhotos] = useState<SharedPhoto[] | null>(null)
-  const [missing, setMissing] = useState(0)
+  const [unreadable, setUnreadable] = useState(0)
+  /** Since the page is open. */
+  const [lost, setLost] = useState(0)
+  const missing = unreadable + lost
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [halt, setHalt] = useState<MobileDataReason | null>(null)
@@ -77,13 +109,47 @@ export default function Share() {
     loadSharedPhotos()
       .then((shared) => {
         setPhotos(shared.photos)
-        setMissing(shared.missing)
+        setUnreadable(shared.missing)
+        setLost((before) => before + shared.lost)
       })
       .catch(() => setPhotos([]))
     // More may be shared while this page is open.
   }, [visit])
 
-  const run = async (destination: () => Promise<string | undefined>) => {
+  /** Without a server, nothing is sent, so nothing can wait for Wi-Fi either. */
+  const keep = async (destination: () => Promise<string | undefined>) => {
+    if (!photos?.length || progress) return
+    setError(null)
+    setProgress({ done: 0, total: photos.length })
+    try {
+      const projectId = await destination()
+      const { failed, reason } = await keepSharedPhotos(photos, projectId, (done) =>
+        setProgress({ done, total: photos.length })
+      )
+      await forgetSharedPhotos(photos.filter(({ key }) => !failed.has(key)).map(({ key }) => key))
+      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      if (!failed.size) {
+        navigate(projectId ? `/projects/${projectId}` : '/library', { replace: true })
+        return
+      }
+      setPhotos(photos.filter(({ key }) => failed.has(key)))
+      setError(
+        [
+          t('{value} could not be imported. Please try again.', {
+            value: countLabel(failed.size),
+          }),
+          reason,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      )
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t('The import failed. Please try again.'))
+    }
+    setProgress(null)
+  }
+
+  const send = async (destination: () => Promise<string | undefined>) => {
     if (!photos?.length || progress) return
     const bytes = photos.reduce((sum, { file }) => sum + file.size, 0)
     const opened = new DataGate(() => bytes)
@@ -121,6 +187,8 @@ export default function Share() {
     setHalt(null)
     setProgress(null)
   }
+  const alone = needsServer()
+  const run = alone ? keep : send
   const goOn = async () => {
     setAsking(true)
     // The import hears of it by itself.
@@ -181,7 +249,9 @@ export default function Share() {
                   {error}
                 </p>
               ) : null}
-              {progress ? (
+              {progress && alone && progress.done === progress.total ? (
+                <AddingPhotos />
+              ) : progress ? (
                 <div role="status" className="space-y-1.5">
                   <p className="text-body font-semibold">
                     {halt ? t('The import waits for Wi-Fi') : t('Importing the photos…')}
@@ -216,12 +286,21 @@ export default function Share() {
                   ) : null}
                 </div>
               ) : (
-                <ProjectPicker
-                  onPick={(project) => void run(async () => project.id)}
-                  onCreate={(title) => void run(async () => (await createProject({ title })).id)}
-                  onNone={() => void run(async () => undefined)}
-                  noneLabel={t('Only to the library')}
-                />
+                <>
+                  {alone ? (
+                    <p className="field-hint">
+                      {t(
+                        'The photos are saved in the gallery of this phone, in the album “Shared”. Those that are there already are not saved again.'
+                      )}
+                    </p>
+                  ) : null}
+                  <ProjectPicker
+                    onPick={(project) => void run(async () => project.id)}
+                    onCreate={(title) => void run(async () => (await createProject({ title })).id)}
+                    onNone={() => void run(async () => undefined)}
+                    noneLabel={alone ? t('No project of their own') : t('Only to the library')}
+                  />
+                </>
               )}
             </>
           )}

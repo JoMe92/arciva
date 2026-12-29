@@ -49,6 +49,14 @@ jobs:
           pnpm install --frozen-lockfile --filter ./frontend
           pnpm --filter ./frontend build
 
+      - name: Check and build the local photo renderer
+        working-directory: mobile/android/renderer
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          ./build.sh
+
       - name: Build, lint and unit tests
         working-directory: mobile/android
         run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest lintDebug testDebugUnitTest
@@ -67,9 +75,22 @@ jobs:
         run: |
           keytool -genkeypair -keystore "$ARCIVA_KEYSTORE" -storetype PKCS12 -alias arciva \
             -storepass "$ARCIVA_KEYSTORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 1 -dname CN=Test
-          ./gradlew --no-daemon assembleRelease
+          ./gradlew --no-daemon assembleRelease assembleLocalOnly
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          local_apk=app/build/outputs/apk/localOnly/app-localOnly.apk
+          "$tools/apksigner" verify "$local_apk"
+          "$tools/aapt2" dump permissions "$local_apk" > permissions.txt
+          if grep -F 'android.permission.INTERNET' permissions.txt; then exit 1; fi
+          for arch in arm64-v8a armeabi-v7a x86_64 x86; do
+            unzip -t "$local_apk" "lib/$arch/libarciva_android.so"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: arciva-local-only-apk
+          path: mobile/android/app/build/outputs/apk/localOnly/app-localOnly.apk
+          retention-days: 14
 
       - name: Let the emulator use the processor directly
         run: |
@@ -87,14 +108,24 @@ jobs:
           working-directory: mobile/android
           # Android shows a dialog over the app if another app of the slow emulator does not
           # respond, such as its launcher, and the app gets no keys then. Android reads the
-          # setting with the next change of its configuration. The last line closes a dialog
+          # setting with the next change of its configuration. `force-stop` closes a dialog
           # that is there already.
+          #
+          # The Wi-Fi of the emulator is dead now and then. If nothing else is there, Android
+          # starts no work that needs a network, although the server of the tests is in the
+          # emulator itself. Without its check for the internet, a dead Wi-Fi is enough. The
+          # log shows the networks, in case a test fails because of them.
           script: |
+            adb shell settings put global captive_portal_mode 0
             adb shell settings put global hide_error_dialogs 1
             adb shell cmd uimode night yes
             adb shell cmd uimode night no
             adb shell am force-stop com.google.android.apps.nexuslauncher
+            adb shell dumpsys connectivity | grep -aE '^ *NetworkAgentInfo|^Active default' || true
             ./gradlew --no-daemon connectedDebugAndroidTest
+            adb install app/build/outputs/apk/localOnly/app-localOnly.apk
+            adb shell am start -W -n io.github.jome92.arciva.local/io.github.jome92.arciva.MainActivity
+            adb shell pidof io.github.jome92.arciva.local
 
       - name: Show which tests ran
         # Gradle itself does not say in the log which test failed.
@@ -158,6 +189,9 @@ jobs:
           pnpm config set //npm.pkg.github.com/:_authToken "$GITHUB_TOKEN"
           pnpm install --frozen-lockfile --filter ./frontend
           pnpm --filter ./frontend build
+      - if: steps.key.outputs.there
+        name: Build the local photo renderer
+        run: mobile/android/renderer/build.sh
       - if: steps.key.outputs.there
         name: Build and sign the app
         working-directory: mobile/android

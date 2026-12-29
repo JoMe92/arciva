@@ -2,7 +2,9 @@ package io.github.jome92.arciva.library
 
 import io.github.jome92.arciva.backup.GalleryState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LibraryRowsTest {
@@ -35,6 +37,7 @@ class LibraryRowsTest {
         assertEquals(listOf("a", PhotoRow.HERE, "b.jpg", "r", true), merged.run { listOf(id, state, name, rule, onServer) })
         // What the server said counts for the content.
         assertEquals(PhotoRow.TRASHED, PhotoRow.merge(photo("a", PhotoRow.TRASHED), photo("b")).state)
+        assertEquals(PhotoRow.REMOVED, PhotoRow.merge(photo("a"), photo("b", PhotoRow.REMOVED)).state)
         // The file has its old content again.
         val back = PhotoRow.merge(photo("a", PhotoRow.OLD).copy(replacedBy = "c"), photo("b"))
         assertEquals(PhotoRow.HERE to null, back.state to back.replacedBy)
@@ -69,5 +72,17 @@ class LibraryRowsTest {
         assertEquals("external_primary", GalleryState.volumeOf("/storage/emulated/0/DCIM/a.jpg"))
         assertEquals("1a2b-3c4d", GalleryState.volumeOf("/storage/1A2B-3C4D/DCIM/a.jpg"))
         assertEquals("external_primary", GalleryState.volumeOf(null))
+    }
+
+    @Test
+    fun `only statements that change photos or their files can change what is removed`() {
+        for (sql in listOf(
+            "UPDATE photos SET state = 'removed'", "update or ignore\n photos SET scope = ''", "INSERT INTO places (photo) VALUES (1)",
+            "INSERT OR REPLACE INTO photos SELECT 1", "WITH a AS (SELECT 1) DELETE FROM places", "DELETE  FROM \"photos\"", "REPLACE INTO main.photos VALUES (1)",
+        )) assertTrue(sql, LibraryStore.changesPhotos(sql))
+        for (sql in listOf(
+            "UPDATE inProjects SET rating = 1 WHERE photo IN (SELECT id FROM photos)", "SELECT * FROM photos JOIN places",
+            "INSERT INTO inProjects (photo) SELECT id FROM photos", "DELETE FROM changes WHERE photo IN (SELECT id FROM photos)",
+        )) assertFalse(sql, LibraryStore.changesPhotos(sql))
     }
 }

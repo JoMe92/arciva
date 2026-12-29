@@ -1,12 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchPhotoProfiles, type PhotoProfiles } from '../../../shared/api/profiles'
+import {
+  fetchPhotoProfiles,
+  fetchProfileNames,
+  type PhotoProfiles,
+} from '../../../shared/api/profiles'
 import { ProfileTool } from '../components/ProfileTool'
 
 vi.mock('../../../shared/api/profiles', async (original) => ({
   ...(await original<typeof import('../../../shared/api/profiles')>()),
   fetchPhotoProfiles: vi.fn(),
+  fetchProfileNames: vi.fn(),
 }))
 
 const profile = (id: string, name: string, in_camera = true, measured = true) => ({
@@ -33,9 +38,15 @@ function show(value: string | null, answer: () => Promise<PhotoProfiles>, disabl
   vi.mocked(fetchPhotoProfiles).mockImplementation(answer)
   const onChange = vi.fn()
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <ProfileTool
-        photo={{ id: 'a1', type: 'RAW', previewSrc: 'http://server/v1/assets/a1/preview?v=abc-p.r1' }}
+        photo={{
+          id: 'a1',
+          type: 'RAW',
+          previewSrc: 'http://server/v1/assets/a1/preview?v=abc-p.r1',
+        }}
         value={value}
         disabled={disabled}
         onChange={onChange}
@@ -45,14 +56,26 @@ function show(value: string | null, answer: () => Promise<PhotoProfiles>, disabl
   return onChange
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(fetchProfileNames).mockReturnValue(new Promise(() => {}))
+})
 
 describe('ProfileTool', () => {
   it('starts with the standard and marks the look of the camera', async () => {
     show(null, () => Promise.resolve(FUJI))
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
     expect(screen.queryByRole('note')).toBeNull()
-    expect(screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'In camera, Classic Chrome' })).not.toBeChecked()
+  })
+
+  it('shows the profiles before the file is read, and what is wrong with it afterwards', async () => {
+    let finish = (_: PhotoProfiles) => {}
+    vi.mocked(fetchProfileNames).mockResolvedValue(FUJI)
+    show(null, () => new Promise((resolve) => (finish = resolve)))
+    expect(await screen.findByRole('radio', { name: 'PROVIA' })).toBeEnabled()
+    finish({ ...FUJI, available: false })
+    expect(await screen.findByText(/cannot be developed/)).toBeInTheDocument()
   })
 
   it('switches to a profile and back to the standard', async () => {
@@ -72,6 +95,31 @@ describe('ProfileTool', () => {
     )
   })
 
+  it('has the look of the camera right after the standard', async () => {
+    show(null, () => Promise.resolve(FUJI))
+    await screen.findByRole('radio', { name: 'PROVIA' })
+    const names = screen.getAllByRole('radio').map((option) => option.getAttribute('aria-label'))
+    expect(names).toEqual(['Arciva Standard', 'In camera, Classic Chrome', 'PROVIA'])
+  })
+
+  it('keeps the profiles in place for the next photo, without its pictures', async () => {
+    vi.mocked(fetchPhotoProfiles).mockImplementation((id) =>
+      id === 'a1' ? Promise.resolve(FUJI) : new Promise(() => {})
+    )
+    const client = new QueryClient()
+    const tool = (id: string) => (
+      <QueryClientProvider client={client}>
+        <ProfileTool photo={{ id, type: 'RAW' }} value={null} disabled={false} onChange={vi.fn()} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tool('a1'))
+    await screen.findByRole('radio', { name: 'PROVIA' })
+    rerender(tool('a2'))
+    const option = screen.getByRole('radio', { name: 'PROVIA' })
+    expect(option).toBeDisabled()
+    expect(option.querySelector('img')).toBeNull()
+  })
+
   it('offers newer looks on request and says that they are approximated', async () => {
     show(null, () => Promise.resolve(FUJI))
     const more = await screen.findByRole('button', { name: 'Show 1 from other cameras' })
@@ -88,6 +136,22 @@ describe('ProfileTool', () => {
   it('counts an unknown profile as the standard', async () => {
     show('gone', () => Promise.resolve(FUJI))
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
+  })
+
+  it('is one stop for Tab, and the arrow keys choose', async () => {
+    const onChange = show('fujifilm-provia', () => Promise.resolve(FUJI))
+    const chosen = await screen.findByRole('radio', { name: 'PROVIA' })
+    const stops = screen.getAllByRole('radio').filter((option) => option.tabIndex === 0)
+    expect(stops).toEqual([chosen])
+    chosen.focus()
+    fireEvent.keyDown(chosen, { key: 'ArrowRight' })
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(screen.getByRole('radio', { name: 'Arciva Standard' })).toHaveFocus()
+  })
+
+  it('says when the camera chose the look itself', async () => {
+    show(null, () => Promise.resolve({ ...FUJI, used: null, automatic: true }))
+    expect(await screen.findByText('The camera was set to “Auto”.')).toBeInTheDocument()
   })
 
   it('explains files that cannot be developed', async () => {

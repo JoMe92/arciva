@@ -84,6 +84,7 @@ async def program(tmp_path, app, test_settings, TestSessionLocal, monkeypatch):
             settings = photo_analysis.AnalysisSettings(enabled=on)
             await photo_analysis.save_settings(db, USER, settings)
             await db.execute(delete(models.AgentTurn))
+            await db.execute(delete(models.AgentChat))
             await db.commit()
 
     await switch(True)
@@ -110,7 +111,8 @@ async def program(tmp_path, app, test_settings, TestSessionLocal, monkeypatch):
     yield Program
     for turn in list(agent._running.values()):
         turn.stop()
-        await turn.task
+        # As in test_agent_orders.
+        await asyncio.wait([turn.task])
     await switch(False)
 
 
@@ -164,8 +166,33 @@ async def test_operates_arciva_and_takes_it_back(
     assert "The user took these changes back." in asked
     turns = (await client.get("/v1/agent/turns")).json()["turns"]
     assert [turn["request"] for turn in turns] == ["Brighter!", "And now?"]
-    assert (await client.delete("/v1/agent/turns")).status_code == 204
+    chat = turns[0]["chat_id"]
+    assert (await client.delete(f"/v1/agent/chats/{chat}")).status_code == 204
     assert (await client.get("/v1/agent/turns")).json()["turns"] == []
+
+
+@pytest.mark.asyncio
+async def test_knows_the_open_dialog_and_its_message(client, program):
+    context = {
+        "dialog": "Settings",
+        "part": "Sharing",
+        "failure": "Fly.io does not accept this token.",
+    }
+    await _follow(client, await _ask(client, "What now?", **context))
+    asked = program.call()["asked"]
+    assert "The dialog 'Settings' is open over it, at the part 'Sharing'." in asked
+    assert "It shows this message: 'Fly.io does not accept this token.'" in asked
+    body = {"text": "What now?", "context": {"dialog": "x" * 201}}
+    refused = await client.post("/v1/agent/turns", json=body)
+    assert refused.status_code == 422
+
+
+def test_leaves_commands_as_they_are():
+    said = "**Run** this:\n```\nls **/*.jpg\n```\n**Then** go on."
+    shown = "Run this:\n```\nls **/*.jpg\n```\nThen go on."
+    assert agent._plain(said) == shown
+    # The command is still being written.
+    assert agent._plain("**Run**\n```\nls **/") == "Run\n```\nls **/"
 
 
 @pytest.mark.asyncio
@@ -292,7 +319,7 @@ async def test_stops(client, program):
     await _until(lambda: turn.answer.undo == "possible")
     second = await client.post("/v1/agent/turns", json={"text": "More"})
     assert second.status_code == 409
-    assert (await client.delete("/v1/agent/turns")).status_code == 409
+    assert (await client.delete(f"/v1/agent/chats/{turn.chat_id}")).status_code == 409
     assert (await client.post(f"{path}:stop")).status_code == 204
     last = (await _follow(client, path))[-1]
     assert (last["state"], last["undo"]) == ("stopped", "possible")
@@ -378,7 +405,8 @@ async def test_starts_again_if_the_program_did_not(client, program, caplog):
     program.fail(times=1)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert (last["state"], last["text"]) == ("done", "All done.")
-    assert "ended without an answer: disturbed" in caplog.text
+    assert "Claude Code ended without an answer (exit 1)" in caplog.text
+    assert "disturbed" not in caplog.text
     program.fail(times=2)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert last["state"] == "failed"
@@ -389,7 +417,11 @@ async def test_starts_again_if_the_program_did_not(client, program, caplog):
 async def test_a_restart_ends_answers(client, program, TestSessionLocal):
     async with TestSessionLocal() as db:
         answer = {"state": "working", "text": "I am"}
-        db.add(models.AgentTurn(user_id=USER, request="Hi", answer=answer, undo=[]))
+        chat = models.AgentChat(user_id=USER, title="Hi")
+        db.add(chat)
+        await db.flush()
+        turn = {"user_id": USER, "chat_id": chat.id, "request": "Hi", "undo": []}
+        db.add(models.AgentTurn(answer=answer, **turn))
         await db.commit()
     [turn] = (await client.get("/v1/agent/turns")).json()["turns"]
     assert (turn["state"], turn["text"]) == ("stopped", "I am")

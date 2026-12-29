@@ -1,5 +1,6 @@
 import { t } from './i18n'
 import { loadFile } from './api/files'
+import { settingsToMove } from './movedSettings'
 /** What the app for phones adds to the interface. In a browser, none of this is there. */
 
 type Bridge = {
@@ -50,12 +51,36 @@ const NO_SERVER = 'arciva.invalid'
 
 export const needsServer = (hostname = window.location.hostname) => hostname === NO_SERVER
 
-/** Afterwards, the app opens again with the address of the server. */
-export const connectServer = (address: string) =>
-  bridge()!.nativePromise<void>('ArcivaServer', 'connect', { address })
+let canConnect = true
+export const allowsServer = () => canConnect
 
-export const disconnectServer = () =>
-  bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', {})
+/** Older builds cannot open a library without a server. */
+export const phoneLibraryState = () =>
+  callNative<{ alone?: boolean; canConnect?: boolean }>('ArcivaServer', 'state').then(
+    (state) => {
+      canConnect = state?.canConnect !== false
+      return state?.alone
+    },
+    () => undefined
+  )
+
+export const startAlone = () => callNative<void>('ArcivaServer', 'startAlone')
+
+/** Whether the app was used without a server before this one, and will be again after it. */
+export const wasAlone = () =>
+  callNative<{ before?: boolean }>('ArcivaServer', 'state').then(
+    ({ before }) => before === true,
+    () => false
+  )
+
+/** With `alone`, the library of this phone is what comes next, and not the form for an address. */
+export const disconnectServer = (alone = false) =>
+  bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', {
+    settings: settingsToMove(),
+    ...(alone ? { alone } : {}),
+  })
+
+export const canBeAlone = () => !isApple() && hasPlugin('ArcivaLibrary')
 
 /** Icons of the system that can be seen on the page. The app only knows the mode of the phone. */
 export function styleSystemBars(mode: 'light' | 'dark') {
@@ -77,10 +102,62 @@ async function toBase64(part: Blob): Promise<string> {
   return url.slice(url.indexOf(',') + 1)
 }
 
+/** Android keeps the finished JPEG until the share sheet has read it. */
+export type DeviceImage = File | { nativeId: string; name: string }
+
+export async function renderJpeg(
+  photo: string,
+  name: string,
+  edits: object,
+  edge: number,
+  quality: number
+): Promise<DeviceImage | null> {
+  if (!isNative() || isApple()) return null
+  const result = await callNative<{ id?: string }>('ArcivaFiles', 'render', {
+    photo,
+    name,
+    edits: JSON.stringify(edits),
+    edge,
+    quality,
+  }).catch(() => null)
+  return result?.id ? { nativeId: result.id, name } : null
+}
+
+// A mixed batch still copies some files asynchronously. Closing the dialog must let
+// that finish before discarding the other files.
+const deliveries = new WeakMap<DeviceImage[], Set<Promise<void>>>()
+
+export async function releaseImages(images: DeviceImage[]) {
+  const ids = images.flatMap((image) => ('nativeId' in image ? [image.nativeId] : []))
+  if (!ids.length) return
+  await Promise.allSettled(deliveries.get(images) ?? [])
+  await callNative('ArcivaFiles', 'release', { ids }).catch(() => undefined)
+}
+
+/** A batch can include pictures made by both renderers, in the order of the selection. */
+export async function deliverImages(images: DeviceImage[], action: 'save' | 'share') {
+  const app = bridge()!
+  const active = deliveries.get(images) ?? new Set<Promise<void>>()
+  deliveries.set(images, active)
+  const delivery = pass(app, images).then((ids) =>
+    app.nativePromise<void>('ArcivaFiles', action, { ids })
+  )
+  active.add(delivery)
+  try {
+    await delivery
+  } finally {
+    active.delete(delivery)
+  }
+}
+
 /** Passes files to the app, and returns their IDs there. */
-async function pass(app: Bridge, files: File[]): Promise<string[]> {
+async function pass(app: Bridge, files: DeviceImage[]): Promise<string[]> {
   const ids: string[] = []
   for (const file of files) {
+    if ('nativeId' in file) {
+      ids.push(file.nativeId)
+      continue
+    }
     const { name, type } = file
     const { id } = await app.nativePromise<{ id: string }>('ArcivaFiles', 'create', { name, type })
     for (let start = 0; start < file.size; start += PART_BYTES) {
@@ -98,6 +175,13 @@ export async function saveNatively(url: string, name: string): Promise<void> {
   const blob = await (await loadFile(url)).blob()
   const ids = await pass(app, [new File([blob], name, { type: blob.type })])
   await app.nativePromise('ArcivaFiles', 'save', { ids })
+}
+
+/** Saves a file where the user wants it. False if they went back without saving. */
+export async function saveFileAs(file: File): Promise<boolean> {
+  const app = bridge()!
+  const ids = await pass(app, [file])
+  return (await app.nativePromise<{ saved: boolean }>('ArcivaFiles', 'saveAs', { ids })).saved
 }
 
 /** A WebView has no share sheet of its own. With this, the pages share as in a browser. */

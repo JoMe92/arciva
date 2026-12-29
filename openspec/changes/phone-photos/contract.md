@@ -6,7 +6,7 @@ For those who build parts 1 to 3 at the same time. [design.md](design.md) says w
 
 | Request | Content |
 | --- | --- |
-| `GET /v1/features` | `{"features": ["photo-source", …]}`. An older server answers 404, which counts as an empty list. The names are in `backend/app/features.py` |
+| `GET /v1/features` | `{"features": ["photo-source", …]}`. An older server answers 404, which counts as an empty list. The names are in `backend/app/features.py`. Without `look-steps`, the server leaves out a part of newer edits without an error, see [the API](../../../docs/backend/api.md). The app does not send these |
 | Begin of an upload | New: `source`, only `"phone"` or missing. An older server ignores it |
 | `POST /v1/uploads/from-phone` | `{"files": [{"asset_id", "sha256"}, …]}`, up to 1,000. Answer: `{"marked": 3}`. IDs of others, wrong checksums and `not-phone` are left out without an error |
 | `PUT /v1/assets/source` | `{"asset_ids": […], "source": "phone" \| "not-phone" \| "unknown" \| null}`. Answer: what each photo had before, `{"before": {"<id>": "phone" \| "not-phone" \| "unknown" \| null}}`, for undo. Photos that were `unknown` then wait for the AI, as far as the user allows it |
@@ -15,6 +15,32 @@ For those who build parts 1 to 3 at the same time. [design.md](design.md) says w
 | Photos in lists and details | `source`, `kind`, `placeholder`. Missing means empty |
 
 `photo-source` stands for all of these. Without it, the interface shows neither the filter nor the actions, and the app does not mark photos from before.
+
+## Without a server
+
+The interface has the address `https://arciva.invalid` as long as there is no server. The plugin `ArcivaServer` says what it shows there:
+
+| Call | Answer |
+| --- | --- |
+| `state` | `alone` opens the local library. Otherwise Android offers the phone or a server. Older apps without this call still ask for an address. When `canConnect` is false the app opens its own library directly and has no server form |
+| `state` with a server | Only the page of the login asks: `{before}` is true if the app was used without a server and will be again after `disconnect`. The button there then leads back to this phone |
+| `connect({address, settings})`, `disconnect({settings, alone})` | `settings` are the values of the interface that move to the next address, `null` for one that is not set. The app saves them in one step with the address, and puts them into the storage of the next page before anything of it runs. With `alone`, the library of the phone is what comes next |
+| `startAlone` | The user has chosen it. Refused while the app has a server |
+
+- With `alone`, `GET /auth/me` is answered by the local library with the user `this-phone`, who has no email. Nobody logs in or out. In the app, the rules and copies of this user have the owner `""`.
+- **Arciva sends nothing from the phone.** `ServerRequests` answers 504 to everything that is not part of the app itself, whatever its address, and the WebView blocks the network. Older WebViews let a WebSocket out nevertheless, so each file of the app also carries a content security policy that only allows the app itself. The interface does not ask: `canDo()` is false for everything that needs a server, and pages that do say so. What is asked nevertheless gets 501 from the local library.
+- **The WebView by itself** asks a server of Google about each new form, and `ServerRequests` does not hear of it. `WayOut.kt` closes its way to the network with `ProxyController` as long as there is no server, and opens it when one is connected. Requests of the page wait until the WebView has confirmed the change, 20 seconds at most. After that, there is a page of the app that says why nothing is shown. The app does not use this way for its own requests, such as those that look for a server. Safe Browsing is off without a server, because the services of Google Play look up the addresses for it, past the proxy.
+- With a server and a login, `state` is never asked, and nothing of this is seen.
+
+## Local JPEG export
+
+`ArcivaFiles.render({photo, name, edits, edge, quality})` takes the library ID, a JPEG
+file name, JSON in the renderer format, the maximum long edge (zero for original size)
+and a quality from 1 through 100. It returns `{id}` for a private JPEG or `{}` to use
+the local page renderer. The same account can pass the ID to `save` or `share`.
+The page calls `release({ids})` on cancellation or when it leaves the dialog. An
+ID can no longer be used after that. Shared files remain readable by the receiving
+app until the normal cache cleanup.
 
 ## App to interface
 
@@ -45,7 +71,7 @@ A rule in `rules`:
 | `failed` | `[{name, reason}]` |
 | `leftOut` | Photos that came to the phone before `from` |
 | `lastAt` | When the last photo arrived, in milliseconds, or `0` |
-| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `not-connected`. `month` comes with part 6 |
+| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `no-library` (the app cannot read its library, and may not know what the user has removed), `not-connected`, `no-internet` (before Android 9, Wi-Fi without internet), `unknown-server` (the same, and the app cannot recognise the server), `wifi-not-used` (Android uses mobile data instead of this Wi-Fi). `month` comes with part 6 |
 | `projectGone` | The project was deleted. Photos go into the library, and the rule asks for a project |
 
 An unknown value of `waitsFor` is shown as "Waits".
@@ -55,12 +81,27 @@ An unknown value of `waitsFor` is shown as "Waits".
 | `saveRule({id?, albums, project, title, mobileData, from})` | Makes a rule without `id`, changes it with one. Its albums leave the other rules. `project` can be an ID that the interface has just made. `projectExists: true` says that the server has it, so that the app does not create it again if the user deletes it before the first photo arrives. For a project that only the phone has, it is `false`, and the backup makes it with the title. Answers with `{id}` only, because the new status takes seconds with a large gallery |
 | `allow({brief?})` | Asks for the photos. With `brief`, the answer is only `{permitted}` |
 | `removeRule({id})` | Nothing is deleted on the phone or on the server |
+| `partRules({remove})` | During a logout, while the app still knows the account. The phone goes on with the rules of the account, or with `remove`, its rules and the log of its backup are deleted |
+| `takePhoneRules({projects, project?, title?})` | After the library of the phone was taken over: its rules become those of this account, unless it has some. `projects` says for each project of the phone what it is called now, and rules of others lose theirs. `project` and `title` are those of the project that the interface has made for rules without one, if the user has changed something in it. Copies of memory cards belong to nobody then, and nobody sends them without a rule. Nothing is sent before `confirmRules`. The phone keeps the albums without projects. An older app does not know the call; the interface keeps `copied.rules` in `facts` until it has worked |
 | `confirmRules()` | Starts the rules on another server or account. Until then they wait with `not-connected` |
 | `run({rule?})` | As today: tries failed files again. With `rule`, the first backup of it runs as a transfer that the user has started |
 | `change({enabled, mobileData, albums})` | As today, for the first rule. `enabled: true` without rules makes one for the camera |
 | `pick({project, title, mobileData})` | The picker of Android. The files wait in the queue of the backup, without `source`. Answer: `{files: 12}`, or `0` if the user went back |
 
+Without a server, `ArcivaShare` has two more calls: `save({key})` puts a shared photo into the gallery and answers with its file `{volume, id}`, and `add({files})` brings such files into the library and answers with `{photos}`, their IDs in the same order, or null.
+
+Without a server, the status also has `copies: [{id, project, title}]`, the folders with copies of memory cards. Photos in them have this `id` as their rule in the library. `selected` says that Android shows only photos that the user has selected. `rules` is never empty: it begins with the camera.
+
 The others answer with the new status, except `pick`. `ArcivaPhone.photos` gives each photo two more optional fields: `rule` and `waitsFor`.
+
+Without a server, two calls of `ArcivaPhone` delete photos from the phone:
+
+| Call | Sent | Answer |
+| --- | --- | --- |
+| `hasTrash` | | `{possible}`, true from Android 11 |
+| `trash` | `{photos}`, up to 500 IDs of the library | `{photos, kept, cancelled}`. Android asks the user. `photos` are those that are now in its trash, and `gone` in the library. `kept` says how many could not go. With a server, it is refused |
+
+`ArcivaFiles` has the call `saveAs({ids})` for one file that was passed before. Android asks for the place. Answer: `{saved}`, false if the user went back. If it cannot be written completely, it is removed again.
 
 ## Part 4: the local library
 
@@ -86,13 +127,14 @@ All ways to begin an upload take these optional fields. An older server ignores 
 
 One SQLite file, whose tables the app makes and upgrades, as the backup reads some of them while the interface is closed. The interface reads and writes rows, and gives them their meaning.
 
-`scope` is the empty text without a server, otherwise `<key of the server> <account>`. Times are milliseconds. Texts with JSON are written `…Json`.
+`scope` is the empty text without a server, otherwise `<key of the server> <account>`. `<scope>/phone-<time>` has the rows of a library of the phone after they were copied into this account: no login shows them. Times are milliseconds. Texts with JSON are written `…Json`.
 
 | Table | Columns |
 | --- | --- |
 | `facts` | `scope`, `name`, `value`. Primary key: the first two |
-| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1) |
-| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`. Primary key: `volume`, `mediaId`. A photo can have several |
+| | Without a server, `left/<project>/<photo>` says that the user has taken the photo out of the project. The value has its marks and changes in JSON, in case it comes back. The interface writes it. The app reads it for the backup, and moves it if the photo gets another ID. `deleted/<project>` says that the project was deleted. It does not go to an account |
+| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `removed`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1), `fileDate`. If the app has read the date in the file, `taken` is that one, and `fileDate` is what the gallery says. Otherwise `fileDate` is null. Whether two rows are the same photo is only decided by the date of the gallery |
+| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`. A photo can have several. `taken` is what the gallery says. `dated` is null if Android knows when the photo was taken. Otherwise it is 0 until the app has read the date in the file, and 1 afterwards |
 | `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |
 | `inProjects` | `project`, `photo`, `rating`, `label`, `flag`, `editsJson`, `addedAt`, `updatedAt`. Primary key: the first two |
 | `changes` | `id` (primary key), `scope`, `kind`, `project`, `photo`, `dataJson`, `at`. All that waits for the server, also for photos of the server |
@@ -102,8 +144,10 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | `run({steps: [{sql, values}]})` | All steps in one transaction, or none. Answer: `{results: [{rows: [...], changed: 1}]}`. Only `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `WITH`, one statement each |
 | `refresh()` | Compares the rows of the current scope with the gallery, for the albums of the rules. Finds moved files again, makes rows for new ones, marks missing ones as `gone`. Answer: `{added, gone, back, replaced, left}`. After 20 seconds it stops, and `left` says how many files are still to be read: call it again until that is 0. `gone` is certain only when `left` is 0, and after a new list of media of Android only with the second call |
 | `checksum({ids})` | Reads the files and stores `sha256`. Answer: `{ids: {id: sha256}}` |
-| `status()` | `{version, scope, photos, waiting, gone, broken}`. `broken`: a file that could not be read was put aside, and the library is new. `gone` leaves out photos that the server has |
+| `status()` | `{version, scope, photos, waiting, gone, broken}`. `broken`: a file that could not be read was put aside, and the library is new. Photos that the user had removed get their row back as `removed` with the next `refresh`, and the backup does not send them before that either. `gone` leaves out photos that the server has |
 
+- `removedInGallery()` answers `{ids}`: the photos that the user has removed and whose files are in the gallery now.
+- `findLost()` looks at the gallery for the library without a server, if its file broke and the photos that were removed from it are not found yet. Otherwise it does nothing. The interface calls it before it asks an account about that library.
 - `loginMark({email})` answers `{mark}`: always the same text for the same email on this phone, however it was typed. The secret for it stays in the app. The interface keeps it as `login` in `facts`, and compares it.
 - `run` fails with the code `refused` (not one of these statements), `full`, `storage` or `failed`.
 - Rows are objects with the names of the columns. Long lists are read in pages.
@@ -139,15 +183,31 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 | `phone-marks` | Marks of the photo in the project. The values are in `inProjects` | `{times: {rating, label, flag}, base}`. `times` has the time of each mark that waits. A mark that is missing there has arrived. Without `times`, `at` counts for all. `base` is what the server has got, if the user has changed marks again meanwhile |
 | `phone-edits` | Edits of the photo in the project. The values are in `inProjects` | `{base}`, as above. `{"drop": true}` if edits were announced and are not to be sent, also together with `base`. New edits remove `drop` |
 | `version` | A version of the edits | `{name, adjustments}` |
-| `look` | A saved look, only without a server | `{name, adjustments}` |
+| `look` | A saved look, only without a server | `{name, category, adjustments}`, and `own` as in the answer of the server. The edits and a look over them cannot become one here: only the server calculates the table for it, so the phone refuses with 422. A look at full strength without edits is kept |
 | `marks`, `edits` | The outbox: changes that no library has taken over yet, also for photos of the server | As in `shared/saving/outbox.ts` |
 
 - A photo, a project and a kind have one row, apart from `version`. After two photos have become one, there can be two: the later one counts.
 - Marks that were set at different times are sent one after the other, the oldest first, because the server has one time for all marks of a photo.
-- `facts` has the names `rules` (which rule leads to which project, to notice a change), `pairs`, `copied.at/<scope>` and `copied.project/<ID>` (when another library was copied into this one, and which project became which), and `take.…` during a copy.
+- `facts` has the names `rules` (which rule leads to which project, to notice a change), `pairs`, `copied.at/<scope>` and `copied.project/<ID>` (when another library was copied into this one, and which project became which), `copied.rules` (the rules of the phone have not followed yet), `was.photo/<ID>` and `was.project/<ID>` (what the server has, while the library is open on the phone without an account), `login` (a mark of the email), `owner` (only without a server: the scope of the account that has left its library to the phone), and `take.…` during a copy.
 - Without a server, `changes` is filled as well. So connecting one later sends everything.
 - Dropped edits: the server clears its note when it gets edits, also if they are the same as before. So the interface sends the edits back that the server has. Empty ones would replace those of another device.
 - If the photo is in no project on the server any more, no request clears the note `edits_pending`. The photo then gets no suggested X until it is edited again.
+
+### File of the edits
+
+JSON in UTF-8, written and read by `editsFile.ts`. Times are milliseconds.
+
+```json
+{"format": "arciva-edits", "version": 1, "saved": 1798483632693,
+ "photos": [{"sha256": "…", "name": "…", "type": "image/jpeg", "size": 1, "width": 1, "height": 1, "taken": 1}],
+ "projects": [{"id": "…", "title": "…", "client": null, "note": null, "tags": [], "archived": false,
+   "created": 1, "updated": 1, "phone": false,
+   "photos": [{"photo": 0, "rating": 5, "label": null, "flag": null, "edits": {}, "added": 1, "updated": 1,
+     "versions": [{"name": "…", "edits": {}, "at": 1}]}]}],
+ "looks": [{"data": {"name": "…", "category": null, "adjustments": {}}, "at": 1}]}
+```
+
+`photo` is the place in the list `photos`. `phone` marks the project that the app has made itself. A photo in it is only in the file if it has marks or edits. An app refuses a higher `version`, so a change that older apps can ignore keeps the number. While a file is read, its rows are in the scope `file`, which is empty before and afterwards. `facts` has `edits.saved` and `edits.asked` for the notice.
 
 ### Answers of the local library
 

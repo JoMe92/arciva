@@ -20,9 +20,13 @@ type Node = {
 const { DatabaseSync } = (globalThis as unknown as Node).process.getBuiltinModule('node:sqlite')
 
 const first = kotlin.slice(kotlin.indexOf('FIRST = listOf('))
-const TABLES = [...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
-  ([, long, short]) => long ?? short
-)
+const TABLES = [
+  ...[...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
+    ([, long, short]) => long ?? short
+  ),
+  // Then the steps of the later versions.
+  ...[...kotlin.matchAll(/"(ALTER TABLE [^"]*)"/g)].map(([, step]) => step),
+]
 
 /** What SQLite 3.18 of Android 8 does not know, or what the plugin refuses. */
 const TOO_NEW =
@@ -41,6 +45,7 @@ export type PhotoSeed = {
   size?: number
   width?: number
   height?: number
+  kind?: string | null
   rule?: string | null
   replacedBy?: string | null
   onServer?: boolean
@@ -49,8 +54,39 @@ export type PhotoSeed = {
 export class FakePhone {
   readonly db = new DatabaseSync(':memory:')
   rules: Partial<BackupRule>[] = []
+  /** What the user allows. The app asks for it with `allow`, and then has `allows`. */
+  access: 'all' | 'selected' | 'none' = 'all'
+  allows: 'all' | 'selected' | 'none' = 'all'
+  albums: { id: string; name: string; photos: number; chosen: boolean; rule?: string }[] = []
+  /** Folders with copies of cards, without a server. */
+  copies: Pick<BackupRule, 'id' | 'project' | 'title'>[] = []
+  /** What the plugin for memory cards answers. Without it, the app has none. */
+  card: ((method: string, options: Record<string, unknown>) => object) | null = null
+  /** The same for photos that other apps share. */
+  share: ((method: string, options: Record<string, unknown>) => object) | null = null
   /** Whose rules they are. Undefined for the account of the library. */
   rulesOf: string | null | undefined
+  /** Whether the user has chosen to work without a server. Undefined in an app that is older. */
+  alone: boolean | undefined
+  canConnect = true
+  /** How often the page asked for it. */
+  askedAlone = 0
+  /** The projects that the page has named after a library was taken over. */
+  rulesTaken: Record<string, string>[] = []
+  /** And the one that the app had made for rules without a project. */
+  ownTaken: { project: string; title?: string }[] = []
+  /** What Android does with the files that go into the trash. Without it, the phone has no trash. */
+  trash: ((ids: string[]) => { photos: string[]; kept: number; cancelled: boolean }) | null = null
+  /** The checksums of files, and which ones were read. */
+  contents = new Map<string, string>()
+  read: string[] = []
+  /** What was passed to the app last, and whether the user then chooses a place for it. */
+  file: { name: string; text: string } | null = null
+  savesFiles = true
+  /** Photos whose files are not in the gallery now. */
+  readonly withoutFile = new Set<string>()
+  /** What a look at the gallery finds again after the file of the library broke. */
+  lost: (() => void) | null = null
   /** What the plugin answers next instead of writing. */
   failure: Error | null = null
   private readonly listeners = new Map<string, Set<(data: never) => void>>()
@@ -60,7 +96,7 @@ export class FakePhone {
     Object.assign(window, {
       Capacitor: {
         isNativePlatform: () => true,
-        plugins: ['ArcivaLibrary', 'ArcivaBackup'],
+        plugins: ['ArcivaLibrary', 'ArcivaBackup', 'ArcivaPhone'],
         nativePromise: async (plugin: string, method: string, options: object) =>
           this.call(plugin, method, options as never),
         addListener: (_: string, event: string, listener: (data: never) => void) => {
@@ -68,6 +104,18 @@ export class FakePhone {
         },
       },
     })
+  }
+
+  withCards(card: NonNullable<FakePhone['card']>) {
+    this.card = card
+    const app = (window as unknown as { Capacitor: { plugins: string[] } }).Capacitor
+    app.plugins.push('ArcivaCard')
+  }
+
+  withShared(share: NonNullable<FakePhone['share']>) {
+    this.share = share
+    const app = (window as unknown as { Capacitor: { plugins: string[] } }).Capacitor
+    app.plugins.push('ArcivaShare')
   }
 
   /** As after a new start of the app: the page is gone, the file stays. */
@@ -127,19 +175,80 @@ export class FakePhone {
   private call(
     plugin: string,
     method: string,
-    options: { steps: Step[]; ids: string[]; email: string }
+    options: {
+      steps: Step[]
+      ids: string[]
+      email: string
+      projects: Record<string, string>
+      project?: string
+      title?: string
+    }
   ) {
+    if (plugin === 'ArcivaCard') return this.card?.(method, options as never) ?? {}
+    if (plugin === 'ArcivaPhone' && method === 'hasTrash') return { possible: Boolean(this.trash) }
+    if (plugin === 'ArcivaPhone' && method === 'trash') {
+      const answer = this.trash!((options as unknown as { photos: string[] }).photos)
+      for (const id of answer.photos)
+        this.db.prepare("UPDATE photos SET state = 'gone' WHERE id = ?").run(id)
+      return answer
+    }
+    if (plugin === 'ArcivaFiles') {
+      const { name, data } = options as unknown as { name?: string; data?: string }
+      if (method === 'create') this.file = { name: name!, text: '' }
+      if (method === 'append') {
+        const bytes = Uint8Array.from(atob(data!), (one) => one.charCodeAt(0))
+        this.file!.text += new TextDecoder().decode(bytes)
+      }
+      return method === 'create' ? { id: 'file' } : { saved: this.savesFiles }
+    }
+    if (plugin === 'ArcivaPhone') throw new Error('not implemented')
+    if (plugin === 'ArcivaShare') return this.share?.(method, options as never) ?? {}
+    if (plugin === 'ArcivaServer') {
+      this.askedAlone++
+      if (this.alone === undefined) throw new Error('not implemented')
+      if (method === 'startAlone') this.alone = true
+      return { alone: this.alone, canConnect: this.canConnect }
+    }
+    if (plugin === 'ArcivaBackup' && method === 'takePhoneRules') {
+      if (this.failure) throw this.failure
+      this.rulesTaken.push(options.projects)
+      const { project, title } = options
+      if (project) this.ownTaken.push({ project, title })
+      return
+    }
+    if (plugin === 'ArcivaBackup' && method === 'partRules') return
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
-      return { rules: this.rules, account: account || null }
+      if (method === 'allow') this.access = this.allows
+      return {
+        rules: this.rules,
+        copies: this.copies,
+        account: account || null,
+        permitted: this.access === 'all',
+        selected: this.access === 'selected',
+        albums: this.albums,
+      }
     }
     if (method === 'run') return { results: this.run(options.steps) }
     if (method === 'loginMark') return { mark: `mark of ${options.email.trim().toLowerCase()}` }
     if (method === 'refresh') return { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
+    if (method === 'findLost') {
+      this.lost?.()
+      return {}
+    }
+    if (method === 'removedInGallery') {
+      const removed = this.rows<{ id: string }>(
+        "SELECT id FROM photos WHERE scope = ? AND state = 'removed'",
+        this.scope
+      )
+      return { ids: removed.map(({ id }) => id).filter((id) => !this.withoutFile.has(id)) }
+    }
     if (method === 'checksum') {
+      const sumOf = (id: string) => this.contents.get(id) ?? `sha-${id}`
+      this.read.push(...options.ids)
       for (const id of options.ids)
-        this.db.prepare('UPDATE photos SET sha256 = ? WHERE id = ?').run(`sha-${id}`, id)
-      return { ids: Object.fromEntries(options.ids.map((id) => [id, `sha-${id}`])) }
+        this.db.prepare('UPDATE photos SET sha256 = ? WHERE id = ?').run(sumOf(id), id)
+      return { ids: Object.fromEntries(options.ids.map((id) => [id, sumOf(id)])) }
     }
     return { version: 1, scope: this.scope, photos: 0, waiting: 0, gone: 0, broken: 0 }
   }

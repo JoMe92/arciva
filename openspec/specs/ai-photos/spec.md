@@ -6,11 +6,36 @@ What an AI does with the photos of an account, and who decides about it.
 ## Requirements
 
 ### Requirement: Unlock with a subscription
-The settings SHALL offer the AI functions to each account. They SHALL need Claude Code or Codex on the server, as configured there, and a sign-in the user completes in that program itself. Arciva SHALL NOT ask for, receive or store the credentials, and SHALL notice the sign-in without a reload. Nothing SHALL be sent before the user has switched the functions on, next to a note on who receives what.
+The settings SHALL offer the AI functions to each account. They SHALL need Claude Code or Codex on the server, and a sign-in managed by that program and completed on the provider’s page. Arciva SHALL NOT ask for, receive or store the credentials, and SHALL notice the sign-in without a reload. No photos, descriptions or requests to the assistant SHALL be sent before the user has switched the functions on, next to a note on who receives what.
+
+While the AI functions are off, users SHALL be able to choose an installed program (Claude Code or Codex) for photos and chat in the settings on every device. The choice SHALL apply to their account across devices, with the server default until a choice is made. Choosing a program SHALL NOT enable the AI. The settings SHALL show which programs are installed and who receives the photos. Checking the AI state SHALL NOT require starting both programs.
+
+#### Scenario: Choose before signing in
+- **WHEN** a user chooses Codex on a server with Claude Code as the default
+- **THEN** the settings name OpenAI and offer the sign-in for that account in Codex
+- **AND** after activation Codex analyzes its photos while other accounts keep their choice
+
+#### Scenario: Change while enabled
+- **WHEN** a user tries to change the program while the AI is on
+- **THEN** the server refuses the change and keeps the existing program
+
+#### Scenario: Outdated settings
+- **WHEN** the app tries to enable AI with a program different from the one now selected for the account
+- **THEN** the server refuses to enable it
 
 #### Scenario: Not signed in
 - **WHEN** a user opens the settings and has not signed in
-- **THEN** the command for the sign-in is shown and can be copied
+- **THEN** a command for the sign-in is available and can be copied
+
+#### Scenario: Sign in to Codex on a phone
+- **WHEN** a user starts a Codex sign-in in the settings for photos and chat or for search
+- **THEN** the user can open the OpenAI device page and enter the one-time code there without using a terminal
+- **AND** the sign-in alone changes neither the chosen program nor permission to send photos
+
+#### Scenario: Cancel or expire
+- **WHEN** the user cancels or the code expires
+- **THEN** Arciva stops waiting and allows a new attempt
+- **AND** another account cannot retrieve or cancel the pending attempt
 
 #### Scenario: Signed in
 - **WHEN** the user has completed the sign-in while the settings are open
@@ -215,7 +240,7 @@ Dates, a number of stars and names of recognised people in a question SHALL limi
 - **THEN** the newest are shown, and the search says how many more there are
 
 ### Requirement: Who prepares and who answers a search
-Each account SHALL choose, apart from each other, whether a text service prepares the search with embeddings of the descriptions, and who chooses the photos: Claude Code, Codex or the text service. Only what is ready SHALL be selectable: a program after the sign-in, the service with a key. Without a choice, the program of the server SHALL choose the photos, or the text service if the server has a key for it and the user has none. Programs SHALL use a small model for it by default. The analysis of photos and the assistant SHALL NOT depend on this choice.
+Each account SHALL choose, apart from each other, whether a text service prepares the search with embeddings of the descriptions, and who chooses the photos: Claude Code, Codex or the text service. Only what is ready SHALL be selectable: a program after the sign-in, the service with a key. Without a separate choice, the program for photos and chat of this account SHALL choose the photos, or the text service if the server has a key for it and the user has none. Programs SHALL use a small model for it by default. The analysis of photos and the assistant SHALL NOT depend on this choice.
 
 #### Scenario: Embeddings of the service, choice of Claude Code
 - **WHEN** a user has a key for the text service and lets Claude Code choose
@@ -268,7 +293,7 @@ Users SHALL be able to enter, replace and remove a key in the settings. It SHALL
 - **THEN** the settings say why, and searches work without the service
 
 ### Requirement: Text service for the search
-Only descriptions, dates, ratings and questions SHALL be sent to a text service, never photos. Without it, or if it fails, a program with the plan of the user SHALL answer.
+Only descriptions, dates, ratings and questions SHALL be sent to a text service, never photos. If the chosen service fails, the program for photos and chat of the account SHALL answer.
 
 #### Scenario: The service fails
 - **WHEN** the text service gives no answer to a search by meaning

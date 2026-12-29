@@ -1,15 +1,17 @@
 import Loading from '../../../components/Loading'
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   fetchPhotoProfiles,
+  fetchProfileNames,
   profilePreviewUrl,
   type CameraProfile,
   type Development,
 } from '../../../shared/api/profiles'
-import { t } from '../../../shared/i18n'
+import { fromServer, t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
 import LoadFailed from '../../../components/LoadFailed'
+import { chooseWithArrows, tabStops } from '../../../components/choiceKeys'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
 const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
@@ -31,8 +33,12 @@ export type ProfilePhoto = {
   id: string
   type: 'JPEG' | 'RAW' | 'VIDEO'
   onPhone?: boolean
+  reduced?: boolean
   previewSrc?: string | null
   thumbSrc?: string | null
+  /** Of the original, if they are known. */
+  pixelWidth?: number | null
+  aspectRatio?: number | null
 }
 
 /** Chooses how the RAW file becomes a picture. All other edits come after it. */
@@ -54,17 +60,31 @@ export function ProfileTool({
   disabled: boolean
   onChange: (profile: string | null) => void
 }) {
-  const [settled, setSettled] = useState(false)
+  const [settledOn, setSettledOn] = useState<string | null>(null)
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), SETTLED_MS)
+    const timer = setTimeout(() => setSettledOn(photo.id), SETTLED_MS)
     return () => clearTimeout(timer)
-  }, [])
-  const { data, isError, refetch } = useQuery({
-    enabled: settled,
+  }, [photo.id])
+  const names = useQuery({
+    enabled: settledOn === photo.id,
+    queryKey: ['photo-profiles', photo.id, 'names'],
+    queryFn: ({ signal }) => fetchProfileNames(photo.id, signal),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const checked = useQuery({
+    enabled: settledOn === photo.id,
+    // Most photos beside each other are from one camera: its profiles stay in place.
+    placeholderData: keepPreviousData,
     queryKey: ['photo-profiles', photo.id],
     queryFn: ({ signal }) => fetchPhotoProfiles(photo.id, signal),
     staleTime: Infinity,
   })
+  const { isError, refetch } = checked
+  // The names are there long before the file is read.
+  const early = checked.isPlaceholderData || !checked.data ? names.data : undefined
+  const data = early ?? checked.data
+  const isPlaceholderData = !early && checked.isPlaceholderData
   const [allShown, setAllShown] = useState(false)
 
   if (isError) {
@@ -80,31 +100,40 @@ export function ProfileTool({
   }
 
   const [standard, ...others] = data.profiles
-  const own = others.filter((profile) => profile.in_camera)
+  // The look that was set in the camera is what most people compare with.
+  const own = others
+    .filter((profile) => profile.in_camera)
+    .sort((a, b) => Number(b.id === data.used) - Number(a.id === data.used))
   const newer = others.filter((profile) => !profile.in_camera)
   const current = data.profiles.find((profile) => profile.id === value)
   // Also after the profile was copied from a photo of another camera.
   const newerShown = allShown || newer.some((profile) => profile.id === value)
 
+  const isChosen = (profile: CameraProfile) =>
+    !replaced && (profile === standard ? value === null || !current : value === profile.id)
+  const shownProfiles = [standard, ...own, ...(newerShown ? newer : [])]
+  const stops = tabStops(shownProfiles, isChosen)
   const option = (profile: CameraProfile) => {
     const id = profile === standard ? null : profile.id
-    const active = !replaced && (value === id || (id === null && !current))
-    const used = profile.id === data.used
+    const active = isChosen(profile)
+    const used = !isPlaceholderData && profile.id === data.used
     return (
       <button
         key={profile.id}
         type="button"
         role="radio"
         aria-checked={active}
+        tabIndex={stops[shownProfiles.indexOf(profile)]}
         aria-label={[
+          // In the order in which it is seen.
+          used && t('In camera'),
           profile.name,
-          used && t('set in the camera'),
           !profile.measured && t('approximated'),
         ]
           .filter(Boolean)
           .join(', ')}
-        title={profile.description}
-        disabled={disabled}
+        title={`${profile.name}: ${fromServer(profile.description)}`}
+        disabled={disabled || isPlaceholderData}
         onClick={() => onChange(id)}
         className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
           active
@@ -113,20 +142,24 @@ export function ProfileTool({
         }`}
       >
         <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
-          <img
-            src={
-              profilePreviewUrl(
-                photo.previewSrc,
-                { ...development, profile: profile.id },
-                'thumb'
-              ) ?? undefined
-            }
-            alt=""
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          {isPlaceholderData ? null : (
+            <img
+              src={
+                profilePreviewUrl(
+                  photo.previewSrc,
+                  { ...development, profile: profile.id },
+                  'thumb'
+                ) ?? undefined
+              }
+              alt=""
+              loading="lazy"
+              decoding="async"
+              // The photo itself comes first.
+              fetchPriority="low"
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
           {used ? (
             <span className="badge badge--photo absolute left-1 top-1">{t('In camera')}</span>
           ) : null}
@@ -146,7 +179,12 @@ export function ProfileTool({
 
   const shown = current ?? standard
   return (
-    <div role="radiogroup" aria-label={t('Camera profile')} className="space-y-4">
+    <div
+      role="radiogroup"
+      aria-label={t('Camera profile')}
+      onKeyDown={chooseWithArrows}
+      className="space-y-4"
+    >
       {data.colors_known ? null : (
         <p role="note" className={noteClasses}>
           {data.camera
@@ -159,6 +197,9 @@ export function ProfileTool({
               )}
         </p>
       )}
+      {data.automatic && !isPlaceholderData ? (
+        <p className={noteClasses}>{t('The camera was set to “Auto”.')}</p>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">{[standard, ...own].map(option)}</div>
       {newer.length ? (
         newerShown ? (
@@ -179,7 +220,7 @@ export function ProfileTool({
       <p className={noteClasses}>
         {replaced ? null : (
           <>
-            <span className="font-semibold">{shown.name}:</span> {shown.description}.
+            <span className="font-semibold">{shown.name}:</span> {fromServer(shown.description)}.
           </>
         )}
         {data.profiles.some((profile) => !profile.measured)

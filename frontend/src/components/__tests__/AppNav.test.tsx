@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AI_KEY } from '../../features/ai/useAi'
 import type { Gallery } from '../../shared/api/galleries'
 import { ThemeProvider } from '../../shared/theme'
+import { DEFAULT_WIDTH, setAgentSplit, setAgentWidth } from '../../features/agent/agentSize'
+import { setAgentOpen } from '../../features/agent/agentStore'
 import { AppHeader, BottomNav } from '../AppNav'
 
 const mocks = vi.hoisted(() => ({ compact: false }))
@@ -45,6 +47,7 @@ it.each([
   ['/map', 'Map'],
   ['/galleries', 'Shared galleries'],
   ['/where-else/1', 'People and things'],
+  ['/this-phone', 'All photos'],
 ])('shows on %s where in the library the user is', (path, name) => {
   show(path)
   const nav = screen.getByRole('navigation', { name: 'Library' })
@@ -53,18 +56,114 @@ it.each([
   ])
 })
 
+it('shows where the pages of the library go on, and the one that is open', () => {
+  const shown = vi.fn()
+  const { scrollIntoView } = Element.prototype
+  Element.prototype.scrollIntoView = function () {
+    shown(this.textContent)
+  }
+  const width = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900)
+  show('/trash')
+  expect(shown).toHaveBeenCalledWith('Trash')
+  const nav = screen.getByRole('navigation', { name: 'Library' })
+  expect(nav).toHaveClass('scrolls-on')
+  expect(nav).toHaveAttribute('data-more-after')
+  width.mockRestore()
+  Element.prototype.scrollIntoView = scrollIntoView
+})
+
+it.each(['/devices', '/switch'])('marks the settings on %s, which open it (LAY-4)', (path) => {
+  show(path)
+  expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('data-active')
+})
+
 it('leaves the pages of the library out elsewhere', () => {
   show('/')
   expect(screen.queryByRole('navigation', { name: 'Library' })).toBeNull()
 })
 
-it('has a way back on a phone', () => {
+it('keeps what is no photo out of the library', () => {
+  show('/library')
+  const names = within(screen.getByRole('navigation', { name: 'Library' }))
+    .getAllByRole('link')
+    .map((link) => link.textContent)
+  expect(names).toEqual([
+    'All photos',
+    'Map',
+    'People and things',
+    'Similar photos',
+    'Shared galleries',
+    'Trash',
+  ])
+})
+
+it.each([
+  ['/', 'All projects'],
+  ['/creations', 'Collages, books and films'],
+])('shows on %s where below the projects the user is', (path, name) => {
+  show(path)
+  const nav = screen.getByRole('navigation', { name: 'Projects' })
+  expect(within(nav).getAllByRole('link', { current: 'page' })).toEqual([
+    within(nav).getByRole('link', { name }),
+  ])
+  const main = screen.getByRole('navigation', { name: 'Main' })
+  expect(within(main).getByRole('link', { name: 'Projects' })).toHaveAttribute('data-active')
+})
+
+it.each(['/color-profiles', '/color-profiles/film/1'])(
+  'has the color profiles as a place of their own on %s',
+  (path) => {
+    show(path)
+    const main = screen.getByRole('navigation', { name: 'Main' })
+    expect(
+      within(main)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['Projects', 'Library', 'Archive', 'Color profiles'])
+    expect(within(main).getByRole('link', { name: 'Color profiles' })).toHaveAttribute(
+      'data-active'
+    )
+    expect(within(main).getByRole('link', { name: 'Library' })).not.toHaveAttribute('data-active')
+    expect(screen.queryByRole('navigation', { name: 'Library' })).toBeNull()
+  }
+)
+
+it.each([
+  ['/trash', 'Back to the library', '/library'],
+  ['/creations', 'Back to the projects', '/'],
+  ['/this-phone', 'Back to the library', '/library'],
+  ['/devices', 'Back to the projects', '/'],
+  ['/switch', 'Back to the projects', '/'],
+])('has a way back on a phone from %s', (path, name, to) => {
   mocks.compact = true
-  show('/trash')
-  expect(screen.getByRole('link', { name: 'Back to the library' })).toHaveAttribute(
-    'href',
-    '/library'
+  show(path)
+  expect(screen.getByRole('link', { name })).toHaveAttribute('href', to)
+})
+
+it.each([false, true])('names the place of the page for screen readers (phone: %s)', (compact) => {
+  mocks.compact = compact
+  show('/this-phone')
+  const main = screen.getByRole('navigation', { name: 'Main' })
+  expect(within(main).getByRole('link', { name: 'Library' })).toHaveAttribute(
+    'aria-current',
+    'true'
   )
+  expect(within(main).getAllByRole('link', { current: true })).toHaveLength(1)
+})
+
+it('offers the pages below the projects in the menu of a phone', () => {
+  mocks.compact = true
+  show('/')
+  expect(screen.queryByRole('link', { name: 'Back to the projects' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.getByRole('menuitem', { name: 'Collages, books and films' })).toBeInTheDocument()
+  const places = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
+  expect(places.map((link) => link.textContent)).toEqual([
+    'Projects',
+    'Library',
+    'Archive',
+    'Color profiles',
+  ])
 })
 
 it.each([false, true])('tells about a selection that has arrived (phone: %s)', (compact) => {
@@ -94,4 +193,24 @@ it('says which account "Log out" ends', () => {
   show('/')
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveTextContent('jo@example.com')
+})
+
+it('shows the places as icons beside a wide chat, and still names them (LAY-13)', () => {
+  vi.stubGlobal('innerWidth', 1280)
+  vi.stubGlobal('innerHeight', 800)
+  show('/library', [true], true)
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  const link = () => within(nav).getByRole('link', { name: 'Color profiles' })
+  act(() => {
+    setAgentWidth(DEFAULT_WIDTH)
+    setAgentOpen(true)
+  })
+  expect(link()).toHaveTextContent('Color profiles')
+  act(() => setAgentSplit(true))
+  expect(link().textContent).toBe('')
+  expect(within(nav).getByRole('link', { name: 'Library, 1 new selection' })).toBeTruthy()
+  act(() => {
+    setAgentSplit(false)
+    setAgentOpen(false)
+  })
 })

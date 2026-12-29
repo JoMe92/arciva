@@ -1,0 +1,8 @@
+- [x] Table `agent_chats`, `agent_turns.chat_id`, and one chat for the requests from before
+- [x] Routes for the list, the requests of a chat, change and delete, each closed to other accounts
+- [x] Memory, example pictures and "Continue" per chat, one request in work per account
+- [x] Old answers keep their words and lose the way back
+- [x] List in the chat: open, rename, project, archive, delete with a question
+- [x] Texts that were begun and requests that were not sent stay in their chat
+- [x] App that is newer than its server
+- [x] Specification, guide of the assistant, user guide, API and design system

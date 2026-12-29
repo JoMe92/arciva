@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.util.Log
 import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.LoginUnreadable
 import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
@@ -36,12 +37,15 @@ class BackupWork(
         /** Trying again helps. */
         LATER,
 
+        /** The server was not there. That can be different soon, as soon as the phone is at home. */
+        AWAY,
+
         /** Trying again changes nothing until the user does something. */
         WAITS,
     }
 
     private val settings = BackupSettings(context)
-    private val files = BackupFiles(context, settings)
+    private val files = BackupFiles(context, settings, forSending = true)
     private val data = PhoneData.of(context)
 
     /** The caller has the [turn]. */
@@ -56,11 +60,19 @@ class BackupWork(
         } catch (error: ApiError) {
             if (error.status == 401) return waits(Conditions.SIGNED_OUT)
             later(error.message)
+        } catch (_: LoginUnreadable) {
+            later(null)
+        } catch (error: LibraryUnreadable) {
+            Log.w("Arciva", "The library cannot be read, so nothing is sent", error)
+            later(Conditions.NO_LIBRARY)
         } catch (_: Server.OtherServer) {
-            later(Conditions.OTHER_SERVER)
+            away(Conditions.OTHER_SERVER)
+        } catch (_: Server.UnknownServer) {
+            // The network has changed meanwhile. The interface sees that by itself.
+            away(null)
         } catch (_: IOException) {
             // Whoever is stopped has no connection any more, and that is no problem.
-            if (stopped()) End.LATER else later(Conditions.NO_CONNECTION)
+            if (stopped()) End.LATER else away(Conditions.NO_CONNECTION)
         } finally {
             progress = null
         }
@@ -76,9 +88,16 @@ class BackupWork(
         return End.LATER
     }
 
+    private fun away(problem: String?): End {
+        settings.problem = problem
+        return End.AWAY
+    }
+
     private fun send(origin: String): End {
-        val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
-        val account = api.account()
+        val api = ArcivaApi(origin, WebCookies(context, origin)) {
+            Server.check(context, origin, mayLearn = !UncheckedWifi.isUnchecked(context))
+        }
+        val account = api.accountInBackground()
         val log = BackupLog.of(context, origin, account)
         files.picked.tidy("$origin $account", log)
         val others = settings.imports.any { it.account == account } || files.picked.waiting("$origin $account").isNotEmpty()
@@ -95,13 +114,13 @@ class BackupWork(
         fun queue(): List<Queued> {
             // Before the photos, so that one that comes in between counts as new.
             gallery = files.media.newest()
-            return files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+            return files.queue(files.photos(account), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
         }
         if (rules.isNotEmpty() && settings.doubted.isNotEmpty()) {
             BackupRun.doubt(log, settings.doubted)
             settings.trust()
         }
-        if (rules.isNotEmpty() && !(log.marked && log.seen)) BackupRun.mark(api, log, files.photos())
+        if (rules.isNotEmpty() && !(log.marked && log.seen)) BackupRun.mark(api, log, files.photos(account))
         library?.let { askAgain(api, it, log) }
         // What was sent since the last look, for the numbers of the month.
         val counter = UploadCounter(data::addUpload)
@@ -136,7 +155,7 @@ class BackupWork(
         return End.DONE
     }
 
-    /** The local library of this account. The backup also works without it. */
+    /** The local library of this account. If it cannot be read, [BackupFiles] ends the run. */
     private class AccountLibrary(val library: Library, val scope: String) {
         val store = library.store
         val forBackup = BackupLibrary(store, scope)
@@ -148,7 +167,7 @@ class BackupWork(
         library.scopeOf(account)?.let { scope ->
             // A photo that was moved since then would not find its marks. Before the interface
             // has made the first rows, there is nothing to look for.
-            if (mine && library.store.hasPhotos(scope)) library.refresh(scope, account, REFRESH_MS)
+            if (mine && (library.store.hasPhotos(scope) || library.store.hasLost(scope))) library.refresh(scope, account, REFRESH_MS)
             AccountLibrary(library, scope)
         }
     } catch (error: SQLiteException) {

@@ -16,8 +16,6 @@ export type ServerAbility =
   | 'fill'
   | 'dust'
   | 'turn'
-  | 'masks'
-  | 'retouch'
   | 'server-export'
   | 'develop-raw'
   | 'cover'
@@ -30,6 +28,15 @@ export type ServerAbility =
   | 'galleries'
   | 'creations'
   | 'ai'
+  /** Files that the user chooses. Without a server, photos come from the albums of the phone. */
+  | 'import'
+  /** By words, by folders, and saved searches of the library. */
+  | 'search'
+  /** Login, other devices, the backup, and everything else that is about the server itself. */
+  | 'server'
+
+/** Of these, a phone alone can do some by itself. */
+const ALONE_TOO: ServerAbility[] = ['remove-from-project', 'delete-project']
 
 type MaybeOnPhone = { on_phone?: boolean } | null | undefined
 
@@ -38,7 +45,7 @@ type MaybeOnPhone = { on_phone?: boolean } | null | undefined
  * always.
  */
 export const canDo = (ability: ServerAbility, ...photos: MaybeOnPhone[]): boolean =>
-  !needsServer() && !photos.some((photo) => photo?.on_phone)
+  needsServer() ? ALONE_TOO.includes(ability) : !photos.some((photo) => photo?.on_phone)
 
 /** The library has answered that only a server can do this. */
 export const needsServerError = (error: unknown) =>

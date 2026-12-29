@@ -9,11 +9,18 @@ import { hasEnded } from './GalleryState'
 /** The link of a gallery and its menu, the same in the list and on its page. */
 export function GalleryActions({
   gallery,
+  filled,
+  managed,
+  onPublish,
   onChange,
   onDelete,
   children,
 }: {
   gallery: Gallery
+  /** For its page: whether the main button is filled, and that nothing leads there. */
+  filled?: boolean
+  managed?: boolean
+  onPublish: () => void
   onChange: () => void
   onDelete: () => void
   /** More buttons. */
@@ -63,7 +70,13 @@ export function GalleryActions({
       </div>
     )
   return (
-    <GalleryLink gallery={gallery} menu={[change, remove]}>
+    <GalleryLink
+      gallery={gallery}
+      filled={filled}
+      managed={managed}
+      menu={[change, remove]}
+      onPublish={onPublish}
+    >
       {children}
     </GalleryLink>
   )

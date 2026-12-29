@@ -52,6 +52,8 @@ class Conditions(
     val left: Long? = null,
     /** The user wants nothing to be sent with mobile data. */
     private val isForbidden: Boolean = false,
+    /** Of [UncheckedWifi]. */
+    private val wifi: String? = null,
 ) {
     /** Why photos wait, as the interface knows it, or null. */
     fun waitsFor(mobileData: Boolean, waiting: Int, smallest: Long = 0): String? = when {
@@ -59,8 +61,11 @@ class Conditions(
         !permitted -> "permission"
         problem in FOR_THE_USER -> problem
         waiting == 0 -> null
-        (!mobileData || isForbidden) && network != Network.FREE -> "wifi"
+        problem == NO_LIBRARY -> problem
+        (!mobileData || isForbidden) && network != Network.FREE ->
+            if (wifi == UncheckedWifi.NOT_USED) wifi else "wifi"
         network == Network.METERED && left != null && smallest >= left -> "month"
+        network == Network.FREE && wifi != null -> wifi
         network == Network.NONE || problem != null -> "server"
         else -> null
     }
@@ -71,6 +76,7 @@ class Conditions(
         const val SIGNED_OUT = "signed-out"
         const val OTHER_SERVER = "other-server"
         const val NO_CONNECTION = "no-connection"
+        const val NO_LIBRARY = "no-library"
         private val FOR_THE_USER = setOf(OTHER_ACCOUNT, SIGNED_OUT, OTHER_SERVER)
     }
 }

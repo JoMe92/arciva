@@ -82,6 +82,8 @@
 @layer components {
   .btn {
     display: inline-flex;
+    /* With large letters, its words take a second line instead of leaving the screen. */
+    max-width: 100%;
     min-height: var(--spacing-control);
     flex-shrink: 0;
     align-items: center;
@@ -97,6 +99,18 @@
     cursor: pointer;
     transition-property: background-color, border-color, color;
     transition-duration: var(--duration-fast);
+  }
+
+  /* With large text, the words would squeeze it to a dot. */
+  .btn > svg {
+    flex-shrink: 0;
+  }
+
+  /* Buttons in pairs, below each other where the words would not fit beside each other. */
+  .button-pairs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.25rem, 50% - 0.3rem)), 1fr));
+    gap: 0.5rem;
   }
 
   .btn--primary {
@@ -197,6 +211,50 @@
     transition: background-color var(--duration-fast);
   }
 
+  /* Shares spare room evenly. The grid would give it to the short words only. */
+  .tabs:has(> .tab--icon) {
+    display: flex;
+  }
+
+  /* The word below its icon, for a bar with many parts. */
+  .tab--icon {
+    display: flex;
+    flex: 1 0 auto;
+    min-height: var(--spacing-control);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    /* The gap between the tabs is enough beside the words. */
+    padding-inline: 0;
+    font-size: var(--text-caption2);
+    /* Lighter than other tabs, so that seven German words fit into the panel. */
+    font-weight: 500;
+    line-height: var(--text-caption2--line-height);
+  }
+
+  /* A bar that scrolls sideways fades out where it goes on. See `useScrollEdges`. */
+  .scrolls-on {
+    --before: 0rem;
+    --after: 0rem;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--before),
+      #000 calc(100% - var(--after)),
+      transparent
+    );
+    scrollbar-width: none;
+  }
+
+  .scrolls-on[data-more-before] {
+    --before: 2rem;
+  }
+
+  .scrolls-on[data-more-after] {
+    --after: 2rem;
+  }
+
   .tab:hover,
   .tab[aria-selected='true'] {
     color: var(--text);
@@ -213,7 +271,7 @@
   }
 
   @media (pointer: coarse) {
-    .tab {
+    .tab:not(.tab--icon) {
       min-height: 2.25rem;
       padding-inline: 0.5rem;
       font-size: var(--text-footnote);
@@ -282,6 +340,26 @@
 
   .field-error {
     color: var(--danger);
+  }
+
+  /* See PanelBar.tsx. The room below belongs to the button of the slider. */
+  /* Three in a row, and two if large text would leave no room for the names. */
+  .tile-choice {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(4.25rem, (100% - 1rem) / 3 - 1px), 1fr));
+    gap: 0.5rem;
+  }
+
+  .panel-bar {
+    margin-inline: -0.25rem;
+    padding: 0.25rem 0.25rem 0.625rem;
+    background-color: var(--surface);
+  }
+
+  .panel-bar--fixed {
+    position: sticky;
+    z-index: 10;
+    bottom: 0;
   }
 
   .chip {
@@ -373,6 +451,20 @@
     color: var(--text);
   }
 
+  /* What is typed into a terminal. It wraps, so that all of it can be read. */
+  .command {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--surface-subtle);
+    padding: 0.625rem 0.75rem;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .message {
     border: 1px solid var(--border);
     border-radius: var(--radius-card);
@@ -426,6 +518,11 @@
     transition: background-color var(--duration-fast);
   }
 
+  .action-row > span:last-child {
+    /* Also a long word leaves the menu beside it its room. */
+    overflow-wrap: anywhere;
+  }
+
   .action-row:hover {
     background-color: var(--surface-hover);
   }
@@ -445,6 +542,14 @@
     background-color: var(--surface-muted);
   }
 
+  /* As high as the icon, and as wide as most photos. */
+  .action-row__picture {
+    flex: none;
+    width: 3rem;
+    overflow: hidden;
+    border-radius: 0.375rem;
+  }
+
   .action-row__icon > svg {
     width: 1.25rem;
     height: 1.25rem;
@@ -460,6 +565,75 @@
   .action-row:disabled {
     cursor: not-allowed;
     opacity: 0.5;
+  }
+
+  /* Many of them, side by side and without an arrow. */
+  .action-list--tiles {
+    display: grid;
+    /* One column if a word would not fit into half of the width. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.5rem;
+    border: 0;
+    background-color: transparent;
+    overflow: visible;
+  }
+
+  .action-list--tiles > li {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+  }
+
+  /* The menu beside it, or the field for its name. */
+  .action-list--tiles > li > :not(.action-row) {
+    flex-shrink: 0;
+    align-self: center;
+  }
+
+  .action-list--tiles .action-row {
+    min-width: 0;
+    flex: 1;
+    border-radius: inherit;
+  }
+
+  /* The photo with the effect of a template where that usually applies. */
+  .template-picture {
+    display: flex;
+    overflow: hidden;
+  }
+
+  .template-picture > * {
+    width: 100%;
+    flex: none;
+  }
+
+  .template-picture__half + .template-picture__half {
+    margin-left: -100%;
+    clip-path: inset(0 0 0 50%);
+  }
+
+  .template-picture[data-where='top'] canvas {
+    mask-image: linear-gradient(#000 20%, transparent 75%);
+  }
+
+  .template-picture[data-where='middle'] canvas {
+    mask-image: radial-gradient(#000 15%, transparent 60%);
+  }
+
+  .template-picture[data-where='around'] canvas {
+    mask-image: radial-gradient(transparent 25%, #000 60%);
+  }
+
+  /* Two or four choices over the whole width of a panel. */
+  .tone-choice > .view-segments {
+    display: grid;
+    grid-auto-columns: minmax(max-content, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .tone-choice button {
+    padding-inline: 0.25rem;
   }
 
   /* Where files can be dropped. `data-over` while some are held above it. */
@@ -545,7 +719,7 @@
     content: '';
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 40rem) {
     .device-map {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 1.5rem;
@@ -594,13 +768,27 @@
     max-width: 48rem;
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 64rem) {
     .page {
       padding: 1.5rem;
     }
   }
 
   /* A place in a navigation that is a row. */
+  /*
+   * A word below an icon in the bar at the bottom of a phone. It grows with the letters as far as
+   * five of them fit beside each other, and three of them with `--few`.
+   */
+  .bar-word {
+    font-size: max(11px, min(var(--text-caption2), 3.4vw));
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .bar-word--few {
+    font-size: max(11px, min(var(--text-caption2), 5vw));
+  }
+
   .nav-link {
     display: inline-flex;
     height: var(--spacing-control-compact);
@@ -688,12 +876,442 @@
     height: var(--spacing-control-compact);
   }
 
+  /* With large letters, the text of a notice needs the room more than its cross does. */
+  @media (max-width: 18rem) {
+    .page-notices .icon-button {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  /* With large letters, all buttons of a header on a phone still fit on 360 px. */
+  .phone-bar .icon-button {
+    width: min(2.75rem, max(44px, 14vw));
+    height: min(2.75rem, max(44px, 14vw));
+  }
+
+  /*
+   * `rem` is the size of the letters here: a phone with large ones. The title and the buttons
+   * need the room more than the logo and the number of an import, which its label still says.
+   */
+  @media (max-width: 17rem) {
+    .phone-bar .stone-trail-logo,
+    .phone-bar .progress-text {
+      display: none !important;
+    }
+
+    /* A project has up to five of them while photos are imported. */
+    .phone-bar {
+      gap: 4px !important;
+      padding-inline: 8px !important;
+    }
+
+    .phone-bar :is(.icon-button, [data-progress]) {
+      width: 44px !important;
+      height: 44px !important;
+      min-height: 0 !important;
+      padding: 0 !important;
+    }
+
+    .phone-bar :is(.icon-button, [data-progress]) svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .phone-title {
+      display: -webkit-box;
+      /* Not higher than two lines, or the third one would show below the "…". */
+      min-height: 0 !important;
+      padding-inline: 4px !important;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+  }
+
+  /* The title in it. It grows with the letters as far as a word such as "Papierkorb" fits. */
+  .phone-title {
+    overflow: hidden;
+    font-size: min(1.125rem, 6vw);
+    font-weight: 600;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+  }
+
+  .phone-title--project {
+    font-size: min(var(--text-subhead), 5vw);
+  }
+
+  @media (max-width: 17rem) {
+    .phone-title--project {
+      min-height: 44px !important;
+    }
+  }
+
+  @media (min-width: 17.001rem) {
+    .phone-title {
+      white-space: nowrap;
+    }
+  }
+
   @media (pointer: coarse) {
     .nav-link,
     .wide-bar .icon-button {
       min-width: var(--spacing-control);
       height: var(--spacing-control);
     }
+  }
+
+  /* A sentence on the photo that says what to do there. It goes with the first step. */
+  .photo-hint {
+    position: absolute;
+    width: max-content;
+    transform: translateX(-50%);
+    border-radius: var(--radius-item);
+    background-color: var(--photo-control);
+    padding: 0.5rem 0.875rem;
+    color: var(--on-photo);
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .photo-hint:has(.photo-hint__action) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* The one thing to do about it, underlined as it stands in a sentence. */
+  .photo-hint__action {
+    min-height: var(--spacing-control-compact);
+    padding-inline: 0.25rem;
+    text-decoration: underline;
+    pointer-events: auto;
+  }
+
+  .photo-hint__action:focus-visible {
+    outline: 2px solid var(--on-photo);
+  }
+
+  /* All of the photo, where a tap chooses a place. The cross is for the keyboard. */
+  .tap-area {
+    position: absolute;
+    inset: 0;
+    outline: none;
+  }
+
+  .tap-area__cross {
+    position: absolute;
+    display: none;
+    width: 2rem;
+    height: 2rem;
+    transform: translate(-50%, -50%);
+    fill: none;
+    stroke: var(--on-photo);
+    stroke-width: 2;
+    filter: drop-shadow(0 0 1.5px rgb(0 0 0 / 0.9));
+    pointer-events: none;
+  }
+
+  .tap-area:focus-visible .tap-area__cross {
+    display: block;
+  }
+
+  /* The photo below its layers: stronger than they are, as it carries them. */
+  .photo-foundation {
+    display: flex;
+    width: 100%;
+    height: 2.75rem;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-item);
+    background-color: var(--surface-muted);
+    padding-right: 0.75rem;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .photo-foundation[aria-pressed='true'] {
+    border-color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--text);
+  }
+
+  .photo-foundation:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .photo-foundation__picture {
+    width: 3.75rem;
+    height: 100%;
+    flex: none;
+    overflow: hidden;
+  }
+
+  /* A slider with its name and its value beside it, where the height is scarce. */
+  .slider-line {
+    display: grid;
+    height: 1.75rem;
+    align-items: center;
+    column-gap: 0.5rem;
+    grid-template-columns: 5rem minmax(0, 1fr) 4.75rem;
+    font-size: var(--text-caption);
+  }
+
+  /* Elsewhere, the room around a number sticks out, so that the number itself ends at the edge. */
+  .slider-line button:last-child {
+    margin-right: 0 !important;
+  }
+
+  .slider-line > :last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  @media (pointer: coarse) {
+    .slider-line {
+      height: var(--spacing-control);
+    }
+  }
+
+  /* Three such lines for the chosen tool. The one for the layer stands apart below them. */
+  .layer-controls {
+    display: flex;
+    height: 7.625rem;
+    flex-direction: column;
+    gap: 0;
+    /* Not `hidden`: that can still be scrolled, and the focus on a number would do it. */
+    overflow: clip;
+  }
+
+  /* Dodge & Burn has the strength further up. The few tools with three lines need one more. */
+  .layer-controls--tones {
+    height: auto;
+    min-height: 5.875rem;
+  }
+
+  .layer-controls__last {
+    margin-top: auto;
+    border-top: 1px solid var(--border);
+    padding-top: 0.25rem;
+  }
+
+  .layer-controls__last .slider-line {
+    grid-template-columns: 7.75rem minmax(0, 1fr) 4.75rem;
+  }
+
+  /* "Add" and "Remove", or a sentence of the same size for the tool that decides with each tap. */
+  .mask-does {
+    position: relative;
+  }
+
+  .mask-does > p {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--text-caption2);
+    line-height: 1.2;
+  }
+
+  /* As high as all tools for a mask, so that nothing below moves when they are gone. */
+  .layer-tools-placeholder {
+    display: flex;
+    height: 13.375rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0 1rem;
+    text-align: center;
+  }
+
+  /*
+   * The layers above the photo. The list grows with them up to a height that depends only on the
+   * window. Then they scroll, and a cut row says that there are more.
+   */
+  .layer-list {
+    container-type: inline-size;
+    max-height: 4.75rem;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  @media (min-height: 56rem) {
+    .layer-list[data-many] {
+      max-height: 8.375rem;
+    }
+  }
+
+  @media (min-height: 64rem) {
+    .layer-list[data-many] {
+      max-height: 10.875rem;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .layer-controls {
+      height: 11.625rem;
+    }
+
+    .layer-controls--tones {
+      height: auto;
+      min-height: 8.875rem;
+    }
+
+    .layer-tools-placeholder {
+      height: 17.875rem;
+    }
+
+    .layer-list {
+      max-height: 6.75rem;
+    }
+
+    .photo-foundation {
+      height: 3.25rem;
+    }
+  }
+
+  @media (pointer: coarse) and (max-height: 63.99rem) {
+    /* "Photo" stays in sight. The list shows a part of the third row. */
+    .layer-list[data-many] {
+      max-height: 6.75rem;
+    }
+  }
+
+  .mask-tools {
+    container-type: inline-size;
+  }
+
+  /* Large text on a narrow phone: the name matters more than what the menu does as well. */
+  @container (max-width: 13rem) {
+    .layer-row .layer-row__handle,
+    .layer-row .layer-thumb {
+      /* Both are laid out with utilities, which come after this layer. */
+      display: none !important;
+    }
+
+    .layer-controls {
+      height: auto;
+    }
+
+    .layer-controls .slider-line {
+      height: auto;
+      min-height: var(--spacing-control);
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .layer-controls .slider-line > :last-child {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      padding-block: 0.5rem;
+    }
+  }
+
+  /* The tones of the photo above its tools. A low window gives the room to the tools instead. */
+  .histogram-bar {
+    flex: none;
+    overflow: hidden;
+    margin: 0.5rem 0.75rem 0;
+    border-radius: var(--radius-card);
+    background-color: var(--photo-backdrop);
+    color: var(--on-photo);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .histogram-bar__curves {
+    width: 100%;
+    height: 4rem;
+  }
+
+  .histogram-bar__values {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+
+  .histogram-bar__facts {
+    overflow: hidden;
+    min-height: 1.5rem;
+    padding: 0 0.75rem 0.5rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-height: 56.25rem) {
+    .histogram-bar {
+      display: flex;
+      margin-top: 0.375rem;
+    }
+
+    .histogram-bar__curves {
+      width: 0;
+      height: auto;
+      min-height: 100%;
+      flex: 1;
+    }
+
+    .histogram-bar__values {
+      flex-wrap: wrap;
+      flex: none;
+      width: 12rem;
+      column-gap: 0.5rem;
+      padding: 0.25rem 0.625rem 0;
+      row-gap: 0;
+    }
+
+    /* "Info" has it as well. */
+    .histogram-bar__facts {
+      display: none;
+    }
+  }
+
+  /* An icon with its name below, for tools that stand side by side. */
+  .tool-button {
+    display: flex;
+    min-width: 0;
+    min-height: var(--spacing-control);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-item);
+    padding: 0.25rem;
+    color: var(--text);
+    font-size: var(--text-caption2);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .tool-button:hover:not(:disabled) {
+    background-color: var(--surface-hover);
+  }
+
+  .tool-button[aria-pressed='true'] {
+    background-color: var(--surface-muted);
+    box-shadow: inset 0 0 0 1px var(--text);
+  }
+
+  .tool-button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .tool-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 
   /* Hangs below its button. `Popover.tsx` measures where that is. */
@@ -722,6 +1340,16 @@
     background: linear-gradient(135deg, var(--surface) 50%, transparent 50%);
     content: '';
     rotate: 45deg;
+  }
+
+  .popover[data-above] {
+    transform-origin: var(--popover-point, 50%) 100%;
+  }
+
+  .popover[data-above]::before {
+    top: auto;
+    bottom: -0.4375rem;
+    rotate: 225deg;
   }
 
   .popover__content {
@@ -875,9 +1503,7 @@
   .color-wheel {
     position: relative;
     width: 100%;
-    max-width: 176px;
     aspect-ratio: 1;
-    margin-inline: auto;
     border: 1px solid var(--border-strong);
     border-radius: 9999px;
     background:
@@ -885,6 +1511,13 @@
       conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
     cursor: crosshair;
     touch-action: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .color-wheel[aria-disabled='true'] {
+    opacity: 0.5;
+    pointer-events: none;
   }
 
   .color-wheel__mark {
@@ -912,7 +1545,27 @@
       0 0 0 4px var(--primary);
   }
 
-  :is(.btn, .field, .chip, .switch, .color-swatch):focus-visible {
+  /* A choice that shows what it does as a picture, with its name below. */
+  .choice-tile {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-tile);
+    background-color: var(--surface);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .choice-tile[aria-pressed='true'] {
+    border-color: var(--primary);
+    background-color: var(--surface-muted);
+    box-shadow: 0 0 0 1px var(--primary);
+  }
+
+  :is(.btn, .field, .chip, .switch, .color-swatch, .color-wheel, .choice-tile):focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
@@ -922,7 +1575,7 @@
     outline-offset: -4px;
   }
 
-  :is(.btn, .field, .chip, .switch, .color-swatch):disabled {
+  :is(.btn, .field, .chip, .switch, .color-swatch, .choice-tile):disabled {
     cursor: not-allowed;
     opacity: 0.5;
   }
@@ -967,6 +1620,35 @@
         var(--primary) 0 0.375rem,
         transparent 0.375rem 0.75rem
       );
+      animation: none;
+    }
+  }
+
+  /* The place on a photo that is worked on, until the result is there. */
+  .work-place {
+    animation: work-place 1.8s ease-in-out infinite;
+  }
+
+  @keyframes work-place {
+    50% {
+      opacity: 0.15;
+    }
+  }
+
+  /* What takes less than this only shows its place. */
+  .work-message {
+    animation: work-message var(--duration-medium) 300ms backwards;
+  }
+
+  @keyframes work-message {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .work-place,
+    .work-message {
       animation: none;
     }
   }

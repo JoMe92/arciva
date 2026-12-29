@@ -4,12 +4,14 @@ import type { AuthUser } from '../api/auth'
 import { API_BASE } from '../api/base'
 import type { ImageHubSettings, OwnerQuestions, PairSettings, UpdateCheck } from '../api/settings'
 import type { LibraryChanges } from '../api/hub'
-import type { Look } from '../api/looks'
+import type { Look, NewLook } from '../api/looks'
 import type { ProcessingState } from '../api/processing'
 import type { PhotoProfiles } from '../api/profiles'
+import { NEW_EDITS } from '../api/newEdits'
 import { askServer as fromServer, NO_CONNECTION, type Answer } from '../api/send'
 import { sessionOf } from '../api/session'
 import { t } from '../i18n'
+import { deleteHere, putBack, takeOut } from './leftOut'
 import { EACH_ID, ID, IdChanges, type Library } from './library'
 import { assetsPage, compactPhotos, matches, NO_PAGE, NO_PHOTOS, type Ask } from './lists'
 import { detail, linkOf, photosById, utcTime, type PhotoRow } from './photos'
@@ -74,11 +76,13 @@ const NO_PROFILES: PhotoProfiles = {
 /** What the interface reads, and what is empty or fixed without a server. */
 const ALONE: Record<string, unknown> = {
   '/auth/me': USER,
-  '/v1/features': { features: [] },
+  // The library keeps every kind of edits.
+  '/v1/features': { features: [NEW_EDITS] },
   '/v1/processing': PROCESSING,
   '/v1/ai': NO_AI,
   '/v1/color-profiles': [],
   '/v1/lookup-tables': [],
+  '/v1/layer-presets': [],
   '/v1/image-hub/facets': { cameras: [], lenses: [], things: [] },
   '/v1/image-hub/folders': [],
   '/v1/image-hub/places': { places: [], tiles: null },
@@ -167,7 +171,9 @@ async function photo({ lib, ids: [id], query, ask }: Question): Promise<Response
   const project = query.get('project_id')
   const link = project ? await linkOf(lib, project, id) : undefined
   if (lib.alone || !row.onServer)
-    return row.state === 'gone' ? refusal(404, 'asset not found') : reply(detail(row, link))
+    return row.state === 'gone' || row.state === 'removed'
+      ? refusal(404, 'asset not found')
+      : reply(detail(row, link))
   const answer = await ask()
   if (!answer.ok || !link || !project) return answer
   const known = (await answer.json()) as AssetDetail
@@ -257,7 +263,7 @@ async function looks({ lib, method, ids: [id], body }: Question): Promise<Respon
         lib.scope
       )
     )
-      .map((row): Look => ({ id: row.id, ...(JSON.parse(row.dataJson) as Omit<Look, 'id'>) }))
+      .map((row): Look => ({ id: row.id, category: '', ...(JSON.parse(row.dataJson) as NewLook) }))
       .sort((a, b) => (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1))
   if (method === 'GET') return reply(await all())
   if (method === 'DELETE') {
@@ -269,11 +275,37 @@ async function looks({ lib, method, ids: [id], body }: Question): Promise<Respon
     ])
     return changed ? reply(null, 204) : refusal(404, 'Look not found')
   }
-  const { name: given, adjustments } = body<Omit<Look, 'id'>>()
-  const name = given?.trim()
+  const present = await all()
+  const changed = method === 'PATCH' ? present.find((look) => look.id === id) : undefined
+  if (method === 'PATCH' && !changed) return refusal(404, 'Look not found')
+  const changes = body<Partial<NewLook> & Pick<Look, 'own'>>()
+  const { over } = changes
+  if (over?.strength && Object.keys(cleaned(over.adjustments)).length) {
+    // Only the server can calculate one look out of the edits and the look over them.
+    if (over.strength < 1 || Object.keys(cleaned(changes.adjustments ?? {})).length)
+      return refusal(
+        422,
+        t('Without a server, only the edits or a look at full strength can be saved, not both.')
+      )
+    changes.own = {}
+    changes.adjustments = over.adjustments
+  }
+  // Those of the old values say nothing about the new ones.
+  if (changes.adjustments) changes.own ??= null
+  const given = { ...changed, ...changes }
+  const name = given.name?.trim()
   if (!name) return refusal(422, 'A look needs a name.')
-  const old = (await all()).find((look) => look.name === name)
-  const dataJson = JSON.stringify({ name, adjustments: cleaned(adjustments ?? {}) })
+  const same = present.find((look) => look.name === name)
+  if (changed && same && same.id !== id)
+    return refusal(409, 'There is a look with this name already.')
+  const old = changed ?? same
+  const category = (given.category ?? old?.category ?? '').trim()
+  const dataJson = JSON.stringify({
+    name,
+    category,
+    adjustments: cleaned(given.adjustments ?? {}),
+    ...(given.own && { own: given.own }),
+  })
   await lib.write([
     old
       ? {
@@ -293,10 +325,11 @@ const setPairs = (lib: Library, stacked: boolean): Step => ({
   values: [lib.scope, String(stacked)],
 })
 
-async function deletedProject({ lib, ids: [id], ask }: Question): Promise<Response | null> {
+async function deletedProject({ lib, ids: [id], body, ask }: Question): Promise<Response | null> {
+  if (lib.alone) return deleteHere(lib, id, body<{ confirm_title?: string }>().confirm_title)
   const row = await projectOf(lib, id)
   if (!row) return null
-  if (lib.alone || (await madeHere(lib, [id])).length) return cannot()
+  if ((await madeHere(lib, [id])).length) return cannot()
   const answer = await ask()
   if (answer.ok) await lib.write([goneStep(lib, id)])
   return answer
@@ -346,6 +379,18 @@ const ROUTES: [method: string, path: string, answer: Reply][] = [
       )
     },
   ],
+  ...(
+    [
+      ['remove', takeOut],
+      ['restore', putBack],
+    ] as const
+  ).map(([name, change]): [string, string, Reply] => [
+    'POST',
+    `${PROJECT}/assets:${name}`,
+    isAlone(({ lib, ids: [id], body }) =>
+      change(lib, id, body<{ asset_ids?: string[] }>().asset_ids ?? [])
+    ),
+  ]),
   [
     'POST',
     `${PROJECT}/assets/interactions:apply`,
@@ -384,7 +429,7 @@ const ROUTES: [method: string, path: string, answer: Reply][] = [
   ['GET', `/v1/assets/(${ID})`, photo],
   ['GET', `/v1/assets/(${ID})/projects`, projectsOfPhoto],
   ['GET', `/v1/assets/(${ID})/profiles`, profilesOf],
-  ['GET|PUT|DELETE', `/v1/looks(?:/(${ID}))?`, looks],
+  ['GET|PUT|PATCH|DELETE', `/v1/looks(?:/(${ID}))?`, looks],
   [
     'GET',
     '/v1/image-hub/assets',
@@ -398,7 +443,8 @@ const ROUTES: [method: string, path: string, answer: Reply][] = [
         question.lib,
         question.query,
         hubAsk(question, NO_PHOTOS),
-        hubAsk(question, NO_PAGE, '/v1/image-hub/assets')
+        hubAsk(question, NO_PAGE, '/v1/image-hub/assets'),
+        question.init?.signal
       ),
   ],
   ['GET', '/v1/image-hub/changes', libraryChanges],
@@ -458,6 +504,8 @@ export function answerOf(lib: Library): Answer {
     const withPath = (to: string, query: string) => `${API_BASE}${to}${query ? `?${query}` : ''}`
     const toServer = askServer(lib)
     const ask = () => toServer(withPath(path, search), next)
+    // A picture of the phone, which the app itself has, also without a server.
+    if (path.startsWith('/_phone/')) return ask()
 
     for (const [methods, pattern, answer] of PATTERNS) {
       const found = methods.test(method) && pattern.exec(path)
@@ -491,9 +539,9 @@ export function answerOf(lib: Library): Answer {
         if (method !== 'GET') syncSoon(lib)
         return response
       }
-      return lib.alone ? cannot() : ask()
+      return lib.alone ? cannot(true) : ask()
     }
-    if (lib.alone) return method === 'GET' && path in ALONE ? reply(ALONE[path]) : cannot()
+    if (lib.alone) return method === 'GET' && path in ALONE ? reply(ALONE[path]) : cannot(true)
     return (await needsPhone(lib, `${path} ${text ?? ''}`)) ? cannot() : ask()
   }
 }

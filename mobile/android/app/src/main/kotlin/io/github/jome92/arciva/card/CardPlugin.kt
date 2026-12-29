@@ -15,7 +15,9 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.whileOpen
 import java.io.IOException
@@ -66,10 +68,13 @@ class CardPlugin : Plugin() {
     @PluginMethod
     fun start(call: PluginCall) {
         val tree = call.getString("tree") ?: return call.reject("No folder is chosen.")
-        val account = call.getString("account") ?: return call.reject("Nobody is logged in.")
+        val named = call.getString("account") ?: return call.reject("Nobody is logged in.")
+        val isAlone = Server.saved(context) == null
+        val account = if (isAlone && named == THIS_PHONE) RuleOwners.PHONE else named
         // The answer would be empty, as for everybody who has not started the import.
-        val viewer = Offline.owner?.account ?: return call.reject("Nobody is logged in.")
+        val viewer = Offline.viewer(context) ?: return call.reject("Nobody is logged in.")
         if (viewer != account) return call.reject("Somebody else is logged in now.")
+        if (isAlone && call.getBoolean("copy") != true) return call.reject("Without a server, photos can only be copied to this phone.")
         if (isRunning()) return call.reject("Another import is still running.")
         val title = call.getString("title")
         val name = call.getString("name") ?: "Card"
@@ -81,7 +86,7 @@ class CardPlugin : Plugin() {
             call.getString("project"),
             title,
             call.getBoolean("copy") ?: false,
-            freeFolder(title ?: call.getString("folder") ?: name, account, call.getString("project")),
+            BackupSettings(context).freeFolder(title ?: call.getString("folder") ?: name, account, call.getString("project")),
             call.getInt("photos") ?: 0,
             call.getBoolean("mobileData") ?: false,
             call.getBoolean("pastLimit") ?: false,
@@ -112,14 +117,6 @@ class CardPlugin : Plugin() {
     @PluginMethod
     fun status(call: PluginCall) = call.resolve(status())
 
-    /** Two projects never share a folder, or photos that still wait would go to the wrong one. */
-    private fun freeFolder(title: String, account: String, project: String?): String {
-        val folder = CardImport.folder(title)
-        val taken = BackupSettings(context).imports
-            .filterNot { it.account == account && it.project == project }.map { it.path }
-        return generateSequence(1) { it + 1 }.map { if (it == 1) folder else "$folder $it" }.first { it !in taken }
-    }
-
     private fun release(tree: String) {
         try {
             context.contentResolver
@@ -136,7 +133,7 @@ class CardPlugin : Plugin() {
 
     private fun status(): JSObject {
         // Whoever else logs in on this phone does not hear about it.
-        val card = settings.current?.takeIf { it.account == Offline.owner?.account } ?: return JSObject()
+        val card = settings.current?.takeIf { it.account == Offline.viewer(context) } ?: return JSObject()
         val answer = JSObject()
             .put("name", card.name)
             .put("copy", card.copy)
@@ -153,5 +150,10 @@ class CardPlugin : Plugin() {
                 .put("bytes", it.bytes).put("totalBytes", it.totalBytes)
         }
         return answer
+    }
+
+    private companion object {
+        /** The user of the interface without a server, see `answer.ts`. */
+        const val THIS_PHONE = "this-phone"
     }
 }

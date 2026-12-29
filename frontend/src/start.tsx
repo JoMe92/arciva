@@ -1,31 +1,17 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from './app/App'
-import { sharedToken, startPage } from './app/pages'
+import { showFirstPage } from './app/firstPage'
 import { announceNewVersion } from './shared/newVersion'
 import { applyPhotoGround } from './shared/photoGround'
 import { ThemeProvider } from './shared/theme'
 import { listenForBack } from './shared/back'
-import { startLibrary } from './shared/library'
-import { startDownloads } from './shared/downloads'
-import { startMobileData } from './shared/mobileData'
-import { addSharing, isNative, needsServer } from './shared/native'
-
-const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
+import { addSharing, isNative } from './shared/native'
 
 applyPhotoGround()
 addSharing()
 listenForBack()
-if (!needsServer()) {
-  // It answers the first requests as well.
-  startLibrary()
-  startMobileData()
-  startDownloads()
-  startPage(window.location.pathname)
-}
-
-// Visitors of a shared gallery do not install the application, and the app for phones is installed.
-if (!sharedToken(window.location.pathname) && !isNative()) {
+// The app for phones is installed already.
+if (!isNative()) {
   const shouldEnableSw =
     import.meta.env.PROD ||
     import.meta.env.ENABLE_PWA_DEV === 'true' ||
@@ -49,16 +35,12 @@ if (!sharedToken(window.location.pathname) && !isNative()) {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ThemeProvider>
-      {needsServer() ? (
-        <React.Suspense fallback={<div className="app-screen" />}>
-          <ConnectServer />
-        </React.Suspense>
-      ) : (
-        <App />
-      )}
-    </ThemeProvider>
-  </React.StrictMode>
+// The Android welcome page and the library that follows it share the same root.
+const root = ReactDOM.createRoot(document.getElementById('root')!)
+showFirstPage((page) =>
+  root.render(
+    <React.StrictMode>
+      <ThemeProvider>{page}</ThemeProvider>
+    </React.StrictMode>
+  )
 )

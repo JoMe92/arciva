@@ -1,17 +1,30 @@
 """Finding and removing objects. The models are replaced, as they are large."""
 
+import asyncio
 import base64
 import hashlib
+import os
+import shutil
+import threading
+import time
 import uuid
 from io import BytesIO
 
 import httpx
 import numpy as np
 import pytest
+from fastapi import HTTPException
 from PIL import Image, ImageCms
 
 from backend.app import models
-from backend.app.services import edit_images, edit_models, model_files, object_tools
+from backend.app.leaving import unless_left
+from backend.app.services import (
+    edit_images,
+    edit_models,
+    model_files,
+    object_tools,
+    object_views,
+)
 from backend.app.services.edit_models import ModelFile
 from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT, THUMB_VARIANT
 from backend.app.storage import PosixStorage
@@ -48,7 +61,7 @@ class FakeModel:
     def __init__(self, name):
         self.name = name
 
-    def run(self, outputs, inputs):
+    def run(self, outputs, inputs, options=None):
         self.asked.append((self.name, inputs))
         if self.name == "vision_encoder.onnx":
             return [np.zeros((1, 2, 2, 2), np.float32)] * 3
@@ -61,11 +74,35 @@ class FakeModel:
 
 
 @pytest.fixture
-def model(monkeypatch):
+def no_views(client):
+    """All tests share a folder."""
+    for file in PosixStorage.from_env().object_views.glob("*"):
+        file.unlink()
+
+
+@pytest.fixture
+def model(monkeypatch, no_views):
     monkeypatch.setattr(object_tools, "_session", FakeModel)
     monkeypatch.setattr(FakeModel, "asked", [])
     object_tools._seen.clear()
     return FakeModel
+
+
+class SlowModel:
+    """Calculates until it is told to stop, like a real one."""
+
+    def __init__(self):
+        self.started = threading.Event()
+        self.stopped = threading.Event()
+
+    def run(self, outputs, inputs, options):
+        self.started.set()
+        for _ in range(1000):
+            if options.terminate:
+                self.stopped.set()
+                raise RuntimeError("Exiting due to terminate flag being set to true.")
+            time.sleep(0.01)
+        raise AssertionError("nobody has stopped it")
 
 
 @pytest.mark.asyncio
@@ -95,6 +132,115 @@ async def test_find_object(client, add_photo, model):  # noqa: F811
 
 
 @pytest.mark.asyncio
+async def test_prepare_before_the_first_tap(client, add_photo, model):  # noqa: F811
+    asset = await _with_preview(add_photo)
+    url = f"/v1/assets/{asset.id}/objects"
+    assert (await client.post(f"{url}/prepare")).status_code == 204
+    body = {"points": [{"x": 0.5, "y": 0.5}]}
+    assert (await client.post(url, json=body)).status_code == 200
+    assert [name for name, _ in model.asked].count("vision_encoder.onnx") == 1
+
+
+@pytest.mark.asyncio
+async def test_a_photo_is_looked_at_once(client, add_photo, model):  # noqa: F811
+    asset = await _with_preview(add_photo)
+    url = f"/v1/assets/{asset.id}/objects"
+    looked = lambda: [name for name, _ in model.asked].count(  # noqa: E731
+        "vision_encoder.onnx"
+    )
+    body = {"points": [{"x": 0.5, "y": 0.5}]}
+    first = (await client.post(url, json=body)).json()
+
+    # After a restart, or when other photos needed the room.
+    object_tools._seen.clear()
+    assert (await client.post(url, json=body)).json() == first
+    assert looked() == 1
+
+    # A file that was cut off is no reason to fail.
+    (file,) = PosixStorage.from_env().object_views.iterdir()
+    file.write_bytes(file.read_bytes()[:100])
+    object_tools._seen.clear()
+    assert (await client.post(url, json=body)).json() == first
+    assert looked() == 2
+
+    # It goes with the photo.
+    PosixStorage.from_env().remove_derivatives(asset.sha256)
+    assert not list(PosixStorage.from_env().object_views.iterdir())
+
+
+def test_only_the_last_views_are_kept(no_views, monkeypatch):
+    monkeypatch.setattr(object_views, "KEEP", 2)
+    seen = [np.arange(4, dtype=np.float32), np.ones((2, 2), np.float32)]
+    for age, name in enumerate(("a", "b")):
+        object_views.save(f"{name}/preview.jpg", seen)
+        file = object_views._file(f"{name}/preview.jpg")
+        os.utime(file, (1000 + age, 1000 + age))
+    loaded = object_views.load("a/preview.jpg")
+    assert loaded and all(np.array_equal(*pair) for pair in zip(loaded, seen))
+    object_views.save("c/preview.jpg", seen)
+    # "a" was used after "b".
+    assert object_views.load("b/preview.jpg") is None
+    assert object_views.load("a/preview.jpg") and object_views.load("c/preview.jpg")
+
+
+def test_a_full_disk_only_costs_time(no_views, monkeypatch):
+    usage = shutil.disk_usage("/")._replace(free=1)
+    monkeypatch.setattr(object_views.shutil, "disk_usage", lambda _: usage)
+    object_views.save("full/preview.jpg", [np.ones(3, np.float32)])
+    assert object_views.load("full/preview.jpg") is None
+
+
+@pytest.mark.asyncio
+async def test_model_stops_when_nobody_waits(monkeypatch):
+    slow = SlowModel()
+    monkeypatch.setattr(object_tools, "_session", lambda name: slow)
+    image = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
+    work = asyncio.create_task(object_tools.fill(_png(image)))
+    assert await asyncio.to_thread(slow.started.wait, 5)
+    # What waits behind it does not begin at all.
+    waiting = asyncio.create_task(object_tools.fill(_png(image)))
+    await asyncio.sleep(0)
+    waiting.cancel()
+    work.cancel()
+    for task in (work, waiting):
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert await asyncio.to_thread(slow.stopped.wait, 5)
+
+
+@pytest.mark.asyncio
+async def test_work_ends_with_the_request():
+    class Leaving:
+        async def is_disconnected(self):
+            return True
+
+    class Staying:
+        async def is_disconnected(self):
+            return False
+
+    ended = asyncio.Event()
+
+    async def work():
+        try:
+            await asyncio.sleep(60)
+        finally:
+            ended.set()
+
+    async def broken():
+        raise ValueError("no image")
+
+    async def quick():
+        return 7
+
+    with pytest.raises(HTTPException):
+        await unless_left(Leaving(), work())
+    assert ended.is_set()
+    assert await unless_left(Staying(), quick()) == 7
+    with pytest.raises(ValueError):
+        await unless_left(Staying(), broken())
+
+
+@pytest.mark.asyncio
 async def test_objects_of_others(
     client, add_photo, model, TestSessionLocal  # noqa: F811
 ):
@@ -109,6 +255,8 @@ async def test_objects_of_others(
         await session.commit()
     body = {"points": [{"x": 0.5, "y": 0.5}]}
     response = await client.post(f"/v1/assets/{asset.id}/objects", json=body)
+    assert response.status_code == 404
+    response = await client.post(f"/v1/assets/{asset.id}/objects/prepare")
     assert response.status_code == 404
     assert not model.asked
 

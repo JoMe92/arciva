@@ -1,6 +1,8 @@
 import React, { useRef } from 'react'
 import DialogHeader from '../DialogHeader'
+import { useAgentShown } from '../../features/agent/agentStore'
 import { useDialogFocus } from '../../shared/hooks/useDialogFocus'
+import { useReportDialog } from '../../shared/openDialogs'
 import { trapTab } from '../../shared/trapTab'
 import { t } from '../../shared/i18n'
 
@@ -14,8 +16,13 @@ export interface ModalShellProps {
   formId?: string
   primaryLabel?: string
   primaryDisabled?: boolean
-  /** The primary button deletes something that cannot be brought back. */
+  /**
+   * The primary button deletes something that cannot be brought back. Such a question waits for
+   * its answer: it covers the assistant, which stays in reach beside every other dialog.
+   */
   danger?: boolean
+  /** Belongs to the chat of the assistant, so it covers the chat instead of standing beside it. */
+  ofAssistant?: boolean
   /**
    * The dialog saves itself, or its answer is given already: it ends with "Done"
    * alone, after what `footerRight` has. Nothing is left that "Cancel" could take back.
@@ -48,6 +55,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   primaryLabel,
   primaryDisabled,
   danger = false,
+  ofAssistant = false,
   done = false,
   headerRight,
   nav,
@@ -59,7 +67,10 @@ const ModalShell: React.FC<ModalShellProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
 
-  useDialogFocus(panelRef)
+  const covers = danger || ofAssistant
+  const chatBeside = useAgentShown() && !covers
+  useReportDialog(title, covers, panelRef)
+  useDialogFocus(panelRef, covers)
 
   const renderFooterRight = () => {
     if (done) {
@@ -105,11 +116,11 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="dialog-backdrop z-[72]">
+    <div className="dialog-backdrop z-[72]" data-assistant={covers ? 'covered' : 'beside'}>
       <div
         ref={panelRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal={!chatBeside}
         aria-label={title}
         tabIndex={-1}
         onKeyDown={(event) => {
@@ -126,6 +137,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           onClose={onClose}
           actions={headerRight}
           closeDisabled={closeDisabled}
+          assistant={!covers}
           closeLabel={t('Close {title}', { title })}
         />
         {nav}
@@ -136,7 +148,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
           {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-sm">
             {renderFooterRight()}
           </div>
         </div>

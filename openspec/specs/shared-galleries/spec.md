@@ -16,6 +16,77 @@ A user SHALL be able to share up to 500 photos of a project or of the library as
 - **WHEN** a request names a photo that belongs to another account
 - **THEN** no gallery is created
 
+### Requirement: Purpose first
+Before a gallery is made, the user SHALL be asked what it is for: a client selects photos, finished photos are delivered, or photos are only shown. The answer SHALL set what visitors may do, and every option SHALL stay changeable. Without an answer, the photos are only shown.
+
+#### Scenario: Client selects
+- **WHEN** the user chooses that a client selects photos
+- **THEN** selecting and comments are on, and downloads are off
+
+#### Scenario: Delivery
+- **WHEN** the user chooses to deliver finished photos
+- **THEN** downloads in full size are on, and selecting is off
+
+#### Scenario: Changed afterwards
+- **WHEN** the user chooses a purpose and then turns an option on or off
+- **THEN** the gallery is made with this option
+
+### Requirement: Who can open it
+Before a gallery is made, the user SHALL choose between the internet and this server, and SHALL read who can open the link in each case: at `localhost` only this computer, in a private network or with Tailscale only the own network. If no gallery host is connected, the owner of the server SHALL be able to set one up in the same dialog without losing anything that was entered, and other users SHALL read that only the owner can do so.
+
+#### Scenario: Set up in between
+- **WHEN** the owner has entered a title and options, chooses to set up the internet, and the gallery host is connected
+- **THEN** the dialog shows the gallery again with title, options and photos, and creates it on the internet
+
+#### Scenario: Not the owner
+- **WHEN** a user who is not the owner shares photos and no gallery host is connected
+- **THEN** the internet cannot be chosen, and the dialog says who can set it up
+
+### Requirement: The main action follows from the state
+In the dialog, list and gallery page, the main action SHALL copy the link if others can open it. For a link limited to this computer, it SHALL put the gallery on the internet and copying the link SHALL NOT be offered. Uploads SHALL show how many photos have arrived. Only touch devices SHALL offer the share sheet. Other devices SHALL offer a message to copy with the link, its end and whether it needs a password, without the password itself.
+
+#### Scenario: Only on this computer
+- **WHEN** a gallery was made at `localhost`
+- **THEN** the user reads that clients cannot open it, and the main button puts it on the internet
+
+#### Scenario: Message with a password
+- **WHEN** the user copies the message of a gallery with a password
+- **THEN** the message says that the password follows separately, and does not contain it
+
+### Requirement: Put a gallery on the internet later
+The owner SHALL be able to move a gallery to the gallery host with its title, photos, end and options. The old link SHALL stop working at once. The owner SHALL be told beforehand that the link changes and visitors start anew. Earlier visitors, selections, stars, comments and messages SHALL stay marked as earlier beside new feedback, even after fetching from the host. The password SHALL stay or, for an incompatible older hash, be required again before publishing.
+
+#### Scenario: Feedback from before
+- **WHEN** visitors have selected, rated and commented photos, and the owner puts the gallery on the internet
+- **THEN** the owner still sees all of it with the names, also after feedback was fetched from the gallery host, and can close and delete the comments
+
+#### Scenario: The same name in both places
+- **WHEN** a visitor from before enters the same name with the new link
+- **THEN** the owner sees two visitors, and can tell which of them used the old link
+
+#### Scenario: Selection that nobody can go on with
+- **WHEN** a visitor from before had not sent the selection, or the owner wants to open one from before again
+- **THEN** the gallery does not wait for this visitor, and opening it again is refused, so that a sent selection stays sent
+
+#### Scenario: Password of an earlier version
+- **WHEN** a gallery whose password was set with an earlier version is put on the internet without entering it
+- **THEN** nothing changes, and the gallery stays closed at this server
+
+#### Scenario: Another account
+- **WHEN** a second account asks to put this gallery on the internet
+- **THEN** the gallery is not found
+
+### Requirement: Progress of a gallery
+The page of a gallery SHALL show whether it was shared, was opened, a selection was received and the finished photos were delivered, with the next step. The last two SHALL only be shown if visitors select photos. A selection that arrives after the delivery SHALL be the next step again.
+
+#### Scenario: Selection received
+- **WHEN** a visitor has sent a selection
+- **THEN** the page offers to take it into the project, and to deliver the finished photos
+
+#### Scenario: Delivered
+- **WHEN** the owner has shared the finished photos of a selection from there, and visitors can open them
+- **THEN** the page of the first gallery says so with the day, and leads to the second one
+
 ### Requirement: Visitors see only the gallery
 A gallery SHALL be open to everybody who has its link, without a login. The link SHALL be too long to be guessed, and SHALL give access to nothing but the copies in this gallery.
 
@@ -23,12 +94,16 @@ A gallery SHALL be open to everybody who has its link, without a login. The link
 - **WHEN** somebody without an account opens the link
 - **THEN** the photos are shown, without a login, and without the name of the owner unless the owner has entered one
 
+#### Scenario: The same page everywhere
+- **WHEN** a visitor opens a gallery on the own server, in the desktop application or on the gallery host
+- **THEN** the page looks the same and offers the same. Visitors do not load the application of the owner
+
 #### Scenario: Other parts of the application
 - **WHEN** a visitor calls any other address of the API
 - **THEN** the answer is the same as without the link
 
 ### Requirement: Copies without private data
-A gallery SHALL contain its own copies of the photos, with the edits they had when it was created or last updated, and a long edge of at most 2048 px. For downloads in full size, a gallery on the [gallery host](../gallery-host/spec.md) SHALL also contain edited copies in full size. The copies SHALL contain no metadata, neither place nor camera, and the gallery SHALL NOT tell the file names of the originals.
+A gallery SHALL contain its own copies of the photos, with the edits they had when it was created or last updated, and a long edge of at most 2048 px. For downloads in full size, a gallery SHALL also contain edited copies in full size. The copies SHALL contain no metadata, neither place nor camera, and the gallery SHALL NOT tell the file names of the originals.
 
 #### Scenario: Photo with a place
 - **WHEN** a photo with GPS data is part of a gallery
@@ -107,13 +182,17 @@ If a gallery has a password, visitors SHALL see nothing of it, not even the titl
 - **THEN** visitors who were in the gallery have to enter the new one
 
 ### Requirement: Selection by visitors
-If the owner asks for it, visitors SHALL be able to choose photos of a gallery, to write a note for each photo, and to send the selection with a message. On the own server, all visitors of a link SHALL share one selection. On the gallery host, visitors SHALL enter a name, and each SHALL have an own selection. After it was sent, it SHALL NOT change until the owner opens it again. Only the owner SHALL see which photos of the library were chosen.
+If the owner asks for it, visitors SHALL be able to choose photos of a gallery, and to send the selection with a message. They SHALL enter a name first, and each SHALL have an own selection, on the own server as on the [gallery host](../gallery-host/spec.md). After it was sent, it SHALL NOT change until the owner opens it again. Only the owner SHALL see which photos of the library were chosen.
 
 #### Scenario: Client chooses
-- **WHEN** a visitor chooses two photos, writes a note for a third one and sends the selection
-- **THEN** the owner sees the two photos and the note, and can mark the two as picks in their project or collect them in a new one
+- **WHEN** a visitor chooses two photos and sends the selection
+- **THEN** the owner sees the two photos, and can mark the two as picks in their project or collect them in a new one
 
-#### Scenario: Two visitors on the gallery host
+#### Scenario: Selection of an earlier version
+- **WHEN** the own server is updated, and a gallery has a selection that all visitors of the link shared
+- **THEN** photos, message and the time it was sent stay, notes are comments, and the first visitor who enters a name goes on with it
+
+#### Scenario: Two visitors
 - **WHEN** two visitors choose different photos
 - **THEN** neither changes the selection of the other, and the owner sees who chose what
 
@@ -125,6 +204,14 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 - **WHEN** a visitor changes the selection after it was sent
 - **THEN** nothing changes, and the gallery says why
 
+#### Scenario: Sending
+- **WHEN** a visitor wants to send the selection
+- **THEN** the page names the owner if the name is known, says how many photos are sent and that the selection cannot be changed afterwards, and then shows for good that and when it was sent
+
+#### Scenario: Only comments
+- **WHEN** a visitor has written comments or given stars but selected no photo
+- **THEN** the selection can be sent, and the page says that comments and stars have arrived already
+
 #### Scenario: Not asked for
 - **WHEN** the owner did not ask for a selection, or the visitor has not entered the password
 - **THEN** no selection is kept
@@ -133,8 +220,41 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 - **WHEN** a visitor has sent a selection, and the owner opens any page of the application
 - **THEN** the library in the navigation and the gallery are marked, until the owner has opened the selection, which is also possible if it has no photos
 
+### Requirement: Help for visitors
+The page SHALL say in a few steps what a visitor can do, only for what the owner allows. It SHALL be possible to close this and to open it again. The text SHALL say whether something has to be sent.
+
+#### Scenario: Selection asked for
+- **WHEN** a visitor opens a gallery with a selection for the first time
+- **THEN** the steps say how to select, what an open photo offers, and which button sends
+
+#### Scenario: Only comments allowed
+- **WHEN** the owner asks for no selection but allows comments
+- **THEN** the page says that they arrive at once, and offers nothing to send
+
+### Requirement: Selecting many photos
+Visitors SHALL be able to select photos by tapping anywhere on them, to select all shown photos and to take that back. On a computer, Shift SHALL select a range, and the space bar SHALL select the open photo. Many photos SHALL be one request, which changes all of them or none, and SHALL keep their stars.
+
+#### Scenario: All photos with comments
+- **WHEN** a visitor shows only photos with comments and selects all
+- **THEN** only these are selected, and the number on the button said how many
+
+#### Scenario: Cleared by accident
+- **WHEN** a visitor clears the selection of all shown photos
+- **THEN** one tap brings it back
+
+### Requirement: Downloads for visitors
+If the owner offers downloads, visitors SHALL be able to download a photo, all photos, or only the selected ones, several as one ZIP file. The page SHALL say how many photos and how many bytes this is, SHALL keep downloading apart from sending, and SHALL say on a phone where the file goes. Selecting for a download SHALL need no name and SHALL tell the owner nothing, if no selection is asked for.
+
+#### Scenario: Some of the photos
+- **WHEN** a visitor selects three photos and downloads the selected ones
+- **THEN** the ZIP file has these three, and nothing is sent to the owner
+
+#### Scenario: Not offered
+- **WHEN** the owner offers no downloads
+- **THEN** no address of the gallery gives a photo as download or a ZIP file, also not for single numbers
+
 ### Requirement: Stars and comments of visitors
-If the owner allows it, visitors of a gallery on the gallery host SHALL be able to give stars, to comment on photos and on the gallery, and to mark a place on a photo. The owner SHALL be able to answer, to close and to delete comments. Texts SHALL be shown as text only. Nothing of it SHALL change the marks of the owner.
+If the owner allows it, visitors SHALL be able to give stars, to comment on photos and on the gallery, and to mark a place on a photo. The owner SHALL be able to answer, to close and to delete comments. Texts SHALL be shown as text only. Nothing of it SHALL change the marks of the owner.
 
 #### Scenario: Marked place
 - **WHEN** a visitor marks an area on a photo and writes "Please remove"
@@ -143,3 +263,22 @@ If the owner allows it, visitors of a gallery on the gallery host SHALL be able 
 #### Scenario: Different opinions
 - **WHEN** the owner gave a photo two stars and a visitor gives it five
 - **THEN** the two stars of the owner stay
+
+### Requirement: Client comments while editing
+The owner SHALL be able to read a photo's comments in a project, answer in the corresponding gallery, and close or reopen a visitor's comment. This SHALL work for local and hosted galleries, including earlier comments kept after a move. Answers SHALL belong to the current link. Neither loading the comments nor showing marks SHALL change any edits, ratings or picks.
+
+#### Scenario: Several galleries
+- **WHEN** a photo has comments from two galleries and the photographer answers in one
+- **THEN** only that gallery receives the answer, even if the visitors or comments have identical names or numbers
+
+#### Scenario: Mark on an earlier copy
+- **WHEN** a visitor marks a place on a copy and the photographer recrops, mirrors or turns the photo, even if the gallery has since been updated
+- **THEN** the mark follows the same place in the editor and can be hidden, and the comment says when the place is outside the crop
+
+#### Scenario: Older gallery with no recorded crop
+- **WHEN** Arciva cannot establish where an older mark belongs
+- **THEN** the text stays readable and a message explains why the editor cannot show the mark
+
+#### Scenario: Private framing
+- **WHEN** a gallery is published
+- **THEN** only the owner's server keeps the crop and turn used for mapping marks, and neither visitors nor the host receive them

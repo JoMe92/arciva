@@ -23,14 +23,14 @@ type FolderTreeProps = {
 
 /** The folders the photos were imported from. */
 export default function FolderTree({ filtersPayload, selected, onSelect }: FolderTreeProps) {
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ['imagehub-folders', filtersPayload],
     queryFn: () => fetchImageHubFolders(filtersPayload),
   })
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const note = 'p-4 text-caption text-text-muted'
 
-  if (isLoading) return <Loading>{t('Loading the folders…')}</Loading>
+  if (isPending) return <Loading>{t('Loading the folders…')}</Loading>
   if (error)
     return (
       <LoadFailed onRetry={refetch} className="m-4">
@@ -72,6 +72,7 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
                   type="button"
                   aria-expanded={open}
                   aria-label={t('Folders in {name}', { name })}
+                  title={t('Folders in {name}', { name })}
                   onClick={() => setToggled({ ...toggled, [path]: !open })}
                   className="flex h-control w-9 flex-shrink-0 items-center justify-center lg:h-control-compact"
                 >

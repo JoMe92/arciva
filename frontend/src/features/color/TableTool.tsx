@@ -7,6 +7,7 @@ import {
   type LookupTable,
 } from '../../shared/api/lookupTables'
 import { LookPreview } from '../workspace/components/LookPreview'
+import type { PreviewPhoto } from '../workspace/utils'
 import { SliderControl, type SliderEvents } from '../workspace/components/QuickFixSlider'
 import {
   createDefaultQuickFixState,
@@ -17,6 +18,7 @@ import {
 import { TABLES_KEY } from './colorValues'
 import { TABLE_FILES, useTableImport } from './useTableImport'
 import { t } from '../../shared/i18n'
+import { canDo } from '../../shared/library'
 import { formatPercent } from '../../shared/format'
 import LoadFailed from '../../components/LoadFailed'
 
@@ -33,6 +35,7 @@ const TABLE_GROUPS = [
   'blackWhite',
   'colorGrading',
   'splitToning',
+  'look',
   'lut',
 ] as const satisfies (keyof QuickFixState)[]
 
@@ -41,11 +44,6 @@ export function editsForTable(state: QuickFixState): Record<string, unknown> | n
   const chosen = Object.fromEntries(TABLE_GROUPS.map((group) => [group, state[group]]))
   return renderedPayload({ ...createDefaultQuickFixState(), ...chosen })
 }
-
-const withTable = (lut: QuickFixLutState): QuickFixState => ({
-  ...createDefaultQuickFixState(),
-  lut,
-})
 
 /** Gives a photo the colors of a lookup table, and makes tables of edits. */
 export function TableTool({
@@ -57,13 +55,14 @@ export function TableTool({
   sliderEvents,
 }: {
   state: QuickFixState
-  photo?: { id: string; thumbSrc?: string | null } | null
+  photo?: PreviewPhoto | null
   disabled: boolean
   onChange: (lut: QuickFixLutState | null) => void
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
   sliderEvents: SliderEvents
 }) {
   const queryClient = useQueryClient()
+  const withServer = canDo('server')
   const { lut } = state
   const {
     data: tables,
@@ -110,11 +109,9 @@ export function TableTool({
       >
         {pictures && photo?.thumbSrc ? (
           <LookPreview
-            photoId={photo.id}
-            src={photo.thumbSrc}
+            photo={photo}
             name={`table:${table?.content}`}
-            look={table ? withTable({ ...table, intensity: 1 }) : createDefaultQuickFixState()}
-            film={state.film}
+            state={{ ...state, lut: table && { ...table, intensity: 1 } }}
           />
         ) : null}
         <span className="flex min-h-8 w-full items-center px-2 pointer-coarse:min-h-control">
@@ -128,7 +125,7 @@ export function TableTool({
   return (
     <div className="space-y-4 text-text">
       {shown.length ? (
-        <div role="radiogroup" aria-label={t('Lookup table')} className="grid grid-cols-3 gap-2">
+        <div role="radiogroup" aria-label={t('Lookup table')} className="tile-choice">
           {[null, ...shown].map(option)}
         </div>
       ) : (
@@ -140,7 +137,7 @@ export function TableTool({
       )}
       {lut ? (
         <SliderControl
-          label={t('Strength')}
+          label={t('Strength of the table')}
           value={lut.intensity}
           min={0}
           max={1}
@@ -166,15 +163,17 @@ export function TableTool({
           event.target.value = ''
         }}
       />
-      <button
-        type="button"
-        disabled={disabled || files.busy}
-        onClick={() => fileRef.current?.click()}
-        className="btn btn--secondary w-full"
-      >
-        {files.busy ? t('Importing…') : t('Import a lookup table…')}
-      </button>
-      {edits ? (
+      {withServer ? (
+        <button
+          type="button"
+          disabled={disabled || files.busy}
+          onClick={() => fileRef.current?.click()}
+          className="btn btn--secondary w-full"
+        >
+          {files.busy ? t('Importing…') : t('Import a lookup table…')}
+        </button>
+      ) : null}
+      {edits && withServer ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -215,11 +214,13 @@ export function TableTool({
           {error}
         </p>
       ) : null}
-      <p className="text-xs">
-        <Link to="/color-profiles" className="font-semibold underline">
-          {t('Manage lookup tables')}
-        </Link>
-      </p>
+      {withServer ? (
+        <p className="text-xs">
+          <Link to="/color-profiles" className="font-semibold underline">
+            {t('Manage lookup tables')}
+          </Link>
+        </p>
+      ) : null}
     </div>
   )
 }

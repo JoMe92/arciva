@@ -27,12 +27,13 @@ from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
 from . import device_changes, photo_source
 from .dedup import adopt_duplicate_asset, find_content_key
-from .folders import remember_folder
+from .folders import clean_folder, load_folders, remember_folder
 from .links import link_asset_to_project
 from .pairing import pair_photos
 from .known_files import FileState, check_files
 from .metadata_states import new_state
 from .storage_space import room_for
+from .unfinished_uploads import STILL_ARRIVING, is_expected, not_uploaded, writers
 
 logger = logging.getLogger("arciva.uploads")
 
@@ -50,11 +51,6 @@ class UploadError(Exception):
 class OpenUpload(NamedTuple):
     upload: models.Upload
     asset: models.Asset
-
-
-# The request that writes a file. After a break, the old one may not have noticed yet
-# that its connection is gone, and must not write between the parts of the new one.
-_writers: dict[UUID, object] = {}
 
 
 def _hash_token(token: str) -> str:
@@ -157,6 +153,63 @@ async def _look_at_wishes(
     return _Wishes(free, going_on)
 
 
+async def _find_unfinished(
+    db: AsyncSession,
+    storage: PosixStorage,
+    user_id: UUID,
+    files: Sequence[schemas.UploadInitIn],
+) -> dict[int, OpenUpload]:
+    """Photos that wait for these files, because an earlier import was left.
+
+    What another page or device still sends is no such photo: both would take it from
+    each other. Phones know their photos by the ID, see `_look_at_wishes`.
+    """
+    places: dict[object, list[int]] = {}
+    for at, info in enumerate(files):
+        if info.asset_id is None:
+            same = info.sha256 or (info.filename, info.size_bytes)
+            places.setdefault(same, []).append(at)
+    given_up = await not_uploaded(db, user_id) if places else set()
+    if not given_up:
+        return {}
+    upload, asset = models.Upload, models.Asset
+    rows = (
+        await db.execute(
+            select(upload, asset)
+            .join(asset, asset.id == upload.asset_id)
+            .where(
+                asset.id.in_(given_up),
+                asset.user_id == user_id,
+                asset.status == models.AssetStatus.UPLOADING,
+            )
+            .order_by(asset.created_at, asset.id)
+            # It may go on at this moment.
+            .with_for_update(of=upload)
+        )
+    ).all()
+    folders = await load_folders(db, [found.id for _, found in rows])
+    now = datetime.now(timezone.utc)
+    going_on: dict[int, OpenUpload] = {}
+    for open_, found in rows:
+        # Another request was faster.
+        if is_expected(open_, found, now):
+            continue
+        key = open_.sha256 or (found.original_filename, found.size_bytes)
+        known = folders.get(found.id)
+        for at in places.get(key, ()):
+            if at in going_on or files[at].size_bytes != found.size_bytes:
+                continue
+            if not open_.sha256:
+                # Cameras give their names again, so it could be another photo.
+                folder = clean_folder(files[at].folder)
+                if found.sha256 or folder not in (known.paths if known else [None]):
+                    continue
+                storage.part_path_for(str(found.id)).unlink(missing_ok=True)
+            going_on[at] = OpenUpload(open_, found)
+            break
+    return going_on
+
+
 async def begin(
     db: AsyncSession,
     storage: PosixStorage,
@@ -175,7 +228,7 @@ async def begin(
         except (IntegrityError, StaleDataError):
             # Another request took the same ID at the same time, or ended the upload.
             await db.rollback()
-            if attempt == ATTEMPTS - 1 or not any(info.asset_id for info in files):
+            if attempt == ATTEMPTS - 1:
                 raise
     raise AssertionError("unreachable")
 
@@ -189,6 +242,7 @@ async def _begin(
 ) -> list[Begun | HTTPException]:
     # First: an upload that ends right afterwards is then found by its checksum.
     wishes = await _look_at_wishes(db, user_id, files)
+    wishes.going_on.update(await _find_unfinished(db, storage, user_id, files))
     checksums = [info.sha256 for info in files if info.sha256]
     checked = await check_files(db, storage, user_id, checksums)
     existing = {
@@ -252,6 +306,10 @@ async def _begin(
             upload.token_hash = _hash_token(token)
             # Meanwhile, the file may have come from another device.
             upload.duplicate_id = known or upload.duplicate_id
+            now = datetime.now(timezone.utc)
+            upload.arriving_until = now + STILL_ARRIVING
+            # Open pages show that it is on its way again.
+            asset.changed_at = now
             if asset.source in (None, photo_source.UNKNOWN):
                 asset.source = info.source or asset.source
             if info.edits_follow:
@@ -416,10 +474,15 @@ async def receive(
         max_bytes = min(max_bytes, asset.size_bytes)
     user_id = asset.user_id
     room = await room_for(db, user_id, without=asset.id)
+    now = datetime.now(timezone.utc)
+    if not is_expected(upload, asset, now + STILL_ARRIVING / 2):
+        # Between the parts of a large file, nobody writes it.
+        upload.arriving_until = now + STILL_ARRIVING
+        await db.commit()
     # A slow connection takes minutes, in which others need the database.
     await db.close()
 
-    me = _writers[asset.id] = object()
+    me = writers[asset.id] = object()
     try:
         if offset is not None and start and start != _size(part):
             raise UploadError(409, "The upload goes on from another place.")
@@ -430,7 +493,7 @@ async def receive(
         with part.open("ab" if start else "wb", buffering=0) as file:
             try:
                 async for chunk in chunks:
-                    if _writers.get(asset.id) is not me:
+                    if writers.get(asset.id) is not me:
                         raise UploadError(409, "The upload goes on in another request.")
                     total += len(chunk)
                     if total > max_bytes:
@@ -451,8 +514,8 @@ async def receive(
         part.unlink(missing_ok=True)
         raise
     finally:
-        if _writers.get(asset.id) is me:
-            del _writers[asset.id]
+        if writers.get(asset.id) is me:
+            del writers[asset.id]
 
     if offset is not None and total < asset.size_bytes:
         return _received(total, complete=False)

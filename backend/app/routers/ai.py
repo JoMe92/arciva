@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from math import ceil
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ from ..services import (
     agent,
     ai_consent,
     assistants,
+    codex_login,
     photo_analysis,
     photo_discard,
     photo_search,
@@ -50,8 +51,19 @@ def _check_account(shown: UUID | None, user: models.User) -> None:
 async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
     settings = await photo_analysis.load_settings(db, user.id)
     counts = await photo_analysis.count_photos(db, user.id)
-    installed = assistants.installed()
     search = await search_settings.load(db, user.id)
+    program = search.program
+    assert program is not None
+    programs = [
+        schemas.AiProgramOption(
+            id=item,
+            name=assistants.name(item),
+            company=assistants.company(item),
+            installed=assistants.installed(item),
+        )
+        for item in assistants.PROGRAMS
+    ]
+    installed = next(item.installed for item in programs if item.id == program)
     service_reads = search.key and (search.prepare or search.chosen == "service")
     # Asking takes a moment. While photos are analyzed, the worker notices a sign-out.
     known = settings.enabled and settings.problem is None
@@ -59,15 +71,24 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
     described = settings.enabled and done > 0
     by_look = await picture_search.is_ready(db, user.id)
     return schemas.AiState(
-        program=assistants.name(),
-        company=assistants.company(),
+        program_id=program,
+        programs=programs,
+        program=assistants.name(program),
+        company=assistants.company(program),
         installed=installed,
+        search_company=(
+            assistants.company(search.chosen)
+            if search.chosen not in (program, "service")
+            else None
+        ),
         search_service=text_service.name() if service_reads else None,
         can_search=described or by_look,
         # Alone, the look costs nothing.
         searches_by_itself=search.starts_by_itself if described else by_look,
-        signed_in=installed and (known or await assistants.signed_in(user.id)),
-        sign_in_command=assistants.sign_in_command(user.id) if installed else None,
+        signed_in=installed and (known or await assistants.signed_in(user.id, program)),
+        sign_in_command=(
+            assistants.sign_in_command(user.id, program) if installed else None
+        ),
         enabled=settings.enabled,
         problem=settings.problem,
         resets_at=settings.resets_at,
@@ -102,6 +123,63 @@ async def get_state(
     return await _state(db, user)
 
 
+@router.post("/codex/sign-in")
+async def start_codex_sign_in(
+    body: schemas.CodexSignIn,
+    response: Response,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.CodexDeviceCode:
+    _check_account(body.account, user)
+    if not assistants.installed("codex"):
+        raise HTTPException(409, "Codex is not installed on the server.")
+    # Do not keep a connection while Codex contacts OpenAI.
+    await db.commit()
+    attempt, code = await codex_login.start(user.id)
+    if code is None:
+        raise HTTPException(409, "Already signed in to Codex. Please reload the page.")
+    if not code:
+        raise HTTPException(
+            502, "Codex could not start the sign-in. Try again or use the command."
+        )
+    response.headers["Cache-Control"] = "no-store"
+    return schemas.CodexDeviceCode(id=attempt, code=code)
+
+
+@router.get("/codex/sign-in/{attempt}")
+async def waiting_for_codex(
+    attempt: UUID, response: Response, user: models.User = Depends(get_current_user)
+) -> bool:
+    response.headers["Cache-Control"] = "no-store"
+    return codex_login.pending(user.id, attempt)
+
+
+@router.delete("/codex/sign-in/{attempt}", status_code=204)
+async def cancel_codex_sign_in(
+    attempt: UUID, user: models.User = Depends(get_current_user)
+) -> None:
+    await codex_login.cancel(user.id, attempt)
+
+
+@router.put("/program", response_model=schemas.AiState)
+async def choose_program(
+    body: schemas.AiProgramChoice,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AiState:
+    _check_account(body.account, user)
+    if not assistants.installed(body.program):
+        raise HTTPException(409, f"{assistants.name(body.program)} is not installed.")
+    await assistants.lock_choice(db, user.id)
+    if (await photo_analysis.load_settings(db, user.id)).enabled:
+        raise HTTPException(
+            409, "Switch off the AI functions before changing programs."
+        )
+    await assistants.select_program(db, user.id, body.program)
+    await db.commit()
+    return await _state(db, user)
+
+
 @router.put("", response_model=schemas.AiState)
 async def switch(
     body: schemas.AiSwitch,
@@ -110,8 +188,18 @@ async def switch(
 ) -> schemas.AiState:
     """Switches the AI functions on or off."""
     _check_account(body.account, user)
-    if body.enabled and not await assistants.signed_in(user.id):
-        raise HTTPException(409, f"Please sign in to {assistants.name()} first.")
+    if body.enabled:
+        program = await assistants.selected(db, user.id)
+        if body.program and program != body.program:
+            raise HTTPException(409, "The AI program changed. Please reload the page.")
+        await db.commit()
+        if not await assistants.signed_in(user.id, program):
+            raise HTTPException(
+                409, f"Please sign in to {assistants.name(program)} first."
+            )
+    await assistants.lock_choice(db, user.id)
+    if body.enabled and program != await assistants.selected(db, user.id):
+        raise HTTPException(409, "The AI program changed. Please reload the page.")
     await photo_analysis.save_settings(
         db, user.id, photo_analysis.AnalysisSettings(enabled=body.enabled)
     )

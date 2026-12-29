@@ -69,6 +69,23 @@ describe('useThumbRender', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('limits concurrent reads and stops one only after its last tile leaves', async () => {
+    const first = show('shared-one', 1, '/slow-shared')
+    const last = show('shared-two', 1, '/slow-shared')
+    const others = ['slow-two', 'slow-three', 'slow-four'].map((name) => show(name, 1))
+    expect(fetch).toHaveBeenCalledTimes(3)
+    const signal = vi.mocked(fetch).mock.calls[0][1]!.signal!
+    first.unmount()
+    expect(signal.aborted).toBe(false)
+    last.unmount()
+    expect(signal.aborted).toBe(true)
+    await act(async () => slow['/slow-shared']())
+    expect(fetch).toHaveBeenCalledTimes(4)
+    for (const tile of others) tile.unmount()
+    await act(async () => Object.values(slow).forEach((finish) => finish()))
+    expect(renders).toHaveLength(0)
+  })
+
   it('does nothing for a photo without edits', () => {
     expect(show('plain', null).result.current).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
@@ -150,6 +167,45 @@ describe('useThumbRender', () => {
     await waitFor(() => expect(renders).toHaveLength(2))
     await renders[1].finish()
     expect(result.current).toMatchObject({ drawn: '/turn?2:0.1' })
+  })
+
+  it('shows no picture of other edits or photos if it has to be exact', async () => {
+    const { result, rerender } = renderHook(
+      ({ exposure, url }) => useThumbRender('tile', url, edits(exposure), true, { exact: true }),
+      { initialProps: { exposure: 0.1, url: '/tile' } }
+    )
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    expect(result.current).toMatchObject({ drawn: '/tile:0.1' })
+    for (const next of [
+      { exposure: 0.2, url: '/tile' },
+      { exposure: 0.2, url: '/other' },
+    ]) {
+      rerender(next)
+      expect(result.current).toBeNull()
+      const count = renders.length
+      await waitFor(() => expect(renders.length).toBeGreaterThan(count - 1))
+      await waitFor(() => expect(renders.at(-1)?.exposure).toBe(0.2))
+      await renders.at(-1)!.finish()
+    }
+    await waitFor(() => expect(result.current).toMatchObject({ drawn: '/other:0.2' }))
+  })
+
+  it('renders the tiles on the screen before the others', async () => {
+    const tile = (id: string, first: boolean) =>
+      renderHook((inSight: boolean) => useThumbRender(id, '/same', edits(0.1), true, { inSight }), {
+        initialProps: first,
+      })
+    tile('a', false)
+    const b = tile('b', false)
+    tile('c', true)
+    // Scrolled there while the pictures are waiting.
+    b.rerender(true)
+    for (const [index, id] of ['b', 'c', 'a'].entries()) {
+      await waitFor(() => expect(renders).toHaveLength(index + 1))
+      expect(renders[index].assetId).toBe(id)
+      await renders[index].finish()
+    }
   })
 
   it('keeps the files of many small photos, but only some of large ones', async () => {

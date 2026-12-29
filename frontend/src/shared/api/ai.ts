@@ -4,13 +4,19 @@ import { request } from './request'
 /** What the AI may see of a phone: nothing, all, or all but screenshots and documents. */
 export type PhoneConsent = 'no' | 'photos' | 'yes'
 
+export type AiProgram = 'claude' | 'codex'
+
 export type AiState = {
+  /** Older servers choose one program for everyone. */
+  program_id?: AiProgram
+  programs?: { id: AiProgram; name: string; company: string; installed: boolean }[]
   /** "Claude Code" or "Codex". */
   program: string
   /** Who receives the photos. */
   company: string
   /** Receives questions and descriptions for the search, if somebody else. */
   search_service: string | null
+  search_company?: string | null
   /** The search by meaning works, with descriptions or with the look of the photos. */
   can_search: boolean
   /** It may start without being asked. */
@@ -43,12 +49,32 @@ export const phoneConsentOf = (state: AiState | undefined): PhoneConsent => stat
 
 const path = '/v1/ai'
 
+const codexLogin = `${path}/codex/sign-in`
+
+export const startCodexSignIn = (account: string) =>
+  request<{ id: string; code: string }>(codexLogin, {
+    method: 'POST',
+    body: JSON.stringify({ account }),
+    cache: 'no-store',
+  })
+
+export const waitingForCodex = (id: string) =>
+  request<boolean>(`${codexLogin}/${id}`, { cache: 'no-store' })
+
+export const cancelCodexSignIn = (id: string) =>
+  request<void>(`${codexLogin}/${id}`, { method: 'DELETE' })
+
 export const getAi = () => request<AiState>(path)
 /** The account is the one of the page: in another tab, somebody else can have logged in. */
-export const switchAi = (enabled: boolean, account?: string) =>
+export const chooseAiProgram = (program: AiProgram, account: string) =>
+  request<AiState>(`${path}/program`, {
+    method: 'PUT',
+    body: JSON.stringify({ program, account }),
+  })
+export const switchAi = (enabled: boolean, account?: string, program?: AiProgram) =>
   request<AiState>(path, {
     method: 'PUT',
-    body: JSON.stringify({ enabled, account }),
+    body: JSON.stringify({ enabled, account, program }),
   })
 /** Only for a server with `phone-ai`. Photos that are allowed now are not sent by themselves. */
 export const allowPhonePhotos = (consent: PhoneConsent, account?: string) =>
@@ -67,7 +93,7 @@ export const judgeAgain = (assetIds?: string[]) =>
   })
 
 /** A program with the plan of the user, or the text service. */
-export type Chooser = 'claude' | 'codex' | 'service'
+export type Chooser = AiProgram | 'service'
 
 export type SearchState = {
   /** The name of the text service, for example "TensorX". */
@@ -84,7 +110,7 @@ export type SearchState = {
   /** Who decides which photos fit. */
   chooser: Chooser
   programs: {
-    id: 'claude' | 'codex'
+    id: AiProgram
     name: string
     installed: boolean
     signed_in: boolean

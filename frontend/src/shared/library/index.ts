@@ -1,8 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { askLibraryFirst } from '../api/send'
-import { hasPlugin, listenNative } from '../native'
+import { callNative, hasPlugin, listenNative } from '../native'
 import { leaveOutbox, openOutbox, renamePhoto } from '../saving/outbox'
-import type { OddPhoto } from './gallery'
+import type { OddPhoto, OddState } from './gallery'
+import type { EditsState, ReadEdits, ToSave } from './editsFile'
+import { t } from '../i18n'
+import type { BeforeLogout, Goodbye } from './leave'
 import type { Library } from './library'
 import type { ReplacedPhoto } from './replaced'
 import type { SyncEvent, WaitingChange } from './sync'
@@ -14,7 +17,15 @@ import type { OtherLibrary } from './takeOver'
  */
 
 export { canDo, needsServerError, needsServerFor, type ServerAbility } from './abilities'
-export type { OddPhoto, OtherLibrary, ReplacedPhoto, SyncEvent, WaitingChange }
+export type {
+  BeforeLogout,
+  Goodbye,
+  OddPhoto,
+  OtherLibrary,
+  ReplacedPhoto,
+  SyncEvent,
+  WaitingChange,
+}
 export type { WaitingFor } from './sync'
 
 type Parts = typeof import('./open')
@@ -105,15 +116,54 @@ export async function openLibrary(account: string, email?: string): Promise<void
     await found
       .noteLogin(lib, email)
       .catch((error) => console.warn('Nobody knows whose library this is', error))
+  try {
+    await found.takeBack(lib)
+  } catch (error) {
+    // It stays complete where it is, for the next start. Until then, the account has no library here:
+    // a look at the gallery would begin a second one.
+    console.warn('The library waits on the phone', error)
+    found.close()
+    setOpen(false)
+    await openOutbox(account)
+    return
+  }
   await openOutbox(account, found.keptChanges(lib))
+  await followRules(found, lib)
   void found.look()
 }
+
+const followRules = (found: Parts, lib: Library) =>
+  found
+    .bringRules(lib)
+    .catch((error) => console.warn('The rules of the phone wait for the next start', error))
 
 /** After a logout, nothing of the account is shown. Its rows stay on the phone, and locked. */
 export async function closeLibrary(): Promise<void> {
   const found = await parts
   found?.close()
   setOpen(false)
+}
+
+/** What the user has to know before a logout. Null if the phone has no library to decide about. */
+export const beforeLogout = () =>
+  withLibrary<BeforeLogout | null>(null, (found, lib) => found.beforeLogout(lib))
+
+/**
+ * Before the session ends, for a library that stays open on the phone. Fails if the server does not
+ * say what the photos of the phone have by now.
+ */
+export const bringHere = () => withLibrary<void>(undefined, (found, lib) => found.bringHere(lib))
+
+/** Instead of `closeLibrary`, if the user does not want the library to be locked. */
+export async function partLibrary(goodbye: 'phone' | 'remove'): Promise<void> {
+  const found = await parts
+  // What the page still writes belongs to the account.
+  await leaveOutbox('')
+  setOpen(false)
+  await found?.part(goodbye)
+  const rules = callNative('ArcivaBackup', 'partRules', { remove: goodbye === 'remove' })
+  // Without them, the phone begins with the album of the camera.
+  await (goodbye === 'phone' ? rules.catch(console.warn) : rules)
 }
 
 const withLibrary = async <T>(
@@ -131,6 +181,12 @@ export const sendLibrary = () => withLibrary(true, (found, lib) => found.sync(li
 /** After a change of the rules, or for a list that should be up to date. */
 export const lookAtGallery = () => withLibrary<void>(undefined, (found) => found.look())
 
+/** Without a server: photos that the user has brought in, without naming a project. */
+export const putIntoPhoneProject = (ids: readonly string[]) =>
+  withLibrary<void>(undefined, async (_, lib) =>
+    (await import('./phoneProject')).putIntoPhoneProject(lib, ids)
+  )
+
 /** Whether the server has a project, as far as this phone knows. */
 export const isProjectOnServer = (id: string) =>
   withLibrary(true, (found, lib) => found.isOnServer(lib, id))
@@ -139,8 +195,44 @@ export const isProjectOnServer = (id: string) =>
 export const waitingChanges = () =>
   withLibrary<WaitingChange[]>([], (found, lib) => found.waitingChanges(lib))
 
+/** Without a server: takes photos out of Arciva, or back in. The gallery stays as it is. */
+export const setRemoved = (ids: readonly string[], removed: boolean) =>
+  withLibrary<void>(undefined, async (_, lib) =>
+    (await import('./gallery')).setRemoved(lib, ids, removed)
+  )
+
+/** Projects, stars and edits as the text of a file. Null if there are none. */
+export const editsToSave = () =>
+  withLibrary<ToSave | null>(null, async (_, lib) => (await import('./editsFile')).editsToSave(lib))
+
+/** Brings the content of such a file into this library. Throws a message if it is none. */
+export const readEditsFile = async (file: File): Promise<ReadEdits> => {
+  const { MAX_BYTES, parseEdits, readEdits } = await import('./editsFile')
+  if (file.size > MAX_BYTES) throw new Error(t('This file is too large. Nothing was changed.'))
+  const content = parseEdits(await file.text())
+  const done = await withLibrary<ReadEdits | null>(null, (found, lib) =>
+    readEdits(lib, content, () => found.look())
+  )
+  if (!done) throw new Error(t('The library of this phone is not open. Nothing was changed.'))
+  return done
+}
+
+/** When the last file was saved, and whether it is time for another one. */
+export const editsState = () =>
+  withLibrary<EditsState | null>(null, async (_, lib) =>
+    (await import('./editsFile')).editsState(lib)
+  )
+export const noteEditsSaved = (at: number) =>
+  withLibrary<void>(undefined, async (_, lib) => {
+    await (await import('./editsFile')).noteSaved(lib, at)
+  })
+export const noteEditsAsked = () =>
+  withLibrary<void>(undefined, async (_, lib) => {
+    await (await import('./editsFile')).noteAsked(lib)
+  })
+
 /** Photos that are gone from the gallery, or in the trash of the server, or deleted there. */
-export const photosInState = (state: 'gone' | 'trashed' | 'deleted') =>
+export const photosInState = (state: OddState) =>
   withLibrary<OddPhoto[]>([], (found, lib) => found.photosInState(lib, state))
 
 /**
@@ -198,6 +290,7 @@ export const takeOverLibrary = (scope: string, email?: string) =>
   withLibrary<void>(undefined, async (found, lib) => {
     await found.takeOver(lib, scope, email)
     await (await import('./apart')).decide(lib, scope, 'taken')
+    await followRules(found, lib)
     await found.look()
   })
 

@@ -1,10 +1,13 @@
 package io.github.jome92.arciva
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
+import io.github.jome92.arciva.backup.BackupSchedule
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,6 +21,8 @@ object Server {
 
     private const val KEY = "origin"
     private const val IDENTITY = "identity"
+    private const val ALONE = "alone"
+    private const val MOVED = "moved"
 
     /** How long an answer counts while the device stays in the same network. */
     private const val TRUSTED_MS = 10 * 60_000L
@@ -28,12 +33,39 @@ object Server {
 
     fun saved(context: Context): String? = settings(context).getString(KEY, null)
 
+    /** The local-only build does not request the permission, even through a dependency. */
+    fun canConnect(context: Context) =
+        context.checkSelfPermission(Manifest.permission.INTERNET) == PackageManager.PERMISSION_GRANTED
+
+    /** Whether the user has decided to use the app without a server. */
+    fun isAlone(context: Context) = saved(context) == null && settings(context).getBoolean(ALONE, false)
+
+    /** Whether it was used without one before, and will be again if the server is left. */
+    fun wasAlone(context: Context) = saved(context) != null && settings(context).getBoolean(ALONE, false)
+
+    fun startAlone(context: Context) = settings(context).edit(commit = true) { putBoolean(ALONE, true) }
+
     /** The public key of the server. Null if it has not shown one, such as an older version. */
     fun key(context: Context): String? = settings(context).getString(IDENTITY, null)
 
-    /** `identity` is the public key of the server. Without one, the first answer brings it. */
-    fun save(context: Context, origin: String?, identity: String? = null) {
+    /** Whether another device with its address would be noticed: by its certificate, or by its key. */
+    fun isKnown(context: Context): Boolean {
+        val origin = saved(context) ?: return false
+        return origin.startsWith("https:") || key(context) != null
+    }
+
+    /** What the page at this address gets from the one before, see [MovedSettings]. */
+    fun moved(context: Context): String? = settings(context).getString(MOVED, null)
+
+    /**
+     * `identity` is the public key of the server. Without one, the first answer brings it. `moved` is
+     * saved in the same step: the next start finds the old address or the new one with its settings.
+     * With `alone`, the library of this phone is what comes without a server.
+     */
+    fun save(context: Context, origin: String?, identity: String? = null, moved: String? = null, alone: Boolean = false) {
         settings(context).edit(commit = true) {
+            if (alone) putBoolean(ALONE, true)
+            if (moved == null) remove(MOVED) else putString(MOVED, moved)
             if (origin == null) remove(KEY) else putString(KEY, origin)
             if (identity == null) remove(IDENTITY) else putString(IDENTITY, identity)
         }
@@ -49,11 +81,15 @@ object Server {
     /**
      * Has to be called before the login goes to the server. Without HTTPS, it asks the server
      * who it is, and again after the device has moved to another network.
+     *
+     * With `mayLearn`, the first answer brings the key if there is none yet. Work in the background may
+     * not do that where Android finds no internet: anybody could answer there.
      */
     @Throws(IOException::class)
-    fun check(context: Context, origin: String) {
+    fun check(context: Context, origin: String, mayLearn: Boolean = true) {
         // Certificates show it already.
         if (origin.startsWith("https:")) return
+        if (!mayLearn && key(context) == null) throw UnknownServer()
         val network = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork?.networkHandle ?: 0
         if (isTrusted(origin, network)) return
         // Many requests at once wait for one answer.
@@ -65,6 +101,7 @@ object Server {
             if (known != null && identity != known) throw OtherServer()
             if (known == null && identity != null) {
                 settings(context).edit(commit = true) { putString(IDENTITY, identity) }
+                BackupSchedule.followNetwork(context)
             }
             trusted = Trusted(origin, network, SystemClock.elapsedRealtime())
         }
@@ -153,6 +190,9 @@ object Server {
     }
 
     class NotArciva : IOException()
+
+    /** The server has never shown a key, and may not do it now. */
+    class UnknownServer : IOException()
 
     /** Something else has the address of the server at the moment. */
     class OtherServer : IOException()

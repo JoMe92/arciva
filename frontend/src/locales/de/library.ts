@@ -104,6 +104,7 @@ const texts: Texts = {
   ', video': ', Video',
   ', export': ', Export',
   ', could not be read': ', nicht lesbar',
+  ', not uploaded': ', nicht hochgeladen',
   ', only on this phone': ', nur auf diesem Handy',
   ', not at home yet': ', noch nicht zu Hause',
   ', already in this project': ', schon in diesem Projekt',
@@ -132,6 +133,10 @@ const texts: Texts = {
     'Du kannst die Karte herausnehmen. Die Fotos werden über WLAN gesendet, während Arciva geöffnet ist. Bis dahin liegen sie in der App „Dateien“.',
   'You can take the card out. The photos are sent with Wi-Fi.':
     'Du kannst die Karte herausnehmen. Die Fotos werden über WLAN gesendet.',
+  'You can take the card out. The photos are on this phone.':
+    'Du kannst die Karte herausnehmen. Die Fotos sind auf diesem Handy.',
+  'Only Arciva can see some of the RAW files. If you remove the app and install it again, it does not find them any more.':
+    'Einige der RAW-Dateien sieht nur Arciva. Wenn du die App entfernst und neu installierst, findet sie diese nicht mehr.',
   'Leave the card in, and Arciva open.': 'Lass die Karte stecken und Arciva geöffnet.',
   'Leave the card in. You can use the phone for something else.':
     'Lass die Karte stecken. Du kannst das Handy für etwas anderes benutzen.',
@@ -225,8 +230,13 @@ const texts: Texts = {
   'All photos are ready': 'Alle Fotos sind fertig',
   'It was already in your library': 'Es war schon in deiner Mediathek',
   'All were already in your library': 'Alle waren schon in deiner Mediathek',
-  '{n} of them was already in your library': '{n} davon war schon in deiner Mediathek',
-  '{n} of them were already in your library': '{n} davon waren schon in deiner Mediathek',
+  '{n} more was already in your library': '{n} weiteres war schon in deiner Mediathek',
+  '{n} more were already in your library': '{n} weitere waren schon in deiner Mediathek',
+  '{n} photo was already here': '{n} Foto war schon da',
+  '{n} photos were already here': '{n} Fotos waren schon da',
+  'already here': 'schon da',
+  'It is in your library and in the project.': 'Es ist in deiner Mediathek und im Projekt.',
+  'They are in your library and in the project.': 'Sie sind in deiner Mediathek und im Projekt.',
   'You can go on working: the import continues while this is closed. Only keep Arciva open until all photos are imported.':
     'Du kannst weiterarbeiten: Der Import läuft weiter, auch wenn diese Karte zu ist. Lass nur Arciva geöffnet, bis alle Fotos importiert sind.',
   'The storage with the originals is not connected. Your photos are safe and continue once it is back.':
@@ -261,6 +271,7 @@ const texts: Texts = {
   'Only the photo': 'Nur das Foto',
   'Back to the trash': 'Zurück zum Papierkorb',
   'Change capture date': 'Aufnahmedatum ändern',
+  'Change capture date…': 'Aufnahmedatum ändern…',
   'Turn left (Shift + R)': 'Links drehen (Umschalt + R)',
   'Turn right (R)': 'Rechts drehen (R)',
   // features/hub/components/PlacePicker.tsx
@@ -284,7 +295,6 @@ const texts: Texts = {
   'New project…': 'Neues Projekt…',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
-  'Back to the gallery': 'Zurück zur Galerie',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
   'Select, to move it to the trash later (X)':
     'Auswählen, um es später in den Papierkorb zu verschieben (X)',
@@ -352,18 +362,25 @@ const texts: Texts = {
     'Die Farbprofile konnten nicht geladen werden. {message}',
   'Loading the color profiles…': 'Farbprofile werden geladen…',
   Cameras: 'Kameras',
-  'Calibrations with a color chart, for true colors in RAW photos.':
-    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos.',
-  'Take a RAW photo of a ColorChecker Classic, open it in a project, and choose Edit, Profile, “Use a color chart”.':
-    'Mach ein RAW-Foto von einem ColorChecker Classic, öffne es in einem Projekt und wähle unter Bearbeiten, Profil den Eintrag „Farbtafel verwenden“.',
+  'How your cameras and films see colors, and your lookup tables.':
+    'Wie deine Kameras und Filme Farben sehen, und deine Farbtabellen.',
+  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Develop, Calibration.':
+    'Kalibrierungen mit einer Farbtafel, für echte Farben in RAW-Fotos. Du wendest sie in einem Projekt unter Bearbeiten, Entwickeln, Kalibrierung an.',
+  'Take a RAW photo of a ColorChecker Classic in the light you work in, import it, and choose “Calibrate a camera”.':
+    'Mach ein RAW-Foto von einem ColorChecker Classic in dem Licht, in dem du arbeitest, importiere es und wähle „Kamera kalibrieren“.',
+  'Calibrate a camera…': 'Kamera kalibrieren…',
+  'Calibrate a camera': 'Kamera kalibrieren',
+  'Choose the RAW photo that shows the color chart.':
+    'Wähle das RAW-Foto, das die Farbtafel zeigt.',
+  'Calibration “{name}” saved.': 'Kalibrierung „{name}“ gespeichert.',
   Films: 'Filme',
   'Profiles that give photos the colors of a film that you use.':
     'Profile, die Fotos die Farben eines Films geben, den du verwendest.',
   'Take the same color chart with your camera and on film. Arciva calculates what the film does to the colors.':
     'Fotografiere dieselbe Farbtafel mit deiner Kamera und auf Film. Arciva berechnet, wie der Film die Farben verändert.',
   'Lookup tables': 'Farbtabellen (LUT)',
-  'LUTs for all photos, applied after the other colors in Edit, Lookup Table.':
-    'LUTs für alle Fotos. Du findest sie unter Bearbeiten, Farbtabelle (LUT). Sie wirken nach den anderen Farben.',
+  'LUTs for all photos, applied after the other colors in Edit, Looks, Lookup Table.':
+    'LUTs für alle Fotos. Du findest sie unter Bearbeiten, Looks, Farbtabelle (LUT). Sie wirken nach den anderen Farben.',
   'Import .cube, .3dl or HaldCLUT files, or make one of a film profile or of the edits of a photo.':
     'Importiere Dateien im Format .cube, .3dl oder HaldCLUT, oder erstelle eine Farbtabelle aus einem Filmprofil oder aus den Bearbeitungen eines Fotos.',
   'Import files…': 'Dateien importieren…',
@@ -383,6 +400,10 @@ const texts: Texts = {
   Address: 'Adresse',
   'Connecting…': 'Wird verbunden…',
   Connect: 'Verbinden',
+  'Not every change is saved on this phone yet. Try again in a moment.':
+    'Noch ist nicht jede Änderung auf diesem Handy gespeichert. Versuch es gleich noch einmal.',
+  'Your photos, projects and edits stay on this phone. After the login, you decide whether the account gets them.':
+    'Deine Fotos, Projekte und Bearbeitungen bleiben auf diesem Handy. Nach der Anmeldung entscheidest du, ob das Konto sie bekommt.',
   'Connect with your server': 'Mit deinem Server verbinden',
   'Enter the address that opens Arciva in a browser.':
     'Gib die Adresse ein, unter der du Arciva im Browser öffnest.',
@@ -395,6 +416,8 @@ const texts: Texts = {
   'Not saved': 'Nicht gespeichert',
   'Could not open the draft. {message}': 'Der Entwurf konnte nicht geöffnet werden. {message}',
   'To all drafts': 'Zu allen Entwürfen',
+  'All collages, books and films': 'Alle Collagen, Bücher, Filme',
+  'Back to “{name}”': 'Zurück zu „{name}“',
   'Loading the draft…': 'Entwurf wird geladen…',
   'New page': 'Neue Seite',
   'Duplicate page': 'Seite duplizieren',
@@ -431,10 +454,13 @@ const texts: Texts = {
   'Loading the drafts…': 'Entwürfe werden geladen…',
   'No collages, books or films': 'Keine Collagen, Fotobücher oder Filme',
   'To the library': 'Zur Mediathek',
-  'Select photos in the library or in a project, and choose “New collage, book or film”. Or start with an empty page.':
-    'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Collage, Fotobuch oder Film erstellen“. Oder beginne mit einer leeren Seite.',
+  'To the projects': 'Zu den Projekten',
+  'Project: {title}': 'Projekt: {title}',
+  'Pages with several photos and text, photo books for printing, and films. Start one in a project with its photos, or here with an empty page.':
+    'Seiten mit mehreren Fotos und Text, Fotobücher für den Druck und Filme. Beginne in einem Projekt mit dessen Fotos oder hier mit einer leeren Seite.',
   // pages/Devices.tsx
   'Connect a computer': 'Computer verbinden',
+  'Connect a computer…': 'Computer verbinden…',
   'Could not load the devices. {message}': 'Die Geräte konnten nicht geladen werden. {message}',
   'Loading the devices…': 'Geräte werden geladen…',
   'Computers that help': 'Computer, die helfen',
@@ -477,8 +503,8 @@ const texts: Texts = {
     'Fünf Belichtungen auf Film: −3, −1,5, 0, +1 und +2 Blenden. Das normal belichtete RAW-Foto kann für alle dasselbe sein.',
   'Scan all pictures with the same settings, without automatic corrections.':
     'Scanne alle Bilder mit denselben Einstellungen, ohne automatische Korrekturen.',
-  'Develop a scan of a negative first: in a project, under Edit, Film development. Other edits of the photos are not used.':
-    'Entwickle den Scan eines Negativs zuerst: in einem Projekt unter Bearbeiten, Filmentwicklung. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
+  'Develop a scan of a negative first: in a project, under Edit, Develop, Film development. Other edits of the photos are not used.':
+    'Entwickle den Scan eines Negativs zuerst: in einem Projekt unter Bearbeiten, Entwickeln, Filmentwicklung. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
   'Could not save the profile. {saveError}':
     'Das Profil konnte nicht gespeichert werden. {saveError}',
   '2. Result': '2. Ergebnis',
@@ -486,10 +512,10 @@ const texts: Texts = {
     'Das Profil wird berechnet, sobald es für eine Belichtung beide Fotos gibt.',
   'Calculating the profile…': 'Profil wird berechnet…',
   '3. Use it': '3. Verwenden',
-  '<0>RAW photos:</0> open one in a project and choose “{name}” in Edit, Profile.':
-    '<0>RAW-Fotos:</0> Öffne eines in einem Projekt und wähle „{name}“ unter Bearbeiten, Profil.',
-  '<0>All photos:</0> make a lookup table, and choose it in Edit, Lookup Table.':
-    '<0>Alle Fotos:</0> Erstelle eine Farbtabelle und wähle sie unter Bearbeiten, Farbtabelle (LUT).',
+  '<0>RAW photos:</0> open one in a project and choose “{name}” in Edit, Develop, Camera profile.':
+    '<0>RAW-Fotos:</0> Öffne eines in einem Projekt und wähle „{name}“ unter Bearbeiten, Entwickeln, Kameraprofil.',
+  '<0>All photos:</0> make a lookup table, and choose it in Edit, Looks, Lookup Table.':
+    '<0>Alle Fotos:</0> Erstelle eine Farbtabelle und wähle sie unter Bearbeiten, Looks, Farbtabelle (LUT).',
   'Making the table…': 'Farbtabelle wird erstellt…',
   'Make a lookup table': 'Farbtabelle erstellen',
   // pages/Galleries.tsx
@@ -512,7 +538,6 @@ const texts: Texts = {
   'No shared galleries': 'Keine geteilten Galerien',
   'Select photos in the library or in a project, and choose “Share gallery” to show them to others by link.':
     'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Galerie teilen“, um sie anderen per Link zu zeigen.',
-  'New selection': 'Neue Auswahl',
   '{finished} of {total} photos are ready.': '{finished} von {total} Fotos sind fertig.',
   '{n} photo selected. The selection was sent on {value}.':
     '{n} Foto ausgewählt. Die Auswahl wurde am {value} gesendet.',
@@ -535,6 +560,11 @@ const texts: Texts = {
   // pages/NotFound.tsx
   'Page not found': 'Seite nicht gefunden',
   'This page does not exist': 'Diese Seite gibt es nicht',
+  // pages/OnlyWithServer.tsx
+  'Only with a server': 'Nur mit einem Server',
+  'This page needs a server': 'Diese Seite braucht einen Server',
+  'You use Arciva only on this phone. Your photos are not affected.':
+    'Du nutzt Arciva nur auf diesem Handy. Deinen Fotos ist nichts passiert.',
   'The address may be old or mistyped. Your photos are not affected.':
     'Vielleicht ist die Adresse veraltet oder vertippt. Deinen Fotos ist nichts passiert.',
   // pages/People.tsx
@@ -615,6 +645,8 @@ const texts: Texts = {
     'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite das Menü eines Projekts und wähle „Archivieren“.',
   'All projects are in the archive': 'Alle Projekte sind im Archiv',
   'No projects yet': 'Noch keine Projekte',
+  'A project holds the photos of a trip, a client or a day, with their edits.':
+    'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen.',
   'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.':
     'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen. Du kannst Fotos auch zuerst importieren und später in Projekte einsortieren.',
   'New project (N)': 'Neues Projekt (N)',
@@ -637,14 +669,17 @@ const texts: Texts = {
     'Wähle in der Galerie deines Handys Fotos aus und teile sie mit Arciva. Sie erscheinen dann hier.',
   'Imported photos': 'Importierte Fotos',
   'Only to the library': 'Nur in die Mediathek',
-  // pages/SharedGallery.tsx
-  'Could not load the photos.': 'Die Fotos konnten nicht geladen werden.',
-  '{n} photo · more are being added': '{n} Foto · weitere kommen noch',
-  '{n} photos · more are being added': '{n} Fotos · weitere kommen noch',
   // pages/Similar.tsx
   Clear: 'Aufheben',
   'Could not move the photos.': 'Die Fotos konnten nicht verschoben werden.',
   'Could not compare the photos. {message}': 'Die Fotos konnten nicht verglichen werden. {message}',
+  'Loading similar photos…': 'Ähnliche Fotos werden geladen…',
+  '{compared} of {photos} compared': '{compared} von {photos} verglichen',
+  'Compared photos': 'Verglichene Fotos',
+  'Arciva goes on in the background. More groups may follow.':
+    'Arciva macht im Hintergrund weiter. Es können noch Gruppen dazukommen.',
+  'Arciva goes on in the background. Groups appear here as they are found.':
+    'Arciva macht im Hintergrund weiter. Gruppen erscheinen hier, sobald sie gefunden sind.',
   'Loading people and things…': 'Personen und Dinge werden geladen…',
   'Comparing your photos…': 'Deine Fotos werden verglichen…',
   '1 group of photos that show nearly the same. Open a photo to look closely, and select what can go.':
@@ -747,6 +782,36 @@ const texts: Texts = {
   'Could not delete the photos.': 'Die Fotos konnten nicht gelöscht werden.',
   '{value} will be deleted from the disk, with ratings and edits. This cannot be undone.':
     'Du löschst {value} mit Bewertungen und Bearbeitungen von der Festplatte. Das lässt sich nicht rückgängig machen.',
+  // pages/Person.tsx, features/things/SamePerson.tsx
+  'Unknown faces': 'Unbekannte Gesichter',
+  'Is this the same person?': 'Ist das dieselbe Person?',
+  'Each answer helps Arciva to recognise people better.':
+    'Mit jeder Antwort erkennt Arciva Personen besser.',
+  'Not sure': 'Weiß nicht',
+  '{count} taken out.': '{count} herausgenommen.',
+  '{count} taken out, and {others} with similar faces.':
+    '{count} herausgenommen, dazu {others} mit ähnlichen Gesichtern.',
+  '{count} now belong to {name}.': '{count} jetzt bei {name}.',
+  'Say who this is…': 'Sagen, wer das ist…',
+  'This is somebody else…': 'Das ist jemand anderes…',
+  'Somebody else': 'Jemand anderes',
+  'Not this person': 'Nicht diese Person',
+  'Does not belong': 'Gehört nicht dazu',
+  'Belongs here': 'Gehört dazu',
+  'Please check': 'Bitte prüfen',
+  'Arciva thinks so. The least certain come first.':
+    'Das vermutet Arciva. Die unsichersten stehen vorn.',
+  '{count}, {confirmed} of them confirmed': '{count}, davon {confirmed} bestätigt',
+  'Clear faces that belong to nobody yet. Select those of one person and give a name.':
+    'Deutliche Gesichter, die noch zu niemandem gehören. Wähle die Gesichter einer Person aus und gib ihr einen Namen.',
+  'Give a name…': 'Namen geben…',
+  'No unknown faces': 'Keine unbekannten Gesichter',
+  'No photos': 'Keine Fotos',
+  'Every clear face that Arciva has found belongs to somebody.':
+    'Jedes deutliche Gesicht, das Arciva gefunden hat, gehört zu jemandem.',
+  'Nobody is recognised in any photo under this name at the moment.':
+    'Unter diesem Namen wird gerade auf keinem Foto jemand erkannt.',
+  'Who is in these photos?': 'Wer ist auf diesen Fotos?',
   // pages/WhereElse.tsx
   Back: 'Zurück',
   '{count} confirmed.': '{count} bestätigt.',
@@ -775,6 +840,8 @@ const texts: Texts = {
   'With phone photos': 'Mit Handyfotos',
   'Without phone photos': 'Ohne Handyfotos',
   'Without screenshots and documents': 'Ohne Screenshots und Dokumente',
+  'Without screenshots': 'Ohne Screenshots',
+  'All kinds of photos': 'Alle Arten von Fotos',
   'Only phone photos': 'Nur Handyfotos',
   'Only photos taken with the phone': 'Nur mit dem Handy aufgenommene Fotos',
   'Only screenshots': 'Nur Screenshots',
@@ -786,6 +853,7 @@ const texts: Texts = {
   'Note ¦ kind': 'Notiz',
   'Received picture': 'Empfangenes Bild',
   'Kind of photo': 'Art des Fotos',
+  'Kind of photo…': 'Art des Fotos…',
   'Kind ¦ photo': 'Art',
   'What does the photo show?': 'Was zeigt das Foto?',
   'What do the {n} photos show?': 'Was zeigen die {n} Fotos?',
@@ -814,11 +882,22 @@ const texts: Texts = {
   // The page "This phone" and the rules of the backup
   'This phone': 'Dieses Handy',
   'Waits for Wi-Fi': 'Wartet auf WLAN',
+  'Waits for Wi-Fi with internet': 'Wartet auf WLAN mit Internet',
+  'Waits, as Android does not use this Wi-Fi': 'Wartet, weil Android dieses WLAN nicht nutzt',
+  'Android finds no internet in this Wi-Fi. The backup begins when it does.':
+    'Android findet in diesem WLAN kein Internet. Die Sicherung beginnt, sobald es eines findet.',
+  'Android finds no internet in this Wi-Fi. Update Arciva on your server, so that the app can recognise it.':
+    'Android findet in diesem WLAN kein Internet. Aktualisiere Arciva auf deinem Server, damit die App ihn erkennt.',
+  'Android finds no internet in this Wi-Fi and uses mobile data. If your server is here, choose to stay connected in the Wi-Fi settings.':
+    'Android findet in diesem WLAN kein Internet und nutzt mobile Daten. Ist dein Server hier, wähle in den WLAN-Einstellungen, verbunden zu bleiben.',
+  'Android finds no internet in this Wi-Fi, and the app cannot recognise your server. The import goes on when you open Arciva.':
+    'Android findet in diesem WLAN kein Internet, und die App erkennt deinen Server nicht. Der Import geht weiter, wenn du Arciva öffnest.',
   'Waits for the server': 'Wartet auf den Server',
   'Waits until Arciva may see the photos': 'Wartet, bis Arciva die Fotos sehen darf',
   'Waits for another account': 'Wartet auf ein anderes Konto',
   'Waits until you log in': 'Wartet, bis du dich anmeldest',
   'Waits for your server': 'Wartet auf deinen Server',
+  'Waits for the library of this phone': 'Wartet auf die Bibliothek dieses Handys',
   'Waits for the next month': 'Wartet auf den nächsten Monat',
   Waits: 'Wartet',
   '{done} of {all} backed up.': '{done} von {all} gesichert.',

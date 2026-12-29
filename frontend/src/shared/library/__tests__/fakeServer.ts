@@ -1,3 +1,5 @@
+import { lost } from '../../api/__tests__/oldEdits'
+import { NEW_EDITS } from '../../api/newEdits'
 import { vi } from 'vitest'
 import type { PhotoChange } from '../../api/deviceChanges'
 
@@ -11,8 +13,14 @@ const NOTHING: Marks = { rating: 0, color_label: 'None', flag: 'none', edits: nu
 
 export class FakeServer {
   offline = false
+  /** The app answers instead, as it does while the server cannot be reached. */
+  away = false
   /** Who is logged in. */
   account = 'account'
+  /** What an app that is newer asks for. */
+  features = [NEW_EDITS]
+  /** An answer to that question that is none. */
+  featuresStatus = 200
   /** What the next question for changes in the library names. */
   changed: string[] = []
   readonly projects = new Map<
@@ -20,16 +28,24 @@ export class FakeServer {
     { title: string; data: Data; photos: Map<string, Marks>; markedAt: Map<string, number> }
   >()
   readonly photos = new Map<string, Photo>()
+  /** Photos that the server has turned, in quarters. */
+  readonly turns = new Map<string, number>()
   readonly versions: { photo: string; name: string }[] = []
+  /** What the real one would not accept in a request, with a 422. */
+  refuses: RegExp | null = null
   readonly calls: { method: string; path: string; body: Record<string, unknown> }[] = []
 
   constructor() {
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       if (this.offline) throw new TypeError('Failed to fetch')
+      if (this.away)
+        return new Response('{"detail":"The server does not answer."}', { status: 504 })
       const { pathname, searchParams } = new URL(url, 'http://localhost')
       const body = JSON.parse((init?.body as string) ?? '{}')
       const method = init?.method ?? 'GET'
       this.calls.push({ method, path: pathname, body })
+      if (this.refuses?.test((init?.body as string) ?? ''))
+        return new Response('{"detail":"Invalid"}', { status: 422 })
       const answer = this.answer(method, pathname, searchParams, body)
       const [status, content] = answer ?? [404, { detail: 'Not found' }]
       return new Response(status === 204 ? null : JSON.stringify(content), { status })
@@ -71,6 +87,7 @@ export class FakeServer {
       created_at: new Date(taken).toISOString(),
       ...state,
       metadata_state: edits && { ...state, edits },
+      turn: this.turns.get(id) ?? 0,
     }
   }
 
@@ -86,6 +103,9 @@ export class FakeServer {
       preview_images: [],
     }
   }
+
+  /** An older server says nothing about what it does not know. */
+  private keep = <T>(edits: T): T => (this.features.includes(NEW_EDITS) ? edits : lost(edits))
 
   /** As `_apply_marks` in `device_changes.py`: one time for all marks. */
   private mergeMarks(id: string, photo: string, change: NonNullable<PhotoChange['marks']>) {
@@ -107,6 +127,7 @@ export class FakeServer {
   ): [number, unknown] | null {
     const ok = (content: unknown): [number, unknown] => [200, content]
     if (path === '/auth/me') return ok({ id: this.account, email: '' })
+    if (path === '/v1/features') return [this.featuresStatus, { features: this.features }]
     if (path === '/v1/projects') {
       if (method === 'GET') return ok([...this.projects.keys()].map(this.out))
       if (!this.projects.has(body.id)) {
@@ -130,7 +151,7 @@ export class FakeServer {
           const known = this.marks(project_id, asset_id)
           if (!known) return { project_id, asset_id, result: 'gone' }
           if (marks) this.mergeMarks(project_id, asset_id, marks)
-          if (edits) known.edits = edits.now && { quick_fix: edits.now }
+          if (edits) known.edits = edits.now && { quick_fix: this.keep(edits.now) }
           return { project_id, asset_id, result: 'saved', version: null }
         })
       )
@@ -144,6 +165,7 @@ export class FakeServer {
         developing: 0,
         ids: this.changed,
       })
+    if (path === '/v1/looks' && method === 'PUT') return ok({ id: 'l', ...body })
     const photo = /^\/v1\/assets\/([^/]+)$/.exec(path)?.[1]
     if (photo) {
       if (!this.photos.has(photo)) return null
@@ -197,7 +219,7 @@ export class FakeServer {
         body.items.filter((one: { asset_id: string }) => project.photos.has(one.asset_id) === there)
       )
       for (const { asset_id, adjustments } of here)
-        project.photos.get(asset_id)!.edits = { quick_fix: adjustments }
+        project.photos.get(asset_id)!.edits = { quick_fix: this.keep(adjustments) }
       return ok({
         items: items(here.map((one: { asset_id: string }) => one.asset_id)),
         refused: gone.map(({ asset_id }: { asset_id: string }) => ({

@@ -1,15 +1,27 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
-  // features/agent/Agent.tsx
+  Send: 'Senden',
+  // features/agent/OpenAgentButton.tsx
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
+  // features/agent/AskAssistant.tsx
+  'Arciva says: “{problem}” What does this mean, and what can I do?':
+    'Arciva meldet: „{problem}“ Was bedeutet das, und was kann ich tun?',
+  // features/agent/AnswerText.tsx
+  // features/agent/AgentPhotos.tsx
+  'To open the photos, close “{dialog}” first.':
+    'Um die Fotos zu öffnen, schließe zuerst „{dialog}“.',
+  // components/CopyButton.tsx
+  'The text is selected. Copy it from here.': 'Der Text ist markiert. Kopiere ihn von hier.',
   // features/agent/AgentPanel.tsx
-  'Start a new chat?': 'Neuen Chat beginnen?',
-  'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.':
-    'Diese Unterhaltung wird gelöscht, und mit ihr die Knöpfe, die Änderungen des Assistenten rückgängig machen. Die Änderungen bleiben.',
+  'What can I do here, and what should I choose?':
+    'Was kann ich hier machen, und was soll ich wählen?',
+  'How do I show photos to a client?': 'Wie zeige ich Fotos einem Kunden?',
+  'Questions about this dialog': 'Fragen zu diesem Dialog',
+  'To go there, close “{dialog}” first.': 'Um dorthin zu gehen, schließe zuerst „{dialog}“.',
   '{n} steps': '{n} Schritte',
   '{n} step': '{n} Schritt',
   'Make these photos a bit brighter': 'Mach diese Fotos etwas heller',
@@ -37,8 +49,18 @@ const texts: Texts = {
     'Was kann ich mit Arciva machen, und wie fange ich an?',
   'Give my photo the look of this picture': 'Gib meinem Foto den Look dieses Bildes',
   'New chat': 'Neuer Chat',
-  'Leave full screen': 'Vollbild beenden',
-  'Full screen': 'Vollbild',
+  'Half of the screen': 'Halber Bildschirm',
+  Chats: 'Chats',
+  'One earlier request is not shown.': 'Eine ältere Anfrage wird nicht angezeigt.',
+  '{n} earlier requests are not shown.': '{n} ältere Anfragen werden nicht angezeigt.',
+  'This chat is in the archive.': 'Dieser Chat ist im Archiv.',
+  'The assistant is working in another chat.': 'Der Assistent arbeitet in einem anderen Chat.',
+  'Go to that chat': 'Zu diesem Chat',
+  'Start a new chat?': 'Neuen Chat anfangen?',
+  'Delete and start anew': 'Löschen und neu anfangen',
+  'This server keeps one chat only, so a new chat deletes this one. What the assistant changed in your photos stays, and can then no longer be undone from the chat.':
+    'Dieser Server kennt nur einen Chat, deshalb löscht ein neuer Chat diesen. Was der Assistent an deinen Fotos geändert hat, bleibt und lässt sich dann nicht mehr über den Chat rückgängig machen.',
+  'This answer is too old to be undone.': 'Diese Antwort ist zu alt, um sie rückgängig zu machen.',
   'Close assistant': 'Assistenten schließen',
   'About: {label}': 'Es geht um: {label}',
   'Questions about this photo': 'Fragen zu diesem Foto',
@@ -76,6 +98,24 @@ const texts: Texts = {
   'Undo removes the {length} new projects, with everything you did in them since.':
     'Dabei werden die {length} neuen Projekte entfernt, mit allem, was du seitdem darin gemacht hast.',
   'Undoing…': 'Wird rückgängig gemacht…',
+  // features/agent/AgentChats.tsx
+  'In this project': 'In diesem Projekt',
+  'Without a project': 'Ohne Projekt',
+  'Working… ¦ the assistant': 'Arbeitet…',
+  'Move to a project…': 'In ein Projekt verschieben…',
+  'Back to the chats': 'Zurück zu den Chats',
+  'Archived chats': 'Archivierte Chats',
+  'The archive is empty.': 'Das Archiv ist leer.',
+  'No chats yet. Your first request begins one.':
+    'Noch keine Chats. Deine erste Anfrage beginnt einen.',
+  'Rename chat': 'Chat umbenennen',
+  'Project of the chat': 'Projekt des Chats',
+  'Delete chat': 'Chat löschen',
+  'No project': 'Kein Projekt',
+  'This only says where the list shows the chat. A request is always about the page that is open.':
+    'Das legt nur fest, wo die Liste den Chat zeigt. Eine Anfrage bezieht sich immer auf die Seite, die gerade offen ist.',
+  'Its requests and example pictures are deleted. What the assistant changed in your photos stays, and can then no longer be undone from this chat.':
+    'Seine Anfragen und Beispielbilder werden gelöscht. Was der Assistent an deinen Fotos geändert hat, bleibt und lässt sich dann nicht mehr über diesen Chat rückgängig machen.',
   // features/agent/AgentPhotos.tsx
   'Show {more} more photos': '{more} weitere Fotos anzeigen',
   'Open {name}': '{name} öffnen',
@@ -103,6 +143,14 @@ const texts: Texts = {
     'Eine frühere Version hat keine Begründungen gespeichert. Deine eigenen Sterne bleiben.',
   'Judge {value} again, with reasons': '{value} neu beurteilen, mit Begründung',
   '{done} of {total} analyzed': '{done} von {total} analysiert',
+  'Program for photos and chat': 'Programm für Fotos und Chat',
+  'Photos and requests go to {company}.': 'Fotos und Anfragen gehen an {company}.',
+  'Photos and chat use {program}. Turn off AI to change programs.':
+    'Für Fotos und Chat nutzt du {program}. Schalte die KI aus, um das Programm zu wechseln.',
+  'If you continue an earlier chat, {company} will also receive previous messages from it.':
+    'Wenn du einen früheren Chat fortsetzt, erhält {company} auch bisherige Nachrichten daraus.',
+  'For search, your questions and photo descriptions also go to {company}.':
+    'Für die Suche gehen deine Fragen und Fotobeschreibungen auch an {company}.',
   'Turn off AI': 'KI ausschalten',
   'Turn on AI': 'KI einschalten',
   On: 'An',
@@ -251,12 +299,28 @@ const texts: Texts = {
   // features/ai/SignIn.tsx
   'This uses your own subscription for {program}. Arciva itself costs nothing extra.':
     'Das läuft über dein eigenes Abo für {program}. Arciva selbst kostet nichts extra.',
+  'How to install Claude Code or Codex': 'Claude Code oder Codex installieren',
+  'Codex keeps your sign-in on this server. Only continue if you trust its owner.':
+    'Codex speichert deine Anmeldung auf diesem Server. Fahre nur fort, wenn du dem Betreiber vertraust.',
+  'Sign in with ChatGPT': 'Mit ChatGPT anmelden',
+  'Requesting code…': 'Code wird angefordert…',
+  'Sign in to Codex with a device code. Turn on device code login in your ChatGPT security settings first.':
+    'Melde dich mit einem Gerätecode bei Codex an. Aktiviere dafür zuerst die Anmeldung per Gerätecode in den Sicherheitseinstellungen von ChatGPT.',
+  'Use a terminal': 'Terminal verwenden',
+  'Enter this code on the OpenAI page. Only use a code you requested here. Never share it.':
+    'Gib diesen Code auf der Seite von OpenAI ein. Verwende nur einen Code, den du hier selbst angefordert hast. Gib ihn nicht weiter.',
+  'Copy code': 'Code kopieren',
+  'Open OpenAI sign-in': 'Anmeldung bei OpenAI öffnen',
+  'Cancel sign-in': 'Anmeldung abbrechen',
+  'This code is no longer active. Request a new one.':
+    'Dieser Code ist abgelaufen. Fordere einen neuen an.',
   'Copy this command.': 'Kopiere diesen Befehl.',
   'On the computer that runs Arciva, open <0>Terminal</0>, or <1>PowerShell</1> on Windows. Paste the command and press Enter.':
     'Öffne auf dem Computer, auf dem Arciva läuft, das <0>Terminal</0> oder unter Windows die <1>PowerShell</1>. Füge den Befehl ein und drücke die Eingabetaste.',
   'Open the link it shows, sign in, and come back here.':
     'Öffne den Link, der dort erscheint, melde dich an und komm hierher zurück.',
   'Copy command': 'Befehl kopieren',
+  'Could not check your sign-in.': 'Deine Anmeldung konnte nicht geprüft werden.',
   'Waiting for your sign-in…': 'Wartet auf deine Anmeldung…',
   'Is somebody else running this server? Send them the command, and sign in together. Your login stays with {program}. Arciva never sees it. <0>All steps with explanations</0>':
     'Betreibt jemand anderes diesen Server? Dann schick den Befehl dorthin, und meldet euch gemeinsam an. Deine Zugangsdaten bleiben bei {program}. Arciva bekommt sie nie zu sehen. <0>Alle Schritte mit Erklärungen</0>',
@@ -274,16 +338,6 @@ const texts: Texts = {
   'Your own rating stays for {kept}.': 'Deine eigene Bewertung bleibt bei {kept}.',
   '{without_project} must be added to a project before a rating.':
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
-  // features/galleries/Choosing.tsx
-  '<0>{value} of {limit}</0> selected, {more} more than agreed':
-    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
-  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
-  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
-  'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
-    'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
-  'Note about this photo': 'Notiz zu diesem Foto',
-  'Change note': 'Notiz ändern',
-  'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
   'for {days} days from now': 'ab jetzt {days} Tage',
   'for a year from now': 'ab jetzt ein Jahr',
@@ -300,12 +354,8 @@ const texts: Texts = {
   'Offer a download button': 'Herunterladen anbieten',
   'Let visitors choose photos': 'Besucher dürfen Fotos auswählen',
   'Number of photos to choose (optional)': 'Gewünschte Anzahl Fotos (optional)',
-  'Visitors see it, but can choose more. They can also write a note for each photo.':
-    'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
   'Send to…': 'Senden an…',
-  'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':
-    'Links von hier funktionieren nur auf diesem Computer. Öffne Arciva unter einer Adresse, die andere erreichen, und kopiere den Link dort.',
   'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.':
     'Alle mit dem Link können die Fotos sehen, außer du legst ein Passwort fest. Öffnen lässt sich der Link nur, wo {host} erreichbar ist.',
   'Copied.': 'Kopiert.',
@@ -337,14 +387,8 @@ const texts: Texts = {
   'Not selected': 'Nicht ausgewählt',
   // features/galleries/ShareGalleryDialog.tsx
   'Gallery shared': 'Galerie geteilt',
-  '{finished} of {total} photos are ready. You can close this window.':
-    '{finished} von {total} Fotos sind fertig. Du kannst dieses Fenster schließen.',
-  'You find all galleries in the library, under <0>Shared galleries</0>.':
-    'Alle Galerien findest du in der Mediathek unter <0>Geteilte Galerien</0>.',
   'Share {count}': '{count} teilen',
   'Create link': 'Link erstellen',
-  'Everybody with the link can see these photos, without an account. They see copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.':
-    'Alle mit dem Link können diese Fotos sehen, auch ohne Konto. Sie sehen Kopien mit deinen Bearbeitungen, 2048 Pixel breit oder hoch, ohne Orts- und Kameradaten. Deine Originale und alle anderen Fotos bleiben privat.',
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx
@@ -485,6 +529,10 @@ const texts: Texts = {
   // features/things/ThingDialog.tsx
   'Arciva thinks that this is {name}. Is that right?': 'Arciva meint, das ist {name}. Stimmt das?',
   'This is not {name}': 'Das ist nicht {name}',
+  'Tell the assistant the names': 'Dem Assistenten die Namen nennen',
+  'It then finds “Anna by the lake” in the chat. Your chosen AI provider receives the names with your request. Face data stays in Arciva.':
+    'Dann findet er im Chat „Anna am See“. Der gewählte KI-Anbieter erhält die Namen mit deiner Anfrage. Gesichtsdaten bleiben in Arciva.',
+  'Runs on the graphics card: {name}': 'Läuft auf der Grafikkarte: {name}',
   'It does not appear in this photo any more. Mark it to get it back.':
     'Erscheint dann nicht mehr auf diesem Foto. Markiere es, um es zurückzuholen.',
   // features/things/names.ts

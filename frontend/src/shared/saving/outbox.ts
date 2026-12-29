@@ -6,6 +6,9 @@ import {
   type PhotoChange,
   type ServerMarks,
 } from '../api/deviceChanges'
+import { losesEdits } from '../api/newEdits'
+import { askKeepsNewEdits, isOldServerError, keepsNewEdits } from '../api/oldServer'
+import { askFeatures } from '../api/send'
 import { isConfirmed, sessionOf } from '../api/session'
 import { expectChanges } from '../hooks/useChanges'
 import { isNative } from '../native'
@@ -19,6 +22,9 @@ import { t } from '../i18n'
  *
  * Changes that arrive late say what they were based on, so that the server can merge them with
  * those of other devices.
+ *
+ * Edits that an older server would lose a part of stay here until it was updated. All others are
+ * sent meanwhile.
  */
 
 export type Marks = {
@@ -51,7 +57,8 @@ export type KeptChanges = {
   save: (changed: Entry[], removed: Entry[]) => Promise<void>
 }
 
-export type SaveProblem = 'offline' | 'server'
+/** `server-old`: only edits wait that the server cannot keep before an update. */
+export type SaveProblem = 'offline' | 'server' | 'server-old'
 export type OutboxState = {
   /** Photos whose changes are not on the server yet. */
   waiting: number
@@ -64,6 +71,8 @@ export type OutboxEvent =
   /** `assetIds` were saved as well, but the server did not say what they are like now. */
   | { type: 'saved'; projectId: string; items: AssetListItem[]; assetIds?: string[] }
   | { type: 'refused'; projectId: string; assetIds: string[]; reason: string }
+  /** They stay here until the server was updated. */
+  | { type: 'server-old'; projectId: string }
   /** Another device changed them as well. The edits that lost are among their versions. */
   | { type: 'merged'; projectId: string; assetIds: string[] }
 
@@ -393,6 +402,12 @@ function schedule(delay: number) {
 
 const phones = () => [...entries.values()].filter(({ onPhone }) => onPhone)
 const hasPhones = () => phones().length > 0
+/** While the server does not answer, the next attempt is already planned. */
+const isStuck = () => (state.problem === 'offline' || state.problem === 'server') && !hasPhones()
+
+/** The library of the phone takes edits of its photos in any case. */
+const isTooNew = (entry: Entry) =>
+  entry.kind === 'edits' && !entry.onPhone && losesEdits(entry.adjustments)
 
 export function queueEdits(projectId: string, edits: Record<string, Adjustments>) {
   const at = Date.now()
@@ -405,8 +420,7 @@ export function queueEdits(projectId: string, edits: Record<string, Adjustments>
   }
   store()
   publish()
-  // While the server does not answer, the next attempt is already planned.
-  if (!state.problem || hasPhones()) schedule(PAUSE_MS)
+  if (!isStuck()) schedule(PAUSE_MS)
 }
 
 export function queueMarks(projectId: string, assetIds: string[], marks: Marks) {
@@ -424,7 +438,7 @@ export function queueMarks(projectId: string, assetIds: string[], marks: Marks) 
   }
   store()
   publish()
-  if (!state.problem || hasPhones()) void sendNow()
+  if (!isStuck()) void sendNow()
 }
 
 export function waitingEdits(projectId: string, assetId: string): Adjustments | null {
@@ -480,10 +494,10 @@ const isLate = (entry: Entry) =>
   Boolean(entry.base && (entry.restored || Date.now() - entry.at > LATE_MS))
 
 /** The oldest changes that fit into one request. Edits go first, see `ageSeconds`. */
-function nextBundle(): Bundle | null {
+function nextBundle(waits: (entry: Entry) => boolean): Bundle | null {
   // Those of the phone do not wait for a connection.
   const here = phones()
-  const all = here.length ? here : [...entries.values()]
+  const all = here.length ? here : [...entries.values()].filter((entry) => !waits(entry))
   const late = all.filter(isLate)
   if (late.length) {
     // Edits and marks of a photo go together, as the server takes each photo once.
@@ -523,24 +537,23 @@ const toSave = (list: Entry[]) =>
       : []
   )
 
+/** With what the change is based on. */
+export function changeOf(entry: Entry): PhotoChange {
+  const photo = { project_id: entry.projectId, asset_id: entry.assetId }
+  const changed_at = new Date(entry.at).toISOString()
+  if (entry.kind === 'edits') {
+    const { adjustments = null, turn = 0 } = entry.base ?? {}
+    return { ...photo, edits: { changed_at, base: adjustments, now: entry.adjustments, turn } }
+  }
+  const base = entry.base ?? {}
+  return { ...photo, marks: { changed_at, base, now: marksNow(entry.marks, base) } }
+}
+
 async function sendLate(list: Entry[]) {
   const photos = new Map<string, PhotoChange>()
   for (const entry of list) {
     const key = `${entry.projectId}/${entry.assetId}`
-    const photo = photos.get(key) ?? { project_id: entry.projectId, asset_id: entry.assetId }
-    photos.set(key, photo)
-    const changed_at = new Date(entry.at).toISOString()
-    if (entry.kind === 'edits')
-      photo.edits = {
-        changed_at,
-        base: entry.base?.adjustments ?? null,
-        now: entry.adjustments,
-        turn: entry.base?.turn ?? 0,
-      }
-    else {
-      const base = entry.base ?? {}
-      photo.marks = { changed_at, base, now: marksNow(entry.marks, base) }
-    }
+    photos.set(key, { ...photos.get(key), ...changeOf(entry) })
   }
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const device = isNative() ? t('Phone') : t('Browser')
@@ -606,12 +619,50 @@ function pause(status: number | undefined) {
   failures += 1
 }
 
+/** What became of the question whether the server keeps all edits. */
+type Keeps = { answer: boolean | null; status?: number }
+
+const isAnyTooNew = () => !keepsNewEdits() && [...entries.values()].some(isTooNew)
+
+/** Without an answer, `answer` is null. */
+async function askServerForEdits(): Promise<Keeps> {
+  try {
+    return { answer: await askKeepsNewEdits(askFeatures) }
+  } catch (error) {
+    return { answer: null, status: (error as { status?: number }).status }
+  }
+}
+
+/** Everything else is sent. These are tried again, as somebody may update the server. */
+function waitForUpdate({ answer, status }: Keeps, waits: (entry: Entry) => boolean) {
+  if (answer === null) return pause(status)
+  // Once, and again after "Try again": every minute would be too often.
+  if (state.problem !== 'server-old')
+    new Set([...entries.values()].filter(waits).map(({ projectId }) => projectId)).forEach(
+      (projectId) => tell({ type: 'server-old', projectId })
+    )
+  publish({ problem: 'server-old' })
+  schedule(RETRY_MS[RETRY_MS.length - 1])
+}
+
 async function sendAll() {
   const user = owner
   const attempts: Bundle[] = []
+  let keeps: Keeps | null = null
+  /** Not sent for the sake of an older server. This attempt leaves them alone, whatever they are. */
+  const refused = new Set<Entry>()
+  const waits = (entry: Entry) => !keepsNewEdits() && (isTooNew(entry) || refused.has(entry))
   for (;;) {
-    const bundle = attempts.shift() ?? nextBundle()
-    if (!bundle) return
+    // Edits can come while others are sent.
+    if (!keeps && isAnyTooNew()) {
+      keeps = await askServerForEdits()
+      if (owner !== user) return
+    }
+    const bundle = attempts.shift() ?? nextBundle(waits)
+    if (!bundle) {
+      if (keeps && [...entries.values()].some(waits)) waitForUpdate(keeps, waits)
+      return
+    }
     // A local library asks this itself, as it also knows changes that need no server.
     if (user && !keep && !isConfirmed(user)) {
       const session = await sessionOf(user)
@@ -622,9 +673,25 @@ async function sendAll() {
       await send(bundle)
       if (owner !== user) return
       failures = 0
-      publish({ problem: null, savedAt: Date.now() })
+      publish({ problem: keeps && !keeps.answer ? state.problem : null, savedAt: Date.now() })
     } catch (error) {
       if (owner !== user) return
+      if (isOldServerError(error)) {
+        const { list } = bundle
+        const edits = list.filter(({ kind }) => kind === 'edits')
+        const isExpected = edits.some((entry) => isTooNew({ ...entry, onPhone: undefined }))
+        for (const entry of list) {
+          const key = keyOf(entry.kind, entry.projectId, entry.assetId)
+          if (entries.get(key) !== entry) continue
+          // The server has these photos by now, so the library has passed them on.
+          const next = { ...entry, onPhone: undefined }
+          entries.set(key, next)
+          // Whatever the reason is, the same request must not come again at once.
+          if (!isExpected && (entry.kind === 'edits' || !edits.length)) refused.add(next)
+        }
+        keeps = { answer: false }
+        continue
+      }
       const { status, message } = error as Error & { status?: number }
       if (worthAnotherTry(status)) {
         pause(status)
@@ -641,6 +708,12 @@ async function sendAll() {
       tell({ type: 'refused', projectId, assetIds: [list[0].assetId], reason: message })
     }
   }
+}
+
+/** The user asks for it, and wants to know again why it does not work. */
+export function tryAgain() {
+  if (state.problem === 'server-old') publish({ problem: null })
+  void sendNow()
 }
 
 /** Sends everything that waits. Returns whether nothing is left. */
@@ -666,7 +739,12 @@ export async function sendNow(): Promise<boolean> {
 function sendWhileClosing() {
   if (storing !== undefined) store()
   if (!owner || sending || !isConfirmed(owner)) return
-  const edits = [...entries.values()].filter((entry) => entry.kind === 'edits' && !isLate(entry))
+  const edits = [...entries.values()].filter(
+    (entry) =>
+      entry.kind === 'edits' &&
+      !isLate(entry) &&
+      (keepsNewEdits() || !losesEdits(entry.adjustments))
+  )
   const projects = new Set(edits.map((entry) => entry.projectId))
   for (const projectId of projects) {
     const list = edits.filter((entry) => entry.projectId === projectId).slice(0, BATCH)

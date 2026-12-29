@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { CurvePoint } from '../quickFixState'
 import { tonePath, type PhotoTones } from '../photoTones'
+import { NEAR, type PickedTone } from '../layers/pickTone'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { ValueField, type SliderEvents } from './QuickFixSlider'
 import { createMonotoneSpline, getSplinePath } from './SplineUtils'
@@ -37,6 +38,7 @@ export function CurveEditor({
   tones = [],
   disabled = false,
   sliderEvents = {},
+  picked = null,
 }: {
   points: CurvePoint[]
   onChange: (points: CurvePoint[]) => void
@@ -45,8 +47,11 @@ export function CurveEditor({
   tones?: { values: PhotoTones['red']; highest: number }[]
   disabled?: boolean
   sliderEvents?: SliderEvents
+  /** The tone that was taken from the photo last. Its point is chosen as soon as it is there. */
+  picked?: PickedTone | null
 }) {
   const [chosen, setChosen] = useState<number | null>(null)
+  const [seen, setSeen] = useState(picked)
   /** From the pointer to the point it holds, so that the point does not jump. */
   const held = useRef<{ x: number; y: number } | null>(null)
   const field = useRef<SVGSVGElement | null>(null)
@@ -61,6 +66,19 @@ export function CurveEditor({
     return () => element?.removeEventListener('touchmove', keep)
   }, [])
   const points = useMemo(() => [...unsorted].sort((a, b) => a.x - b.x), [unsorted])
+  if (picked && picked !== seen) {
+    const index = points.findIndex(({ x }) => Math.abs(x - picked.tone) < NEAR)
+    if (index >= 0) {
+      setSeen(picked)
+      setChosen(index)
+    }
+  }
+  const editor = useRef<HTMLDivElement | null>(null)
+  const first = useRef(seen)
+  useEffect(() => {
+    // On a phone, the button for the photo is below the curve.
+    if (seen !== first.current) editor.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [seen])
   const point = chosen === null ? undefined : points[chosen]
   const isEnd = chosen === 0 || chosen === points.length - 1
 
@@ -130,7 +148,7 @@ export function CurveEditor({
   }
 
   return (
-    <div>
+    <div ref={editor}>
       <div className="relative aspect-square w-full select-none rounded-field bg-surface-muted p-2">
         <svg
           ref={field}

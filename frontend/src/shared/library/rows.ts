@@ -39,6 +39,10 @@ export const status = () => call<LibraryStatus>('status')
 export const loginMark = async (email: string) =>
   (await call<{ mark: string }>('loginMark', { email })).mark
 export const refresh = () => call<Refreshed>('refresh')
+/** The photos that the user has removed from Arciva, and whose files are in the gallery now. */
+export const removedInGallery = async () => (await call<{ ids: string[] }>('removedInGallery')).ids
+/** After a break, the library without a server learns again what the user had removed from it. */
+export const findLost = () => call('findLost')
 export const checksum = async (ids: string[]) =>
   (await call<{ ids: Record<string, string> }>('checksum', { ids })).ids
 

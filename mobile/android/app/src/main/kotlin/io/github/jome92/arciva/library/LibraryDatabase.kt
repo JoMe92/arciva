@@ -24,7 +24,8 @@ class LibraryDatabase @VisibleForTesting constructor(
     name: String = NAME,
     /** One for each version after the first. They only ever grow. */
     private val upgrades: List<(SQLiteDatabase) -> Unit> = UPGRADES,
-) : SQLiteOpenHelper(context, name, null, 1 + upgrades.size, KeepBroken()) {
+    val removed: RemovedFiles = RemovedFiles(File(context.getDatabasePath(name).path + REMOVED)),
+) : SQLiteOpenHelper(context, name, null, 1 + upgrades.size, KeepBroken(removed)) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -33,6 +34,8 @@ class LibraryDatabase @VisibleForTesting constructor(
 
     /** Android makes and upgrades the tables in one transaction, so a break leaves the old version. */
     override fun onCreate(db: SQLiteDatabase) {
+        // The file is not there, so nobody has found it broken. What was removed counts in the same way.
+        removed.databaseIsLost()
         FIRST.forEach(db::execSQL)
         onUpgrade(db, 1, 1 + upgrades.size)
     }
@@ -41,7 +44,7 @@ class LibraryDatabase @VisibleForTesting constructor(
         upgrades.subList(from - 1, to - 1).forEach { it(db) }
 
     /** Android would delete a file that it cannot read. Somebody may still get the edits out of it. */
-    private class KeepBroken : DatabaseErrorHandler {
+    private class KeepBroken(private val removed: RemovedFiles) : DatabaseErrorHandler {
         override fun onCorruption(db: SQLiteDatabase) {
             val file = File(db.path)
             try {
@@ -50,6 +53,7 @@ class LibraryDatabase @VisibleForTesting constructor(
             } catch (_: SQLiteException) {
                 // It is broken, after all.
             }
+            removed.databaseIsLost()
             val time = System.currentTimeMillis()
             for (end in listOf("", "-wal", "-shm")) {
                 File(file.path + end).takeIf(File::exists)?.renameTo(File("${file.path}$BROKEN$time$end"))
@@ -60,8 +64,18 @@ class LibraryDatabase @VisibleForTesting constructor(
     companion object {
         const val NAME = "library.db"
         private const val BROKEN = ".broken-"
+        private const val REMOVED = ".removed"
 
-        private val UPGRADES = emptyList<(SQLiteDatabase) -> Unit>()
+        @VisibleForTesting
+        val UPGRADES = listOf<(SQLiteDatabase) -> Unit>(
+            // `dated` is 0 if the date in this file still has to be read, and 1 afterwards. Null if Android knows it.
+            {
+                it.execSQL("ALTER TABLE places ADD COLUMN dated INTEGER")
+                it.execSQL("ALTER TABLE photos ADD COLUMN fileDate INTEGER")
+            },
+            // Asked with each change of a photo.
+            { it.execSQL("CREATE INDEX photosRemoved ON photos (scope) WHERE state = 'removed'") },
+        )
 
         /** Version 1. Never change it: whoever has it gets only the steps after it. */
         private val FIRST = listOf(

@@ -38,6 +38,8 @@ export type ImageHubAsset = {
   on_phone?: boolean
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
+  /** Its import was left before the file arrived. Only in the trash. */
+  not_uploaded?: boolean
   width?: number | null
   height?: number | null
   camera_model?: string | null
@@ -185,8 +187,8 @@ const withQuery = (path: string, search: URLSearchParams) => {
   return query ? `${path}?${query}` : path
 }
 
-async function get<T>(path: string, search: URLSearchParams): Promise<T> {
-  const res = await read(withQuery(path, search))
+async function get<T>(path: string, search: URLSearchParams, signal?: AbortSignal): Promise<T> {
+  const res = await read(withQuery(path, search), signal ? { signal } : undefined)
   if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as T
 }
@@ -256,11 +258,13 @@ export type CompactPhotoList = {
 
 /** All photos of a list from the cursor on, in the same order, with hardly any details. */
 export function fetchCompactPhotos(
-  params: Omit<FetchImageHubAssetsParams, 'view' | 'limit'> & { memberOf?: string | null }
+  params: Omit<FetchImageHubAssetsParams, 'view' | 'limit'> & { memberOf?: string | null },
+  signal?: AbortSignal
 ) {
   return get<CompactPhotoList>(
     '/v1/image-hub/assets/compact',
-    buildQueryString({ ...listQuery(params), member_of: params.memberOf })
+    buildQueryString({ ...listQuery(params), member_of: params.memberOf }),
+    signal
   )
 }
 

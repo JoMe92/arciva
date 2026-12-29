@@ -31,12 +31,26 @@ const SIGNED_OUT: AiState = {
 }
 const ON = { ...SIGNED_OUT, signed_in: true, enabled: true }
 
-function show(node: React.ReactNode, state: AiState) {
+const CODEX: AiState = {
+  ...SIGNED_OUT,
+  program_id: 'codex',
+  program: 'Codex',
+  company: 'OpenAI',
+  sign_in_command: 'codex login',
+  programs: [
+    { id: 'claude', name: 'Claude Code', company: 'Anthropic', installed: false },
+    { id: 'codex', name: 'Codex', company: 'OpenAI', installed: true },
+  ],
+}
+
+function show(node: React.ReactNode, state: AiState, features: string[] = []) {
   const client = new QueryClient()
   client.setQueryData(AI_KEY, state)
+  client.setQueryData(['server-features'], features)
   const calls: [string, unknown][] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method) calls.push([`${init.method} ${url}`, init.body && JSON.parse(`${init.body}`)])
+    if (url.endsWith('/v1/ai/program')) return Response.json(CODEX)
     return Response.json(init?.method === 'POST' ? { ...ON, new: 0, waiting: 3 } : ON)
   })
   render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
@@ -58,6 +72,115 @@ describe('AI', () => {
     // A button, because it takes a sign-in, with the state beside it.
     expect(screen.getByText('Off').className).toContain('state-sign')
     expect(screen.getByText(/sent to Anthropic/)).toBeTruthy()
+  })
+
+  it('can choose Codex even when the default is missing, then waits for sign-in', async () => {
+    const { client, calls } = show(<AiSettings />, {
+      ...SIGNED_OUT,
+      program_id: 'claude',
+      installed: false,
+      programs: CODEX.programs,
+    })
+    expect(screen.getByRole('radio', { name: /Claude Code/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: /Codex.*OpenAI/ }))
+    expect(await screen.findByText('codex login')).toBeTruthy()
+    expect(calls[0][0]).toMatch(/^PUT .*\/v1\/ai\/program$/)
+    expect(calls[0][1]).toEqual({ program: 'codex', account: 'anna' })
+    expect(screen.queryByRole('button', { name: 'Turn on AI' })).toBeNull()
+    client.setQueryData(AI_KEY, { ...CODEX, signed_in: true, search_company: 'Anthropic' })
+    expect(await screen.findByText(/also go to Anthropic/)).toBeTruthy()
+    expect(await screen.findByText(/sent to OpenAI/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on AI' }))
+    await waitFor(() =>
+      expect(calls[1][1]).toEqual({ enabled: true, account: 'anna', program: 'codex' })
+    )
+  })
+
+  it('starts a device sign-in only on request, and keeps activation separate', async () => {
+    const { client } = show(<AiSettings />, CODEX, ['codex-sign-in'])
+    let signedIn = false
+    const changes: string[] = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method) changes.push(init.method)
+      if (url.endsWith('/codex/sign-in')) {
+        expect(JSON.parse(String(init?.body))).toEqual({ account: 'anna' })
+        return Response.json({ id: 'attempt', code: 'ABCD-12345' })
+      }
+      if (url.endsWith('/codex/sign-in/attempt')) return Response.json(!signedIn)
+      return Response.json({ ...CODEX, signed_in: signedIn })
+    })
+    const signIn = await screen.findByRole('button', { name: 'Sign in with ChatGPT' })
+    expect(changes).toEqual([])
+    expect(screen.queryByText('codex login')).toBeNull()
+    fireEvent.click(signIn)
+    expect(await screen.findByText('ABCD-12345')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open OpenAI sign-in' })).toHaveAttribute(
+      'href',
+      'https://auth.openai.com/codex/device'
+    )
+    expect(screen.queryByRole('button', { name: 'Turn on AI' })).toBeNull()
+    signedIn = true
+    await client.invalidateQueries({ queryKey: ['codex-sign-in'] })
+    expect(await screen.findByRole('button', { name: 'Turn on AI' })).toBeEnabled()
+    expect(screen.queryByText('ABCD-12345')).toBeNull()
+    expect(changes).toEqual(['POST'])
+  })
+
+  it('retries the status check without requesting another device code', async () => {
+    show(<AiSettings />, CODEX, ['codex-sign-in'])
+    let starts = 0
+    let checks = 0
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        starts++
+        return Response.json({ id: 'attempt', code: 'ABCD-12345' })
+      }
+      if (url.endsWith('/attempt')) {
+        checks++
+        return checks === 1 ? new Response(null, { status: 502 }) : Response.json(true)
+      }
+      return Response.json(CODEX)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with ChatGPT' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your sign-in.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Waiting for your sign-in…')
+    expect(screen.getByText('ABCD-12345')).toBeTruthy()
+    expect(starts).toBe(1)
+    expect(checks).toBe(2)
+  })
+
+  it('can retry a failed sign-in, cancel just this code and use the command', async () => {
+    show(<AiSettings />, CODEX, ['codex-sign-in'])
+    const changes: string[] = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method) changes.push(init.method + ' ' + new URL(url).pathname)
+      if (init?.method === 'DELETE') return new Response(null, { status: 204 })
+      if (init?.method === 'POST') {
+        return changes.length === 1
+          ? Response.json({ detail: 'Could not start.' }, { status: 502 })
+          : Response.json({ id: 'second', code: 'ABCD-12345' })
+      }
+      return Response.json(url.endsWith('/second') ? true : CODEX)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with ChatGPT' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel sign-in' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Use a terminal' }))
+    expect(screen.queryByText('ABCD-12345')).toBeNull()
+    expect(screen.getByText('codex login')).toBeTruthy()
+    expect(changes).toEqual([
+      'POST /v1/ai/codex/sign-in',
+      'POST /v1/ai/codex/sign-in',
+      'DELETE /v1/ai/codex/sign-in/second',
+    ])
+  })
+
+  it('still allows switching off if the active program disappears', () => {
+    show(<AiSettings />, { ...CODEX, enabled: true, installed: false })
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Turn off AI' })).toBeEnabled()
   })
 
   it('is switched on, and then does older photos too', async () => {

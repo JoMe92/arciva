@@ -1,0 +1,454 @@
+{
+  "fields": {
+    "BlackWhiteSettings": {
+      "enabled": "0.55",
+      "red": "0.55",
+      "orange": "0.55",
+      "yellow": "0.55",
+      "green": "0.55",
+      "aqua": "0.55",
+      "blue": "0.55",
+      "purple": "0.55",
+      "magenta": "0.55",
+      "aside": "look-steps"
+    },
+    "BrushMask": {
+      "op": "0.55",
+      "invert": "0.55",
+      "type": "0.55",
+      "strokes": "0.55"
+    },
+    "BrushStroke": {
+      "points": "0.55",
+      "radius": "0.55",
+      "hardness": "0.55",
+      "opacity": "0.55",
+      "erase": "0.55"
+    },
+    "CalibrationLight": {
+      "kelvin": "0.55",
+      "matrix": "0.55"
+    },
+    "CalibrationSettings": {
+      "id": "0.55",
+      "name": "0.55",
+      "lights": "0.55"
+    },
+    "CameraProfile": {
+      "profile": "look-steps",
+      "ownProfile": "look-steps"
+    },
+    "ChannelCurve": {
+      "points": "0.55"
+    },
+    "ClaritySettings": {
+      "amount": "0.55"
+    },
+    "ColorGradingSettings": {
+      "shadows": "0.55",
+      "midtones": "0.55",
+      "highlights": "0.55",
+      "global": "0.55",
+      "blending": "0.55",
+      "balance": "0.55"
+    },
+    "ColorMask": {
+      "op": "0.55",
+      "invert": "0.55",
+      "type": "0.55",
+      "color": "0.55",
+      "tolerance": "0.55",
+      "feather": "0.55"
+    },
+    "ColorSettings": {
+      "temperature": "0.55",
+      "tint": "0.55",
+      "saturation": "0.55",
+      "vibrance": "0.55"
+    },
+    "ColorsAside": {
+      "saturation": "look-steps",
+      "vibrance": "look-steps",
+      "hsl": "look-steps",
+      "pointColors": "look-steps",
+      "colorGrading": "look-steps",
+      "splitToning": "look-steps"
+    },
+    "CropRect": {
+      "x": "0.55",
+      "y": "0.55",
+      "width": "0.55",
+      "height": "0.55"
+    },
+    "CropSettings": {
+      "aspect_ratio": "0.55",
+      "rotation": "0.55",
+      "rect": "0.55"
+    },
+    "CurvePoint": {
+      "x": "0.55",
+      "y": "0.55"
+    },
+    "CurvesSettings": {
+      "intensity": "0.55",
+      "master": "0.55",
+      "red": "0.55",
+      "green": "0.55",
+      "blue": "0.55",
+      "luminance": "0.55"
+    },
+    "DefringeSettings": {
+      "purple": "0.55",
+      "green": "0.55"
+    },
+    "DehazeSettings": {
+      "amount": "0.55"
+    },
+    "DenoiseSettings": {
+      "luminance": "0.55",
+      "color": "0.55"
+    },
+    "ExposureSettings": {
+      "exposure": "0.55",
+      "contrast": "0.55",
+      "highlights": "0.55",
+      "shadows": "0.55",
+      "whites": "0.55",
+      "blacks": "0.55",
+      "brightness": "0.55"
+    },
+    "FilmPaper": {
+      "contrast": "0.55",
+      "saturation": "0.55",
+      "curve": "0.55",
+      "low": "0.55",
+      "high": "0.55"
+    },
+    "FilmSettings": {
+      "kind": "0.55",
+      "black": "0.55",
+      "white": "0.55",
+      "brightness": "0.55",
+      "contrast": "0.55",
+      "blacks": "0.55",
+      "whites": "0.55",
+      "temperature": "0.55",
+      "tint": "0.55",
+      "saturation": "0.55",
+      "profile": "0.55",
+      "paper": "0.55"
+    },
+    "GeometrySettings": {
+      "vertical": "0.55",
+      "horizontal": "0.55",
+      "flipVertical": "0.55",
+      "flipHorizontal": "0.55",
+      "corners": "look-steps",
+      "guides": "look-steps"
+    },
+    "GradingWheel": {
+      "hue": "0.55",
+      "saturation": "0.55",
+      "luminance": "0.55"
+    },
+    "GrainSettings": {
+      "amount": "0.55",
+      "size": "0.55",
+      "profile": "look-steps",
+      "scale": "look-steps",
+      "roughness": "look-steps",
+      "format": "look-steps",
+      "color": "look-steps",
+      "shadows": "look-steps",
+      "midtones": "look-steps",
+      "highlights": "look-steps",
+      "seed": "look-steps"
+    },
+    "GuideLine": {
+      "from": "look-steps",
+      "to": "look-steps",
+      "direction": "look-steps"
+    },
+    "HslRangeSettings": {
+      "hue": "0.55",
+      "saturation": "0.55",
+      "luminance": "0.55"
+    },
+    "HslSettings": {
+      "red": "0.55",
+      "orange": "0.55",
+      "yellow": "0.55",
+      "green": "0.55",
+      "aqua": "0.55",
+      "blue": "0.55",
+      "purple": "0.55",
+      "magenta": "0.55"
+    },
+    "ImageMask": {
+      "op": "0.55",
+      "invert": "0.55",
+      "type": "0.55",
+      "image": "0.55",
+      "quarters": "0.55",
+      "feather": "0.55"
+    },
+    "Layer": {
+      "id": "0.55",
+      "name": "0.55",
+      "enabled": "0.55",
+      "opacity": "0.55",
+      "adjustments": "0.55",
+      "mask": "0.55",
+      "preset": "look-steps"
+    },
+    "LayerAdjustments": {
+      "exposure": "0.55",
+      "color": "0.55",
+      "levels": "0.55",
+      "curves": "0.55",
+      "hsl": "0.55",
+      "pointColors": "0.55",
+      "blackWhite": "0.55",
+      "colorGrading": "0.55",
+      "splitToning": "0.55",
+      "sharpen": "0.55",
+      "texture": "0.55",
+      "clarity": "0.55",
+      "dehaze": "0.55"
+    },
+    "LensDistortionSettings": {
+      "k1": "0.55",
+      "k2": "0.55"
+    },
+    "LevelRange": {
+      "black": "0.55",
+      "white": "0.55",
+      "gamma": "0.55",
+      "outBlack": "0.55",
+      "outWhite": "0.55"
+    },
+    "LevelsSettings": {
+      "master": "0.55",
+      "red": "0.55",
+      "green": "0.55",
+      "blue": "0.55"
+    },
+    "LinearMask": {
+      "op": "0.55",
+      "invert": "0.55",
+      "type": "0.55",
+      "from": "0.55",
+      "to": "0.55"
+    },
+    "LookAdjustments": {
+      "profile": "0.55",
+      "ownProfile": "0.55",
+      "calibration": "0.55",
+      "neutral": "0.55",
+      "film": "0.55",
+      "lut": "0.55",
+      "crop": "0.55",
+      "exposure": "0.55",
+      "color": "0.55",
+      "grain": "0.55",
+      "geometry": "0.55",
+      "levels": "0.55",
+      "curves": "0.55",
+      "hsl": "0.55",
+      "pointColors": "0.55",
+      "blackWhite": "0.55",
+      "colorGrading": "0.55",
+      "splitToning": "0.55",
+      "vignette": "0.55",
+      "sharpen": "0.55",
+      "texture": "0.55",
+      "clarity": "0.55",
+      "dehaze": "0.55",
+      "denoise": "0.55",
+      "defringe": "0.55",
+      "distortion": "0.55",
+      "look": "look-steps",
+      "retouch": "0.55",
+      "layers": "0.55"
+    },
+    "LookIn": {
+      "adjustments": "0.55",
+      "over": "look-steps",
+      "own": "look-steps",
+      "name": "0.55",
+      "category": "look-steps"
+    },
+    "LookStep": {
+      "id": "look-steps",
+      "name": "look-steps",
+      "strength": "look-steps",
+      "adjustments": "look-steps",
+      "profiles": "look-steps"
+    },
+    "LookStepAdjustments": {
+      "exposure": "look-steps",
+      "color": "look-steps",
+      "levels": "look-steps",
+      "curves": "look-steps",
+      "hsl": "look-steps",
+      "pointColors": "look-steps",
+      "blackWhite": "look-steps",
+      "colorGrading": "look-steps",
+      "splitToning": "look-steps",
+      "sharpen": "look-steps",
+      "texture": "look-steps",
+      "clarity": "look-steps",
+      "dehaze": "look-steps",
+      "lut": "look-steps",
+      "grain": "look-steps",
+      "vignette": "look-steps"
+    },
+    "LookValues": {
+      "curve": "0.55",
+      "cast": "0.55",
+      "matrix": "0.55",
+      "mix": "0.55",
+      "chroma": "0.55",
+      "chroma_tilt": "0.55",
+      "hue": "0.55",
+      "hue_tilt": "0.55",
+      "light": "0.55",
+      "toning": "0.55"
+    },
+    "LookupTableSettings": {
+      "externalId": "0.55",
+      "intensity": "0.55",
+      "name": "0.55"
+    },
+    "LumaMask": {
+      "op": "0.55",
+      "invert": "0.55",
+      "type": "0.55",
+      "min": "0.55",
+      "max": "0.55",
+      "feather": "0.55"
+    },
+    "OwnProfile": {
+      "id": "0.55",
+      "name": "0.55",
+      "look": "0.55"
+    },
+    "Patch": {
+      "type": "0.55",
+      "image": "0.55",
+      "rect": "0.55",
+      "quarters": "0.55",
+      "opacity": "0.55"
+    },
+    "PerspectiveGuides": {
+      "mode": "look-steps",
+      "lines": "look-steps",
+      "strength": "look-steps",
+      "aspect": "look-steps"
+    },
+    "PointColor": {
+      "hue": "0.55",
+      "saturation": "0.55",
+      "luminance": "0.55",
+      "hueRange": "0.55",
+      "saturationRange": "0.55",
+      "luminanceRange": "0.55",
+      "hueShift": "0.55",
+      "saturationShift": "0.55",
+      "luminanceShift": "0.55",
+      "uniformity": "0.55"
+    },
+    "ProfilesOfLook": {
+      "set": "look-steps",
+      "before": "look-steps"
+    },
+    "QuickFixAdjustments": {
+      "profile": "0.55",
+      "ownProfile": "0.55",
+      "calibration": "0.55",
+      "neutral": "0.55",
+      "film": "0.55",
+      "lut": "0.55",
+      "crop": "0.55",
+      "exposure": "0.55",
+      "color": "0.55",
+      "grain": "0.55",
+      "geometry": "0.55",
+      "levels": "0.55",
+      "curves": "0.55",
+      "hsl": "0.55",
+      "pointColors": "0.55",
+      "blackWhite": "0.55",
+      "colorGrading": "0.55",
+      "splitToning": "0.55",
+      "vignette": "0.55",
+      "sharpen": "0.55",
+      "texture": "0.55",
+      "clarity": "0.55",
+      "dehaze": "0.55",
+      "denoise": "0.55",
+      "defringe": "0.55",
+      "distortion": "0.55",
+      "look": "look-steps",
+      "retouch": "0.55",
+      "layers": "0.55"
+    },
+    "RadialMask": {
+      "op": "0.55",
+      "invert": "0.55",
+      "type": "0.55",
+      "center": "0.55",
+      "radius": "0.55",
+      "angle": "0.55",
+      "feather": "0.55"
+    },
+    "Repair": {
+      "type": "0.55",
+      "strokes": "0.55",
+      "offset": "0.55",
+      "opacity": "0.55",
+      "dust": "0.55"
+    },
+    "SharpenSettings": {
+      "amount": "0.55",
+      "radius": "0.55",
+      "threshold": "0.55",
+      "masking": "0.55"
+    },
+    "SplitToningSettings": {
+      "shadowHue": "0.55",
+      "shadowSat": "0.55",
+      "highlightHue": "0.55",
+      "highlightSat": "0.55",
+      "balance": "0.55"
+    },
+    "TextureSettings": {
+      "amount": "0.55"
+    },
+    "VignetteSettings": {
+      "amount": "0.55",
+      "midpoint": "0.55",
+      "roundness": "0.55",
+      "feather": "0.55"
+    }
+  },
+  "paths": {
+    "look-steps": [
+      "look",
+      "blackWhite.aside",
+      "geometry.corners",
+      "geometry.guides",
+      "grain.profile",
+      "grain.scale",
+      "grain.roughness",
+      "grain.format",
+      "grain.color",
+      "grain.shadows",
+      "grain.midtones",
+      "grain.highlights",
+      "grain.seed",
+      "layers.preset",
+      "layers.adjustments.blackWhite.aside"
+    ]
+  }
+}

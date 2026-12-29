@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import CoverPicture from '../../../components/CoverPicture'
 import Field from '../../../components/Field'
 import List, { ListRow } from '../../../components/List'
 import { ChevronRightIcon, PlusIcon } from '../../workspace/components/icons'
 import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
 import { t } from '../../../shared/i18n'
+import Loading from '../../../components/Loading'
 import LoadFailed from '../../../components/LoadFailed'
 
 /** Fewer projects are found faster by looking. */
@@ -82,6 +84,7 @@ export default function ProjectPicker({
           {t('Could not load the projects. {message}', { message: error.message })}
         </LoadFailed>
       ) : null}
+      {!data && !error ? <Loading>{t('Loading the projects…')}</Loading> : null}
       {all.length > MANY_PROJECTS ? (
         <input
           type="search"
@@ -108,12 +111,7 @@ export default function ProjectPicker({
                 onOpen={() => onPick(project)}
                 media={
                   cover ? (
-                    <img
-                      src={cover}
-                      alt=""
-                      loading="lazy"
-                      className="h-10 w-10 flex-shrink-0 rounded-tile object-cover"
-                    />
+                    <CoverPicture src={cover} className="h-10 w-10 flex-shrink-0 rounded-tile" />
                   ) : (
                     <span className="h-10 w-10 flex-shrink-0 rounded-tile bg-surface-muted" />
                   )

@@ -1,36 +1,34 @@
-"""Galleries that are shared by link: for their owner, and for everybody with the link."""
+"""Galleries that are shared by link, for their owner.
+
+What visitors see and do is in `backend/share`.
+"""
 
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
-from itsdangerous import BadSignature, SignatureExpired, TimestampSigner
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
-from ..deps import get_settings
-from ..security import get_current_user, hash_password, is_secure, verify_password
-from backend.share.rules import passwords as host_passwords
+from ..security import get_current_user
+from backend.share import rules
 from ..services import (
-    attempts,
     galleries,
     gallery_host,
+    gallery_visits,
     passwords,
     sealed,
     videos,
 )
-from ..services.devices import address_of
-from ..services.export_jobs import file_stem
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
 from .export_jobs import check_turn
@@ -42,53 +40,54 @@ MAX_GALLERIES = 100
 #: In the list of the owner.
 FIRST_PHOTOS = 8
 USUAL_TIME = timedelta(days=30)
-#: How long a visitor may look around before the password is asked again.
-VISIT_SECONDS = 24 * 60 * 60
-#: Neither search engines nor other websites may learn the address.
-PRIVATE_PAGE = {
-    "X-Robots-Tag": "noindex, nofollow",
-    "Referrer-Policy": "no-referrer",
-}
+
+#: What visitors said, see `gallery_visits.feedback_of`.
+Feedback = dict[str, list[dict[str, Any]]]
 
 
-def _is_new(gallery: models.Gallery) -> bool:
-    """Whether a selection has arrived that the owner has not looked at."""
-    return gallery.selection_sent_at is not None and gallery.selection_seen_at is None
+def _is_earlier(gallery: models.Gallery, id_: int) -> bool:
+    """Of a visitor who had the link from before the gallery moved to the gallery host.
+
+    What they said stays for the owner, but they cannot go on with it.
+    """
+    return bool(gallery.on_host) and gallery_visits.is_here(id_)
 
 
-def _chosen_there(gallery: models.Gallery) -> int:
-    """How many photos visitors of the gallery host have chosen."""
-    marks = (gallery.feedback or {}).get("marks", [])
-    return len({mark["number"] for mark in marks if mark["chosen"]})
-
-
-def _sent_there(gallery: models.Gallery) -> tuple[str | None, int]:
-    """When a visitor of the gallery host has sent a selection last, and how many
-    have chosen photos but not sent them."""
-    feedback = gallery.feedback or {}
-    visitors = feedback.get("visitors", [])
-    waiting = {visitor["id"] for visitor in visitors if not visitor["sent_at"]}
-    choosing = {
-        mark["visitor_id"] for mark in feedback.get("marks", []) if mark["chosen"]
+def _sent(gallery: models.Gallery, feedback: Feedback) -> tuple[str | None, int]:
+    """When a visitor has sent a selection last, and how many have chosen photos and can
+    still send them."""
+    visitors = feedback["visitors"]
+    waiting = {
+        visitor["id"]
+        for visitor in visitors
+        if not visitor["sent_at"] and not _is_earlier(gallery, visitor["id"])
     }
+    choosing = {mark["visitor_id"] for mark in feedback["marks"] if mark["chosen"]}
     sent = [visitor["sent_at"] for visitor in visitors if visitor["sent_at"]]
-    return max(sent, default=None), len(waiting & choosing)
+    return max(sent, default=None, key=datetime.fromisoformat), len(waiting & choosing)
+
+
+def _chosen(feedback: Feedback) -> set[int]:
+    return {mark["number"] for mark in feedback["marks"] if mark["chosen"]}
+
+
+async def _out_of(db: AsyncSession, gallery: models.Gallery) -> schemas.GalleryOut:
+    feedback = await gallery_visits.feedback_of(db, [gallery])
+    return _out(gallery, feedback[gallery.id], await gallery_host.address(db))
 
 
 def _out(
-    gallery: models.Gallery, chosen: int = 0, host: str | None = None
+    gallery: models.Gallery, feedback: Feedback, host: str | None
 ) -> schemas.GalleryOut:
     token = sealed.unseal(gallery.sealed_token)
-    comments = (gallery.feedback or {}).get("comments", [])
     removed = sum(bool(photo.get("removed")) for photo in gallery.photos)
     on_host = bool(gallery.on_host)
-    sent_at, choosing = (
-        _sent_there(gallery) if on_host else (gallery.selection_sent_at, 0)
-    )
+    sent_at, choosing = _sent(gallery, feedback)
     return schemas.GalleryOut(
         on_host=on_host,
         link=f"{host}/g/{token}" if on_host and host and token else None,
         published=not on_host or gallery.published is not None,
+        uploaded=gallery_host.uploaded(gallery),
         publish_problem=gallery.publish_problem,
         text=gallery.text or "",
         sender=gallery.sender or "",
@@ -98,7 +97,7 @@ def _out(
         cover=gallery.cover,
         open_comments=sum(
             comment["visitor_id"] is not None and not comment["done"]
-            for comment in comments
+            for comment in feedback["comments"]
         ),
         id=gallery.id,
         title=gallery.title,
@@ -111,14 +110,15 @@ def _out(
         status=galleries.status(gallery),
         error_message=gallery.error_message,
         has_password=gallery.password_hash is not None,
+        password_again=not on_host and _needs_password_again(gallery),
         views=gallery.views or 0,
         last_viewed_at=gallery.last_viewed_at,
         selection=bool(gallery.selection),
         selection_limit=gallery.selection_limit,
         selection_sent_at=sent_at,
         still_choosing=choosing,
-        selection_new=_is_new(gallery) or bool(gallery.feedback_new),
-        chosen=_chosen_there(gallery) if on_host else chosen,
+        selection_new=bool(gallery.feedback_new),
+        chosen=len(_chosen(feedback)),
         first_photos=[
             {"number": number, "version": photo.get("version", 1)}
             for number, photo in enumerate(gallery.photos, start=1)
@@ -127,9 +127,7 @@ def _out(
     )
 
 
-async def _password_hash(
-    password: str | None, before: str | None, on_host: bool
-) -> str | None:
+async def _password_hash(password: str | None, before: str | None) -> str | None:
     if password is None:
         return before
     password = password.strip()
@@ -137,10 +135,16 @@ async def _password_hash(
         return None
     if problem := passwords.gallery_problem(password):
         raise HTTPException(422, problem)
-    if on_host:
-        # It has less memory to check a password with.
-        return await asyncio.to_thread(host_passwords.hash, password)
-    return await hash_password(password)
+    # As the gallery host needs it, which has less memory to check a password with.
+    return await asyncio.to_thread(rules.passwords.hash, password)
+
+
+def _needs_password_again(gallery: models.Gallery) -> bool:
+    """Whether the hash is of an earlier version. The gallery host has too little memory
+    to check such a one, and nobody can make another one of it."""
+    return gallery.password_hash is not None and rules.passwords.check_needs_rehash(
+        gallery.password_hash
+    )
 
 
 async def _own_gallery(
@@ -169,14 +173,20 @@ async def list_galleries(
         .where(models.Gallery.user_id == user.id)
         .order_by(models.Gallery.created_at.desc())
     )
-    chosen = await db.execute(
-        select(models.GalleryChoice.gallery_id, func.count())
-        .join(models.Gallery, models.Gallery.id == models.GalleryChoice.gallery_id)
-        .where(models.Gallery.user_id == user.id, models.GalleryChoice.chosen)
-        .group_by(models.GalleryChoice.gallery_id)
-    )
-    counts = {gallery_id: count for gallery_id, count in chosen}
-    return [_out(gallery, counts.get(gallery.id, 0), host) for gallery in rows]
+    own = rows.all()
+    feedback = await gallery_visits.feedback_of(db, own)
+    return [_out(gallery, feedback[gallery.id], host) for gallery in own]
+
+
+@router.get("/project/{project_id}")
+async def project_feedback(
+    project_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> list[schemas.GalleryPhotoFeedback]:
+    """Feedback follows a photo even into a new project made from a selection."""
+    await ensure_project_access(db, project_id=project_id, user_id=user.id)
+    return await gallery_visits.project_feedback(db, project_id, user.id)
 
 
 async def _checked_photos(
@@ -210,6 +220,8 @@ async def create_gallery(
     if body.on_host and host is None:
         raise HTTPException(409, "Arciva is not connected to a gallery host.")
     photo_ids = await _checked_photos(db, user, body.photo_ids, body.project_id)
+    if body.delivers_id:
+        await _own_gallery(body.delivers_id, db, user)
     count = await db.scalar(
         select(func.count())
         .select_from(models.Gallery)
@@ -220,7 +232,7 @@ async def create_gallery(
             409, f"You can have {MAX_GALLERIES} galleries. Delete one first."
         )
     await db.close()
-    password_hash = await _password_hash(body.password, None, body.on_host)
+    password_hash = await _password_hash(body.password, None)
     token = secrets.token_urlsafe(32)
     gallery = models.Gallery(
         user_id=user.id,
@@ -242,6 +254,7 @@ async def create_gallery(
         selection_limit=body.selection_limit,
         project_id=body.project_id,
         on_host=body.on_host,
+        delivers_id=body.delivers_id,
     )
     _take_options(gallery, body)
     db.add(gallery)
@@ -249,29 +262,25 @@ async def create_gallery(
     await db.refresh(gallery)
     galleries.announce(gallery.id)
     background_tasks.add_task(galleries.render, gallery.id, body.project_id, photo_ids)
-    return _out(gallery, host=host)
+    return await _out_of(db, gallery)
 
 
 def _photo(
     request: Request,
     path: Path,
     size: str,
-    headers: dict[str, str] | None = None,
-    name: str | None = None,
 ) -> Response:
     """Browsers ask each time, so that a deleted gallery is gone at once."""
     headers = {
-        **(headers or {}),
         "Cache-Control": "private, no-cache",
         "ETag": f'"{path.stat().st_mtime_ns:x}-{size}"',
     }
     if request.headers.get("if-none-match") == headers["ETag"]:
         return Response(status_code=304, headers=headers)
-    return FileResponse(path, media_type="image/jpeg", headers=headers, filename=name)
+    return FileResponse(path, media_type="image/jpeg", headers=headers)
 
 
 def _take_options(gallery: models.Gallery, body: schemas.GalleryIn) -> None:
-    """What only the gallery host knows."""
     gallery.text = body.text.strip()
     gallery.sender = body.sender.strip()
     gallery.stars = body.stars
@@ -289,9 +298,7 @@ async def change_gallery(
 ) -> schemas.GalleryOut:
     gallery_id = gallery.id
     await db.close()
-    password_hash = await _password_hash(
-        body.password, gallery.password_hash, bool(gallery.on_host)
-    )
+    password_hash = await _password_hash(body.password, gallery.password_hash)
     # The database was free for others while the password was hashed.
     gallery = await db.get(models.Gallery, gallery_id)
     if gallery is None:
@@ -308,12 +315,65 @@ async def change_gallery(
             await _make_again(db, gallery, background_tasks)
     await db.commit()
     gallery_host.wake()
-    choices = await galleries.choices(db, gallery_id)
-    return _out(
-        gallery,
-        sum(choice.chosen for choice in choices.values()),
-        await gallery_host.address(db),
-    )
+    return await _out_of(db, gallery)
+
+
+@router.post("/{gallery_id}/publish", response_model=schemas.GalleryOut)
+async def publish_gallery(
+    body: schemas.GalleryPublishIn,
+    background_tasks: BackgroundTasks,
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.GalleryOut:
+    """Move a gallery of this server to the gallery host.
+
+    What visitors said so far stays in the tables of this server, and the owner sees it
+    together with what is said there, see `gallery_visits.feedback_of`.
+    """
+    gallery_id = gallery.id
+    await _may_publish(db, gallery)
+    if (body.password or "").strip():
+        await db.close()
+        password_hash = await _password_hash(body.password, None)
+        # The database was free for others meanwhile.
+        gallery = await db.get(models.Gallery, gallery_id)
+        if gallery is None:
+            raise HTTPException(404, "Gallery not found")
+        await _may_publish(db, gallery)
+        gallery.password_hash = password_hash
+    elif _needs_password_again(gallery):
+        # Without a password, all would be open.
+        raise HTTPException(422, "Enter the password for visitors again.")
+    photos = await galleries.visible_photos(db, gallery)
+    needed = {galleries.THUMB, galleries.PREVIEW}
+    if gallery.full_size:
+        needed.add(galleries.FULL)
+    if any(needed - photo.get("files", {}).keys() for photo in photos.values()):
+        _not_busy(gallery)
+        check_turn(gallery.user_id)
+        await _make_again(db, gallery, background_tasks)
+    # The old link may be in the log of a proxy, and must not lead to the new one.
+    token = secrets.token_urlsafe(32)
+    gallery.token = sealed.fingerprint(token)
+    gallery.sealed_token = sealed.seal(token)
+    gallery.on_host = True
+    gallery.published = gallery.publish_problem = None
+    # They count for a link.
+    gallery.views, gallery.last_viewed_at = 0, None
+    await db.commit()
+    gallery_host.wake()
+    return await _out_of(db, gallery)
+
+
+async def _may_publish(db: AsyncSession, gallery: models.Gallery) -> None:
+    if gallery.on_host:
+        raise HTTPException(409, "This gallery is on the internet already.")
+    if await gallery_host.address(db) is None:
+        raise HTTPException(409, "Arciva is not connected to a gallery host.")
+    if galleries.status(gallery) == "failed":
+        raise HTTPException(
+            409, "Some photos could not be prepared. Update the photos first."
+        )
 
 
 async def _make_again(
@@ -358,13 +418,28 @@ async def gallery_detail(
         gallery_host.wake(fetch=True)
     host = await gallery_host.address(db)
     photos = await galleries.visible_photos(db, gallery)
-    here = await galleries.choices(db, gallery.id)
-    feedback = gallery.feedback or {}
-    names = {visitor["id"]: visitor["name"] for visitor in feedback.get("visitors", [])}
-    marks = feedback.get("marks", [])
-    chosen_here = sum(choice.chosen for choice in here.values())
+    feedback = (await gallery_visits.feedback_of(db, [gallery]))[gallery.id]
+    names = {visitor["id"]: visitor["name"] for visitor in feedback["visitors"]}
+    marks = feedback["marks"]
+    delivery = await db.scalar(
+        select(models.Gallery)
+        .where(
+            models.Gallery.delivers_id == gallery.id,
+            models.Gallery.user_id == gallery.user_id,
+        )
+        .order_by(models.Gallery.created_at.desc())
+        .limit(1)
+    )
     return schemas.GalleryDetail(
-        **_out(gallery, chosen_here, host).model_dump(),
+        **_out(gallery, feedback, host).model_dump(),
+        delivery=delivery
+        and schemas.GalleryDeliveryOut(
+            id=delivery.id,
+            created_at=delivery.created_at,
+            on_host=bool(delivery.on_host),
+            ready=galleries.status(delivery) == "ready"
+            and (not delivery.on_host or delivery.published is not None),
+        ),
         project_id=await _project_of(db, gallery),
         photos=[
             schemas.GalleryPhotoOut(
@@ -377,9 +452,7 @@ async def gallery_detail(
                     names.get(mark["visitor_id"], "")
                     for mark in marks
                     if mark["number"] == number and mark["chosen"]
-                ]
-                + ([""] if number in here and here[number].chosen else []),
-                note=here[number].note if number in here else "",
+                ],
                 stars=[
                     (names.get(mark["visitor_id"], ""), mark["stars"])
                     for mark in marks
@@ -391,20 +464,29 @@ async def gallery_detail(
         visitors=[
             schemas.GalleryVisitorOut(
                 **visitor,
+                earlier=_is_earlier(gallery, visitor["id"]),
                 chosen=sum(
                     mark["visitor_id"] == visitor["id"] and mark["chosen"]
                     for mark in marks
                 ),
             )
-            for visitor in feedback.get("visitors", [])
+            for visitor in feedback["visitors"]
         ],
         comments=[
             schemas.GalleryCommentOut(
                 **{key: comment[key] for key in _COMMENT},
+                frame=(
+                    photos.get(comment["number"], {})
+                    .get("frames", {})
+                    .get(str(comment.get("version")))
+                    if comment["shape"]
+                    else None
+                ),
                 by_owner=comment["visitor_id"] is None,
+                earlier=_is_earlier(gallery, comment["id"]),
                 name=names.get(comment["visitor_id"]),
             )
-            for comment in feedback.get("comments", [])
+            for comment in feedback["comments"]
         ],
     )
 
@@ -419,8 +501,6 @@ async def seen(
 ) -> None:
     """The owner has looked at the feedback."""
     gallery.feedback_new = False
-    if _is_new(gallery):
-        gallery.selection_seen_at = datetime.now(timezone.utc)
     await db.commit()
 
 
@@ -512,19 +592,15 @@ async def remove_photo(
     gallery_host.wake()
 
 
-async def _on_host(
-    gallery: models.Gallery = Depends(_own_gallery),
-    db: AsyncSession = Depends(get_db, scope="function"),
-) -> UUID:
+async def _order(
+    db: AsyncSession, gallery: models.Gallery, method: str, path: str, **options: Any
+) -> None:
+    """Passes on what the owner says to the gallery host."""
     if not gallery.on_host or gallery.published is None:
         raise HTTPException(409, "This gallery is not on the gallery host.")
     gallery_id = gallery.id
     # The gallery host may take a while to wake up.
     await db.close()
-    return gallery_id
-
-
-async def _order(gallery_id: UUID, method: str, path: str, **options) -> None:
     try:
         await gallery_host.order(gallery_id, method, path, **options)
     except gallery_host.HostProblem as exc:
@@ -533,50 +609,63 @@ async def _order(gallery_id: UUID, method: str, path: str, **options) -> None:
 
 @router.post("/{gallery_id}/comments", status_code=204)
 async def answer(
-    body: schemas.GalleryAnswerIn, gallery_id: UUID = Depends(_on_host)
+    body: schemas.GalleryAnswerIn,
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """Visitors read it below their comments."""
-    await _order(gallery_id, "POST", "comments", json=body.model_dump())
+    if gallery.on_host:
+        await _order(db, gallery, "POST", "comments", json=body.model_dump())
+    else:
+        await gallery_visits.answer(db, gallery.id, body.number, body.text)
 
 
 @router.put("/{gallery_id}/comments/{comment_id}", status_code=204)
 async def change_comment(
     comment_id: int,
     body: schemas.GalleryCommentChange,
-    gallery_id: UUID = Depends(_on_host),
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
-    path = f"comments/{comment_id}"
-    await _order(gallery_id, "PUT", path, json=body.model_dump())
+    if gallery_visits.is_here(comment_id):
+        await gallery_visits.close_comment(db, gallery.id, comment_id, body.done)
+    else:
+        path = f"comments/{comment_id}"
+        await _order(db, gallery, "PUT", path, json=body.model_dump())
 
 
 @router.delete("/{gallery_id}/comments/{comment_id}", status_code=204)
-async def delete_comment(comment_id: int, gallery_id: UUID = Depends(_on_host)) -> None:
-    await _order(gallery_id, "DELETE", f"comments/{comment_id}")
+async def delete_comment(
+    comment_id: int,
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
+    if gallery_visits.is_here(comment_id):
+        await gallery_visits.delete_comment(db, gallery.id, comment_id)
+    else:
+        await _order(db, gallery, "DELETE", f"comments/{comment_id}")
+
+
+def _can_go_on(gallery: models.Gallery, visitor_id: int) -> None:
+    """Otherwise the selection would not count as sent, and nobody could send it."""
+    if _is_earlier(gallery, visitor_id):
+        raise HTTPException(
+            409, "This selection is from before the gallery was put on the internet."
+        )
 
 
 @router.post("/{gallery_id}/visitors/{visitor_id}/reopen", status_code=204)
-async def reopen_visitor(visitor_id: int, gallery_id: UUID = Depends(_on_host)) -> None:
+async def reopen_visitor(
+    visitor_id: int,
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> None:
     """This visitor can change the selection again."""
-    await _order(gallery_id, "POST", f"visitors/{visitor_id}/reopen")
-
-
-def _selection_there(
-    gallery: models.Gallery, photos: dict[int, dict], project_id: UUID | None
-) -> schemas.GallerySelectionOut:
-    """What any visitor of the gallery host has chosen."""
-    feedback = gallery.feedback or {}
-    chosen = {mark["number"] for mark in feedback.get("marks", []) if mark["chosen"]}
-    return schemas.GallerySelectionOut(
-        project_id=project_id,
-        sent_at=_sent_there(gallery)[0],
-        message="",
-        photos=[
-            schemas.GalleryChosenPhoto(
-                asset_id=photos[number]["asset_id"], number=number, chosen=True, note=""
-            )
-            for number in sorted(chosen & photos.keys())
-        ],
-    )
+    _can_go_on(gallery, visitor_id)
+    if gallery_visits.is_here(visitor_id):
+        await gallery_visits.reopen(db, gallery.id, visitor_id)
+    else:
+        await _order(db, gallery, "POST", f"visitors/{visitor_id}/reopen")
 
 
 @router.get("/{gallery_id}/selection", response_model=schemas.GallerySelectionOut)
@@ -584,31 +673,40 @@ async def gallery_selection(
     gallery: models.Gallery = Depends(_own_gallery),
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.GallerySelectionOut:
+    """What any visitor has chosen, or written about a photo."""
     photos = await galleries.visible_photos(db, gallery)
-    project_id = await db.scalar(
-        select(models.Project.id).where(
-            models.Project.id == gallery.project_id,
-            models.Project.user_id == gallery.user_id,
-        )
-    )
-    if _is_new(gallery):
-        gallery.selection_seen_at = datetime.now(timezone.utc)
+    feedback = (await gallery_visits.feedback_of(db, [gallery]))[gallery.id]
+    if gallery.feedback_new:
+        gallery.feedback_new = False
         await db.commit()
-    if gallery.on_host:
-        return _selection_there(gallery, photos, project_id)
+    chosen = _chosen(feedback)
+    notes: dict[int, list[str]] = {}
+    for comment in feedback["comments"]:
+        if comment["visitor_id"] is not None and comment["number"] is not None:
+            notes.setdefault(comment["number"], []).append(comment["text"])
+    messages = [
+        (visitor["name"], visitor["message"])
+        for visitor in feedback["visitors"]
+        if visitor["sent_at"] and visitor["message"]
+    ]
     return schemas.GallerySelectionOut(
-        project_id=project_id,
-        sent_at=gallery.selection_sent_at,
-        message=gallery.selection_message or "",
+        project_id=await _project_of(db, gallery),
+        sent_at=_sent(gallery, feedback)[0],
+        message=(
+            messages[0][1]
+            if len(messages) == 1
+            else "\n\n".join(
+                f"{name}: {text}" if name else text for name, text in messages
+            )
+        ),
         photos=[
             schemas.GalleryChosenPhoto(
                 asset_id=photos[number]["asset_id"],
                 number=number,
-                chosen=choice.chosen,
-                note=choice.note,
+                chosen=number in chosen,
+                note="\n".join(notes.get(number, [])),
             )
-            for number, choice in (await galleries.choices(db, gallery.id)).items()
-            if number in photos and (choice.chosen or choice.note)
+            for number in sorted((chosen | notes.keys()) & photos.keys())
         ],
     )
 
@@ -618,9 +716,12 @@ async def reopen_selection(
     gallery: models.Gallery = Depends(_own_gallery),
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
-    """Visitors can change their selection again."""
-    gallery.selection_sent_at = None
-    await db.commit()
+    """All visitors at this server can change their selection again."""
+    if gallery.on_host:
+        raise HTTPException(
+            409, "This selection is from before the gallery was put on the internet."
+        )
+    await gallery_visits.reopen(db, gallery.id)
 
 
 @router.delete("/{gallery_id}", status_code=204)
@@ -635,193 +736,8 @@ async def delete_gallery(
     gallery_host.wake(fetch=True)
 
 
-def _visit_cookie(gallery: models.Gallery) -> str:
-    return f"arciva_gallery_{gallery.id.hex}"
-
-
-def _visit_signer() -> TimestampSigner:
-    return TimestampSigner(get_settings().secret_key, salt="arciva-gallery")
-
-
-def _visit_value(gallery: models.Gallery) -> str:
-    # Another password ends all visits.
-    digest = hashlib.sha256((gallery.password_hash or "").encode("utf-8"))
-    return f"{gallery.id}:{digest.hexdigest()[:32]}"
-
-
-def _may_enter(request: Request, gallery: models.Gallery) -> bool:
-    if gallery.password_hash is None:
-        return True
-    cookie = request.cookies.get(_visit_cookie(gallery), "")
-    try:
-        value = _visit_signer().unsign(cookie, max_age=VISIT_SECONDS)
-    except (BadSignature, SignatureExpired):
-        return False
-    return secrets.compare_digest(value, _visit_value(gallery).encode("utf-8"))
-
-
-async def _open_gallery(
-    token: str, db: AsyncSession = Depends(get_db, scope="function")
-) -> models.Gallery:
-    gallery = await db.scalar(
-        select(models.Gallery)
-        .join(models.User, models.User.id == models.Gallery.user_id)
-        .where(
-            models.Gallery.token == sealed.fingerprint(token),
-            # On the gallery host, its own link is the only one.
-            models.Gallery.on_host.is_not(True),
-            # A locked account shows nothing to anybody.
-            models.User.locked_at.is_(None),
-        )
-    )
-    expires_at = gallery.expires_at if gallery else None
-    if expires_at and expires_at.tzinfo is None:
-        # SQLite keeps no time zone.
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if gallery is None or (expires_at and expires_at <= datetime.now(timezone.utc)):
-        # The same answer for both, so that nobody learns which links existed.
-        raise HTTPException(404, "This gallery does not exist any more.")
-    return gallery
-
-
-async def _shared_gallery(
-    request: Request, gallery: models.Gallery = Depends(_open_gallery)
-) -> models.Gallery:
-    if not _may_enter(request, gallery):
-        raise HTTPException(403, "This gallery has a password.", headers=PRIVATE_PAGE)
-    return gallery
-
-
-@public_router.post("/visit", status_code=204, max_body_size=4096)
-async def visit(
-    token: str,
-    body: schemas.GalleryPassword,
-    request: Request,
-    gallery: models.Gallery = Depends(_open_gallery),
-    db: AsyncSession = Depends(get_db, scope="function"),
-) -> Response:
-    """Lets a visitor in who knows the password."""
-    response = Response(status_code=204, headers=PRIVATE_PAGE)
-    if gallery.password_hash is None:
-        return response
-    await db.close()
-    key = f"{gallery.id}:{attempts.network_of(address_of(request))}"
-    attempts.galleries.count(key)
-    # Whoever has many addresses must not get around the limit.
-    attempts.whole_galleries.count(str(gallery.id))
-    if not await verify_password(body.password.strip(), gallery.password_hash):
-        raise HTTPException(400, "This password is wrong.")
-    attempts.galleries.forget(key)
-    response.set_cookie(
-        key=_visit_cookie(gallery),
-        value=_visit_signer().sign(_visit_value(gallery)).decode("utf-8"),
-        httponly=True,
-        secure=is_secure(request),
-        samesite="lax",
-        max_age=VISIT_SECONDS,
-        path=f"/v1/shared/{token}",
-    )
-    return response
-
-
-@public_router.get("", response_model=schemas.SharedGalleryOut)
-async def shared_gallery(
-    response: Response,
-    gallery: models.Gallery = Depends(_shared_gallery),
-    db: AsyncSession = Depends(get_db, scope="function"),
-) -> schemas.SharedGalleryOut:
-    response.headers.update({**PRIVATE_PAGE, "Cache-Control": "no-store"})
-    photos = await galleries.visible_photos(db, gallery)
-    # Pages ask again and again until all photos are there.
-    if galleries.status(gallery) != "rendering":
-        await db.execute(
-            update(models.Gallery)
-            .where(models.Gallery.id == gallery.id)
-            .values(
-                views=func.coalesce(models.Gallery.views, 0) + 1,
-                last_viewed_at=datetime.now(timezone.utc),
-            )
-            .execution_options(synchronize_session=False)
-        )
-        await db.commit()
-    choices = await galleries.choices(db, gallery.id) if gallery.selection else {}
-    return schemas.SharedGalleryOut(
-        title=gallery.title,
-        downloads=gallery.downloads,
-        complete=galleries.status(gallery) != "rendering",
-        photos=[
-            schemas.SharedPhoto(
-                number=number,
-                width=photo["width"],
-                height=photo["height"],
-                chosen=number in choices and choices[number].chosen,
-                note=choices[number].note if number in choices else "",
-            )
-            for number, photo in photos.items()
-        ],
-        selection=bool(gallery.selection),
-        selection_limit=gallery.selection_limit,
-        selection_sent=gallery.selection_sent_at is not None,
-    )
-
-
-async def _open_selection(
-    gallery: models.Gallery = Depends(_shared_gallery),
-) -> models.Gallery:
-    if not gallery.selection:
-        raise HTTPException(403, "The owner does not ask for a selection.")
-    if gallery.selection_sent_at is not None:
-        raise HTTPException(409, "The selection was already sent.")
-    return gallery
-
-
-@public_router.put("/choices/{number}", status_code=204, max_body_size=4096)
-async def choose_photo(
-    number: int,
-    body: schemas.GalleryChoiceIn,
-    gallery: models.Gallery = Depends(_open_selection),
-    db: AsyncSession = Depends(get_db, scope="function"),
-) -> None:
-    if number not in await galleries.visible_photos(db, gallery):
-        raise HTTPException(404, "Photo not found")
-    await galleries.choose(db, gallery.id, number, body.chosen, body.note)
-
-
-@public_router.post("/choices/send", status_code=204, max_body_size=16384)
-async def send_selection(
-    body: schemas.GallerySelectionIn,
-    gallery: models.Gallery = Depends(_open_selection),
-    db: AsyncSession = Depends(get_db, scope="function"),
-) -> None:
-    """The visitors have finished."""
-    gallery.selection_sent_at = datetime.now(timezone.utc)
-    gallery.selection_message = body.message.strip()
-    gallery.selection_seen_at = None
-    await db.commit()
-
-
-@public_router.get("/photos/{number}/{size}")
-async def shared_photo(
-    request: Request,
-    number: int,
-    size: str,
-    gallery: models.Gallery = Depends(_shared_gallery),
-    db: AsyncSession = Depends(get_db, scope="function"),
-) -> Response:
-    download = size == "download"
-    if size not in (galleries.PREVIEW, galleries.THUMB, "download"):
-        raise HTTPException(404, "Photo not found")
-    if download and not gallery.downloads:
-        raise HTTPException(403, "The owner does not offer downloads.")
-    path = galleries.file(
-        PosixStorage.from_env(),
-        gallery.id,
-        number,
-        galleries.PREVIEW if download else size,
-    )
-    photos = await galleries.visible_photos(db, gallery)
-    if number not in photos or not path.is_file():
-        raise HTTPException(404, "Photo not found")
-    title = file_stem(f"{gallery.title.replace('/', '-')}.x")
-    name = f"{title}-{number:03}.jpg" if download else None
-    return _photo(request, path, size, PRIVATE_PAGE, name)
+# Browsers may still have the page of an earlier version. It shows these texts.
+@public_router.put("/choices/{number}", status_code=204)
+@public_router.post("/choices/send", status_code=204)
+async def earlier_page() -> None:
+    raise HTTPException(409, "This page is out of date. Please load it again.")

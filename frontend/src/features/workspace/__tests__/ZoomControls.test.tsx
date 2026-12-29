@@ -15,12 +15,12 @@ it('says how large the pixels are, and changes between the whole photo and 100 %
   const whole = { x: 0, y: 0, width: 1, height: 1 }
   const real = { ...props, realZoom: 4, closeZoom: 4, visible: whole, onZoom, onMove: vi.fn() }
   const { rerender } = render(<ZoomControls {...real} zoom={1} />)
-  const button = screen.getByRole('button', { name: 'Show at 100%' })
+  const button = screen.getByRole('button', { name: '25%, Show at 100%' })
   expect(button).toHaveTextContent('25%')
   fireEvent.click(button)
   expect(onZoom).toHaveBeenLastCalledWith(4)
   rerender(<ZoomControls {...real} zoom={4} />)
-  expect(screen.getByRole('button', { name: 'Fit the photo' })).toHaveTextContent('100%')
+  expect(screen.getByRole('button', { name: '100%, Fit the photo' })).toHaveTextContent('100%')
 })
 
 it('shows the overview only while zoomed in', () => {
@@ -41,6 +41,6 @@ it('shows the overview only while zoomed in', () => {
   overview.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 100 }) as DOMRect
   fireEvent.pointerDown(overview, { clientX: 60, clientY: 95 })
   expect(onMove).toHaveBeenCalledWith(0.25, 0.75)
-  fireEvent.click(screen.getByRole('button', { name: 'Fit the photo' }))
+  fireEvent.click(screen.getByRole('button', { name: '2.0×, Fit the photo' }))
   expect(onZoom).toHaveBeenLastCalledWith(1)
 })

@@ -152,11 +152,48 @@ const show = (path = '/color-profiles') =>
 it('lists calibrations, films and tables with what each one is for', async () => {
   show()
   const cameras = await screen.findByRole('region', { name: 'Cameras' })
-  expect(within(cameras).getByText('X-T5 · Sun (5400 K)')).toBeInTheDocument()
+  // Each camera has its calibrations below it.
+  expect(within(cameras).getByRole('heading', { level: 3, name: 'X-T5' })).toBeInTheDocument()
+  const ofCamera = within(cameras).getByRole('list', { name: 'X-T5' })
+  expect(within(ofCamera).getByText('My X-T5')).toBeInTheDocument()
+  expect(within(ofCamera).getByText('Sun (5400 K)')).toBeInTheDocument()
   const films = screen.getByRole('region', { name: 'Films' })
   expect(within(films).getByRole('link')).toHaveAttribute('href', '/color-profiles/film/f1')
   expect(within(films).getByText('Portra 400 · Daylight · not finished')).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Lookup tables' })).toHaveTextContent('Import .cube')
+})
+
+it('calibrates a camera with a photo of the library, without a project', async () => {
+  vi.mocked(api.changeColorProfile).mockResolvedValue(CAMERA)
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Calibrate a camera…' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Photo in the library' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Read the chart' }))
+
+  const dialog = await screen.findByRole('dialog', { name: 'Calibrate a camera' })
+  // The RAW file of the shot, as only that calibrates a camera.
+  await waitFor(() => expect(vi.mocked(api.readColorChart).mock.calls[0][0]).toBe('raw'))
+  // The camera has a calibration already, so this adds a light to it.
+  expect(await within(dialog).findByRole('combobox', { name: 'Calibration' })).toHaveValue('c1')
+  // Nothing is applied here, so there are no photos to choose and no white balance.
+  expect(within(dialog).queryByRole('combobox', { name: 'Apply to' })).toBeNull()
+  expect(within(dialog).queryByRole('checkbox')).toBeNull()
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(api.changeColorProfile).toHaveBeenCalled())
+  const [id, change] = vi.mocked(api.changeColorProfile).mock.calls[0]
+  expect(id).toBe('c1')
+  expect(change.calibration?.lights.map(({ label }) => label)).toEqual(['Sun', 'Daylight'])
+  expect(await screen.findByText('Calibration “My X-T5” saved.')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('says how to begin without a calibration', async () => {
+  vi.mocked(api.fetchColorProfiles).mockResolvedValue([FILM])
+  show()
+  const cameras = await screen.findByRole('region', { name: 'Cameras' })
+  expect(cameras).toHaveTextContent('choose “Calibrate a camera”')
+  expect(within(cameras).getByRole('button', { name: 'Calibrate a camera…' })).toBeEnabled()
 })
 
 it('downloads, renames and deletes', async () => {

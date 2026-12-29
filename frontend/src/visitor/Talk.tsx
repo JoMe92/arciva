@@ -62,7 +62,9 @@ export function Comments({
                 ) : null}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-footnote font-semibold">
-                    {comment.mine ? t('You') : (comment.name ?? t('Photographer'))}
+                    {comment.mine
+                      ? t('You')
+                      : comment.name || (comment.by_owner ? t('Photographer') : t('A visitor'))}
                   </p>
                   <p className="text-caption text-text-muted">
                     {formatDateTime(comment.created_at)}
@@ -112,6 +114,7 @@ export function Composer({
   onTool,
   onShape,
   onSend,
+  filled = true,
 }: {
   label: string
   tool?: ShapeKind | null
@@ -120,10 +123,13 @@ export function Composer({
   onTool?: (tool: ShapeKind | null) => void
   onShape?: (shape: null) => void
   onSend: (text: string) => Promise<boolean>
+  /** Not where the view has another main button. */
+  filled?: boolean
 }) {
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [arrived, setArrived] = useState(false)
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     if (shape) field.current?.focus()
@@ -133,8 +139,12 @@ export function Composer({
     if (!text.trim() || pending) return
     setPending(true)
     setError(null)
+    setArrived(false)
     try {
-      if (await onSend(text.trim())) setText('')
+      if (await onSend(text.trim())) {
+        setText('')
+        setArrived(true)
+      }
     } catch (reason) {
       setError((reason as Error).message)
     } finally {
@@ -192,9 +202,16 @@ export function Composer({
           {error}
         </p>
       ) : null}
-      <button type="submit" disabled={!text.trim() || pending} className="btn btn--primary w-full">
+      <button
+        type="submit"
+        disabled={!text.trim() || pending}
+        className={`btn ${filled ? 'btn--primary' : 'btn--secondary'} w-full`}
+      >
         {pending ? t('Sending…') : t('Send comment')}
       </button>
+      <p role="status" className="field-hint empty:hidden">
+        {arrived && !text ? t('The comment has arrived.') : null}
+      </p>
     </form>
   )
 }

@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import ChangeServer from '../../features/auth/ChangeServer'
 import ConnectServer from '../../pages/ConnectServer'
 import { triggerBrowserDownload } from '../downloads'
+import { settingsToMove } from '../movedSettings'
 import { addSharing, hasPlugin, isNative, needsServer, serverOrigin } from '../native'
 import { primeTheme } from '../theme'
+
+let allSaved = true
+vi.mock('../saving/outbox', async (original) => ({
+  ...(await original<object>()),
+  sendNow: async () => allSaved,
+}))
 
 type Call = [plugin: string, method: string, options: Record<string, unknown>]
 
@@ -105,8 +113,36 @@ describe('app for phones', () => {
     fireEvent.change(input, { target: { value: 'raspberrypi:8000' } })
     fireEvent.submit(input.closest('form')!)
     expect(await screen.findByRole('alert')).toHaveTextContent('No server answers')
-    expect(calls).toEqual([['ArcivaServer', 'connect', { address: 'raspberrypi:8000' }]])
+    expect(calls).toEqual([
+      ['ArcivaServer', 'connect', { address: 'raspberrypi:8000', settings: settingsToMove() }],
+    ])
     expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled()
     expect(needsServer('arciva.invalid')).toBe(true)
+  })
+
+  it('leaves the address only when every change is in the library of the phone', async () => {
+    allSaved = false
+    render(<ConnectServer />)
+    const input = screen.getByLabelText('Address')
+    fireEvent.change(input, { target: { value: 'raspberrypi:8000' } })
+    fireEvent.submit(input.closest('form')!)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not every change is saved')
+    expect(calls).toEqual([])
+    allSaved = true
+    fireEvent.submit(input.closest('form')!)
+    await waitFor(() => expect(methods()).toEqual(['connect']))
+  })
+
+  it('leads from the login back to the phone only if it was used without a server', async () => {
+    answer = async () => ({ alone: false, before: false })
+    const page = render(<ChangeServer />)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(screen.getByRole('button')).toHaveTextContent('Change server')
+    page.unmount()
+    answer = async () => ({ alone: false, before: true })
+    render(<ChangeServer />)
+    expect(
+      await screen.findByRole('button', { name: /Back to this phone without a server/ })
+    ).toBeEnabled()
   })
 })

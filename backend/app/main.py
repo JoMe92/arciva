@@ -12,9 +12,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException
 from starlette.middleware.gzip import GZipMiddleware
-from starlette.responses import JSONResponse
+from starlette.responses import FileResponse, JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import arciva_imaging
+from backend.share import rules
+from backend.share.app import router as visitors_router
 from . import db, models, schemas
 from .deps import address_for_log, get_settings
 from .features import FEATURES
@@ -41,6 +43,7 @@ from .routers import (
     photo_stacks,
     smart_albums,
     looks,
+    layer_presets,
     color_profiles,
     creations,
     database_place,
@@ -66,13 +69,22 @@ from .routers import (
     things,
     window_folders,
 )
-from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .originals import OriginalLost, OriginalsUnavailable
 from .resources import RENDERED_AT_ONCE
-from .services import annotations, home_orders, identity, jobs, photo_source, setup_code
+from .services import (
+    annotations,
+    attempts,
+    codex_login,
+    home_orders,
+    identity,
+    jobs,
+    photo_source,
+    setup_code,
+)
 from .services import export_jobs as export_jobs_service
 from .services import gallery_host as gallery_host_service
+from .services.gallery_visits import HomePlace
 from .schema_utils import ensure_base_schema
 from .security import get_current_user
 from .version import VERSION
@@ -128,9 +140,6 @@ class SPAStaticFiles(StaticFiles):
             if exc.status_code != 404 or not is_page:
                 raise
             response = await super().get_response("index.html", scope)
-        if path.startswith("g/"):
-            # The address of a shared gallery is a secret.
-            response.headers.update(PRIVATE_PAGE)
         if path.startswith("assets/") and response.status_code == 200:
             # Vite puts a content hash into these file names.
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
@@ -245,6 +254,7 @@ def create_app() -> FastAPI:
         host = asyncio.create_task(gallery_host_service.look_after_forever())
         if s.redis_url:
             yield
+            await codex_login.close()
             exports.cancel()
             home.cancel()
             host.cancel()
@@ -259,6 +269,7 @@ def create_app() -> FastAPI:
         try:
             yield
         finally:
+            await codex_login.close()
             exports.cancel()
             home.cancel()
             host.cancel()
@@ -317,6 +328,7 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(layer_presets.router)
     app.include_router(color_profiles.router)
     app.include_router(color_profiles.photos_router)
     app.include_router(color_profiles.tables_router)
@@ -332,6 +344,10 @@ def create_app() -> FastAPI:
     app.include_router(gallery_host.router)
     app.include_router(galleries.router)
     app.include_router(galleries.public_router)
+    # The same pages and answers for visitors as on the gallery host.
+    app.state.store = HomePlace()
+    app.state.limits = attempts.visitors
+    app.include_router(visitors_router, max_body_size=rules.MAX_BODY_BYTES)
     app.include_router(export_jobs.router)
     app.include_router(ai.router)
     app.include_router(agent.router)
@@ -373,6 +389,14 @@ def create_app() -> FastAPI:
     frontend_dist = Path(os.environ.get("FRONTEND_DIST_DIR", "/app/frontend_dist"))
     if frontend_dist.exists():
         startup_logger.info("Serving frontend from %s", frontend_dist)
+
+        @app.api_route(
+            "/g/{token:path}", methods=["GET", "HEAD"], include_in_schema=False
+        )
+        async def gallery_page(token: str) -> FileResponse:
+            """The same for every link. Messengers that look at it learn nothing."""
+            return FileResponse(frontend_dist / "gallery.html", media_type="text/html")
+
         app.mount(
             "/",
             SPAStaticFiles(directory=frontend_dist, html=True),

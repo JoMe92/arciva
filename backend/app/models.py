@@ -536,6 +536,11 @@ class Upload(Base):
     duplicate_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("assets.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # After this, nobody is expected to send it any more, see `unfinished_uploads`.
+    # Without it, the time when the photo was announced decides.
+    arriving_until: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class KnownFile(Base):
@@ -886,9 +891,37 @@ class Look(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: The group it is shown in, if the user chose one.
+    category: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     adjustments: Mapped[dict[str, Any]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
+    #: What the photo had in its own sliders, if it had a look below them when this one
+    #: was saved. `adjustments` contain both. See services/looks.py.
+    own: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+
+
+class LayerPreset(Base):
+    """A template for layers that a user saved."""
+
+    __tablename__ = "layer_presets"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_layer_presets_user_name"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: schemas.LayerPresetSettings
+    settings: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    #: In the list of the user, from 0.
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class Sound(Base):
@@ -1049,20 +1082,11 @@ class Gallery(Base):
     #: Whether visitors choose photos, and how many the owner expects.
     selection: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
     selection_limit: Mapped[Optional[int]] = mapped_column(Integer)
-    #: When visitors have finished their selection, and what they wrote.
-    selection_sent_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True)
-    )
-    selection_message: Mapped[Optional[str]] = mapped_column(Text)
-    #: When the owner last looked at a selection that was sent.
-    selection_seen_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True)
-    )
     #: The project the photos were shared from.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
     #: On the gallery host in the internet, instead of the address of this server.
     on_host: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
-    #: What visitors read there: a greeting, and who shares the photos.
+    #: What visitors read: a greeting, and who shares the photos.
     text: Mapped[Optional[str]] = mapped_column(Text)
     sender: Mapped[Optional[str]] = mapped_column(String(120))
     stars: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
@@ -1074,27 +1098,73 @@ class Gallery(Base):
     #: The checksum of the state on the gallery host. Empty: it is not there.
     published: Mapped[Optional[str]] = mapped_column(String(64))
     publish_problem: Mapped[Optional[str]] = mapped_column(Text)
-    #: What visitors said there, see services/gallery_host.py.
+    #: What visitors said on the gallery host, see services/gallery_host.py. At the
+    #: address of this server, it is in the tables below.
     feedback: Mapped[Optional[dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql")
     )
     feedback_number: Mapped[Optional[int]] = mapped_column(Integer)
     #: The owner has not looked at it.
     feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: The gallery whose selection this one delivers, finished. It may be gone.
+    delivers_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
 
 
-class GalleryChoice(Base):
-    """What visitors chose or wrote about one photo of a gallery."""
+class GalleryVisitor(Base):
+    """Somebody who chose or wrote something in a gallery at this server."""
 
-    __tablename__ = "gallery_choices"
+    __tablename__ = "gallery_visitors"
 
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     gallery_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("galleries.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("galleries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: The fingerprint of the cookie. Empty: of an earlier version, where all visitors
+    #: had one selection. Whoever says a name first takes it over.
+    secret: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    message: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class GalleryMark(Base):
+    """What a visitor thinks of one photo."""
+
+    __tablename__ = "gallery_marks"
+
+    visitor_id: Mapped[int] = mapped_column(
+        ForeignKey("gallery_visitors.id", ondelete="CASCADE"), primary_key=True
     )
     #: The place in `Gallery.photos`, from 1.
-    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     chosen: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    stars: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class GalleryComment(Base):
+    """What was written about a photo, or about the whole gallery."""
+
+    __tablename__ = "gallery_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gallery_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("galleries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    number: Mapped[Optional[int]] = mapped_column(Integer)
+    version: Mapped[Optional[int]] = mapped_column(Integer)
+    #: Empty: written by the owner of the gallery.
+    visitor_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("gallery_visitors.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    #: A place on the photo, see `Shape` in backend/share/rules.py.
+    shape: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class EditVersion(Base):
@@ -1125,14 +1195,49 @@ class AnalysisStatus(str, enum.Enum):
     FAILED = "failed"
 
 
+class AgentChat(Base):
+    """A conversation with the assistant. Its requests are in `AgentTurn`."""
+
+    __tablename__ = "agent_chats"
+    __table_args__ = (Index("ix_agent_chats_user", "user_id", "updated_at"),)
+
+    #: Chosen by the page, so that a request that is sent again finds its chat.
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    #: From the first request, until the user gives it another one.
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: Where the list shows it. A request is about the page that is open, not this.
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    archived_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    #: When the last request was asked.
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
 class AgentTurn(Base):
-    """A request in the chat, and what the assistant did."""
+    """A request in a chat, and what the assistant did."""
 
     __tablename__ = "agent_turns"
+    __table_args__ = (Index("ix_agent_turns_chat", "chat_id", "created_at"),)
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: Only requests of earlier versions have none, until the next start. Tables from
+    #: then have no reference here, so the requests of a chat are deleted by name.
+    chat_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("agent_chats.id", ondelete="CASCADE"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
@@ -1281,6 +1386,38 @@ class PhotoVector(Base):
     text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     # 16-bit floats, of length 1 together.
     vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class PhotoLook(Base):
+    """What a photo shows, in few bytes, and the photos that show nearly the same.
+
+    Kept so that the library is compared once, and afterwards only what is new, see
+    services/similar.py.
+    """
+
+    __tablename__ = "photo_looks"
+    __table_args__ = (
+        # What still waits is found at once, however large the library is.
+        Index(
+            "ix_photo_looks_waiting",
+            "user_id",
+            sqlite_where=text("compared IS 0"),
+            postgresql_where=text("compared IS false"),
+        ),
+        Index("ix_photo_looks_group", "user_id", "group_id"),
+    )
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # Empty if the photo cannot be described, and missing while its small picture is.
+    look: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    # The same for all photos of a group, and missing for a photo that is alone.
+    group_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
+    compared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class PhotoWords(Base):

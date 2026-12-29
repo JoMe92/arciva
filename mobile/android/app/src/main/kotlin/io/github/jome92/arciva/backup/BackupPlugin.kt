@@ -35,6 +35,15 @@ import org.json.JSONObject
     name = "ArcivaBackup",
     permissions = [
         Permission(
+            alias = "photos-34",
+            strings = [
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+                Manifest.permission.ACCESS_MEDIA_LOCATION,
+            ],
+        ),
+        Permission(
             alias = "photos-33",
             strings = [
                 Manifest.permission.READ_MEDIA_IMAGES,
@@ -76,6 +85,8 @@ class BackupPlugin : Plugin() {
     fun allow(call: PluginCall) {
         if (PhoneMedia(context).isPermitted()) return allowed(call)
         val alias = when {
+            // Without a server, a selection is enough. The backup needs all photos.
+            isAlone && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> "photos-34"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> "photos-33"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> "photos-29"
             else -> "photos-26"
@@ -85,7 +96,7 @@ class BackupPlugin : Plugin() {
 
     @PermissionCallback
     private fun afterPhotos(call: PluginCall) {
-        if (PhoneMedia(context).isPermitted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (!isAlone && PhoneMedia(context).isPermitted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             whileOpen { requestPermissionForAlias("notifications", call, "afterNotifications") }
         } else {
             afterNotifications(call)
@@ -132,7 +143,7 @@ class BackupPlugin : Plugin() {
         val given = call.data
         val account = viewer ?: throw Refused("Nobody is logged in.")
         // A new rule begins a list of its own. The albums on offer only count once they are chosen.
-        val rules = if (id == null && settings.isOffer(account)) emptyList() else settings.rulesFor(account)
+        val rules = if (id == null && !isAlone && settings.isOffer(account)) emptyList() else settings.rulesFor(account)
         val old = id?.let { rules.firstOrNull { it.id == id } ?: throw Refused("This rule is not there any more.") }
         val project = given.text("project")
         // It becomes part of an address.
@@ -169,6 +180,35 @@ class BackupPlugin : Plugin() {
     @PluginMethod
     fun confirmRules(call: PluginCall) = answer(call) { settings.connect(whoIsThere()) }
 
+    /** After the library of the phone was taken over. Nothing is sent before `confirmRules`. */
+    @PluginMethod
+    fun takePhoneRules(call: PluginCall) {
+        val account = viewer?.takeIf { it != RuleOwners.PHONE } ?: return call.reject("Nobody is logged in.")
+        val projects = call.getObject("projects") ?: return call.reject("No projects")
+        val known = projects.keys().asSequence().associateWith { projects.optString(it) }
+        val own = call.getString("project")?.let { it to call.getString("title") }
+        if (!(known.values + listOfNotNull(own?.first)).all { PROJECT.matches(it) }) return call.reject("Unknown project")
+        settings.takePhoneRules(account, known, own)
+        call.resolve()
+    }
+
+    /**
+     * During a logout. The library goes to the phone, and its rules as well, or with `remove`, nothing
+     * of the backup of this account stays.
+     */
+    @PluginMethod
+    fun partRules(call: PluginCall) {
+        val account = viewer?.takeIf { it != RuleOwners.PHONE } ?: return call.reject("Nobody is logged in.")
+        if (call.getBoolean("remove") == true) {
+            settings.forget(account)
+            BackupSchedule.update(context)
+            log(account).forgetAll()
+        } else {
+            settings.givePhoneRules(account)
+        }
+        call.resolve()
+    }
+
     private class Refused(message: String) : Exception(message)
 
     /** What runs at the moment still has the old settings, so it starts again. */
@@ -188,7 +228,8 @@ class BackupPlugin : Plugin() {
     }
 
     /** Who uses the app now. Everything that the interface hears is for this account only. */
-    private val viewer get() = if (Server.saved(context) == null) RuleOwners.PHONE else Offline.owner?.account
+    private val viewer get() = Offline.viewer(context)
+    private val isAlone get() = Server.saved(context) == null
 
     private fun withRule(rules: List<Rule>, rule: Rule): List<Rule> {
         val media = PhoneMedia(context)
@@ -202,7 +243,7 @@ class BackupPlugin : Plugin() {
     private fun whoIsThere(): String {
         val origin = Server.saved(context) ?: throw Refused("No server is chosen.")
         return try {
-            ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account()
+            ArcivaApi(origin, WebCookies(context, origin)) { Server.check(context, origin) }.account()
         } catch (error: ApiError) {
             throw error
         } catch (error: IOException) {
@@ -231,7 +272,7 @@ class BackupPlugin : Plugin() {
         val account = settings.account ?: return 0
         val log = log(account)
         val files = BackupFiles(context, settings)
-        val queue = files.queue(files.photos(), settings.rules, Server.saved(context), account)
+        val queue = files.queue(files.photos(account), settings.rules, Server.saved(context), account)
         return BackupCount.of(queue.files.filter { it.rule == rule.id }, log.entries(), log).waitingBytes
     }
 
@@ -296,7 +337,9 @@ class BackupPlugin : Plugin() {
 
         val queue = backup.queue
         val data = PhoneData.of(context)
-        val conditions = Conditions(enabled, permitted, seen.problem, networkOf(context), data.left(), data.isForbidden)
+        val conditions = Conditions(
+            enabled, permitted, seen.problem, networkOf(context), data.left(), data.isForbidden, UncheckedWifi.reason(context),
+        )
         val camera = albumsOfCamera(backup.photos)
         answer.put(
             "rules",
@@ -312,10 +355,16 @@ class BackupPlugin : Plugin() {
                         .put("failed", failures(count.failed)).put("leftOut", queue.leftOut[rule.id] ?: 0)
                         .put("lastAt", count.lastAt)
                         .put("waitsFor", conditions.waitsFor(rule.mobileData, count.waiting, count.smallest) ?: JSONObject.NULL)
-                        .put("projectGone", rule.project?.let(backup::isGone) ?: false)
+                        .put("projectGone", rule.project?.let { backup.isGone(it) || (isAlone && files.isDeletedHere(it)) } ?: false)
                 },
             ),
         )
+        if (account == RuleOwners.PHONE) {
+            val copies = settings.copiesOfPhone.map(BackupRules::ofCopies).map {
+                JSObject().put("id", it.id).put("project", it.project ?: JSONObject.NULL).put("title", it.title ?: JSONObject.NULL)
+            }
+            answer.put("copies", JSArray(copies)).put("selected", files.media.isPartlyPermitted())
+        }
         // Without the permission, Android shows only what the app has copied from cards.
         if (!permitted && queue.files.isEmpty()) return answer
 

@@ -1,14 +1,17 @@
 // @vitest-environment-options { "url": "https://arciva.invalid/" }
-import { PROJECT } from './phoneWithoutServer'
+import { isSmall, PROJECT } from './phoneWithoutServer'
 import { pressesNothingForAServer } from './pressEverything'
 
 pressesNothingForAServer(
   `/projects/${PROJECT}`,
   [
     'Export 1 photo > Export',
-    'Share and print > Social media image…',
+    `${isSmall ? 'More actions' : 'Share and print'} > Social media image…`,
     'Photo panel > Retouch',
+    'Photo panel > Heal',
     'Layer > Duplicate layer',
   ],
-  ['HEADER > Detail', 'HEADER > Edit']
+  isSmall
+    ? ['MAIN > Open 1111.jpg, only on this phone', 'Workspace > Edit']
+    : ['HEADER > Detail', 'HEADER > Edit']
 )

@@ -9,6 +9,7 @@ import { ThemeProvider } from '../../shared/theme'
  * address of the first line of `withoutServer.test.tsx`.
  */
 
+export const isSmall = window.innerWidth < 1024
 export const outside: string[] = []
 export const refused: string[] = []
 vi.mock('../../shared/api/send', async (original) => {

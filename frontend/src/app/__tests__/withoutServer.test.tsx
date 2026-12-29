@@ -6,6 +6,7 @@ import { idOf } from '../../shared/library/__tests__/fakePhone'
 import type { PhotoSource } from '../../features/workspace/worker/client'
 import {
   HERE,
+  isSmall,
   nextPhone,
   nothingAsked,
   open,
@@ -19,7 +20,10 @@ import {
   WITH_SERVER,
 } from './phoneWithoutServer'
 
-/** Every page of the app on a phone that has no server. Nothing may leave it. */
+/**
+ * Every page of the app on a phone that has no server. Nothing may leave it. This is the wide view, as
+ * on a tablet. `withoutServerPhone.test.tsx` does all of it again on a small screen.
+ */
 
 it('knows every page', () => {
   const pages = [...app.matchAll(/<Route path="([^"]+)"/g)].map(([, path]) => path)
@@ -109,7 +113,8 @@ it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', as
     return status
   })
   await open(path)
-  fireEvent.click(screen.getAllByRole('button', { name: /^(Import photos|Add photos)$/ })[0])
+  const name = isSmall ? /^(Import photos|Import)$/ : /^(Import photos|Add photos)$/
+  fireEvent.click(screen.getAllByRole('button', { name })[0])
   fireEvent.click(await screen.findByRole('button', { name: /Memory card or drive/ }))
   expect(await screen.findByText(/^The photos are copied to this phone/)).toBeInTheDocument()
   expect(screen.queryByRole('checkbox', { name: /Copy to this phone/ })).toBeNull()
@@ -225,6 +230,14 @@ it('begins on the start page, and not with the welcome of a new account', async 
   nothingAsked()
 })
 
+it('offers no search in the filters of a project, because only a server can search', async () => {
+  await open(`/projects/${PROJECT}`)
+  fireEvent.click((await screen.findAllByRole('button', { name: /^Filters/ }))[0])
+  expect(await screen.findByText('Rating')).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).toBeNull()
+  nothingAsked()
+})
+
 it.each(WITH_SERVER)('says that %s needs a server', async (path) => {
   await open(path)
   expect(screen.getByText('This page needs a server')).toBeInTheDocument()
@@ -246,6 +259,7 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
   await open(path)
   expect(await offered(screen.getByRole('button', { name: 'More actions' }))).toEqual([
     'This phone',
+    ...(isSmall ? ['Settings'] : []),
     'User guide',
   ])
   for (const name of [/import/i, /assistant/i, /more ways/i])
@@ -265,7 +279,8 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
 
 it('has only settings of the phone', async () => {
   await open('/')
-  fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  if (isSmall) fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(await screen.findByRole(isSmall ? 'menuitem' : 'button', { name: 'Settings' }))
   const dialog = await screen.findByRole('dialog', { name: 'Settings' })
   await settled()
   const titles = within(dialog)
@@ -274,6 +289,7 @@ it('has only settings of the phone', async () => {
   expect(titles).toEqual([
     'Appearance',
     'Around an open photo',
+    ...(isSmall ? ['Thumbnails'] : []),
     'Language',
     'RAW and JPEG',
     'Connect with your server',

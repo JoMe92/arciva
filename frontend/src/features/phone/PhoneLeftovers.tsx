@@ -63,7 +63,7 @@ function Card({
 function Names({ names }: { names: string[] }) {
   if (!names.length) return null
   return (
-    <Disclosure title={t('Which photos')}>
+    <Disclosure bare title={t('Which photos')}>
       <ul className="space-y-1 break-words text-footnote">
         {names.slice(0, SHOWN).map((name, index) => (
           <li key={index}>{name}</li>

@@ -55,6 +55,8 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 ## Button
 
+[Choose by result](controls.md#decide-from-the-result) before choosing the style. A command, a stored value and details that open in place have different behaviours.
+
 `.btn` with exactly one role:
 
 | Class | For |
@@ -85,7 +87,7 @@ The icon in a button never shrinks: with large text, the word gets less room and
 - While it works, the button is disabled and says so: "Creating…".
 - A button that cannot be used says why in its `title`, or in a line beside it.
 - Always set `type="button"`, or it submits the form.
-- Never put a button together from single classes. A button of a group that is chosen has `aria-pressed` and `border-text bg-surface-muted`.
+- Never put a button together from single classes. For a toggle, set `aria-pressed`. Secondary, plain and ordinary icon buttons get their muted background and heavier inner edge from that state. Leave the focus outline independent (BTN-9).
 - Labels keep their verb, also when there is little room: "Turn left", not "Left".
 - The action of a [section](#section), a card or a panel is `.btn--secondary`, also if it is the most important one there: only the main action of the page or the dialog is filled. In a section, deleting is `.btn--danger-plain`, after a `.message--warning` that asks, with "Keep" on its left.
 - A form in a section has the order of a dialog: "Cancel" on the left, the action on its right.
@@ -146,7 +148,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, Home and End, which then do not open another photo, and marks a tab with changes by a dot (`changed`).
 
 - With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel. Either all tabs of a bar have one, or none.
-- Tabs stay at the same place when another one is chosen. In a sheet, which stands at the bottom, they would move with its height: there, `OverlayDialog` gets `steady` and has its full height at once.
+- Tabs stay at the same place when another one is chosen. A narrow strip scrolls sideways to the selected tab without moving the page when it opens or changes size. In a sheet, which stands at the bottom, they would move with its height: there, `OverlayDialog` gets `steady` and has its full height at once.
 - A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone and the pages of the library use it as well.
 
 ## Chip
@@ -241,19 +243,21 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 
 ## Menu
 
+[One command per row](controls.md#a-flat-menu) applies to both menu types. The shared `.menu` has the popover shadow. The unframed `.menu-item` has a 44 px target, 36 px for a mouse in a context menu. The hover surface, pressed feedback and inset focus outline come from the shared styles. Set `danger` for the quiet red `.menu-item--danger` in the last group.
+
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.
 
 - On a phone it opens as a sheet at the bottom, with its name above the entries.
 - What takes several photos says how many: "Print 1 photo", "Slideshow of 23 photos".
 - The most frequent entries come first, related ones form a group (`separated`), deleting is in the last group with actions on the photo.
-- An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
+- An entry that cannot be used now is left out, as [specified](../../openspec/specs/adaptive-layout/spec.md). An empty trigger stays in place with `aria-disabled`. If the last command disappears while open, the menu closes.
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
 - `hint` is a second line in small letters, such as the account that "Log out" ends.
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
-- The three dots always open a menu, never a dialog. Their button is `.icon-button`, which `OverflowMenu.tsx` brings. On a page it is called "More actions", at a row or a tile "Actions for {name}".
-- An entry that deletes or removes is the last one, and has `TrashIcon`.
-- In a menu, either every entry has an icon or none. "Open in new tab" has `NewTabIcon`.
+- The three dots always open a menu, never a dialog. Their button is `.icon-button`, which `OverflowMenu.tsx` brings. On a row, card or tile, `trigger="plain"` gives the dots the same hit area without another edge. On a photo, keep the contrasting ground. On a page it is called "More actions", at a row or a tile "Actions for {name}".
+- Deletion uses the bin. Removing from a project may use the folder with a minus to distinguish it from moving to the trash.
+- Give related commands consistent icons. Where only some actions need one, the empty icon slot keeps all labels aligned. "Open in new tab" has `NewTabIcon`.
 - No menus in menus. With more than about 12 entries, look for a better place. A project has three: **Share** in the header makes something out of the photos, **Actions** beside the number of selected photos changes them, and **⋮** has the project and the application. `shareItems` and `photoItems` have the entries of the first two, also for phones.
 
 `ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:
@@ -414,7 +418,7 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 - **Photo that is not on this phone:** `BlurredPhoto.tsx` shows its colors, blurred, with a cloud. Only the app for phones uses it, while mobile data is saved. It is no error, so never use the sign of `BrokenPhoto.tsx` for it.
 - **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
 - **Photo that could not be read, or was not uploaded:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
-- **Card:** recipe `rounded-card border border-border bg-surface p-4`. No shadow, no card in a card.
+- **Card:** recipe `rounded-card border border-border bg-surface p-4`. Follow [one frame per group](controls.md#one-frame-per-group). Inside, use `bare` lists and disclosures.
 
 ## Lists and data
 
@@ -443,7 +447,7 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 ## Panel
 
-`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". Both scroll into sight when they are opened (`showOpened.ts`, LAY-21). In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
+`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". Both scroll into sight when they are opened (`showOpened.ts`, LAY-21). In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: native `details` with one arrow on the left, at least 44 px high, closed at first. It brings its own frame when standing alone. Use `bare` inside a card or list. Use it for what is needed rarely. A `details` without it is not used.
 
 **A control that stays in sight:** `PanelBar.tsx` keeps a control at the lower edge of the panel while the list above it scrolls, such as the strength of a look below all looks. It covers at most a quarter of the panel. In a lower panel, or with very large text, it is only at the end of the list, so that the list keeps its room. `onFarAway` tells this, and the title then needs a small button with the value that leads to the control (`LooksGroup.tsx`). While there is nothing to set, it is not shown but keeps its place, so nothing moves when it appears. It also makes sure that what has the focus is never behind it.
 

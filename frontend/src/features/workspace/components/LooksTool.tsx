@@ -191,6 +191,7 @@ export function LooksTool({
                 : []),
               {
                 key: 'delete',
+                danger: true,
                 label: t('Delete'),
                 icon: <TrashIcon className="h-5 w-5" />,
                 separated: true,

@@ -190,9 +190,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
               aria-pressed={ratioId === id}
               disabled={panel?.disabled}
               onClick={() => onChange(chooseRatio(draft, id))}
-              className={`btn btn--secondary ${wraps ? 'px-2.5' : 'px-3'} ${panel ? 'btn--compact' : ''} ${
-                ratioId === id ? 'border-text bg-surface-muted' : ''
-              }`}
+              className={`btn btn--secondary ${wraps ? 'px-2.5' : 'px-3'} ${panel ? 'btn--compact' : ''}`}
             >
               {ratioLabel(label, draft)}
             </button>

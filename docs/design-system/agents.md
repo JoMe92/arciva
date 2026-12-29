@@ -13,6 +13,10 @@ Find the active page or dialog, then the group or row, then the control by its r
 | Which item will change? | Row name and its menu | “Actions for {name}” within that row. The page has its own “More actions” |
 | Is the filter active? | Chosen chip and active filters | Button with `aria-pressed`. Focus alone says only where the next key goes |
 | Is the setting on? | Label and switch position | Named switch with its checked state in `SwitchRow.tsx`. The hint is a description |
+| Which menu is open? | The dots beside the object and a single list of commands | Button with `aria-haspopup="menu"`, `aria-expanded="true"` and `aria-controls` pointing to the named menu. Inspect the menu by ID even when it is outside the row in the document |
+| What will a menu entry do? | Label, optional hint and state indicator | One `menuitem` or `menuitemcheckbox` with its checked state. Activate that entry once, then read the result in the current view |
+| Which value is stored? | Current option or marked segment | Named combobox and selected option, or radio group with a checked option. Opening the picker changes no value |
+| Are the details visible? | Arrow and text below the summary | Read the disclosure's expanded state or native `details.open`. Recheck the field value after reopening |
 | What failed? | Message by the field or in the affected area | Associated error in `Field.tsx` or an alert with a reason and a recovery action |
 | What changed? | Count, progress or notice | Polite live count, progress value when known, or a status message. A failed notice is an alert |
 
@@ -65,6 +69,20 @@ A direct **Move to trash** in the library offers Undo immediately after success.
 - **Continue** resumes an interrupted answer at the remaining photos when the user asks.
 - **Undo** takes back the changes of that answer together, including continued work. Preserve later user changes and say what stayed. Ask before removing a project. Only the newest 30 answers across the account can be undone or continued.
 
+## Look up rules
+
+Run the following from the repository root with the [project Node version](../frontend/setup.md). No server or built application is needed.
+
+```bash
+node tools/design-rules.mjs MENU-5 MENU-12 LIST-3
+node tools/design-rules.mjs disclosure
+node tools/design-rules.mjs OverflowMenu.test.tsx
+```
+
+With no arguments the command prints every active rule. A list of numbers matches exactly, so BTN-1 does not match BTN-10. Otherwise all search terms must occur in the same row. The command prints a JSON array with `id`, `rule`, `guide` relative to this directory and `checks`. No matches gives an empty array and exit status 1. For a list of IDs, check that each requested ID was returned. Given-up rules stay in the historical table. The [gallery](README.md#seeing-it) uses the same lookup.
+
+Read the linked detail before implementing. `Eye` needs visual review and `Audit` means the [layout audit](../../tools/ux-audit/README.md). For a test name, find the file under `frontend/src` or `backend/tests` and run the relevant checks. Report the revision and the cases tried. A matching rule alone proves nothing about the code.
+
 ## Building and reviewing
 
 For designers and coding agents, use the [task index](README.md#start-with-a-task) to narrow the reading. Read the relevant [specification](../../openspec/specs) and inspect the existing screen. Look up the numbered rows in [Rules](rules.md). Each row links to the detail and names a check. From the repository root, for the example above, a small lookup is enough.
@@ -73,7 +91,7 @@ For designers and coding agents, use the [task index](README.md#start-with-a-tas
 rg '^\| (SEL-5|SEL-9|KEY-12|AI-12) \|' docs/design-system/rules.md
 ```
 
-Use these fields in a brief or review. This example describes a planned check.
+For a change to controls, follow the [example by role and state](controls.md#check-the-path). Use these fields in a brief or review. This example describes a planned check.
 
 | Field | Example |
 | --- | --- |

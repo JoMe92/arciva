@@ -1,6 +1,6 @@
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import type { MergeKind } from '../../../shared/api/photoMerges'
-import type { MenuItem } from '../../../components/MenuEntries'
+import { usableMenuItems, type MenuItem } from '../../../components/MenuEntries'
 import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
 import CollageIcon from '../../../shared/icons/CollageIcon'
@@ -81,10 +81,6 @@ export const addToProjectLabel = (photos: number) =>
 export const newProjectLabel = (photos: number) =>
   count(photos, 'New project from this photo…', 'New project from {n} photos…')
 
-/** What cannot be done at the moment would only hide the rest. */
-export const usable = (items: MenuItem[]) =>
-  items.filter((item) => item.checked !== undefined || !item.disabled)
-
 /** A group of its own in a longer menu. */
 export const apart = (items: MenuItem[]) =>
   items.map((item, index) => (index ? item : { ...item, separated: true }))
@@ -114,7 +110,7 @@ export function shareItems({
 }: PhotoActions): MenuItem[] {
   const printed = selectedCount || shownCount
   const shared = severalCount({ selectedCount, shownCount })
-  return usable([
+  return usableMenuItems([
     ...(onOpenSocialExport
       ? [
           {
@@ -177,7 +173,7 @@ export function photoItems({
   onToProject,
   onRemove,
 }: PhotoActions): MenuItem[] {
-  return usable([
+  return usableMenuItems([
     {
       key: 'copy-edits',
       shortcut: 'C',
@@ -290,7 +286,6 @@ export function photoItems({
     },
     {
       key: 'merge-hdr',
-      separated: !onCompare,
       label: t('Merge to HDR…'),
       icon: <MergeIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('hdr'),
@@ -315,7 +310,6 @@ export function photoItems({
     {
       key: 'open-stack',
       shortcut: t('Shift + S'),
-      separated: !stack?.onStack,
       label: stack?.open ? t('Close stack') : t('Open stack'),
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onToggle?.(),
@@ -353,6 +347,7 @@ export function photoItems({
     },
     {
       key: 'remove',
+      danger: true,
       shortcut: 'Delete',
       separated: true,
       label: t('Remove from project'),
@@ -365,6 +360,7 @@ export function photoItems({
       ? [
           {
             key: 'trash',
+            danger: true,
             label: t('Move to trash'),
             icon: <TrashIcon className="h-5 w-5" />,
             onSelect: () => onRemove?.('trash'),

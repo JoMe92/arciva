@@ -28,6 +28,7 @@ export default function ReplacedDialog({
   return createPortal(
     <ModalShell
       title={t('Changed by another app')}
+      danger
       onClose={onClose}
       closeDisabled={settle.isPending}
       footerRight={
@@ -52,7 +53,7 @@ export default function ReplacedDialog({
             type="button"
             disabled={settle.isPending}
             onClick={() => answer(true)}
-            className="btn btn--primary"
+            className="btn btn--secondary"
           >
             {t('Take over')}
           </button>

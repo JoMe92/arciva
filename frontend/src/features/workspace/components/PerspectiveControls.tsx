@@ -71,7 +71,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
             aria-pressed={pressed && mode === own}
             disabled={disabled}
             onClick={() => (active && mode === own ? tool.close() : tool.chooseMode(own))}
-            className={`${small} ${pressed && mode === own ? 'border-text bg-surface-muted' : ''}`}
+            className={small}
           >
             {label}
           </button>
@@ -81,7 +81,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
           aria-pressed={pressed && mode === 'auto'}
           disabled={disabled || searching}
           onClick={() => void tool.auto()}
-          className={`${small} ${pressed && mode === 'auto' ? 'border-text bg-surface-muted' : ''}`}
+          className={small}
         >
           {t('Find lines')}
         </button>

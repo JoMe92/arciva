@@ -20,6 +20,11 @@ const withoutReason = (status: number) =>
     ? t('The server has a problem. Try again in a moment. ({status})', { status })
     : t('The server did not accept it. ({status})', { status })
 
+/** What the server says itself about an address or a method that it does not have. */
+const UNKNOWN: Record<number, string> = { 404: 'Not Found', 405: 'Method Not Allowed' }
+/** The app can be newer than the server. All other sentences are from Arciva. */
+const isUnknownThere = (status: number, detail: string) => UNKNOWN[status] === detail
+
 /** Sent to `window` when the server does not know the session of this device (any more). */
 export const SESSION_ENDED = 'arciva:session-ended'
 
@@ -34,7 +39,11 @@ export async function errorFrom(res: Response): Promise<RequestError> {
   if (res.status === 401) window.dispatchEvent(new Event(SESSION_ENDED))
   const text = await res.text().catch(() => '')
   const seconds = Number(res.headers.get('Retry-After'))
-  return Object.assign(new Error(fromServer(errorDetail(text)) || withoutReason(res.status)), {
+  const detail = errorDetail(text)
+  const reason = isUnknownThere(res.status, detail)
+    ? t('The server needs an update for this. Update Arciva there first.')
+    : fromServer(detail) || withoutReason(res.status)
+  return Object.assign(new Error(reason), {
     status: res.status,
     ...(seconds > 0 ? { retryAt: new Date(Date.now() + seconds * 1000).toISOString() } : {}),
   })

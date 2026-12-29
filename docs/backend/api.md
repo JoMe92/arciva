@@ -344,7 +344,9 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `upload-sources` for `not-phone` and `unknown` in an upload, `photo-kinds` for their kinds, `phone-ai` for what the AI may see of a phone and suggests to delete, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, and `library-order` for the parameter `sort` of the library.
+`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `upload-sources` for `not-phone` and `unknown` in an upload, `photo-kinds` for their kinds, `phone-ai` for what the AI may see of a phone and suggests to delete, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, `library-order` for the parameter `sort` of the library, `gallery-deliveries` for `delivers_id` of a new gallery, and `gallery-host-again` for `existing` when a gallery host is set up at Fly.io.
+
+`look-steps` stands for all of these in edits: a look as a step (`look`), `corners` and `guides` of `geometry`, everything of `grain` but `amount` and `size`, `aside` of `blackWhite`, and `preset` of a layer. It also stands for `category` and `over` of saved looks. A server without it leaves them out and answers that the edits are saved, so the app does not send them there. `backend/tests/fixtures/edit_fields.json` lists every field of the edits with the name that stands for it, and a test fails if one is missing.
 
 `GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
 

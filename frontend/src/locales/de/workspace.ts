@@ -786,6 +786,14 @@ const texts: Texts = {
     'Temperatur und Tönung können seine Grautöne noch färben.',
   'Set colors aside': 'Farbwerte zurücklegen',
   'Remove the look': 'Look entfernen',
+  'This tool needs an update of the server. An older one would lose what you set here.':
+    'Dieses Werkzeug braucht ein Update des Servers. Ein älterer würde verlieren, was du hier einstellst.',
+  'Grain like film needs an update of the server. The simple grain works.':
+    'Korn wie bei Film braucht ein Update des Servers. Das einfache Korn geht.',
+  'Lines need an update of the server. What you set by hand works.':
+    'Linien brauchen ein Update des Servers. Was du von Hand einstellst, geht.',
+  'The server needs an update to save this edit. Until then, it stays on this device.':
+    'Der Server braucht ein Update, um diese Bearbeitung zu speichern. Bis dahin bleibt sie auf diesem Gerät.',
   'The look “{name}” takes {share} of the colors out of this photo, after all tools here. This includes toning.':
     'Der Look „{name}“ nimmt diesem Foto {share} der Farben, und zwar nach allen Werkzeugen hier. Das gilt auch für eine Tonung.',
   'Saturation, vibrance, HSL or point colors of this photo still change its grays. Set aside, they only come back with “Color”.':

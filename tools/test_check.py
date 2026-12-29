@@ -70,11 +70,13 @@ class CheckTests(unittest.TestCase):
     def test_external_inputs_combine_and_filters_match_real_tests(self) -> None:
         paths = {
             "docs/design-system/rules.md",
+            "docs/user-guide/shortcuts.md",
             "backend/tests/fixtures/edit_fields.json",
             "backend/app/knowledge/film_profiles.json",
         }
         tests = check.frontend_pr(paths, set()).split()
         self.assertIn(check.DESIGN + "designSystem.test.ts", tests)
+        self.assertIn("src/shared/__tests__/shortcuts.test.ts", tests)
         self.assertIn("src/shared/library/__tests__/", tests)
         self.assertIn("src/shared/api/__tests__/newEdits.test.ts", tests)
         self.assertTrue(any("filmsOfAssistant" in name for name in tests))

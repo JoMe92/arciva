@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import AppMenu from '../AppMenu'
 import { usePageMenu } from '../pageMenu'
 
-vi.mock('../../features/auth/useAnalogTools', () => ({
-  useAnalogTools: () => ({ analogTools: false }),
+vi.mock('../../features/ai/useAi', async (original) => ({
+  ...(await original<object>()),
+  useAi: () => ({ data: { enabled: false } }),
 }))
 vi.mock('../modals/GeneralSettingsDialog', () => ({
   default: () => <div role="dialog" aria-label="Settings" />,
@@ -89,6 +90,15 @@ describe('shortcuts of every page', () => {
     expect(screen.getByText('At /library')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'A', shiftKey: true })
     expect(screen.getByText('At /archive')).toBeInTheDocument()
+  })
+
+  it('shows project search but no new project in the archive', () => {
+    page('/archive')
+    fireEvent.keyDown(document.body, { key: '?' })
+    expect(screen.getByRole('heading', { name: 'Archive' })).toBeInTheDocument()
+    expect(screen.getByText('Search the projects')).toBeInTheDocument()
+    expect(screen.queryByText('N')).toBeNull()
+    expect(screen.queryByText('A')).toBeNull()
   })
 
   it('shows the shortcuts of the page', () => {

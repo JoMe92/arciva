@@ -1,8 +1,9 @@
-import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProjectWorkspace from '../ProjectWorkspace'
+import AppMenu from '../../../components/AppMenu'
 import { ThemeProvider } from '../../../shared/theme'
 
 const user = vi.hoisted(() => ({ id: 'user', analog_tools: false }))
@@ -61,6 +62,7 @@ const edit = async () => {
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <MemoryRouter initialEntries={['/projects/p']}>
+          <AppMenu />
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
           </Routes>
@@ -72,6 +74,11 @@ const edit = async () => {
   fireEvent.keyDown(window, { key: 'd' })
   fireEvent.keyDown(window, { key: 'q' })
   await screen.findByRole('tab', { name: /^Develop/ })
+}
+const filmShortcut = () => {
+  fireEvent.keyDown(document.body, { key: '?' })
+  const help = screen.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  return within(help).queryByText('N')
 }
 const film = () => screen.queryByRole('button', { name: /^Film development/ })
 
@@ -87,6 +94,7 @@ it('shows nothing about film to those who do not use it', async () => {
   expect(film()).toBeNull()
   // The drafts of the project may be films, which are something else.
   expect(screen.queryByRole('button', { name: /film(?!s\b)/i })).toBeNull()
+  expect(filmShortcut()).toBeNull()
 })
 
 it('is under Develop for those who do, and opens with N', async () => {
@@ -102,6 +110,7 @@ it('is under Develop for those who do, and opens with N', async () => {
   fireEvent.keyDown(window, { key: 'n' })
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
   expect(screen.queryByRole('slider', { name: 'Exposure' })).toBeNull()
+  expect(filmShortcut()).toBeInTheDocument()
 })
 
 it('is found with N from every part of the tools and from the info', async () => {
@@ -132,4 +141,5 @@ it('stays with photos that were developed', async () => {
   // A scan begins there.
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
   expect(screen.getByRole('button', { name: 'Back to the scan' })).toBeInTheDocument()
+  expect(filmShortcut()).toBeInTheDocument()
 })

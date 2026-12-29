@@ -7,6 +7,7 @@ on:
       - 'frontend/**'
       # The rules of the design system read these.
       - 'docs/design-system/**'
+      - 'docs/user-guide/shortcuts.md'
       - 'backend/tests/*.py'
       # The tests of the local library read these.
       - 'backend/tests/fixtures/*.json'
@@ -27,6 +28,7 @@ on:
       - 'frontend/**'
       # The rules of the design system read these.
       - 'docs/design-system/**'
+      - 'docs/user-guide/shortcuts.md'
       - 'backend/tests/*.py'
       # The tests of the local library read these.
       - 'backend/tests/fixtures/*.json'

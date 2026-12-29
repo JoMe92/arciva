@@ -6,11 +6,33 @@ Define the shortcuts that work on more than one page, and how users find them. T
 ## Requirements
 
 ### Requirement: List of shortcuts
-`?` SHALL show the shortcuts of the current page and those that work everywhere.
+`?` SHALL show the shortcuts of the current page and those that work everywhere. The list and the keyboard guide SHALL give the same keys for each page and tool, with any focus needed for the action. The list SHALL omit keys for unavailable features.
 
 #### Scenario: Shortcuts of the library
 - **WHEN** a user presses `?` in the library
 - **THEN** a dialog lists the keys of the library, of the open photo and of every page
+
+#### Scenario: Projects and archive
+- **WHEN** a user opens the list on the projects page and then in the archive
+- **THEN** both lists show `/` for search, and only the projects page shows `N` for a new project
+
+#### Scenario: Film in a project
+- **WHEN** a user opens the list in a project
+- **THEN** it shows `N` for film development only when the tool is available for the photo, including a developed scan with analog tools switched off
+
+#### Scenario: Assistant and panels
+- **WHEN** a user opens the list with AI functions switched off
+- **THEN** the list omits the assistant key and its divider
+- **AND** in a compact layout the list omits the keys for resizing side panels and the assistant even when AI functions are on
+
+#### Scenario: Lines and handles
+- **WHEN** a user looks up how to change lines or a mask in a project
+- **THEN** both lists explain how Tab reaches the handles, how the arrow keys move them and how Shift changes the step
+- **AND** Delete removes a line when its end has the focus, and is not listed for a mask handle
+
+#### Scenario: Sorting out one by one
+- **WHEN** a user looks up the keys for sorting out one by one
+- **THEN** both lists show Down and Delete for moving a photo to the trash, and Escape for returning to the groups
 
 ### Requirement: Going to a page
 Shift + P, Shift + L and Shift + A SHALL open the projects, the library and the archive from every page.

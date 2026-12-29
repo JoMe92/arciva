@@ -143,6 +143,7 @@ import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
+import type { MenuItem } from '../../components/MenuEntries'
 import { useBack } from '../../shared/back'
 import { coversPhotos, isTyping, movesControl } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
@@ -4001,7 +4002,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (view === 'grid' && place.touch) return
     setMenuAt(place)
   }
-  usePageMenu([
+  const pageItems: MenuItem[] = [
     ...(hasAny
       ? [
           view === 'grid'
@@ -4047,7 +4048,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       icon: <ImportIcon className="h-5 w-5" />,
       onSelect: () => setImportOpen(true),
     },
-  ])
+  ]
+  usePageMenu(pageItems, {
+    filmOffered: filmOffered && Boolean(currentPhoto) && !openOnPhone && !cropping,
+  })
 
   const requests = useClientRequests(
     currentPhoto,

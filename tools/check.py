@@ -38,6 +38,8 @@ def external_tests(paths: set[str], modified: set[str]) -> set[str]:
     """Vitest also reads a few files outside frontend/."""
     tests: set[str] = set()
     for path in paths:
+        if path == "docs/user-guide/shortcuts.md":
+            tests.add("src/shared/__tests__/shortcuts.test.ts")
         if path.startswith("docs/design-system/"):
             tests.update(RULES | {DESIGN + "designSystem.test.ts"})
         # Both rules only check that a test named in the guide exists.

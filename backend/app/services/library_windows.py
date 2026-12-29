@@ -41,7 +41,7 @@ _building: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
 async def revision(db: AsyncSession, user_id: UUID) -> str:
     table = models.LibraryRevision
     value = await db.scalar(select(table.revision).where(table.user_id == user_id))
-    # Existing libraries have no revision row until their first change.
+    # A new account may not have had a visible photo yet.
     return uuid5(user_id, f"{value}:{server_zone()}").hex
 
 

@@ -684,3 +684,70 @@ async def test_pick_limit_caches_only_one_account_and_consistent_scores(
         assert await picks.pick_limit(db, USER) == 97
         await db.execute(change.values(status=models.AssetStatus.QUEUED))
         assert await picks.pick_limit(db, USER) == 96
+
+
+@pytest.mark.asyncio
+async def test_window_revisions_are_new_after_each_restore(
+    library, test_engine, tmp_path
+):
+    """Two copies for the same account can contain different photos."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from backend.app.services import backup_copy, library_windows
+    from backend.app.services.photo_suggestions import _version
+
+    seen = set()
+    for index in range(2):
+        path = tmp_path / f"snapshot-{index}.db"
+        rows = await backup_copy.copy_database(test_engine, path)
+        assert not {"library_revisions", "score_revisions"}.intersection(rows)
+        await backup_copy.bring_up_to_date(path)
+        engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+        try:
+            async with async_sessionmaker(engine)() as db:
+                stamp = await library_windows.revision(db, USER)
+                assert stamp not in seen
+                seen.add(stamp)
+                assert all(await _version(db, USER))
+        finally:
+            await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_pick_limit_rereads_after_another_session_commits(
+    library, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import photo_suggestions as picks
+
+    scores = models.PhotoAnalysis
+    photo = library["photos"][0].id
+    async with TestSessionLocal() as db:
+        db.add(scores(asset_id=photo, user_id=USER, score=96))
+        await db.commit()
+    calculate = picks._calculate_limit
+    computed = []
+
+    async def change_after_read(session, owner):
+        limit = await calculate(session, owner)
+        computed.append(limit)
+        if len(computed) == 1:
+            async with TestSessionLocal() as writer:
+                await writer.execute(
+                    update(scores).where(scores.asset_id == photo).values(score=91)
+                )
+                await writer.commit()
+        return limit
+
+    monkeypatch.setattr(picks, "_calculate_limit", change_after_read)
+    async with TestSessionLocal() as reader:
+        assert await picks.pick_limit(reader, USER) == 91
+        assert computed == [96, 91]
+    async with TestSessionLocal() as writer:
+        analysis = await writer.get(scores, photo)
+        analysis.score = 99
+        assert await picks.pick_limit(writer, USER) == 99
+        async with TestSessionLocal() as reader:
+            assert await picks.pick_limit(reader, USER) == 91
+        await writer.rollback()
+        assert await picks.pick_limit(writer, USER) == 91
+        assert computed == [96, 91, 99, 91]

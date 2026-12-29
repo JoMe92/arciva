@@ -106,19 +106,29 @@ async def pick_limit(db: AsyncSession, user_id: UUID) -> int:
     # Get a connection before taking the lock. Other requests can already
     # hold all connections and be waiting for this same calculation.
     version = await _version(db, user_id)
-    async with _computing.setdefault(user_id, asyncio.Lock()):
+    lock = _computing.setdefault(user_id, asyncio.Lock())
+    waiting = lock.locked()
+    async with lock:
+        if waiting:
+            version = await _version(db, user_id)
         known = _limits.get(user_id)
         if known and known[0] == version:
             _limits.move_to_end(user_id)
             return known[1]
-        limit = await _calculate_limit(db, user_id)
-        # Another process can change the data between the histogram and the
-        # counts. Never publish that result under either revision.
-        if version != (None, None) and version == await _version(db, user_id):
-            _limits[user_id] = version, limit
-            _limits.move_to_end(user_id)
-            if len(_limits) > _MAX_ACCOUNTS:
-                _limits.popitem(last=False)
+        # If another process commits during the calculation, try once more.
+        # A continuous import must not stall the request or fill the cache
+        # with an answer computed across different revisions.
+        for _ in range(2):
+            limit = await _calculate_limit(db, user_id)
+            current = await _version(db, user_id)
+            if current == version:
+                if version != (None, None):
+                    _limits[user_id] = version, limit
+                    _limits.move_to_end(user_id)
+                    if len(_limits) > _MAX_ACCOUNTS:
+                        _limits.popitem(last=False)
+                break
+            version = current
         return limit
 
 

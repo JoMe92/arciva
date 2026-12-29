@@ -125,11 +125,12 @@ def create_missing(conn: Connection) -> None:
     # Existing users and restored SQLite backups can predate both revisions.
     # Give them a fresh token before a process caches the first calculation.
     token = "lower(hex(randomblob(16)))" if sqlite else "gen_random_uuid()"
-    conn.exec_driver_sql(
-        f"""
-        INSERT INTO score_revisions(user_id, revision)
-        SELECT id, {token} FROM users
-        WHERE NOT EXISTS (SELECT 1 FROM score_revisions WHERE user_id = users.id)
-        ON CONFLICT(user_id) DO NOTHING
-        """
-    )
+    for table in ("library_revisions", "score_revisions"):
+        conn.exec_driver_sql(
+            f"""
+            INSERT INTO {table}(user_id, revision)
+            SELECT id, {token} FROM users
+            WHERE NOT EXISTS (SELECT 1 FROM {table} WHERE user_id = users.id)
+            ON CONFLICT(user_id) DO NOTHING
+            """
+        )

@@ -196,11 +196,16 @@ With two to four photos selected in a project, the system SHALL offer to show th
 - **THEN** the photos are shown as before, and the same ones are selected
 
 ### Requirement: Slideshow
-The system SHALL show the photos of a project one after the other on the whole screen, with their adjustments: the selected ones if there are several, otherwise all that the filters let through, from the current one on. After the last photo it SHALL start again. The user SHALL be able to pause, to go to the photo before and after, and to choose the time for each photo, which the device remembers. The controls SHALL disappear while it plays and nothing is touched. The slideshow SHALL wait while a photo is magnified. Where the browser allows it, it SHALL use the full screen and keep the screen on.
+The system SHALL show the photos of a project one after the other on the whole screen, with their adjustments: the selected ones if there are several, otherwise all that the filters let through, from the current one on. After the last photo it SHALL start again. The user SHALL be able to pause, to go to the photo before and after, and to choose the time for each photo, which the device remembers. During playback the controls SHALL hide after three seconds of inactivity unless a control has keyboard focus. Hidden controls SHALL be inert. The slideshow SHALL wait while a photo is magnified. Where the browser allows it, it SHALL use the full screen and keep the screen on.
 
 #### Scenario: Show the selected photos
 - **WHEN** a user selects three photos and starts the slideshow
 - **THEN** only these three are shown, again and again
+
+#### Scenario: Reach the slideshow controls with the keyboard
+- **WHEN** the controls are hidden and the user presses Tab or Shift+Tab
+- **THEN** the controls appear and the same keystroke focuses the first or last control respectively
+- **AND** the controls stay visible while one has keyboard focus, even as the photos advance
 
 #### Scenario: Look closer
 - **WHEN** a user magnifies a photo during the slideshow

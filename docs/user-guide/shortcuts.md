@@ -116,6 +116,7 @@ These work on the slider or the point of a curve that has the focus. `Tab` leads
 
 | Key | Effect |
 | --- | --- |
+| `Tab` / `Shift`+`Tab` | Show the controls and move through them forwards / backwards |
 | `Space` | Pause / play |
 | `←` `→` | Photo before / after |
 | `Esc` | Close |

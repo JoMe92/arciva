@@ -164,7 +164,7 @@ Desktop                                                    Phone
 | --- | --- | --- |
 | Open photo of the library or the trash, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects, on a phone the actions |
 | Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
-| Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. They leave while it plays |
+| Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. During playback they hide after three seconds unless a control has keyboard focus |
 | Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
 | Similar photos, `SimilarViewer.tsx` | Back, top left | Top: name, position, the mark for the trash. Bottom: the shots of the group |
 | Shared gallery for a visitor, `visitor/Viewer.tsx` | Close, top right | No header of the app, no navigation. Beside the photo, on a phone below it: select, stars, comments |

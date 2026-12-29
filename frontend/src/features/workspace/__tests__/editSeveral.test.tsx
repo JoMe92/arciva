@@ -68,3 +68,16 @@ it('leaves a slider its own keys, and gives the photos all others', async () => 
   await key('z', { ctrlKey: true })
   expect(await screen.findByText(/^Undone/)).toBeInTheDocument()
 })
+
+it('keeps the end of the grid as the anchor while extending and shrinking a selection', async () => {
+  await openSmallProject(['a', 'b', 'c', 'd'].map((name) => file(name)))
+  await key('g')
+  await key('End')
+  await key('ArrowLeft', { shiftKey: true })
+  await key('ArrowLeft', { shiftKey: true })
+  expect(await screen.findByText('3 of 4 selected')).toBeInTheDocument()
+  await key('ArrowRight', { shiftKey: true })
+  expect(await screen.findByText('2 of 4 selected')).toBeInTheDocument()
+  await key('p')
+  expect(await screen.findByText(/2 of 4 selected · 2 picked/)).toBeInTheDocument()
+})

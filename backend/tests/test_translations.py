@@ -16,11 +16,22 @@ _APP = _MAIN / "mobile/android/app/src/main/kotlin/io/github/jome92/arciva"
 _ANSWERS_OF_THE_APP = (_APP / "ServerRequests.kt", _APP / "card/CardWorker.kt")
 
 
+def _reasons_not_to_save() -> set[str]:
+    """Why the app could not put a shared photo into the gallery."""
+    photos = (_APP / "share/SharedPhotos.kt").read_text("utf-8")
+    plugin = (_APP / "share/SharePlugin.kt").read_text("utf-8")
+    save = plugin.split("fun save(call: PluginCall)")[1].split("@PluginMethod")[0]
+    return set(re.findall(r'throw NotSaved\("([^"]+)"\)', photos)) | set(
+        re.findall(r'call\.reject\("([^"]+)"', save)
+    )
+
+
 def _sentences_of_the_app() -> set[str]:
     """The app for phones answers in place of the server when it holds a request back, and
-    says why a file of a memory card failed."""
+    says why a file of a memory card or a shared photo failed."""
     code = "".join(path.read_text("utf-8") for path in _ANSWERS_OF_THE_APP)
-    return set(re.findall(r'const val \w+ =\s+"([^"]+)"', code))
+    constants = set(re.findall(r'const val \w+ =\s+"([^"]+)"', code))
+    return constants | _reasons_not_to_save()
 
 
 def _descriptions_of_profiles() -> set[str]:
@@ -68,6 +79,13 @@ def test_translated_sentences_are_still_used(path: Path) -> None:
     assert len(keys) > 100
     known = _sentences_of_the_server() | _sentences_of_the_app()
     assert [key for key in keys if _VALUE.sub("{}", key) not in known] == []
+
+
+@pytest.mark.parametrize("path", _TRANSLATIONS, ids=lambda path: path.parent.name)
+def test_reasons_not_to_save_a_shared_photo_are_translated(path: Path) -> None:
+    reasons = _reasons_not_to_save()
+    assert len(reasons) == 6
+    assert reasons - set(_keys(path)) == set()
 
 
 @pytest.mark.parametrize("path", _TRANSLATIONS, ids=lambda path: path.parent.name)

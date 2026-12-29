@@ -11,6 +11,7 @@ import org.json.JSONObject
 
 /** The login that the interface has got. */
 interface Cookies {
+    /** Null only if there is surely none. Otherwise it fails with [LoginUnreadable]. */
     fun read(): String?
 
     /** The server finds them too large. Returns whether another try makes sense. */
@@ -31,6 +32,9 @@ internal fun JSONObject.number(name: String): Long? = (opt(name) as? Number)?.to
 
 /** The server answered, but not with what was asked for. */
 class ApiError(val status: Int, message: String) : IOException(message)
+
+/** Nobody knows at the moment whether somebody is logged in. */
+class LoginUnreadable(cause: Throwable) : IOException("The login cannot be read at the moment.", cause)
 
 /** An upload that was announced. The server keeps what arrived for a day. */
 data class OpenUpload(
@@ -59,6 +63,16 @@ class ArcivaApi(
 
     /** The ID of the account that is logged in. */
     fun account(): String = request("GET", "/auth/me").getString("id")
+
+    /**
+     * The same, as the first question of work in the background. In the network of somebody else, nobody
+     * answers at the address of the server, so it waits only for a moment. Without a login, every
+     * server gives the same answer, so nobody has to ask one.
+     */
+    fun accountInBackground(): String {
+        if (cookies.read().isNullOrEmpty()) throw ApiError(401, "Nobody is logged in.")
+        return request("GET", "/auth/me", connectMs = FIRST_MS).getString("id")
+    }
 
     /** What the account has of these files: `new`, `present`, `trashed` or `deleted`. */
     fun check(checksums: List<String>): Map<String, KnownFile> {
@@ -182,12 +196,12 @@ class ArcivaApi(
         return answer.text("asset_id") ?: upload.assetId.takeUnless { known }
     }
 
-    private fun open(method: String, path: String, token: String?): HttpURLConnection {
+    private fun open(method: String, path: String, token: String?, connectMs: Int = CONNECT_MS): HttpURLConnection {
         checkServer()
         val connection = URL(origin + path).openConnection() as HttpURLConnection
         connection.sayWhoAsks()
         connection.requestMethod = method
-        connection.connectTimeout = 15_000
+        connection.connectTimeout = connectMs
         // The server reads a large file again before it answers.
         connection.readTimeout = 120_000
         connection.instanceFollowRedirects = false
@@ -197,8 +211,10 @@ class ArcivaApi(
         return connection
     }
 
-    private fun request(method: String, path: String, body: JSONObject? = null, token: String? = null): JSONObject {
-        val connection = open(method, path, token)
+    private fun request(
+        method: String, path: String, body: JSONObject? = null, token: String? = null, connectMs: Int = CONNECT_MS,
+    ): JSONObject {
+        val connection = open(method, path, token, connectMs)
         try {
             if (body != null) {
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -234,6 +250,10 @@ class ArcivaApi(
 
     companion object {
         const val BUFFER = 128 * 1024
+        private const val CONNECT_MS = 15_000
+
+        /** Enough for a connection whose first two packets were lost. As long as [Server] waits. */
+        private const val FIRST_MS = 5_000
 
         /** The headers of a request, which are mostly cookies. */
         const val TOO_LARGE = 431

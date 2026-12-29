@@ -27,6 +27,9 @@ object TestWifi {
         throw AssertionError("The network is not $what: ${now()}")
     }
 
+    /** Android begins no such work before that, and a new emulator needs a while. */
+    fun waitUntilReady() = waitUntil("ready", seconds = 180) { it.isUsual() }
+
     private fun NetworkCapabilities.isUsual() = hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
         hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) && isFree()
 

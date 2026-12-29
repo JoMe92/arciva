@@ -57,6 +57,19 @@ abstract class LongWorker(
     /** Plans the same work anew. */
     protected abstract fun again()
 
+    /**
+     * The server was not there. WorkManager doubles the pause after each try, up to five hours. After
+     * a day somewhere else, the photos would then wait for hours at home. `planNext` plans the same work
+     * anew behind this one, so that this one can end by itself.
+     */
+    protected fun waitForServer(planNext: () -> Unit): Result {
+        val isLong = ServerPause.isTooLong(runAttemptCount, inputData.getBoolean(ServerPause.PAUSED, false))
+        // Whoever has stopped it has planned something else, or Android plans it again.
+        if (!isLong || isStopped) return Result.retry()
+        planNext()
+        return Result.success()
+    }
+
     private fun showInForeground(): Boolean {
         // Android would refuse it. WorkManager would not notice: it would not let Android stop the work
         // any more, and keep the phone awake.

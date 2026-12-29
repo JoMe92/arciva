@@ -336,3 +336,38 @@ async def test_region_shortcut_is_after_account_check(
         (await db.get_one(models.Asset, photo.id)).user_id = other.id
         await db.commit()
     assert (await client.post(url, json=body)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_plain_jpeg_near_the_bottom_prefers_a_full_decode_when_it_fits(
+    monkeypatch, tmp_path
+):
+    """Scanlines still have to process every stripe above the visible area."""
+    limit = full_photo.render_slots.FairLimit(2, budget=4 * 1024**3)
+    monkeypatch.setattr(full_photo.render_slots, "one_photo", limit)
+    monkeypatch.setattr(full_photo, "MAX_PIXELS", 100_000_000)
+    calls = []
+
+    def read(*args):
+        calls.append(args)
+        return b"part"
+
+    monkeypatch.setattr(full_photo.arciva_imaging, "try_jpeg_region", read)
+    path = tmp_path / "source.jpg"
+    path.write_bytes(_photo((300, 200)))
+    key = _large(path)
+    low = (0.25, 0.8, 0.1, 0.1)
+    photos = FullPhotos()
+    assert (await photos.region(key, low, 11520)).startswith(b"\xff\xd8")
+    assert not calls and key in photos._photos
+    assert await FullPhotos().region(key, (0.25, 0.0, 0.1, 0.1), 11520) == b"part"
+    adjusted = key._replace(adjustments='{"exposure":{"exposure":0.3}}')
+    assert await FullPhotos().region(adjusted, low, 11520) == b"part"
+    busy = FullPhotos()
+    with limit.reserve():
+        assert await busy.region(key, low, 11520) == b"part"
+    # Now the pool has room, but an identical request already has its response.
+    assert await busy.region(key, low, 11520) == b"part"
+    assert len(calls) == 3
+    monkeypatch.setattr(full_photo, "MAX_PIXELS", 50_000_000)
+    assert await FullPhotos().region(key, low, 11520) == b"part"

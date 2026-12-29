@@ -125,6 +125,19 @@ class FullPhotos:
             self._recent.move_to_end(part)
             return cached[0]
         if part not in self._parts:
+            # Even a tiny region has to decode the stripes above it. Around the
+            # middle of a plain JPEG that already costs as much as a full decode
+            # on the Pi. Keep using stripes when a full render would crowd out
+            # other work, or an adjustment would touch millions of extra pixels.
+            key = part.photo
+            if (
+                not key.adjustments
+                and part.rect[1] + part.rect[3] >= 0.5
+                and key not in self._photos
+                and key.pixels <= MAX_PIXELS
+                and render_slots.one_photo.spare(key.working_bytes())
+            ):
+                return None
             self._parts[part] = asyncio.create_task(self._read_part(part))
         return await self._wait(part, self._parts[part], is_gone)
 

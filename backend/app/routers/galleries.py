@@ -178,6 +178,17 @@ async def list_galleries(
     return [_out(gallery, feedback[gallery.id], host) for gallery in own]
 
 
+@router.get("/project/{project_id}")
+async def project_feedback(
+    project_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> list[schemas.GalleryPhotoFeedback]:
+    """Feedback follows a photo even into a new project made from a selection."""
+    await ensure_project_access(db, project_id=project_id, user_id=user.id)
+    return await gallery_visits.project_feedback(db, project_id, user.id)
+
+
 async def _checked_photos(
     db: AsyncSession, user: models.User, ids: list[UUID], project_id: UUID | None
 ) -> list[UUID]:
@@ -464,6 +475,13 @@ async def gallery_detail(
         comments=[
             schemas.GalleryCommentOut(
                 **{key: comment[key] for key in _COMMENT},
+                frame=(
+                    photos.get(comment["number"], {})
+                    .get("frames", {})
+                    .get(str(comment.get("version")))
+                    if comment["shape"]
+                    else None
+                ),
                 by_owner=comment["visitor_id"] is None,
                 earlier=_is_earlier(gallery, comment["id"]),
                 name=names.get(comment["visitor_id"]),

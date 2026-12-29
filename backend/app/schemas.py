@@ -138,8 +138,8 @@ def _comparable(value: datetime) -> datetime:
 #: For questions about what has changed.
 Moment = Annotated[datetime, AfterValidator(_comparable)]
 
-# Control characters, which PostgreSQL refuses in part, and those that turn the direction
-# of the text around them.
+# Control characters, which PostgreSQL refuses in part, and those that turn the
+# direction of the text around them.
 _INVISIBLE = re.compile(
     "[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]"
 )
@@ -663,7 +663,7 @@ class AgentChats(BaseModel):
 
 
 class AgentChatChange(BaseModel):
-    """Only what is given changes. `project_id: null` takes the chat out of its project."""
+    """Only given fields change. `project_id: null` clears the project."""
 
     title: Optional[str] = Field(None, min_length=1, max_length=120)
     project_id: Optional[UUID] = None
@@ -848,8 +848,8 @@ class UploadInitIn(BaseModel):
     folder: Optional[str] = Field(default=None, max_length=4000)
     # Finds a file that is already there, and errors on the way.
     sha256: Optional[Sha256] = None
-    # From the app of a phone: "phone" for files of its gallery, "not-phone" for those of
-    # a card or drive, "unknown" if it cannot tell, as for those a user has picked.
+    # From the app of a phone: "phone" for files of its gallery, "not-phone" for those
+    # of a card or drive, "unknown" if it cannot tell, as for those a user has picked.
     source: Optional[Literal["phone", "not-phone", "unknown"]] = None
     # The ID that the phone gave the photo. A wish: the answer has the one that counts.
     asset_id: Optional[UUID] = None
@@ -1776,7 +1776,7 @@ class CreationSize(BaseModel):
 
 
 class CreationDocument(BaseModel):
-    """What a draft looks like. All positions are final, so every device draws the same."""
+    """Positions in a draft are final, so every device draws the same picture."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -3046,12 +3046,24 @@ class GalleryPhotoOut(BaseModel):
     stars: List[tuple[str, int]]
 
 
+class GalleryPhotoFeedback(BaseModel):
+    """Enough for the project grid. Load the text only when reading a gallery."""
+
+    asset_id: UUID
+    chosen: bool = False
+    open_comments: int = 0
+    #: Galleries where a visitor wrote about this photo, including closed comments.
+    galleries: list[UUID] = Field(default_factory=list)
+
+
 class GalleryCommentOut(BaseModel):
     id: int
     #: None if it is about the whole gallery.
     number: Optional[int]
     text: str
     shape: Optional[dict[str, Any]]
+    #: The framing of the copy the visitor marked, if recorded.
+    frame: dict[str, Any] | None = None
     created_at: UtcDatetime
     done: bool
     by_owner: bool

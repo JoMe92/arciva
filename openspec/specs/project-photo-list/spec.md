@@ -197,3 +197,18 @@ What applies to all photos of a project SHALL wait until all are known, or say t
 #### Scenario: Numbers of the dates
 - **WHEN** RAW and JPEG files are shown as one photo
 - **THEN** the numbers next to the dates count photos like the grid, and not files
+
+### Requirement: Feedback from shared galleries
+The project SHALL mark photos with the number of open visitor comments and offer filters for open requests, photos with visitor comments and photos selected by clients. Each SHALL combine with the other project filters. Only photos still in the project and in the owner's galleries SHALL count.
+
+#### Scenario: A new project from a selection
+- **WHEN** the owner adds photos selected by a visitor to another project
+- **THEN** the same photos show the same requests there, including comments from galleries shared from the library
+
+#### Scenario: Last request done
+- **WHEN** the owner closes the last visitor comment on a photo
+- **THEN** it leaves the open requests filter and remains under photos with comments, even after an answer by the owner
+
+#### Scenario: Other account
+- **WHEN** another account asks for a project's gallery feedback
+- **THEN** the project is not found

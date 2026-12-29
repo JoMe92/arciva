@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from backend.share import place, rules
 
 from .. import db as database
-from .. import models
+from .. import models, schemas
 from ..deps import get_settings
 from ..models import GalleryComment, GalleryMark, GalleryVisitor
 from ..security import is_secure
@@ -423,6 +423,59 @@ async def feedback_of(
     for id_, comments_there in later.items():
         found[id_]["comments"] += comments_there
     return found
+
+
+async def project_feedback(
+    db: AsyncSession, project_id: UUID, user_id: UUID
+) -> list[schemas.GalleryPhotoFeedback]:
+    own = (
+        await db.scalars(
+            select(models.Gallery)
+            .where(models.Gallery.user_id == user_id)
+            .order_by(models.Gallery.created_at.desc())
+        )
+    ).all()
+    if not own:
+        return []
+    links = models.ProjectAsset
+    present = set(
+        await db.scalars(
+            select(models.Asset.id)
+            .join(links, links.asset_id == models.Asset.id)
+            .where(
+                links.project_id == project_id,
+                links.user_id == user_id,
+                models.Asset.user_id == user_id,
+            )
+        )
+    )
+    photos = {g.id: galleries.shown_photos(g, present) for g in own}
+    shared = [g for g in own if photos[g.id]]
+    if not shared:
+        return []
+    feedback = await feedback_of(db, shared)
+    found: dict[UUID, schemas.GalleryPhotoFeedback] = {}
+    for gallery in shared:
+        said = feedback[gallery.id]
+        chosen = {m["number"] for m in said["marks"] if m["chosen"]}
+        requests: dict[int, int] = {}
+        for comment in said["comments"]:
+            number = comment["number"]
+            if number is not None and comment["visitor_id"] is not None:
+                requests[number] = requests.get(number, 0) + int(not comment["done"])
+        for number, photo in photos[gallery.id].items():
+            if number not in chosen and number not in requests:
+                continue
+            asset = UUID(photo["asset_id"])
+            if asset not in found:
+                found[asset] = schemas.GalleryPhotoFeedback(asset_id=asset)
+            item = found[asset]
+            if number in chosen:
+                item.chosen = True
+            if number in requests:
+                item.open_comments += requests[number]
+                item.galleries.append(gallery.id)
+    return list(found.values())
 
 
 def is_here(id_: int) -> bool:

@@ -3,6 +3,8 @@ import { askLibraryFirst } from '../api/send'
 import { callNative, hasPlugin, listenNative } from '../native'
 import { leaveOutbox, openOutbox, renamePhoto } from '../saving/outbox'
 import type { OddPhoto, OddState } from './gallery'
+import type { EditsState, ReadEdits, ToSave } from './editsFile'
+import { t } from '../i18n'
 import type { BeforeLogout, Goodbye } from './leave'
 import type { Library } from './library'
 import type { ReplacedPhoto } from './replaced'
@@ -198,6 +200,36 @@ export const setRemoved = (ids: readonly string[], removed: boolean) =>
   withLibrary<void>(undefined, async (_, lib) =>
     (await import('./gallery')).setRemoved(lib, ids, removed)
   )
+
+/** Projects, stars and edits as the text of a file. Null if there are none. */
+export const editsToSave = () =>
+  withLibrary<ToSave | null>(null, async (_, lib) => (await import('./editsFile')).editsToSave(lib))
+
+/** Brings the content of such a file into this library. Throws a message if it is none. */
+export const readEditsFile = async (file: File): Promise<ReadEdits> => {
+  const { MAX_BYTES, parseEdits, readEdits } = await import('./editsFile')
+  if (file.size > MAX_BYTES) throw new Error(t('This file is too large. Nothing was changed.'))
+  const content = parseEdits(await file.text())
+  const done = await withLibrary<ReadEdits | null>(null, (found, lib) =>
+    readEdits(lib, content, () => found.look())
+  )
+  if (!done) throw new Error(t('The library of this phone is not open. Nothing was changed.'))
+  return done
+}
+
+/** When the last file was saved, and whether it is time for another one. */
+export const editsState = () =>
+  withLibrary<EditsState | null>(null, async (_, lib) =>
+    (await import('./editsFile')).editsState(lib)
+  )
+export const noteEditsSaved = (at: number) =>
+  withLibrary<void>(undefined, async (_, lib) => {
+    await (await import('./editsFile')).noteSaved(lib, at)
+  })
+export const noteEditsAsked = () =>
+  withLibrary<void>(undefined, async (_, lib) => {
+    await (await import('./editsFile')).noteAsked(lib)
+  })
 
 /** Photos that are gone from the gallery, or in the trash of the server, or deleted there. */
 export const photosInState = (state: OddState) =>

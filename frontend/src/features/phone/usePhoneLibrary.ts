@@ -44,7 +44,7 @@ export function usePhoneLeftovers() {
 }
 
 /** Changes the local library, and shows everywhere what is in it now. */
-export function useLibraryAction<T = void>(action: (value: T) => Promise<unknown>) {
+export function useLibraryAction<T = void, R = unknown>(action: (value: T) => Promise<R>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: action,

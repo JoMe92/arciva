@@ -90,6 +90,8 @@ Without a server, two calls of `ArcivaPhone` delete photos from the phone:
 | `hasTrash` | | `{possible}`, true from Android 11 |
 | `trash` | `{photos}`, up to 500 IDs of the library | `{photos, kept, cancelled}`. Android asks the user. `photos` are those that are now in its trash, and `gone` in the library. `kept` says how many could not go. With a server, it is refused |
 
+`ArcivaFiles` has the call `saveAs({ids})` for one file that was passed before. Android asks for the place. Answer: `{saved}`, false if the user went back. If it cannot be written completely, it is removed again.
+
 ## Part 4: the local library
 
 ### Server, feature `phone-ids`
@@ -179,6 +181,22 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 - Without a server, `changes` is filled as well. So connecting one later sends everything.
 - Dropped edits: the server clears its note when it gets edits, also if they are the same as before. So the interface sends the edits back that the server has. Empty ones would replace those of another device.
 - If the photo is in no project on the server any more, no request clears the note `edits_pending`. The photo then gets no suggested X until it is edited again.
+
+### File of the edits
+
+JSON in UTF-8, written and read by `editsFile.ts`. Times are milliseconds.
+
+```json
+{"format": "arciva-edits", "version": 1, "saved": 1798483632693,
+ "photos": [{"sha256": "…", "name": "…", "type": "image/jpeg", "size": 1, "width": 1, "height": 1, "taken": 1}],
+ "projects": [{"id": "…", "title": "…", "client": null, "note": null, "tags": [], "archived": false,
+   "created": 1, "updated": 1, "phone": false,
+   "photos": [{"photo": 0, "rating": 5, "label": null, "flag": null, "edits": {}, "added": 1, "updated": 1,
+     "versions": [{"name": "…", "edits": {}, "at": 1}]}]}],
+ "looks": [{"data": {"name": "…", "category": null, "adjustments": {}}, "at": 1}]}
+```
+
+`photo` is the place in the list `photos`. `phone` marks the project that the app has made itself. A photo in it is only in the file if it has marks or edits. An app refuses a higher `version`, so a change that older apps can ignore keeps the number. While a file is read, its rows are in the scope `file`, which is empty before and afterwards. `facts` has `edits.saved` and `edits.asked` for the notice.
 
 ### Answers of the local library
 

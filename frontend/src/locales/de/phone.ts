@@ -111,6 +111,53 @@ const texts: Texts = {
     '{n} Foto ist nicht mehr in der Galerie, und dein Server hat es nie bekommen. Kommt es zurück, kennt Arciva seine Sterne und Bearbeitungen noch.',
   '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.':
     '{n} Fotos sind nicht mehr in der Galerie, und dein Server hat sie nie bekommen. Kommen sie zurück, kennt Arciva ihre Sterne und Bearbeitungen noch.',
+  'There are too many edits for one file.': 'Für eine Datei sind es zu viele Bearbeitungen.',
+  'This is no file with edits of Arciva, or it is broken. Nothing was changed.':
+    'Das ist keine Datei mit Bearbeitungen von Arciva, oder sie ist beschädigt. Es wurde nichts geändert.',
+  'A newer version of Arciva has saved this file. Update the app to read it.':
+    'Eine neuere Version von Arciva hat diese Datei gespeichert. Aktualisiere die App, um sie zu lesen.',
+  'This file is broken. Nothing was changed.':
+    'Diese Datei ist beschädigt. Es wurde nichts geändert.',
+  'This file is too large. Nothing was changed.':
+    'Diese Datei ist zu groß. Es wurde nichts geändert.',
+  'The library of this phone is not open. Nothing was changed.':
+    'Die Bibliothek dieses Handys ist nicht offen. Es wurde nichts geändert.',
+  'Before reading a file': 'Vor dem Einlesen einer Datei',
+  'There is nothing to save yet.': 'Es gibt noch nichts zu speichern.',
+  'Arciva edits': 'Arciva Bearbeitungen',
+  'Saved, with what you did with {n} photo.': 'Gespeichert, mit deiner Arbeit an {n} Foto.',
+  'Saved, with what you did with {n} photos.': 'Gespeichert, mit deiner Arbeit an {n} Fotos.',
+  '{n} photo is left out, because it is not on this phone any more and was never read.':
+    '{n} Foto fehlt darin, weil es nicht mehr auf diesem Handy ist und nie gelesen wurde.',
+  '{n} photos are left out, because they are not on this phone any more and were never read.':
+    '{n} Fotos fehlen darin, weil sie nicht mehr auf diesem Handy sind und nie gelesen wurden.',
+  'The file has {n} photo. It was read.': 'Die Datei enthält {n} Foto. Sie wurde eingelesen.',
+  'The file has {n} photos. It was read.': 'Die Datei enthält {n} Fotos. Sie wurde eingelesen.',
+  '{n} of them is not on this phone. If it comes, it has its stars and edits.':
+    '{n} davon ist nicht auf diesem Handy. Kommt es dazu, hat es seine Sterne und Bearbeitungen.',
+  '{n} of them are not on this phone. If they come, they have their stars and edits.':
+    '{n} davon sind nicht auf diesem Handy. Kommen sie dazu, haben sie ihre Sterne und Bearbeitungen.',
+  'The edits of {n} photo need a server and are left out.':
+    'Die Bearbeitungen von {n} Foto brauchen einen Server und fehlen.',
+  'The edits of {n} photos need a server and are left out.':
+    'Die Bearbeitungen von {n} Fotos brauchen einen Server und fehlen.',
+  'Projects, stars and edits as a file': 'Projekte, Sterne und Bearbeitungen als Datei',
+  'If this phone is lost, so are they. Save them as a file now and then, and keep it somewhere else. The photos themselves are not in it.':
+    'Geht dieses Handy verloren, sind sie weg. Speichere sie ab und zu als Datei und bewahre sie woanders auf. Die Fotos selbst sind nicht darin.',
+  'Last saved on {date}.': 'Zuletzt gespeichert am {date}.',
+  'Not saved yet.': 'Noch nicht gespeichert.',
+  'There are newer changes.': 'Es gibt neuere Änderungen.',
+  'The file is not encrypted. Whoever has it can read the names of your projects and photos.':
+    'Die Datei ist nicht verschlüsselt. Wer sie hat, kann die Namen deiner Projekte und Fotos lesen.',
+  'Save as a file…': 'Als Datei speichern…',
+  'Reading…': 'Wird eingelesen…',
+  'Read a file…': 'Datei einlesen…',
+  'Your stars and edits are only on this phone':
+    'Deine Sterne und Bearbeitungen sind nur auf diesem Handy',
+  'There are new ones since the last file. If the phone is lost, so are they.':
+    'Seit der letzten Datei gibt es neue. Geht das Handy verloren, sind sie weg.',
+  'If it is lost, so are they. “This phone” can also save them later.':
+    'Geht es verloren, sind sie weg. Unter „Dieses Handy“ kannst du sie auch später speichern.',
   'Removed from Arciva': 'Aus Arciva entfernt',
   'Bring back…': 'Zurückholen…',
   'You have removed {n} photo from Arciva. It is still in the gallery of this phone, and Arciva keeps its stars and edits.':

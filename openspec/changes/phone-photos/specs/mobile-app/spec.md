@@ -336,6 +336,37 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** an account takes over a library from which photos were removed, and turns the backup on
 - **THEN** no removed photo is sent or shown, until the user brings it back
 
+#### Scenario: Edits on a new phone
+- **WHEN** a user saves the edits as a file, and reads it on another phone that has some of the photos
+- **THEN** these photos have their projects, stars and edits again, and the others get them when they come
+
+#### Scenario: Newer edits on this phone
+- **WHEN** a user reads a file, and a photo was edited on this phone after the file was saved
+- **THEN** the newer edits stay
+
+#### Scenario: What the file adds reaches the server later
+
+- **WHEN** a file adds a flag to a photo that got a star on this phone after the file was saved, and the user connects the phone with a server
+- **THEN** the server gets both, each with its own time, and what somebody has said later there stays
+
+#### Scenario: The user has taken something out
+
+- **WHEN** a user reads a file with a photo that they have removed from Arciva, or have taken out of the project, on this phone
+- **THEN** it stays removed, or out of the project
+
+#### Scenario: The server has deleted a project
+
+- **WHEN** a user saves a file, and a project was deleted on the server before they went on without it
+- **THEN** the file has only those of its photos that have changes which never reached the server
+
+#### Scenario: Broken file
+- **WHEN** a user reads a file that is broken, cut off or not of Arciva
+- **THEN** the app says so, and nothing changes
+
+#### Scenario: First edit
+- **WHEN** a user without a server gives a photo its first stars or edits
+- **THEN** the app says that they are only on this phone, and offers to save them as a file
+
 #### Scenario: Only removed, and nothing else
 - **WHEN** a user without a server has only removed photos, and an account logs in for the first time
 - **THEN** the app asks whose the library becomes, as with any other work in it

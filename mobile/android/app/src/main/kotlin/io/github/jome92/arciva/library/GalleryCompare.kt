@@ -49,7 +49,7 @@ class GalleryPlan(
     val back: Int,
     val replaced: Int,
 ) {
-    fun withNew(photos: List<PhotoRow>) = GalleryPlan(photos, changedPhotos, newPlaces, deadPlaces, unread, added, gone, back, replaced)
+    fun with(new: List<PhotoRow>, changed: List<PhotoRow>) = GalleryPlan(new, changed, newPlaces, deadPlaces, unread, added, gone, back, replaced)
 
     val isEmpty get() = newPhotos.isEmpty() && changedPhotos.isEmpty() && newPlaces.isEmpty() && deadPlaces.isEmpty()
 }

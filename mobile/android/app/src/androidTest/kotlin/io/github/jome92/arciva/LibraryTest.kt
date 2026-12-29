@@ -280,8 +280,8 @@ class LibraryTest {
         assertTrue(file.parentFile!!.list()!!.any { it.startsWith("$NAME.broken-") })
     }
 
-    private fun item(id: Long, name: String) = GalleryItem(
-        "$id", Spot("external_primary", id), "DCIM/Camera", name, "image/jpeg", id, "$id-1", id, id, 4, 3, "7", null, "r",
+    private fun item(id: Long, name: String, sha256: String? = null) = GalleryItem(
+        "$id", Spot("external_primary", id), "DCIM/Camera", name, "image/jpeg", id, "$id-1", id, id, 4, 3, "7", null, "r", sha256,
     )
 
     /** As the look at the gallery does it, with these files. */
@@ -394,6 +394,29 @@ class LibraryTest {
         }
         // And once more, after a write in the new one.
         assertEquals(listOf(setOf(1L, 2L)), lostAfterABreak(""))
+    }
+
+    /** After a break, the user reads a file with edits. Its rows know the content of removed photos. */
+    @Test
+    fun aRowThatWaitsForItsFileDoesNotBringARemovedPhotoBack() {
+        fun files() = arrayOf(item(1, "a.jpg", "sum-a"), item(2, "b.jpg", "sum-b"))
+        look(store, "server me", *files())
+        run("UPDATE photos SET state = 'removed' WHERE name = 'a.jpg'")
+        breakFile()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            for (name in listOf("a", "b")) {
+                after.run(listOf(Statement.of("INSERT INTO photos (id, scope, state, sha256, onServer) VALUES (?, 'server me', 'gone', ?, 0)") to listOf("from-file-$name", "sum-$name")))
+            }
+            fun states() = after.photos("server me").associate { it.id to it.state }
+            // The removed one is still in the trash of the phone.
+            look(after, "server me", item(2, "b.jpg", "sum-b"))
+            assertEquals(mapOf("from-file-a" to "gone", "from-file-b" to "here"), states())
+            assertTrue(after.hasLost("server me"))
+            look(after, "server me", *files())
+            assertEquals(mapOf("from-file-a" to "removed", "from-file-b" to "here"), states())
+            assertFalse(after.hasLost("server me"))
+        }
     }
 
     @Test

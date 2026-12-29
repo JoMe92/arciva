@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest'
 import { asOnPhone } from '../turning'
-import turned from './turned.json'
+import { turned } from './turned'
 
-/** `turned.json` is what `turn_edits` of the server makes of `phone`, for 1 to 3 quarters. */
 it.each([1, 2, 3])('undoes %s quarters of the server', (quarters) => {
   expect(asOnPhone(turned.server[quarters - 1], quarters)).toEqual(turned.phone)
 })

@@ -166,6 +166,14 @@ const texts: Texts = {
     'In diesem Ordner sind keine Fotos oder Videos. Auf den meisten Karten liegen sie im Ordner DCIM.',
   'Leave it empty to add the photos to the library only.':
     'Leer lassen, um die Fotos nur zur Mediathek hinzuzufügen.',
+  'Leave it empty to put the photos into “{name}”.':
+    'Leer lassen, um die Fotos in „{name}“ zu legen.',
+  'Arciva can only copy a card to this phone from Android 10 on.':
+    'Arciva kann eine Karte erst ab Android 10 auf dieses Handy kopieren.',
+  'The phone has only {value} left. That is not enough for the photos of this card.':
+    'Auf dem Handy sind nur noch {value} frei. Das reicht nicht für die Fotos dieser Karte.',
+  'The photos are copied to this phone. Each copy is compared with the card.':
+    'Die Fotos werden auf dieses Handy kopiert. Jede Kopie wird mit der Karte verglichen.',
   'Copy to this phone first': 'Zuerst auf dieses Handy kopieren',
   'Each copy is compared with the card. You can then take the card out, and the photos are sent later with Wi-Fi.':
     'Jede Kopie wird mit der Karte verglichen. Danach kannst du die Karte herausnehmen, und die Fotos werden später im WLAN gesendet.',
@@ -535,6 +543,7 @@ const texts: Texts = {
   Geometry: 'Geometrie',
   Versions: 'Versionen',
   Develop: 'Entwickeln',
+  'Developing a photo needs a server.': 'Um ein Foto zu entwickeln, braucht es einen Server.',
   'Your server can develop this photo as soon as it has it.':
     'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
   'Is this a scan? Then develop it here.': 'Ist das ein Scan? Dann entwickle ihn hier.',

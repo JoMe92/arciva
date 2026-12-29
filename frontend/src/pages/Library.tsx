@@ -13,12 +13,14 @@ import { takeDropped, type Dropped } from '../shared/droppedFiles'
 import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
 import { t } from '../shared/i18n'
 import { canDo } from '../shared/library'
+import { hasPlugin } from '../shared/native'
 
 const NOTHING_FOUND = { message: t('There are no photos or videos in what you chose.') }
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
   const canImport = canDo('import')
+  const fromCard = !canImport && hasPlugin('ArcivaCard')
   const { compact } = useCompactLayout()
   const small = useNarrowPage() || compact
   const queryClient = useQueryClient()
@@ -42,7 +44,8 @@ export default function Library() {
     setDropped(undefined)
   }
   // Phones have a gallery instead of folders, which needs no question first.
-  const askForFiles = () => (isTouchDevice() ? fileInputRef.current?.click() : setImporting(true))
+  const askForFiles = () =>
+    canImport && isTouchDevice() ? fileInputRef.current?.click() : setImporting(true)
 
   return (
     <div
@@ -68,7 +71,7 @@ export default function Library() {
       }}
     >
       <AppHeader title={t('Library')}>
-        {canImport ? (
+        {canImport || fromCard ? (
           <button
             type="button"
             onClick={askForFiles}

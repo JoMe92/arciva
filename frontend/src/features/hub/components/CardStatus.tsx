@@ -8,7 +8,8 @@ import {
   retryCardImport,
   type CardStatus as Status,
 } from '../../../shared/card'
-import { hasPlugin, isApple } from '../../../shared/native'
+import { lookAtGallery } from '../../../shared/library'
+import { hasPlugin, isApple, needsServer } from '../../../shared/native'
 import { countLabel } from '../utils'
 import { fromServer, t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
@@ -101,10 +102,14 @@ export default function CardStatus() {
   const wasRunning = useRef(false)
   useEffect(() => {
     if (wasRunning.current && !running) {
-      void queryClient.invalidateQueries({
-        predicate: ({ queryKey }) =>
-          /^(imagehub-|projects$|processing-state$)/.test(String(queryKey[0])),
-      })
+      // With a server, the photos arrive there. Without one, they are new in the gallery.
+      const looked = needsServer() ? lookAtGallery().catch(() => undefined) : Promise.resolve()
+      void looked.then(() =>
+        queryClient.invalidateQueries({
+          predicate: ({ queryKey }) =>
+            /^(imagehub-|projects$|processing-state$)/.test(String(queryKey[0])),
+        })
+      )
     }
     wasRunning.current = running
   }, [queryClient, running])
@@ -121,11 +126,13 @@ export default function CardStatus() {
         ? // Somebody who empties the card now would lose them.
           t('Do not erase the card yet. Some files are only there.')
         : copy
-          ? isApple()
-            ? t(
-                'You can take the card out. The photos are sent with Wi-Fi while Arciva is open. Until then, they are in the app Files.'
-              )
-            : t('You can take the card out. The photos are sent with Wi-Fi.')
+          ? needsServer()
+            ? t('You can take the card out. The photos are on this phone.')
+            : isApple()
+              ? t(
+                  'You can take the card out. The photos are sent with Wi-Fi while Arciva is open. Until then, they are in the app Files.'
+                )
+              : t('You can take the card out. The photos are sent with Wi-Fi.')
           : null
       : copy
         ? isApple()
@@ -161,9 +168,13 @@ export default function CardStatus() {
       {note ? <p className="text-caption text-text-muted">{note}</p> : null}
       {finished && copy && !problem && data.besides ? (
         <p className="mt-1 text-caption text-text-muted">
-          {t(
-            'Only Arciva can see some of the RAW files. Do not remove the app before they are sent.'
-          )}
+          {needsServer()
+            ? t(
+                'Only Arciva can see some of the RAW files. If you remove the app and install it again, it does not find them any more.'
+              )
+            : t(
+                'Only Arciva can see some of the RAW files. Do not remove the app before they are sent.'
+              )}
         </p>
       ) : null}
       {byReason(failed).map(([reason, names]) => (

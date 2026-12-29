@@ -1,11 +1,22 @@
 import { useCallback, useState } from 'react'
-import { needsKinds, rememberedSource, rememberSource, type SourceFilter } from '../sourceFilter'
+import {
+  needsKinds,
+  NO_PAPERS,
+  rememberedSource,
+  rememberSource,
+  type SourceFilter,
+} from '../sourceFilter'
+import { canDo } from '../library'
 import { useServerCan } from './useServerCan'
+
+/** What the phone knows without a server: the album says what a screenshot is. */
+const ALONE: SourceFilter[] = [NO_PAPERS, 'phone:screenshot']
 
 /** Without what the server does not know. The page must not name it then either. */
 export function useKnownSource(source: SourceFilter) {
   const canSource = useServerCan('photo-source')
   const canKinds = useServerCan('photo-kinds')
+  if (!canDo('server')) return source && ALONE.includes(source) ? source : undefined
   return canSource === false || (canKinds === false && needsKinds(source)) ? undefined : source
 }
 

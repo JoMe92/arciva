@@ -50,7 +50,10 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
      * Compares the rows with the gallery. Files are only read if a photo is looked for by its
      * checksum, and no longer than `limitMs`. The next call goes on with the rest.
      */
-    fun refresh(scope: String, account: String?, limitMs: Long = READ_MS): Refreshed = synchronized(REFRESHING) {
+    fun refresh(scope: String, account: String?, limitMs: Long = READ_MS): Refreshed = refresh(scope, account, limitMs, emptySet())
+
+    /** `wanted` get a row whatever their album is, because the user has asked for them. */
+    private fun refresh(scope: String, account: String?, limitMs: Long, wanted: Set<Spot>): Refreshed = synchronized(REFRESHING) {
         val before = GalleryState.of(context)
         val rules = rules(scope, account)
         val end = SystemClock.elapsedRealtime() + limitMs
@@ -58,7 +61,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
             val seen = seenState(scope, account, before, rules)
             val last = store.fact(scope, SEEN)?.split('\n', limit = 2)
             val since = last?.takeIf { before.generation != null && it.getOrNull(1) == seen }?.get(0)?.toLongOrNull()
-            since?.let { refreshChanged(scope, account, rules, before, it, end) } ?: refreshAll(scope, account, rules, before, end)
+            since?.takeIf { wanted.isEmpty() }?.let { refreshChanged(scope, account, rules, before, it, end) } ?: refreshAll(scope, account, rules, before, end, wanted)
         } catch (_: SecurityException) {
             Refreshed(0, 0, 0, 0, 0)
         }
@@ -94,9 +97,9 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         return follow(scope, account, rules, news + known, before, GalleryState.of(context), end, rows)
     }
 
-    private fun refreshAll(scope: String, account: String?, rules: List<Rule>, before: GalleryState, end: Long): Refreshed {
+    private fun refreshAll(scope: String, account: String?, rules: List<Rule>, before: GalleryState, end: Long, wanted: Set<Spot>): Refreshed {
         val photos = media.photosIfKnown() ?: return Refreshed(0, 0, 0, 0, 0)
-        return follow(scope, account, rules, photos, before, GalleryState.of(context), end)!!
+        return follow(scope, account, rules, photos, before, GalleryState.of(context), end, wanted = wanted)!!
     }
 
     /**
@@ -105,12 +108,12 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
      */
     private fun follow(
         scope: String, account: String?, rules: List<Rule>, photos: List<PhonePhoto>, before: GalleryState, after: GalleryState, end: Long,
-        about: LibraryStore.Rows? = null,
+        about: LibraryStore.Rows? = null, wanted: Set<Spot> = emptySet(),
     ): Refreshed? {
         val known = store.fact(scope, VERSION)
         val stable = !before.scanning && !after.scanning && before.version == after.version && (known == null || known == after.version)
         val view = GalleryView(media.isPermitted(), stable, before.volumes intersect after.volumes)
-        val items = itemsOf(photos, rules, account)
+        val items = itemsOf(photos, rules, account, wanted)
         val files = photos.associateBy(PhonePhoto::key)
         val checksums = HashMap<String, String>()
         val mayRead = PhoneMedia.mayReadPlaces(context)
@@ -247,18 +250,20 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
     private fun rules(scope: String, account: String?): List<Rule> {
         val settings = BackupSettings(context)
         return when {
-            // The app starts with the camera, until the user chooses.
-            scope.isEmpty() -> settings.rulesFor(RuleOwners.PHONE).ifEmpty { listOf(Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)) }
+            scope.isEmpty() ->
+                settings.rulesFor(RuleOwners.PHONE) + settings.copiesOfPhone.map(BackupRules::ofCopies)
             settings.account == account -> settings.rules
             else -> emptyList()
         }
     }
 
-    private fun itemsOf(photos: List<PhonePhoto>, rules: List<Rule>, account: String?): List<GalleryItem> {
+    private fun itemsOf(photos: List<PhonePhoto>, rules: List<Rule>, account: String?, wanted: Set<Spot> = emptySet()): List<GalleryItem> {
         val origin = Server.saved(context)
         val sent = if (origin == null || account == null) emptyMap() else BackupLog.of(context, origin, account).run {
             if (photos.size > MANY) known() else known(photos.map(PhonePhoto::key))
         }
+        // Each of them was chosen by the user, whatever its album is.
+        val areSelected = origin == null && media.isPartlyPermitted()
         val kinds = HashMap<Pair<String?, String>, String?>()
         return photos.map { photo ->
             val known = sent[photo.key]?.takeIf { it.version == photo.version }
@@ -266,10 +271,16 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
                 photo.key, photo.spot, photo.folder, photo.name, photo.type, photo.size, photo.version, photo.taken,
                 photo.added, photo.width, photo.height, photo.albumId,
                 GalleryKind.of(photo.name) ?: kinds.getOrPut(photo.folder to photo.albumName) { GalleryKind.of(photo.folder, photo.albumName) },
-                BackupRules.of(rules, photo.albumId, photo.isCamera)?.takeUnless { it.leavesOut(photo.added) }?.id,
+                (BackupRules.of(rules, photo.albumId, photo.isCamera, photo.folder)?.takeUnless { it.leavesOut(photo.added) } ?: rules.firstOrNull()?.takeIf { areSelected || photo.spot in wanted })?.id,
                 known?.sha256, known?.assetId, photo.isDated,
             )
         }
+    }
+
+    /** The user has asked for these files of the gallery. Returns their photos, without those that are not there. */
+    fun add(scope: String, account: String?, files: Set<Spot>): Map<Spot, String> {
+        refresh(scope, account, READ_MS, files)
+        return files.mapNotNull { spot -> store.photoAt(scope, spot)?.let { spot to it } }.toMap()
     }
 
     /** Null if the file cannot be read, or was changed while it was read. */

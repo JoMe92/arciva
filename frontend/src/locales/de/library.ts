@@ -133,6 +133,10 @@ const texts: Texts = {
     'Du kannst die Karte herausnehmen. Die Fotos werden über WLAN gesendet, während Arciva geöffnet ist. Bis dahin liegen sie in der App „Dateien“.',
   'You can take the card out. The photos are sent with Wi-Fi.':
     'Du kannst die Karte herausnehmen. Die Fotos werden über WLAN gesendet.',
+  'You can take the card out. The photos are on this phone.':
+    'Du kannst die Karte herausnehmen. Die Fotos sind auf diesem Handy.',
+  'Only Arciva can see some of the RAW files. If you remove the app and install it again, it does not find them any more.':
+    'Einige der RAW-Dateien sieht nur Arciva. Wenn du die App entfernst und neu installierst, findet sie diese nicht mehr.',
   'Leave the card in, and Arciva open.': 'Lass die Karte stecken und Arciva geöffnet.',
   'Leave the card in. You can use the phone for something else.':
     'Lass die Karte stecken. Du kannst das Handy für etwas anderes benutzen.',
@@ -836,6 +840,8 @@ const texts: Texts = {
   'With phone photos': 'Mit Handyfotos',
   'Without phone photos': 'Ohne Handyfotos',
   'Without screenshots and documents': 'Ohne Screenshots und Dokumente',
+  'Without screenshots': 'Ohne Screenshots',
+  'All kinds of photos': 'Alle Arten von Fotos',
   'Only phone photos': 'Nur Handyfotos',
   'Only photos taken with the phone': 'Nur mit dem Handy aufgenommene Fotos',
   'Only screenshots': 'Nur Screenshots',

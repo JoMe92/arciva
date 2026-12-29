@@ -2,7 +2,30 @@ import type { Texts } from '../../shared/i18n'
 
 /** Photos that only the phone has, and what waits on it. */
 const texts: Texts = {
+  // pages/Share.tsx
+  'The photos are saved in the gallery of this phone, in the album “Shared”. Those that are there already are not saved again.':
+    'Die Fotos werden in der Galerie dieses Handys gespeichert, im Album „Shared“. Was dort schon ist, wird nicht noch einmal gespeichert.',
+  // features/phone/PhoneAccess.tsx
+  'Arciva shows only the photos that you have selected. New ones do not come by themselves.':
+    'Arciva zeigt nur die Fotos, die du ausgewählt hast. Neue kommen nicht von selbst dazu.',
+  'Arciva may not see the photos of this phone yet.':
+    'Arciva darf die Fotos dieses Handys noch nicht sehen.',
+  'Select more or allow all…': 'Mehr auswählen oder alle erlauben…',
+  'Allow photos…': 'Fotos erlauben…',
+  // features/phone/PhoneAlbums.tsx
+  'Change {name}': '{name} ändern',
+  'Remove {name}': '{name} entfernen',
+  'Add albums': 'Alben hinzufügen',
+  'New photos of these albums come by themselves. Photos that are here already stay.':
+    'Neue Fotos dieser Alben kommen von selbst dazu. Fotos, die schon hier sind, bleiben.',
+  // features/phone/RuleDialog.tsx
+  'No project of their own': 'Kein eigenes Projekt',
+  'The photos go to the project that Arciva has made for them.':
+    'Die Fotos kommen in das Projekt, das Arciva für sie angelegt hat.',
+
   // features/hub/ImageHubBrowser.tsx
+  'Here you can add photos to a project. There you can rate, edit and export them.':
+    'Hier kannst du Fotos zu einem Projekt hinzufügen. Dort kannst du sie bewerten, bearbeiten und exportieren.',
   'Photos that only this phone has are not in this list. Only your server can find them like this.':
     'Fotos, die nur dieses Handy hat, fehlen in dieser Liste. So kann nur dein Server suchen.',
   '{n} photo is only on this phone, so it can only be added to a project. Everything else needs your server.':
@@ -13,10 +36,14 @@ const texts: Texts = {
     'Fotos, die nur dieses Handy hat, fehlen hier. Das braucht deinen Server.',
 
   // features/hub/components/PhotoDetailsDialog.tsx
+  'Changing the date, place and texts needs a server.':
+    'Um Datum, Ort und Texte zu ändern, braucht es einen Server.',
   'Only this phone has it so far. As soon as your server has it, you can change its date, place and texts.':
     'Bisher hat es nur dieses Handy. Sobald dein Server es hat, kannst du Datum, Ort und Texte ändern.',
 
   // features/hub/components/PhotoViewer.tsx
+  'Add it to a project to rate and edit it.':
+    'Füge es zu einem Projekt hinzu, um es zu bewerten und zu bearbeiten.',
   'Only this phone has it so far.': 'Bisher hat es nur dieses Handy.',
   'Only this phone has it so far. Add it to a project to rate and edit it.':
     'Bisher hat es nur dieses Handy. Füge es zu einem Projekt hinzu, um es zu bewerten und zu bearbeiten.',
@@ -54,6 +81,7 @@ const texts: Texts = {
   'The stars and edits of {n} photos that only this phone has are deleted. This cannot be undone.':
     'Sterne und Bearbeitungen von {n} Fotos, die nur dieses Handy hat, werden gelöscht. Das lässt sich nicht rückgängig machen.',
   'None of them has stars or edits.': 'Keines davon hat Sterne oder Bearbeitungen.',
+  'The gallery of this phone stays as it is.': 'Die Galerie des Handys bleibt, wie sie ist.',
   'The gallery of this phone and your server stay as they are.':
     'Die Galerie dieses Handys und dein Server bleiben, wie sie sind.',
   '{n} of them has stars or edits that only this phone has.':
@@ -68,6 +96,14 @@ const texts: Texts = {
   'Photos that are gone': 'Verschwundene Fotos',
   'Looking…': 'Wird gesucht…',
   'Look again': 'Noch einmal suchen',
+  '{n} photo was deleted in Arciva while this phone was connected with a server, so it is not shown here. It is still in the gallery of this phone.':
+    '{n} Foto wurde in Arciva gelöscht, als dieses Handy mit einem Server verbunden war. Deshalb steht es hier nicht. In der Galerie dieses Handys ist es noch.',
+  '{n} photos were deleted in Arciva while this phone was connected with a server, so they are not shown here. They are still in the gallery of this phone.':
+    '{n} Fotos wurden in Arciva gelöscht, als dieses Handy mit einem Server verbunden war. Deshalb stehen sie hier nicht. In der Galerie dieses Handys sind sie noch.',
+  '{n} photo is not in the gallery any more. If it comes back, Arciva still knows its stars and edits.':
+    '{n} Foto ist nicht mehr in der Galerie. Wenn es zurückkommt, kennt Arciva seine Sterne und Bearbeitungen noch.',
+  '{n} photos are not in the gallery any more. If they come back, Arciva still knows their stars and edits.':
+    '{n} Fotos sind nicht mehr in der Galerie. Wenn sie zurückkommen, kennt Arciva ihre Sterne und Bearbeitungen noch.',
   '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.':
     '{n} Foto ist nicht mehr in der Galerie, und dein Server hat es nie bekommen. Kommt es zurück, kennt Arciva seine Sterne und Bearbeitungen noch.',
   '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.':
@@ -159,7 +195,12 @@ const texts: Texts = {
   'Only this phone has it so far. Auto, turning, masks and retouching follow when your server has it.':
     'Bisher hat es nur dieses Handy. Auto, Drehen, Masken und Retusche gibt es, sobald dein Server es hat.',
 
+  'Auto, turning, masks and retouching need a server.':
+    'Auto, Drehen, Masken und Retusche brauchen einen Server.',
+
   // features/workspace/ExportDialog.tsx
+  'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.':
+    'Dieses Handy erstellt JPEG-Dateien mit deinen Bearbeitungen: von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen einen Server.',
   '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
     '{n} Foto ist nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
   '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
@@ -170,6 +211,9 @@ const texts: Texts = {
     'Masken und Retusche fehlen bei Fotos, die nur dieses Handy hat.',
   'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.':
     'Um Fotos zu bearbeiten, die nur dieses Handy hat, braucht es Android 10 oder neuer. Du kannst es bearbeiten, sobald dein Server es hat.',
+  'Editing photos needs Android 10 or later.':
+    'Um Fotos zu bearbeiten, braucht es Android 10 oder neuer.',
+  'Developing film needs a server.': 'Um Film zu entwickeln, braucht es einen Server.',
   'Your server develops film. It can do so as soon as it has this photo.':
     'Film entwickelt dein Server. Das geht, sobald er dieses Foto hat.',
 
@@ -181,6 +225,10 @@ const texts: Texts = {
   'only on this phone': 'nur auf diesem Handy',
 
   // features/phone/rawText.ts
+  'This is the picture inside the RAW file. Developing the file itself needs a server.':
+    'Das ist das Bild in der RAW-Datei. Um die Datei selbst zu entwickeln, braucht es einen Server.',
+  'This is the picture inside the RAW file, with only {width} × {height} pixels. Developing the file itself needs a server.':
+    'Das ist das Bild in der RAW-Datei, mit nur {width} × {height} Pixeln. Um die Datei selbst zu entwickeln, braucht es einen Server.',
   'This is the picture inside the RAW file. Your server develops the file itself.':
     'Das ist das Bild in der RAW-Datei. Die Datei selbst entwickelt dein Server.',
   'This is the picture inside the RAW file, with only {width} × {height} pixels. Your server develops the file itself.':

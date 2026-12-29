@@ -21,7 +21,15 @@ class ImportFolder(
     val project: String?,
     val title: String?,
     val isCard: Boolean = false,
-)
+) {
+    /** Not a copy from the time without a server, whether or not an account has its library now. */
+    val isForServer get() = account != RuleOwners.PHONE && account != NOBODY
+
+    companion object {
+        /** Has the copies whose library an account has taken over. No login is called like this. */
+        const val NOBODY = "?"
+    }
+}
 
 /** A file of this phone, and what should happen with it. */
 class Queued(

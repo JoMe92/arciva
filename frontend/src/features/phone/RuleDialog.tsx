@@ -8,6 +8,7 @@ import {
   type BackupRule,
   type BackupStatus,
 } from '../../shared/backup'
+import { needsServer } from '../../shared/native'
 import { newId } from '../../shared/newId'
 import { formatDate, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
@@ -40,6 +41,7 @@ export default function RuleDialog({
   const albums = status.albums ?? []
   const others = (status.rules ?? []).filter(({ id }) => id !== rule?.id)
   const form = useId()
+  const alone = needsServer()
   const [changed, setChanged] = useState<Set<string> | null>(null)
   // The albums of a new phone only come with the permission, after the dialog has opened.
   const chosen =
@@ -98,7 +100,7 @@ export default function RuleDialog({
       {
         onSuccess: () => {
           onSaved?.()
-          if (isFirst) askAboutPhoneAi()
+          if (isFirst && !alone) askAboutPhoneAi()
           onClose()
         },
       }
@@ -110,7 +112,7 @@ export default function RuleDialog({
   const error = missing ?? save.error?.message ?? permission.error?.message
   return (
     <ModalShell
-      title={rule ? t('Change rule') : t('Photos of this phone')}
+      title={rule && !alone ? t('Change rule') : t('Photos of this phone')}
       subtitle={given?.title}
       onClose={onClose}
       formId={form}
@@ -163,7 +165,9 @@ export default function RuleDialog({
                 value={target}
                 onChange={(event) => setTarget(event.target.value)}
               >
-                <option value={LIBRARY}>{t('No project, only back up')}</option>
+                <option value={LIBRARY}>
+                  {alone ? t('No project of their own') : t('No project, only back up')}
+                </option>
                 <option value={NEW}>{t('New project…')}</option>
                 {rule?.project && !projects.some(({ id }) => id === rule.project) ? (
                   <option value={rule.project}>{ruleTitle(rule)}</option>
@@ -189,22 +193,26 @@ export default function RuleDialog({
               </label>
             ) : null}
             <p className="field-hint">
-              {target === LIBRARY
-                ? t('The photos go to the library. To rate and edit them, choose a project.')
-                : t('In a project, you can rate and edit the photos.')}
+              {target !== LIBRARY
+                ? t('In a project, you can rate and edit the photos.')
+                : alone
+                  ? t('The photos go to the project that Arciva has made for them.')
+                  : t('The photos go to the library. To rate and edit them, choose a project.')}
             </p>
           </div>
         )}
         <div>
-          <label className="flex min-h-control items-center gap-3 text-body">
-            <input
-              type="checkbox"
-              checked={mobileData}
-              onChange={(event) => setMobileData(event.target.checked)}
-              className="h-4 w-4 shrink-0 accent-primary"
-            />
-            {t('Also with mobile data')}
-          </label>
+          {alone ? null : (
+            <label className="flex min-h-control items-center gap-3 text-body">
+              <input
+                type="checkbox"
+                checked={mobileData}
+                onChange={(event) => setMobileData(event.target.checked)}
+                className="h-4 w-4 shrink-0 accent-primary"
+              />
+              {t('Also with mobile data')}
+            </label>
+          )}
           <label className="flex min-h-control items-center gap-3 text-body">
             <input
               type="checkbox"

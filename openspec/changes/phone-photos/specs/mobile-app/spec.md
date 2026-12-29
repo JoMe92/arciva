@@ -311,6 +311,30 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** a user removes a photo in the app
 - **THEN** it stays in the gallery, unless the user chooses to delete it there as well
 
+#### Scenario: Only some photos allowed
+- **WHEN** a user without a server allows only selected photos
+- **THEN** the app shows exactly these, says so, and offers to select more or to allow all
+
+#### Scenario: Another album
+- **WHEN** a user without a server adds an album
+- **THEN** its photos are in the library beside those of the camera
+
+#### Scenario: Photo from another app
+- **WHEN** another app shares a photo with Arciva on a phone without a server, and the user chooses a project
+- **THEN** the photo is in this project, and in the gallery exactly once with the bytes that were shared
+
+#### Scenario: Shared before a login
+- **WHEN** a photo that was shared without a server still waits, and an account logs in
+- **THEN** this account neither sees nor gets it
+
+#### Scenario: Memory card
+- **WHEN** a user imports a memory card and names a project
+- **THEN** each file is copied to the phone and compared with the card, the photos are in this project, and nothing on the card is changed
+
+#### Scenario: Card before the first login
+- **WHEN** an account then takes the library of the phone over
+- **THEN** the photos stay in their project, and none is sent before a rule of the backup covers their album
+
 ### Requirement: A server later
 A user who works without a server SHALL be able to connect one at any time. Photos, projects, ratings and edits of the phone SHALL then reach the server as the rules of the backup allow, each once, and SHALL stay usable on the phone meanwhile.
 

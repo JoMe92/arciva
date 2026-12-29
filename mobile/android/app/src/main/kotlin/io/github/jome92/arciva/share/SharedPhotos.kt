@@ -2,6 +2,7 @@ package io.github.jome92.arciva.share
 
 import android.Manifest
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -13,6 +14,16 @@ import android.webkit.WebResourceResponse
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import io.github.jome92.arciva.FilesPlugin
+import io.github.jome92.arciva.UnreadableFile
+import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.Checksum
+import io.github.jome92.arciva.backup.FileOrigin
+import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.backup.RuleOwners
+import io.github.jome92.arciva.backup.SourceFile
+import io.github.jome92.arciva.card.NotAccepted
+import io.github.jome92.arciva.card.PhoneCopies
+import io.github.jome92.arciva.library.Spot
 import io.github.jome92.arciva.offline.Offline
 import java.io.File
 import java.io.FileNotFoundException
@@ -92,6 +103,53 @@ class SharedPhotos(private val context: Context) {
         if (keys == null) folder.forgetAll(owner) else folder.forget(owner, keys)
     }
 
+    /** The phone has no place for it, or does not take this kind of file. */
+    class NotSaved(message: String) : Exception(message)
+
+    /**
+     * Without a server, the gallery is the only place for a photo. Returns its file there: the one that
+     * is there already with the same content, or a new one that is byte for byte as it was shared.
+     */
+    fun save(key: String): Spot {
+        val owner = Offline.known(context)
+        val file = folder.file(owner, key)?.takeIf { owner == SharedFolder.PHONE }?.let { Shared(key, it) } ?: throw NotSaved("The photo is not there any more.")
+        try {
+            val sha256 = Checksum.of(file).sha256
+            val same = PhoneMedia(context).readSizes(listOf(file.size)).orEmpty().firstOrNull { photo ->
+                try {
+                    Checksum.of(photo).sha256 == sha256
+                } catch (_: UnreadableFile) {
+                    false
+                }
+            }
+            if (same != null) return same.spot
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw NotSaved("Saving shared photos without a server needs Android 10.")
+            val settings = BackupSettings(context)
+            val album = settings.freeFolder(ALBUM, RuleOwners.PHONE, null)
+            // First, so that the photo is never there without the library knowing it.
+            settings.addImport(RuleOwners.PHONE, album, null, null, isCard = false)
+            val place = PhoneCopies(context) { false }.copy(file, album, file.modified) {} ?: throw IOException()
+            return Spot(MediaStore.VOLUME_EXTERNAL_PRIMARY, ContentUris.parseId(Uri.parse(place.substringBefore('#'))))
+        } catch (_: NotAccepted) {
+            throw NotSaved("This phone does not accept this kind of file.")
+        } catch (_: UnreadableFile) {
+            throw NotSaved("The file cannot be read.")
+        } catch (_: IOException) {
+            throw NotSaved("The photo could not be saved. The phone may be full.")
+        }
+    }
+
+    private class Shared(override val key: String, private val file: File) : SourceFile {
+        val modified = file.lastModified()
+        override val version = "${file.length()}-$modified"
+        override val name: String = file.name
+        override val type = typeOf(key)
+        override val folder: String? = null
+        override val size = file.length()
+        override val origin = FileOrigin.FOLDER
+        override fun open(): InputStream = file.inputStream()
+    }
+
     /** Shows one in the interface, which imports it like a chosen file. */
     fun answer(path: String): WebResourceResponse {
         val key = path.removePrefix(PATH)
@@ -111,6 +169,9 @@ class SharedPhotos(private val context: Context) {
 
     companion object {
         const val PATH = "/_phone/shared/"
+
+        /** Beside the copies of cards, and not where exports go. */
+        private const val ALBUM = "Shared"
         private const val KEPT_MS = 7 * 24 * 60 * 60 * 1000L
 
         fun folder(context: Context) = SharedFolder(File(context.noBackupFilesDir, "shared"))

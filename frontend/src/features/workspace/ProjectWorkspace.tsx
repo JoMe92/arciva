@@ -270,6 +270,7 @@ import { nameDate, scaleOf } from '../../shared/dateScale'
 import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
 import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
+import { needsServer } from '../../shared/native'
 import LoadFailed from '../../components/LoadFailed'
 
 const LEFT_MIN_WIDTH = 240
@@ -3366,7 +3367,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     showFilmToolRef.current = () => {
       if (!filmOffered || cropping) return
       if (currentPhoto?.onPhone) {
-        const message = t('Your server develops film. It can do so as soon as it has this photo.')
+        const message = needsServer()
+          ? t('Developing film needs a server.')
+          : t('Your server develops film. It can do so as soon as it has this photo.')
         setNotice({ message })
         return
       }
@@ -3553,9 +3556,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const openOnPhone = Boolean(currentPhoto?.onPhone)
   const blockedEdits =
     openOnPhone && !canEditOnPhone()
-      ? t(
-          'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.'
-        )
+      ? needsServer()
+        ? t('Editing photos needs Android 10 or later.')
+        : t(
+            'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.'
+          )
       : undefined
   const quickFixControls = useMemo(
     () => ({
@@ -4036,13 +4041,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const aboutPhoto = currentPhoto ? (
     <div key={currentPhoto.id} className="space-y-3">
       {currentPhoto.onPhone ? (
-        <p className="message">
-          {currentPhoto.type === 'RAW' ? (
-            <RawNote src={currentPhoto.previewSrc} />
-          ) : (
-            t('Only this phone has it so far.')
-          )}
-        </p>
+        currentPhoto.type === 'RAW' || !needsServer() ? (
+          <p className="message">
+            {currentPhoto.type === 'RAW' ? (
+              <RawNote src={currentPhoto.previewSrc} />
+            ) : (
+              t('Only this phone has it so far.')
+            )}
+          </p>
+        ) : null
       ) : (
         <InThisPhoto assetId={currentPhoto.id} />
       )}

@@ -37,6 +37,7 @@ import { suggestsDiscard } from '../discardPhotos'
 import { rawText } from '../../phone/rawText'
 import { formatNumber, formatSize } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
+import { needsServer } from '../../../shared/native'
 
 const neighbour = (tile: HubTile | undefined) => {
   if (!tile) return null
@@ -468,13 +469,15 @@ export default function PhotoViewer({
         </button>
       </div>
 
-      {photo.on_phone ? (
+      {photo.on_phone && (photo.type === 'RAW' || !photo.projects?.length || !needsServer()) ? (
         <p className={`flex-shrink-0 px-4 pt-3 text-footnote ${photoOnly ? 'hidden' : ''}`}>
           {photo.type === 'RAW'
             ? rawText(pictureSize?.id === photo.asset_id ? pictureSize : null)
             : photo.projects?.length
               ? t('Only this phone has it so far.')
-              : t('Only this phone has it so far. Add it to a project to rate and edit it.')}
+              : needsServer()
+                ? t('Add it to a project to rate and edit it.')
+                : t('Only this phone has it so far. Add it to a project to rate and edit it.')}
         </p>
       ) : null}
       {onKeep && suggestsDiscard(photo) && canDo('ai', photo) ? (

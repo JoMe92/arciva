@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
-import turned from './turned.json'
+import { turned } from './turned'
 import {
   beforeCall,
   DAY,
@@ -673,6 +673,67 @@ describe('a logout', () => {
       ).toEqual([{ project: Q, rating: null, label: null, flag: 'picked', editsJson: null }])
     })
 
+    it('lets a card be imported into one of their projects, which is not made again', async () => {
+      const page = await go()
+      await page.bringHere()
+      await page.partLibrary('phone')
+      phone.photo({ id: THREE, rule: 'copies/Trip', scope: '' })
+      phone.copies = [{ id: 'copies/Trip', project: P, title: 'Trip' }]
+      await (await alone()).lookAtGallery()
+      expect(phone.rows('SELECT kind, photo FROM changes')).toEqual([
+        { kind: 'link', photo: THREE },
+      ])
+
+      phone.copies = []
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      server.calls.length = 0
+      await back.lookAtGallery()
+      await back.sendLibrary()
+      expect(server.asked('POST', /projects$/)).toEqual([])
+      expect(phone.rows(`SELECT project FROM inProjects WHERE photo = '${THREE}'`)).toEqual([
+        { project: P },
+      ])
+    })
+
+    it('brings a star of a photo that was in no project', async () => {
+      phone.rules = [ruleFor(P), { ...ruleFor(P), id: 'chats', project: null, title: null }]
+      const page = await go()
+      phone.photo({ id: THREE, rule: 'chats', onServer: true })
+      server.photo(THREE, JUNE)
+      await page.bringHere()
+      await page.partLibrary('phone')
+      const there = await alone()
+      await there.lookAtGallery()
+      const [{ project }] = phone.rows<{ project: string }>(
+        `SELECT project FROM inProjects WHERE photo = '${THREE}'`
+      )
+      await there.ask(...mark(project, [THREE], { rating: 4 }))
+
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      await back.lookAtGallery()
+      await back.sendLibrary()
+      expect(server.projects.get(project)?.title).toBe('Phone photos')
+      expect(server.marks(project, THREE)).toMatchObject({ rating: 4 })
+      expect(phone.rows('SELECT kind FROM changes')).toEqual([])
+
+      // From now on, it is a project like the others, also if nothing in it has a star any more.
+      await back.ask(...mark(project, [THREE], { rating: 0 }))
+      await back.sendLibrary()
+      const rows = () => phone.rows('SELECT id, title, confirmed FROM projects ORDER BY id')
+      const before = rows()
+      await back.bringHere()
+      await back.partLibrary('phone')
+      await (await alone()).lookAtGallery()
+      phone.scope = 'server account'
+      server.calls.length = 0
+      const again = await start(phone, server)
+      await again.sendLibrary()
+      expect(server.asked('POST', /projects$/)).toEqual([])
+      expect(rows()).toEqual(before)
+    })
+
     it('comes back with its IDs, also if the gallery was looked at after a failed attempt', async () => {
       const page = await go()
       await page.bringHere()
@@ -884,5 +945,181 @@ describe('a logout', () => {
       { id: TWO },
       { id: idOf('4444') },
     ])
+  })
+})
+
+describe('the project that the app makes on a phone alone', () => {
+  const project = () =>
+    phone.rows<{ id: string; title: string; scope: string }>(
+      'SELECT id, title, scope FROM projects'
+    )
+  beforeEach(() => {
+    phone.scope = ''
+    phone.photo({ id: ONE, rule: 'first' })
+    phone.photo({ id: TWO, rule: null })
+  })
+  const alone = async () => {
+    const page = await start(phone, server, 'this-phone')
+    await page.lookAtGallery()
+    return page
+  }
+  const login = () => {
+    phone.scope = 'server account'
+    phone.rulesOf = null
+    return start(phone, server)
+  }
+
+  it('has the photos of all rules without one, and is made once', async () => {
+    const page = await alone()
+    await page.lookAtGallery()
+    const [{ id, title }, ...more] = project()
+    expect([title, more]).toEqual(['Phone photos', []])
+    expect(phone.rows('SELECT project, photo FROM inProjects')).toEqual([
+      { project: id, photo: ONE },
+    ])
+    phone.photo({ id: THREE, rule: 'mine' })
+    phone.rules = [ruleFor(P, { id: 'mine', title: 'Trip' })]
+    await page.lookAtGallery()
+    expect(project().map(({ title }) => title)).toEqual(['Phone photos', 'Trip'])
+  })
+
+  it('leaves copies of a card in the project of their import, also after a login', async () => {
+    phone.photo({ id: THREE, rule: 'copies/Trip' })
+    phone.photo({ id: idOf('cccc'), rule: 'copies/Card' })
+    phone.copies = [
+      { id: 'copies/Trip', project: P, title: 'Trip' },
+      { id: 'copies/Card', project: null, title: null },
+    ]
+    const page = await alone()
+    await page.lookAtGallery()
+    const inside = (title: string) =>
+      phone
+        .rows<{ photo: string }>(
+          `SELECT i.photo FROM inProjects i JOIN projects p ON p.id = i.project
+           WHERE p.title = ? ORDER BY i.photo`,
+          title
+        )
+        .map(({ photo }) => photo)
+    expect(inside('Trip')).toEqual([THREE])
+    expect(inside('Phone photos')).toEqual([ONE, idOf('cccc')].sort())
+    expect(phone.rows('SELECT kind, photo FROM changes ORDER BY kind')).toEqual([
+      { kind: 'link', photo: THREE },
+      { kind: 'project', photo: null },
+    ])
+
+    phone.copies = []
+    const mine = await login()
+    expect(await mine.otherLibraries()).toMatchObject([{ scope: '' }])
+    await mine.takeOverLibrary('')
+    phone.photo({ id: idOf('dddd') })
+    await mine.lookAtGallery()
+    expect(inside('Trip')).toEqual([THREE])
+    await mine.sendLibrary()
+    expect(server.projects.get(P)?.title).toBe('Trip')
+    expect(server.projects.size).toBe(1)
+  })
+
+  it('is not made while the app sees no photos', async () => {
+    phone.db.exec('DELETE FROM photos')
+    await alone()
+    expect(project()).toEqual([])
+  })
+
+  it('is no work of the user as long as nobody has touched it', async () => {
+    await alone()
+    const { otherLibraries } = await login()
+    expect(await otherLibraries()).toEqual([])
+  })
+
+  type Change = (id: string) => readonly [url: string, method: string, body: object]
+  it.each<[string, Change]>([
+    ['a star', (id: string) => mark(id, [ONE], { rating: 4 })],
+    ['a new name', (id: string) => [`/v1/projects/${id}`, 'PATCH', { title: 'Mine' }] as const],
+  ])('counts with %s, and its rule leads to it', async (_, change) => {
+    const page = await alone()
+    const [{ id }] = project()
+    await new Promise((later) => setTimeout(later, 5))
+    await page.ask(...change(id))
+    const mine = await login()
+    expect(await mine.otherLibraries()).toMatchObject([{ scope: '' }])
+    await mine.takeOverLibrary('')
+    const [{ title }] = project()
+    expect(phone.rulesTaken).toMatchObject([{ [id]: id }])
+    expect(phone.ownTaken).toEqual([{ project: id, title }])
+    await mine.sendLibrary()
+    expect(server.projects.get(id)?.title).toBe(title)
+  })
+
+  type Page = Awaited<ReturnType<typeof start>>
+  it.each<[string, string, (page: Page, project: string) => Promise<void>]>([
+    [
+      'a photo that the user has put there',
+      TWO,
+      async (page, id) => {
+        const { status } = await page.ask(`/v1/projects/${id}/assets:link`, 'POST', {
+          asset_ids: [TWO],
+        })
+        expect(status).toBe(200)
+      },
+    ],
+    [
+      'a card that was imported into it',
+      THREE,
+      async (page, id) => {
+        phone.photo({ id: THREE, rule: 'copies/x' })
+        phone.copies = [{ id: 'copies/x', project: id, title: 'Phone photos' }]
+        await page.lookAtGallery()
+        phone.copies = []
+      },
+    ],
+  ])('arrives on the server with %s', async (_, photo, add) => {
+    const page = await alone()
+    const [{ id }] = project()
+    await add(page, id)
+    // The next look must not take it for one that nobody has touched either.
+    await page.lookAtGallery()
+
+    const mine = await login()
+    expect(await mine.otherLibraries()).toMatchObject([{ scope: '' }])
+    await mine.takeOverLibrary('')
+    await expectOnServer(mine, id, photo)
+  })
+
+  it('arrives on the server after a logout, without a question', async () => {
+    phone.db.exec('DELETE FROM photos')
+    phone.scope = 'server account'
+    phone.photo({ id: ONE, rule: 'first' })
+    const before = await start(phone, server)
+    await before.partLibrary('phone')
+    phone.scope = ''
+    phone.photo({ id: TWO, rule: null })
+    const page = await alone()
+    const [{ id }] = phone.rows<{ id: string }>("SELECT id FROM projects WHERE scope = ''")
+    await page.ask(`/v1/projects/${id}/assets:link`, 'POST', { asset_ids: [TWO] })
+
+    await expectOnServer(await login(), id, TWO)
+  })
+
+  /** The backup sends the photo as well. */
+  async function expectOnServer(page: Page, id: string, photo: string) {
+    await page.lookAtGallery()
+    expect(
+      phone.rows('SELECT 1 FROM inProjects WHERE project = ? AND photo = ?', id, photo)
+    ).toHaveLength(1)
+    server.photo(photo, JUNE)
+    phone.uploaded(photo)
+    await page.sendLibrary()
+    expect(server.projects.get(id)?.title).toBe('Phone photos')
+    expect(server.marks(id, photo)).toBeDefined()
+    expect(changes()).toEqual([])
+  }
+
+  it('does not come along if only something else was made', async () => {
+    const page = await alone()
+    await page.ask('/v1/projects', 'POST', { id: Q, title: 'Trip' })
+    const mine = await login()
+    await mine.takeOverLibrary('')
+    expect(project()).toEqual([{ id: Q, title: 'Trip', scope: 'server account' }])
+    expect(phone.ownTaken).toEqual([])
   })
 })

@@ -1,4 +1,7 @@
 import { callNative, hasPlugin } from '../../shared/native'
+import { linkAssetsToProject } from '../../shared/api/assets'
+import { fromServer } from '../../shared/i18n'
+import { lookAtGallery, putIntoPhoneProject } from '../../shared/library'
 import { loadFile } from '../../shared/api/files'
 
 /** The same name as in `public/share-target.js`. */
@@ -135,6 +138,44 @@ export async function loadSharedPhotos(): Promise<SharedPhotos> {
     await Promise.all(ofNobody.map(({ url }) => cache.delete(url)))
     return { photos, missing: 0, lost: ofNobody.length }
   })
+}
+
+/**
+ * Without a server: puts the photos into the gallery of this phone, unless they are there already,
+ * and into the project. Returns those that did not work, with the reason of the first one.
+ */
+export async function keepSharedPhotos(
+  photos: SharedPhoto[],
+  projectId: string | undefined,
+  onProgress: (done: number) => void
+): Promise<{ failed: Set<string>; reason: string | null }> {
+  const failed = new Set<string>()
+  let reason: string | null = null
+  const files: { key: string; file: object }[] = []
+  for (const [index, { key }] of photos.entries()) {
+    try {
+      files.push({ key, file: await callApp<object>('save', { key }) })
+    } catch (error) {
+      failed.add(key)
+      reason ??= error instanceof Error ? fromServer(error.message) : null
+    }
+    onProgress(index + 1)
+  }
+  if (!files.length) return { failed, reason }
+  const { photos: found } = await callApp<{ photos: (string | null)[] }>('add', {
+    files: files.map(({ file }) => file),
+  })
+  const ids = found.filter((id) => id !== null)
+  if (ids.length) {
+    if (projectId) await linkAssetsToProject(projectId, { assetIds: ids })
+    else await putIntoPhoneProject(ids)
+  }
+  // They are in the library already. With many photos on the phone, this look takes a minute.
+  void lookAtGallery().catch(console.warn)
+  files.forEach(({ key }, index) => {
+    if (!found[index]) failed.add(key)
+  })
+  return { failed, reason }
 }
 
 /** Without keys, all that this account could see, or would see after the next login. */

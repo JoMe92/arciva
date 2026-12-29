@@ -86,7 +86,7 @@ class CardPlugin : Plugin() {
             call.getString("project"),
             title,
             call.getBoolean("copy") ?: false,
-            freeFolder(title ?: call.getString("folder") ?: name, account, call.getString("project")),
+            BackupSettings(context).freeFolder(title ?: call.getString("folder") ?: name, account, call.getString("project")),
             call.getInt("photos") ?: 0,
             call.getBoolean("mobileData") ?: false,
             call.getBoolean("pastLimit") ?: false,
@@ -116,14 +116,6 @@ class CardPlugin : Plugin() {
 
     @PluginMethod
     fun status(call: PluginCall) = call.resolve(status())
-
-    /** Two projects never share a folder, or photos that still wait would go to the wrong one. */
-    private fun freeFolder(title: String, account: String, project: String?): String {
-        val folder = CardImport.folder(title)
-        val taken = BackupSettings(context).imports
-            .filterNot { it.account == account && it.project == project }.map { it.path }
-        return generateSequence(1) { it + 1 }.map { if (it == 1) folder else "$folder $it" }.first { it !in taken }
-    }
 
     private fun release(tree: String) {
         try {

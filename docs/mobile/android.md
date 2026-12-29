@@ -116,7 +116,7 @@ Share photos or videos in the gallery and choose **Arciva**. The app asks where 
 | File | Task |
 | --- | --- |
 | `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
-| `SharedFolder.kt` | Keeps the copies of each account apart. Without Android, so that it can be tested |
+| `SharedFolder.kt` | Keeps the copies of each account apart, and those of a phone without a server. Without Android, so that it can be tested |
 | `SharePlugin.kt` | Tells the page about them |
 
 - If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.

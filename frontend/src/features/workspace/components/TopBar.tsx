@@ -1,5 +1,6 @@
 import ViewSegments from '../../../components/ViewSegments'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
+import { canDo } from '../../../shared/library'
 import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import { ProgressSlot } from '../../hub/progressSlot'
@@ -821,7 +822,7 @@ export function FiltersDialog({
         </div>
         {controls.hasPhonePhotos || controls.source ? (
           <SourceSelect
-            label={t('Phone photos')}
+            label={canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}
             value={controls.source}
             onChange={controls.setSource}
             className="field field--compact"

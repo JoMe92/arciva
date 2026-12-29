@@ -8,7 +8,8 @@ import java.io.IOException
 /**
  * The copies of what other apps have shared. Each belongs to the account that was known when it
  * came, and only this account gets it. Without a known account, it waits for the next login. So
- * nobody sees the photos of somebody else, also if they could not be deleted in time.
+ * nobody sees the photos of somebody else, also if they could not be deleted in time. What comes
+ * while the phone is used without a server belongs to the phone, and to no login that follows.
  *
  * `folder/<owner>/<key>/<name of the photo>`
  */
@@ -78,6 +79,9 @@ class SharedFolder(private val folder: File) {
 
         /** For whoever logs in next. No account has this name. */
         private const val NOBODY = "next"
+
+        /** For the library of the phone without a server. No account has this name, so none gets them. */
+        const val PHONE = "phone"
         val KEY = Regex("\\d{1,20}-\\d{4,9}\\.(image|video)\\.[A-Za-z0-9.+-]{1,80}")
     }
 }

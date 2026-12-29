@@ -179,6 +179,12 @@ export const sendLibrary = () => withLibrary(true, (found, lib) => found.sync(li
 /** After a change of the rules, or for a list that should be up to date. */
 export const lookAtGallery = () => withLibrary<void>(undefined, (found) => found.look())
 
+/** Without a server: photos that the user has brought in, without naming a project. */
+export const putIntoPhoneProject = (ids: readonly string[]) =>
+  withLibrary<void>(undefined, async (_, lib) =>
+    (await import('./phoneProject')).putIntoPhoneProject(lib, ids)
+  )
+
 /** Whether the server has a project, as far as this phone knows. */
 export const isProjectOnServer = (id: string) =>
   withLibrary(true, (found, lib) => found.isOnServer(lib, id))

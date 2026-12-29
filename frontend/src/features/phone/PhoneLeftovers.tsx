@@ -14,6 +14,7 @@ import {
   type WaitingFor,
 } from '../../shared/library'
 import { count, t } from '../../shared/i18n'
+import { needsServer } from '../../shared/native'
 import OtherLibraryDialog from './OtherLibraryDialog'
 import ReplacedDialog from './ReplacedDialog'
 import { useLibraryAction, usePhoneLeftovers, usePhoneQuestions } from './usePhoneLibrary'
@@ -160,7 +161,11 @@ function DropDialog({ photos, onClose }: { photos: Dropped; onClose: () => void 
               )
             : t('None of them has stars or edits.')}
         </p>
-        <p>{t('The gallery of this phone and your server stay as they are.')}</p>
+        <p>
+          {needsServer()
+            ? t('The gallery of this phone stays as it is.')
+            : t('The gallery of this phone and your server stay as they are.')}
+        </p>
         {drop.error ? (
           <p role="alert" className="field-error">
             {drop.error.message}
@@ -203,10 +208,14 @@ export default function PhoneLeftovers() {
   const replaced = questions?.replaced ?? []
   const libraries = questions?.libraries ?? []
   const waiting = useMemo(() => {
+    // There is nobody to send them to.
+    if (needsServer()) return []
     const asked = new Set(questions?.replaced.map(({ id }) => id))
     return (data?.waiting ?? []).filter(({ photo, reason }) => REASONS[reason] && !asked.has(photo))
   }, [data, questions])
   const { gone = [], trashed = [], deleted = [] } = data ?? {}
+  // From the time with a server. Its trash cannot be reached now.
+  const away = needsServer() ? [...trashed, ...deleted] : []
   const dropButton = (photos: OddPhoto[]) =>
     changedOf(photos).length ? (
       <button
@@ -263,17 +272,35 @@ export default function PhoneLeftovers() {
         }
       >
         <p>
-          {count(
-            gone.length,
-            '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.',
-            '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.'
-          )}
+          {needsServer()
+            ? count(
+                gone.length,
+                '{n} photo is not in the gallery any more. If it comes back, Arciva still knows its stars and edits.',
+                '{n} photos are not in the gallery any more. If they come back, Arciva still knows their stars and edits.'
+              )
+            : count(
+                gone.length,
+                '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.',
+                '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.'
+              )}
         </p>
         <ChangedOnes photos={gone} />
         <Names names={namesOf(gone)} />
       </Card>
     ) : null,
-    trashed.length ? (
+    away.length ? (
+      <Card key="away" title={t('Deleted in Arciva')}>
+        <p>
+          {count(
+            away.length,
+            '{n} photo was deleted in Arciva while this phone was connected with a server, so it is not shown here. It is still in the gallery of this phone.',
+            '{n} photos were deleted in Arciva while this phone was connected with a server, so they are not shown here. They are still in the gallery of this phone.'
+          )}
+        </p>
+        <Names names={namesOf(away)} />
+      </Card>
+    ) : null,
+    trashed.length && !away.length ? (
       <Card
         key="trashed"
         title={t('In the trash of Arciva')}
@@ -297,7 +324,7 @@ export default function PhoneLeftovers() {
         <Names names={namesOf(trashed)} />
       </Card>
     ) : null,
-    deleted.length ? (
+    deleted.length && !away.length ? (
       <Card key="deleted" title={t('Deleted in Arciva')} actions={dropButton(deleted)}>
         <p>
           {count(

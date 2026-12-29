@@ -9,6 +9,7 @@ import ProjectPicker from '../features/hub/components/ProjectPicker'
 import { importPhotos } from '../features/hub/importPhotos'
 import {
   forgetSharedPhotos,
+  keepSharedPhotos,
   loadSharedPhotos,
   type SharedPhoto,
 } from '../features/hub/sharedPhotos'
@@ -19,6 +20,7 @@ import { countLabel } from '../features/hub/utils'
 import { ImportIcon } from '../features/workspace/components/icons'
 import { createProject } from '../shared/api/projects'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { needsServer } from '../shared/native'
 import { t, count as countOf } from '../shared/i18n'
 import { formatNumber } from '../shared/format'
 
@@ -87,7 +89,40 @@ export default function Share() {
     // More may be shared while this page is open.
   }, [visit])
 
-  const run = async (destination: () => Promise<string | undefined>) => {
+  /** Without a server, nothing is sent, so nothing can wait for Wi-Fi either. */
+  const keep = async (destination: () => Promise<string | undefined>) => {
+    if (!photos?.length || progress) return
+    setError(null)
+    setProgress({ done: 0, total: photos.length })
+    try {
+      const projectId = await destination()
+      const { failed, reason } = await keepSharedPhotos(photos, projectId, (done) =>
+        setProgress({ done, total: photos.length })
+      )
+      await forgetSharedPhotos(photos.filter(({ key }) => !failed.has(key)).map(({ key }) => key))
+      void queryClient.invalidateQueries({ queryKey: ['projects'] })
+      if (!failed.size) {
+        navigate(projectId ? `/projects/${projectId}` : '/library', { replace: true })
+        return
+      }
+      setPhotos(photos.filter(({ key }) => failed.has(key)))
+      setError(
+        [
+          t('{value} could not be imported. Please try again.', {
+            value: countLabel(failed.size),
+          }),
+          reason,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      )
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t('The import failed. Please try again.'))
+    }
+    setProgress(null)
+  }
+
+  const send = async (destination: () => Promise<string | undefined>) => {
     if (!photos?.length || progress) return
     const bytes = photos.reduce((sum, { file }) => sum + file.size, 0)
     const opened = new DataGate(() => bytes)
@@ -125,6 +160,8 @@ export default function Share() {
     setHalt(null)
     setProgress(null)
   }
+  const alone = needsServer()
+  const run = alone ? keep : send
   const goOn = async () => {
     setAsking(true)
     // The import hears of it by itself.
@@ -220,12 +257,21 @@ export default function Share() {
                   ) : null}
                 </div>
               ) : (
-                <ProjectPicker
-                  onPick={(project) => void run(async () => project.id)}
-                  onCreate={(title) => void run(async () => (await createProject({ title })).id)}
-                  onNone={() => void run(async () => undefined)}
-                  noneLabel={t('Only to the library')}
-                />
+                <>
+                  {alone ? (
+                    <p className="field-hint">
+                      {t(
+                        'The photos are saved in the gallery of this phone, in the album “Shared”. Those that are there already are not saved again.'
+                      )}
+                    </p>
+                  ) : null}
+                  <ProjectPicker
+                    onPick={(project) => void run(async () => project.id)}
+                    onCreate={(title) => void run(async () => (await createProject({ title })).id)}
+                    onNone={() => void run(async () => undefined)}
+                    noneLabel={alone ? t('No project of their own') : t('Only to the library')}
+                  />
+                </>
               )}
             </>
           )}

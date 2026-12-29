@@ -82,18 +82,19 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 ## 5. Without a server
 - [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over
 - [x] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
-- [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library. The app makes the project "Phone photos", and one that nobody has touched does not count as own work when a server is connected (`hasNews`), with a test
-- [ ] 5.15 Screenshots by their album, without a server
-- [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
+- [x] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library. The app makes the project "Phone photos", and one that nobody has touched does not count as own work when a server is connected (`hasNews`), with a test
+- [x] 5.15 Screenshots by their album, without a server
+- [x] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
 - [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
-- [ ] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
-- [ ] 5.16 Photos that other apps share without a server belong to the phone. They never go by themselves to an account that logs in later, with a test. Before the button of 5.1
-- [ ] 5.13 Only selected photos allowed: show these, offer to allow all
+- [x] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
+- [x] 5.16 Photos that other apps share without a server belong to the phone. They never go by themselves to an account that logs in later, with a test. Before the button of 5.1
+- [x] 5.13 Only selected photos allowed: show these, offer to allow all
 - [x] 5.18 The date of photos for which Android has none: many cameras write no time zone, and a copy from a card or another app then counts as taken at the time of the copy. The app reads it from the file, before the button of 5.1. A library of 0.55.1 stays as it is, and nothing is sent again
 - [ ] 5.20 The date of films on the server: the app sends the local time of a film with its distance to UTC, of the time zone on that day. It only counts instead of `QuickTime:CreateDate`: a correction by the user and a local time in the file go first. Without a date, for 1904, 1970 or the future, or more than a day from `CreateDate`, all stays as it is. It has a name in `features.py`, so that the app sends it only to a server that knows it. Films that are there already do not change without a word. Tests for half past midnight in summer and winter, a second account and an older server. Not needed for the next version
 - [x] 5.6 Everything that needs a server is hidden or says so. Tests open each page and count every request that wants to leave the phone
 - [x] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow. Settings of the interface move along, with a test for new keys. The app is killed at each step of the change of address. A failed login leads back to the phone alone
 - [x] 5.8 Logout asks what happens with the library of the phone. The app still knows from before the connection that it was used without a server (`alone`), and would open the library of the phone at once after the server is left. That must not get around the answer: with "Keep locked", nothing of the account is shown there, with a test
+- [ ] 5.17 Try on the phone before the button of 5.1: a logout without a connection, a login that has expired, and "Open on this phone" for an account with very many projects
 - [ ] 5.9 Save the edits as a file and read them again. Offered at the first edit and from time to time
 - [x] 5.14 The interface without an account: the user "this phone", changes and imports without a login
 - [x] 5.19 An app that is newer than its server sends no edits that this server would lose, on any way, and says so. On the phone with a server of version 0.55

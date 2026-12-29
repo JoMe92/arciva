@@ -95,15 +95,29 @@ async function open(path: string, { empty = false } = {}) {
   await waitFor(() => expect(document.querySelector('header')).toBeTruthy())
   await settled()
 }
+/** Nobody has a server here. Only the way to one may name it. */
+const namedServer = () => {
+  const text = document.body.textContent!.replaceAll('Connect with your server', '')
+  return /.{0,60}\b(your|the) server\b.{0,30}/i.exec(text)?.[0]
+}
+
 /** An error page would ask nobody either. */
 const nothingAsked = () => {
+  expect(namedServer()).toBeUndefined()
   expect(screen.queryByRole('alert')).toBeNull()
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 }
 
-const HERE = ['/', '/archive', `/projects/${PROJECT}`, '/library', '/this-phone', '/nothing-here']
-const WITH_SERVER = [
+const HERE = [
+  '/',
   '/share',
+  '/archive',
+  `/projects/${PROJECT}`,
+  '/library',
+  '/this-phone',
+  '/nothing-here',
+]
+const WITH_SERVER = [
   '/trash',
   '/similar',
   '/sort-out',
@@ -135,6 +149,146 @@ it.each(HERE)('asks nobody for anything on %s', async (path) => {
   await open(path)
   expect(screen.queryByText('This page needs a server')).toBeNull()
   nothingAsked()
+})
+
+it('shows the albums, and which photos Android allows', async () => {
+  phone.access = 'none'
+  phone.allows = 'selected'
+  phone.rules = [{ id: 'first', albums: ['cam'], project: null, title: null }]
+  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true, rule: 'first' }]
+  await open('/this-phone')
+  expect(screen.queryByText('Camera')).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow photos…' }))
+  expect(await screen.findByText(/only the photos that you have selected/)).toBeInTheDocument()
+  phone.allows = 'all'
+  fireEvent.click(screen.getByRole('button', { name: 'Select more or allow all…' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Change Camera' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Photos of this phone' })
+  // Nothing about a backup, which there is not.
+  expect(dialog).not.toHaveTextContent(/back|mobile data/i)
+  expect(screen.queryByRole('button', { name: 'Remove Camera' })).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add albums' }))
+  expect(await screen.findByText('Now in “Phone photos”')).toBeInTheDocument()
+  nothingAsked()
+})
+
+it('says of no change that it waits, and what was deleted while there was a server', async () => {
+  phone.photo({ id: idOf('2222'), state: 'trashed' })
+  phone.photo({ id: idOf('3333'), state: 'deleted' })
+  await open('/this-phone')
+  const { send } = await import('../../shared/api/send')
+  const body = JSON.stringify({ asset_ids: [PHOTO], rating: 4 })
+  const url = `/v1/projects/${PROJECT}/assets/interactions:apply`
+  expect((await send(url, { method: 'POST', body })).ok).toBe(true)
+  expect(phone.rows('SELECT kind FROM changes WHERE photo = ?', PHOTO)).toContainEqual({
+    kind: 'phone-marks',
+  })
+  expect(await screen.findByText(/^2 photos were deleted in Arciva while/)).toBeInTheDocument()
+  await settled()
+  expect(screen.queryByRole('region', { name: 'Changes that wait' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Open the trash' })).toBeNull()
+  nothingAsked()
+})
+
+it('says what to do if Android does not ask any more', async () => {
+  phone.access = phone.allows = 'none'
+  await open('/this-phone')
+  fireEvent.click(await screen.findByRole('button', { name: 'Allow photos…' }))
+  expect(await screen.findByText(/Allow it in the settings of Android/)).toBeInTheDocument()
+})
+
+it.each(['/library', `/projects/${PROJECT}`])('copies a memory card from %s', async (path) => {
+  let status = {}
+  const started: Record<string, unknown>[] = []
+  const copied = idOf('cccc')
+  phone.withCards((method, options) => {
+    if (method === 'choose')
+      return {
+        tree: 'content://card',
+        name: 'DCIM',
+        photos: 1,
+        bytes: 1,
+        freeBytes: 1e9,
+        canCopy: true,
+      }
+    if (method === 'start') {
+      started.push(options)
+      const project = options.project as string
+      phone.photo({ id: copied, rule: 'copies/x' })
+      phone.copies = [{ id: 'copies/x', project, title: 'Trip' }]
+      status = { name: 'DCIM', copy: true, photos: 1, done: 1, sending: 'a.jpg' }
+      setTimeout(() => (status = { ...status, finished: true, sending: null, failed: [] }))
+    }
+    return status
+  })
+  await open(path)
+  fireEvent.click(screen.getAllByRole('button', { name: /^(Import photos|Add photos)$/ })[0])
+  fireEvent.click(await screen.findByRole('button', { name: /Memory card or drive/ }))
+  expect(await screen.findByText(/^The photos are copied to this phone/)).toBeInTheDocument()
+  expect(screen.queryByRole('checkbox', { name: /Copy to this phone/ })).toBeNull()
+  const title = screen.queryByLabelText(/New project/)
+  if (title) fireEvent.change(title, { target: { value: 'Trip' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 photo' }))
+  expect(
+    await screen.findByText('You can take the card out. The photos are on this phone.', undefined, {
+      timeout: 5_000,
+    })
+  ).toBeInTheDocument()
+  expect(started).toMatchObject([{ account: 'this-phone', copy: true }])
+  if (!title) expect(started[0].project).toBe(PROJECT)
+  await waitFor(() =>
+    expect(phone.rows('SELECT project FROM inProjects WHERE photo = ?', copied)).toEqual([
+      { project: started[0].project },
+    ])
+  )
+  nothingAsked()
+})
+
+it.each([
+  ['a project', 'Trip'],
+  ['none', 'No project of their own'],
+])('keeps a shared photo on the phone, with %s', async (_, choice) => {
+  const [saved, broken] = [idOf('cccc'), '2']
+  let waiting = [
+    { key: '1', name: 'a.jpg', type: 'image/jpeg' },
+    { key: broken, name: 'b.xyz', type: 'image/xyz' },
+  ]
+  const kept: unknown[] = []
+  phone.withShared((method, options) => {
+    if (method === 'save') {
+      if (options.key === broken) throw new Error('This phone does not accept this kind of file.')
+      return { volume: 'v', id: 7 }
+    }
+    if (method === 'add') {
+      kept.push(options.files)
+      phone.photo({ id: saved, rule: null })
+      return { photos: [saved] }
+    }
+    if (method === 'forget')
+      waiting = waiting.filter(({ key }) => !(options.keys as string[]).includes(key))
+    return { photos: waiting, failed: 0, hasNew: false }
+  })
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:', revokeObjectURL() {} }))
+  const nowhere = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    String(url).includes('/_phone/shared/') ? new Response('photo') : nowhere(url, init)
+  )
+  await open('/share')
+  // Nothing happens before the user says where they go.
+  expect(kept).toEqual([])
+  fireEvent.click(await screen.findByRole('button', { name: choice }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/does not accept this kind of file/)
+  expect(kept).toEqual([[{ volume: 'v', id: 7 }]])
+  // What did not work stays, and only that.
+  expect(waiting.map(({ key }) => key)).toEqual([broken])
+  expect(
+    phone.rows(
+      'SELECT p.title FROM inProjects i JOIN projects p ON p.id = i.project WHERE photo = ?',
+      saved
+    )
+  ).toEqual([{ title: choice === 'Trip' ? 'Trip' : 'Phone photos' }])
+  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 })
 
 it('begins on the start page, and not with the welcome of a new account', async () => {
@@ -217,6 +371,24 @@ it('opens a photo of the library and of a project, and the filters', async () =>
   expect(screen.queryByText('Collages, books and films')).toBeNull()
   fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
   await settled()
+  nothingAsked()
+})
+
+it('knows screenshots by their album, and no other kind', async () => {
+  phone.photo({ id: idOf('2222'), kind: 'screenshot' })
+  await open('/library')
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+  const kind = await screen.findByRole('combobox', { name: 'Kind' })
+  expect(
+    within(kind)
+      .getAllByRole('option')
+      .map((option) => option.textContent)
+  ).toEqual(['All kinds of photos', 'Without screenshots', 'Only screenshots'])
+  const shown = () => screen.queryAllByRole('button', { name: /^\d{4}\.jpg/ }).length
+  await waitFor(() => expect(shown()).toBe(2))
+  fireEvent.change(kind, { target: { value: 'phone:screenshot' } })
+  await waitFor(() => expect(shown()).toBe(1))
+  expect(screen.getByRole('button', { name: /^2222\.jpg/ })).toBeInTheDocument()
   nothingAsked()
 })
 
@@ -311,6 +483,8 @@ async function pressEverything(path: string, first: string[]) {
     for (const link of document.querySelectorAll('a'))
       if (isWithServer(link.href)) problems.add(`${after}: a link to ${link.pathname}`)
     if (screen.queryByText('This page needs a server')) problems.add(`${after}: the page`)
+    const named = namedServer()
+    if (named) problems.add(`${after}: ${named}`)
     // What is behind an error is not seen.
     if (screen.queryByRole('button', { name: 'Reload' })) problems.add(`${after}: an error`)
   }
@@ -355,7 +529,7 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
   ['/archive', [], ['HEADER > More actions']],
   ['/library', [], ['Add to project > Create', 'HEADER > Settings']],
-  ['/this-phone', [], ['MAIN > Which photos']],
+  ['/this-phone', [], ['MAIN > Add albums']],
   [
     `/projects/${PROJECT}`,
     ['HEADER > Detail', 'HEADER > Edit'],

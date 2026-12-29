@@ -178,8 +178,8 @@ const texts: Texts = {
   'The photos stay in the gallery. Under “This phone”, you can bring them back with their stars and edits.':
     'Die Fotos bleiben in der Galerie. Unter „Dieses Handy“ kannst du sie mit Sternen und Bearbeitungen zurückholen.',
   'Also from this phone': 'Auch von diesem Handy',
-  'Needs Android 11 or newer. Delete them in the gallery app instead.':
-    'Braucht Android 11 oder neuer. Lösche sie stattdessen in der Galerie-App.',
+  'Only from Android 11, because older versions have no trash. Delete them in the gallery app instead.':
+    'Erst ab Android 11, denn ältere Versionen haben keinen Papierkorb. Lösche sie stattdessen in der Galerie-App.',
   'The photos go to the trash of this phone. Android asks you once more.':
     'Die Fotos kommen in den Papierkorb dieses Handys. Android fragt dich noch einmal.',
   'Delete from this phone…': 'Von diesem Handy löschen…',
@@ -422,6 +422,8 @@ const texts: Texts = {
   'Pictures are not loaded with mobile data.': 'Bilder werden mit mobilen Daten nicht geladen.',
 
   // pages/ThisPhone.tsx
+  'Arciva is still reading the gallery of this phone. Your photos will appear here.':
+    'Arciva liest noch die Galerie dieses Handys. Deine Fotos erscheinen hier.',
   'You use Arciva without a server. Arciva sends nothing from this phone, and there is no backup: your ratings, projects and edits are only here.':
     'Du nutzt Arciva ohne Server. Arciva sendet nichts von diesem Handy, und es gibt keine Sicherung: Deine Bewertungen, Projekte und Bearbeitungen sind nur hier.',
 

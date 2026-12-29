@@ -92,7 +92,9 @@ export default function RemoveDialog({
               title: t('Also from this phone'),
               text:
                 trash.data === false
-                  ? t('Needs Android 11 or newer. Delete them in the gallery app instead.')
+                  ? t(
+                      'Only from Android 11, because older versions have no trash. Delete them in the gallery app instead.'
+                    )
                   : t('The photos go to the trash of this phone. Android asks you once more.'),
               disabled: !trash.data,
             },

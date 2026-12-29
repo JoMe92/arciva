@@ -10,6 +10,7 @@ export interface ModalShellProps {
   title: string
   subtitle?: string
   onClose: () => void
+  /** Locks every built-in way to close. A custom footer can still stop the work. */
   closeDisabled?: boolean
   onPrimary?: () => void
   /** The primary button submits this form instead of calling `onPrimary`. */
@@ -72,36 +73,26 @@ const ModalShell: React.FC<ModalShellProps> = ({
   useReportDialog(title, covers, panelRef)
   useDialogFocus(panelRef, covers)
 
+  const closeButton = (label: string) => (
+    <button type="button" onClick={onClose} disabled={closeDisabled} className="btn btn--secondary">
+      {label}
+    </button>
+  )
+
   const renderFooterRight = () => {
     if (done) {
       return (
         <>
           {footerRight}
-          {/* Outlined: it starts nothing, the changes are saved already. */}
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={closeDisabled}
-            className="btn btn--secondary"
-          >
-            {t('Done')}
-          </button>
+          {closeButton(t('Done'))}
         </>
       )
     }
     if (footerRight) return footerRight
-    if (!primaryLabel || !(onPrimary || formId)) {
-      return (
-        <button type="button" onClick={onClose} className="btn btn--secondary">
-          {t('Close')}
-        </button>
-      )
-    }
+    if (!primaryLabel || !(onPrimary || formId)) return closeButton(t('Close'))
     return (
       <>
-        <button type="button" onClick={onClose} className="btn btn--secondary">
-          {t('Cancel')}
-        </button>
+        {closeButton(t('Cancel'))}
         <button
           type={formId ? 'submit' : 'button'}
           form={formId}
@@ -125,9 +116,9 @@ const ModalShell: React.FC<ModalShellProps> = ({
         tabIndex={-1}
         onKeyDown={(event) => {
           trapTab(event, panelRef.current)
-          if (event.key !== 'Escape' || closeDisabled) return
+          if (event.key !== 'Escape') return
           event.stopPropagation()
-          onClose()
+          if (!closeDisabled) onClose()
         }}
         className={`dialog-panel w-full shadow-2xl outline-none ${wide ? 'h-[94dvh] lg:h-[min(90dvh,820px)] lg:max-w-6xl' : 'max-w-2xl'}`}
       >

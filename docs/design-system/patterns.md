@@ -79,7 +79,7 @@ For direct actions use the table below. A request to the assistant follows [AI-1
 | Cannot be undone (empty the trash) | Asks in a dialog that says what is lost, with `.btn--danger` |
 | Cannot be undone and is large (project) | Also asks for the name |
 
-"Cancel" always is the way out, and never the highlighted button.
+Until confirmation, "Cancel" is the way out and is never highlighted. Once deletion starts, the [dialog](components.md#dialog) stays open until the result arrives. If deletion fails, show the error (SAVE-4).
 
 ## Feedback
 

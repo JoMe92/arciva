@@ -308,7 +308,8 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - **A dialog that only shows something**, such as the info of a photo: `OverlayDialog`, which has only "×".
 - The word for not doing it is "Cancel". Two buttons never do the same.
 - The button of the [assistant](#assistant) is before the "×", once the AI is switched on. A question with `danger` has none.
-- Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
+- Escape and "×" close the dialog. The focus goes in and back to the button that opened it.
+- Use `closeDisabled` in `ModalShell` while the dialog must wait for a result. It disables "×" and the standard "Cancel", "Close" or "Done" button. Escape and Back on Android leave this dialog and any underneath open. If the task can be stopped, give it its own action in `footerRight`, such as "Cancel export" (DLG-7, FB-13).
 - A dialog with several views, such as `ImportDialog.tsx`, has `steady`: the same room for each of them, so that it does not jump.
 - Forms use `formId`, so that Enter sends them.
 - Confirming needs only a sentence and two buttons. To delete a project, its name is typed.

@@ -49,6 +49,18 @@ A dialog SHALL take the focus when it opens, keep it inside, close with Escape u
 - **WHEN** the last control of a dialog has the focus, the assistant is beside it, and a user presses Tab
 - **THEN** the first control of the assistant has the focus
 
+### Requirement: Closing a busy dialog
+While a dialog must wait for an action to finish, it SHALL disable "×" and its default "Cancel", "Close" or "Done" button. Escape and Back on Android SHALL close neither that dialog nor any dialog underneath. The user SHALL still be able to stop a cancellable action with its own button.
+
+#### Scenario: Deleting for good
+- **WHEN** a user confirms emptying the trash and the server has yet to answer
+- **THEN** "Cancel" and "×" are disabled and the dialog stays open even on Escape or Back
+- **AND** if deletion fails, the user sees the error
+
+#### Scenario: Cancelling an export
+- **WHEN** an export is running and the dialog cannot be closed
+- **THEN** the user can still choose "Cancel export" to stop the export
+
 ### Requirement: Messages can be read in peace
 A message about what just happened SHALL stay long enough to use its action, SHALL wait while the pointer or the focus is on it, and SHALL have a button to close it. A failure SHALL stay until it is closed.
 

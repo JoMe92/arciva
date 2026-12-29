@@ -164,7 +164,8 @@ Use the [names and states](agents.md#reading-the-screen) of controls to follow a
 - Use the elements of HTML before `role`. A `div` with `onClick` is not a button.
 - Shortcuts are one letter, do nothing while the user writes, are named in the `title` ("Export (E)"), and are in the [list for users](../user-guide/shortcuts.md) and in `shared/shortcuts.ts`, which `?` shows. Use `useShortcuts` for them.
 - One letter means the same on every page: E exports, I is the info, R turns, L adds to a project, A opens the assistant. With Shift, P, L and A go to the pages Projects, Library and Archive. Browsers keep many keys with Ctrl and Alt for themselves.
-- Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them.
+- Keep exactly one `h1` while a page loads, when it is empty and when something goes wrong (KEY-7). On compact screens `AppHeader` supplies it. On wide screens put `PageTitle.tsx` before the content that changes. For example, “Import” stays the page title and “No shared photos” or “Import 2 photos” follows as an `h2` (KEY-11).
+- Pictures have an `alt`, which is empty if the name is beside them.
 - If a button has an `aria-label`, it contains the words that are on the button, one after the other: "Auto exposure" for "Auto". Who controls the page by voice says what they see. This counts for the translation as well: "Auto: Belichtung", not "Belichtung automatisch".
 - A heading is at most one level below the one before it. The name of a part that opens and closes is a heading with the button in it.
 

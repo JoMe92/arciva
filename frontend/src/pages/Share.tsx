@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
+import PageTitle from '../components/PageTitle'
 import { tellChange } from '../shared/mobileData'
 import ProjectPicker from '../features/hub/components/ProjectPicker'
 import { importPhotos } from '../features/hub/importPhotos'
@@ -91,6 +92,7 @@ function AddingPhotos() {
 /** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
   const { compact } = useCompactLayout()
+  const title = t('Import')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { key: visit } = useLocation()
@@ -203,9 +205,10 @@ export default function Share() {
 
   return (
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
-      <AppHeader title={t('Import')} />
+      <AppHeader title={title} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex min-h-full max-w-xl flex-col gap-4 p-4">
+          <PageTitle className="sr-only">{title}</PageTitle>
           {photos === null ? (
             <Loading>{t('Loading the photos…')}</Loading>
           ) : !photos.length ? (
@@ -225,9 +228,9 @@ export default function Share() {
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
-                <h1 className="text-lg font-semibold">
+                <h2 className="text-lg font-semibold">
                   {t('Import {value}', { value: countLabel(photos.length) })}
-                </h1>
+                </h2>
                 {progress ? null : (
                   <button
                     type="button"

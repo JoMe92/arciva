@@ -336,11 +336,11 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | KEY-4 | The elements of HTML come before `role`. A `div` with `onClick` is not a button | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-5 | A shortcut is one letter, does nothing while the user writes, is named in the `title` of its button, and is in the list that `?` shows | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-6 | One letter means the same on every page | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
-| KEY-7 | Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-7 | Every page has exactly one `h1` in every state. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `NotFound.test.tsx`, `Share.test.tsx`, Eye |
 | KEY-8 | Text has a contrast of at least 4.5 to 1 and icons, marks, field outlines, slider tracks and the focus ring at least 3 to 1 against their surroundings | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
 | KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
-| KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
+| KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, `NotFound.test.tsx`, `Share.test.tsx`, Eye |
 | KEY-12 | Within the active view, a control can be identified by its role, name and group. Its state and the result of using it are available without seeing its colour or position | [Reading the screen](agents.md#reading-the-screen) | `Library.test.tsx`, Eye |
 
 ## Wording

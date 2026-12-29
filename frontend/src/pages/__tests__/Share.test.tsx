@@ -1,12 +1,14 @@
 import React from 'react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import Share from '../Share'
 import { forgetSharedPhotos, loadSharedPhotos } from '../../features/hub/sharedPhotos'
 import { createProject, listProjects, type ProjectApiResponse } from '../../shared/api/projects'
 import { initDirectUpload, initUpload, putUpload } from '../../shared/api/uploads'
+import german from '../../locales/de'
+import { setTexts, t } from '../../shared/i18n'
 import { ThemeProvider } from '../../shared/theme'
 
 vi.mock('../../features/hub/sharedPhotos', () => ({
@@ -29,6 +31,16 @@ const project = (id: string, archived = false) =>
   ({ id, title: id, archived, preview_images: [] }) as unknown as ProjectApiResponse
 const shared = (name: string) => ({ key: name, file: new File(['x'], name) })
 const Project = () => <p>Project {useParams().id}</p>
+
+function expectHeadings(detail?: string) {
+  const title = screen.getByRole('heading', { level: 1 })
+  expect(title).toHaveAccessibleName('Import')
+  if (detail) {
+    const heading = screen.getByRole('heading', { level: 2 })
+    expect(title).toAppearBefore(heading)
+    expect(heading).toHaveAccessibleName(detail)
+  }
+}
 
 const show = () =>
   render(
@@ -58,10 +70,10 @@ describe('Share', () => {
     })
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Old', true)])
     vi.mocked(createProject).mockResolvedValue(project('Baltic'))
-    show()
   })
 
   it('imports into a project and opens it', async () => {
+    show()
     fireEvent.click(await screen.findByRole('button', { name: 'Alps' }))
     expect(await screen.findByText('Project Alps')).toBeInTheDocument()
     expect(initUpload).toHaveBeenCalledTimes(2)
@@ -70,10 +82,10 @@ describe('Share', () => {
   })
 
   it('still says what was lost when more is shared while it is open', async () => {
-    cleanup()
     vi.mocked(loadSharedPhotos).mockResolvedValueOnce({ photos: [], missing: 0, lost: 2 })
     show()
     await screen.findByText(/^2 photos could not be read/)
+    expectHeadings('No shared photos')
     fireEvent.click(screen.getByRole('link', { name: 'Share more' }))
     await screen.findByText('Import 2 photos')
     expect(screen.getByText(/^2 photos could not be read/)).toBeInTheDocument()
@@ -84,6 +96,7 @@ describe('Share', () => {
   })
 
   it('imports into a new project', async () => {
+    show()
     fireEvent.change(await screen.findByLabelText('Name of a new project'), {
       target: { value: ' Baltic ' },
     })
@@ -93,13 +106,21 @@ describe('Share', () => {
   })
 
   it('keeps photos that could not be imported', async () => {
+    show()
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    let finish!: () => void
+    const uploading = new Promise<void>((resolve) => (finish = resolve))
     vi.mocked(putUpload).mockImplementation(async (_id, file) => {
+      await uploading
       if ((file as File).name === '2.jpg') throw new Error('offline')
       return { ok: true, bytes: 1 }
     })
     fireEvent.click(await screen.findByRole('button', { name: 'Only to the library' }))
+    await screen.findByRole('progressbar', { name: 'Imported photos' })
+    expectHeadings('Import 2 photos')
+    finish()
     expect(await screen.findByRole('alert')).toHaveTextContent('1 photo could not be imported')
+    expectHeadings('Import 1 photo')
     expect(forgetSharedPhotos).toHaveBeenCalledWith(['1.jpg'])
 
     vi.mocked(putUpload).mockResolvedValue({ ok: true, bytes: 1 })
@@ -111,11 +132,34 @@ describe('Share', () => {
   })
 
   it('says what the page is for when nothing was shared', async () => {
-    cleanup()
     vi.mocked(loadSharedPhotos).mockResolvedValue({ photos: [], missing: 0, lost: 0 })
     show()
     expect(await screen.findByRole('heading', { name: 'No shared photos' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'To the library' }))
     expect(await screen.findByText('Library page')).toBeInTheDocument()
+  })
+
+  describe.each(['en', 'de'])('page headings (%s)', (language) => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      setTexts({})
+    })
+
+    it.each([390, 1440])('keeps one title as photos arrive at %i px', async (width) => {
+      vi.stubGlobal('innerWidth', width)
+      if (language === 'de') setTexts(german.texts, german.fromServer)
+      vi.mocked(loadSharedPhotos).mockResolvedValueOnce({ photos: [], missing: 0, lost: 0 })
+      show()
+      expect(screen.getByText(t('Loading the photos…'))).toBeInTheDocument()
+      expectHeadings()
+
+      await screen.findByText(t('No shared photos'))
+      expectHeadings(t('No shared photos'))
+
+      fireEvent.click(screen.getByRole('link', { name: 'Share more' }))
+      const count = language === 'de' ? '2 Fotos importieren' : 'Import 2 photos'
+      await screen.findByText(count)
+      expectHeadings(count)
+    })
   })
 })

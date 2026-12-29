@@ -120,9 +120,17 @@ A page below one of these places SHALL mark its place. "This phone" belongs to t
 - **WHEN** a user opens the color profiles at 360 px width
 - **THEN** all four places are in the bar at the bottom with their words, and "Color profiles" is marked
 
+### Requirement: Page headings
+On compact and wide screens, the page for an unknown address and the page that receives shared photos SHALL each have exactly one `h1` naming the page in the language of the interface. A heading for the current state SHALL follow it as an `h2`.
+
 #### Scenario: Unknown address
 - **WHEN** a user opens an address that does not exist
-- **THEN** a page says so, and leads to the projects and the library
+- **THEN** “Page not found” is the page heading and “This page does not exist” is the subheading
+- **AND** the page leads to the projects and the library
+
+#### Scenario: Photos from another app
+- **WHEN** Arciva looks for shared photos, finds none, imports photos or reports a failure
+- **THEN** “Import” stays the page heading and any message heading or photo count appears below it
 
 ### Requirement: Project tiles
 The start page and the archive SHALL show projects as tiles of equal cover height, with the number of photos and always in the same order and size, and with at least two tiles per row. A tap anywhere on a tile except its menu SHALL open the project.

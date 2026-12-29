@@ -204,7 +204,7 @@ fn try_jpeg_region(
             }
             Source::Path(path) => {
                 let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-                let reader = BufReader::with_capacity(128 * 1024, file);
+                let reader = jpeg::Buffered(BufReader::with_capacity(128 * 1024, file));
                 photo::jpeg_region(reader, edits, quarters, rect, long_edge)
             }
         })

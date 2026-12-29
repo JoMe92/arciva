@@ -3,7 +3,7 @@
 use image::{metadata::Orientation, RgbImage};
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use rayon::prelude::*;
-use std::io::{BufRead, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use zune_jpeg::zune_core::{colorspace::ColorSpace, options::DecoderOptions};
 use zune_jpeg::{JpegDecoder, SampleRatios, ScanlineReadStatus, ScanlineStatus};
 
@@ -11,6 +11,37 @@ use zune_jpeg::{JpegDecoder, SampleRatios, ScanlineReadStatus, ScanlineStatus};
 const MIN_PIXELS_PER_BAND: u32 = 1_000_000;
 const START_OF_FRAME: u8 = 0xC0;
 const START_OF_SCAN: u8 = 0xDA;
+
+/// The Huffman decoder frequently looks a few bytes ahead and then rewinds.
+/// BufReader::seek would discard the entire buffer at each such step.
+pub struct Buffered<R>(pub BufReader<R>);
+
+impl<R: Read> Read for Buffered<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+impl<R: Read> BufRead for Buffered<R> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        self.0.fill_buf()
+    }
+
+    fn consume(&mut self, amount: usize) {
+        self.0.consume(amount);
+    }
+}
+
+impl<R: Read + Seek> Seek for Buffered<R> {
+    fn seek(&mut self, from: SeekFrom) -> io::Result<u64> {
+        if let SeekFrom::Current(delta) = from {
+            self.0.seek_relative(delta)?;
+            self.0.stream_position()
+        } else {
+            self.0.seek(from)
+        }
+    }
+}
 
 /// The same decoder as `image`, with just a stripe of decoded pixels in memory.
 pub struct Scanlines<R> {
@@ -193,6 +224,17 @@ fn find_segments(jpeg: &[u8]) -> Option<(usize, std::ops::Range<usize>)> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn scanline_rewinds_keep_the_unread_buffer() {
+        let mut input = Buffered(BufReader::with_capacity(8, Cursor::new(b"abcdefghijk")));
+        let mut bytes = [0; 6];
+        input.read_exact(&mut bytes).unwrap();
+        assert_eq!(input.seek(SeekFrom::Current(-4)).unwrap(), 2);
+        assert_eq!(input.0.buffer(), b"cdefgh");
+        input.read_exact(&mut bytes).unwrap();
+        assert_eq!(&bytes, b"cdefgh");
+    }
 
     #[test]
     fn scanlines_require_an_upright_single_scan_jpeg() {

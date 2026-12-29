@@ -643,9 +643,12 @@ describe('a logout', () => {
       expect(phone.rows(`SELECT rating, editsJson FROM inProjects WHERE photo = '${ONE}'`)).toEqual(
         [{ rating: 5, editsJson: JSON.stringify({ quick_fix: GRAIN }) }]
       )
-      expect(phone.rows(`SELECT project FROM inProjects WHERE photo = '${TWO}'`)).toEqual([
-        { project: Q },
-      ])
+      // Without a star, a color or an edit, it does not count as changed.
+      expect(
+        phone.rows(
+          `SELECT project, rating, label, flag, editsJson FROM inProjects WHERE photo = '${TWO}'`
+        )
+      ).toEqual([{ project: Q, rating: null, label: null, flag: 'picked', editsJson: null }])
     })
 
     it('changes nothing without an answer', async () => {

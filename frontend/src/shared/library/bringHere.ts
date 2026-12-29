@@ -26,8 +26,12 @@ async function read<T>(path: string): Promise<T | null> {
 
 const time = (value: string | null | undefined) => (value && Date.parse(value)) || Date.now()
 
-const flagOf = ({ picked, rejected }: AssetListItem) =>
-  rejected ? 'rejected' : picked ? 'picked' : 'none'
+/** Nothing where nobody has said anything. Otherwise every photo would count as a changed one. */
+const marksOf = ({ rating, color_label, picked, rejected }: AssetListItem) => [
+  rating || null,
+  color_label && color_label !== 'None' ? color_label : null,
+  rejected ? 'rejected' : picked ? 'picked' : null,
+]
 
 /** Photos with the same values share a statement, as most of them have none. */
 function alike<T>(items: readonly T[], valuesOf: (item: T) => (string | number | null)[]) {
@@ -97,11 +101,7 @@ function photoSteps(lib: Library, project: string, items: readonly AssetListItem
         ],
       }))
     ),
-    ...update('phone-marks', ['rating', 'label', 'flag'], (item) => [
-      item.rating ?? 0,
-      item.color_label ?? 'None',
-      flagOf(item),
-    ]),
+    ...update('phone-marks', ['rating', 'label', 'flag'], marksOf),
     ...update('phone-edits', ['editsJson'], ({ metadata_state }) => {
       const { quick_fix } = metadata_state?.edits ?? {}
       return [quick_fix ? JSON.stringify({ quick_fix }) : null]

@@ -338,6 +338,12 @@ A logout SHALL ask what happens with the library of the phone if there is one: k
 - **WHEN** a user logs out and opens the library on this phone, changes a photo, and logs in again
 - **THEN** the account gets the library back with the change and without a question, and no other account hears of it in between
 
+#### Scenario: What the server has stays visible
+- **WHEN** the server has photos, projects, stars and edits of this phone, some of them from other devices, and the user opens the library on this phone at the logout
+- **THEN** the phone shows them as they were on the server right before
+- **AND** the next login of this account sends only what was changed since
+- **AND** if the server does not send them, the user stays logged in and nothing changes
+
 #### Scenario: Removed
 - **WHEN** a user removes the library at the logout
 - **THEN** the app asks once more and says how many changes are lost, the photos stay in the gallery, and nothing on the server changes

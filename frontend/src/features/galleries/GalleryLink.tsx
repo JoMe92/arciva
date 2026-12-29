@@ -5,6 +5,7 @@ import { OverflowMenu } from '../../components/OverflowMenu'
 import { galleryLink, type Gallery } from '../../shared/api/galleries'
 import { rich, t } from '../../shared/i18n'
 import { isTouchDevice } from '../../shared/photoFiles'
+import { shareWithDevice } from '../../shared/share'
 import { galleryMessage } from './message'
 import { onlyHere, serverHost, serverReach, useInternet } from './reach'
 
@@ -83,6 +84,7 @@ export function GalleryLink({
   const inputRef = useRef<HTMLInputElement>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
   const [message, setMessage] = useState('')
+  const [failedLink, setFailedLink] = useState<string | null>(null)
   /** The text for others, if the browser does not offer the clipboard. */
   const [text, setText] = useState<string | null>(null)
   useEffect(() => textRef.current?.select(), [text])
@@ -108,7 +110,9 @@ export function GalleryLink({
 
   const link = galleryLink(gallery)
   const closed = onlyHere(gallery)
+  const shareFailed = !closed && failedLink === link
   const copy = async () => {
+    setFailedLink(null)
     setText(null)
     try {
       await navigator.clipboard.writeText(link)
@@ -131,13 +135,19 @@ export function GalleryLink({
       setMessage(t('The message is selected. Copy it from here.'))
     }
   }
-  const share = () =>
-    // Closing the share sheet is not a failure.
-    void navigator.share({ title: gallery.title, url: link }).catch(() => undefined)
+  const share = async () => {
+    setMessage('')
+    const result = await shareWithDevice({ title: gallery.title, url: link })
+    setFailedLink(result === 'failed' ? link : null)
+  }
 
   const send: MenuItem =
-    isTouchDevice() && typeof navigator.share === 'function'
-      ? { key: 'send', label: t('Send to…'), onSelect: share }
+    shareFailed || (isTouchDevice() && typeof navigator.share === 'function')
+      ? {
+          key: 'send',
+          label: shareFailed ? t('Try again') : t('Send to…'),
+          onSelect: () => void share(),
+        }
       : { key: 'message', label: t('Copy message'), onSelect: () => void copyMessage() }
   // Until it has arrived there, visitors see nothing.
   const visible = !gallery.on_host || gallery.published
@@ -175,6 +185,11 @@ export function GalleryLink({
           visit(main)
         )}
         {children}
+        {!closed && (!menu || shareFailed) ? (
+          <button type="button" onClick={send.onSelect} className="btn btn--secondary">
+            {send.label}
+          </button>
+        ) : null}
         {menu ? (
           <GalleryMenu
             gallery={gallery}
@@ -197,17 +212,13 @@ export function GalleryLink({
                       onSelect: () => navigate(`/galleries/${gallery.id}`),
                     },
                   ]),
-              ...(closed ? [] : [send, ...publish]),
+              ...(closed || shareFailed ? [] : [send]),
+              ...(closed ? [] : publish),
               ...menu,
             ]}
           />
         ) : (
           <>
-            {closed ? null : (
-              <button type="button" onClick={send.onSelect} className="btn btn--secondary">
-                {send.label}
-              </button>
-            )}
             {visible && (!closed || possible) ? visit('btn btn--secondary') : null}
             <Link to={`/galleries/${gallery.id}`} onClick={onManage} className="btn btn--secondary">
               {t('Manage')}
@@ -223,6 +234,11 @@ export function GalleryLink({
           {message}
         </span>
       </div>
+      {shareFailed ? (
+        <p role="alert" className="message message--danger">
+          {t('This device could not share the link. Try again or copy the link.')}
+        </p>
+      ) : null}
       {text !== null ? (
         <textarea
           ref={textRef}

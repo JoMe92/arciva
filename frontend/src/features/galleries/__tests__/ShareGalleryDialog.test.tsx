@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ShareGalleryDialog } from '../ShareGalleryDialog'
+import { GalleryLink } from '../GalleryLink'
 import { MemoryRouter } from 'react-router-dom'
 import * as api from '../../../shared/api/galleries'
 import {
@@ -97,6 +98,8 @@ const ONLINE = {
 }
 
 describe('ShareGalleryDialog', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   beforeEach(() => {
     vi.clearAllMocks()
     auth.is_owner = true
@@ -279,6 +282,67 @@ describe('ShareGalleryDialog', () => {
     )
     expect(screen.queryByRole('button', { name: 'Send to…' })).toBeNull()
   })
+
+  it.each(['dialog', 'menu'])(
+    'keeps the link after a failed share from the %s and treats cancellation quietly',
+    async (source) => {
+      server.origin = 'http://192.168.1.5:8000'
+      const url = `${server.origin}/g/secret`
+      const share = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('private details'))
+        .mockRejectedValueOnce(new DOMException('', 'AbortError'))
+        .mockRejectedValueOnce(new Error())
+      const writeText = vi.fn()
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+      vi.stubGlobal(
+        'navigator',
+        Object.assign(Object.create(navigator), { share, clipboard: { writeText } })
+      )
+      if (source === 'dialog') {
+        open()
+        await submit()
+      } else {
+        render(
+          <QueryClientProvider client={new QueryClient()}>
+            <MemoryRouter>
+              <GalleryLink gallery={CREATED} menu={[]} onPublish={vi.fn()} />
+            </MemoryRouter>
+          </QueryClientProvider>
+        )
+      }
+      const send = async () => {
+        if (source === 'menu')
+          fireEvent.click(screen.getByRole('button', { name: 'Actions for Norway' }))
+        const action = await screen.findByRole(source === 'menu' ? 'menuitem' : 'button', {
+          name: 'Send to…',
+        })
+        await act(async () => {
+          fireEvent.click(action)
+        })
+      }
+      await send()
+      expect(screen.getByRole('alert')).toHaveTextContent(/could not share the link/i)
+      expect(screen.getByRole('alert')).not.toHaveTextContent('private details')
+      expect(screen.getByLabelText('Link')).toHaveValue(url)
+      expect(writeText).not.toHaveBeenCalled()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      })
+      expect(share).toHaveBeenNthCalledWith(2, { title: 'Norway', url })
+      expect(screen.queryByRole('alert')).toBeNull()
+      await send()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
+      })
+      expect(writeText).toHaveBeenCalledWith(url)
+      expect(screen.queryByRole('alert')).toBeNull()
+    }
+  )
 
   it('selects the link if the browser does not offer the clipboard', async () => {
     server.origin = 'http://192.168.1.5:8000'

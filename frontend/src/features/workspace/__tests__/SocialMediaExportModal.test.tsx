@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SocialMediaExportModal } from '../modals/SocialMediaExportModal'
 import type { Photo } from '../types'
@@ -6,11 +6,15 @@ import type { Photo } from '../types'
 vi.mock('../worker/client', () => ({ renderPhoto: vi.fn() }))
 const download = vi.hoisted(() => vi.fn())
 vi.mock('../../../shared/downloads', () => ({ triggerBrowserDownload: download }))
-const device = vi.hoisted(() => ({ touch: false }))
-vi.mock('../../../shared/share', () => ({
-  canShare: () => device.touch,
-  prefersSharing: () => device.touch,
-}))
+
+const touch = (share: Navigator['share'], canShare: Navigator['canShare'] = () => true) => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+  vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share, canShare }))
+}
 
 const close = vi.fn()
 const drawImage = vi.fn()
@@ -32,7 +36,6 @@ const names = () => download.mock.calls.map(([, name]) => name)
 describe('SocialMediaExportModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    device.touch = false
     URL.createObjectURL = vi.fn(() => 'blob:image')
     URL.revokeObjectURL = vi.fn()
     vi.stubGlobal(
@@ -117,10 +120,71 @@ describe('SocialMediaExportModal', () => {
     expect(screen.getByText('Up to 9 photos fit into one image.')).toBeInTheDocument()
   })
 
+  it.each(['single', 'series', 'collage'])(
+    'keeps the %s export for retry or an explicit download',
+    async (mode) => {
+      const share = vi.fn().mockRejectedValue(new Error('private details'))
+      touch(share)
+      open(mode === 'single' ? 1 : 2)
+      if (mode === 'series') fireEvent.click(await button('Create 2 images'))
+      if (mode === 'collage')
+        fireEvent.click(screen.getByRole('radio', { name: 'All in one image' }))
+      const send = await button('Share or save')
+      await act(async () => {
+        fireEvent.click(send)
+      })
+      expect(download).not.toHaveBeenCalled()
+      expect(screen.getByRole('alert')).toHaveTextContent(/could not share/i)
+      expect(screen.getByRole('img')).toBeVisible()
+      const files: File[] = share.mock.calls[0][0].files
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      })
+      expect(share.mock.calls[1][0].files).toBe(files)
+      expect(download).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: 'Download' }))
+      expect(names()).toEqual(files.map((file) => file.name))
+      expect(screen.queryByRole('alert')).toBeNull()
+    }
+  )
+
+  it('keeps cancellation quiet and drops a failed share when the settings change', async () => {
+    const share = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('', 'AbortError'))
+      .mockRejectedValueOnce(new Error())
+    touch(share)
+    open(1)
+    const send = await button('Share or save')
+    await act(async () => {
+      fireEvent.click(send)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+    await act(async () => {
+      fireEvent.click(send)
+    })
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: /Square/ }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull()
+    expect(download).not.toHaveBeenCalled()
+  })
+
+  it('offers a download if the phone can share one image but not a series', async () => {
+    const share = vi.fn()
+    touch(share, (data) => data?.files?.length === 1)
+    open(2)
+    fireEvent.click(await button('Create 2 images'))
+    const save = await button('Download')
+    expect(download).not.toHaveBeenCalled()
+    fireEvent.click(save)
+    expect(names()).toEqual(['1-hill-0-portrait.jpg', '2-hill-1-portrait.jpg'])
+    expect(share).not.toHaveBeenCalled()
+  })
+
   it('shares a series with a second tap, because making it takes too long', async () => {
-    device.touch = true
     const share = vi.fn(async () => {})
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share }))
+    touch(share)
     open(2)
     fireEvent.click(await button('Create 2 images'))
     fireEvent.click(await button('Share or save'))

@@ -94,6 +94,18 @@ After an export as image files, the dialog SHALL offer the share sheet of the de
 - **WHEN** the browser cannot share the file
 - **THEN** the file is downloaded at once and only the download is offered
 
+### Requirement: Sharing a draft or social media image
+When sharing an exported draft, a social media image or a series fails, the dialog SHALL keep the finished files for the current settings and show the failure. It SHALL offer a retry and an explicit download. Cancelling the share sheet SHALL leave the dialog open without an error or download.
+
+#### Scenario: The device refuses a file
+- **WHEN** the user chooses "Share or save" and the device refuses the share
+- **THEN** nothing is downloaded and "Try again" shares the same files without creating them again
+- **AND** "Download" saves those files only when chosen
+
+#### Scenario: Changed settings
+- **WHEN** the user changes the format after a failed share
+- **THEN** the old files are no longer offered for retry or download
+
 ### Requirement: Fast exports
 Exported photos SHALL be encoded by native code, with the color profile of the original and full color resolution. Transparency SHALL be kept in PNG, TIFF and AVIF and shown in white in JPEG.
 

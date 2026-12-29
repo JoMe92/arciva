@@ -5,7 +5,14 @@ import SegmentedChoice from '../../components/SegmentedChoice'
 import { exportCreation, type CreationFormat, type CreationSize } from '../../shared/api/creations'
 import { fetchExportedFiles, type ExportedFile } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
-import { canShare, prefersSharing } from '../../shared/share'
+import {
+  deliveryLabel,
+  downloadFiles,
+  prefersSharing,
+  prepareExport,
+  shareWithDevice,
+  type PreparedExport,
+} from '../../shared/share'
 import { t } from '../../shared/i18n'
 import { formatNumber, formatPercent } from '../../shared/format'
 
@@ -56,7 +63,9 @@ export default function ExportCreationDialog({
   const [bleed, setBleed] = useState(0)
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [files, setFiles] = useState<File[] | null>(null)
+  const [ready, setReady] = useState<PreparedExport | null>(null)
+  const files = ready?.files
+  const shareFailed = ready?.action === 'retry'
   const abortRef = useRef<AbortController | null>(null)
   useEffect(() => () => abortRef.current?.abort(), [])
   const sharing = prefersSharing()
@@ -121,7 +130,7 @@ export default function ExportCreationDialog({
         )
       }
       // The share sheet only opens right after a tap, which was too long ago.
-      setFiles(await fetchExportedFiles(made, signal))
+      setReady(prepareExport(await fetchExportedFiles(made, signal)))
     } catch (reason) {
       if (signal.aborted) return
       setError(reason instanceof Error ? reason.message : t('Please try again.'))
@@ -130,39 +139,46 @@ export default function ExportCreationDialog({
     }
   }
 
-  const deliver = async (ready: File[]) => {
-    if (canShare(ready)) {
-      try {
-        await navigator.share({ files: ready })
-        onClose()
-        return
-      } catch (reason) {
-        // Closing the share sheet is not a failure.
-        if ((reason as Error)?.name === 'AbortError') return
-      }
-    }
-    for (const file of ready) {
-      const url = URL.createObjectURL(file)
-      triggerBrowserDownload(url, file.name)
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    }
+  const download = () => {
+    if (!files) return
+    downloadFiles(files)
     onClose()
   }
+
+  const deliver = async () => {
+    if (!ready) return make()
+    if (ready.action === 'download') return download()
+    const result = await shareWithDevice({ files: ready.files })
+    if (result === 'shared') onClose()
+    else
+      setReady((current) =>
+        current === ready ? { ...ready, action: result === 'failed' ? 'retry' : 'share' } : current
+      )
+  }
+
+  const action = ready ? deliveryLabel[ready.action] : t('Export')
 
   return createPortal(
     <ModalShell
       title={t('Export')}
       onClose={onClose}
       formId={formId}
-      primaryLabel={progress ?? (files ? t('Share or save') : t('Export'))}
+      primaryLabel={progress ?? action}
       primaryDisabled={progress !== null}
+      footerLeft={
+        shareFailed ? (
+          <button type="button" className="btn btn--secondary" onClick={download}>
+            {t('Download')}
+          </button>
+        ) : null
+      }
     >
       <form
         id={formId}
         onSubmit={(event) => {
           event.preventDefault()
           if (progress !== null) return
-          void (files ? deliver(files) : make())
+          void deliver()
         }}
         className="space-y-2"
       >
@@ -174,7 +190,7 @@ export default function ExportCreationDialog({
           disabled={progress !== null}
           onChange={(next) => {
             setFormat(next)
-            setFiles(null)
+            setReady(null)
           }}
         />
         <p className="field-hint">
@@ -194,7 +210,7 @@ export default function ExportCreationDialog({
               disabled={progress !== null}
               onChange={(value) => {
                 setBleed(Number(value))
-                setFiles(null)
+                setReady(null)
               }}
             />
             <p className="field-hint">
@@ -202,7 +218,11 @@ export default function ExportCreationDialog({
             </p>
           </div>
         ) : null}
-        {files ? (
+        {shareFailed ? (
+          <p role="alert" className="message message--danger">
+            {t('This device could not share the export. Try again or download it.')}
+          </p>
+        ) : files ? (
           <p role="status" className="message message--success">
             {files.length === 1
               ? t('The file is ready.')

@@ -3,8 +3,14 @@ import { createPortal } from 'react-dom'
 import OptionCards from '../../../components/OptionCards'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import ModalShell from '../../../components/modals/ModalShell'
-import { triggerBrowserDownload } from '../../../shared/downloads'
-import { canShare, prefersSharing } from '../../../shared/share'
+import {
+  deliveryLabel,
+  downloadFiles,
+  prefersSharing,
+  prepareExport,
+  shareWithDevice,
+  type PreparedExport,
+} from '../../../shared/share'
 import { loadPhoto, nameOf, toFile } from '../deviceExport'
 import type { QuickFixState } from '../quickFixState'
 import {
@@ -71,14 +77,16 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
   const [problem, setProblem] = useState<string | null>(null)
   /** How many images of the series are finished, while they are made. */
   const [made, setMade] = useState<number | null>(null)
-  const [finished, setFinished] = useState<{ settings: string; files: File[] } | null>(null)
+  const [finished, setFinished] = useState<(PreparedExport & { settings: string }) | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const sharing = prefersSharing()
   const busy = made !== null
-  const settings = `${template.id} ${background} ${border} ${whole || JSON.stringify(sections)}`
+  const layout = collage ? `collage ${fill}` : whole || JSON.stringify(sections)
+  const settings = `${template.id} ${background} ${border} ${layout}`
   // Files with other settings have to be made again.
-  const series = !collage && finished?.settings === settings ? finished.files : null
+  const prepared = finished?.settings === settings ? finished : null
+  const shareFailed = prepared?.action === 'retry'
   const shown = useMemo(
     () => (collage ? photos : photos.slice(current, current + 1)),
     [collage, current, photos]
@@ -154,21 +162,15 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     keep(drag.current.from - (pointOf(event) - drag.current.at) / hidden)
   }
 
-  const deliver = async (files: File[]) => {
-    if (sharing && canShare(files)) {
-      try {
-        await navigator.share({ files })
-        return
-      } catch (error) {
-        // Closing the share sheet is not a failure.
-        if ((error as Error)?.name === 'AbortError') return
-      }
-    }
-    for (const file of files) {
-      const url = URL.createObjectURL(file)
-      triggerBrowserDownload(url, file.name)
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    }
+  const share = async (files: File[]) => {
+    const result = await shareWithDevice({ files })
+    setFinished({ settings, files, action: result === 'failed' ? 'retry' : 'share' })
+  }
+
+  const download = () => {
+    if (!prepared) return
+    downloadFiles(prepared.files)
+    if (shareFailed) setFinished({ ...prepared, action: 'share' })
   }
 
   const makeSeries = async () => {
@@ -193,20 +195,26 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     } finally {
       setMade(null)
     }
-    // The share sheet only opens right after a tap, which was too long ago.
-    if (sharing && canShare(files)) setFinished({ settings, files })
-    else await deliver(files)
+    return files
   }
 
   const save = async () => {
     setProblem(null)
     try {
-      if (series) await deliver(series)
-      else if (several && !collage) await makeSeries()
-      else {
-        const name = `${nameOf(photos[0])}-${collage ? 'collage-' : ''}${template.label.toLowerCase()}`
-        await deliver([await toFile(canvasRef.current!, name)])
+      if (prepared) {
+        if (prepared.action === 'download') download()
+        else await share(prepared.files)
+        return
       }
+      const series = several && !collage
+      const name = `${nameOf(photos[0])}-${collage ? 'collage-' : ''}${template.label.toLowerCase()}`
+      const files = series ? await makeSeries() : [await toFile(canvasRef.current!, name)]
+      if (!files) return
+      if (!sharing) return downloadFiles(files)
+      const next = prepareExport(files)
+      // A series takes too long for the share sheet to open on the first tap.
+      if (series || next.action === 'download') setFinished({ settings, ...next })
+      else await share(files)
     } catch (error) {
       if (abortRef.current?.signal.aborted) return
       console.error('Failed to create the social media image', error)
@@ -214,10 +222,10 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     }
   }
 
-  const saveLabel = sharing ? t('Share or save') : t('Download')
+  const saveLabel = deliveryLabel[prepared?.action ?? (sharing ? 'share' : 'download')]
   const primaryLabel = busy
     ? t('{made} of {length}…', { made: formatNumber(made), length: formatNumber(photos.length) })
-    : several && !collage && !series
+    : several && !collage && !prepared
       ? sharing
         ? t('Create {length} images', { length: formatNumber(photos.length) })
         : t('Download {length} images', { length: formatNumber(photos.length) })
@@ -230,6 +238,20 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
       onPrimary={() => void save()}
       primaryLabel={primaryLabel}
       primaryDisabled={!ready || busy}
+      nav={
+        shareFailed ? (
+          <p role="alert" className="message message--danger mx-4 mt-2 sm:mx-6">
+            {t('This device could not share the export. Try again or download it.')}
+          </p>
+        ) : null
+      }
+      footerLeft={
+        shareFailed ? (
+          <button type="button" className="btn btn--secondary" onClick={download}>
+            {t('Download')}
+          </button>
+        ) : null
+      }
     >
       <div className="flex flex-col gap-3 short:flex-row sm:flex-row sm:gap-4">
         <div

@@ -209,6 +209,8 @@ const texts: Texts = {
   'Print shops often ask for 3 mm and cut it off. Photos at an edge go on into it.':
     'Druckereien verlangen oft 3 mm und schneiden sie ab. Fotos am Seitenrand reichen dann bis in den Beschnitt.',
   'The file is ready.': 'Die Datei ist fertig.',
+  'This device could not share the export. Try again or download it.':
+    'Dieses Gerät konnte den Export nicht teilen. Versuche es erneut oder lade ihn herunter.',
   '{length} images are ready.': '{length} Bilder sind fertig.',
   'Could not export the draft. {error}': 'Der Entwurf konnte nicht exportiert werden. {error}',
   // features/creations/FilmPreview.tsx

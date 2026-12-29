@@ -85,6 +85,8 @@ Show photos to others by passing on a link. They need no account and no app, onl
 5. Check the title, which visitors see. Choose how long the link works (30 days, if you change nothing), and whether it needs a password.
 6. Choose **Create link**. Then **Copy link**, or **Copy message** for a text with the link and its end. The message only says that there is a password: send it separately. On a phone or tablet, **Send to…** passes the link to another app.
 
+If your device cannot send the link, choose **Try again** or **Copy link** and paste it into a message.
+
 You need not wait until all photos are ready. On the internet, the dialog counts the uploaded photos, and the link works after that.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
@@ -195,6 +197,8 @@ If several photos are selected, choose between:
 
 - **One image each**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
 - **All in one image**, with up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill** makes them all fill their places, and cuts their edges off. To place them yourself, make a [collage](#collages-books-and-films).
+
+If **Share or save** fails, Arciva keeps the finished images in the window. Choose **Try again** or **Download**. This also works for an exported [draft](#collages-books-and-films). Closing the share sheet downloads nothing.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 

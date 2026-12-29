@@ -359,6 +359,8 @@ const texts: Texts = {
   'Number of photos to choose (optional)': 'Gewünschte Anzahl Fotos (optional)',
   // features/galleries/GalleryLink.tsx
   'Send to…': 'Senden an…',
+  'This device could not share the link. Try again or copy the link.':
+    'Dieses Gerät konnte den Link nicht teilen. Versuche es erneut oder kopiere den Link.',
   'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.':
     'Alle mit dem Link können die Fotos sehen, außer du legst ein Passwort fest. Öffnen lässt sich der Link nur, wo {host} erreichbar ist.',
   'Copied.': 'Kopiert.',

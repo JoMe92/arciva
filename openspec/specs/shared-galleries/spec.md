@@ -68,6 +68,14 @@ In the dialog, list and gallery page, the main action SHALL copy the link if oth
 - **WHEN** the user copies the message of a gallery with a password
 - **THEN** the message says that the password follows separately, and does not contain it
 
+#### Scenario: The device fails to share the link
+- **WHEN** the user chooses "Send to…" and sharing fails
+- **THEN** the failure is shown with "Try again" and "Copy link" for the same link, and nothing is copied automatically
+
+#### Scenario: The user closes the share sheet
+- **WHEN** the user cancels sharing a gallery link
+- **THEN** the link stays available without an error or a change to the clipboard
+
 ### Requirement: Put a gallery on the internet later
 The owner SHALL be able to move a gallery to the gallery host with its title, photos, end and options. The old link SHALL stop working at once. The owner SHALL be told beforehand that the link changes and visitors start anew. Earlier visitors, selections, stars, comments and messages SHALL stay marked as earlier beside new feedback, even after fetching from the host. The password SHALL stay or, for an incompatible older hash, be required again before publishing.
 

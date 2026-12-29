@@ -69,6 +69,22 @@ Shortcuts without Ctrl SHALL do nothing while the user writes. The shortcuts for
 - **WHEN** photos are selected and a user presses `E`
 - **THEN** the export dialog opens for these photos, in a project as well as in the library
 
+### Requirement: Focus after removing filters
+The projects list, archive, library and project photo list SHALL keep focus on a visible control when a user removes one or all active filters.
+
+#### Scenario: Remove one of several filters
+- **WHEN** the user removes a filter from the row of active filters
+- **THEN** the next filter receives focus, or the previous one if the removed filter was at the end
+
+#### Scenario: Clear the last filter
+- **WHEN** the user removes the last filter, clears them all or chooses "Clear filters" after a search with no matches
+- **THEN** focus returns to the button that opens the filters and stays there when results appear
+- **AND** the on-screen keyboard stays closed
+
+#### Scenario: Keep typing while filters change
+- **WHEN** a search term appears, changes or disappears in the filter row while the user types
+- **THEN** focus stays in the search field
+
 ### Requirement: Ratings with keys
 In a project, `1` to `5`, `6` to `9`, `P` and `X` SHALL give all selected photos the same rating, label, pick or rejection. If all of them have it already, the key SHALL take it away. `0` SHALL remove the stars, and `U` a pick or rejection. The keys SHALL apply to the photo that was asked for last, also if the screen does not show it yet. While a dialog or a menu is open, they SHALL do nothing.
 

@@ -258,7 +258,7 @@ import {
   FolderMinusIcon,
 } from './components/icons'
 import ActionBar from '../../components/ActionBar'
-import ActiveFilters from '../../components/ActiveFilters'
+import ActiveFilters, { clearAndFocus } from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
 import { CloudIcon } from '../../shared/icons/CloudIcon'
 import NoConnection from '../../components/NoConnection'
@@ -1631,6 +1631,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [onlyHere, setOnlyHere] = useState(false)
   const photosHere = usePhotosHere(onlyHere)
   useAllowedProject(id)
+  const filterButton = useRef<HTMLButtonElement>(null)
   const resetFilters = useCallback(() => {
     resetFinder()
     setMinStars(0)
@@ -4446,10 +4447,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ) : visible.length === 0 ? (
       <div className="flex h-full flex-col">
         {savingRow}
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto">
           <NoResults
             incomplete={!photosComplete}
-            onReset={resetFilters}
+            onReset={() => clearAndFocus(filterButton, resetFilters)}
             onSearchMeaning={
               finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
             }
@@ -4515,6 +4516,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onGridSizeChange={setGridSize}
             filters={filterControls}
             filterCount={currentFilters.length}
+            filterButtonRef={filterButton}
             onResetFilters={resetFilters}
             resetInHeader={isShortLayout}
             stackPairsEnabled={stackPairsEnabled}
@@ -4638,6 +4640,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 <div className="flex h-full flex-col">
                   {view === 'grid' && !isShortLayout ? (
                     <ActiveFilters
+                      triggerRef={filterButton}
                       filters={currentFilters}
                       summary={filterSummary}
                       onClear={resetFilters}
@@ -4665,6 +4668,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         onCompare={selectionBarShown ? compareSelected : undefined}
                         filters={
                           <PhoneFilters
+                            triggerRef={filterButton}
                             controls={filterControls}
                             count={currentFilters.length}
                             onReset={resetFilters}
@@ -4742,6 +4746,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               {photoOnly ? null : (
                 <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
                   <ActiveFilters
+                    triggerRef={filterButton}
                     filters={currentFilters}
                     summary={filterSummary}
                     onClear={resetFilters}

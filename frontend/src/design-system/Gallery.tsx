@@ -8,15 +8,13 @@ import ActiveFilters from '../components/ActiveFilters'
 import CommandToCopy from '../components/CommandToCopy'
 import Disclosure from '../components/Disclosure'
 import DeleteQuestion from '../components/DeleteQuestion'
-import EmptyState from '../components/EmptyState'
+import RecoveryExample from './RecoveryExample'
 import Field from '../components/Field'
 import CopyButton from '../components/CopyButton'
 import HelpLink from '../components/HelpLink'
 import List, { ListRow } from '../components/List'
 import Loading from '../components/Loading'
-import LoadFailed from '../components/LoadFailed'
 import NoConnection from '../components/NoConnection'
-import NoResults from '../components/NoResults'
 import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
 import { OverflowMenu } from '../components/OverflowMenu'
@@ -370,6 +368,7 @@ function Choices() {
     { value: 'crop', label: 'Crop', example: 'Aspect ratio' },
   ]
   const [width, setWidth] = useState(220)
+  const firstTag = useRef<HTMLButtonElement>(null)
   const [tags, setTags] = useState(['Family'])
   const [on, setOn] = useState(true)
   return (
@@ -395,6 +394,7 @@ function Choices() {
         {['Family', 'Travel', 'Black and white'].map((tag) => (
           <button
             key={tag}
+            ref={tag === 'Family' ? firstTag : undefined}
             type="button"
             className="chip"
             aria-pressed={tags.includes(tag)}
@@ -407,12 +407,12 @@ function Choices() {
         ))}
       </div>
       <ActiveFilters
-        className="flex-wrap [&>div]:basis-28 large-letters:[&>span]:max-w-full"
+        triggerRef={firstTag}
         filters={tags.map((tag) => ({
           label: tag,
           onRemove: () => setTags(tags.filter((one) => one !== tag)),
         }))}
-        summary="4 of 23 photos"
+        summary={`${[23, 8, 4, 1][tags.length]} of 23 photos`}
         onClear={() => setTags([])}
       />
       <SwitchRow
@@ -719,11 +719,6 @@ function Messages({ onNotice }: { onNotice: () => void }) {
       <Case when="A command for a terminal">
         <Command />
       </Case>
-      <Case when="Content that could not be loaded">
-        <LoadFailed onRetry={() => {}}>
-          Could not load the photos. The server does not answer.
-        </LoadFailed>
-      </Case>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Case when="Known length: a bar, with the numbers in words">
           <p className="text-body font-semibold">Importing the photos…</p>
@@ -767,11 +762,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
               waiting={1}
               onCancel={nothing}
             />
-            <WorkFailed
-              message="Removing did not work."
-              onRetry={nothing}
-              onClose={nothing}
-            />
+            <WorkFailed message="Removing did not work." onRetry={nothing} onClose={nothing} />
           </div>
         </Case>
         <Case when="A page or list loads: one sentence where the content will be">
@@ -827,15 +818,6 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Show a notice
         </button>
       </Row>
-      <EmptyState
-        icon={<FolderIcon />}
-        title="No projects yet"
-        action={{ label: 'Create project', onSelect: nothing }}
-        secondAction={{ label: 'Import photos into the library', onSelect: nothing }}
-      >
-        A project holds the photos of one occasion.
-      </EmptyState>
-      <NoResults onReset={nothing} />
     </>
   )
 }
@@ -1031,6 +1013,11 @@ export default function Gallery() {
           Every element, drawn by the code of the application. The numbers lead to the rules in
           docs/design-system/rules.md: name them in a review.
         </p>
+        <div id="recovery">
+          <Part title="Finding missing content" rules="FB-12, FB-16, FB-18 to FB-20, KEY-13">
+            <RecoveryExample />
+          </Part>
+        </div>
         <Part title="Text" rules="TEXT-1 to TEXT-4">
           <ul className="space-y-2">
             {TEXT_STYLES.map(([style, name, use]) => (

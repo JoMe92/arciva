@@ -111,7 +111,17 @@ Desktop                                              Phone
 - Header: "New project", which is filled, and beside it the "Import" menu with "Import photos into the library" and "Restore a backup…". On a phone, all three are in the menu behind "+". The archive has none of them.
 - The title is in the header on a phone and above the list on a desktop. The count, search, filters and tiles scroll together (LAY-2, LAY-3). The key / leads to the search. "Filters" opens a popover, on a phone a sheet.
 - A tile opens its project with a tap anywhere. Its menu ⋮ and a right-click have the same entries: open, settings of the project, archive, backup and delete.
-- "New project" also has the key N. An empty page offers "Create project" and "Import photos into the library".
+- "New project" also has the key N. If the account has no projects yet, offer "Create project" and, for people who can import, "Import photos into the library".
+
+### Hidden and archived items
+
+If a refresh fails, keep the last successful list and its controls alongside the retry. Only a successful answer can establish that there are no entries. See [finding missing content](recovery.md#decide-what-to-show).
+
+**FB-19.** Check what the account has before choosing the message for an empty list. A search or filter that matches nothing keeps its own controls and reset action.
+
+- **Projects.** When every project is archived, show "All projects are in the archive", explain how to unarchive one and link directly to the archive. Keep "New project" in the header or the phone menu. Keep the option to undo the last archive action.
+- **People and things.** If every entry is hidden, say so without revealing names or pictures, even with recognition off. Keep one "Show hidden" toggle before the results. It keeps focus when the list changes. Its pressed state applies only to this visit. Returning to the page respects the saved choices.
+- When showing hidden entries, include "hidden" alongside the photo count, both on screen and in the link name. Dim only the picture. Let the caption wrap on a phone or with larger text.
 
 ### Draft list
 
@@ -190,6 +200,12 @@ Desktop                                                    Phone
 - Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the size of the tiles, the view, the order, and the filters. Smart albums stand between them and the photos. On a phone, the view and the smart albums are in sight while the filters are open. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
 - Choosing begins with "Select", and on a desktop also with the circle on a tile, Ctrl or Shift. The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
 - An open photo (`PhotoViewer.tsx`) fills the window. At the top are the way back, the name, the assistant, "Info", "Export" and "Move to trash". Below the photo are the position and arrows, "Add to project", turning and the projects it is in. On a phone, the position and arrows move to the header. The actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
+
+### People and things
+
+`People.tsx` lists named people, unnamed faces, then animals and things. A tile opens its photos. Keep the full name and photo count in the link name, including [whether the entry is hidden](#hidden-and-archived-items). At 360 and 390 px check three columns at the usual text size and one at 200 %.
+
+If there are no entries yet, offer "Open the settings" when recognition is off or a link "To the library" to name an entry in a photo.
 
 ## Views that fill the window
 

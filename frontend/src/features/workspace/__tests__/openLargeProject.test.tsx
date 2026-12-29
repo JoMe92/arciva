@@ -334,6 +334,18 @@ it('counts photos and not files in the dates', async () => {
 })
 
 for (const phone of [false, true]) {
+  it(`returns to Filters after clearing a day with no matches, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    serve(TOTAL)
+    open('/projects/p?year=2023&month=01&day=02')
+    await act(async () => first(files(FIRST_PHOTOS)))
+    const reset = await screen.findByRole('button', { name: 'Clear filters' })
+    reset.focus()
+    fireEvent.click(reset)
+    expect(await screen.findByRole('button', { name: 'Filters' })).toHaveFocus()
+    expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+  })
+
   it(`says that a filter only knows a part of the photos, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)
     serve(TOTAL)

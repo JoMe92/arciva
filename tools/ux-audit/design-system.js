@@ -12,7 +12,9 @@ async function check(browser, width, fontSize) {
     colorScheme: width === 360 ? 'light' : 'dark',
   })
   const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: fontSize, fixed: fontSize } })
+  await cdp.send('Page.setFontSizes', {
+    fontSizes: { standard: fontSize, fixed: fontSize },
+  })
   await page.goto(url.href)
   await page.getByRole('heading', { name: 'Design system' }).waitFor()
   await page.evaluate(() => document.fonts.ready)
@@ -28,12 +30,76 @@ async function check(browser, width, fontSize) {
     assert.equal(await controls.count(), 3, size)
     const broken = await controls.evaluateAll((items) =>
       items
-        .filter((el) => el.clientHeight < 44 || el.clientWidth < 44 || el.scrollWidth > el.clientWidth)
+        .filter(
+          (el) => el.clientHeight < 44 || el.clientWidth < 44 || el.scrollWidth > el.clientWidth
+        )
         .map((el) => el.textContent)
     )
     assert.deepEqual(broken, [], size)
   }
-  await page.getByRole('tab', { name: 'Crop' }).tap()
+  // A working example must still have a reachable way back when its action disappears.
+  const example = page.locator('#recovery')
+  const situation = example.getByRole('combobox', { name: 'Situation' })
+  const button = (name) => example.getByRole('button', { name, exact: true })
+  for (const [value, action] of [
+    ['filtered', 'Clear filters'],
+    ['incomplete', 'Finish loading'],
+    ['failed', 'Try again'],
+    ['offline', 'Restore connection'],
+    ['empty', 'Add sample photos'],
+    ['hidden', 'Show hidden'],
+  ]) {
+    await situation.selectOption(value)
+    const control = button(action)
+    const fits = await control.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return rect.left >= 0 && rect.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1
+    })
+    assert.ok(fits, `${size}: ${action}`)
+    await control.tap()
+    if (value === 'hidden') {
+      assert.equal(await control.getAttribute('aria-pressed'), 'true', size)
+      await control.tap()
+      assert.equal(await control.getAttribute('aria-pressed'), 'false', size)
+      continue
+    }
+    if (value === 'incomplete') await button('Clear filters').tap()
+    if (value === 'failed') {
+      assert.ok(await button('Trying again…').isDisabled(), size)
+      await button('Simulate reply').tap()
+    }
+    assert.equal(await example.getByRole('listitem').count(), 2, size)
+    await button('Restart example').tap()
+    assert.ok(await situation.evaluate((el) => el === document.activeElement), size)
+  }
+  // At double text size a cut-off count and a faded first chip can look like one label.
+  const tags = page.getByRole('group', { name: 'Tags' })
+  const filters = page.getByRole('group', { name: 'Active filters' })
+  await tags.getByRole('button', { name: 'Travel' }).tap()
+  const count = filters.getByText('4 of 23 photos')
+  assert.ok(await count.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), size)
+  await filters.getByRole('button', { name: 'Remove filter: Family' }).tap()
+  const next = filters.getByRole('button', { name: 'Remove filter: Travel' })
+  assert.ok(await next.evaluate((el) => el === document.activeElement), size)
+  assert.ok(
+    await next.evaluate((el) => {
+      const strip = el.parentElement.getBoundingClientRect()
+      const item = el.getBoundingClientRect()
+      return item.left >= strip.left - 1 && item.right <= strip.right + 1
+    }),
+    size
+  )
+  await filters.getByRole('button', { name: 'Clear all' }).tap()
+  assert.ok(
+    await tags
+      .getByRole('button', { name: 'Family' })
+      .evaluate((el) => el === document.activeElement),
+    size
+  )
+  const crop = page.getByRole('tab', { name: 'Crop' })
+  await crop.tap()
+  assert.equal(await crop.getAttribute('aria-selected'), 'true', size)
+  await labels.filter({ hasText: 'Large' }).tap()
   assert.ok(await page.getByRole('radio', { name: 'Large' }).isChecked(), size)
   await page.close()
 }

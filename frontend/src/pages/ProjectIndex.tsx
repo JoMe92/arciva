@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNarrowPage, usePageFrom } from '../features/agent/agentSize'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
@@ -24,14 +24,14 @@ import {
 import { PROJECTS } from '../features/projects/data'
 import { carryOverArchive } from '../features/projects/archive'
 import { useLastOpened } from '../features/projects/useLastOpened'
-import ActiveFilters, { type ActiveFilter } from '../components/ActiveFilters'
+import ActiveFilters, { clearAndFocus, type ActiveFilter } from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
 import NoConnection from '../components/NoConnection'
 import { useNoConnection } from '../shared/hooks/useNoConnection'
 import SwitchHint from '../features/moving/SwitchHint'
 import { useWelcome } from '../features/moving/welcome'
 import { useAuth } from '../features/auth/AuthContext'
-import StateHint from '../components/StateHint'
+import NoResults from '../components/NoResults'
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import NewTabIcon from '../shared/icons/NewTabIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
@@ -105,6 +105,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const closeFilters = useCallback(() => setFiltersAt(null), [])
   const [restoring, setRestoring] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
+  const filterButton = useRef<HTMLButtonElement>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [editOpen, setEditOpen] = useState(false)
@@ -460,9 +461,12 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const noConnection = useNoConnection()
   const showLoadingSkeleton = !apiProjects && !projectsError
   const title = archiveMode ? say('Archive') : say('Projects')
+  const allArchived = !archiveMode && baseProjects.length > 0 && !visible.length
   const headerCopy = archiveMode
     ? say('Archived projects are hidden from the start page. Their photos stay in the library.')
-    : countProjects(filtered.length)
+    : allArchived
+      ? null
+      : countProjects(filtered.length)
   const stateBlocks = (
     <>
       {projectsError && (
@@ -475,42 +479,44 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       {apiProjects && !filtered.length && !checking ? (
         <div className="grid flex-1 place-items-center">
           {activeFilters.length ? (
-            <StateHint
-              message={say('No projects match your current filters.')}
-              actionLabel={say('Clear all')}
-              onAction={clearAll}
-            />
+            <NoResults projects onReset={() => clearAndFocus(filterButton, clearAll)} />
           ) : archiveMode ? (
             <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
               {say(
                 'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
               )}
             </EmptyState>
+          ) : allArchived ? (
+            <EmptyState
+              icon={<ArchiveIcon />}
+              title={say('All projects are in the archive')}
+              extra={
+                <Link to="/archive" className="btn btn--secondary">
+                  {say('Go to the archive')}
+                </Link>
+              }
+            >
+              {say(
+                'To bring a project back here, open its menu in the archive and choose Unarchive.'
+              )}
+            </EmptyState>
           ) : (
             <EmptyState
               icon={<FolderIcon />}
-              title={
-                baseProjects.length
-                  ? say('All projects are in the archive')
-                  : say('No projects yet')
-              }
+              title={say('No projects yet')}
               action={{ label: say('Create project'), onSelect: openCreateModal }}
               secondAction={
-                baseProjects.length || !canDo('import')
-                  ? undefined
-                  : { label: say('Import photos into the library'), onSelect: choosePhotos }
+                canDo('import')
+                  ? { label: say('Import photos into the library'), onSelect: choosePhotos }
+                  : undefined
               }
-              extra={baseProjects.length || !canDo('import') ? undefined : <SwitchHint />}
+              extra={canDo('import') ? <SwitchHint /> : undefined}
             >
-              {baseProjects.length
-                ? null
-                : canDo('import')
-                  ? say(
-                      'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
-                    )
-                  : say(
-                      'A project holds the photos of a trip, a client or a day, with their edits.'
-                    )}
+              {canDo('import')
+                ? say(
+                    'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                  )
+                : say('A project holds the photos of a trip, a client or a day, with their edits.')}
             </EmptyState>
           )}
         </div>
@@ -624,6 +630,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
                 className="field field--search min-w-0 flex-1 large-letters:basis-full"
               />
               <button
+                ref={filterButton}
                 type="button"
                 onClick={(event) => setFiltersAt(event.currentTarget.getBoundingClientRect())}
                 aria-haspopup="dialog"
@@ -649,6 +656,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             />
           ) : null}
           <ActiveFilters
+            triggerRef={filterButton}
             filters={activeFilters}
             summary={say('{value} of {value2}', {
               value: filtered.length,

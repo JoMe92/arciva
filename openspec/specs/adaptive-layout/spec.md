@@ -174,6 +174,7 @@ A page below one of these places SHALL mark its place. "This phone" belongs to t
 #### Scenario: Phone in landscape
 - **WHEN** the library is opened at 844×390
 - **THEN** the navigation is at the left edge and photos use at least 60 % of the height
+- **AND** at the default text size the German label "Farbprofile" fits on one line
 
 #### Scenario: Page of the library
 - **WHEN** a user opens the map, the shared galleries or another page of the library
@@ -398,6 +399,21 @@ A page without content SHALL say what it is for and offer the first step, if the
 #### Scenario: Last photos deleted
 - **WHEN** a user moves all photos to the trash
 - **THEN** the empty library is shown and the deletion can still be undone
+
+### Requirement: Reachable results and retries
+A list with no matches SHALL distinguish its current search from an empty collection. A retry in progress SHALL have a visible busy label and prevent duplicate requests until it completes.
+
+#### Scenario: No matches with large text
+- **WHEN** a search matches nothing at 360 × 640 with text at 200 %
+- **THEN** the user can reach the individual filters, clear all criteria and scroll to the full result message and its clear action without anything hidden behind navigation
+
+#### Scenario: A search completes with no matching photos
+- **WHEN** the last project photos arrive without a match
+- **THEN** the provisional message changes to the final result in the same status, keeping keyboard focus where the user left it
+
+#### Scenario: Retry fails
+- **WHEN** the user retries a failed load and the server still cannot supply the content
+- **THEN** the busy label returns to "Try again" and another attempt is possible
 
 ### Requirement: Settings that wait for an answer
 Each part of Settings SHALL say what it is loading until the first answer arrives. If a request fails, that part SHALL say what could not be loaded and offer to retry just that request. Other settings SHALL stay usable.

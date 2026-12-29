@@ -166,10 +166,12 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 `ActiveFilters.tsx` stands above every list that can be filtered, as long as a filter leaves something out. It says how many entries are left, removes single filters and has "Clear all". What can be done with these filters stands beside it, as "Save as album…" in the library, not in a row of its own. Where a row above the photos is there anyway, as on a wide screen in the library, it stands in that row (`inRow`), so that the photos stay where they are.
 
-- It is one line on a phone, and the filters scroll sideways.
+- On a phone, keep the count and "Clear all" in view while the individual filters scroll sideways. Use `useScrollEdges` and `.scrolls-on` to show where the list continues. Below 22 rem, let the count use the full width above the filters. In less than 17 rem of available width, show **All ×** for "Clear all" with the same accessible name. The word distinguishes it from the cross on a single filter. The **×** inside a filter removes only that filter.
 - It is not needed while an open panel in the page shows the same filters.
 - The button that opens the filters has the border `--primary`, the ground `--surface-muted` and the number of filters.
-- A phone on its side has no height for it. There, `ClearFiltersButton` is next to that button.
+- In the library and the workspace a phone on its side has no height for the row. There, `ClearFiltersButton` stands in the toolbar.
+
+**Focus after removal (KEY-13).** Give `triggerRef` the visible button that opens the filters. After the row shrinks, move focus to the next filter, or to the previous one at the end. That way the browser scrolls the focused filter into view in its new position. Removing the last filter, choosing "Clear all" or choosing "Clear filters" when [nothing matches](#empty-page) returns focus to "Filters". That button stays in the page and keeps the on-screen keyboard closed. Move focus only on these actions. Typing, loading results and changing a filter inside its panel leave focus where it is.
 
 ## Checkbox and switch
 
@@ -288,8 +290,8 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 - The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`. A place whose page below it is open looks the same, with `aria-current="true"`.
 - Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`navPages.ts`). On a phone they are in the menu, and the arrow back leads to the first page of the place. At most 6 pages below a place: a seventh is a sign that something stands in the wrong place.
 - **Jump marks** for the parts of a long dialog: `SectionNav.tsx`, above the content that scrolls. They look like the navigation, but only scroll: all parts stay below each other on one page. The part that is read has `aria-current="true"`, never `"page"`.
-- Desktop: in the header. Phone: at the bottom. Phone on its side: on the left. Both phone bars use `.nav-link` with `.bar-word` for the word below the icon.
-- Only a bar with three places uses `.bar-word--few` to let the words grow further. At 360 px with text at 200 %, check that “Mediathek” and “Farbprofile” stay inside their own links (LAY-14, NAV-1).
+- Desktop: in the header. Phone: at the bottom. Phone on its side: on the left. The rail and the page inset share `--nav-rail-width` (4.75 rem plus the safe left inset). Both phone bars use `.nav-link` with `.bar-word` for the word below the icon.
+- Only a bar with three places uses `.bar-word--few` to let the words grow further. At 360 px with text at 200 %, check that “Mediathek” and “Farbprofile” stay inside their own links (LAY-14, NAV-1). At 844 × 390, check that “Farbprofile” stays on one line. An English label such as “Color profiles” may wrap between words (NAV-3).
 
 ## Header
 
@@ -394,7 +396,7 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 **Connection warning (P3, FB-8).** Before someone logs in or creates the first account, show the [warning about an unencrypted connection](../../openspec/specs/accounts/spec.md#requirement-warning-without-encryption) in the form above the submit button. Use `serverOrigin()` to check the connection. On iPhone and iPad the page address `arciva://server` is the same for HTTP and HTTPS.
 
-**Content that could not be loaded:** `LoadFailed.tsx`, in the place of the content, whether it is a page, a list or a part of a panel. One sentence says what is missing, and "Try again" is always beside it, or below it where there is no room. `.field-error` is only for what the user has just done or written.
+**Content that could not be loaded:** `LoadFailed.tsx`, in the place of the content, whether it is a page, a list or a part of a panel. One sentence says what is missing, and "Try again" is always beside it, or below it where there is no room. Return the request from `onRetry` so the button can show "Trying again…" and prevent a duplicate. Pass `busy` when the parent owns the pending state. A failed retry leaves a way to try again. `.field-error` is only for what the user has just done or written.
 
 **A required preview (P7, FB-7, FB-16).** In `MergeDialog.tsx`, keep **Merge** disabled until the latest [HDR or panorama preview](../../openspec/specs/photo-merge/spec.md#requirement-preview) is visible. Even a return to the same shape starts a new request. Show progress in place and ignore earlier pictures and errors. If the preview fails, **Try again** requests just the preview and keeps the choices.
 
@@ -432,7 +434,9 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 ## Empty page
 
-`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults.tsx` offers "Clear filters". While a [search by meaning](../user-guide/suggestions.md#search-by-meaning) runs or after it failed, `MeaningSearchState.tsx` takes the place of the photos.
+`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. Check [why the list is empty](recovery.md#decide-what-to-show) before choosing this component. Use `HiddenEntries.tsx` for the temporary switch in People and things. An archive link belongs in the extra space of the empty view.
+
+When filters hide everything, `NoResults.tsx` offers "Clear filters". Set `projects` for projects and the archive. For photos, set `incomplete` while more can arrive. Keep the heading and explanation together in the status. The actions follow it. Let the parent supply the available room and scrolling. A fixed fraction of the window can push the action below a short panel. While a [search by meaning](../user-guide/suggestions.md#search-by-meaning) runs or after it failed, `MeaningSearchState.tsx` takes the place of the photos.
 
 ## Badge
 

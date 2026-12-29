@@ -63,6 +63,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BUILD-3 | What is used in a second place is a shared component, described on these pages and shown in the gallery | [Building an element](README.md#building-an-element) | Eye |
 | BUILD-4 | An element has all its states: normal, hover, pressed, focus, chosen, disabled, busy, error, empty | [Checklist](README.md#checklist) | Eye |
 | BUILD-5 | These pages only name tokens, classes and components that exist | [Changing the design system](README.md#changing-the-design-system) | `designSystem.test.ts` |
+| BUILD-6 | A gallery example of recovery shows the result of the action, can be repeated and needs no real account or data | [Try both sides of the action](recovery.md#try-both-sides-of-the-action) | `recoveryExample.test.tsx`, Audit |
 
 ## Screens
 
@@ -96,7 +97,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-7 | Nothing lies under the notch or the home indicator | [Layout](patterns.md#layout) | Eye |
 | LAY-8 | The most important action on a phone is at the bottom, in reach of the thumb | [Layout](patterns.md#layout) | Eye |
 | LAY-9 | The same function has the same name, the same icon and the same place in its row on every device and every page | [Layout](patterns.md#layout) | Eye |
-| LAY-10 | What is empty or loading stands in the middle of the free room, below the title | [Layout](patterns.md#layout) | Eye |
+| LAY-10 | Centre an empty or loading view below the title when it fits. Otherwise allow scrolling from its beginning to its last action, including at 200 % text | [Keep the way back in reach](recovery.md#keep-the-way-back-in-reach) | Eye |
 | LAY-11 | Keep back or logo, title and actions in one row. Give the project name room before adding words to buttons. Show the full page title on a phone, using a second line only when needed. At 15 rem or less, use up to three lines within the existing row. Shorten longer names with an ellipsis. If the chat or a status message leaves too little room, controls wrap before the title disappears | [Header](components.md#header) | `AppNav.test.tsx`, `TopBar.test.tsx`, Eye |
 | LAY-12 | On a phone, the header has at most three round action buttons beside the navigation, including the menu. The menu comes last and holds the remaining actions | [Header](components.md#header) | Eye |
 | LAY-13 | With the assistant open, a page fits in half the width at 1024 px or the upper half of a phone, and photos keep at least half the usable width of a desktop project by default | [Layout](patterns.md#layout) | `panelFit.test.ts`, Eye |
@@ -115,7 +116,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | --- | --- | --- | --- |
 | NAV-1 | The navigation has 3 to 5 places, always the same, each with icon and word. They change the place and do nothing else | [Navigation](components.md#navigation) | Eye |
 | NAV-2 | The current place is marked for the eye and with `aria-current="page"` | [Navigation](components.md#navigation) | Eye |
-| NAV-3 | The navigation is in the header on a desktop, at the bottom on a phone, and on the left on a phone on its side | [Navigation](components.md#navigation) | Eye |
+| NAV-3 | The navigation is in the header on a desktop, at the bottom on a phone, and on the left on a phone on its side. Leave room for whole words in the side rail | [Navigation](components.md#navigation) | Audit, Eye |
 | NAV-4 | Pages below a place are a second row on a desktop, always all of them and in the same order. On a phone they are in the menu | [Navigation](components.md#navigation) | Eye |
 | NAV-5 | What opens a page is a link. A button never only goes somewhere, and a link never does something | [Button](components.md#button) | Eye |
 | NAV-6 | An address that does not exist says so, and offers a way on | [Feedback](patterns.md#feedback) | `NotFound.test.tsx` |
@@ -216,9 +217,11 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-13 | What only hides something that goes on says so in words, and never looks like the control that stops it | [Progress](components.md#progress) | Eye |
 | FB-14 | A page or list that loads shows grey shapes of its content where they are known. Otherwise it is one sentence, "Loading the galleries…", from `Loading.tsx`, in the place of the content | [Progress](components.md#progress) | `states.test.ts` |
 | FB-15 | A short fact is a `.badge`: plain on the page, `.badge--photo` on a photo, `.badge--ai` for a suggestion, `.badge--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
-| FB-16 | Content that could not be loaded says so in its place with `LoadFailed.tsx`: what is missing, and "Try again" | [Message](components.md#message) | `loadFailed.test.tsx` |
+| FB-16 | Content that could not be loaded says so in its place with `LoadFailed.tsx`: what is missing, and "Try again". Until the request ends, show "Trying again…" and prevent a second attempt | [Message](components.md#message) | `loadFailed.test.tsx` |
 | FB-17 | Work at one place, such as a part of a photo, says there what happens, with "Cancel". The place stays marked until the result is there, and the message does not cover it. It is said only once, not in a panel as well | [Progress](components.md#progress) | `PhotoToolOverlay.test.tsx`, `besidePlace.test.ts` |
 | FB-18 | What waits for the network is never shown as empty. In its place stands "No connection", and that it loads by itself later: `NoConnection.tsx`, which `Loading.tsx` shows by itself. What is already loaded stays in sight | [Progress](components.md#progress) | `noConnection.test.tsx`, `states.test.ts` |
+| FB-19 | When everything is hidden or archived, say where the entries are. Offer a temporary view or a link to the archive. Showing the entries leaves their saved state unchanged | [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx`, `ProjectIndex.test.tsx` |
+| FB-20 | An empty search names the collection and distinguishes a provisional result from a complete one. Announce the message as a status and keep the actions outside it | [Decide what to show](recovery.md#decide-what-to-show) | `NoResults.test.tsx`, `openLargeProject.test.tsx` |
 
 ## Sending and saving
 
@@ -346,6 +349,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 | KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, `NotFound.test.tsx`, `Share.test.tsx`, Eye |
 | KEY-12 | Within the active view, a control can be identified by its role, name and group. Its state and the result of using it are available without seeing its colour or position | [Reading the screen](agents.md#reading-the-screen) | `Library.test.tsx`, Eye |
+| KEY-13 | Removing a filter puts focus on the next filter or the preceding one at the end. Clearing the last or all returns to the filter button. Typing keeps focus in the search | [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx`, `TopBar.test.tsx`, `openLargeProject.test.tsx` |
 
 ## Wording
 

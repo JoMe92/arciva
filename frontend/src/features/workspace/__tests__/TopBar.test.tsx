@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render as renderPlain, screen } from '@testing-library/react'
-import type { ReactElement } from 'react'
+import { createRef, type ReactElement } from 'react'
 import { vi } from 'vitest'
 import AnalysisStatus from '../../ai/AnalysisStatus'
 import { AI_KEY } from '../../ai/useAi'
@@ -75,6 +75,7 @@ const baseProps = {
   onGridSizeChange: vi.fn(),
   filters: createFilterControls(),
   filterCount: 0,
+  filterButtonRef: createRef<HTMLButtonElement>(),
   onResetFilters: vi.fn(),
   stackPairsEnabled: false,
   onToggleStackPairs: vi.fn(),
@@ -104,7 +105,12 @@ describe('TopBar layout', () => {
       <ThemeProvider>
         <TopBar {...baseProps} view="grid" layout={layout} />
         {layout === 'mobile' ? (
-          <PhoneFilters controls={baseProps.filters} count={0} onReset={baseProps.onResetFilters} />
+          <PhoneFilters
+            triggerRef={baseProps.filterButtonRef}
+            controls={baseProps.filters}
+            count={0}
+            onReset={baseProps.onResetFilters}
+          />
         ) : null}
       </ThemeProvider>
     )
@@ -635,7 +641,12 @@ describe('TopBar layout', () => {
           onResetFilters={onResetFilters}
           resetInHeader={resetInHeader}
         />
-        <PhoneFilters controls={baseProps.filters} count={filterCount} onReset={onResetFilters} />
+        <PhoneFilters
+          triggerRef={baseProps.filterButtonRef}
+          controls={baseProps.filters}
+          count={filterCount}
+          onReset={onResetFilters}
+        />
       </ThemeProvider>
     )
     const { rerender } = render(bar(false))
@@ -649,6 +660,7 @@ describe('TopBar layout', () => {
     expect(onResetFilters).toHaveBeenCalledOnce()
     rerender(bar(true, 0))
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
     expect(screen.queryByText('0')).toBeNull()
   })
 

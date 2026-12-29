@@ -154,7 +154,10 @@ describe('ProjectIndex', () => {
     server = [project('p1', 'Alps'), project('p3', 'Coast')]
     renderPage()
     await screen.findByText('Coast')
-    fireEvent.change(screen.getByPlaceholderText('Search projects…'), { target: { value: 'alps' } })
+    const search = screen.getByRole('searchbox')
+    search.focus()
+    fireEvent.change(search, { target: { value: 'alps' } })
+    expect(search).toHaveFocus()
     // It counts what its own window holds, and the search is beside it.
     expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Active filters' })).toHaveTextContent(
@@ -164,6 +167,22 @@ describe('ProjectIndex', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(screen.getByText('Coast')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
+  })
+
+  it.each([false, true])('returns to Filters after clearing no matches (archive %s)', async (archive) => {
+    server = [project('p1', 'Alps', archive)]
+    renderPage(archive)
+    await screen.findByText('Alps')
+    const search = screen.getByRole('searchbox')
+    search.focus()
+    fireEvent.change(search, { target: { value: 'absent' } })
+    expect(search).toHaveFocus()
+    const reset = screen.getByRole('button', { name: 'Clear filters' })
+    reset.focus()
+    fireEvent.click(reset)
+    expect(screen.getByText('Alps')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
   })
 
   it('filters in a window that says how many projects are left', async () => {
@@ -317,6 +336,22 @@ describe('ProjectIndex', () => {
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
   })
 
+  it('links to the archive when every project is archived (FB-19)', async () => {
+    server = [project('p2', 'Baltic', true)]
+    renderPage()
+    const main = within(screen.getByRole('main'))
+    expect(
+      await main.findByRole('heading', { name: 'All projects are in the archive' })
+    ).toBeVisible()
+    expect(main.getByRole('link', { name: 'Go to the archive' })).toHaveAttribute(
+      'href',
+      '/archive'
+    )
+    expect(main.queryByText('0 projects')).toBeNull()
+    expect(main.queryByRole('button', { name: 'Create project' })).toBeNull()
+    expect(updateProject).not.toHaveBeenCalled()
+  })
+
   it('does not say "0 projects" before it asks a new account', async () => {
     let answer!: (page: Awaited<ReturnType<typeof fetchImageHubAssets>>) => void
     vi.mocked(fetchImageHubAssets).mockReturnValue(new Promise((resolve) => (answer = resolve)))
@@ -378,10 +413,12 @@ describe('ProjectIndex', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { archived: true }))
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Go to the archive' })).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(updateProject).toHaveBeenLastCalledWith('p1', { archived: false }))
     expect(screen.getByText('Alps')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Go to the archive' })).toBeNull()
   })
 
   it('brings the project back if archiving fails', async () => {

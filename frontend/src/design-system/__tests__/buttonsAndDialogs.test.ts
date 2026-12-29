@@ -27,7 +27,7 @@ const FILES = [
   'components/FreeSpaceDialog.tsx',
   'components/NewVersion.tsx',
   'components/OwnerQuestions.tsx',
-  'components/StateHint.tsx',
+  'components/NoResults.tsx',
   'components/modals/ModalShell.tsx',
   'components/modals/ProjectFields.tsx',
   'components/modals/ProjectSettingsDialog.tsx',
@@ -213,10 +213,7 @@ describe('buttons', () => {
   it('empty the filters quietly, and do not call it "Reset filters" (D100, D68)', () => {
     const old = Object.entries(SOURCES).filter(([, text]) => text.includes("'Reset filters'"))
     expect(old.map(([path]) => path)).toEqual([])
-    // The specifications `photo-library` and `project-photo-list` name "Clear all".
-    expect(source('components/ActiveFilters.tsx')).toMatch(
-      /className="btn btn--plain btn--compact whitespace-nowrap"\s*>\s*\{t\('Clear all'\)/
-    )
+    // ActiveFilters.test.tsx checks the name and style of the rendered "Clear all" button.
     expect(source('components/NoResults.tsx')).toMatch(
       /className="btn btn--plain">\s*\{t\('Clear filters'\)/
     )

@@ -93,6 +93,16 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 - **WHEN** at least three photos show a clear face that is nobody known
 - **THEN** they become a group without a name, which the user can name, hide or let the system forget
 
+#### Scenario: An update to People and things fails
+- **WHEN** a refresh fails after a list has been shown
+- **THEN** the last available entries and their visibility switch remain usable alongside the retry, without an invitation to start over
+
+#### Scenario: Every person and thing is hidden
+- **WHEN** a user opens People and things with all entries hidden, even if recognition is off
+- **THEN** the page explains that the entries are hidden, without showing their names or pictures
+- **AND** the user can show and hide them with one toggle that keeps keyboard focus and leaves the saved choices unchanged
+- **AND** each hidden entry says it is hidden both in the caption and in the accessible name of the link
+
 #### Scenario: Several photos at the same time
 - **WHEN** the server and helpers bring photos of the same new face at the same time
 - **THEN** they become one group

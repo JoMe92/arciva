@@ -676,10 +676,28 @@ describe('Library', () => {
         expect.objectContaining({ filters: { ratings: [3], search: 'alps' } })
       )
     )
+    expect(screen.getByRole('button', { name: 'Remove filter: 3 stars and up' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
     expect(screen.getByLabelText('Search photos')).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
+  })
+
+  it('returns to Filters after clearing a search with no matches', async () => {
+    fetchAssets.mockImplementation(async ({ filters }) =>
+      filters?.search ? { assets: [], total: 0 } : { assets: [photo('one')], total: 1 }
+    )
+    renderLibrary()
+    await tile('one')
+    const search = screen.getByLabelText('Search photos')
+    search.focus()
+    fireEvent.change(search, { target: { value: 'absent' } })
+    const reset = await screen.findByRole('button', { name: 'Clear filters' })
+    expect(search).toHaveFocus()
+    reset.focus()
+    fireEvent.click(reset)
+    await tile('one')
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
   })
 
   it('keeps "Select" in its place, disabled, while a search loads', async () => {

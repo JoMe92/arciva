@@ -41,6 +41,24 @@ function measure(hasTouch) {
   }
   return {
     overflowX: document.documentElement.scrollWidth - W,
+    // A word can break inside its own link without making the page any wider.
+    splitWords: controls
+      .filter(({ e }) => e.matches('.nav-link.bar-word'))
+      .flatMap(({ e }) => {
+        const name = e.querySelector('span')
+        if (!name || name.childNodes.length !== 1 || name.firstChild.nodeType !== Node.TEXT_NODE)
+          return []
+        const range = document.createRange()
+        const text = name.firstChild
+        const split = []
+        for (const match of text.data.matchAll(/\S+/g)) {
+          range.setStart(text, match.index)
+          range.setEnd(text, match.index + match[0].length)
+          const lines = new Set(Array.from(range.getClientRects(), (rect) => rect.top))
+          if (lines.size > 1) split.push(match[0])
+        }
+        return split
+      }),
     small: controls
       .filter(({ e, r }) => {
         if (r.top >= H || r.bottom <= 0 || r.left >= W || r.right <= 0) return false
@@ -331,7 +349,9 @@ async function walk(browser, dir, options) {
       const m = await page.evaluate(measure, Boolean(options.hasTouch))
       const list = (key) =>
         `${key}(${m[key].length})=${[...new Set(m[key])].slice(0, 12).join('|')}`
-      report.push(`${title}: overflowX=${m.overflowX} ${list('small')} ${list('offscreen')}`)
+      report.push(
+        `${title}: overflowX=${m.overflowX} ${list('small')} ${list('offscreen')} ${list('splitWords')}`
+      )
     })
     return true
   } catch (e) {

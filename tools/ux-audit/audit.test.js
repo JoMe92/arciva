@@ -31,6 +31,19 @@ test('touch targets need 44 px on both axes, including the label of a field', as
   assert.deepEqual((await page.evaluate(measure, false)).small, [])
 })
 
+test('navigation may wrap between words while a split label needs review', async () => {
+  await page.setContent(`
+    <style>.nav-link span { display:block; font:16px monospace; width:10ch; overflow-wrap:anywhere }</style>
+    <a class="nav-link bar-word" href="/profiles"><span>Farbprofile</span></a>
+    <a class="nav-link bar-word" href="/colors"><span>Color profiles</span></a>
+  `)
+  const report = await page.evaluate(measure, true)
+  assert.equal(report.overflowX, 0)
+  assert.deepEqual(report.splitWords, ['Farbprofile'])
+  await page.addStyleTag({ content: '.nav-link span { width: 12ch }' })
+  assert.deepEqual((await page.evaluate(measure, true)).splitWords, [])
+})
+
 test('a grid waits through placeholders and tiles outside the viewport', async () => {
   await page.setContent('<main></main>')
   const ready = () => page.evaluate(photoVisible, 'grid')

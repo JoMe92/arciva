@@ -64,7 +64,7 @@ Measure the space left **inside** the page. A 1440 px window with half given to 
 
 ## Show the right state
 
-First ask what is known. A missing answer cannot establish that the collection is empty.
+First ask what is known. A missing answer cannot establish that the collection is empty. Follow [the decision guide](recovery.md#decide-what-to-show) when someone expects to find their work.
 
 | What is known | What appears | Next step |
 | --- | --- | --- |
@@ -72,6 +72,7 @@ First ask what is known. A missing answer cannot establish that the collection i
 | Waiting for the network | `NoConnection.tsx` where content is missing. Keep loaded photos | Resume loading automatically |
 | Loading failed | `LoadFailed.tsx` at the affected list or panel | Try again |
 | Some photos are loaded | Keep them usable. Say how much is loaded and which totals can still change | In the library, explain why Select all must wait |
+| All entries are hidden or all projects are archived | Name the reason and the place | Show hidden temporarily or follow the link to the archive |
 | The collection is empty | `EmptyState.tsx` with a first step such as Import photos | Start the task without search or filters |
 | Filters hide all results | `NoResults.tsx` with the filters still in reach | Clear filters |
 | The action succeeded | Changed content and, where useful, a short `NoticeBar.tsx` | Undo or continue working |

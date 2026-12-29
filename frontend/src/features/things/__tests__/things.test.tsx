@@ -12,6 +12,7 @@ import { ThemeProvider } from '../../../shared/theme'
 import { createDefaultFilters } from '../../hub/utils'
 import InThisPhoto from '../InThisPhoto'
 import RecognitionSettings from '../RecognitionSettings'
+import { SUBJECTS_KEY } from '../keys'
 import { shownFilters } from '../shownFilters'
 
 vi.mock('../../../shared/api/things')
@@ -83,6 +84,7 @@ function show(element: React.ReactNode, path = '/') {
       </QueryClientProvider>
     </ThemeProvider>
   )
+  return client
 }
 
 beforeEach(() => {
@@ -282,10 +284,70 @@ describe('People and things', () => {
     expect(within(people).getAllByRole('link')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Show hidden' }))
     expect(within(people).getAllByRole('link')).toHaveLength(2)
+    expect(within(people).getByRole('link', { name: 'Ben, 3 photos, hidden' })).toBeVisible()
     fireEvent.click(screen.getByRole('link', { name: 'Who is this?, 3 photos' }))
     expect(await screen.findByRole('button', { name: 'Select one.jpg' })).toBeInTheDocument()
     expect(api.fetchSubjectPhotos).toHaveBeenCalledWith('group', 0)
   })
+
+  it('keeps the previous entries when refreshing fails, then updates on retry (FB-16)', async () => {
+    vi.mocked(api.fetchSubjects)
+      .mockResolvedValueOnce([subject('anna', { name: 'Anna' })])
+      .mockRejectedValueOnce(new Error('Lost connection'))
+      .mockResolvedValueOnce([subject('ben', { name: 'Ben' })])
+    const client = show(null, '/people')
+    const anna = await screen.findByRole('link', { name: 'Anna, 3 photos' })
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: SUBJECTS_KEY })
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Lost connection')
+    expect(anna).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('link', { name: 'Ben, 3 photos' })).toBeVisible()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('links to the library when there are no entries yet (FB-19)', async () => {
+    show(null, '/people')
+    const link = await screen.findByRole('link', { name: 'To the library' })
+    expect(link).toHaveAttribute('href', '/library')
+    expect(screen.queryByRole('button', { name: 'Show hidden' })).toBeNull()
+  })
+
+  it.each([true, false])(
+    'reveals hidden entries temporarily with recognition enabled = %s (FB-19)',
+    async (enabled) => {
+      vi.mocked(api.getRecognition).mockResolvedValue({
+        ...STATE,
+        people: enabled,
+        things: enabled,
+      })
+      vi.mocked(api.fetchSubjects).mockResolvedValue([
+        subject('ben', { name: 'Ben', hidden: true }),
+      ])
+      show(null, '/people')
+      const toggle = await screen.findByRole('button', { name: 'Show hidden', pressed: false })
+      const title = { name: 'All entries are hidden' }
+      expect(screen.getByRole('heading', title)).toBeVisible()
+      expect(screen.queryByText('Ben')).toBeNull()
+      expect(api.thingPicture).not.toHaveBeenCalled()
+      toggle.focus()
+      fireEvent.click(toggle)
+      expect(toggle).toHaveFocus()
+      expect(toggle).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('heading', title)).toBeNull()
+      expect(screen.getByRole('link', { name: 'Ben, 3 photos, hidden' })).toHaveAttribute(
+        'href',
+        '/people/ben'
+      )
+      fireEvent.click(toggle)
+      expect(toggle).toHaveFocus()
+      expect(toggle).toHaveAttribute('aria-pressed', 'false')
+      expect(screen.queryByText('Ben')).toBeNull()
+      expect(screen.getByRole('heading', title)).toBeVisible()
+      expect(api.changeSubject).not.toHaveBeenCalled()
+    }
+  )
 
   it('takes wrong photos out, and says what else has left', async () => {
     vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(page({}))

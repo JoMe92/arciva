@@ -249,7 +249,6 @@ const texts: Texts = {
   '{name}, no picture yet': '{name}, noch kein Bild',
   'The picture of this photo is being prepared.': 'Dieses Foto wird gerade vorbereitet.',
   // components/PhotoWarnings.tsx
-  'Trying again…': 'Neuer Versuch…',
   // components/ProjectTile.tsx
   'Open {title}': '{title} öffnen',
   'Actions for {title}': 'Aktionen für {title}',

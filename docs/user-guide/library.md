@@ -18,7 +18,7 @@ Press `/` to go to the search. Open **Filters** to narrow the results. The butto
 - **Order:** newest or oldest first, last added first, or by file name. The photos of a project begin with those added last, until you choose another order. On a phone, the order is a button with two arrows. Photos that are only on your phone appear among the others while the newest are first. A search by meaning always has the best results first.
 - **View:** grid or list, on a phone in the **Filters**. On a wide screen, **Size** beside **Grid** changes the thumbnail size. On a phone, pinch the grid or choose **Settings → Thumbnails**. Drag the handle at the edge of a long list to jump to a date, while the photos are sorted by date. It names what the photos of the list do not share: month and year, only the month within one year, weekday and day within one month, and the time within one day.
 
-As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
+The bar above the photos shows your search, active filters and the number of matches. Swipe sideways to see more filters. Choose a filter to remove it. Focus moves to the next filter so you can keep going with the keyboard. **Clear all** at the end of the bar returns focus to **Filters**. In tight spaces, look for **All ×** at the end of the bar or, in landscape, **×** beside **Filters**.
 
 ### Photos of your phone
 

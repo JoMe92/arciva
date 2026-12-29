@@ -36,10 +36,22 @@ visible in the library and project grid. In Edit the chosen tab, pressed tool
 and its controls must agree. Each wait has a limit of 60 seconds. Set
 `ARCIVA_WAIT_MS` to change it on a busy machine.
 
+## Development gallery
+
+Start `pnpm --filter ./frontend dev`, then run `node tools/ux-audit/design-system.js`
+from the repository root with Playwright available. Use `ARCIVA_URL` to select
+another development server. This check needs no account or API. At 360 px in light mode
+and 390 px in dark mode with normal and doubled text, it tries the
+[six recovery examples](../../docs/design-system/recovery.md#try-both-sides-of-the-action),
+checks the count and keyboard focus after removing a filter and operates the
+tabs and the thumbnail size independently.
+
 ## Reading the report
 
 - A positive `overflowX` means the page scrolls sideways. `offscreen` lists
   controls cut off at the horizontal edges outside scrollable strips.
+- `splitWords` lists words broken across lines in a phone navigation link.
+  Check the label in the screenshot. Wrapping between words is fine.
 - `small` lists controls under 44 CSS pixels wide or high on touch screens
   (SPACE-2), or under 24 pixels with a mouse. Check whether a larger label
   or a surrounding touch area makes the full target big enough.

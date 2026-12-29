@@ -15,6 +15,23 @@ All 37 findings left open by earlier reviews have moved to [Repaired](#repaired)
 
 ## Repaired
 
+### 30 December 2026
+
+[Finding missing content](recovery.md) brings the cases together. The same count of zero had led to different advice for similar tasks and to identical advice for different problems.
+
+| No. | Weight | What changed | Rule | Guard |
+| --- | --- | --- | --- | --- |
+| D267 | High | People and things could invite someone to start recognition or name a person when all entries were hidden. The temporary switch explains the scope and the names of revealed links include their hidden state. | FB-19, KEY-12 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx` |
+| D268 | Medium | With every project archived, the page suggested creating a project. It now leads to the archive and explains how to bring one back. | FB-19 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `ProjectIndex.test.tsx` |
+| D269 | High | At 360 × 640 with 200 % text the library hid the way out of a search behind navigation. The column can scroll past the controls and the result uses the space available. | LAY-10, FB-12 · [Keep the way back in reach](recovery.md#keep-the-way-back-in-reach) | Eye |
+| D270 | Medium | The German clear action ran past the right edge and squeezed the individual filters out of sight. A narrow strip keeps a named clear button and lets each filter scroll into reach. | FORM-10, LAY-14 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, Eye |
+| D271 | Medium | Removing filters could leave keyboard focus on the document. The next filter, its neighbour at the end or the filter button now receives it, including after clearing an empty view. | KEY-13 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx`, `TopBar.test.tsx`, `openLargeProject.test.tsx` |
+| D272 | Medium | Projects repeated "Clear all" and photos gave no status when the last photos arrived. Both now use a single result pattern with a heading, a scoped action and a status for the message. | FB-20, LAY-19 · [Empty page](components.md#empty-page) | `NoResults.test.tsx`, `ProjectIndex.test.tsx` |
+| D273 | Medium | A retry could start a second request while the first was pending. The shared button shows progress and blocks duplicates until the request settles. | FB-16, BTN-5 · [Message](components.md#message) | `loadFailed.test.tsx` |
+| D274 | Medium | The gallery offered actions for missing content that did nothing. It now lets readers try the outcome, repeat it and compare six causes. The touch check also exercises the tab and the thumbnail choice individually. | BUILD-6 · [Try both sides of the action](recovery.md#try-both-sides-of-the-action) | `recoveryExample.test.tsx`, Audit |
+| D275 | Medium | A failed refresh replaced the people already on screen with an error. The last successful list and its visibility switch now remain usable during a retry. | FB-16, FB-18 · [Decide what to show](recovery.md#decide-what-to-show) | `things.test.tsx` |
+| D276 | Low | At 844 × 390 the final letter of “Farbprofile” stood alone below the rest. The landscape rail and the page inset share a width that fits the word. The audit reports words split inside a navigation label. | NAV-3, LAY-14 · [Navigation](components.md#navigation) | Audit, Eye |
+
 ### 29 December 2026
 
 The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findings and identified the new ones starting at D220.
@@ -303,7 +320,7 @@ The earlier work on D186 to D219 spanned several pull requests. The review of 29
 | [#624](https://github.com/JoMe92/arciva/pull/624) | D217 |
 | [#625](https://github.com/JoMe92/arciva/pull/625) | D216 |
 | [#626](https://github.com/JoMe92/arciva/pull/626) | D218 |
-| [#677](https://github.com/JoMe92/arciva/pull/677) | [Review of 29 December 2026](#29-december-2026) |
+| [#677](https://github.com/JoMe92/arciva/pull/677) | [Review of 29 December 2026](#29-december-2026) and [finding missing content](#30-december-2026) |
 
 ## Limits
 

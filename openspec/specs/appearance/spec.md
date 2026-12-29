@@ -84,6 +84,18 @@ Dialogs and sheets SHALL use the shared field for entering a value or choosing o
 - **WHEN** a developer opens `/design-system.html` at 360 or 390 px, including with browser text at 200 %
 - **THEN** the examples fit without scrolling the page sideways, labels of choices do not overlap and each tab has a touch area of at least 44 by 44 px
 
+### Requirement: Working examples of recovery
+The development gallery SHALL let a reader exercise the real components with local sample data. Returning from a missing result SHALL be repeatable without signing in or changing any stored photos or settings.
+
+#### Scenario: Compare two reasons for a blank list
+- **WHEN** a reader switches from a filtered result to an offline example
+- **THEN** the example explains the wait for the connection and lets the reader simulate its return
+- **AND** clearing the filters is available only in the filtered example
+
+#### Scenario: Complete a failed request in the example
+- **WHEN** the reader tries again and simulates a reply
+- **THEN** the example first shows the busy button, then the sample list and a way to start over
+
 ### Requirement: Choice of the theme
 The settings SHALL let the user choose between the theme of the device, light and dark, and the choice SHALL be kept on that device.
 

@@ -70,6 +70,8 @@ While **Where else?** compares photos, the seconds below the bar tell you how lo
 
 **Correct a person.** Tap somebody there to see all photos. Below **Please check** is what Arciva only thinks, the least certain first. Select the wrong ones and choose **Not this person**, or **This is somebody else…** to say who it is. Faces that look like the wrong ones leave with them, and a message says how many. The date below a face opens the whole photo. You can also name, hide or forget somebody here.
 
+**See hidden entries.** Choose **Show hidden** on **People and things** to see them until you leave the page. To keep an entry visible, open it and choose **Do not hide**.
+
 **Is this the same person?** If two groups look alike, the page asks. **Yes** makes them one, for example somebody with and without a beard. **Unknown faces** shows clear faces that belong to nobody: select those of one person and give them a name.
 
 **Does Arciva learn from this?** Yes, for your library. The models themselves stay as they are, but every new face is compared with the faces you confirmed, and with those you refused. A few confirmed photos from different sides and years help most.

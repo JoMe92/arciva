@@ -18,6 +18,7 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | Edit a photo | [Exposure in a project](designing.md#exposure-in-a-project) | [Editing](interactions.md#editing) | SCREEN-8, EDIT-2, EDIT-5, EDIT-20, SAVE-9 |
 | Ask for a value or a decision | [Dialogs](patterns.md#dialogs) | [Fields](components.md#fields) | DLG-7, DLG-10, FORM-2, FORM-8 |
 | Handle waiting, failure or an empty list | [Show the right state](designing.md#show-the-right-state) | [Progress](components.md#progress) | FB-7, FB-12, FB-18, SAVE-5 |
+| Find work that seems to be missing | [Decide what to show](recovery.md#decide-what-to-show) | [Empty page](components.md#empty-page) | FB-16, FB-19, FB-20, KEY-13, LAY-10 |
 | Name a control or expose its state | [Reading the screen](agents.md#reading-the-screen) | [Wording](patterns.md#wording) | KEY-4, KEY-10, KEY-12, WORD-2 |
 | Guide someone or act through chat | [The assistant](agents.md#the-assistant-in-arciva) | [Chat panel](components.md#assistant) | AI-9, AI-10, AI-11, AI-12, AI-13 |
 
@@ -31,6 +32,7 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | [Patterns](patterns.md) | How do elements work together: layout, dialogs, selection, undo, photos, AI, wording? |
 | [Components](components.md) | Which element for which purpose, and how is it built? |
 | [Foundations](foundations.md) | Which colour, text style, distance, shape, shadow, motion or icon? |
+| [Finding missing content](recovery.md) | Why is a list empty, and what will bring the entries back? |
 | [Reviewing](reviewing.md) | How is the interface checked, and how is a finding written? |
 | [Review of 29 December 2026](review-2026-12-29.md) | Which journeys were checked, what changed and where are the limits of the checks? |
 | [Findings](findings.md) | What went wrong before, what is still open, and what keeps it from coming back? |
@@ -46,6 +48,8 @@ To see every element with the real code, in both themes, start the development s
 ```bash
 pnpm --filter ./frontend dev
 ```
+
+Try [six situations](recovery.md#try-both-sides-of-the-action) in the gallery. Follow each action through to the changed view (BUILD-6).
 
 The gallery follows LAY-14 and SPACE-2. At 360 and 390 px and with [text at 200 %](reviewing.md#where-to-look), check that the examples fit their cards, the choices wrap before their labels overlap and the tabs have at least 44 px for a finger. With [Playwright installed](../../tools/ux-audit/README.md) and the server running, run `node tools/ux-audit/design-system.js` from the repository root.
 

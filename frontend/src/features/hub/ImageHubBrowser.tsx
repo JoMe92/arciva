@@ -150,6 +150,7 @@ import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import { ratingLabel } from '../../shared/ratingLabel'
 import ActiveFilters, {
+  clearAndFocus,
   ClearFiltersButton,
   type ActiveFilter,
 } from '../../components/ActiveFilters'
@@ -1391,6 +1392,7 @@ export default function ImageHubBrowser({
       : null
   )
   const searchRef = useRef<HTMLInputElement>(null)
+  const filterButton = useRef<HTMLButtonElement>(null)
   useShortcuts(
     mode === 'page'
       ? {
@@ -1679,30 +1681,33 @@ export default function ImageHubBrowser({
             {t('Your albums could not be loaded.')}
           </LoadFailed>
         ) : null}
-      <SmartAlbums
-        albums={albums}
-        active={activeAlbum}
-        filters={albumFilters}
-        naming={namingAlbum}
-        onNaming={setNamingAlbum}
-        onOpen={(album) => {
-          setTab('all')
-          setSearch(album?.filters.search ?? '')
-          setFilters(
-            album
-              ? filtersOfAlbum(album.filters)
-              : { ...createDefaultFilters(), ...rememberedFilters() }
-          )
-        }}
-      />
+        <SmartAlbums
+          albums={albums}
+          active={activeAlbum}
+          filters={albumFilters}
+          naming={namingAlbum}
+          onNaming={setNamingAlbum}
+          onOpen={(album) => {
+            setTab('all')
+            setSearch(album?.filters.search ?? '')
+            setFilters(
+              album
+                ? filtersOfAlbum(album.filters)
+                : { ...createDefaultFilters(), ...rememberedFilters() }
+            )
+          }}
+        />
       </>
     )
 
+  // At large type the controls can fill the screen. Let the whole column scroll to the
+  // message, while a photo grid keeps its own viewport for virtualisation.
+  const resultsSize = timeline.length ? 'min-h-40 flex-1' : 'grow shrink-0'
   const arriving = libraryEmpty && (importing || Boolean(server?.waiting))
   return (
     <>
       {/* The room at the edges is for the ring of the focus, which would be cut off. */}
-      <div className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-1 lg:gap-3">
+      <div className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-1 lg:gap-3">
         <div
           className={`flex-wrap items-center gap-2 lg:gap-3 ${libraryEmpty ? 'hidden' : 'flex'}`}
         >
@@ -1767,6 +1772,7 @@ export default function ImageHubBrowser({
           {compact ? null : viewSwitch}
           {sortSelect}
           <button
+            ref={filterButton}
             type="button"
             aria-label={filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
             aria-expanded={filtersOpen}
@@ -1796,7 +1802,9 @@ export default function ImageHubBrowser({
               </span>
             )}
           </button>
-          {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
+          {short && compact && filterCount ? (
+            <ClearFiltersButton onClear={() => clearAndFocus(filterButton, clearAll)} />
+          ) : null}
         </div>
 
         {/* A phone has no room for a third row while nothing is filtered. */}
@@ -1809,6 +1817,7 @@ export default function ImageHubBrowser({
 
         {inlineFilters || filtersInRow || (short && compact) ? null : (
           <ActiveFilters
+            triggerRef={filterButton}
             filters={currentFilters}
             summary={
               loading
@@ -2060,7 +2069,9 @@ export default function ImageHubBrowser({
           </FilterDialog>
         ) : null}
 
-        <div className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-1 lg:flex-row lg:gap-4">
+        <div
+          className={`-m-1 flex flex-col gap-2 overflow-hidden p-1 lg:flex-row lg:gap-4 ${resultsSize}`}
+        >
           {tab === 'all' ? null : (
             <aside
               className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-border bg-surface lg:max-h-none lg:w-72 ${compact && (!sourceOpen || inlineFilters) ? 'hidden' : 'flex'}`}
@@ -2153,6 +2164,7 @@ export default function ImageHubBrowser({
                 )}
                 {filtersInRow ? (
                   <ActiveFilters
+                    triggerRef={filterButton}
                     inRow
                     filters={currentFilters}
                     // Selected photos have their actions in this row.
@@ -2179,7 +2191,7 @@ export default function ImageHubBrowser({
                 className="mb-2 flex-shrink-0"
               />
             )}
-            <div className="min-h-0 flex-1">
+            <div className={timeline.length ? 'min-h-0 flex-1' : 'grow shrink-0'}>
               {unanswered ? (
                 <MeaningSearchState meaning={meaning} />
               ) : assetQuery.error && !tiles.length ? (
@@ -2244,9 +2256,9 @@ export default function ImageHubBrowser({
                   }
                 />
               ) : filtersPayload || onlyHere ? (
-                <div className="h-full overflow-auto">
+                <div className="flex h-full flex-col overflow-auto">
                   <NoResults
-                    onReset={clearAll}
+                    onReset={() => clearAndFocus(filterButton, clearAll)}
                     onSearchMeaning={meaning.available && !meaning.active ? meaning.ask : undefined}
                   />
                 </div>

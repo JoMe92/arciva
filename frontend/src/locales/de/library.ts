@@ -605,6 +605,9 @@ const texts: Texts = {
   ', hidden': ', ausgeblendet',
   'Find people and things': 'Personen und Dinge finden',
   'Nobody and nothing yet': 'Noch niemand und nichts',
+  'All entries are hidden': 'Alle Einträge sind ausgeblendet',
+  'You can show them here until you leave this page.':
+    'Du kannst sie anzeigen, bis du diese Seite verlässt.',
   'Open the settings': 'Einstellungen öffnen',
   'Arciva can find out what is in your photos, and in which others it is. This happens on your server only.':
     'Arciva kann herausfinden, was auf deinen Fotos ist und auf welchen anderen es noch vorkommt. Das geschieht nur auf deinem Server.',
@@ -671,6 +674,8 @@ const texts: Texts = {
   'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.':
     'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite das Menü eines Projekts und wähle „Archivieren“.',
   'All projects are in the archive': 'Alle Projekte sind im Archiv',
+  'To bring a project back here, open its menu in the archive and choose Unarchive.':
+    'Öffne im Archiv das Menü eines Projekts und wähle „Aus dem Archiv holen“, damit es hier wieder erscheint.',
   'No projects yet': 'Noch keine Projekte',
   'A project holds the photos of a trip, a client or a day, with their edits.':
     'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen.',

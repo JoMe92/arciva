@@ -75,6 +75,7 @@ const texts: Texts = {
   'The link has ended, or part of it is missing. Ask the person who sent it to you.':
     'Der Link ist abgelaufen, oder ein Teil davon fehlt. Frag die Person, die ihn dir geschickt hat.',
   'Try again': 'Erneut versuchen',
+  'Trying again…': 'Neuer Versuch…',
   'This is not the password of the gallery.': 'Das ist nicht das Passwort der Galerie.',
   'This gallery has a password': 'Diese Galerie hat ein Passwort',
   Password: 'Passwort',

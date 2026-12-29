@@ -45,7 +45,7 @@ import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
 import { countLabel } from '../../hub/utils'
-import { ClearFiltersButton } from '../../../components/ActiveFilters'
+import { clearAndFocus, ClearFiltersButton } from '../../../components/ActiveFilters'
 import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
 import {
@@ -81,6 +81,7 @@ export function TopBar({
   onGridSizeChange,
   filters,
   filterCount,
+  filterButtonRef,
   onResetFilters,
   resetInHeader = false,
   stackPairsEnabled,
@@ -120,6 +121,7 @@ export function TopBar({
   onGridSizeChange: (value: number) => void
   filters: WorkspaceFilterControls
   filterCount: number
+  filterButtonRef: React.RefObject<HTMLButtonElement | null>
   onResetFilters: () => void
   /** Phones on their side have no room to list the filters below the header. */
   resetInHeader?: boolean
@@ -509,7 +511,9 @@ export function TopBar({
             <ProgressSlot />
             {photoSteps}
             {resetInHeader && filterCount > 0 && !photoOpen ? (
-              <ClearFiltersButton onClear={onResetFilters} />
+              <ClearFiltersButton
+                onClear={() => clearAndFocus(filterButtonRef, onResetFilters)}
+              />
             ) : null}
             <SaveStatus compact />
             {photoOpen ? null : (
@@ -571,6 +575,7 @@ export function TopBar({
           onChange={onChangeView}
         />
         <ProjectFilters
+          triggerRef={filterButtonRef}
           controls={filters}
           count={filterCount}
           onReset={onResetFilters}
@@ -694,6 +699,7 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
 }
 
 type ProjectFilterProps = {
+  triggerRef: React.RefObject<HTMLButtonElement | null>
   controls: WorkspaceFilterControls
   count: number
   onReset: () => void
@@ -705,6 +711,7 @@ export function PhoneFilters(props: ProjectFilterProps) {
 
 /** Only the visible button owns the shortcut, in the desktop header or beside Sort on a phone. */
 function ProjectFilters({
+  triggerRef: button,
   controls,
   count: filterCount,
   onReset,
@@ -712,14 +719,13 @@ function ProjectFilters({
 }: ProjectFilterProps & {
   desktop?: { className: string; narrow: boolean; waiting: boolean }
 }) {
-  const button = useRef<HTMLButtonElement>(null)
   const [openedFor, setOpenedFor] = useState<'filters' | 'search' | null>(null)
   const open = openedFor !== null
   const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
   const anchored = open && Boolean(desktop)
   const syncAnchor = useCallback(() => {
     if (button.current) setAnchorRect(button.current.getBoundingClientRect())
-  }, [])
+  }, [button])
   useLayoutEffect(() => {
     if (!anchored) return
     window.addEventListener('resize', syncAnchor)

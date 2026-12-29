@@ -51,7 +51,12 @@ The compact detail view and the viewer of the library SHALL support swiping betw
 - **THEN** the photo gives way a little, slides back and stays
 
 ### Requirement: Touch culling
-The compact detail view SHALL offer rating, pick, reject and color label with touch targets of at least 44 px height.
+The compact detail view SHALL offer rating, pick, reject and color label below the photo. Each star and each other control SHALL have its own touch target at least 44 px wide and high, also when the AI suggests a rating.
+
+#### Scenario: Rating with a suggestion on a phone
+- **WHEN** a user opens a photo with a suggested rating at 360 px width
+- **THEN** the suggestion is above the row of five stars, pick, reject and color label
+- **AND** accepting the suggestion leaves the row in place
 
 #### Scenario: Rate by touch
 - **WHEN** a user taps the fourth star
@@ -174,6 +179,11 @@ On a compact screen a user SHALL be able to rate, pick, reject and label all sel
 
 ### Requirement: Compare photos
 With two to four photos selected in a project, the system SHALL offer to show them together on the whole screen, with their adjustments. Zoom and position SHALL be the same for all of them. Each photo SHALL be shown as large as the format of the screen allows, and have its own controls to rate, pick, reject, and take it out of the comparison.
+
+#### Scenario: Four photos on a phone
+- **WHEN** a user compares four photos at 360 px width or on a phone on its side
+- **THEN** each photo remains visible with five stars, pick and reject below it
+- **AND** each of these controls has a separate touch target at least 44 px wide and high, on two rows when needed
 
 #### Scenario: Which one is sharp
 - **WHEN** a user compares two photos and double taps a face in one of them

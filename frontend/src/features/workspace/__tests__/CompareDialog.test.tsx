@@ -116,9 +116,18 @@ describe('CompareDialog', () => {
     expect(onRemove).toHaveBeenCalledExactlyOnceWith('a')
   })
 
-  it('has the stars in a narrow column as well', () => {
-    show([photo('a'), photo('b')])
-    expect(pane('a').getByRole('group', { name: 'Rating' })).not.toHaveClass('hidden')
+  it('wraps the stars without shrinking their touch targets for four photos', () => {
+    const ids = ['a', 'b', 'c', 'd']
+    show(ids.map((id) => photo(id)))
+    for (const id of ids) {
+      const rating = pane(id).getByRole('group', { name: 'Rating' })
+      expect(rating).toHaveClass('flex-wrap')
+      const stars = within(rating).getAllByRole('button')
+      expect(stars).toHaveLength(5)
+      for (const star of stars) expect(star).toHaveClass('size-rating', 'shrink-0')
+      fireEvent.click(stars[4])
+      expect(onChange).toHaveBeenLastCalledWith(id, { rating: 5 })
+    }
   })
 
   it('keeps its keys from the project behind it', () => {

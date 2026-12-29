@@ -836,8 +836,8 @@ function DatedList() {
 
 function Photos() {
   const [culling, setCulling] = useState({
-    rating: 3 as 0 | 1 | 2 | 3 | 4 | 5,
-    picked: true,
+    rating: 0 as 0 | 1 | 2 | 3 | 4 | 5,
+    picked: false,
     rejected: false,
     tag: 'Green' as ColorTag,
   })
@@ -860,6 +860,12 @@ function Photos() {
         <div className="col-span-2 overflow-hidden rounded-card border border-border">
           <CullingBar
             value={culling}
+            suggestion={
+              culling.rating || culling.picked || culling.rejected
+                ? null
+                : { rating: 4, pick: true }
+            }
+            onUseSuggestion={() => setCulling({ ...culling, rating: 4, picked: true })}
             onChange={(patch) => setCulling({ ...culling, ...patch } as typeof culling)}
           />
         </div>

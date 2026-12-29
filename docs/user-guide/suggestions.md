@@ -115,7 +115,7 @@ The AI describes in English and in detail what a photo shows, so that the search
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Below the photos, one button takes over all suggestions of the selection.")
 
 - As long as the AI still looks at photos, a ring at the top says how many are left. Descriptions and stars appear one after another, and you can go on working.
-- **Use** beside the stars takes over the suggestion. **Use AI ratings** does this for all selected photos.
+- **Use** accepts the suggestion. On a narrow phone this button is above the stars. **Use AI ratings** does this for all selected photos.
 - Photos that you have rated, picked or rejected keep your decision, and their suggestion disappears.
 - The star filters of the library, smart albums and projects count suggested stars as well, until you have rated, picked or rejected the photo.
 - The RAW and the JPEG file of one shot are analyzed once and get the same result, if name and capture time are the same.

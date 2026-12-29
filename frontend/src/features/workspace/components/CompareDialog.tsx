@@ -9,9 +9,9 @@ import { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
 import type { QuickFixState } from '../quickFixState'
 import ProjectPhoto from './ProjectPhoto'
 import type { Photo } from '../types'
-import { StarIcon } from './Common'
+import { RatingStars } from './Common'
 import { ChevronLeftIcon, MinusIcon, PlusIcon } from './icons'
-import { count, t } from '../../../shared/i18n'
+import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
 export const MAX_COMPARED = 4
@@ -22,7 +22,7 @@ type Patch = Partial<Pick<Photo, 'rating' | 'picked' | 'rejected'>>
 const roundButton = 'icon-button icon-button--photo'
 /** Pick and reject carry their colour when they are set, as in `CullingBar`. */
 const flagButton =
-  'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10'
+  'flex size-rating shrink-0 items-center justify-center rounded-full hover:bg-white/10'
 
 /** Two to four photos at once, all magnified at the same place. */
 export function CompareDialog({
@@ -167,34 +167,17 @@ export function CompareDialog({
                   <CrossIcon className="h-5 w-5" />
                 </button>
               </div>
-              {/* In a narrow column the flags are in a row below the stars. */}
-              <div className="flex flex-shrink-0 flex-wrap items-center gap-x-1 px-2 py-0.5">
+              {/* A 178 px column fits three stars and one flag per row. */}
+              <div className="flex shrink-0 items-center justify-center py-0.5 @lg:gap-1 @lg:px-2">
                 <span className="hidden min-w-0 flex-1 truncate text-xs text-white/70 @lg:block">
                   {photo.name}
                 </span>
-                <div
-                  role="group"
-                  aria-label={t('Rating')}
-                  className="flex w-full justify-center @min-[19rem]:w-auto"
-                >
-                  {([1, 2, 3, 4, 5] as const).map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      // The current rating again removes it.
-                      onClick={() =>
-                        onChange(photo.id, { rating: photo.rating === value ? 0 : value })
-                      }
-                      aria-label={count(value, 'Rate {n} star', 'Rate {n} stars')}
-                      title={count(value, 'Rate {n} star', 'Rate {n} stars')}
-                      aria-pressed={photo.rating >= value}
-                      className={`flex h-11 w-9 min-w-0 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
-                    >
-                      <StarIcon filled={photo.rating >= value} className="h-5 w-5" />
-                    </button>
-                  ))}
-                </div>
-                <div className="mx-auto flex gap-1 @min-[19rem]:mr-0">
+                <RatingStars
+                  compare
+                  rating={photo.rating}
+                  onRate={(rating) => onChange(photo.id, { rating })}
+                />
+                <div className="flex shrink-0 flex-col @min-[20rem]:flex-row @min-[20rem]:gap-1">
                   <button
                     type="button"
                     aria-label={t('Pick')}

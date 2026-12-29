@@ -71,6 +71,8 @@
   /* Heights of controls and bars, for example `h-control`. */
   --spacing-control: 2.75rem;
   --spacing-control-compact: 2.25rem;
+  /* Icon-only ratings still leave room for the photo with large text. */
+  --spacing-rating: 44px;
   --spacing-bar: 3.5rem;
   --spacing-bar-wide: 4rem;
 

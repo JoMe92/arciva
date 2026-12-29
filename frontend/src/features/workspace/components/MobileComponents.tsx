@@ -1,13 +1,13 @@
 import React from 'react'
 import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
-import { ColorSwatch, StarIcon } from './Common'
+import { ColorSwatch, RatingStars } from './Common'
 import { OverflowMenu } from '../../../components/OverflowMenu'
 import { AiMark } from '../../ai/AiMark'
 import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
 import { photoItems, type PhotoActions } from './photoActions'
 import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
-import { rich, count as countOf, t } from '../../../shared/i18n'
+import { rich, t } from '../../../shared/i18n'
 import { countPhotos } from '../../../shared/countPhotos'
 
 export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -300,66 +300,49 @@ export function CullingBar({
 }) {
   const actions = photoActions ? photoItems(photoActions) : []
   const flagClass = (active: boolean, tone: string) =>
-    `inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
+    `inline-flex size-rating shrink-0 items-center justify-center rounded-full border transition-colors ${
       active
         ? `${tone} border-transparent`
         : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
     }`
   const photos = countPhotos(suggested)
-  const useButton = (className: string) => (
-    <button
-      type="button"
-      onClick={onUseSuggestion}
-      aria-label={
-        suggestion
-          ? t('{suggestion}. Use it', { suggestion: suggestionLabel(suggestion) })
-          : t('Use AI ratings for {photos}', { photos })
-      }
-      title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
-      className={`btn btn--ai btn--compact whitespace-nowrap px-2.5 pointer-coarse:min-h-control ${className}`}
-    >
-      <AiMark className="h-3.5 w-3.5" />
-      {suggestion ? (
-        <>
-          {t('Use')}
-          {suggestion.pick ? <span className="max-sm:hidden">{t(', with pick')}</span> : null}
-        </>
-      ) : (
-        t('Use AI ratings for {photos}', { photos })
-      )}
-    </button>
-  )
   return (
     <fieldset
       data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
-      className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"
+      className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-y-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-[4px] py-1 disabled:opacity-40 sm:gap-x-1 sm:px-2"
     >
-      {/* Beside the stars, a phone only has room for one word. */}
-      {suggested && !suggestion ? useButton('w-full sm:hidden') : null}
-      <div className="flex min-w-0 items-center" role="group" aria-label={t('Rating')}>
-        {([1, 2, 3, 4, 5] as const).map((value) => (
+      {/* On a phone the eight controls fit across 360 px and stay put when the suggestion goes. */}
+      <div className="contents min-w-0 flex-wrap items-center sm:flex">
+        {suggestion || suggested ? (
           <button
-            key={value}
             type="button"
-            // The current rating again removes it.
-            onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
-            aria-label={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
-            title={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
-            aria-pressed={photo.rating >= value}
-            className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
-              photo.rating >= value
-                ? 'text-[var(--primary,#A56A4A)]'
-                : suggestion && suggestion.rating >= value
-                  ? 'text-[var(--ai,#2C5B58)]'
-                  : 'text-[var(--border-strong,#C8BFAF)]'
-            }`}
+            onClick={onUseSuggestion}
+            aria-label={
+              suggestion
+                ? t('{suggestion}. Use it', { suggestion: suggestionLabel(suggestion) })
+                : t('Use AI ratings for {photos}', { photos })
+            }
+            title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
+            className="btn btn--ai btn--compact w-full px-2.5 pointer-coarse:min-h-control sm:order-last sm:ml-1 sm:w-auto"
           >
-            <StarIcon filled={photo.rating >= value} className="h-6 w-6" />
+            <AiMark className="h-3.5 w-3.5" />
+            {suggestion ? (
+              <>
+                {t('Use')}
+                {suggestion.pick ? <span className="max-sm:hidden">{t(', with pick')}</span> : null}
+              </>
+            ) : (
+              t('Use AI ratings for {photos}', { photos })
+            )}
           </button>
-        ))}
-        {suggestion ? useButton('ml-1') : suggested ? useButton('ml-1 max-sm:hidden') : null}
+        ) : null}
+        <RatingStars
+          rating={photo.rating}
+          suggested={suggestion?.rating}
+          onRate={(rating) => onChange({ rating })}
+        />
       </div>
       {position ? (
         <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
@@ -383,7 +366,7 @@ export function CullingBar({
           ) : null}
         </div>
       ) : null}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center sm:gap-1.5">
         <button
           type="button"
           aria-label={t('Pick')}
@@ -413,7 +396,7 @@ export function CullingBar({
           onClick={() => onChange({ rejected: !photo.rejected })}
           className={
             suggestsDelete
-              ? 'btn btn--ai relative w-control px-0'
+              ? 'btn btn--ai relative size-rating min-h-rating px-0'
               : flagClass(photo.rejected, 'bg-danger-fill text-white')
           }
         >

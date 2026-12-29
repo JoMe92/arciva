@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { commonCulling, CullingBar } from '../components/MobileComponents'
 import type { Photo } from '../types'
@@ -27,6 +27,32 @@ it('rates, and removes the rating with the same star', () => {
   expect(onChange).toHaveBeenLastCalledWith({ rating: 0 })
   fireEvent.click(screen.getByRole('button', { name: 'Pick' }))
   expect(onChange).toHaveBeenLastCalledWith({ picked: true })
+})
+
+it('keeps all five touch targets separate from the AI suggestion', () => {
+  const onChange = vi.fn()
+  const onUseSuggestion = vi.fn()
+  render(
+    <CullingBar
+      value={photo({})}
+      suggestion={{ rating: 4, pick: true }}
+      onUseSuggestion={onUseSuggestion}
+      onChange={onChange}
+    />
+  )
+
+  const rating = screen.getByRole('group', { name: 'Rating' })
+  const stars = within(rating).getAllByRole('button')
+  expect(stars).toHaveLength(5)
+  for (const star of stars) {
+    expect(star).toHaveClass('size-rating', 'shrink-0')
+    expect(star).toHaveAttribute('aria-pressed', 'false')
+  }
+  fireEvent.click(stars[3])
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ rating: 4 })
+  expect(onUseSuggestion).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: /AI suggests 4 stars and a pick/ }))
+  expect(onUseSuggestion).toHaveBeenCalledOnce()
 })
 
 it('cannot be used without a selection', () => {

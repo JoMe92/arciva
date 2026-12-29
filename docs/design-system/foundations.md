@@ -86,10 +86,13 @@ The edge of a page is 12 px on a phone (`px-3`) and 24 px on a desktop (`lg:px-6
 | --- | --- | --- | --- |
 | `--spacing-control` | `h-control` | 44 px | Everything for a finger, and all buttons in dialogs |
 | `--spacing-control-compact` | `h-control-compact` | 36 px | Bars and panels for a mouse |
+| `--spacing-rating` | `size-rating` | 44 px | Each star, pick, reject and colour label below a photo, also with large text |
 | `--spacing-bar` | `h-bar` | 56 px | Header on a phone |
 | `--spacing-bar-wide` | `h-bar-wide` | 64 px | Header on a desktop |
 
 A control may look smaller than 44 px if its touch area is large enough, for example the whole row around a switch.
+
+Each star needs its own 44 × 44 px, even with an AI suggestion or four photos side by side (SPACE-2). On a narrow phone, put the suggestion above the controls. In a narrow comparison, wrap the stars and put pick and reject beside them. Keep both rows below the photo (SCREEN-5).
 
 ## Shapes
 

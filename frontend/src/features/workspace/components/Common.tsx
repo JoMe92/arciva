@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { ColorTag } from '../types'
+import type { ColorTag, Photo } from '../types'
 import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
@@ -11,7 +11,7 @@ import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { colorName } from '../../../shared/colorName'
 import { formatNumber } from '../../../shared/format'
-import { t as say } from '../../../shared/i18n'
+import { count, t as say } from '../../../shared/i18n'
 
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
   return <span className={`badge tabular-nums ${className}`}>{formatNumber(count)}</span>
@@ -139,6 +139,44 @@ export function StarIcon({ filled, className = '' }: { filled: boolean; classNam
   )
 }
 
+/** Stars stay separate touch targets even when a comparison column needs two rows. */
+export function RatingStars({
+  rating,
+  suggested = 0,
+  compare = false,
+  onRate,
+}: {
+  rating: Photo['rating']
+  suggested?: number
+  compare?: boolean
+  onRate: (rating: Photo['rating']) => void
+}) {
+  const active = compare ? 'text-[#E0A27F]' : 'text-primary'
+  const idle = compare ? 'text-white/45' : 'text-border-strong'
+  return (
+    <div role="group" aria-label={say('Rating')} className="flex min-w-0 flex-wrap justify-center">
+      {([1, 2, 3, 4, 5] as const).map((value) => {
+        const label = count(value, 'Rate {n} star', 'Rate {n} stars')
+        const filled = rating >= value
+        const color = filled ? active : suggested >= value ? 'text-ai' : idle
+        return (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onRate(rating === value ? 0 : value)}
+            aria-label={label}
+            title={label}
+            aria-pressed={filled}
+            className={`inline-flex size-rating shrink-0 items-center justify-center ${color}`}
+          >
+            <StarIcon filled={filled} className={compare ? 'size-5' : 'size-6'} />
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function ColorSwatch({
   value,
   onPick,
@@ -177,7 +215,7 @@ export function ColorSwatch({
         title={say('Color {value}', { value: colorName(value) })}
         aria-expanded={open}
         type="button"
-        className={`inline-flex items-center justify-center rounded-full ${large ? 'h-11 w-11 border border-[var(--border,#E1D3B9)]' : 'h-6 w-6'}`}
+        className={`inline-flex items-center justify-center rounded-full ${large ? 'size-rating border border-[var(--border,#E1D3B9)]' : 'h-6 w-6'}`}
         onClick={() => setOpen((v) => !v)}
       >
         <span

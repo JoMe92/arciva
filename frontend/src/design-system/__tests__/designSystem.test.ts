@@ -40,6 +40,10 @@ describe('design system', () => {
       expect(outside).not.toMatch(new RegExp(`^\\.${name}\\b`, 'm'))
   })
 
+  it('keeps a full touch target for each rating icon (SPACE-2)', () => {
+    expect(css).toMatch(/--spacing-rating:\s*44px;/)
+  })
+
   it('knows the contrast of black and white', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21)
   })

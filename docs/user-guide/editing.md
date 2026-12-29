@@ -69,7 +69,7 @@ The first time, a RAW photo or a scan with film data or a film development opens
 
 A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure**, **Color** and **Crop & Align** also have **Auto**, see [Automatic corrections](#automatic-corrections).
 
-On a narrow phone, the bar of the parts fades out at the side where it goes on. Swipe to see the others.
+On a phone, tap a part in the first row and a tool in the second, for example **Color** and then **HSL**. If either row fades at the edge, swipe it sideways to see the rest.
 
 For a post or a story, turn the frame with the button at the end of the list: the formats are then upright, such as 4:5 and 9:16. For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
 

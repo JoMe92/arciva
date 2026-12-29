@@ -1723,7 +1723,7 @@ export default function ImageHubBrowser({
               className={
                 summaryOnTop
                   ? // The room at the edges is for the ring of the focus.
-                    `no-scrollbar max-sm:-m-1 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto max-sm:p-1 max-[380px]:[&_button]:px-2 ${picking ? 'max-lg:hidden' : ''}`
+                    `no-scrollbar max-sm:-m-1 max-sm:min-w-0 max-sm:flex-1 max-sm:overflow-x-auto max-sm:p-1 max-sm:*:min-w-max max-[380px]:[&_button]:px-2 ${picking ? 'max-lg:hidden' : ''}`
                   : undefined
               }
             >

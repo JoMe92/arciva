@@ -1059,10 +1059,10 @@ export default function Gallery() {
         <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16, SHAPE-1, KEY-8, COL-4">
           <Fields />
         </Part>
-        <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
+        <Part title="One of several" rules="FORM-4 to FORM-6, FORM-9, SPACE-2">
           <OneOfSeveral />
         </Part>
-        <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13">
+        <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13, SPACE-2">
           <Choices />
         </Part>
         <Part title="Ways to go on" rules="BUILD-1">

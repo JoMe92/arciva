@@ -640,7 +640,7 @@ function QuickFixPanelComponent({
                 type="button"
                 aria-pressed={tool === title}
                 onClick={(event) => chooseTool(title, event.currentTarget)}
-                className={`relative h-11 flex-shrink-0 px-2 text-[0.8125rem] font-semibold ${
+                className={`relative h-control min-w-control flex-shrink-0 px-2 text-[0.8125rem] font-semibold ${
                   tool === title
                     ? 'text-text shadow-[inset_0_-2px_0_var(--primary)]'
                     : 'text-text-muted'

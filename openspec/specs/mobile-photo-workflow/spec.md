@@ -98,6 +98,12 @@ The value of a slider, the field that replaces it and the reset beside it SHALL 
 ### Requirement: Adjustment tools without searching
 On a phone the parts of the tools and the tools of the chosen part SHALL be in two bars that stay visible in the Edit tab. All parts SHALL be visible without swiping at 390 px width, so that every tool is at most two taps away. A part SHALL open with the tool that was used last in it. Only the controls of the chosen tool SHALL be shown.
 
+Each part and each tool in these bars SHALL have its own touch target at least 44 CSS pixels wide and high. Adjacent targets MUST NOT overlap.
+
+#### Scenario: Choose a tool with a short name
+- **WHEN** a user taps the Color tab and then HSL at 360×640
+- **THEN** Color stays selected and HSL is pressed, with its controls below the two bars
+
 #### Scenario: Open the Edit tab
 - **WHEN** a user opens the Edit tab on a 360×640 phone
 - **THEN** the photo, both bars and the first slider are visible without scrolling

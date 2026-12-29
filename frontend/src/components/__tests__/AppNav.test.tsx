@@ -168,6 +168,10 @@ it('offers the pages below the projects in the menu of a phone', () => {
     'Archive',
     'Color profiles',
   ])
+  for (const link of places) {
+    expect(link).toHaveClass('bar-word')
+    expect(link).not.toHaveClass('bar-word--few')
+  }
 })
 
 it.each([false, true])('tells about a selection that has arrived (phone: %s)', (compact) => {

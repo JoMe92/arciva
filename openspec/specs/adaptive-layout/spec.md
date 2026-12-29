@@ -170,6 +170,17 @@ A page below one of these places SHALL mark its place. "This phone" belongs to t
 - **WHEN** a user opens the color profiles at 360 px width
 - **THEN** all four places are in the bar at the bottom with their words, and "Color profiles" is marked
 
+### Requirement: Names in compact navigation
+Each name SHALL fit inside its own link as the browser text grows. The bar SHALL allow larger text when there are only three places.
+
+#### Scenario: Large German names in the navigation
+- **WHEN** a user opens Projects in German at 360 px with browser text at 200 %
+- **THEN** “Mediathek” and “Farbprofile” are fully visible below their icons and stay inside their respective links
+
+#### Scenario: Phone without a server
+- **WHEN** a user opens Projects at 360 px with text at 200 % on a phone used without a server
+- **THEN** the names of Projects, Library and Archive can grow into the room left by Color profiles
+
 ### Requirement: Page headings
 On compact and wide screens, the page for an unknown address and the page that receives shared photos SHALL each have exactly one `h1` naming the page in the language of the interface. A heading for the current state SHALL follow it as an `h2`.
 

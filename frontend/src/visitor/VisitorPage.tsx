@@ -244,7 +244,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             </div>
           ) : null}
           {filters.length > 1 ? (
-            <div className="no-scrollbar flex overflow-x-auto px-3 pb-2 *:mx-auto *:flex-shrink-0">
+            <div className="no-scrollbar flex overflow-x-auto px-3 pb-2 *:mx-auto *:min-w-max *:flex-shrink-0">
               <ViewSegments
                 label={t('Which photos')}
                 options={filters.map(([value, name]) => ({

@@ -386,6 +386,9 @@ it.each(['/', '/library'])('offers nothing in the menu of %s that needs a server
   expect(screen.queryByRole('searchbox', { name: 'Search photos' })).toBeNull()
   const places = within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link')
   expect(places.map((link) => link.textContent)).toEqual(['Projects', 'Library', 'Archive'])
+  if (isSmall) {
+    for (const link of places) expect(link).toHaveClass('bar-word', 'bar-word--few')
+  }
   // The pages below a place, of which only the first one is left.
   for (const name of ['Projects', 'Library'])
     expect(screen.queryByRole('navigation', { name })).toBeNull()

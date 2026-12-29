@@ -1,3 +1,4 @@
+import { parse } from 'postcss'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D107 to D113 of docs/design-system/findings.md from coming back:
@@ -73,6 +74,24 @@ const inputs = (kind: string) => (text: string) =>
   tags(text, 'input').filter((tag) => tag.includes(kind)).length
 
 describe('one of several', () => {
+  it('gives each view button and tab its own touch target (SPACE-2)', () => {
+    // The library has no outer touch panel to enlarge the buttons.
+    const targets = new Set<string>()
+    parse(CSS).walkAtRules('media', (media) => {
+      if (media.params !== '(pointer: coarse)') return
+      media.walkRules((rule) => {
+        const sizes = new Set<string>()
+        rule.walkDecls((decl) => {
+          if (decl.value === 'var(--spacing-control)') sizes.add(decl.prop)
+        })
+        if (sizes.has('min-width') && sizes.has('min-height'))
+          rule.selectors.forEach((selector) => targets.add(selector))
+      })
+    })
+    expect(targets).toContain('.view-segments button')
+    expect(targets).toContain('.tab')
+  })
+
   it('shares the mark inside a segment and the focus ring outside it (FORM-5, KEY-3)', () => {
     const rules = CSS.split('}')
     const chosen = rules.find((rule) => rule.includes('.segment:has(:checked)'))

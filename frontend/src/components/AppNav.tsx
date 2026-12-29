@@ -121,10 +121,10 @@ export function BottomNav() {
             aria-current={current}
             aria-label={to === '/library' ? newsLabel(label, news) : undefined}
             data-active={active || undefined}
-            className={`nav-link bar-word bar-word--few relative ${short ? '' : 'flex-1'}`}
+            className={`nav-link bar-word relative ${pages.length === 3 ? 'bar-word--few' : ''} ${short ? '' : 'flex-1'}`}
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
-            <span>{label}</span>
+            <span className="max-w-full text-center wrap-anywhere">{label}</span>
             {to === '/library' && news ? (
               <span className="absolute left-1/2 top-1 ml-2">
                 <News>{news}</News>

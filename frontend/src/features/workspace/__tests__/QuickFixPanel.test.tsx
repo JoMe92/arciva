@@ -361,12 +361,13 @@ describe('QuickFixPanel', () => {
     expect(screen.getByRole('region', { name: 'Vignette' })).toBeInTheDocument()
   })
 
-  it('opens every tool of the bar', () => {
+  it('opens every tool of the bar with a full touch target (SPACE-2)', () => {
     renderPanel(true)
     for (const tab of screen.getAllByRole('tab')) {
       fireEvent.click(tab)
       const tools = screen.queryByRole('group', { name: 'Tools' })?.querySelectorAll('button') ?? []
       for (const button of tools) {
+        expect(button).toHaveClass('h-control', 'min-w-control', 'flex-shrink-0')
         fireEvent.click(button)
         expect(screen.getAllByRole('region')).toHaveLength(1)
       }

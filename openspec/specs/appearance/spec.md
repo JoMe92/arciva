@@ -55,6 +55,12 @@ Buttons SHALL use the shared control for their role and overlays SHALL use the n
 ### Requirement: Chosen segment in a form or toolbar
 In both themes, a form and a toolbar SHALL mark the chosen segment with the same background and inner edge. The edge SHALL have a contrast of at least 3 to 1 against the background. Keyboard focus SHALL be visible separately from the choice. Controls over a photo MAY use their own contrasting colors.
 
+On touch screens each view button SHALL have its own target of at least 44 × 44 CSS pixels. Buttons SHALL wrap in narrow panels and stay in one row in scrolling strips.
+
+#### Scenario: Choose a source on a small phone
+- **WHEN** a user opens the library at 360×640 and taps the bottom edge of "All" after choosing "Projects"
+- **THEN** all photos are shown and the source buttons and "Select" still fit in one row
+
 #### Scenario: Focus moves without changing the view
 - **WHEN** Grid is pressed in the toolbar and the user tabs to List
 - **THEN** Grid keeps the same mark as a checked choice in a form and List has the focus ring

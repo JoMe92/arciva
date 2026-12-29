@@ -142,7 +142,7 @@ The assistant uses `.icon-button--send` and `.icon-button--stop` on the same `.i
 - With `onPhoto`, it has the colours of `.btn--photo`, for the controls of a slideshow.
 - The same choice has the same names in the same order: whether a photo is cut is always "Whole photo", "Fill".
 
-To switch a view in a bar ("Grid", "List"), use `ViewSegments.tsx`. The group is 36 px high, and 44 px on a touch screen.
+To switch a view in a bar ("Grid", "List"), use `ViewSegments.tsx`. The group is 36 px high for a mouse. On a touch screen each button, even "All", has its own area of at least 44 × 44 px (SPACE-2). Draw the edge inside the row so the full height takes taps. In a narrow panel the buttons wrap as whole words. In a strip that scrolls, such as the source in the library, keep them on one line.
 
 Both use `.segments` and `.segment` (FORM-5). In a form the checked radio button marks its label. In a bar the button has `aria-pressed="true"`. In both, the chosen segment has `--text` on `--surface-muted` with an inner edge in `--primary`. The edge takes up no space. The focus ring in `--focus` is outside, so that the choice stays clear when the keyboard reaches another button (KEY-3). On a photo the light and dark colours of the segment switch places instead.
 
@@ -152,6 +152,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 - The tab with `aria-selected="true"` stands on `--surface` above the bar in `--surface-muted`. Its `aria-controls` names the panel (FORM-6).
 - With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel. Either all tabs of a bar have one, or none.
+- On a touch screen give each tab and each tool below it at least 44 × 44 px, including short names such as "HSL" (SPACE-2). At 390 px with the usual text size all seven parts of Edit fit without swiping.
 - Tabs stay at the same place when another one is chosen. In a sheet, which stands at the bottom, they would move with its height: there, `OverlayDialog` gets `steady` and has its full height at once.
 - A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone and the pages of the library use it as well.
 
@@ -284,6 +285,7 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 - Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`navPages.ts`). On a phone they are in the menu, and the arrow back leads to the first page of the place. At most 6 pages below a place: a seventh is a sign that something stands in the wrong place.
 - **Jump marks** for the parts of a long dialog: `SectionNav.tsx`, above the content that scrolls. They look like the navigation, but only scroll: all parts stay below each other on one page. The part that is read has `aria-current="true"`, never `"page"`.
 - Desktop: in the header. Phone: at the bottom. Phone on its side: on the left. Both phone bars use `.nav-link` with `.bar-word` for the word below the icon.
+- Only a bar with three places uses `.bar-word--few` to let the words grow further. At 360 px with text at 200 %, check that “Mediathek” and “Farbprofile” stay inside their own links (LAY-14, NAV-1).
 
 ## Header
 

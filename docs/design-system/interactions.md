@@ -52,6 +52,7 @@ On Android, the Back button and gesture leave the innermost visible step first (
 | Leave | The way back of the screen | The same, or the back of the phone | Escape |
 
 - Zoom goes from the whole photo to its real pixels, and keeps the place under the pointer or the fingers (INPUT-4, specification `mobile-photo-workflow`).
+- The `+` button or key multiplies the current zoom by 1.2, and `−` divides it by 1.2, up to the limits of the photo. The same step applies to all photos in a comparison (INPUT-4).
 - The photo follows the finger while it swipes, and the next one is already beside it (MOTION-3).
 - The [arrows](components.md#controls-on-photos) stay in sight without hovering, even without the strip or with Info or Edit open. Hide them with the other controls in "Only the photo" and while a [tool on the photo](#tools-on-the-photo) is active (INPUT-1, SCREEN-7, PHOTO-9, EDIT-9).
 - Escape leaves one thing with each press, the innermost first: a menu, a dialog, a tool, "Only the photo", choosing, and at last a view that fills the window (INPUT-6). It never leaves two at once, and never something the user does not see.

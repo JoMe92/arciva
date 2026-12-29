@@ -142,7 +142,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 - **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).
 - **Both panels** can be collapsed to a rail and made wider or narrower with the line between them, also with the keyboard. What the user chose is kept (SCREEN-9). Beside the assistant they make room, so that the photo keeps its width.
 - **Below the photos** (`CullingBar` in `MobileComponents.tsx`): stars, pick, reject and colour label, and on a desktop which photo of how many and the menu "Actions".
-- **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while "Edit" is open. Nothing else.
+- **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while "Edit" is open. On a desktop, one set of zoom buttons controls the whole comparison. It sits at the bottom right of the last photo, above its ratings (SCREEN-6).
 - **While choosing on a phone**, `SelectionBar.tsx` takes the place of the navigation: "Edit", "Export", "More", and removing last.
 - **"Only the photo"** (F, or a tap on a phone) hides every region but the photo.
 - **While cropping**, the controls stay in the panel, where they are before as well, and the parts of the edits do not move. "Cancel", "Reset" and "Done" are at the lower edge of the panel, in sight on every screen. Only if the panel is collapsed or shows the information, they are below the photo.

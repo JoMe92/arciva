@@ -101,6 +101,20 @@ it('marks dialog entries in the context menu of the open photo (MENU-3)', () => 
     expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
 })
 
+it('reverses a zoom step with either the keyboard or the buttons', () => {
+  mocks.compact = false
+  show()
+  const dialog = screen.getByRole('dialog')
+  const zoomOut = screen.getByRole('button', { name: 'Zoom out' })
+  fireEvent.keyDown(dialog, { key: '+' })
+  expect(screen.getByRole('button', { name: '1.2×, Fit the photo' })).toBeVisible()
+  fireEvent.click(zoomOut)
+  expect(zoomOut).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+  fireEvent.keyDown(dialog, { key: '-' })
+  expect(zoomOut).toBeDisabled()
+})
+
 it('has its actions with words at the bottom of a phone, and the rest in a menu', () => {
   vi.stubGlobal('innerWidth', 390)
   show()

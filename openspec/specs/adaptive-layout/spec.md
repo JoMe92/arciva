@@ -194,6 +194,16 @@ Beside the assistant, the project SHALL reserve at least half of the width left 
 ### Requirement: Zoom on the photo
 On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on the photo. While zoomed in, an overview SHALL show the photo with its adjustments and mark the visible part. The overview SHALL move the visible part when it is clicked or dragged. The controls SHALL say how large the pixels of the photo are, where 100 % means that each one is a pixel of the screen. A double click, `Z` and the button in the middle SHALL change between the whole photo and 100 %, and `+` and `-` SHALL zoom.
 
+The zoom buttons and the corresponding `+` and `-` keys SHALL multiply and divide the current magnification by 1.2, within the zoom limits, wherever a photo is open. On desktop the controls SHALL sit at the bottom right of the photo area. A comparison SHALL have one set of controls for all photos, above the ratings of the last photo.
+
+#### Scenario: Same step in a project and the library
+- **WHEN** a user clicks `+` once on a photo that fits the view, then presses `-`
+- **THEN** the photo grows to 1.2 times its fitted size and then fits the view again
+
+#### Scenario: Shared zoom in a comparison
+- **WHEN** a user compares two to four photos on desktop and clicks `+` at the bottom right
+- **THEN** all photos zoom in by one step and the ratings of each photo stay reachable
+
 #### Scenario: Check the sharpness
 - **WHEN** a user clicks an eye in the photo twice
 - **THEN** the photo is shown at 100 % with the eye at the mouse, and another double click shows all of it

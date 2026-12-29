@@ -7,6 +7,7 @@ import ContextMenu from '../../../components/ContextMenu'
 import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import type { MenuItem } from '../../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
@@ -163,8 +164,8 @@ export default function PhotoViewer({
     else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport?.()
     else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd?.()
     else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails?.()
-    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
-    else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else if (event.key === 'Tab') {
       const targets = Array.from(

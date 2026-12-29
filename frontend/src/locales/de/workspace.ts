@@ -89,7 +89,6 @@ const texts: Texts = {
   'Show at {percent}': 'Mit {percent} zeigen',
   'Look closely': 'Genau ansehen',
   '{action} (Z)': '{action} (Z)',
-  'Zoom out (-)': 'Verkleinern (-)',
   'Fit the photos': 'Fotos einpassen',
   'Fit the photos (0)': 'Fotos einpassen (0)',
   Fit: 'Einpassen',

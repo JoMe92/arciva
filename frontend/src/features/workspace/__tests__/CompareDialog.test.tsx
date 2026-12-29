@@ -132,14 +132,43 @@ describe('CompareDialog', () => {
     expect(pane('a').getByAltText('a.jpg').closest('.opacity-35')).toBeNull()
   })
 
-  it('magnifies all photos together', () => {
+  it('magnifies all photos together by the same step with keys and buttons', () => {
     show([photo('a'), photo('b')])
     const dialog = screen.getByRole('dialog', { name: 'Compare photos' })
     fireEvent.keyDown(dialog, { key: '+' })
-    expect(zoomOf('a')).toBe('scale(1.5)')
-    expect(zoomOf('b')).toBe('scale(1.5)')
-    fireEvent.click(screen.getByRole('button', { name: '1.5×, Fit the photos' }))
+    expect(zoomOf('a')).toBe('scale(1.2)')
+    expect(zoomOf('b')).toBe('scale(1.2)')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect(zoomOf('a')).toBe('scale(1)')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(zoomOf('a')).toBe('scale(1.2)')
+    expect(zoomOf('b')).toBe('scale(1.2)')
+    fireEvent.click(screen.getByRole('button', { name: '1.2×, Fit the photos' }))
     expect(zoomOf('b')).toBe('scale(1)')
+  })
+
+  it.each([2, 3, 4])('puts one zoom group on the bottom right photo of %i', (count) => {
+    const ids = ['a', 'b', 'c', 'd'].slice(0, count)
+    const last = ids[count - 1]
+    show(ids.map((id) => photo(id, { rejected: id === last })))
+    const controls = screen.getByRole('group', { name: 'Zoom' })
+    expect(controls.closest('.absolute')).toHaveClass('bottom-3', 'right-3')
+    expect(controls.closest('.opacity-35')).toBeNull()
+    const area = pane(last).getByTestId('photo-area').closest('.relative')
+    expect(area).toContainElement(controls)
+  })
+
+  it('keeps the shared fit action available on a phone', () => {
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      show([photo('a'), photo('b')])
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: '+' })
+      fireEvent.click(screen.getByRole('button', { name: /Fit the photos/ }))
+      expect(zoomOf('a')).toBe('scale(1)')
+      expect(zoomOf('b')).toBe('scale(1)')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('changes only the photo of the control', () => {

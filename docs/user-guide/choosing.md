@@ -55,6 +55,8 @@ The filter by stars also counts the stars [the AI suggests](suggestions.md#descr
 
 Select two to four photos and choose **Compare** above them, or press `Shift`+`C`. All photos zoom and move together, so you can check the sharpness of the same spot. Use the controls below each photo to rate, pick or reject it. In a narrow column the stars continue on a second row. You can also take a photo out of the comparison.
 
+On a computer, use the zoom buttons at the bottom right of the last photo. Each press of `+` makes all photos 20 % larger, just as for one open photo. Use `−` to go back one step or press `0` to see all photos in full.
+
 ![Two photos side by side on a black background](images/compare.webp "Rate and zoom while comparing.")
 
 ## Slideshow

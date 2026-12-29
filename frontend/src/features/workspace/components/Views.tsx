@@ -58,7 +58,14 @@ import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { useHoldsBack, usePicture, usePictureChance } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
-import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
+import {
+  boxOfPart,
+  exactRatio,
+  onPixel,
+  PHOTO_ZOOM_STEP,
+  snappedZoom,
+  useOrigin,
+} from '../../../shared/photoPixels'
 import { isBroken, isNotUploaded, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
@@ -905,7 +912,6 @@ export function DetailView({
   zoom = 1,
   minZoom = 1,
   maxZoom: usualMaxZoom = 4,
-  zoomStep = 1.2,
   assetDimensions,
   onZoomChange,
   showFilmstrip = true,
@@ -939,7 +945,6 @@ export function DetailView({
   zoom?: number
   minZoom?: number
   maxZoom?: number
-  zoomStep?: number
   assetDimensions?: { width: number; height: number } | null
   onZoomChange?: React.Dispatch<React.SetStateAction<number>>
   showFilmstrip?: boolean
@@ -1287,15 +1292,15 @@ export function DetailView({
       if (event.ctrlKey || event.metaKey || event.altKey) return
       if (isTyping(event.target) || coversPhotos()) return
       const now = zoomRef.current
-      if (event.key === '+' || event.key === '=') zoomTo(now * zoomStep)
-      else if (event.key === '-') zoomTo(now / zoomStep)
+      if (event.key === '+' || event.key === '=') zoomTo(now * PHOTO_ZOOM_STEP)
+      else if (event.key === '-') zoomTo(now / PHOTO_ZOOM_STEP)
       else if (event.key === 'z') zoomTo(now > minZoom + 0.001 ? minZoom : closeZoom)
       else return
       event.preventDefault()
     }
     window.addEventListener('keydown', pressKey)
     return () => window.removeEventListener('keydown', pressKey)
-  }, [closeZoom, cropModeActive, cur, minZoom, onZoomChange, zoomStep, zoomTo])
+  }, [closeZoom, cropModeActive, cur, minZoom, onZoomChange, zoomTo])
 
   const interactionCursor =
     cropModeActive || zoomValue <= 1 ? 'default' : isDragging ? 'grabbing' : 'grab'
@@ -1305,7 +1310,7 @@ export function DetailView({
     if (!viewer || !onZoomChange || cropModeActive) return
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault()
-      const step = event.deltaY < 0 ? zoomStep : 1 / zoomStep
+      const step = event.deltaY < 0 ? PHOTO_ZOOM_STEP : 1 / PHOTO_ZOOM_STEP
       // Two fingers on a trackpad send many small steps.
       const small = event.ctrlKey && Math.abs(event.deltaY) < 20
       const next = zoomRef.current * (small ? Math.exp(-event.deltaY / 100) : step)
@@ -1314,7 +1319,7 @@ export function DetailView({
     }
     viewer.addEventListener('wheel', handleWheel, { passive: false })
     return () => viewer.removeEventListener('wheel', handleWheel)
-  }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomStep, zoomTo])
+  }, [clampZoomValue, cropModeActive, cur?.id, onZoomChange, zoomTo])
 
   /** Fingers draw, zoom or swipe here, and never scroll the page. */
   const takesTouch = compact || cropModeActive || working || zoomValue > 1 || enableSwipeNavigation
@@ -1821,7 +1826,6 @@ export function DetailView({
                 maxZoom={maxZoom}
                 realZoom={realZoom}
                 closeZoom={closeZoom}
-                step={zoomStep}
                 onZoom={(next) => zoomTo(next)}
                 visible={visiblePart}
                 onMove={(x, y) =>

@@ -10,6 +10,7 @@ import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { ChevronLeftIcon } from '../../workspace/components/icons'
 import ZoomablePhoto, { WHOLE, type ZoomHandle } from './ZoomablePhoto'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
@@ -73,8 +74,8 @@ export default function SimilarViewer({
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key === 'x' || isDeleteKey(event.key)) onToggle(photo.asset_id)
-    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
-    else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else return trapTab(event, dialogRef.current)
     event.preventDefault()

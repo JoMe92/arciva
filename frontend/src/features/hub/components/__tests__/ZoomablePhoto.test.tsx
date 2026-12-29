@@ -47,6 +47,15 @@ describe('ZoomablePhoto', () => {
     )
   })
 
+  it('takes the same step as a project photo with the zoom buttons', () => {
+    const controls = screen.getByRole('group', { name: 'Zoom' })
+    expect(controls.closest('.absolute')).toHaveClass('bottom-3', 'right-3')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(transform()).toContain('scale(1.2)')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect(transform()).toContain('scale(1)')
+  })
+
   it('zooms to the place of a double tap and back', () => {
     tap(300)
     tap(300)

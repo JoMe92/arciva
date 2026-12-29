@@ -1,5 +1,6 @@
 import type { PointerEvent, ReactNode } from 'react'
 import { MinusIcon, PlusIcon } from './icons'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
@@ -9,31 +10,13 @@ type Rect = { x: number; y: number; width: number; height: number }
 const button =
   'inline-flex h-10 min-w-10 items-center justify-center text-[13px] font-semibold text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:opacity-40'
 
-/** Zoom buttons, and while zoomed in a small picture that marks and moves the visible part. */
-export function ZoomControls({
-  zoom,
-  minZoom,
-  maxZoom,
-  realZoom = null,
-  closeZoom = 2.5,
-  step,
-  onZoom,
-  visible,
-  onMove,
-  ratio,
-  photoOnly = false,
-  onPhotoOnlyChange,
-  children,
-}: {
-  zoom: number
+type SinglePhoto = {
   minZoom: number
   maxZoom: number
   /** Where every pixel of the photo is one of the screen. Null while its size is not known. */
   realZoom?: number | null
   /** Where the button in the middle leads from the whole photo. */
   closeZoom?: number
-  step: number
-  onZoom: (zoom: number) => void
   /** The visible part, as fractions of the photo. */
   visible: Rect
   /** Puts this point of the photo, as fractions, in the middle. */
@@ -44,25 +27,49 @@ export function ZoomControls({
   onPhotoOnlyChange?: (photoOnly: boolean) => void
   /** The small picture. */
   children: ReactNode
-}) {
+}
+
+type ZoomProps = {
+  zoom: number
+  onZoom: (zoom: number) => void
+} & (SinglePhoto | { onFitAll: () => void })
+
+/** A comparison has one set of buttons, without an overview of any one photo. */
+export function ZoomControls(props: ZoomProps) {
+  const { zoom, onZoom } = props
+  const comparing = 'onFitAll' in props
+  const photo = comparing ? null : props
+  const minZoom = photo?.minZoom ?? 1
+  const maxZoom = photo?.maxZoom ?? Infinity
+  const realZoom = photo?.realZoom ?? null
+  const closeZoom = photo?.closeZoom ?? 2.5
+  const photoOnly = photo?.photoOnly ?? false
+  const onPhotoOnlyChange = photo?.onPhotoOnlyChange
   const zoomed = zoom > minZoom + 0.001
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    onMove((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
+    photo?.onMove((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
   }
   const closeName =
     realZoom === closeZoom
       ? t('Show at {percent}', { percent: formatPercent(1) })
       : t('Look closely')
+  const toggle = comparing
+    ? { name: t('Fit the photos'), title: t('Fit the photos (0)'), run: props.onFitAll }
+    : {
+        name: zoomed ? t('Fit the photo') : closeName,
+        title: zoomed ? t('Fit the photo (Z)') : t('{action} (Z)', { action: closeName }),
+        run: () => onZoom(zoomed ? minZoom : closeZoom),
+      }
   const shown = realZoom ? formatPercent(zoom / realZoom) : zoomed ? `${fixed(zoom, 1)}×` : t('Fit')
   const percent = (value: number) => `${value * 100}%`
   return (
     <div data-keep-clear className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
-      {zoomed ? (
+      {zoomed && photo ? (
         <div
           data-testid="zoom-overview"
           className="relative cursor-pointer touch-none overflow-hidden rounded-md bg-black/60 shadow-lg ring-1 ring-black/30"
-          style={{ aspectRatio: ratio, width: Math.min(160, 160 * ratio) }}
+          style={{ aspectRatio: photo.ratio, width: Math.min(160, 160 * photo.ratio) }}
           onPointerDown={(event) => {
             event.preventDefault()
             event.currentTarget.setPointerCapture?.(event.pointerId)
@@ -72,14 +79,14 @@ export function ZoomControls({
             if (event.buttons) move(event)
           }}
         >
-          {children}
+          {photo.children}
           <span
             className="pointer-events-none absolute border-2 border-white shadow-[0_0_0_999px_rgba(0,0,0,0.45)]"
             style={{
-              left: percent(visible.x),
-              top: percent(visible.y),
-              width: percent(visible.width),
-              height: percent(visible.height),
+              left: percent(photo.visible.x),
+              top: percent(photo.visible.y),
+              width: percent(photo.visible.width),
+              height: percent(photo.visible.height),
             }}
           />
         </div>
@@ -94,16 +101,16 @@ export function ZoomControls({
           aria-label={t('Zoom out')}
           title={t('Zoom out (−)')}
           disabled={!zoomed}
-          onClick={() => onZoom(zoom / step)}
+          onClick={() => onZoom(zoom / PHOTO_ZOOM_STEP)}
           className={button}
         >
           <MinusIcon className="h-4 w-4" aria-hidden="true" />
         </button>
         <button
           type="button"
-          aria-label={`${shown}, ${zoomed ? t('Fit the photo') : closeName}`}
-          title={zoomed ? t('Fit the photo (Z)') : t('{action} (Z)', { action: closeName })}
-          onClick={() => onZoom(zoomed ? minZoom : closeZoom)}
+          aria-label={`${shown}, ${toggle.name}`}
+          title={toggle.title}
+          onClick={toggle.run}
           className={`${button} min-w-14 tabular-nums`}
         >
           {shown}
@@ -113,7 +120,7 @@ export function ZoomControls({
           aria-label={t('Zoom in')}
           title={t('Zoom in (+)')}
           disabled={zoom >= maxZoom - 0.001}
-          onClick={() => onZoom(zoom * step)}
+          onClick={() => onZoom(zoom * PHOTO_ZOOM_STEP)}
           className={button}
         >
           <PlusIcon className="h-4 w-4" aria-hidden="true" />

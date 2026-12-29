@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import PhotoFlags from '../../../components/PhotoFlags'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
@@ -11,12 +12,12 @@ import type { QuickFixState } from '../quickFixState'
 import ProjectPhoto from './ProjectPhoto'
 import type { Photo } from '../types'
 import { RatingStars } from './Common'
-import { ChevronLeftIcon, MinusIcon, PlusIcon } from './icons'
+import { ChevronLeftIcon } from './icons'
+import { ZoomControls } from './ZoomControls'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
 export const MAX_COMPARED = 4
-const ZOOM_STEP = 1.5
 
 type Patch = Partial<Pick<Photo, 'rating' | 'picked' | 'rejected'>>
 
@@ -64,8 +65,8 @@ export function CompareDialog({
     event.stopPropagation()
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (event.key === 'Escape') onClose()
-    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(ZOOM_STEP)
-    else if (event.key === '-') zoomRef.current?.zoomBy(1 / ZOOM_STEP)
+    else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
+    else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
     else return trapTab(event, dialogRef.current)
     event.preventDefault()
@@ -102,37 +103,17 @@ export function CompareDialog({
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
           {t('Compare {length} photos', { length: photos.length })}
         </h2>
-        {compact ? null : (
+        {compact ? (
           <button
             type="button"
-            onClick={() => zoomRef.current?.zoomBy(1 / ZOOM_STEP)}
-            aria-label={t('Zoom out')}
-            title={t('Zoom out (-)')}
-            className={roundButton}
+            onClick={() => setView(WHOLE)}
+            aria-label={`${shownZoom}, ${t('Fit the photos')}`}
+            title={t('Fit the photos (0)')}
+            className="btn btn--photo min-w-16 px-3 tabular-nums"
           >
-            <MinusIcon className="h-5 w-5" aria-hidden="true" />
+            {shownZoom}
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setView(WHOLE)}
-          aria-label={`${shownZoom}, ${t('Fit the photos')}`}
-          title={t('Fit the photos (0)')}
-          className="btn btn--photo min-w-16 px-3 tabular-nums"
-        >
-          {shownZoom}
-        </button>
-        {compact ? null : (
-          <button
-            type="button"
-            onClick={() => zoomRef.current?.zoomBy(ZOOM_STEP)}
-            aria-label={t('Zoom in')}
-            title={t('Zoom in (+)')}
-            className={roundButton}
-          >
-            <PlusIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
+        ) : null}
         <AgentButton onPhoto compact={compact || narrow} />
       </div>
 
@@ -164,6 +145,13 @@ export function CompareDialog({
                 >
                   <CrossIcon className="h-5 w-5" />
                 </button>
+                {!compact && index === photos.length - 1 ? (
+                  <ZoomControls
+                    zoom={view.zoom}
+                    onZoom={(next) => zoomRef.current?.zoomBy(next / view.zoom)}
+                    onFitAll={() => setView(WHOLE)}
+                  />
+                ) : null}
               </div>
               {/* A 178 px column fits three stars and one flag per row. */}
               <div className="flex shrink-0 items-center justify-center py-0.5 @lg:gap-1 @lg:px-2">

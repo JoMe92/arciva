@@ -5,7 +5,14 @@ import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeAway, type Away } from '../../../shared/hooks/useSwipeAway'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
-import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
+import {
+  boxOfPart,
+  exactRatio,
+  onPixel,
+  PHOTO_ZOOM_STEP,
+  snappedZoom,
+  useOrigin,
+} from '../../../shared/photoPixels'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
 import { t } from '../../../shared/i18n'
 import { photoGroundClass } from '../../../shared/photoGround'
@@ -23,7 +30,6 @@ export const WHOLE: View = { zoom: 1, x: 0, y: 0 }
 const TAP_DISTANCE = 10
 const DOUBLE_TAP_DISTANCE = 40
 const TAP_ZOOM = 2.5
-const WHEEL_STEP = 1.2
 
 /** A photo as large as possible, that can be magnified down to its pixels. */
 export default function ZoomablePhoto({
@@ -203,7 +209,7 @@ export default function ZoomablePhoto({
       if (!event.deltaY) return
       // Two fingers on a trackpad send many small steps.
       const small = event.ctrlKey && Math.abs(event.deltaY) < 20
-      const step = event.deltaY < 0 ? WHEEL_STEP : 1 / WHEEL_STEP
+      const step = event.deltaY < 0 ? PHOTO_ZOOM_STEP : 1 / PHOTO_ZOOM_STEP
       const factor = small ? Math.exp(-event.deltaY / 100) : step
       latestZoomBy.current(factor, { x: event.clientX, y: event.clientY })
     }
@@ -396,7 +402,6 @@ export default function ZoomablePhoto({
           zoom={zoom}
           minZoom={1}
           maxZoom={maxZoom}
-          step={1.5}
           onZoom={(next) => zoomBy(next / zoom)}
           visible={visible}
           onMove={(px, py) =>

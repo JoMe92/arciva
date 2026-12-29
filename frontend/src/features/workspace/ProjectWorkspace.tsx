@@ -299,7 +299,6 @@ const NOT_ALL_LOADED = t(
 const FULL_REFRESH_MS = 15_000
 const DETAIL_MIN_ZOOM = 1
 const DETAIL_MAX_ZOOM = 4
-const DETAIL_ZOOM_FACTOR = 1.2
 // Below these widths a side panel starts collapsed so the photo keeps enough room.
 const LEFT_PANEL_MIN_VIEWPORT = 1360
 const RIGHT_PANEL_MIN_VIEWPORT = 1180
@@ -4078,7 +4077,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         zoom={detailZoom}
         minZoom={DETAIL_MIN_ZOOM}
         maxZoom={DETAIL_MAX_ZOOM}
-        zoomStep={DETAIL_ZOOM_FACTOR}
         local={localShown ? local : null}
         lines={localShown ? lineTool : null}
         photoRatio={currentDetailAspectRatio}

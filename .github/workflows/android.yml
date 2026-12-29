@@ -6,6 +6,7 @@ on:
       - 'frontend/**'
       - 'mobile/**'
       - 'backend/tests/fixtures/file_addresses.json'
+      - '.github/actions/android-renderer/**'
       - '.github/workflows/android.yml'
   release:
     types: [published]
@@ -50,12 +51,9 @@ jobs:
           pnpm --filter ./frontend build
 
       - name: Check and build the local photo renderer
-        working-directory: mobile/android/renderer
-        run: |
-          cargo fmt --check
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
-          ./build.sh
+        uses: ./.github/actions/android-renderer
+        with:
+          cache: ${{ github.event_name == 'pull_request' }}
 
       - name: Build, lint and unit tests
         working-directory: mobile/android

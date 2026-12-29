@@ -31,6 +31,13 @@ object PhoneData {
     var listener: () -> Unit = {}
     private var correctedAt = 0L
 
+    /**
+     * While Android tells that the last network is gone, it still names it when asked. Nothing comes
+     * after that, so nobody would notice.
+     */
+    @Volatile
+    private var isLost = false
+
     fun of(context: Context): MobileData = known ?: synchronized(this) {
         known ?: open(context.applicationContext).also { known = it }
     }
@@ -57,10 +64,15 @@ object PhoneData {
             }
         }
         connections.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                isLost = false
+            }
+            // Always follows `onAvailable`.
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 data.look()
             }
             override fun onLost(network: Network) {
+                isLost = true
                 data.look()
             }
         })
@@ -89,11 +101,14 @@ object PhoneData {
     /** The page is gone, or somebody has logged out: what was allowed there ends. "15 minutes" stay. */
     fun forgetPage(context: Context) = of(context).forgetPage()
 
-    private fun networkNow(connections: ConnectivityManager) = NetworkNow(
-        connected = connections.activeNetwork != null,
-        metered = connections.activeNetwork != null && connections.isActiveNetworkMetered,
-        saver = connections.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED,
-    )
+    private fun networkNow(connections: ConnectivityManager): NetworkNow {
+        val isThere = !isLost && connections.activeNetwork != null
+        return NetworkNow(
+            connected = isThere,
+            metered = isThere && connections.isActiveNetworkMetered,
+            saver = connections.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED,
+        )
+    }
 
     /** Compares with the numbers of Android, which come hours late. Takes a moment. */
     fun correct(context: Context) {

@@ -679,10 +679,10 @@ class AppTest {
     fun saysThatNoNetworkIsThere() {
         openSignedIn()
         waitForNotice(false)
-        // Parts of the page ask as well, and may know it before the app has told the page.
-        run("setInterval(() => Capacitor.nativePromise('ArcivaOffline', 'status', {}), 50)")
+        run("window.told = []; addEventListener('arciva:connection', (event) => window.told.push(event.connected))")
         TestWifi.none {
-            // The app was open.
+            // The app was open, and nobody has asked for it.
+            waitFor("news of the app", "window.told.includes(false)")
             waitForNotice(true)
             openAgain()
             waitForNotice(true)

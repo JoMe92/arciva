@@ -309,6 +309,77 @@ class AppTest {
         assertTrue("$name shows only $colors colors", colors >= 20)
     }
 
+    /** The storage of the page begins empty at each address. */
+    @Test
+    fun settingsMoveWithTheAddress() {
+        fun saved(name: String) = run("localStorage.getItem('$name')")
+        fun move(method: String, more: String) =
+            run("Capacitor.nativePromise('ArcivaServer', '$method', {$more settings: {'arciva-theme-mode': localStorage.getItem('arciva-theme-mode'), 'workspace:left-width': localStorage.getItem('workspace:left-width')}}); 1")
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        run("localStorage.setItem('arciva-theme-mode', 'dark'); localStorage.setItem('workspace:left-width', '321'); 1")
+
+        move("connect", "address: '$origin',")
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        assertEquals("\"dark\"", saved("arciva-theme-mode"))
+        assertEquals("\"321\"", saved("workspace:left-width"))
+
+        // What the user changes afterwards stays, also after a new start.
+        run("localStorage.setItem('arciva-theme-mode', 'light'); localStorage.removeItem('workspace:left-width'); window.old = true; 1")
+        open()
+        waitFor("new page", "location.origin === '$origin' && !window.old && document.readyState === 'complete'")
+        assertEquals("\"light\"", saved("arciva-theme-mode"))
+        assertEquals("null", saved("workspace:left-width"))
+
+        // Back at an address with older settings, the newer ones count, also that there is none.
+        move("disconnect", "")
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        assertEquals("\"light\"", saved("arciva-theme-mode"))
+        assertEquals("null", saved("workspace:left-width"))
+    }
+
+    /** A login that nobody has begun, or that does not work, changes nothing of the phone. */
+    @Test
+    fun theLoginLeadsBackToThePhoneWithoutAServer() {
+        Server.startAlone(context)
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        val fact = "ArcivaLibrary', 'run', {steps: [{sql"
+        assertEquals("ok:1", await("Capacitor.nativePromise('$fact: \"INSERT OR REPLACE INTO facts VALUES ('', 'test', 'mine')\"}]}).then(r => r.results[0].changed)"))
+        run("Capacitor.nativePromise('ArcivaServer', 'connect', {address: '$origin', settings: {}}); 1")
+        waitFor("login", "location.origin === '$origin' && !!document.querySelector('input[type=password]')")
+        assertFalse(Server.isAlone(context))
+        val back = "[...document.querySelectorAll('button')].find(b => /this phone|diesem Handy/.test(b.textContent))"
+        waitFor("way back", "!!$back")
+        run("$back.click()")
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        assertTrue(Server.isAlone(context))
+        assertEquals("ok:mine", await("Capacitor.nativePromise('$fact: \"SELECT value FROM facts WHERE scope = '' AND name = 'test'\"}]}).then(r => r.results[0].rows[0].value)"))
+        await("Capacitor.nativePromise('$fact: \"DELETE FROM facts WHERE scope = '' AND name = 'test'\"}]})")
+    }
+
+    /** After a logout that leaves the library to the phone. */
+    @Test
+    fun leavingAServerCanLeadToThePhoneAlone() {
+        Server.save(context, origin)
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        run("Capacitor.nativePromise('ArcivaServer', 'disconnect', {settings: {}, alone: true}); 1")
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        assertEquals("ok:true", await("Capacitor.nativePromise('ArcivaServer', 'state').then(r => r.alone)"))
+    }
+
+    /** The app can end right after the address was saved, before any page has got the settings. */
+    @Test
+    fun settingsAreNotLostIfTheAppEndsWhileTheAddressChanges() {
+        val settings = JSONObject().put("arciva-theme-mode", "dark").put("workspace:left-width", "322")
+        Server.save(context, origin, moved = MovedSettings.pack(settings))
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        assertEquals("\"dark\"", run("localStorage.getItem('arciva-theme-mode')"))
+        assertEquals("\"322\"", run("localStorage.getItem('workspace:left-width')"))
+    }
+
     @Test
     fun choosesAServerAndShowsItsLogin() {
         open()

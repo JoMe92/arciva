@@ -1,3 +1,5 @@
+import { callNative } from '../native'
+import { sharedSteps } from './bringHere'
 import type { Library } from './library'
 import { FIELDS } from './projects'
 import { loginMark, NEW_ID, type Step } from './rows'
@@ -25,6 +27,12 @@ const COPIED = 'copied.at/'
 /** And which project became which. */
 const COPIED_PROJECT = 'copied.project/'
 
+/** The rules of the phone have not followed its library yet. */
+const RULES = 'copied.rules'
+
+/** Whose library the phone shows without an account, since that one has logged out. */
+const OWNER = 'owner'
+
 /** Whose library it is, in `facts`. Without it, nobody hears of the library. */
 const LOGIN = 'login'
 
@@ -40,6 +48,9 @@ export const noteLogin = async (lib: Library, email: string) => {
 
 const serverOf = (scope: string) => scope.slice(0, scope.lastIndexOf(' ') + 1).trim()
 
+/** A library of the phone that no account has left there. */
+const OF_NOBODY = `NOT EXISTS (SELECT 1 FROM facts WHERE scope = '' AND name IN ('${LOGIN}', '${OWNER}'))`
+
 /**
  * Libraries that may be offered: those of the same login on other servers, and that of the phone
  * itself. Everything else belongs to somebody else, who should not even be named. With `email`,
@@ -51,7 +62,7 @@ export async function otherLibraries(lib: Library, email?: string): Promise<Othe
     `SELECT scope, count(*) AS photos, sum(EXISTS (SELECT 1 FROM inProjects i
        WHERE i.photo = photos.id AND coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL))
        AS changed
-     FROM photos WHERE scope <> ? AND (${mark === null ? "scope = '' OR" : ''} scope IN
+     FROM photos WHERE scope <> ? AND (${mark === null ? `(scope = '' AND ${OF_NOBODY}) OR` : ''} scope IN
        (SELECT scope FROM facts WHERE name = '${LOGIN}' AND value =
          coalesce(?, (SELECT value FROM facts WHERE scope = ? AND name = '${LOGIN}'))))
      GROUP BY scope ORDER BY scope`,
@@ -105,7 +116,7 @@ const mapped = (kind: 'photo' | 'project', id: string) =>
   `(SELECT value FROM facts WHERE scope = ? AND name = 'take.${kind}/' || ${id})`
 
 /** What nobody has to send any more, as the library belonged to nobody before. */
-function moveSteps(from: string, to: string): Step[] {
+export function moveSteps(from: string, to: string): Step[] {
   return [
     ...['photos', 'projects', 'changes'].map((table) => ({
       sql: `UPDATE ${table} SET scope = ? WHERE scope = ?`,
@@ -277,16 +288,157 @@ export async function takeOver(lib: Library, from: string, email?: string): Prom
   if (from === lib.scope) return
   const allowed = (await otherLibraries(lib, email)).some(({ scope }) => scope === from)
   if (!allowed) throw new Error('This library cannot be taken over.')
+  await bringOver(lib, from)
+}
+
+/** After a logout, the phone has shown the library of this account. The login needs no question. */
+export async function takeBack(lib: Library): Promise<void> {
+  const owner = await lib.one<{ value: string }>(
+    "SELECT value FROM facts WHERE scope = '' AND name = ?",
+    OWNER
+  )
+  if (lib.alone || owner?.value !== lib.scope) return
+  const now = Date.now()
+  await lib.write([
+    ...sameSteps(lib.scope),
+    ...moveSteps('', lib.scope),
+    ...sharedSteps(lib.scope),
+    ...joinSteps(lib.scope),
+    ...putAway(lib.scope, now),
+  ])
+  lib.held.clear()
+  lib.noteAll()
+}
+
+/**
+ * The account can have rows already, if an earlier attempt has failed and the gallery was looked at
+ * since then. They are about the same files, but nobody has said anything about them. So the
+ * photos of the phone keep their IDs, and the other rows go. This finds both, and `joinSteps`
+ * makes them one. Should the server know a photo by another ID, the backup asks it by the checksum.
+ */
+const sameSteps = (to: string): Step[] => [
+  { sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'", values: [to] },
+  {
+    sql: `INSERT INTO facts (scope, name, value) SELECT ?, 'take.photo/' || id, same FROM
+            (SELECT new.id, coalesce(
+              (SELECT old.id FROM photos old WHERE old.scope = '' AND old.sha256 = new.sha256),
+              (SELECT old.id FROM photos old WHERE old.scope = '' AND old.state = 'here'
+                 AND old.taken = new.taken AND old.name = new.name AND old.size = new.size
+                 AND (new.sha256 IS NULL OR old.sha256 IS NULL))) AS same
+             FROM photos new WHERE new.scope = ?)
+          WHERE same IS NOT NULL`,
+    values: [to, to],
+  },
+  // What the phone knows of its rules and of its gallery is from later.
+  {
+    sql: `DELETE FROM facts WHERE scope = ? AND name IN ('rules', 'app.gallerySeen')
+          AND EXISTS (SELECT 1 FROM facts f WHERE f.scope = '' AND f.name = facts.name)`,
+    values: [to],
+  },
+]
+
+function joinSteps(scope: string): Step[] {
+  const twice = `(SELECT substr(name, ${'take.photo/'.length + 1}) FROM facts
+    WHERE scope = ? AND name LIKE 'take.photo/%')`
+  const kept = mapped('photo', 'photo')
+  return [
+    {
+      sql: `UPDATE places SET photo = ${kept} WHERE photo IN ${twice}`,
+      values: [scope, scope],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO inProjects (project, photo, rating, label, flag, editsJson, addedAt, updatedAt)
+            SELECT project, ${kept}, rating, label, flag, editsJson, addedAt, updatedAt
+            FROM inProjects WHERE photo IN ${twice}`,
+      values: [scope, scope],
+    },
+    { sql: `DELETE FROM inProjects WHERE photo IN ${twice}`, values: [scope] },
+    {
+      // The outbox names photos as the server does, and it does not have all of them by this ID.
+      sql: `UPDATE changes SET photo = ${kept} WHERE scope = ? AND photo IN ${twice}
+            AND (kind NOT IN ('marks', 'edits') OR EXISTS (SELECT 1 FROM photos
+              WHERE photos.id = ${kept} AND photos.onServer = 1))`,
+      values: [scope, scope, scope, scope],
+    },
+    {
+      sql: `UPDATE photos SET replacedBy = ${mapped('photo', 'replacedBy')}
+            WHERE scope = ? AND replacedBy IN ${twice}`,
+      values: [scope, scope, scope],
+    },
+    { sql: `DELETE FROM photos WHERE scope = ? AND id IN ${twice}`, values: [scope, scope] },
+    { sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'", values: [scope] },
+  ]
+}
+
+async function bringOver(lib: Library, from: string): Promise<void> {
   const own = await lib.one<{ n: number }>(
     'SELECT count(*) AS n FROM photos WHERE scope = ?',
     lib.scope
   )
   const since = (await copiedAt(lib)).get(from) ?? -1
-  await lib.write(
-    from === '' && !own?.n
-      ? moveSteps(from, lib.scope)
-      : copySteps(from, lib.scope, since, Date.now())
-  )
+  const now = Date.now()
+  const steps =
+    !own?.n && from === '' ? moveSteps(from, lib.scope) : copySteps(from, lib.scope, since, now)
+  await lib.write(from === '' ? [...steps, ...putAway(lib.scope, now)] : steps)
   lib.held.clear()
   lib.noteAll()
+}
+
+/** Rows that no login shows any more. They can only be removed together with those of the account. */
+export const putAwayName = (scope: string, now?: number) => `${scope}/phone-${now ?? ''}`
+
+/** Nobody else hears of the library that this account has left to the phone. */
+export const sealSteps = (scope: string): Step[] => [
+  {
+    sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES ('', ?, ?)",
+    values: [OWNER, scope],
+  },
+]
+
+/** Whether nobody has made anything in the library of the phone, and it is no account's either. */
+export async function ownsNothing(lib: Library): Promise<boolean> {
+  const free = await lib.one(`SELECT 1 WHERE ${OF_NOBODY}`)
+  return Boolean(free) && !(await hasNews(lib, '', 0))
+}
+
+/**
+ * The library of the phone belongs to the account from now on. So nothing of it may be left where
+ * the phone looks without an account, or where the next account is asked about it. Its rows stay
+ * under a name that no login has. With a new library of the phone, everything is new again.
+ */
+const putAway = (to: string, now: number): Step[] => [
+  {
+    // What this account has decided about other libraries before it left this one to the phone.
+    sql: `INSERT OR IGNORE INTO facts (scope, name, value) SELECT ?, name, value FROM facts
+          WHERE scope = '' AND (name LIKE 'copied.%' OR name LIKE 'library.%')`,
+    values: [to],
+  },
+  ...moveSteps('', putAwayName(to, now)),
+  { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
+  { sql: 'DELETE FROM facts WHERE scope = ? AND name IN (?, ?)', values: [to, COPIED, OWNER] },
+  {
+    sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, '1')",
+    values: [to, RULES],
+  },
+]
+
+/**
+ * The rules of the phone follow its library, with the projects as they are called now. They wait
+ * there until the user turns the backup on. If the app ends before, the next start does it.
+ */
+export async function bringRules(lib: Library): Promise<void> {
+  const waits = await lib.one('SELECT 1 FROM facts WHERE scope = ? AND name = ?', lib.scope, RULES)
+  if (!waits) return
+  const rows = await lib.allRows<{ old: string; id: string }>(
+    `SELECT id AS old, id FROM projects WHERE scope = ?
+     UNION ALL SELECT substr(name, ${COPIED_PROJECT.length + 1}), value FROM facts
+       WHERE scope = ? AND name LIKE '${COPIED_PROJECT}%'`,
+    lib.scope,
+    lib.scope
+  )
+  const projects = Object.fromEntries(rows.map(({ old, id }) => [old, id]))
+  await callNative('ArcivaBackup', 'takePhoneRules', { projects })
+  await lib.write([
+    { sql: 'DELETE FROM facts WHERE scope = ? AND name = ?', values: [lib.scope, RULES] },
+  ])
 }

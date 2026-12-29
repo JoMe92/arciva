@@ -23,11 +23,13 @@ The interface has the address `https://arciva.invalid` as long as there is no se
 | Call | Answer |
 | --- | --- |
 | `state` | `{alone}`: true if the user has chosen to use Arciva on this phone. An app that is older does not know the call. Then, and with `false`, the interface asks for the address of a server |
+| `state` with a server | Only the page of the login asks: `{before}` is true if the app was used without a server and will be again after `disconnect`. The button there then leads back to this phone |
+| `connect({address, settings})`, `disconnect({settings, alone})` | `settings` are the values of the interface that move to the next address, `null` for one that is not set. The app saves them in one step with the address, and puts them into the storage of the next page before anything of it runs. With `alone`, the library of the phone is what comes next |
 | `startAlone` | The user has chosen it. Refused while the app has a server |
 
 - With `alone`, `GET /auth/me` is answered by the local library with the user `this-phone`, who has no email. Nobody logs in or out. In the app, the rules and copies of this user have the owner `""`.
 - **Nothing leaves the phone.** `ServerRequests` answers 504 to everything that is not part of the app itself, whatever its address, and the WebView blocks the network. Older WebViews let a WebSocket out nevertheless, so each file of the app also carries a content security policy that only allows the app itself. The interface does not ask: `canDo()` is false for everything that needs a server, and pages that do say so. What is asked nevertheless gets 501 from the local library.
-- With a server, `state` is never asked, and nothing of this is seen.
+- With a server and a login, `state` is never asked, and nothing of this is seen.
 
 ## App to interface
 
@@ -68,6 +70,8 @@ An unknown value of `waitsFor` is shown as "Waits".
 | `saveRule({id?, albums, project, title, mobileData, from})` | Makes a rule without `id`, changes it with one. Its albums leave the other rules. `project` can be an ID that the interface has just made. `projectExists: true` says that the server has it, so that the app does not create it again if the user deletes it before the first photo arrives. For a project that only the phone has, it is `false`, and the backup makes it with the title. Answers with `{id}` only, because the new status takes seconds with a large gallery |
 | `allow({brief?})` | Asks for the photos. With `brief`, the answer is only `{permitted}` |
 | `removeRule({id})` | Nothing is deleted on the phone or on the server |
+| `partRules({remove})` | During a logout, while the app still knows the account. The phone goes on with the rules of the account, or with `remove`, its rules and the log of its backup are deleted |
+| `takePhoneRules({projects})` | After the library of the phone was taken over: its rules become those of this account, unless it has some. `projects` says for each project of the phone what it is called now, and rules of others lose theirs. Nothing is sent before `confirmRules`. The phone keeps the albums without projects. An older app does not know the call; the interface keeps `copied.rules` in `facts` until it has worked |
 | `confirmRules()` | Starts the rules on another server or account. Until then they wait with `not-connected` |
 | `run({rule?})` | As today: tries failed files again. With `rule`, the first backup of it runs as a transfer that the user has started |
 | `change({enabled, mobileData, albums})` | As today, for the first rule. `enabled: true` without rules makes one for the camera |
@@ -99,7 +103,7 @@ All ways to begin an upload take these optional fields. An older server ignores 
 
 One SQLite file, whose tables the app makes and upgrades, as the backup reads some of them while the interface is closed. The interface reads and writes rows, and gives them their meaning.
 
-`scope` is the empty text without a server, otherwise `<key of the server> <account>`. Times are milliseconds. Texts with JSON are written `…Json`.
+`scope` is the empty text without a server, otherwise `<key of the server> <account>`. `<scope>/phone-<time>` has the rows of a library of the phone after they were copied into this account: no login shows them. Times are milliseconds. Texts with JSON are written `…Json`.
 
 | Table | Columns |
 | --- | --- |
@@ -157,7 +161,7 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 
 - A photo, a project and a kind have one row, apart from `version`. After two photos have become one, there can be two: the later one counts.
 - Marks that were set at different times are sent one after the other, the oldest first, because the server has one time for all marks of a photo.
-- `facts` has the names `rules` (which rule leads to which project, to notice a change), `pairs`, `copied.at/<scope>` and `copied.project/<ID>` (when another library was copied into this one, and which project became which), and `take.…` during a copy.
+- `facts` has the names `rules` (which rule leads to which project, to notice a change), `pairs`, `copied.at/<scope>` and `copied.project/<ID>` (when another library was copied into this one, and which project became which), `copied.rules` (the rules of the phone have not followed yet), `was.photo/<ID>` and `was.project/<ID>` (what the server has, while the library is open on the phone without an account), `login` (a mark of the email), `owner` (only without a server: the scope of the account that has left its library to the phone), and `take.…` during a copy.
 - Without a server, `changes` is filled as well. So connecting one later sends everything.
 - Dropped edits: the server clears its note when it gets edits, also if they are the same as before. So the interface sends the edits back that the server has. Empty ones would replace those of another device.
 - If the photo is in no project on the server any more, no request clears the note `edits_pending`. The photo then gets no suggested X until it is edited again.

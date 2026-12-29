@@ -15,7 +15,7 @@ import { forgetImport, setImportOwner } from '../hub/importPhotos'
 import { forgetSharedPhotos, setSharedOwner } from '../hub/sharedPhotos'
 import { endEarlyQuestions, watchLogouts } from '../../shared/api/early'
 import { SESSION_ENDED } from '../../shared/api/request'
-import { isNative } from '../../shared/native'
+import { ALONE_IS_OFFERED, disconnectServer, isNative } from '../../shared/native'
 import { untilNextTry } from '../../shared/api/server'
 import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
@@ -27,7 +27,16 @@ import {
   isLogoutUnfinished,
   keepFor,
 } from '../../shared/offline'
-import { closeLibrary, openLibrary, sendLibrary } from '../../shared/library'
+import {
+  beforeLogout,
+  bringHere,
+  closeLibrary,
+  openLibrary,
+  partLibrary,
+  sendLibrary,
+  type BeforeLogout,
+  type Goodbye,
+} from '../../shared/library'
 import { t } from '../../shared/i18n'
 
 export type AuthContextValue = {
@@ -90,10 +99,13 @@ const finishLogoutFirst = () =>
     )
   })
 
+const LogoutDialog = React.lazy(() => import('./LogoutDialog'))
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient()
   const [user, setUser] = useState<authApi.AuthUser | null>(null)
   const [initializing, setInitializing] = useState(true)
+  const [leaving, setLeaving] = useState<(BeforeLogout & { email: string }) | null>(null)
   const [waitsFor, setWaitsFor] = useState<AuthContextValue['waitsFor']>(null)
   /** Also after the login has expired. */
   const lastAccount = useRef<string | null>(null)
@@ -219,30 +231,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [queryClient]
   )
 
+  const endLogin = useCallback(
+    async (goodbye: Goodbye): Promise<string | null> => {
+      await beginLogout()
+      try {
+        // What cannot be sent now stays on this device for the next login.
+        await Promise.race([
+          sendNow().then(sendLibrary),
+          new Promise((done) => setTimeout(done, 3000)),
+        ])
+        // While the server still answers. Without it, the login does not end.
+        if (goodbye === 'phone') await bringHere()
+        await endSession()
+      } catch (error) {
+        await cancelLogout()
+        throw error
+      }
+      endEarlyQuestions()
+      // While the app still knows whose library it is. Should it fail, the library stays locked.
+      const problem =
+        goodbye === 'locked'
+          ? null
+          : await partLibrary(goodbye).then(
+              () => null,
+              ({ message }: Error) =>
+                t(
+                  'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}',
+                  { message }
+                )
+            )
+      // The app for phones can end at any moment, and then it must not start with this account.
+      const forgotten = forgetAccount()
+      await closeLibrary()
+      await forgotten
+      // Photos that were shared with Arciva, but not imported yet.
+      await forgetSharedPhotos().catch(() => undefined)
+      forgetTraces()
+      queryClient.clear()
+      setUser(null)
+      if (problem) return problem
+      // The app opens again, with the library of the phone.
+      if (goodbye === 'phone')
+        return disconnectServer(true).then(
+          () => null,
+          ({ message }: Error) =>
+            t(
+              'The app could not leave the server, so nobody sees the library of this phone for now. Nothing of it is lost: it comes back when you log in to this account again. {message}',
+              { message }
+            )
+        )
+      return null
+    },
+    [queryClient]
+  )
+
+  /** Asks first if the phone has a library to decide about. */
   const handleLogout = useCallback(async () => {
-    await beginLogout()
-    try {
-      // What cannot be sent now stays on this device for the next login.
-      await Promise.race([
-        sendNow().then(sendLibrary),
-        new Promise((done) => setTimeout(done, 3000)),
-      ])
-      await endSession()
-    } catch (error) {
-      await cancelLogout()
-      throw error
-    }
-    endEarlyQuestions()
-    // The app for phones can end at any moment, and then it must not start with this account.
-    const forgotten = forgetAccount()
-    await closeLibrary()
-    await forgotten
-    // Photos that were shared with Arciva, but not imported yet.
-    await forgetSharedPhotos().catch(() => undefined)
-    forgetTraces()
-    queryClient.clear()
-    setUser(null)
-  }, [queryClient])
+    const library = ALONE_IS_OFFERED ? await beforeLogout().catch(() => null) : null
+    if (library?.photos || library?.unsent) setLeaving({ ...library, email: user?.email ?? '' })
+    else await endLogin('locked')
+  }, [endLogin, user])
 
   const noteChange = useCallback(
     (change: Partial<authApi.AuthUser>) =>
@@ -263,7 +311,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [user, initializing, waitsFor, handleLogin, handleSignup, handleLogout, noteChange]
   )
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {leaving ? (
+        <React.Suspense fallback={null}>
+          <LogoutDialog
+            email={leaving.email}
+            library={leaving}
+            onLogout={endLogin}
+            onClose={() => setLeaving(null)}
+          />
+        </React.Suspense>
+      ) : null}
+    </AuthContext.Provider>
+  )
 }
 
 export function useAuth(): AuthContextValue {

@@ -67,7 +67,7 @@ describe('fields (FORM-15)', () => {
     'features/auth/AuthGate.tsx',
     'features/hub/components/ProjectPicker.tsx',
     'pages/ColorProfiles.tsx',
-    'pages/ConnectServer.tsx',
+    'features/auth/ConnectForm.tsx',
     'visitor/Dialogs.tsx',
     'visitor/VisitorPage.tsx',
   ])('are built with Field in %s', (path) => {
@@ -93,7 +93,7 @@ describe('fields (FORM-15)', () => {
       'features/workspace/components/LooksTool.tsx',
       'features/workspace/components/RetouchTool.tsx',
       'features/workspace/components/SortSelect.tsx',
-      'pages/ConnectServer.tsx',
+      'features/auth/ConnectForm.tsx',
       'pages/Share.tsx',
       'pages/Switch.tsx',
     ]

@@ -306,3 +306,59 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 #### Scenario: Another email on the new server
 - **WHEN** a user has another email on the new server, and enters the one of before on "This phone"
 - **THEN** the app offers the library of that login, and says the same as for an unknown email if there is none
+
+#### Scenario: Whose library it becomes
+- **WHEN** a user logs in for the first time on a phone whose library has projects, stars or edits and never had an account
+- **THEN** the app asks once whether this account gets them, names the account, suggests no answer, and sends nothing of them before the answer
+
+#### Scenario: Kept apart
+- **WHEN** the user keeps the library apart
+- **THEN** nothing of it is sent or deleted, and the account can still take it over later
+
+#### Scenario: Another account after a takeover
+- **WHEN** one account has taken the library over, and another one logs in on the same phone
+- **THEN** the other account sees nothing of it and is asked nothing
+
+#### Scenario: Ended while the address changes
+- **WHEN** the app ends at any moment while a server is connected
+- **THEN** the next start has the old address or the new one, with all changes and with the settings of the interface
+
+#### Scenario: Failed login
+- **WHEN** the login on the new server does not work
+- **THEN** its page leads back to the phone without a server, with the library as it was
+
+### Requirement: Library of the phone after a logout
+A logout SHALL ask what happens with the library of the phone if there is one: keep it locked, open it on this phone without an account, or remove it from Arciva. "Keep locked" SHALL be the first choice. The question SHALL say how many changes the server does not have. Until the app can be started without a server, a logout SHALL keep the library locked without a question. An expired login SHALL NOT change anything.
+
+#### Scenario: Kept locked
+- **WHEN** a user logs out and keeps the library locked
+- **THEN** nobody sees anything of it, also not without a server, until the same account logs in on the same server
+
+#### Scenario: Opened on this phone
+- **WHEN** a user logs out and opens the library on this phone, changes a photo, and logs in again
+- **THEN** the account gets the library back with the change and without a question, and no other account hears of it in between
+
+#### Scenario: What the server has stays visible
+- **WHEN** the server has photos, projects, stars and edits of this phone, some of them from other devices, and the user opens the library on this phone at the logout
+- **THEN** the phone shows them as they were on the server right before
+- **AND** the next login of this account sends only what was changed since
+- **AND** if the server does not send them, the user stays logged in and nothing changes
+- **AND** a photo that was taken out of a project on another device, or whose project was deleted, is not in it on the phone either
+
+#### Scenario: A change is still on its way at the logout
+- **WHEN** a user gives 5 stars that the server does not get before the logout, opens the library on this phone, gives 3 stars there and logs in again
+- **THEN** the phone shows 5 stars after the logout
+- **AND** in the end, the phone and the server have 3 stars
+
+#### Scenario: The library does not come back at once
+- **WHEN** the library that was left to the phone cannot be given back at the login
+- **THEN** it stays complete on the phone, and the next start gives it back with the same photos and projects
+- **AND** the server has no project twice
+
+#### Scenario: The app ends during a logout
+- **WHEN** the app ends right after the session, before the library is opened on the phone or removed
+- **THEN** the library is locked, nothing is deleted later by itself, and the same login shows it again
+
+#### Scenario: Removed
+- **WHEN** a user removes the library at the logout
+- **THEN** the app asks once more and says how many changes are lost, the photos stay in the gallery, and nothing on the server changes

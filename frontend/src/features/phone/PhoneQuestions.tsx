@@ -25,12 +25,14 @@ export default function PhoneQuestions() {
           title={
             library.server
               ? t('This phone has photos of another server')
-              : t('This phone has photos from before')
+              : t('This phone has projects without an account')
           }
           onClose={() => hide('library')}
           actions={answer('library')}
         >
-          {t('Take over their projects, stars and edits, or begin empty.')}
+          {library.server
+            ? t('Take over their projects, stars and edits, or begin empty.')
+            : t('Nothing of them goes to the server until you decide.')}
         </PageNotice>
       ) : null}
       {replaced.length && !hidden.has('replaced') ? (

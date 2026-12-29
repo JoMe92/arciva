@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from '../../../shared/library/__tests__/fakePhone'
@@ -17,6 +17,9 @@ import OtherLogin from '../OtherLogin'
 import PhoneLeftovers from '../PhoneLeftovers'
 import PhoneQuestions from '../PhoneQuestions'
 
+vi.mock('../../auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'account', email: 'me@example.com' } }),
+}))
 configure({ asyncUtilTimeout: 10_000 })
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -110,6 +113,35 @@ it('removes photos that are gone only after a question', async () => {
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(count('photos', '1')).toBe(0))
   await waitFor(() => expect(card).not.toBeInTheDocument())
+})
+
+/** Another list of the same page, which is read again more slowly after a change. */
+function SlowList() {
+  useQuery({
+    queryKey: ['imagehub-slow'],
+    queryFn: () => new Promise((done) => setTimeout(done, 300, 1)),
+  })
+  return null
+}
+
+it('does not show a dialog again that was answered', async () => {
+  phone.photo({ id: ONE, state: 'gone' })
+  show(
+    <>
+      <PhoneLeftovers />
+      <SlowList />
+    </>
+  )
+  const card = await screen.findByRole('region', { name: 'Photos that are gone' })
+  fireEvent.click(within(card).getByRole('button', { name: 'Remove from Arciva…' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }))
+  // It was the last card, and it leaves before the dialog has heard that everything is done.
+  await waitFor(() => expect(card).not.toBeInTheDocument())
+  await new Promise((done) => setTimeout(done, 500))
+  phone.photo({ id: TWO, state: 'gone' })
+  fireEvent(window, new Event('visibilitychange'))
+  expect(await screen.findByRole('region', { name: 'Photos that are gone' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
 it('names photos that are in the trash of the server or were deleted there', async () => {
@@ -232,4 +264,34 @@ it('says that deleted edits are gone for good', async () => {
   show(<PhoneQuestions />)
   fireEvent.click(await screen.findByRole('button', { name: 'Decide…' }))
   expect(screen.getByRole('dialog')).toHaveTextContent('This cannot be undone.')
+})
+
+it('asks whose the photos of the phone become, and suggests no answer', async () => {
+  phone.db.exec(`UPDATE projects SET scope = ''`)
+  rated(ONE, {}, '')
+  const news = 'This phone has projects without an account'
+  const page = show(<PhoneQuestions />)
+  expect(await screen.findByText(news)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Decide…' }))
+  const dialog = screen.getByRole('dialog', { name: 'Photos of this phone' })
+  expect(dialog).toHaveTextContent('belong to me@example.com from now on')
+  const answers = ['Keep apart', 'Take over'].map((name) =>
+    within(dialog).getByRole('button', { name })
+  )
+  for (const button of answers) {
+    expect(button).toHaveClass('btn--secondary')
+    expect(button).not.toHaveFocus()
+  }
+  expect(count('photos', "scope = ''")).toBe(1)
+  fireEvent.click(answers[0])
+  await waitFor(() => expect(screen.queryByText(news)).not.toBeInTheDocument())
+  expect(count('photos', "scope = ''")).toBe(1)
+  page.unmount()
+
+  show(<PhoneLeftovers />)
+  const card = await screen.findByRole('region', { name: 'Photos of this phone' })
+  fireEvent.click(within(card).getByRole('button', { name: 'Take over…' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take over' }))
+  await waitFor(() => expect(count('photos', "scope = 'server account'")).toBe(1))
+  expect(count('photos', "scope = ''")).toBe(0)
 })

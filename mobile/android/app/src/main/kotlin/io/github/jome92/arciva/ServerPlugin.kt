@@ -25,6 +25,7 @@ class ServerPlugin : Plugin() {
         // Also for what does not come to `ServerRequests`. Only a new WebView holds back a WebSocket
         // with it, so the page may not open one either, see `ServerRequests.ONLY_HERE`.
         bridge.webView.settings.blockNetworkLoads = Server.saved(context) == null
+        MovedSettings.install(bridge.webView, Server.saved(context) ?: Server.NONE, Server.moved(context))
     }
 
     // Plugins are called on a thread of their own, so waiting for the network is fine.
@@ -36,7 +37,7 @@ class ServerPlugin : Plugin() {
         for (candidate in candidates) {
             try {
                 val found = Server.find(candidate)
-                Server.save(context, found.origin, found.identity)
+                Server.save(context, found.origin, found.identity, MovedSettings.pack(call.getObject("settings")))
                 call.resolve()
                 return openAgain()
             } catch (error: IOException) {
@@ -54,9 +55,14 @@ class ServerPlugin : Plugin() {
         )
     }
 
-    /** What the interface shows while there is no server: the library of this phone, or the form for the address. */
+    /**
+     * What the interface shows while there is no server: the library of this phone, or the form for the
+     * address. With a server, `before` says that the library of this phone is what comes without it.
+     */
     @PluginMethod
-    fun state(call: PluginCall) = call.resolve(JSObject().put("alone", Server.isAlone(context)))
+    fun state(call: PluginCall) = call.resolve(
+        JSObject().put("alone", Server.isAlone(context)).put("before", Server.wasAlone(context)),
+    )
 
     /** From now on, the app works without a server. The page asks for `state` again. */
     @PluginMethod
@@ -66,14 +72,15 @@ class ServerPlugin : Plugin() {
         call.resolve()
     }
 
-    /** Back to choosing a server. Nothing on the server changes. */
+    /** Back to choosing a server, or with `alone` to the library of this phone. Nothing on the server changes. */
     @PluginMethod
     fun disconnect(call: PluginCall) {
         // The photos are for this server. Another one gets them only if the user wants it.
         // The rules stay, and wait until the user confirms them.
         BackupSettings(context).disconnect()
         BackupSettings(context).forgetImports()
-        Server.save(context, null)
+        val moved = MovedSettings.pack(call.getObject("settings"))
+        Server.save(context, null, moved = moved, alone = call.getBoolean("alone") == true)
         BackupSchedule.update(context)
         Offline.leaveServer(context)
         Downloads.endOthers(context, null)

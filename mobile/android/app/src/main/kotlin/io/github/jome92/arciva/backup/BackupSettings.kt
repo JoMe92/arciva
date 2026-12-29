@@ -120,6 +120,16 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
     /** Changes the rules of this account, and nothing about whose backup is on. */
     fun save(account: String, rules: List<Rule>) = change { it.with(nameOf(account), rules) }
 
+    /** See [RuleOwners.takePhoneRules]. */
+    fun takePhoneRules(account: String, projects: Map<String, String>) =
+        change { it.takePhoneRules(nameOf(account), projects) }
+
+    /** See [RuleOwners.givePhoneRules]. */
+    fun givePhoneRules(account: String) = change { it.givePhoneRules(nameOf(account)) }
+
+    /** See [RuleOwners.forget]. */
+    fun forget(account: String) = change { it.forget(nameOf(account)) }
+
     /** The last rule of this account also turns off its backup. */
     fun remove(account: String, id: String?) = change { it.without(nameOf(account), id) }
 

@@ -56,7 +56,7 @@ const FILES = [
   'features/workspace/components/Slideshow.tsx',
   'features/workspace/components/VersionsTool.tsx',
   'pages/ColorProfiles.tsx',
-  'pages/ConnectServer.tsx',
+  'features/auth/ConnectForm.tsx',
   'pages/CreationEditor.tsx',
   'pages/People.tsx',
   'pages/Person.tsx',

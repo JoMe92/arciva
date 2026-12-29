@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
+import turned from './turned.json'
 import {
+  beforeCall,
   DAY,
   edit,
   GRAIN,
@@ -425,6 +427,420 @@ describe('a library that was taken over', () => {
     expect(changes().filter(({ project }) => project === mine[0].id)).toMatchObject([
       { kind: 'link' },
       { kind: 'phone-marks' },
+    ])
+  })
+})
+
+describe('the library of the phone, which never had an account', () => {
+  const left = () =>
+    ['photos', 'projects', 'changes', 'facts'].flatMap((table) =>
+      phone.rows(`SELECT * FROM ${table} WHERE scope = ''`)
+    )
+
+  beforeEach(async () => {
+    phone.scope = ''
+    phone.photo({ id: ONE, scope: '', sha256: 'one' })
+    phone.db
+      .exec(`INSERT INTO projects (id, scope, title, createdAt) VALUES ('${Q}', '', 'Mine', 1);
+      INSERT INTO inProjects (project, photo) VALUES ('${Q}', '${ONE}')`)
+    const { ask } = await start(phone, server)
+    await ask(...mark(Q, [ONE], { rating: 5 }))
+    phone.scope = 'server account'
+  })
+
+  it('sends nothing before the answer, and is all there if it is kept apart', async () => {
+    const before = left()
+    const first = await start(phone, server)
+    await first.sendLibrary()
+    expect(server.projects.has(Q)).toBe(false)
+    expect((await first.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
+    await first.leaveLibrary('')
+    await first.sendLibrary()
+    expect(server.projects.has(Q)).toBe(false)
+    expect(left()).toEqual(before)
+    // This account can still take it over, and is not asked again.
+    expect(await first.otherLibraries()).toMatchObject([{ scope: '', apart: true }])
+  })
+
+  it.each([
+    ['into an empty library', false],
+    ['into one with the same photo', true],
+  ])('belongs to one account once it is taken over %s', async (_, hasPhoto) => {
+    if (hasPhoto) phone.photo({ id: TWO, scope: 'server account', sha256: 'one' })
+    const first = await start(phone, server)
+    await first.takeOverLibrary('')
+    const list = (await first.ask('/v1/image-hub/assets?mode=all')).body
+    expect(list.total).toBe(1)
+    expect(list.assets[0]).toMatchObject({ asset_id: hasPhoto ? TWO : ONE, rating: 5 })
+    const [project] = list.assets[0].projects
+    expect(phone.rulesTaken).toHaveLength(1)
+    expect(phone.rulesTaken[0]).toMatchObject({ [Q]: project.project_id })
+    // Neither the phone without an account nor the next account has anything of it.
+    expect(left()).toEqual([])
+    phone.scope = 'server other'
+    const next = await start(phone, server, 'other', 'other@example.com')
+    expect(await next.otherLibraries()).toEqual([])
+    phone.scope = ''
+    const alone = await start(phone, server)
+    expect((await alone.ask('/v1/projects')).body).toEqual([])
+  })
+
+  it('brings its rules later if the app ends before', async () => {
+    const first = await start(phone, server)
+    const taken = phone.rulesTaken
+    // The page of a newer server in an app that does not know it, or an app that has ended.
+    phone.rulesTaken = null as never
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await first.takeOverLibrary('')
+    phone.rulesTaken = taken
+    await start(phone, server)
+    expect(taken).toEqual([{ [Q]: Q }])
+    await start(phone, server)
+    expect(taken).toHaveLength(1)
+  })
+
+  it('is asked about again if the phone was used without an account once more', async () => {
+    phone.photo({ id: TWO, scope: 'server account', sha256: 'one' })
+    const first = await start(phone, server)
+    await first.takeOverLibrary('')
+    phone.photo({ id: THREE, scope: '', sha256: 'three' })
+    // Also with a clock that was wrong.
+    phone.db.exec(
+      `INSERT INTO projects (id, scope, title, createdAt) VALUES ('${P}', '', 'New', 1);
+       INSERT INTO inProjects (project, photo, rating, updatedAt) VALUES ('${P}', '${THREE}', 3, 2)`
+    )
+    const again = await start(phone, server)
+    expect(await again.otherLibraries()).toMatchObject([{ scope: '', apart: false, photos: 1 }])
+    await again.takeOverLibrary('')
+    const { assets } = (await again.ask('/v1/image-hub/assets?mode=all')).body
+    expect(assets.map(({ rating }: { rating: number }) => rating).sort()).toEqual([3, 5])
+  })
+})
+
+describe('a logout', () => {
+  const counts = (where: string) =>
+    ['photos', 'projects', 'changes', 'facts'].map(
+      (table) => phone.rows(`SELECT 1 FROM ${table} WHERE ${where}`).length
+    )
+  beforeEach(() => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+  })
+  const rated = async () => {
+    const page = await start(phone, server)
+    await page.ask(...mark(P, [ONE], { rating: 5 }))
+    return page
+  }
+
+  it('says what only this phone has', async () => {
+    const { beforeLogout } = await rated()
+    expect(await beforeLogout()).toEqual({ photos: 1, unsent: 1, canStay: true })
+  })
+
+  it('can leave the library to the phone, and only the same account gets it back', async () => {
+    const page = await rated()
+    phone.db.exec(`INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
+      VALUES ('wait', 'server account', 'edits', '${P}', '${TWO}', '{}', 1)`)
+    await page.partLibrary('phone')
+    phone.scope = ''
+    const alone = await start(phone, server)
+    const list = (await alone.ask('/v1/image-hub/assets?mode=all')).body.assets
+    expect(list).toMatchObject([{ asset_id: ONE, rating: 5 }])
+    await alone.ask(...mark(P, [ONE], { rating: 3 }))
+    // About a photo of the server, which the phone alone would refuse.
+    expect(phone.rows("SELECT id FROM changes WHERE scope = 'server account'")).toEqual([
+      { id: 'wait' },
+    ])
+
+    phone.scope = 'server other'
+    const next = await start(phone, server, 'other', 'other@example.com')
+    expect(await next.otherLibraries()).toEqual([])
+    await expect(next.takeOverLibrary('')).rejects.toThrow()
+    expect((await next.beforeLogout())?.canStay).toBe(false)
+    expect((await next.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
+
+    phone.scope = 'server account'
+    const back = await start(phone, server)
+    expect((await back.ask('/v1/image-hub/assets?mode=all')).body.assets).toMatchObject([
+      { asset_id: ONE, rating: 3 },
+    ])
+    expect(counts("scope = ''")).toEqual([0, 0, 0, 0])
+    expect(await back.otherLibraries()).toEqual([])
+  })
+
+  describe('that leaves photos to the phone which the server has', () => {
+    const FREED = idOf('5555')
+    const onServer = () => ({
+      photos: phone.rows("SELECT id FROM photos WHERE scope = 'server account' AND onServer = 1"),
+      projects: phone.rows("SELECT id FROM projects WHERE scope = 'server account' AND confirmed"),
+    })
+    const go = async () => {
+      // Another device has rated both since the phone has sent them.
+      server.photo(ONE, JUNE, { project: P, rating: 4, edits: { quick_fix: GRAIN } })
+      server.photo(TWO, JUNE, { project: Q, flag: 'picked' })
+      server.photo(FREED, JUNE, { project: P, rating: 1 })
+      phone.photo({ id: TWO, onServer: true })
+      phone.photo({ id: FREED, state: 'gone', onServer: true })
+      const page = await rated()
+      phone.db.exec(`DELETE FROM changes; UPDATE photos SET onServer = 1`)
+      return page
+    }
+    beforeEach(() => server.project(Q, 'Wedding', { note: 'Church' }))
+    const alone = async () => {
+      phone.scope = ''
+      const page = await start(phone, server)
+      const photos = async (project: string) =>
+        (await page.ask(`/v1/projects/${project}/assets?sort=added`)).body
+      return { ...page, photos }
+    }
+
+    it('shows their projects, stars and edits as they are now', async () => {
+      const page = await go()
+      await page.bringHere()
+      await page.partLibrary('phone')
+      server.offline = true
+      const { ask, photos } = await alone()
+      const projects = (await ask('/v1/projects')).body as { title: string }[]
+      expect(projects.sort((a, b) => a.title.localeCompare(b.title))).toMatchObject([
+        { id: P, title: 'Trip', asset_count: 1 },
+        { id: Q, title: 'Wedding', note: 'Church', asset_count: 1 },
+      ])
+      expect(await photos(P)).toMatchObject([
+        { id: ONE, rating: 4, metadata_state: { edits: { quick_fix: GRAIN } } },
+      ])
+      expect(await photos(Q)).toMatchObject([{ id: TWO, picked: true }])
+      // The one that is only on the server is neither shown nor missed.
+      expect((await ask('/v1/image-hub/assets?mode=all')).body.total).toBe(2)
+      expect(await page.photosInState('gone')).toEqual([])
+    })
+
+    it('knows afterwards what the server has, and only sends what is new', async () => {
+      const page = await go()
+      await page.bringHere()
+      const before = onServer()
+      expect(before.photos).toHaveLength(3)
+      expect(before.projects).toHaveLength(2)
+      await page.partLibrary('phone')
+      const { ask } = await alone()
+      await ask(...mark(P, [ONE], { rating: 2 }))
+      server.calls.length = 0
+
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      await back.sendLibrary()
+      expect(onServer()).toEqual(before)
+      expect(server.marks(P, ONE)).toMatchObject({ rating: 2, edits: { quick_fix: GRAIN } })
+      expect(server.marks(Q, TWO)).toMatchObject({ rating: 0, flag: 'picked' })
+      expect(server.asked('POST', /projects$|assets:link/)).toEqual([])
+      expect((await back.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(3)
+      expect(phone.rows("SELECT name FROM facts WHERE name LIKE 'was.%'")).toEqual([])
+    })
+
+    it('keeps what still waits here, and forgets what was taken out of a project', async () => {
+      const page = await go()
+      phone.db.exec(`INSERT INTO inProjects (project, photo, rating) VALUES ('${P}', '${TWO}', 5);
+        INSERT INTO changes (id, scope, kind, project, photo, at)
+        VALUES ('wait', 'server account', 'phone-marks', '${P}', '${ONE}', 1)`)
+      await page.bringHere()
+      expect(phone.rows(`SELECT rating, editsJson FROM inProjects WHERE photo = '${ONE}'`)).toEqual(
+        [{ rating: 5, editsJson: JSON.stringify({ quick_fix: GRAIN }) }]
+      )
+      // Without a star, a color or an edit, it does not count as changed.
+      expect(
+        phone.rows(
+          `SELECT project, rating, label, flag, editsJson FROM inProjects WHERE photo = '${TWO}'`
+        )
+      ).toEqual([{ project: Q, rating: null, label: null, flag: 'picked', editsJson: null }])
+    })
+
+    it('comes back with its IDs, also if the gallery was looked at after a failed attempt', async () => {
+      const page = await go()
+      await page.bringHere()
+      const before = onServer()
+      await page.partLibrary('phone')
+      await (await alone()).ask(...mark(P, [ONE], { rating: 2 }))
+
+      phone.scope = 'server account'
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      let broken = true
+      beforeCall((_, { steps = [] }) => {
+        if (
+          broken &&
+          steps.some(({ sql }: { sql: string }) => /^UPDATE photos SET scope/.test(sql))
+        )
+          throw new Error('No space')
+      })
+      const failed = await start(phone, server)
+      // Nothing begins a second library meanwhile.
+      expect(failed.currentLibrary()).toBeNull()
+      // But another part of the app can have done it.
+      const [again, other, FRESH] = ['6666', '7777', '8888'].map(idOf)
+      phone.photo({ id: again, sha256: `sha-${ONE}`, rule: 'camera' })
+      phone.photo({ id: other, sha256: null, name: '2222.jpg' })
+      phone.photo({ id: FRESH, rule: 'camera' })
+      phone.db.exec(`INSERT INTO places (photo, volume, mediaId) VALUES ('${again}', 'v', 1);
+        INSERT INTO inProjects (project, photo) VALUES ('${P}', '${again}'), ('${P}', '${FRESH}')`)
+
+      broken = false
+      server.calls.length = 0
+      const back = await start(phone, server)
+      await back.sendLibrary()
+      expect(server.asked('POST', /projects$|assets:link/)).toEqual([])
+      expect([...server.projects.values()].map(({ title }) => title)).toEqual(['Trip', 'Wedding'])
+      expect(onServer()).toEqual(before)
+      expect(server.marks(P, ONE)).toMatchObject({ rating: 2 })
+      expect(phone.rows('SELECT photo FROM places')).toEqual([{ photo: ONE }])
+      expect(
+        phone.rows("SELECT id FROM photos WHERE scope = 'server account' AND onServer = 0")
+      ).toEqual([{ id: FRESH }])
+      expect(phone.rows("SELECT * FROM facts WHERE name LIKE 'take.%'")).toEqual([])
+      expect(phone.rows("SELECT * FROM photos WHERE scope = ''")).toEqual([])
+    })
+
+    it.each<[string, () => unknown]>([
+      ['whose last photo was taken out', () => server.projects.get(P)!.photos.clear()],
+      ['that is not in the list any more', () => server.projects.delete(P)],
+      [
+        'that is deleted right now',
+        () => {
+          const real = fetch
+          vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+            url.includes(`/projects/${P}/`) ? new Response(null, { status: 404 }) : real(url, init)
+          )
+        },
+      ],
+    ])('leaves no photo in a project %s', async (_, happens) => {
+      const MINE = idOf('cccc')
+      const page = await go()
+      server.offline = true
+      await page.ask('/v1/projects', 'POST', { id: MINE, title: 'Mine' })
+      server.offline = false
+      phone.db.exec(`INSERT INTO inProjects (project, photo) VALUES ('${MINE}', '${ONE}')`)
+      happens()
+      await page.bringHere()
+      await page.partLibrary('phone')
+      server.offline = true
+      const { ask } = await alone()
+      const { assets } = (await ask('/v1/image-hub/assets?mode=all')).body
+      const { projects } = assets.find(({ asset_id }: { asset_id: string }) => asset_id === ONE)
+      // What was made here and still waits is there.
+      expect(projects.map(({ title }: { title: string }) => title)).toEqual(['Mine'])
+      expect((await ask('/v1/projects')).body.map(({ title }: any) => title)).toContain('Wedding')
+    })
+
+    const wait = (kind: string, photo: string, data: object) =>
+      phone.db
+        .prepare(
+          `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
+           VALUES (?, 'server account', ?, ?, ?, ?, ?)`
+        )
+        .run(`${kind}-${photo}`, kind, P, photo, JSON.stringify(data), Date.now())
+
+    it('shows what waited in the outbox, and a later change counts', async () => {
+      const page = await go()
+      const base = { rating: 4, color_label: 'None', flag: 'none' }
+      wait('marks', ONE, { marks: { rating: 5 }, base })
+      wait('edits', ONE, {
+        adjustments: { exposure: 1 },
+        base: { adjustments: GRAIN, turn: 0 },
+      })
+      // Not in the gallery any more, so it is only the business of the server.
+      wait('marks', FREED, { marks: { rating: 2 } })
+      await page.bringHere()
+      await page.partLibrary('phone')
+      server.offline = true
+      const { ask, photos } = await alone()
+      expect(await photos(P)).toMatchObject([
+        { id: ONE, rating: 5, metadata_state: { edits: { quick_fix: { exposure: 1 } } } },
+      ])
+      await ask(...mark(P, [ONE], { rating: 3 }))
+
+      server.offline = false
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      await back.box.sendNow()
+      await back.sendLibrary()
+      expect(server.marks(P, ONE)).toMatchObject({
+        rating: 3,
+        edits: { quick_fix: { exposure: 1 } },
+      })
+      expect(server.marks(P, FREED)).toMatchObject({ rating: 2 })
+      const sent = server.asked('POST', /device-changes/).flatMap(({ body }) => body.photos as any)
+      expect(sent.find(({ edits }) => edits).edits).toMatchObject({ base: GRAIN })
+      expect(phone.rows('SELECT kind FROM changes')).toEqual([])
+    })
+
+    it('keeps a change that arrives while the server is asked', async () => {
+      const page = await go()
+      wait('marks', ONE, { marks: { rating: 5 }, base: { rating: 4 } })
+      const reading = page.bringHere()
+      await vi.waitFor(() => expect(server.asked('GET', /projects$/).length).toBeGreaterThan(0))
+      await reading
+      phone.db.exec("DELETE FROM changes WHERE kind = 'marks'")
+      await page.partLibrary('phone')
+      expect(await (await alone()).photos(P)).toMatchObject([{ rating: 5 }])
+    })
+
+    it('takes other marks from the server than those that wait here', async () => {
+      const page = await go()
+      phone.db.exec(`UPDATE inProjects SET rating = 5 WHERE photo = '${ONE}'`)
+      wait('phone-marks', ONE, { times: { rating: Date.now() } })
+      server.marks(P, ONE)!.flag = 'picked'
+      await page.bringHere()
+      expect(phone.rows(`SELECT rating, flag FROM inProjects WHERE photo = '${ONE}'`)).toEqual([
+        { rating: 5, flag: 'picked' },
+      ])
+    })
+
+    it('has the edits as they fit to the file, if the server has turned the photo', async () => {
+      const page = await go()
+      server.turns.set(ONE, 1)
+      server.marks(P, ONE)!.edits = { quick_fix: turned.server[0] }
+      await page.bringHere()
+      const [{ editsJson }] = phone.rows<{ editsJson: string }>(
+        `SELECT editsJson FROM inProjects WHERE photo = '${ONE}'`
+      )
+      expect(JSON.parse(editsJson)).toEqual({ quick_fix: turned.phone })
+    })
+
+    it('changes nothing without an answer', async () => {
+      const page = await go()
+      const all = () => phone.rows('SELECT * FROM inProjects ORDER BY project, photo')
+      const before = all()
+      server.offline = true
+      await expect(page.bringHere()).rejects.toThrow()
+      expect(all()).toEqual(before)
+    })
+  })
+
+  it('does not offer it if the phone has a library that was kept apart', async () => {
+    phone.photo({ id: TWO, scope: '' })
+    phone.db.exec(
+      `INSERT INTO projects (id, scope, title, createdAt) VALUES ('${Q}', '', 'Mine', 1)`
+    )
+    const page = await rated()
+    await page.leaveLibrary('')
+    expect((await page.beforeLogout())?.canStay).toBe(false)
+  })
+
+  it('can remove the library, and nothing of others', async () => {
+    phone.photo({ id: TWO, scope: 'server account2' })
+    phone.photo({ id: THREE, scope: '' })
+    phone.db.exec(
+      `INSERT INTO projects (id, scope, title, createdAt) VALUES ('${Q}', '', 'Mine', 1)`
+    )
+    const page = await rated()
+    // What the account has taken over goes as well.
+    await page.takeOverLibrary('')
+    phone.photo({ id: idOf('4444'), scope: '' })
+    await page.partLibrary('remove')
+    expect(counts("scope LIKE 'server account%' AND scope <> 'server account2'")).toEqual([
+      0, 0, 0, 0,
+    ])
+    expect(phone.rows('SELECT * FROM inProjects')).toEqual([])
+    expect(phone.rows('SELECT id FROM photos ORDER BY id')).toEqual([
+      { id: TWO },
+      { id: idOf('4444') },
     ])
   })
 })

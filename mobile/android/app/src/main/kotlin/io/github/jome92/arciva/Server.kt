@@ -20,6 +20,7 @@ object Server {
     private const val KEY = "origin"
     private const val IDENTITY = "identity"
     private const val ALONE = "alone"
+    private const val MOVED = "moved"
 
     /** How long an answer counts while the device stays in the same network. */
     private const val TRUSTED_MS = 10 * 60_000L
@@ -33,6 +34,9 @@ object Server {
     /** Whether the user has decided to use the app without a server. */
     fun isAlone(context: Context) = saved(context) == null && settings(context).getBoolean(ALONE, false)
 
+    /** Whether it was used without one before, and will be again if the server is left. */
+    fun wasAlone(context: Context) = saved(context) != null && settings(context).getBoolean(ALONE, false)
+
     fun startAlone(context: Context) = settings(context).edit(commit = true) { putBoolean(ALONE, true) }
 
     /** The public key of the server. Null if it has not shown one, such as an older version. */
@@ -44,9 +48,18 @@ object Server {
         return origin.startsWith("https:") || key(context) != null
     }
 
-    /** `identity` is the public key of the server. Without one, the first answer brings it. */
-    fun save(context: Context, origin: String?, identity: String? = null) {
+    /** What the page at this address gets from the one before, see [MovedSettings]. */
+    fun moved(context: Context): String? = settings(context).getString(MOVED, null)
+
+    /**
+     * `identity` is the public key of the server. Without one, the first answer brings it. `moved` is
+     * saved in the same step: the next start finds the old address or the new one with its settings.
+     * With `alone`, the library of this phone is what comes without a server.
+     */
+    fun save(context: Context, origin: String?, identity: String? = null, moved: String? = null, alone: Boolean = false) {
         settings(context).edit(commit = true) {
+            if (alone) putBoolean(ALONE, true)
+            if (moved == null) remove(MOVED) else putString(MOVED, moved)
             if (origin == null) remove(KEY) else putString(KEY, origin)
             if (identity == null) remove(IDENTITY) else putString(IDENTITY, identity)
         }

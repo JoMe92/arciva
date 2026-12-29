@@ -56,6 +56,52 @@ class RuleOwnersTest {
     }
 
     @Test
+    fun `the rules of the phone follow its library to one account, and wait there`() {
+        val phone = RuleOwners(null, emptyList(), mapOf(RuleOwners.PHONE to listOf(party, alps, camera)))
+        val taken = phone.takePhoneRules("s me", mapOf("7" to "70"))
+        // Only what is in the library now.
+        val mine = listOf(party.copy(project = "70"), alps.copy(project = null, title = null), camera)
+        assertEquals(mine, taken.of("s me"))
+        assertEquals(false, taken.active)
+        assertTrue(taken.of(RuleOwners.PHONE)!!.all { it.project == null && it.title == null })
+        assertTrue(taken.shownTo("s you").all { it.project == null && it.title == null })
+        assertEquals(taken, taken.takePhoneRules("s me", mapOf("7" to "70")))
+        assertEquals(taken, taken.takePhoneRules("s you", mapOf("7" to "70")))
+    }
+
+    @Test
+    fun `rules of the phone change neither those that an account has nor its backup`() {
+        val both = mine.with(RuleOwners.PHONE, listOf(alps))
+        val taken = both.takePhoneRules("s me", mapOf("8" to "8"))
+        assertEquals(Triple("s me", listOf(party, camera), true), Triple(taken.owner, taken.rules, taken.active))
+        val yours = both.takePhoneRules("s you", mapOf("8" to "8"))
+        assertEquals(listOf(alps), yours.of("s you"))
+        assertEquals(Triple("s me", listOf(party, camera), true), Triple(yours.owner, yours.rules, yours.active))
+    }
+
+    @Test
+    fun `the phone goes on with the rules of the account that leaves it its library`() {
+        val left = mine.with("s you", listOf(alps)).givePhoneRules("s me")
+        assertEquals(listOf(party, camera), left.of(RuleOwners.PHONE))
+        // The same account finds its own again, and its projects are not in those of the phone any more.
+        val back = left.takePhoneRules("s me", mapOf("7" to "7"))
+        assertEquals(listOf(party, camera), back.of("s me"))
+        assertTrue(back.of(RuleOwners.PHONE)!!.all { it.project == null })
+        assertEquals(listOf(alps), back.of("s you"))
+    }
+
+    @Test
+    fun `an account that removes its library leaves no rule behind, and those of others stay`() {
+        val both = mine.with("s you", listOf(alps))
+        val left = both.forget("s me")
+        assertEquals(listOf(null, false, null), listOf(left.owner, left.active, left.of("s me")))
+        assertTrue(left.shownTo("s third").isEmpty())
+        assertEquals(listOf(alps), left.of("s you"))
+        val other = both.forget("s you")
+        assertEquals(mine, other)
+    }
+
+    @Test
     fun `rules without a known owner have no projects for anybody, and are kept`() {
         val old = RuleOwners(null, listOf(party))
         assertNull(old.shownTo("s me").single().project)

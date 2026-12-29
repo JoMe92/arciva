@@ -1,5 +1,6 @@
 import { t } from './i18n'
 import { loadFile } from './api/files'
+import { settingsToMove } from './movedSettings'
 /** What the app for phones adds to the interface. In a browser, none of this is there. */
 
 type Bridge = {
@@ -60,12 +61,25 @@ export const isAlone = () =>
     () => false
   )
 
-/** Afterwards, the app opens again with the address of the server. */
-export const connectServer = (address: string) =>
-  bridge()!.nativePromise<void>('ArcivaServer', 'connect', { address })
+/** Whether the app was used without a server before this one, and will be again after it. */
+export const wasAlone = () =>
+  callNative<{ before?: boolean }>('ArcivaServer', 'state').then(
+    ({ before }) => before === true,
+    () => false
+  )
 
-export const disconnectServer = () =>
-  bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', {})
+/** With `alone`, the library of this phone is what comes next, and not the form for an address. */
+export const disconnectServer = (alone = false) =>
+  bridge()!.nativePromise<void>('ArcivaServer', 'disconnect', {
+    settings: settingsToMove(),
+    ...(alone ? { alone } : {}),
+  })
+
+/**
+ * Whether anybody can start without a server. Until all of it is there, nobody is offered to leave
+ * a library to the phone either: it would be a way in, and none back.
+ */
+export const ALONE_IS_OFFERED = false
 
 /** Icons of the system that can be seen on the page. The app only knows the mode of the phone. */
 export function styleSystemBars(mode: 'light' | 'dark') {

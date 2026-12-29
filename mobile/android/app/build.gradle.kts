@@ -101,6 +101,8 @@ dependencies {
     implementation("androidx.activity:activity:1.13.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.core:core-ktx:1.20.0")
+    // The same version that Capacitor brings.
+    implementation("androidx.webkit:webkit:1.17.1")
     implementation("androidx.work:work-runtime:2.12.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
@@ -110,6 +112,4 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
-    // Capacitor brings the same version.
-    androidTestImplementation("androidx.webkit:webkit:1.17.1")
 }

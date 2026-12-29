@@ -6,7 +6,7 @@ For those who build parts 1 to 3 at the same time. [design.md](design.md) says w
 
 | Request | Content |
 | --- | --- |
-| `GET /v1/features` | `{"features": ["photo-source", …]}`. An older server answers 404, which counts as an empty list. The names are in `backend/app/features.py`. Without `look-steps`, the server leaves out looks as a step, the corners of a perspective and profiles of grain without an error. So the app does not send edits of its photos that have these |
+| `GET /v1/features` | `{"features": ["photo-source", …]}`. An older server answers 404, which counts as an empty list. The names are in `backend/app/features.py`. Without `look-steps`, the server leaves out a part of newer edits without an error, see [the API](../../../docs/backend/api.md). The app does not send these |
 | Begin of an upload | New: `source`, only `"phone"` or missing. An older server ignores it |
 | `POST /v1/uploads/from-phone` | `{"files": [{"asset_id", "sha256"}, …]}`, up to 1,000. Answer: `{"marked": 3}`. IDs of others, wrong checksums and `not-phone` are left out without an error |
 | `PUT /v1/assets/source` | `{"asset_ids": […], "source": "phone" \| "not-phone" \| "unknown" \| null}`. Answer: what each photo had before, `{"before": {"<id>": "phone" \| "not-phone" \| "unknown" \| null}}`, for undo. Photos that were `unknown` then wait for the AI, as far as the user allows it |

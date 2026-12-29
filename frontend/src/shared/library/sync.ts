@@ -1,10 +1,10 @@
 import type { AssetDetail } from '../api/assets'
 import { requireBase } from '../api/base'
 import type { MergedPhoto, PhotoChange, ServerMarks } from '../api/deviceChanges'
-import type { ServerFeature } from '../api/features'
-import { needsNewEdits, NEW_EDITS } from '../api/newEdits'
+import { needsNewLooks } from '../api/newEdits'
+import { askKeepsNewEdits } from '../api/oldServer'
 import type { ProjectApiResponse } from '../api/projects'
-import { askServer } from '../api/send'
+import { askFeatures, askServer } from '../api/send'
 import { sessionOf } from '../api/session'
 import { t } from '../i18n'
 import type { Library } from './library'
@@ -140,7 +140,11 @@ type Ready = {
   times: MarkTimes
 }
 
-type Version = { adjustments: object }
+/** What a version and a look have. */
+type Edited = Parameters<typeof needsNewLooks>[0]
+
+/** Tried again with each attempt, which costs a single question for all of them. */
+const PASSING: ReadonlySet<string> = new Set<WaitingFor>(['server-old', 'connection'])
 
 const heldKey = ({ project, photo }: Pick<Change, 'project' | 'photo'>) => `${project}/${photo}`
 
@@ -148,7 +152,6 @@ class Sending {
   /** The ID that counts on the server, where the one here does not. */
   private readonly ids = new Map<string, string>()
   private readonly found = new Map<string, Promise<'there' | 'gone' | 'missing'>>()
-  private features: Promise<Response> | null = null
 
   constructor(private readonly lib: Library) {}
 
@@ -159,13 +162,16 @@ class Sending {
     return ask(...request)
   }
 
-  /** Without a clear answer, the edits wait. */
-  private async wouldLose(adjustments: object | null | undefined): Promise<boolean> {
-    if (!needsNewEdits(adjustments)) return false
-    const answer = (await (this.features ??= this.ask('/v1/features'))).clone()
-    if (!accepted(answer)) return true
-    const { features } = (await answer.json()) as { features?: ServerFeature[] }
-    return !features?.includes(NEW_EDITS)
+  /** Why these edits have to wait, although the photo is on the server. */
+  private async waitsFor(edited: Edited): Promise<WaitingFor | null> {
+    if (!needsNewLooks(edited)) return null
+    try {
+      return (await askKeepsNewEdits(askFeatures)) ? null : 'server-old'
+    } catch (error) {
+      // Without a connection, nothing else can be sent either.
+      if (!(error as { status?: number }).status) throw error
+      return 'connection'
+    }
   }
 
   private idOf = (photo: string) => this.ids.get(photo) ?? photo
@@ -179,6 +185,8 @@ class Sending {
     ).filter((change) => !this.lib.held.has(heldKey(change)))
 
   async all() {
+    const { held } = this.lib
+    for (const [key, reason] of held) if (PASSING.has(reason)) held.delete(key)
     await this.projects()
     // Which projects are gone is only known for sure with the login of this library.
     if (await isMine(this.lib)) await adopt(this.lib)
@@ -507,8 +515,9 @@ class Sending {
     if (edits) {
       const { base = null, drop } = keptOf(edits)
       const now = adjustmentsOf(link?.editsJson ?? null)
-      // Its marks can go nevertheless.
-      if (!drop && (await this.wouldLose(now))) this.hold(edits, 'server-old')
+      const reason = drop ? null : await this.waitsFor({ adjustments: now ?? undefined })
+      // Its marks are sent nevertheless.
+      if (reason) this.hold(edits, reason)
       else if ((now || base) && !drop)
         change.edits = {
           changed_at: new Date(edits.at).toISOString(),
@@ -547,8 +556,9 @@ class Sending {
     const open = new Set((await this.waiting("'link', 'phone-marks', 'phone-edits'")).map(heldKey))
     for (const change of await this.waiting("'version'")) {
       if (open.has(heldKey(change))) continue
-      if (await this.wouldLose(dataOf<Version>(change.dataJson).adjustments)) {
-        this.hold(change, 'server-old')
+      const reason = await this.waitsFor(dataOf<Edited>(change.dataJson))
+      if (reason) {
+        this.hold(change, reason)
         continue
       }
       const answer = await this.ask(
@@ -578,7 +588,11 @@ class Sending {
     )
     for (const change of changes) {
       if (lib.held.has(change.id)) continue
-      if (await this.wouldLose(dataOf<Version>(change.dataJson).adjustments)) continue
+      const reason = await this.waitsFor(dataOf<Edited>(change.dataJson))
+      if (reason) {
+        lib.held.set(change.id, reason)
+        continue
+      }
       const answer = await this.ask('/v1/looks', 'PUT', JSON.parse(change.dataJson ?? '{}'))
       if (accepted(answer)) await lib.write(settled(lib, change))
       else lib.held.set(change.id, 'refused')
@@ -633,6 +647,9 @@ export function sync(lib: Library): Promise<boolean> {
         again.delete(lib)
         await new Sending(lib).all()
       } while (again.has(lib))
+      // Somebody may update the server while the app is open.
+      if (!lib.closed && [...lib.held.values()].some((reason) => PASSING.has(reason)))
+        timer = setTimeout(() => void sync(lib), RETRY_MS)
       return true
     } catch (error) {
       if (!(error instanceof NotNow)) console.warn('Changes of the phone could not be sent', error)

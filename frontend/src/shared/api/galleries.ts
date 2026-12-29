@@ -1,6 +1,7 @@
 import type { Shape } from '../../visitor/api'
 import { serverOrigin } from '../native'
 import { requireBase } from './base'
+import { requireFeature } from './features'
 import { request } from './request'
 
 export type GalleryOptions = {
@@ -150,7 +151,7 @@ export const galleryPhotoUrl = (
   size: 'thumb' | 'preview'
 ) => requireBase(`${PATH}/${id}/photos/${number}/${size}?v=${version}`)
 
-export const createGallery = (
+export const createGallery = async (
   options: GalleryOptions & {
     on_host?: boolean
     project_id: string | null
@@ -158,7 +159,11 @@ export const createGallery = (
     /** The gallery whose selection these finished photos are. */
     delivers_id?: string
   }
-) => request<Gallery>(PATH, { method: 'POST', body: JSON.stringify(options) })
+) => {
+  // An older server would not say which selection they are.
+  if (options.delivers_id) await requireFeature('gallery-deliveries')
+  return request<Gallery>(PATH, { method: 'POST', body: JSON.stringify(options) })
+}
 
 export const changeGallery = (id: string, options: GalleryOptions) =>
   request<Gallery>(`${PATH}/${id}`, { method: 'PUT', body: JSON.stringify(options) })

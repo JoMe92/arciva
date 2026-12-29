@@ -529,7 +529,7 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
   ['/archive', [], ['HEADER > More actions']],
   ['/library', [], ['Add to project > Create', 'HEADER > Settings']],
-  ['/this-phone', [], ['MAIN > Which photos']],
+  ['/this-phone', [], ['MAIN > Add albums']],
   [
     `/projects/${PROJECT}`,
     ['HEADER > Detail', 'HEADER > Edit'],

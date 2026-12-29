@@ -32,4 +32,10 @@ export function requireBase(path: string): string {
   return result
 }
 
+/** In an answer of the app for phones: when it was kept. In a question: a kept one will do. */
+export const KEPT = 'X-Arciva-Kept'
+
+/** Whether the app for phones has kept this answer, so that the server may know something newer. */
+export const isKept = (response: Response) => response.headers.has(KEPT)
+
 export { API_BASE }

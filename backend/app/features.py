@@ -17,6 +17,12 @@ FEATURES: tuple[str, ...] = (
     "upload-sources",
     # `sort` of `/v1/image-hub/assets` and `/assets/compact`.
     "library-order",
-    # Edits keep a look as a step, the corners of a perspective, and profiles of grain.
+    # Edits keep everything of `tests/fixtures/edit_fields.json`: a look as a step, the
+    # corners of a perspective, grain like film, the template of a layer, and what waits
+    # while a photo is in black and white. Looks keep their group, and one below them.
     "look-steps",
+    # A new gallery can say with `delivers_id` whose selection it delivers.
+    "gallery-deliveries",
+    # `existing` of `/v1/gallery-host/fly` only connects to one that is there.
+    "gallery-host-again",
 )

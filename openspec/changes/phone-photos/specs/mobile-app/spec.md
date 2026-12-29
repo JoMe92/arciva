@@ -207,6 +207,29 @@ The app SHALL say that there is no connection while the phone has no network or 
 - **WHEN** Android finds no internet in the Wi-Fi, and the server answers
 - **THEN** the app shows no message
 
+### Requirement: Server that is older than the app
+The app can be newer than its server, which leaves out fields that it does not know and answers that the edits are saved. The app SHALL ask what the server can do before it sends such fields, on every way: at once, late, while the page is closed, for many photos, and for versions and saved looks. It SHALL never leave a part out by itself without a word, and SHALL send everything that the server knows.
+
+#### Scenario: Tools that the server cannot save
+- **WHEN** the server does not name `look-steps`
+- **THEN** looks, lines for the perspective and grain like film cannot be used, and say that the server needs an update. All other tools work, and make only edits that this server keeps
+
+#### Scenario: Such an edit is there already
+- **WHEN** a photo has an edit with a part that the server does not know
+- **THEN** the edit stays on the device with the message that the server needs an update. The stars of the photo and the edits of other photos are sent at once
+
+#### Scenario: The server was updated
+- **WHEN** the server names `look-steps`, while the app is open or at its next start
+- **THEN** the edits that wait are sent, and the tools can be used
+
+#### Scenario: Nobody knows
+- **WHEN** the server cannot be reached, or answers with an error such as 503
+- **THEN** the edits wait as without a connection, and nothing is said about an update
+
+#### Scenario: A function that the server does not have
+- **WHEN** the app asks for something that came with a newer version, such as the questions about people
+- **THEN** it says that the server needs an update, and does not claim that something was not found
+
 ### Requirement: Photos without a picture on the phone
 A photo that is on the server and has no picture on the phone SHALL stay at its place, shown as a blurred tile with a sign, and SHALL NOT look like a photo that failed. The app SHALL say above the photos how many these are and how much data loading them needs, and SHALL offer to load them and to show only what is on the phone.
 
@@ -318,10 +341,6 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 #### Scenario: Connection breaks on the way
 - **WHEN** the connection breaks while photos and changes are sent
 - **THEN** it goes on later, and no project, photo or version exists twice
-
-#### Scenario: The server is older than the app
-- **WHEN** a photo has edits that the server does not know yet, such as a look as a step
-- **THEN** they are not sent, "This phone" says that the server is too old for them, and they arrive after the update of the server. The stars of the photo arrive at once
 
 #### Scenario: Another account on the phone
 - **WHEN** a user logs out and keeps the library on the phone, and somebody else logs in

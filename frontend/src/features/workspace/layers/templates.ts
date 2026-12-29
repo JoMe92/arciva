@@ -22,6 +22,7 @@ import {
   type LayerStart,
 } from './layerState'
 import type { Layer, LayerLook, LumaMask, MaskPart, MaskType } from './types'
+import { isServerOld } from '../../../shared/api/oldServer'
 import { t } from '../../../shared/i18n'
 
 /** What one layer of a template begins with. */
@@ -270,7 +271,8 @@ export function layersFrom(template: LayerTemplate, layers: Layer[]): Layer[] {
       opacity: layer.opacity,
       look: layer.look,
       mask: maskOf(layer, builtIn),
-      preset: layer.preset,
+      // It changes nothing in the photo, and an older server does not know it.
+      ...(!isServerOld() && { preset: layer.preset }),
     })
   return made
 }

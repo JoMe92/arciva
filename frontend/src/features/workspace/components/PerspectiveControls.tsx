@@ -7,6 +7,7 @@ import { withGuides } from '../perspective/framing'
 import type { LineTool } from '../perspective/useLineTool'
 import { BarButton } from './BarButton'
 import { useEditPanel, useWholeEdits } from './editContext'
+import { OldServerNote } from './OldServerNote'
 import { SliderControl } from './QuickFixSlider'
 
 const MODES = [
@@ -30,9 +31,16 @@ function useFocusAfter(active: boolean, start: RefObject<HTMLButtonElement | nul
  * lines, so that nothing moves under the finger.
  */
 export function PerspectiveControls({ tool }: { tool: LineTool }) {
-  const { slideWhole, sliderEvents, disabled: noPhoto, cropping, compact } = useEditPanel()
+  const {
+    slideWhole,
+    sliderEvents,
+    disabled: noPhoto,
+    cropping,
+    compact,
+    serverIsOld,
+  } = useEditPanel()
   // The frame belongs to the perspective that the photo had when cropping began.
-  const disabled = noPhoto || cropping
+  const disabled = noPhoto || cropping || serverIsOld
   const guides = useWholeEdits((whole) => whole.geometry.guides)
   const { active, mode, lines, full, searching } = tool
   const changeRef = useRef<HTMLButtonElement>(null)
@@ -49,6 +57,11 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
   const small = 'btn btn--secondary btn--compact min-w-0 px-2'
   return (
     <div className="space-y-3">
+      {serverIsOld ? (
+        <OldServerNote
+          text={t('Lines need an update of the server. What you set by hand works.')}
+        />
+      ) : null}
       <div role="group" aria-label={t('Straighten')} className="button-pairs">
         {MODES.map(({ mode: own, label }, index) => (
           <button

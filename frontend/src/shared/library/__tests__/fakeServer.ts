@@ -1,3 +1,5 @@
+import { lost } from '../../api/__tests__/oldEdits'
+import { NEW_EDITS } from '../../api/newEdits'
 import { vi } from 'vitest'
 import type { PhotoChange } from '../../api/deviceChanges'
 
@@ -14,7 +16,9 @@ export class FakeServer {
   /** Who is logged in. */
   account = 'account'
   /** What an app that is newer asks for. */
-  features = ['look-steps']
+  features = [NEW_EDITS]
+  /** An answer to that question that is none. */
+  featuresStatus = 200
   /** What the next question for changes in the library names. */
   changed: string[] = []
   readonly projects = new Map<
@@ -92,6 +96,9 @@ export class FakeServer {
     }
   }
 
+  /** An older server says nothing about what it does not know. */
+  private keep = <T>(edits: T): T => (this.features.includes(NEW_EDITS) ? edits : lost(edits))
+
   /** As `_apply_marks` in `device_changes.py`: one time for all marks. */
   private mergeMarks(id: string, photo: string, change: NonNullable<PhotoChange['marks']>) {
     const { photos, markedAt } = this.projects.get(id)!
@@ -112,7 +119,7 @@ export class FakeServer {
   ): [number, unknown] | null {
     const ok = (content: unknown): [number, unknown] => [200, content]
     if (path === '/auth/me') return ok({ id: this.account, email: '' })
-    if (path === '/v1/features') return ok({ features: this.features })
+    if (path === '/v1/features') return [this.featuresStatus, { features: this.features }]
     if (path === '/v1/projects') {
       if (method === 'GET') return ok([...this.projects.keys()].map(this.out))
       if (!this.projects.has(body.id)) {
@@ -136,12 +143,7 @@ export class FakeServer {
           const known = this.marks(project_id, asset_id)
           if (!known) return { project_id, asset_id, result: 'gone' }
           if (marks) this.mergeMarks(project_id, asset_id, marks)
-          if (edits) {
-            const { look, ...others } = edits.now ?? {}
-            // An older server says nothing about what it does not know.
-            const kept = look && !this.features.length ? others : edits.now
-            known.edits = kept && { quick_fix: kept }
-          }
+          if (edits) known.edits = edits.now && { quick_fix: this.keep(edits.now) }
           return { project_id, asset_id, result: 'saved', version: null }
         })
       )
@@ -155,6 +157,7 @@ export class FakeServer {
         developing: 0,
         ids: this.changed,
       })
+    if (path === '/v1/looks' && method === 'PUT') return ok({ id: 'l', ...body })
     const photo = /^\/v1\/assets\/([^/]+)$/.exec(path)?.[1]
     if (photo) {
       if (!this.photos.has(photo)) return null
@@ -208,7 +211,7 @@ export class FakeServer {
         body.items.filter((one: { asset_id: string }) => project.photos.has(one.asset_id) === there)
       )
       for (const { asset_id, adjustments } of here)
-        project.photos.get(asset_id)!.edits = { quick_fix: adjustments }
+        project.photos.get(asset_id)!.edits = { quick_fix: this.keep(adjustments) }
       return ok({
         items: items(here.map((one: { asset_id: string }) => one.asset_id)),
         refused: gone.map(({ asset_id }: { asset_id: string }) => ({

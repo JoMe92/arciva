@@ -1,4 +1,8 @@
 import { t } from '../i18n'
+import { requireBase } from './base'
+import { savesNewEdits } from './newEdits'
+import { askKeepsNewEdits, keepsNewEdits, oldServerError } from './oldServer'
+
 /** What the user reads when nothing arrives. Browsers say "Failed to fetch" or "Load failed". */
 export const NO_CONNECTION = t('No connection to Arciva. Check your network, and try again.')
 
@@ -21,8 +25,18 @@ export async function send(url: string, init?: RequestInit): Promise<Response> {
   return answer ? answer(url, init) : askServer(url, init)
 }
 
-/** Past the local library. Only the library itself needs this. */
+/** Past the local library, so that it can be asked while that one is still being opened. */
+export const askFeatures = () =>
+  askServer(requireBase('/v1/features'), { credentials: 'include', cache: 'no-store' })
+
+/**
+ * Past the local library. Only the library itself needs this. Edits that an older server would
+ * lose do not get past here, whoever sends them.
+ */
 export async function askServer(url: string, init?: RequestInit): Promise<Response> {
+  // A page that is being closed cannot wait, so nothing is awaited without a reason.
+  if (!keepsNewEdits() && savesNewEdits(url, init) && !(await askKeepsNewEdits(askFeatures)))
+    throw oldServerError()
   try {
     return await fetch(url, init)
   } catch (error) {

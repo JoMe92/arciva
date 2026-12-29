@@ -13,7 +13,7 @@ export type RecognitionState = {
   waiting: number
   done: number
   failed: number
-  /** The assistant may learn the names. Missing before version 0.55. */
+  /** The assistant may learn the names. Missing before version 0.56. */
   tell_names?: boolean
   /** The graphics card the server uses for it. */
   graphics?: string | null

@@ -7,6 +7,7 @@ import type { LibraryChanges } from '../api/hub'
 import type { Look, NewLook } from '../api/looks'
 import type { ProcessingState } from '../api/processing'
 import type { PhotoProfiles } from '../api/profiles'
+import { NEW_EDITS } from '../api/newEdits'
 import { askServer as fromServer, NO_CONNECTION, type Answer } from '../api/send'
 import { sessionOf } from '../api/session'
 import { t } from '../i18n'
@@ -74,7 +75,8 @@ const NO_PROFILES: PhotoProfiles = {
 /** What the interface reads, and what is empty or fixed without a server. */
 const ALONE: Record<string, unknown> = {
   '/auth/me': USER,
-  '/v1/features': { features: [] },
+  // The library keeps every kind of edits.
+  '/v1/features': { features: [NEW_EDITS] },
   '/v1/processing': PROCESSING,
   '/v1/ai': NO_AI,
   '/v1/color-profiles': [],

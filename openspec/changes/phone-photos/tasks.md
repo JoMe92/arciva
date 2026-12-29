@@ -96,6 +96,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 5.17 Try on the phone before the button of 5.1: a logout without a connection, a login that has expired, and "Open on this phone" for an account with very many projects
 - [ ] 5.9 Save the edits as a file and read them again. Offered at the first edit and from time to time
 - [x] 5.14 The interface without an account: the user "this phone", changes and imports without a login
+- [ ] 5.19 An app that is newer than its server sends no edits that this server would lose, on any way, and says so. On the phone with a server of version 0.55
 - [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account. The next test of an update also has a cold start with a server, with and without a connection, because the rules for requests hold from the first page on now
 - [ ] 5.11 User guide: both ways to start, and what each can do
 

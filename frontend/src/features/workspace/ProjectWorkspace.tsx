@@ -2352,6 +2352,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           tellMerged(event.assetIds.length)
           return
         }
+        if (event.type === 'server-old') {
+          setNotice({
+            message: t(
+              'The server needs an update to save this edit. Until then, it stays on this device.'
+            ),
+            failed: true,
+          })
+          return
+        }
         noteServerPhotos(id, event.items)
         const askedAt = performance.now()
         event.assetIds?.forEach((assetId) => quickFixSavedAtRef.current.set(assetId, askedAt))

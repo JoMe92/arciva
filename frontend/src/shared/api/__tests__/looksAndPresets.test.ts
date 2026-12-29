@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { addLayerPreset, fetchLayerPresets, updateLayerPreset } from '../layerPresets'
 import { fetchLooks, saveLook, updateLook } from '../looks'
+import { NEW_EDITS } from '../newEdits'
+import { askKeepsNewEdits } from '../oldServer'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -20,6 +22,7 @@ it('reads looks of a server without groups', async () => {
 })
 
 it('changes a look, and says if the server is too old for it', async () => {
+  await askKeepsNewEdits(async () => Response.json({ features: [NEW_EDITS] }))
   const fetch = answer(200, { ...look, category: 'Travel' })
   expect((await updateLook('1', { category: 'Travel' })).category).toBe('Travel')
   const [path, init] = fetch.mock.calls[0]

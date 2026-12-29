@@ -37,7 +37,7 @@ Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `con
 | Shift + click | Chooses all from the last one to this one | |
 | The circle on the tile | Always visible. Click to add or remove the photo. The last one stays selected | Appears while choosing |
 | Right-click | The menu, for all chosen photos if this is one of them | |
-| Holding a finger | | Begins to choose, with this photo. It never opens a menu in a grid |
+| Holding a finger | Selects the photo on a touch screen, without a menu | Begins to choose with this photo, without a menu |
 | Pinch | | More or fewer columns |
 | Arrow keys, Home, End | Go to the photo beside, above, below, the first, the last. With Shift they choose | |
 | 1 to 5, 0, P, X, U, 6 to 9 | Stars, pick, reject, colour label, for all chosen photos. The same key again takes it back | |

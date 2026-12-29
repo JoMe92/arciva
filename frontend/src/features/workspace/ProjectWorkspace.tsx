@@ -4001,9 +4001,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (selectionMode === 'selected') {
         if (!chosen) handlePhotoSelect(idx, { ctrlKey: true })
       } else handlePhotoSelect(idx)
-      // With a finger, the bar at the bottom has the actions.
-      if (place.touch) return
     } else if (!chosen) handlePhotoSelect(idx)
+    // Holding a finger selects in the grid, even on a wide touch screen.
+    if (view === 'grid' && place.touch) return
     setMenuAt(place)
   }
   usePageMenu([

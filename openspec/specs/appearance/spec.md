@@ -114,11 +114,21 @@ The settings SHALL be reachable from the header of the project overview, library
 - **THEN** it contains the settings
 
 ### Requirement: Know where you are and find help
-The tab of the browser SHALL be named after the open page or project. The menu of every page SHALL lead to the user guide. "Log out" SHALL be an entry of a menu, so that one wrong press does not end the session, and SHALL name the account.
+The tab of the browser SHALL be named after the open page or project. The header menu SHALL lead to the user guide. Settings SHALL be in this menu or on a button beside it. "Log out" SHALL be a menu entry for a signed-in user and SHALL name the account. With a project photo open on a phone, only the settings SHALL remain of these entries, as specified in `adaptive-layout`.
+
+The editor of a collage, book or film SHALL offer these entries in the same menu as the draft actions on phones and wide screens. It SHALL keep the draft open when showing the guide or settings and SHALL save pending changes before opening settings or logging out.
 
 #### Scenario: Two projects in two tabs
 - **WHEN** a user opens the projects "Lisbon trip" and "Wedding" in two tabs
 - **THEN** the names of the tabs tell them apart
+
+#### Scenario: Help while working on a collage
+- **WHEN** a user chooses "User guide" in the menu of a collage
+- **THEN** the guide opens in a new tab and the same page and selection stay open in the editor
+
+#### Scenario: An unsaved draft
+- **WHEN** a user changes a draft and immediately chooses "Settings" or "Log out", but the change cannot be saved
+- **THEN** the session and editor stay open with the change and a way to retry or resolve the conflict
 
 ### Requirement: Deleting looks like deleting
 The last step of deleting something that cannot be brought back SHALL use the button for danger, and SHALL say what is lost.

@@ -369,6 +369,7 @@ describe('TopBar layout', () => {
     expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Project' }))
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'User guide' })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull()
     expect(screen.queryByRole('menuitemcheckbox', { name: 'Stack RAW and JPEG pairs' })).toBeNull()
   })

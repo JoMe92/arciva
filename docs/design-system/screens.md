@@ -50,7 +50,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | What creates or brings in: "New project", "Import" | Header, the one filled button, with its word | Header, as an icon | SCREEN-3 |
 | Other actions of the page | Header, with words where there is room | Menu ⋮ | LAY-11, LAY-12 |
 | Assistant | Header, before the menu | The same, as an icon | SCREEN-1 |
-| Settings, user guide, logging out | Menu ⋮, last in the header. On pages with room, "Settings" also as a button | Menu ⋮ | SCREEN-2 |
+| Settings, user guide, logging out | Menu ⋮, last in the header. Where there is room, "Settings" moves to a button beside it | Menu ⋮. Only "Settings" stays here when a project photo is open | SCREEN-2 |
 | How a list is sorted | Above the list, at the right | Above the list | LIST-5 |
 | Active filters | Above the list | One line above the list; on its side a button in the header that removes all | FORM-10 |
 | Number of chosen photos, and what is done with them | Together, beside the number | Bar at the bottom, in place of the navigation; on its side at the left | SCREEN-4, SEL-7 |
@@ -64,6 +64,10 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
 | What just happened, with "Undo" | Bottom of the content | Above the navigation | FB-6 |
 | What waits for an answer | Above the page | Above the page, one at a time | FB-9 |
+
+In a collage, book or film, the same menu ⋮ has the actions of the draft first and the three entries for the app below them on both layouts. The guide opens in a new tab. Before opening the settings, which can reload the page, or logging out, save the latest changes. If saving fails, keep the draft open with the way to recover.
+
+The exception for an open project photo on a phone comes from [adaptive-layout](../../openspec/specs/adaptive-layout/spec.md#requirement-menus-with-usable-entries). Return to the grid for the guide and "Log out".
 
 ## Projects
 

@@ -1,20 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import React, { useCallback, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import NoticeBar, { type Notice } from './NoticeBar'
 import StoneTrailLogo from './StoneTrailLogo'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
-import { useAuth } from '../features/auth/AuthContext'
-import { openHelp } from '../shared/help'
+import { useHeaderMenu } from './useHeaderMenu'
 import { usePageTitle } from '../shared/hooks/usePageTitle'
 import { useScrollEdges } from '../shared/hooks/useScrollEdges'
 import { hasPlugin } from '../shared/native'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
-import HelpIcon from '../shared/icons/HelpIcon'
 import { ProgressSlot } from '../features/hub/progressSlot'
-import LogoutIcon from '../shared/icons/LogoutIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
-import SettingsDialog from './modals/SettingsDialog'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage, usePageFrom } from '../features/agent/agentSize'
@@ -149,9 +143,6 @@ export function BottomNav({ className = '' }: { className?: string }) {
  * back, use `BottomNav`, and have the pages of the place in the menu.
  */
 export function AppHeader({ title, children }: { title: string; children?: React.ReactNode }) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [logoutProblem, setLogoutProblem] = useState<Notice | null>(null)
-  const { user, logout } = useAuth()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   // Give up the wordmark and extra gaps before the names of the actions.
@@ -167,6 +158,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
   usePageTitle(title)
 
   const small = compact || narrow
+  const menu = useHeaderMenu({ settingsInMenu: small })
   const pageItems: OverflowMenuItem[] =
     compact && around
       ? around.pages
@@ -178,14 +170,6 @@ export function AppHeader({ title, children }: { title: string; children?: React
             onSelect: () => navigate(to),
           }))
       : []
-  const settings: OverflowMenuItem = {
-    key: 'settings',
-    label: t('Settings'),
-    icon: <SettingsIcon className="h-4 w-4" />,
-    onSelect: () => setSettingsOpen(true),
-    // The pages above it are places to go to.
-    separated: pageItems.length > 0,
-  }
 
   return (
     <header className="group/header safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
@@ -229,7 +213,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
           {small ? null : (
             <button
               type="button"
-              onClick={() => setSettingsOpen(true)}
+              onClick={menu.openSettings}
               title={t('Application settings')}
               data-active={isSettingsPage(pathname) || undefined}
               className="btn btn--secondary btn--compact"
@@ -251,43 +235,13 @@ export function AppHeader({ title, children }: { title: string; children?: React
                     },
                   ]
                 : []),
-              ...(small ? [settings] : []),
-              {
-                key: 'help',
-                label: t('User guide'),
-                icon: <HelpIcon className="h-4 w-4" />,
-                onSelect: openHelp,
-              },
-              ...(canDo('server')
-                ? [
-                    {
-                      key: 'logout',
-                      separated: true,
-                      label: t('Log out'),
-                      hint: user?.email,
-                      icon: <LogoutIcon className="h-4 w-4" />,
-                      onSelect: () => {
-                        logout().catch(({ message }: Error) =>
-                          setLogoutProblem({
-                            message: t('Could not log out. {message}', { message }),
-                            failed: true,
-                          })
-                        )
-                      },
-                    },
-                  ]
-                : []),
+              ...menu.items,
             ]}
           />
         </div>
       </div>
       {!compact && around && around.pages.length > 1 ? <PagesNav {...around} /> : null}
-      {logoutProblem ? (
-        <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />
-      ) : null}
-      {settingsOpen
-        ? createPortal(<SettingsDialog onClose={() => setSettingsOpen(false)} />, document.body)
-        : null}
+      {menu.dialogs}
     </header>
   )
 }

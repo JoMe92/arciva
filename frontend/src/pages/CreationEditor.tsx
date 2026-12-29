@@ -5,6 +5,7 @@ import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import Loading from '../components/Loading'
 import ModalShell from '../components/modals/ModalShell'
 import { OverflowMenu } from '../components/OverflowMenu'
+import { useHeaderMenu } from '../components/useHeaderMenu'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
 import AddPhotosDialog from '../features/creations/AddPhotosDialog'
@@ -33,7 +34,13 @@ import { usePictures } from '../features/creations/usePictures'
 import { ProgressSlot } from '../features/hub/progressSlot'
 import { pageSeconds } from '../features/creations/videoLength'
 import MusicDialog, { SOUNDS_KEY } from '../features/creations/MusicDialog'
-import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  LayoutListIcon,
+  PlusIcon,
+} from '../features/workspace/components/icons'
 import {
   createCreation,
   fetchCreation,
@@ -46,6 +53,7 @@ import type { ImageHubAsset } from '../shared/api/hub'
 import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import CollageIcon from '../shared/icons/CollageIcon'
+import TrashIcon from '../shared/icons/TrashIcon'
 import { isTyping, keyLabel } from '../shared/keyboard'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
@@ -100,6 +108,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const draft = useDraft(creation)
+  const menu = useHeaderMenu({ settingsInMenu: true, save: draft.save })
+  const loggingOut = menu.pending === 'logout'
   const { document: doc, change } = draft
   const { size, pages } = doc
   const [pageShown, setPageShown] = useState(0)
@@ -269,6 +279,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
 
   const { undo, redo } = draft
   useEffect(() => {
+    if (loggingOut) return
     const press = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || isTyping(event.target)) return
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
@@ -280,7 +291,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     }
     window.addEventListener('keydown', press)
     return () => window.removeEventListener('keydown', press)
-  }, [undo, redo])
+  }, [undo, redo, loggingOut])
 
   const full = page.items.length >= MAX_ITEMS
   /** For more scenes. */
@@ -288,31 +299,55 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const inProject = Boolean(creation.project_id && creation.project_title)
   const pageItems = [
     ...(pages.length > 1
-      ? [{ key: 'all', label: t('All pages'), onSelect: () => setAllShown(true) }]
+      ? [
+          {
+            key: 'all-pages',
+            label: t('All pages'),
+            icon: <LayoutListIcon className="h-5 w-5" />,
+            onSelect: () => setAllShown(true),
+          },
+        ]
       : []),
     {
       key: 'new-page',
       label: t('New page'),
+      icon: <PlusIcon className="h-5 w-5" />,
       onSelect: () => addPage({ background: page.background, items: [] }),
       disabled: pages.length >= MAX_PAGES,
     },
     {
       key: 'copy-page',
       label: t('Duplicate page'),
+      icon: <CopyIcon className="h-5 w-5" />,
       onSelect: () => addPage(page),
       disabled: pages.length >= MAX_PAGES,
     },
     ...(current > 0
-      ? [{ key: 'earlier', label: t('Move page forward'), onSelect: () => movePage(current - 1) }]
+      ? [
+          {
+            key: 'earlier',
+            label: t('Move page forward'),
+            icon: <ChevronLeftIcon className="h-5 w-5" />,
+            onSelect: () => movePage(current - 1),
+          },
+        ]
       : []),
     ...(current < pages.length - 1
-      ? [{ key: 'later', label: t('Move page back'), onSelect: () => movePage(current + 1) }]
+      ? [
+          {
+            key: 'later',
+            label: t('Move page back'),
+            icon: <ChevronRightIcon className="h-5 w-5" />,
+            onSelect: () => movePage(current + 1),
+          },
+        ]
       : []),
     ...(pages.length > 1
       ? [
           {
             key: 'remove-page',
             label: t('Remove page'),
+            icon: <TrashIcon className="h-5 w-5" />,
             onSelect: () => {
               setPages(pages.filter((_, index) => index !== current))
               showPage(Math.max(0, current - 1))
@@ -324,6 +359,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       key: 'copy',
       separated: true,
       label: t('Save as a copy'),
+      icon: <CopyIcon className="h-5 w-5" />,
       onSelect: () => copy.mutate(),
       disabled: copy.isPending,
     },
@@ -364,7 +400,10 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   )
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <header className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
+      <header
+        inert={loggingOut}
+        className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface"
+      >
         <h1 className="sr-only">{t('Edit {title}', { title: draft.title })}</h1>
         <div
           className={`flex min-h-14 flex-wrap items-center gap-x-1 px-2 py-1 lg:gap-x-2 lg:px-4 ${compact ? 'phone-bar' : ''}`}
@@ -402,9 +441,15 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           >
             {t('Export')}
           </button>
-          <OverflowMenu items={pageItems} />
+          <OverflowMenu items={[...pageItems, ...menu.items]} disabled={!!menu.pending} />
         </div>
       </header>
+      {menu.dialogs}
+      {menu.pending ? (
+        <p role="status" className={loggingOut ? 'message m-2' : 'message m-2 sm:hidden'}>
+          {loggingOut ? t('Logging out…') : t('Saving…')}
+        </p>
+      ) : null}
 
       {blocker.state === 'blocked' && problem ? (
         createPortal(
@@ -451,7 +496,10 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         </p>
       ) : null}
 
-      <main className={`safe-x flex min-h-0 flex-1 ${beside ? 'flex-row' : 'flex-col'}`}>
+      <main
+        inert={loggingOut}
+        className={`safe-x flex min-h-0 flex-1 ${beside ? 'flex-row' : 'flex-col'}`}
+      >
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
             <Stage

@@ -28,6 +28,7 @@ vi.mock('../../features/creations/videoLength', () => ({
 }))
 vi.mock('../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
 vi.mock('../../features/agent/Agent', () => ({ AgentButton: () => null }))
+vi.mock('../../features/auth/AuthContext', () => ({ useAuth: () => ({ user: null }) }))
 vi.mock('../../features/creations/usePictures', () => ({ usePictures: () => ({}) }))
 
 const scene = (asset_id: string): api.CreationPage => ({

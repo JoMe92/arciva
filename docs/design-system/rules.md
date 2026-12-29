@@ -69,7 +69,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | SCREEN-1 | A header has, from left to right: the way back or the logo, the title, the state of the app, the actions of the page, the assistant, and the menu ⋮ last | [The frame](screens.md#the-frame) | Eye |
-| SCREEN-2 | Settings, the user guide and logging out are in the menu ⋮ of every screen that has a header | [Where things live](screens.md#where-things-live) | Eye |
+| SCREEN-2 | The header offers the user guide and "Log out" in ⋮, and "Settings" there or beside it, except on a phone with a project photo open, where only "Settings" remains of the three | [Where things live](screens.md#where-things-live) | `AppNav.test.tsx`, `CreationEditor.test.tsx`, `TopBar.test.tsx`, Eye |
 | SCREEN-3 | What creates something or brings it in, such as "New project" or "Import", is in the header, as its one filled button | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-4 | The number of chosen photos and what is done with them stand together: beside the number on a desktop, in a bar that takes the place of the navigation on a phone. The specifications `adaptive-layout` and `mobile-photo-workflow` demand this | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-5 | In a project, stars, pick, reject and colour label are below the photo and below the grid | [Project](screens.md#project) | Eye |

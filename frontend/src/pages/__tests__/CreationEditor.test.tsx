@@ -11,7 +11,20 @@ import {
 import CreationEditor from '../CreationEditor'
 import * as api from '../../shared/api/creations'
 import { triggerBrowserDownload } from '../../shared/downloads'
+import { HELP_URL } from '../../shared/help'
+import * as library from '../../shared/library'
 
+const logout = vi.fn<() => Promise<void>>()
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { email: 'jo@example.com' }, logout }),
+}))
+vi.mock('../../components/modals/SettingsDialog', () => ({
+  default: ({ onClose }: { onClose: () => void }) => (
+    <div role="dialog" aria-label="Settings">
+      <button onClick={onClose}>Done</button>
+    </div>
+  ),
+}))
 vi.mock('../../shared/api/creations', async (original) => ({
   ...(await original<typeof api>()),
   fetchCreation: vi.fn(),
@@ -98,6 +111,7 @@ const saved = (times = 1) =>
 describe('CreationEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    logout.mockResolvedValue(undefined)
     vi.mocked(api.saveCreation).mockImplementation(async (_, change) =>
       draft({ ...change, revision: change.revision + 1 })
     )
@@ -250,6 +264,83 @@ describe('CreationEditor', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(api.saveCreation).toHaveBeenCalledTimes(2)
     expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true)
+  })
+
+  it.each([390, 1440])('keeps the draft open for settings and help at %i px', async (width) => {
+    vi.stubGlobal('innerWidth', width)
+    const help = vi.spyOn(window, 'open').mockReturnValue(null)
+    open()
+    const menu = await screen.findByRole('button', { name: 'More actions' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add text' }))
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'July' } })
+    fireEvent.click(menu)
+    expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveAccessibleDescription(
+      'jo@example.com'
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Settings' }))
+    const settings = await screen.findByRole('dialog', { name: 'Settings' })
+    expect(savedItems()[0][2]).toMatchObject({ text: 'July' })
+    fireEvent.click(within(settings).getByRole('button', { name: 'Done' }))
+    fireEvent.click(menu)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'User guide' }))
+    expect(help).toHaveBeenCalledWith(HELP_URL, '_blank', 'noopener,noreferrer')
+    expect(screen.getByLabelText('Text')).toHaveValue('July')
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    expect(logout).not.toHaveBeenCalled()
+  })
+
+  it('only logs out once the latest change has reached the server', async () => {
+    let finish!: (answer: api.Creation) => void
+    vi.mocked(api.saveCreation).mockReturnValueOnce(
+      new Promise((done) => {
+        finish = done
+      })
+    )
+    open()
+    const title = await screen.findByLabelText('Title')
+    fireEvent.change(title, { target: { value: 'July' } })
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' }))
+    expect(api.saveCreation).toHaveBeenCalledWith('one', expect.objectContaining({ title: 'July' }))
+    expect(logout).not.toHaveBeenCalled()
+    fireEvent.change(title, { target: { value: 'July and August' } })
+    await act(async () => finish(draft({ title: 'July', revision: 2 })))
+    expect(api.saveCreation).toHaveBeenLastCalledWith(
+      'one',
+      expect.objectContaining({ title: 'July and August', revision: 2 })
+    )
+    expect(logout).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['Settings', 'Log out'])('keeps changes if saving before %s fails', async (name) => {
+    vi.mocked(api.saveCreation).mockRejectedValue(new Error('Offline'))
+    open()
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'July' } })
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(screen.getByLabelText('Title')).toHaveValue('July')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(logout).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed logout and keeps the editor usable', async () => {
+    logout.mockRejectedValueOnce(new Error('Offline'))
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not log out. Offline')
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeEnabled()
+    expect(screen.getByLabelText('Title')).toHaveValue('Summer')
+  })
+
+  it('omits logout without a server', async () => {
+    vi.spyOn(library, 'canDo').mockReturnValue(false)
+    open()
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'User guide' })).toBeInTheDocument()
   })
 
   it('leads back to the project it was started in, and still to all drafts', async () => {

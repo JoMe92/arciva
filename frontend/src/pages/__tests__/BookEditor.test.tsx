@@ -16,6 +16,7 @@ vi.mock('../../shared/api/creations', async (original) => ({
 }))
 vi.mock('../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
 vi.mock('../../features/agent/Agent', () => ({ AgentButton: () => null }))
+vi.mock('../../features/auth/AuthContext', () => ({ useAuth: () => ({ user: null }) }))
 vi.mock('../../features/creations/usePictures', () => ({ usePictures: () => ({}) }))
 
 const A4 = { width: 297, height: 210, unit: 'mm' as const }

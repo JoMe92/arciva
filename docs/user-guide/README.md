@@ -60,6 +60,10 @@ Inside a project on a computer, the date filter, **Import**, **Overview** and th
 
 The menu **⋮** at the top right leads to this guide and to **Log out**. **Settings** is the button beside it. On a phone, the menu has the settings and, in the library, its other pages. In the app for Android, it also has [**This phone**](phone.md#back-up-the-photos-of-the-phone).
 
+With a project photo open on a phone, you can still open **Settings**. Go back to the grid for **User guide** and **Log out**.
+
+In a [collage, book or film](exporting.md#collages-books-and-films), all three are in **⋮** below the draft actions. The guide opens in a new tab. Arciva saves your draft before opening **Settings** or logging you out. If saving fails, you stay in the editor with your changes.
+
 ## Settings
 
 The **RAW and JPEG** switch appears once Arciva knows your choice. If you see **No connection**, Arciva loads missing settings when you are back online. If a section fails to load, choose **Try again** there. You can keep using the other settings.

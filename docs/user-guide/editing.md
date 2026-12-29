@@ -156,7 +156,7 @@ The names say what kind of film is meant. They follow no product, because none w
 
 A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
-On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the part **Layers** beside **Light** and **Color**.
+On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, **Layers** is the last tab. Choose a layer to open **Mask** in the first tab. A layer for the whole photo opens its sliders instead.
 
 1. Press **New layer**, and choose what you want to edit:
 
@@ -203,6 +203,7 @@ They are layers like all others, so you can change everything about them. Their 
 The mask is where a layer applies. Choose the layer, then the part **Mask**, and then a tool:
 
 - **Add** and **Remove** say what the tools do. With **Remove** and **Brush**, you erase. You can change between both as often as you like.
+- Move **Soft edge** to see the brush on the photo. With the brush active, press `,` for a harder edge or `.` for a softer one, even while adjusting the light or colour. The change applies to the next strokes.
 - **Object:** each tap decides by itself. Tap something that the layer does not cover yet to add it, and something that it covers to take it away, for example a tree in a gradient for the sky. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.
 - **Show mask**, or `M`, covers the photo in a colour where the layer applies.
 - **Opacity of the layer** makes the whole layer weaker. **Strength**, beside the size of the brush, is only for the next strokes.

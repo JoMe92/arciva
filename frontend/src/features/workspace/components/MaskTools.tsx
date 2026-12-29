@@ -4,6 +4,7 @@ import SegmentedChoice from '../../../components/SegmentedChoice'
 import SwitchRow from '../../../components/SwitchRow'
 import ViewSegments from '../../../components/ViewSegments'
 import { formatPercent } from '../../../shared/format'
+import { BRUSH_KEYS } from '../../../shared/shortcuts'
 import { brushRadius } from '../layers/brush'
 import { hintOf } from '../layers/hints'
 import { MASK_NAMES, partFor, partOfTool, placeForPart, withPartAt } from '../layers/layerState'
@@ -330,6 +331,7 @@ function slidersOf(
         {
           ...common,
           label: t('Size'),
+          shortcuts: BRUSH_KEYS.size,
           value: brush.size,
           initial: firstBrush.size,
           format: (size) => formatPercent(2 * brushRadius(size), 1),
@@ -338,6 +340,7 @@ function slidersOf(
         {
           ...common,
           label: t('Soft edge'),
+          shortcuts: BRUSH_KEYS.softness,
           value: brush.softness,
           initial: firstBrush.softness,
           onChange: (softness) => setBrush({ ...brush, softness }),

@@ -1,6 +1,12 @@
 import { t } from './i18n'
 export type ShortcutSection = { title: string; keys: Array<[keys: string, effect: string]> }
 
+/** Decrease and increase, in the same order on the sliders and in the shortcut list. */
+export const BRUSH_KEYS = {
+  size: ['[', ']'],
+  softness: [',', '.'],
+} as const
+
 /** The same keys as in docs/user-guide/shortcuts.md. Change both. */
 const EVERYWHERE: ShortcutSection = {
   title: t('Everywhere'),
@@ -167,7 +173,8 @@ const PROJECT: ShortcutSection[] = [
       [t('Hold Alt'), t('Change between adding and taking away')],
       ['M', t('Show or hide the mask')],
       ['O', t('Dodge & Burn: change between lightening and darkening')],
-      ['[ / ]', t('Smaller or larger brush, also for repairs')],
+      [BRUSH_KEYS.size.join(' / '), t('Smaller or larger brush, also for repairs')],
+      [BRUSH_KEYS.softness.join(' / '), t('Harder or softer edge of the mask brush')],
       [t('Esc'), t('Put the tool away')],
     ],
   },

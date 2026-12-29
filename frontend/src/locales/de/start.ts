@@ -826,6 +826,7 @@ const texts: Texts = {
   'Dodge & Burn: change between lightening and darkening':
     'Dodge & Burn: zwischen Aufhellen und Abdunkeln wechseln',
   'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
+  'Harder or softer edge of the mask brush': 'Kante des Maskenpinsels härter oder weicher',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',
   Edit: 'Bearbeiten',

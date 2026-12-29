@@ -199,7 +199,7 @@ Buttons in the header that would change photos wait: they are disabled and keep 
 └──────────────────────────────────────┘
 ```
 
-- **Always in sight.** The list of layers is in sight while a photo is edited. It is not one closed tool among twenty (LAYER-1). A phone has no room for all of it: there, the list is the part "Layers", and choosing a layer opens the part "Mask".
+- **Where the list stays** (LAYER-1). On a wide screen the list stays above the tools while they scroll. On a phone the last part, "Layers", holds the list. Choosing a layer opens the first part, "Mask", or the sliders for a whole-photo layer. Both "Mask" and "Layers" stay in sight without scrolling the row of tabs.
 - **The list** has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity. A click on the name chooses the layer, a click on "Photo" the whole photo (LAYER-2).
 - **The photo is the foundation.** It is no layer, so it looks different: a real picture in color, a stronger area, how it was developed and how many tools have changed it. It has no handle, no eye and no menu (LAYER-9).
 - **A new layer begins with a question,** "What do you want to edit?", and not with the name of a tool. Each answer has a short explanation (LAYER-10).
@@ -221,7 +221,8 @@ Buttons in the header that would change photos wait: they are disabled and keep 
 - With the keyboard, the focus goes to the photo when a tool is chosen, to its cross or its first handle, and back to the tool when it ends (`useToolFocus` in `toolFocus.ts`). After a click it stays where it is. Arrow keys show other photos again once the tool ends.
 - Deleting, duplicating and inverting are in the menu of the layer, as they are needed rarely.
 - The order of layers is changed by dragging the handle of a row, or with the arrow keys on it.
-- Keys: B paints with the brush, E takes away with it, and Alt changes between both while it is held. M shows or hides the mask, O changes between lightening and darkening in Dodge & Burn, and [ and ] change the size of the brush (`useLayerKeys.ts`).
+- `B` paints with the brush, `E` takes away with it, and `Alt` changes between both while it is held. `M` shows or hides the mask and `O` changes between lightening and darkening in Dodge & Burn.
+- With the mask brush active, `[` and `]` change its size. A comma (`,`) makes its edge harder and a period (`.`) makes it softer. The preview appears on the photo without moving focus or opening "Mask" over another part. In a number field both marks belong to the number (`useLayerKeys.ts`, LAYER-5, INPUT-7).
 
 ## Panels
 

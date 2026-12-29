@@ -342,6 +342,7 @@ it('has the mask as the first part on a phone too, and one press leads to it and
   const parts = () =>
     screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(' changed', '').trim())
   expect(parts()).not.toContain('Mask')
+  expect(parts().at(-1)).toBe('Layers')
   openPart(/^Layers/)
   const tools = screen.getByRole('group', { name: 'Tools' })
   fireEvent.click(within(tools).getByRole('button', { name: /^Layers/ }))
@@ -516,6 +517,51 @@ it('has keys for the mask only while a layer is chosen', () => {
   expect(now.local.showMask).toBe(false)
   expect(page).toHaveBeenCalledTimes(1)
   window.removeEventListener('keydown', page)
+})
+
+it.each([true, false])('changes the soft edge while painting (compact: %s)', (compact) => {
+  render(<Page compact={compact} layers={[layer('Sky')]} />)
+  if (compact) openPart(/^Layers/)
+  choose('Sky')
+  press('b')
+  const brush = now.local.brush
+  const light = screen.getByRole('tab', { name: 'Light' })
+  fireEvent.click(light)
+  light.focus()
+  expect(press('.', light)).toBe(false)
+  expect(now.local.brush).toEqual({ ...brush, softness: 0.55 })
+  expect(now.local.paints).toBe(true)
+  expect(light).toHaveFocus()
+  expect(light).toHaveAttribute('aria-selected', 'true')
+  expect(now.state.layers[0].mask).toEqual([])
+
+  openPart('Mask')
+  const edge = screen.getByRole('slider', { name: 'Soft edge' })
+  expect(edge).toHaveAttribute('aria-valuetext', '55')
+  expect(edge).toHaveAttribute('aria-keyshortcuts', ', .')
+  expect(edge).toHaveAttribute('title', 'Soft edge (, / .)')
+  press(',')
+  expect(edge).toHaveAttribute('aria-valuetext', '50')
+})
+
+it('keeps the edge in range and leaves decimal marks to the number field', () => {
+  render(<Page layers={[layer('Sky')]} />)
+  choose('Sky')
+  expect(press(',')).toBe(true)
+  press('e')
+  const edge = screen.getByRole('slider', { name: 'Soft edge' })
+  fireEvent.change(edge, { target: { value: '2' } })
+  press(',')
+  expect(now.local.brush.softness).toBe(0)
+  fireEvent.change(edge, { target: { value: '99' } })
+  press('.')
+  expect(now.local.brush.softness).toBe(1)
+  expect(now.local.erase).toBe(true)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Soft edge 100, enter a number' }))
+  const field = screen.getByRole('textbox', { name: 'Soft edge value' })
+  expect(press(',', field)).toBe(true)
+  expect(now.local.brush.softness).toBe(1)
 })
 
 it('begins Dodge & Burn with one press, and changes between both halves', () => {

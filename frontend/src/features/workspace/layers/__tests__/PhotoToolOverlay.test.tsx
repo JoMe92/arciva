@@ -290,10 +290,10 @@ describe('what to do on the photo', () => {
     show([{ ...image, op: 'subtract' }], { points })
     expect(screen.getByText('−')).toBeInTheDocument()
   })
-  it('shows the brush while its size changes, as a finger has no cursor', () => {
+  it('shows the brush while its size or soft edge changes, as a finger has no cursor', () => {
     const mask = [createMaskPart('brush')]
     const layer = { id: 'l', name: 'l', enabled: true, opacity: 1, look: createLayerLook(), mask }
-    const at = (size: number) => (
+    const at = (size: number, softness = 0.5) => (
       <PhotoToolOverlay
         map={map}
         state={{ ...createDefaultQuickFixState(), layers: [layer] }}
@@ -304,7 +304,7 @@ describe('what to do on the photo', () => {
         local={
           {
             ...{ tool: { type: 'mask', part: 0 }, layer, part: mask[0], limit: null, works: [] },
-            brush: { size, softness: 0.5, opacity: 1 },
+            brush: { size, softness, opacity: 1 },
           } as unknown as LocalEdits
         }
         viewer={{ left: 0, top: 0, right: 400, bottom: 300 }}
@@ -318,6 +318,9 @@ describe('what to do on the photo', () => {
     expect(screen.getByTestId('brush-preview')).toHaveStyle({ left: '200px', top: '150px' })
     act(() => void vi.runAllTimers())
     expect(screen.queryByTestId('brush-preview')).toBeNull()
+    rerender(at(0.6, 0.7))
+    expect(screen.getByTestId('brush-preview')).toBeInTheDocument()
+    act(() => void vi.runAllTimers())
     vi.useRealTimers()
   })
 })

@@ -12,6 +12,8 @@ export type SliderControlProps = SliderEvents & {
   label: string
   /** For screen readers, where several sliders have the same label. Contains the label. */
   spokenLabel?: string
+  /** Keys to decrease and increase the value even when the slider has no focus. */
+  shortcuts?: readonly [string, string]
   value: number
   min: number
   max: number
@@ -162,6 +164,7 @@ const digitsOf = (position: number) => (Number.isInteger(Number(position.toFixed
 export function SliderControl({
   label,
   spokenLabel = label,
+  shortcuts,
   value,
   min,
   max,
@@ -212,6 +215,7 @@ export function SliderControl({
   const from = percent(Math.min(position, 0))
   const to = percent(Math.max(position, 0))
   const filled = 'var(--slider-fill)'
+  const shortcutTitle = shortcuts ? `${label} (${shortcuts.join(' / ')})` : undefined
 
   return (
     <div className={inline ? 'slider-line' : undefined}>
@@ -222,7 +226,7 @@ export function SliderControl({
             : 'flex h-8 items-center justify-between text-xs pointer-coarse:h-control'
         }
       >
-        <span className="min-w-0 truncate font-medium text-text" title={label}>
+        <span className="min-w-0 truncate font-medium text-text" title={shortcutTitle ?? label}>
           {label}
         </span>
         {aside}
@@ -289,6 +293,8 @@ export function SliderControl({
             moveTo(position + direction * step * (event.shiftKey ? 10 : 0.1))
           }}
           aria-label={spokenLabel}
+          aria-keyshortcuts={shortcuts?.join(' ')}
+          title={shortcutTitle}
           aria-valuetext={text}
           data-testid={testId}
           className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slider-track accent-slider-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"

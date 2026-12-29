@@ -289,11 +289,11 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| LAYER-1 | The list of layers is in sight while a photo is edited. It is not one closed tool among twenty | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-1 | On a wide screen the list stays above the tools as they scroll. On a phone the list is in the last part, "Layers". With a layer chosen, "Mask" comes first and both tabs are in sight without scrolling | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, Eye |
 | LAYER-2 | The list has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity, and a click on the name chooses it | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-3 | It is always said what the sliders change: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer is not offered there | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-4 | The mask can be seen on the photo while it is made, and can be shown and hidden at any time with one press and with a key | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-5 | Painting and erasing are two states of one brush, and it never does the opposite of what is chosen. Its size, its soft edge and its strength can be changed without leaving the photo | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-5 | Painting and erasing are two states of one brush, and it never does the opposite of what is chosen. Size, soft edge and strength can be changed with the photo in sight. Keys for size and soft edge also work while another part of the layer is open | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, `PhotoToolOverlay.test.tsx`, Eye |
 | LAYER-6 | A new layer is chosen at once, its tool is on, and its mask is shown | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-7 | Layers save automatically and allow undo and copying as specified in `photo-layers`, and resetting a layer's values keeps its mask and place in the list | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, Eye |
 | LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |

@@ -102,6 +102,9 @@ works while Arciva is open.
   and photos on the way. Only choose it where you trust everybody. In another network, such as
   in a hotel, Arciva stays closed.
 
+If **This home network** is selected but no address appears, reconnect to your home network.
+Choose **Allow access on this network** only if you trust everyone on the current network.
+
 ![The section Phone and other devices in the settings](user-guide/images/desktop-network.webp "The address differs for each network.")
 
 If Windows asks about the firewall, allow access in private networks.

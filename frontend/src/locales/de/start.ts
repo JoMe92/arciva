@@ -178,8 +178,10 @@ const texts: Texts = {
     'Öffne diese Adresse im Browser des anderen Geräts und melde dich an:',
   'Tailscale does not run on this computer at the moment.':
     'Tailscale läuft auf diesem Computer gerade nicht.',
-  'This computer is not in the home network that you chose. To use another one, choose it again there.':
-    'Dieser Computer ist nicht in dem Heimnetz, das du ausgewählt hast. Wenn du ein anderes verwenden möchtest, wähle es dort noch einmal aus.',
+  'Other devices cannot reach Arciva. Connect to your home network or allow access here if you trust everyone on this network.':
+    'Andere Geräte können Arciva nicht erreichen. Verbinde dich mit deinem Heimnetz oder erlaube den Zugriff hier, wenn du allen in diesem Netzwerk vertraust.',
+  'Allowing access…': 'Zugriff wird eingerichtet…',
+  'Allow access on this network': 'Zugriff in diesem Netzwerk erlauben',
   // components/NewVersion.tsx
   'A new version of Arciva is ready.': 'Eine neue Version von Arciva ist bereit.',
   Later: 'Später',

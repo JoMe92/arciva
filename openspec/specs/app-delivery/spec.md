@@ -96,6 +96,14 @@ The owner SHALL be able to choose who opens the desktop application: only this c
 - **WHEN** the laptop is in the home network again
 - **THEN** the phone reaches Arciva without a further step
 
+#### Scenario: Allow another home network
+- **WHEN** the owner opens the settings with the home network selected and no address to show
+- **THEN** the selection stays in place and the settings explain how to reconnect or allow access on the current network
+- **AND** opening the settings or pressing the selected option leaves access unchanged
+- **WHEN** the owner chooses "Allow access on this network"
+- **THEN** Arciva tries to open on the current network and shows the address if one is available
+- **AND** if the request fails, the settings show the error and let the owner try again
+
 ### Requirement: Private folders of the desktop application
 Folders that the desktop application creates for photos and the database SHALL be closed to the other accounts of the computer, also on another drive. The rights of a folder that exists already MUST NOT be changed. If other accounts can open it on Windows, the owner SHALL be told.
 

@@ -178,6 +178,8 @@ For one choice of 3 to 6 that needs a second line, for example the purpose in `E
 
 They only choose, and nothing opens. What starts something at once is an [action list](#action-list).
 
+Choosing a checked radio button again changes nothing. If the chosen option needs another step, put a button with that action beside the explanation (FORM-9, SAVE-6, WORD-1). For example, when a home network is selected but has no address, "Allow access on this network" lets the owner decide whether to open Arciva here.
+
 ## Action list
 
 `ActionList.tsx`, with `.action-list` and `.action-row`: rows with an icon, a title, a second line and an arrow, such as the ways to import photos in `ImportDialog.tsx`. Each row is a button that opens something at once.

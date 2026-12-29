@@ -645,14 +645,16 @@ describe('QuickFixPanel', () => {
     const onCopyEdits = vi.fn()
     renderPanel(false, undefined, { onCopyEdits })
     const all = within(screen.getByRole('group', { name: 'All edits' }))
-    fireEvent.click(all.getByRole('button', { name: 'Copy edits' }))
+    const copy = all.getByRole('button', { name: 'Copy edits' })
+    const paste = all.getByRole('button', { name: 'Paste edits' })
+    expect(copy).toHaveTextContent('Copy')
+    expect(copy).toHaveAttribute('title', 'Copy edits (C)')
+    expect(paste).toHaveTextContent('Paste')
+    fireEvent.click(copy)
     expect(onCopyEdits).toHaveBeenCalledOnce()
     // Nothing was copied before, and the tooltip says so.
-    expect(all.getByRole('button', { name: 'Paste edits' })).toBeDisabled()
-    expect(all.getByRole('button', { name: 'Paste edits' })).toHaveAttribute(
-      'title',
-      'Copy the edits of a photo first.'
-    )
+    expect(paste).toBeDisabled()
+    expect(paste).toHaveAttribute('title', 'Copy the edits of a photo first.')
     expect(all.getByRole('button', { name: 'Reset all' })).toBeEnabled()
   })
 

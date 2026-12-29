@@ -108,6 +108,8 @@ describe('CompareDialog', () => {
 
   it('changes only the photo of the control', () => {
     show([photo('a', { rating: 3 }), photo('b', { rejected: true })])
+    expect(pane('a').getByRole('button', { name: 'Pick' })).toHaveTextContent('Pick')
+    expect(pane('b').getByRole('button', { name: 'Reject' })).toHaveTextContent('Reject')
     fireEvent.click(pane('b').getByRole('button', { name: 'Reject' }))
     expect(onChange).toHaveBeenLastCalledWith('b', { rejected: false })
     fireEvent.click(pane('a').getByRole('button', { name: 'Rate 3 stars' }))

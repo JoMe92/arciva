@@ -1,6 +1,7 @@
 import React from 'react'
 import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, RatingStars } from './Common'
+import PhotoFlags from '../../../components/PhotoFlags'
 import { OverflowMenu } from '../../../components/OverflowMenu'
 import { AiMark } from '../../ai/AiMark'
 import { suggestionLabel } from '../../ai/suggestions'
@@ -299,12 +300,6 @@ export function CullingBar({
   onChange: (patch: InteractionPatch) => void
 }) {
   const actions = photoActions ? photoItems(photoActions) : []
-  const flagClass = (active: boolean, tone: string) =>
-    `inline-flex size-rating shrink-0 items-center justify-center rounded-full border transition-colors ${
-      active
-        ? `${tone} border-transparent`
-        : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
-    }`
   const photos = countPhotos(suggested)
   return (
     <fieldset
@@ -366,53 +361,13 @@ export function CullingBar({
           ) : null}
         </div>
       ) : null}
-      <div className="flex items-center sm:gap-1.5">
-        <button
-          type="button"
-          aria-label={t('Pick')}
-          title={t('Pick')}
-          aria-pressed={photo.picked}
-          onClick={() => onChange({ picked: !photo.picked })}
-          className={flagClass(photo.picked, 'bg-success text-on-state')}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m5 12.500 4.500 4.500L19 7.500" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          aria-label={suggestsDelete ? t('Reject. AI suggests to delete it') : t('Reject')}
-          title={suggestsDelete ? t('AI suggests to delete it') : t('Reject')}
-          aria-pressed={photo.rejected}
-          onClick={() => onChange({ rejected: !photo.rejected })}
-          className={
-            suggestsDelete
-              ? 'btn btn--ai relative size-rating min-h-rating px-0'
-              : flagClass(photo.rejected, 'bg-danger-fill text-white')
-          }
-        >
-          {suggestsDelete ? <AiMark className="absolute right-1 top-1 h-3 w-3" /> : null}
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
-        </button>
+      <div className="flex min-w-[132px] max-w-[19.5rem] flex-1 items-center sm:gap-1.5">
+        <PhotoFlags
+          place="bar"
+          value={photo}
+          onChange={onChange}
+          suggestsDelete={suggestsDelete}
+        />
         <ColorSwatch large value={photo.tag} onPick={(tag) => onChange({ tag })} />
       </div>
     </fieldset>

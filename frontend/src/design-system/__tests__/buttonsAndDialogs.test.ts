@@ -79,8 +79,8 @@ const OWN: Record<string, [count: number, why: string]> = {
   'features/hub/components/SimilarViewer.tsx': [1, 'the small pictures of the group'],
   'features/things/PhotoTile.tsx': [1, 'the tile of a photo'],
   'features/workspace/components/CompareDialog.tsx': [
-    3,
-    'stars, pick and reject, which carry their colour as in the bar for ratings',
+    1,
+    'the stars of each photo in the comparison',
   ],
   'features/workspace/components/LooksTool.tsx': [1, 'the picture of a look'],
   'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],

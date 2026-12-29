@@ -55,6 +55,16 @@ The actions in page, photo and dialog headers SHALL keep their positions while t
 ### Requirement: Words on buttons
 On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip. On a phone, the actions of an open photo in the library and the trash SHALL be at the bottom, each with a word, and moving it to the trash or deleting it SHALL be last and set apart.
 
+In a project, the buttons above the tools SHALL show "Copy" and "Paste" and the rating controls SHALL show "Pick" and "Reject" wherever the pair of words fits in its row. Each comparison column SHALL use its own width. If a pair cannot fit, the buttons SHALL keep distinct icons, accessible names and titles without taking space from the stars or adding a row. The photo menu SHALL show both rating words.
+
+#### Scenario: Resize the editing panel
+- **WHEN** a user widens the panel from 320 to 560 px at the default text size
+- **THEN** the two sheets and clipboard give way to labelled buttons in the same row, still named "Copy edits" and "Paste edits" for screen readers
+
+#### Scenario: Rate photos in a narrow space
+- **WHEN** the words would displace the stars below a photo or in a narrow comparison column
+- **THEN** the tick still means "Pick" and the cross "Reject", each with its pressed state and name, and the words return together when there is room
+
 #### Scenario: Settings on a desktop
 - **WHEN** a user opens the library or the projects in the desktop layout with the chat closed
 - **THEN** the button for the settings says "Settings", and logging out is an entry with a word in the menu

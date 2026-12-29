@@ -508,7 +508,7 @@ See [People and agents](agents.md#the-assistant-in-arciva) for what the chat kno
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.
 - `Slideshow.tsx` shows photos on the whole screen. During playback the controls fade out after three seconds of inactivity and become `inert` (KEY-1). Tab and Shift+Tab reveal them and move focus to the first or last control. The controls stay visible while one has keyboard focus (KEY-3, DLG-7).
-- `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere.
+- `CullingBar` in `MobileComponents.tsx` below the photo: stars, pick, reject, colour label. The same order everywhere. `PhotoFlags.tsx` supplies the tick and cross here, in each comparison column and in the photo menu. Its [words](foundations.md#icons) fit as a pair (BTN-8). The buttons report `aria-pressed`, the menu entries `aria-checked`.
 - `ColorSwatch` in `Common.tsx`: every colour has its name as `aria-label` and `title`.
 
 ## Map

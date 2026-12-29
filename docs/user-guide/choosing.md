@@ -19,6 +19,8 @@ A project opens as a **grid**. When you come back to it on the same device, it s
 | Reject | `X` | It is out. The photo is hidden, but not deleted. |
 | Colour | `6` red, `7` yellow, `8` green, `9` blue, purple with the mouse | Your own meaning, for example "to edit". |
 
+Beside the stars, the tick means **Pick** and the cross means **Reject**. In a narrow space, including when comparing photos, only the symbols appear.
+
 Marks apply to all selected photos. To select several, click the circle at the top right of each photo, which appears below the mouse. `Ctrl` or `Shift` with a click and `Ctrl`+`A` work as well. The bar below says how many are selected, and **Actions** beside it has what can be done with them. On a phone, tap **Select** first; the actions are then at the bottom, under **More**.
 
 A way that works well: go through all photos once and only press `P` or `X`. Then filter by picked photos and give stars.

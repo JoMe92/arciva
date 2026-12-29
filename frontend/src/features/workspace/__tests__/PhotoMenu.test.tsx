@@ -57,6 +57,8 @@ describe('the menu of a photo', () => {
     )
     const choose = (role: string, name: string) => fireEvent.click(screen.getByRole(role, { name }))
     expect(screen.getByRole('menuitemradio', { name: 'Rate 3 stars' })).toBeChecked()
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Pick' })).toHaveTextContent('Pick')
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Reject' })).toHaveTextContent('Reject')
     choose('menuitemradio', 'Rate 3 stars')
     choose('menuitemradio', 'Rate 5 stars')
     choose('menuitemcheckbox', 'Pick')

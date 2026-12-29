@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import PhotoFlags from '../../../components/PhotoFlags'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
@@ -20,9 +21,6 @@ const ZOOM_STEP = 1.5
 type Patch = Partial<Pick<Photo, 'rating' | 'picked' | 'rejected'>>
 
 const roundButton = 'icon-button icon-button--photo'
-/** Pick and reject carry their colour when they are set, as in `CullingBar`. */
-const flagButton =
-  'flex size-rating shrink-0 items-center justify-center rounded-full hover:bg-white/10'
 
 /** Two to four photos at once, all magnified at the same place. */
 export function CompareDialog({
@@ -177,28 +175,11 @@ export function CompareDialog({
                   rating={photo.rating}
                   onRate={(rating) => onChange(photo.id, { rating })}
                 />
-                <div className="flex shrink-0 flex-col @min-[20rem]:flex-row @min-[20rem]:gap-1">
-                  <button
-                    type="button"
-                    aria-label={t('Pick')}
-                    title={t('Pick')}
-                    aria-pressed={photo.picked}
-                    onClick={() => onChange(photo.id, { picked: !photo.picked })}
-                    className={`${flagButton} ${photo.picked ? 'bg-[#1F7A50] hover:bg-[#1F7A50]' : ''}`}
-                  >
-                    <TickIcon className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t('Reject')}
-                    title={t('Reject')}
-                    aria-pressed={photo.rejected}
-                    onClick={() => onChange(photo.id, { rejected: !photo.rejected })}
-                    className={`${flagButton} ${photo.rejected ? 'bg-[#B42318] hover:bg-[#B42318]' : ''}`}
-                  >
-                    <CrossIcon className="h-5 w-5" />
-                  </button>
-                </div>
+                <PhotoFlags
+                  place="comparison"
+                  value={photo}
+                  onChange={(patch) => onChange(photo.id, patch)}
+                />
               </div>
             </section>
           )
@@ -218,14 +199,6 @@ const line = {
   strokeLinejoin: 'round',
   'aria-hidden': true,
 } as const
-
-function TickIcon({ className }: { className: string }) {
-  return (
-    <svg {...line} className={className}>
-      <path d="m5 12.5 4.500 4.500L19 7.500" />
-    </svg>
-  )
-}
 
 function CrossIcon({ className }: { className: string }) {
   return (

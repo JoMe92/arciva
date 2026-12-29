@@ -1,8 +1,12 @@
 import React from 'react'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import de from '../../../locales/de'
+import { setTexts } from '../../../shared/i18n'
 import { commonCulling, CullingBar } from '../components/MobileComponents'
 import type { Photo } from '../types'
+
+afterEach(() => setTexts({}))
 
 const photo = (values: Partial<Photo>) =>
   ({ rating: 0, tag: 'None', picked: false, rejected: false, ...values }) as Photo
@@ -53,6 +57,27 @@ it('keeps all five touch targets separate from the AI suggestion', () => {
   expect(onUseSuggestion).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: /AI suggests 4 stars and a pick/ }))
   expect(onUseSuggestion).toHaveBeenCalledOnce()
+})
+
+it('names both flags and keeps the selected state on their buttons', () => {
+  render(<CullingBar value={photo({ picked: true })} onChange={vi.fn()} />)
+  for (const name of ['Pick', 'Reject']) {
+    const button = screen.getByRole('button', { name })
+    expect(button).toHaveTextContent(name)
+    expect(button).toHaveAttribute('title', name)
+    expect(button).toHaveAttribute('aria-pressed', String(name === 'Pick'))
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  }
+})
+
+it('keeps the German word for Reject in the name and title with an AI suggestion', () => {
+  setTexts(de.texts)
+  render(<CullingBar value={photo({})} suggestsDelete onChange={vi.fn()} />)
+  const name = 'Aussortieren. KI schlägt vor, es zu löschen'
+  const reject = screen.getByRole('button', { name })
+  expect(reject).toHaveTextContent('Aussortieren')
+  expect(reject).toHaveAttribute('title', name)
+  expect(screen.getByRole('button', { name: 'Behalten' })).toHaveTextContent('Behalten')
 })
 
 it('cannot be used without a selection', () => {

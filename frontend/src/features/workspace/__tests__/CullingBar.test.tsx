@@ -90,11 +90,14 @@ it('compares from the menu beside the number of selected photos', () => {
   render(
     <CullingBar
       value={commonCulling([])}
-      position="2 of 12 selected"
+      position="7 of 12"
+      showSelection
       photoActions={{ selectedCount: 2, onCompare }}
       onChange={vi.fn()}
     />
   )
+  expect(screen.getByText('7 of 12')).toBeInTheDocument()
+  expect(screen.getByText('2 selected')).toHaveAttribute('aria-live', 'polite')
   fireEvent.click(screen.getByRole('button', { name: 'Actions for these photos' }))
   fireEvent.click(screen.getByRole('menuitem', { name: /Compare 2 photos/ }))
   expect(onCompare).toHaveBeenCalledOnce()

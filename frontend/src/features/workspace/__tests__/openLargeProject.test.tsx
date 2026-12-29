@@ -281,12 +281,12 @@ it('selects all photos only when all are known', async () => {
   await screen.findByText(/of 100 so far/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
   expect(await screen.findByText(/Not all photos are loaded yet/)).toBeInTheDocument()
-  expect(screen.queryByText(/100 of 100/)).toBeNull()
+  expect(screen.queryByText('100 selected')).toBeNull()
 
   await act(async () => complete(files(600)))
   await screen.findByText(/of 300/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
-  expect(await screen.findByText('300 of 300 selected')).toBeInTheDocument()
+  expect(await screen.findByText('300 selected')).toBeInTheDocument()
 })
 
 it('keeps a rating that was saved while the complete list was on its way', async () => {

@@ -4269,10 +4269,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
-  const photoPosition = finder.meaning.unanswered
+  const photoPosition = finder.meaning.unanswered || !visible.length
     ? ''
     : [
-        view === 'grid' && actionCount !== 1
+        isMobileLayout && view === 'grid' && actionCount !== 1
           ? t('{actionCount} of {length}{soFar} selected', {
               actionCount,
               length: visible.length,
@@ -4351,6 +4351,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ) : (
       <CullingBar
         value={commonCulling(actionCount ? selectedPhotos : [])}
+        showSelection
         disabled={!actionCount}
         suggested={actionCount ? withSuggestion(selectedPhotos).length : 0}
         onUseSuggestion={() => acceptAiRatings(selectedPhotos)}

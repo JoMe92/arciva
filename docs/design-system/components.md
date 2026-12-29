@@ -297,7 +297,9 @@ The bar never shows more than five buttons: what is too much goes into **More** 
 
 ## Selection
 
-`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others. The frame lies above the photo. In the filmstrip, the photo that is shown has a border in `--text` around it, which is not the frame of a selected one; it can have both.
+`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` turns the circle into a button on wide screens. In the project grid, `alwaysVisible` keeps it in sight on every tile. In the library it appears under the pointer and stays visible for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others. The frame lies above the photo. In the filmstrip, the photo that is shown has a border in `--text` around it, which is not the frame of a selected one; it can have both.
+
+`SelectedCount` in `SelectedPhotos.tsx` shows and announces the number of selected photos. In the desktop project grid it stands beside **Actions**, separate from the position and the number of picks.
 
 `SelectedPhotos.tsx` is for pages where a photo can be selected at any time, such as **Similar photos**, **Where else?** and the page of a person. On a desktop, `SelectedAtTop` holds the top of the page in place while the photos scroll, with the number beside the actions. On a phone, `SelectedAtBottom` takes the place of the navigation: the number, and the [action bar](#action-bar) below it. What moves photos to the trash is last and not filled.
 

@@ -3,6 +3,7 @@ import { ExportIcon, FrameIcon, InfoIcon, LayoutListIcon } from './icons'
 import { ColorSwatch, RatingStars } from './Common'
 import PhotoFlags from '../../../components/PhotoFlags'
 import { OverflowMenu } from '../../../components/OverflowMenu'
+import { SelectedCount } from '../../../components/SelectedPhotos'
 import { AiMark } from '../../ai/AiMark'
 import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
@@ -275,6 +276,7 @@ export function CullingBar({
   suggestsDelete = false,
   onUseSuggestion,
   position,
+  showSelection,
   photoActions,
   onChange,
 }: {
@@ -289,6 +291,8 @@ export function CullingBar({
   onUseSuggestion?: () => void
   /** Where the user is. Phones say it in the header. */
   position?: string
+  /** In the desktop grid the selection is distinct from the current position. */
+  showSelection?: boolean
   /** The menu for these photos. Phones have it elsewhere. */
   photoActions?: PhotoActions
   onChange: (patch: InteractionPatch) => void
@@ -336,11 +340,14 @@ export function CullingBar({
       {position ? (
         <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
           <p
-            aria-live={photoActions ? 'polite' : undefined}
+            aria-live={photoActions && !showSelection ? 'polite' : undefined}
             className="truncate text-footnote tabular-nums text-text-muted"
           >
             {position}
           </p>
+          {showSelection && photoActions ? (
+            <SelectedCount count={photoActions.selectedCount} className="tabular-nums" />
+          ) : null}
           {actions.length ? (
             <OverflowMenu
               label={t('Actions for these photos')}

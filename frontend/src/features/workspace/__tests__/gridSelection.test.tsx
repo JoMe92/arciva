@@ -30,11 +30,49 @@ it('adds a photo of a project to the selection with its circle', () => {
   )
   const circle = screen.getByRole('button', { name: 'Select b.jpg' })
   expect(circle).toHaveAttribute('aria-pressed', 'false')
+  // The mouse need not be over the tile to discover how to add another photo.
+  expect(circle).not.toHaveClass('opacity-0')
   fireEvent.click(circle)
   expect(onSelect).toHaveBeenLastCalledWith(1, { shiftKey: false, ctrlKey: true })
   fireEvent.click(circle, { shiftKey: true })
   expect(onSelect).toHaveBeenLastCalledWith(1, { shiftKey: true, ctrlKey: false })
   expect(onOpen).not.toHaveBeenCalled()
+
+  const tile = screen.getByRole('button', { name: 'Open b.jpg' })
+  fireEvent.click(tile)
+  expect(onSelect).toHaveBeenLastCalledWith(1, { shiftKey: false, ctrlKey: false, metaKey: false })
+  fireEvent.click(tile, { metaKey: true })
+  expect(onSelect).toHaveBeenLastCalledWith(1, { shiftKey: false, ctrlKey: false, metaKey: true })
+  expect(onOpen).not.toHaveBeenCalled()
+  fireEvent.doubleClick(tile)
+  expect(onOpen).toHaveBeenCalledWith(1)
+})
+
+it('keeps tap to open until selection starts on a phone', () => {
+  const onOpen = vi.fn()
+  const onSelect = vi.fn()
+  const client = new QueryClient()
+  const grid = (selecting: boolean) => (
+    <QueryClientProvider client={client}>
+      <GridView
+        items={PHOTOS}
+        size={100}
+        compact
+        selecting={selecting}
+        onOpen={onOpen}
+        onSelect={onSelect}
+      />
+    </QueryClientProvider>
+  )
+  const { rerender } = render(grid(false))
+  expect(screen.queryByRole('button', { name: 'Select b.jpg' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Open b.jpg' }))
+  expect(onOpen).toHaveBeenCalledWith(1)
+  expect(onSelect).not.toHaveBeenCalled()
+  rerender(grid(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Select b.jpg' }))
+  expect(onSelect).toHaveBeenCalledWith(1, { ctrlKey: true })
+  expect(onOpen).toHaveBeenCalledOnce()
 })
 
 it('selects a photo of the library with its circle, while a click opens it', () => {
@@ -55,7 +93,9 @@ it('selects a photo of the library with its circle, while a click opens it', () 
       onSelect={onSelect}
     />
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Select a.jpg' }))
+  const circle = screen.getByRole('button', { name: 'Select a.jpg' })
+  expect(circle).toHaveClass('opacity-0')
+  fireEvent.click(circle)
   expect(onSelect).toHaveBeenCalledOnce()
   expect(onClick).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: /^a\.jpg/ }))

@@ -154,7 +154,7 @@ it('moves the photos of a month into a new project, and takes that back', async 
   open()
   await chooseMay()
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
-  expect(await screen.findByText('2 of 2 selected')).toBeInTheDocument()
+  expect(await screen.findByText('2 selected')).toBeInTheDocument()
   fireEvent.contextMenu(await tile(0), { button: 2 })
   fireEvent.click(screen.getByRole('menuitem', { name: 'New project from 2 photos…' }))
 

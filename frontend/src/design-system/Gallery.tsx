@@ -28,7 +28,8 @@ import SectionNav from '../components/SectionNav'
 import SegmentedChoice from '../components/SegmentedChoice'
 import ViewSegments from '../components/ViewSegments'
 import StateSign from '../components/StateSign'
-import { SelectMark } from '../components/SelectMark'
+import { SelectButton } from '../components/SelectMark'
+import { SelectedCount } from '../components/SelectedPhotos'
 import Tabs from '../components/Tabs'
 import { WorkFailed, WorkMessage } from '../components/WorkMessage'
 import StoneTrailLogo from '../components/StoneTrailLogo'
@@ -781,12 +782,15 @@ function Messages({ onNotice }: { onNotice: () => void }) {
                 key={String(selected)}
                 className={`relative h-20 w-20 rounded-tile bg-[var(--accent)] ${selected ? 'ring-2 ring-primary' : ''}`}
               >
-                <span className="absolute right-1.5 top-1.5">
-                  <SelectMark selected={selected} />
-                </span>
+                <SelectButton
+                  name={selected ? 'a.jpg' : 'b.jpg'}
+                  selected={selected}
+                  alwaysVisible
+                  onClick={nothing}
+                />
               </span>
             ))}
-            <p className="text-body font-semibold">1 selected</p>
+            <SelectedCount count={1} />
           </Row>
         </Case>
       </div>

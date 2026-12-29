@@ -114,7 +114,7 @@ Desktop, grid
 │  Overview│ ▢ ▢ ▢ ▢ ▢ ▢                                   │              │
 │  Import  │ ▢ ▢ ▢ ▢ ▢ ▢                                   │              │
 │          ├───────────────────────────────────────────────┤              │
-│          │ ★★★☆☆  2 of 128 selected  Actions ▾  ✓ ✕ ●    │              │
+│          │ ★★★☆☆  7 of 128  2 selected  Actions ▾  ✓ ✕ ● │              │
 └──────────┴───────────────────────────────────────────────┴──────────────┘
 
 Desktop, open photo                           Phone, grid          Phone, open photo
@@ -134,6 +134,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 ```
 
 - **Header** (`TopBar.tsx`): the word "Projects" as the way back, the name of the project (a click renames it), progress and the state of saving, then size of the tiles, the view, filters, "Auto", "Export", "Share", the assistant and the menu. On a phone only back, name, progress, filters, the assistant and the menu are left.
+- **Selecting in the desktop grid** starts with a click on a photo. Every tile has a visible circle at the top right to add or remove that photo. The count beside "Actions" reads "1 selected", "2 selected" and so on (SCREEN-4, SEL-7).
 - **Three menus:** "Share" makes something out of the photos, "Actions" beside the number of chosen photos changes them, and ⋮ has the project and the application (MENU-6).
 - **With a photo open on a phone**, ⋮ shows [tabs by purpose](components.md#menu) for "Actions", "Photo info", "Share" and "Project". The last one includes "Settings". The user guide and logging out stay in ⋮ above the grid.
 - **Comparing** two to four selected photos starts with "Compare" above the grid, left of the order, on a phone in the same row. With an open photo it is in the menu "Actions". It is not in the header, where it moved every other control.
@@ -206,6 +207,5 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 
 | What | How it differs | Finding |
 | --- | --- | --- |
-| Beginning to choose | "Select" in the library and the trash, nothing on a desktop in a project | D63 |
 | The next photo | Four places for the arrows | D64 |
 | Importing | Header in the library, left panel in a project, the menu beside "New project" on the page of projects | D66 |

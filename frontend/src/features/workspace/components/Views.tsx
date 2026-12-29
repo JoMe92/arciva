@@ -287,6 +287,7 @@ export function GridView({
             />
             {onSelect ? (
               <SelectButton
+                alwaysVisible
                 name={p.name || t('photo')}
                 selected={Boolean(selectedIds?.has(p.id))}
                 onClick={(event) =>

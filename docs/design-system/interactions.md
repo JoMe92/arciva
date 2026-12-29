@@ -24,7 +24,7 @@ On Android, the Back button and gesture leave the innermost visible step first (
 | Double click, or Enter | Opens it | |
 | Ctrl + click | Adds it to the chosen ones, or takes it out | |
 | Shift + click | Chooses all from the last one to this one | |
-| The circle on the tile | Appears below the mouse; a click chooses without opening | Appears while choosing |
+| The circle on the tile | Always visible. Click to add or remove the photo. The last one stays selected | Appears while choosing |
 | Right-click | The menu, for all chosen photos if this is one of them | |
 | Holding a finger | | Begins to choose, with this photo. It never opens a menu in a grid |
 | Pinch | | More or fewer columns |

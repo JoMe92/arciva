@@ -82,11 +82,17 @@ A click on the name below a photo SHALL do the same as a click on the photo.
 - **THEN** the photo is selected
 
 ### Requirement: Select with a circle
-On wide screens, a photo of a project and of the library SHALL show a circle below the mouse that selects it, also while a click would open the photo. Selected photos SHALL look the same in both: a mark in the circle and a frame. On phones, the circles SHALL appear once the user has chosen to select.
+On wide screens, every tile in the project grid SHALL show its selection circle even before the pointer reaches it. Clicking the circle SHALL add the photo to the selection or remove it while keeping at least one photo selected. A plain click on the photo or its name SHALL select it alone, and a double click SHALL open it. Beside "Actions", the grid SHALL show and announce the number selected separately from the current position, even for one photo.
+
+In the library the circle SHALL appear under the pointer and select the photo without opening it. Selected photos SHALL have a check mark in the circle and a frame in both grids. On phones, the circles SHALL appear once the user has chosen to select.
 
 #### Scenario: Two photos of a project
 - **WHEN** a user clicks a photo and then the circle of another one
-- **THEN** both are selected, and the bar below says so
+- **THEN** both are selected and the bar below shows and announces "2 selected" beside "Actions"
+
+#### Scenario: Back to one
+- **WHEN** a user clicks the circle of one of two selected photos
+- **THEN** only the other photo stays selected and the same bar shows and announces "1 selected" beside "Actions"
 
 #### Scenario: Begin in the library
 - **WHEN** a user clicks the circle of a photo in the library

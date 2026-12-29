@@ -54,6 +54,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 ## Understanding the code
 
 - [Architecture overview](architecture/arc42.md) and [decision records](architecture/adrs/README.md)
+- [Large libraries with 50,000 and 200,000 photos](architecture/large-libraries/README.md) (German report with measurements, design and implementation tasks)
 - [Learning hub](learning/README.md): short introductions to the technologies used
 - [Specifications](../openspec/specs): what the application must do, one folder per topic
 - [Comparison with Lightroom and Capture One](feature-comparison.md): what is missing, and in which order it comes

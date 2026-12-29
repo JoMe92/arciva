@@ -598,6 +598,24 @@
   }
 
   /* The photo with the effect of a template where that usually applies. */
+  .action-list:has(.template-picture) {
+    container-type: inline-size;
+  }
+
+  /* At large text sizes, give the name the full line below the picture. */
+  @container (max-width: 13rem) {
+    .action-row:has(.template-picture) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.25rem;
+    }
+
+    .action-row__picture + span {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+
   .template-picture {
     display: flex;
     overflow: hidden;

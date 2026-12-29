@@ -1304,7 +1304,7 @@ class AppTest {
             // Same file and ID, but moved to another account, removed or already on the server.
             val db = LibraryDatabase.of(context).writableDatabase
             fun change(scope: String, state: String, sent: Int) = db.execSQL(
-                "UPDATE photos SET scope = ?, state = ?, onServer = ? WHERE id = ?", arrayOf(scope, state, sent, id),
+                "UPDATE photos SET scope = ?, state = ?, onServer = ? WHERE id = ?", arrayOf<Any>(scope, state, sent, id),
             )
             try {
                 change("other account", "here", 0)

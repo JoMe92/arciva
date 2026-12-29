@@ -606,10 +606,31 @@ it('says before Android 11 why photos cannot be deleted', async () => {
   nothingAsked()
 })
 
-it('keeps a rating on the phone, and asks nobody about the login', async () => {
+async function openPhoto() {
   await open(`/projects/${PROJECT}`)
-  fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
+  const tile = await screen.findByRole('button', { name: /^Open 1111\.jpg/ })
+  if (isSmall) fireEvent.click(tile)
+  else fireEvent.doubleClick(tile)
   await settled()
+}
+
+it('opens the social media image from the photo without a server', async () => {
+  await openPhoto()
+  const name = isSmall ? 'More actions' : 'Share and print'
+  fireEvent.click(screen.getByRole('button', { name }))
+  if (isSmall) fireEvent.click(screen.getByRole('tab', { name: 'Share' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image…' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Social media image' })
+  // The fake phone has the record but no image bytes. A missing file must stay a local error.
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Could not load the photo. Close this window and try again.'
+  )
+  expect(namedServer()).toBeUndefined()
+  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
+})
+
+it('keeps a rating on the phone, and asks nobody about the login', async () => {
+  await openPhoto()
   fireEvent.keyDown(document.body, { key: '4' })
   await waitFor(() =>
     expect(phone.rows('SELECT rating FROM inProjects WHERE photo = ?', PHOTO)).toEqual([
@@ -772,8 +793,7 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
       ? ['MAIN > Open 1111.jpg, only on this phone', 'Workspace > Edit']
       : ['HEADER > Detail', 'HEADER > Edit'],
     [
-      'Export 1 photo > Export',
-      `${isSmall ? 'Share' : 'Share and print'} > Social media image…`,
+      'Export 1 photo > Export as JPEG',
       'Photo panel > Retouch',
       'Photo panel > Heal',
       'Layer > Duplicate layer',

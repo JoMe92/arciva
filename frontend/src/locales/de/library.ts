@@ -443,7 +443,6 @@ const texts: Texts = {
   'All collages, books and films': 'Alle Collagen, Bücher, Filme',
   'Back to “{name}”': 'Zurück zu „{name}“',
   'Loading the draft…': 'Entwurf wird geladen…',
-  'Export…': 'Exportieren…',
   'New page': 'Neue Seite',
   'Duplicate page': 'Seite duplizieren',
   'Move page forward': 'Seite nach vorn',

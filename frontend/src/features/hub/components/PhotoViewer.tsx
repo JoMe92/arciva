@@ -149,7 +149,7 @@ export default function PhotoViewer({
     }
   }, [next, previous])
 
-  const handleKeyDown = (event: React.KeyboardEvent) => {
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       // One thing with each press, the innermost first.
       if (photoOnly) setPhotoOnly(false)

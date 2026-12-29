@@ -69,6 +69,23 @@ describe('useThumbRender', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
+  it('limits concurrent reads and stops one only after its last tile leaves', async () => {
+    const first = show('shared-one', 1, '/slow-shared')
+    const last = show('shared-two', 1, '/slow-shared')
+    const others = ['slow-two', 'slow-three', 'slow-four'].map((name) => show(name, 1))
+    expect(fetch).toHaveBeenCalledTimes(3)
+    const signal = vi.mocked(fetch).mock.calls[0][1]!.signal!
+    first.unmount()
+    expect(signal.aborted).toBe(false)
+    last.unmount()
+    expect(signal.aborted).toBe(true)
+    await act(async () => slow['/slow-shared']())
+    expect(fetch).toHaveBeenCalledTimes(4)
+    for (const tile of others) tile.unmount()
+    await act(async () => Object.values(slow).forEach((finish) => finish()))
+    expect(renders).toHaveLength(0)
+  })
+
   it('does nothing for a photo without edits', () => {
     expect(show('plain', null).result.current).toBeNull()
     expect(fetch).not.toHaveBeenCalled()

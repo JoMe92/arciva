@@ -204,7 +204,14 @@ class PhonePlugin : Plugin() {
             }
             if (files.isEmpty()) return@execute end(allowed = true)
             val request = MediaStore.createTrashRequest(context.contentResolver, files.values.flatten().map(PhonePhoto::uri), true)
-            waiting = ::end
+            waiting = { allowed ->
+                try {
+                    end(allowed)
+                } catch (error: RuntimeException) {
+                    // Android has moved them already. The next look at the gallery finds out which.
+                    call.reject("Arciva could not note what was deleted. It looks at the gallery again by itself.", error)
+                }
+            }
             whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
         } catch (error: RuntimeException) {
             call.reject("The photos cannot be deleted from this phone.", error)

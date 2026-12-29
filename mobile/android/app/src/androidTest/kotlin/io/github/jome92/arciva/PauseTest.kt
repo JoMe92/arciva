@@ -13,6 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import io.github.jome92.arciva.backup.BackupFiles
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupWork
@@ -23,6 +24,7 @@ import io.github.jome92.arciva.backup.ServerPause
 import io.github.jome92.arciva.card.CardImport
 import io.github.jome92.arciva.card.CardSettings
 import io.github.jome92.arciva.card.CardWorker
+import io.github.jome92.arciva.library.LibraryDatabase
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -317,6 +319,28 @@ class PauseTest {
         WebCookies.open = CookieManager::getInstance
         BackupSchedule.endPauses(context)
         waitFor("run") { "/auth/me" in asked }
+    }
+
+    /** It would not know which photos the user has removed from Arciva. */
+    @Test
+    fun sendsNothingAsLongAsTheLibraryCannotBeRead() {
+        isAway = false
+        fun run() = BackupWork(context, mobile = false, { false }, {}).run()
+        val rows = LibraryDatabase.of(context).writableDatabase
+        rows.execSQL("ALTER TABLE places RENAME TO places_elsewhere")
+        try {
+            assertEquals(BackupWork.End.LATER, run())
+            assertEquals(Conditions.NO_LIBRARY, problem)
+            // Not even a question about a photo.
+            assertEquals(setOf("/health", "/auth/me"), asked.toSet())
+            // What is only shown goes on.
+            BackupFiles(context, BackupSettings(context)).photos("me")
+        } finally {
+            rows.execSQL("ALTER TABLE places_elsewhere RENAME TO places")
+        }
+        assertEquals(BackupWork.End.DONE, run())
+        assertEquals(null, problem)
+        assertTrue("$asked", "/v1/features" in asked)
     }
 
     @Test

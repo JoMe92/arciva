@@ -147,6 +147,8 @@ class BackupQueueTest {
         assertNull(why(Network.METERED, mobile = true))
         assertEquals("server", why(Network.NONE, mobile = true))
         assertEquals("server", why(Network.FREE, "no-connection"))
+        assertEquals("no-library", why(Network.FREE, "no-library"))
+        assertNull(why(Network.FREE, "no-library", waiting = 0))
         assertEquals("server", why(Network.FREE, "The server has too little free space."))
         assertEquals("signed-out", why(Network.METERED, "signed-out"))
         assertEquals("other-account", why(Network.FREE, "other-account", waiting = 0))

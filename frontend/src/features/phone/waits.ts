@@ -10,6 +10,7 @@ const TEXTS: Partial<Record<string, string>> = {
   'signed-out': t('Waits until you log in'),
   'other-server': t('Waits for your server'),
   month: t('Waits for the next month'),
+  'no-library': t('Waits for the library of this phone'),
   'not-connected': t('Not connected'),
   'no-internet': t('Waits for Wi-Fi with internet'),
   'unknown-server': t('Waits for Wi-Fi with internet'),

@@ -100,7 +100,8 @@ async function copiedAt(lib: Library): Promise<Map<string, number>> {
 
 /**
  * Photos alone are no news, as the open library finds them in the gallery as well. Their time also
- * comes from the clock of the phone or of a camera app, and can be in the future.
+ * comes from the clock of the phone or of a camera app, and can be in the future. One that the user
+ * has removed without a server is news: the account would find it in the gallery and send it.
  */
 async function hasNews(lib: Library, from: string, since: number): Promise<boolean> {
   const row = await lib.one<{ news: number }>(
@@ -110,8 +111,10 @@ async function hasNews(lib: Library, from: string, since: number): Promise<boole
        OR EXISTS (SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
                   LEFT JOIN projects ON projects.id = i.project
                   WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?
-                  AND NOT (photos.scope = '' AND ${UNTOUCHED})) AS news`,
-    ...[1, 2, 3].flatMap(() => [from, since])
+                  AND NOT (photos.scope = '' AND ${UNTOUCHED}))
+       OR EXISTS (SELECT 1 FROM photos WHERE scope = ? AND scope = '' AND state = 'removed') AS news`,
+    ...[1, 2, 3].flatMap(() => [from, since]),
+    from
   )
   return Boolean(row?.news)
 }
@@ -324,6 +327,11 @@ export async function takeBack(lib: Library): Promise<void> {
     ...sameSteps(lib.scope),
     ...moveSteps('', lib.scope),
     ...sharedSteps(lib.scope),
+    {
+      // Removed after the logout. The server has it, so it is there, as the server would say itself.
+      sql: "UPDATE photos SET state = 'here' WHERE scope = ? AND state = 'removed' AND onServer = 1",
+      values: [lib.scope],
+    },
     ...joinSteps(lib.scope),
     ...putAway(lib.scope, now),
   ])

@@ -1,6 +1,8 @@
 import React from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import components from '../../../design-system/components.css?raw'
+import page from '../../../index.css?raw'
 import { formatSigned, SliderControl, type SliderControlProps } from '../components/QuickFixSlider'
 import { roundSliders, tellAgain } from './roundedSliders'
 import { quickFixStateFromApi, quickFixStateToPayload } from '../quickFixState'
@@ -30,6 +32,29 @@ describe('SliderControl', () => {
     expect(screen.getByRole('textbox', { name: 'Contrast value' })).toHaveClass(
       'border-field-border'
     )
+  })
+
+  it('reserves a full touch target even for a single digit above the track', () => {
+    renderSlider({})
+    const value = screen.getByRole('button', { name: 'Contrast 0, enter a number' })
+    expect(value.closest('.slider-values')?.parentElement).toHaveClass('pointer-coarse:h-control')
+
+    // jsdom has no layout. Check both dimensions and the margin that used to cover the value.
+    const targets = components.split('.slider-values > * {')[1].split('}')[0]
+    expect(targets).toContain('min-width: var(--spacing-control)')
+    expect(targets).toContain('min-height: var(--spacing-control)')
+    const track = page.split(".touch-panel input[type='range'] {")[1].split('}')[0]
+    expect(track).not.toMatch(/margin[^:]*:\s*-/)
+  })
+
+  it.each([false, true])('keeps both touch targets while typing (inline: %s)', (inline) => {
+    renderSlider({ inline, value: 0.25 })
+    const value = screen.getByRole('button', { name: 'Contrast +25, enter a number' })
+    const reset = screen.getByRole('button', { name: 'Reset Contrast' })
+    expect(value.parentElement).toHaveClass('slider-values')
+    expect(reset.parentElement).toBe(value.parentElement)
+    fireEvent.click(value)
+    expect(screen.getByRole('textbox').parentElement).toBe(reset.parentElement)
   })
 
   it('puts the unedited value in the middle, whatever the range is', () => {

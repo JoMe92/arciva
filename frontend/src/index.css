@@ -772,7 +772,7 @@ body[data-agent='open'] [data-assistant='beside'] > [role='dialog'] {
 
   .touch-panel input[type='range'] {
     box-sizing: content-box;
-    margin-block: -0.5rem;
+    /* Keep the padded track out of the touch targets above and below it. */
     padding-block: 1.1875rem;
     background-clip: content-box;
     /* Less the padding, this is round. One value would end the track in points. */

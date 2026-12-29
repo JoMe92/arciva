@@ -205,10 +205,10 @@ With `tiles`, more than five of them stand in two columns without an arrow, such
 - The photo changes while the slider moves, but only the end is one step for undo.
 - Where several sliders have the same label, `spokenLabel` tells them apart for screen readers: "Brightness, Dark".
 - Give the value a unit where there is one, through `format`.
-- On touch screens the area is 44 px high; the panel has the class `.touch-panel`, and in a dialog a `div` around the sliders.
+- On touch screens, the number, its field and the reset each have a target of at least 44 × 44 px (SPACE-2). In the two-row layout, give the track its own 44 px below the value so a tap on the number never moves the slider. Put `.touch-panel` on the panel or around the sliders in a dialog.
 - In a form, `initial` is the usual value, to which it resets, and `onChange` rounds to what can be saved.
 
-With `inline`, the name, the slider and the value are in one line (`.slider-line`), where the height is scarce, as for the mask of a layer. On a touch screen the line is still 44 px high.
+With `inline`, the name, the slider and the value are in one line (`.slider-line`), where the height is scarce, as for the mask of a layer. On a touch screen the line stays 44 px high and leaves room for both the number and its reset beside the track.
 
 ## Color wheel and swatch
 

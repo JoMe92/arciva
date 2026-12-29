@@ -77,6 +77,17 @@ Quick Fix SHALL be reachable from the compact navigation with the edited photo v
 - **WHEN** a tool on the photo is on and the user presses the back of an Android phone
 - **THEN** only the tool ends, and the next press leaves Edit
 
+### Requirement: Slider values on touch screens
+The value of a slider, the field that replaces it and the reset beside it SHALL each have a touch target at least 44 px wide and 44 px high. Their targets MUST NOT overlap each other or the track.
+
+#### Scenario: Enter a single-digit value
+- **WHEN** a user taps the lower edge of the number for contrast in Exposure or the border of a social media image at 390×844
+- **THEN** the number becomes a field and the slider stays at its current value
+
+#### Scenario: Reset a changed value
+- **WHEN** the reset appears beside the number
+- **THEN** the user can tap either target independently and the row keeps its height
+
 ### Requirement: Adjustment tools without searching
 On a phone the parts of the tools and the tools of the chosen part SHALL be in two bars that stay visible in the Edit tab. All parts SHALL be visible without swiping at 390 px width, so that every tool is at most two taps away. A part SHALL open with the tool that was used last in it. Only the controls of the chosen tool SHALL be shown.
 

@@ -123,7 +123,7 @@ export function ValueField({
       }}
       aria-label={t('{label} {text}, enter a number', { label, text })}
       title={t('Enter a number')}
-      className={`touch-compact -mr-2 h-full rounded-full px-2 tabular-nums ${
+      className={`touch-compact -mr-2 h-full rounded-full px-2 text-right tabular-nums ${
         changed ? 'font-semibold text-text' : 'text-text-muted'
       } enabled:hover:bg-[var(--surface-muted,#F3EBDD)]`}
     >
@@ -215,12 +215,18 @@ export function SliderControl({
 
   return (
     <div className={inline ? 'slider-line' : undefined}>
-      <div className={inline ? 'contents' : 'flex h-8 items-center justify-between text-xs'}>
+      <div
+        className={
+          inline
+            ? 'contents'
+            : 'flex h-8 items-center justify-between text-xs pointer-coarse:h-control'
+        }
+      >
         <span className="min-w-0 truncate font-medium text-text" title={label}>
           {label}
         </span>
         {aside}
-        <span className="flex h-full flex-shrink-0 items-center justify-end">
+        <span className="slider-values flex h-full flex-shrink-0 items-center justify-end">
           {changed ? (
             <button
               type="button"
@@ -228,7 +234,7 @@ export function SliderControl({
               disabled={disabled}
               aria-label={t('Reset {label}', { label: spokenLabel })}
               title={t('Reset')}
-              className="touch-compact flex h-full items-center rounded-full px-2 text-text-muted hover:bg-[var(--surface-muted,#F3EBDD)]"
+              className="flex h-full items-center justify-center rounded-full px-2 text-text-muted hover:bg-[var(--surface-muted,#F3EBDD)]"
             >
               <ResetIcon className="h-3.5 w-3.5" />
             </button>

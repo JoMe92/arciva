@@ -897,7 +897,7 @@ function Photos() {
           </button>
         </div>
       </div>
-      <div className="self-start overflow-hidden rounded-card border border-border">
+      <div className="touch-panel self-start overflow-hidden rounded-card border border-border">
         <PanelSection
           id="gallery-exposure"
           icon={<FilterIcon className="h-4 w-4" />}

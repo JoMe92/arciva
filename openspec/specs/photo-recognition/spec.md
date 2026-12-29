@@ -53,6 +53,16 @@ The library and smart albums SHALL filter by kinds of things, and by named peopl
 ### Requirement: Where else
 For each person, animal or thing found in an open photo, the system SHALL show other photos that probably show the same one, the closest first. It SHALL separate what is certain from what is only similar.
 
+While waiting for matches, the page SHALL show that it is comparing photos. When the server returns matches only at the end, the page SHALL show an indeterminate bar and the elapsed wait in seconds. It SHALL NOT guess a percentage or time left.
+
+#### Scenario: Waiting for matches
+- **WHEN** a user opens "Where else?" or chooses "Compare with everything" and the comparison takes several seconds
+- **THEN** the page names the comparison, shows the elapsed seconds without announcing every tick and replaces the progress with the result when it arrives
+
+#### Scenario: Comparison failed
+- **WHEN** the comparison fails
+- **THEN** the page replaces the progress with an error and "Try again", and shows no empty result
+
 #### Scenario: Same car
 - **WHEN** a user chooses the car in a photo and asks where else it is
 - **THEN** photos with this car come before photos with other cars

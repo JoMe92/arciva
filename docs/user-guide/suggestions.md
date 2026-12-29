@@ -60,6 +60,8 @@ Arciva can find out what is in your photos, and in which others the same person,
 
 **Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Select photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side. **Compare with everything** also searches among other kinds, if the kind was not recognised in another photo.
 
+While **Where else?** compares photos, the seconds below the bar tell you how long you have waited. The results appear together. If the comparison fails, choose **Try again**.
+
 ![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
 
 **Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.

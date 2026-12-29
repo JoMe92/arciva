@@ -840,6 +840,8 @@ const texts: Texts = {
     'Unter diesem Namen wird gerade auf keinem Foto jemand erkannt.',
   'Who is in these photos?': 'Wer ist auf diesen Fotos?',
   // pages/WhereElse.tsx
+  '{n} second elapsed': '{n} Sekunde vergangen',
+  '{n} seconds elapsed': '{n} Sekunden vergangen',
   Back: 'Zurück',
   '{count} confirmed.': '{count} bestätigt.',
   '{count} will not be suggested again.': 'Künftig nicht mehr vorgeschlagen: {count}.',

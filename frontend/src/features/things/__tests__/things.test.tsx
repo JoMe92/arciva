@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import People from '../../../pages/People'
 import Person from '../../../pages/Person'
@@ -67,9 +67,10 @@ function Library() {
 }
 
 function show(element: React.ReactNode, path = '/') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <ThemeProvider>
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/" element={element} />
@@ -154,12 +155,57 @@ describe('In this photo', () => {
 })
 
 describe('Where else', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    act(() => onlineManager.setOnline(true))
+  })
+
   const match = (id: string, values: { confirmed?: boolean; probable?: boolean }) => ({
     thing_id: id,
     asset: { asset_id: `photo-${id}`, original_filename: `${id}.jpg`, type: 'JPEG' as const },
     confirmed: false,
     probable: false,
     ...values,
+  })
+
+  it('shows elapsed time without claiming a share or announcing each tick (FB-3)', () => {
+    vi.useFakeTimers()
+    vi.mocked(api.fetchMatches).mockReturnValue(new Promise(() => {}))
+    show(null, '/where-else/bike')
+    const bar = screen.getByRole('progressbar', { name: 'Comparing your photos…' })
+    expect(bar).toHaveClass('progress-unknown')
+    expect(bar).not.toHaveAttribute('aria-valuenow')
+    expect(screen.queryByText('Not found anywhere else')).toBeNull()
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByText('1 second elapsed')).toBeVisible()
+    act(() => vi.advanceTimersByTime(3000))
+    const elapsed = screen.getByText('4 seconds elapsed')
+    expect(elapsed.closest('[role="status"], [aria-live]')).toBeNull()
+  })
+
+  it('waits for the connection before comparing (FB-18)', async () => {
+    onlineManager.setOnline(false)
+    vi.mocked(api.fetchMatches).mockResolvedValue({ subject: null, matches: [] })
+    show(null, '/where-else/bike')
+    expect(screen.getByText('No connection')).toBeVisible()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(api.fetchMatches).not.toHaveBeenCalled()
+    act(() => onlineManager.setOnline(true))
+    expect(await screen.findByText('Not found anywhere else')).toBeVisible()
+  })
+
+  it('replaces progress with a failure and only shows empty results after retry', async () => {
+    vi.mocked(api.fetchMatches)
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce({ subject: null, matches: [] })
+    show(null, '/where-else/bike')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not compare the photos.')
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByText('Not found anywhere else')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Not found anywhere else')).toBeVisible()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('separates what is certain, and learns from the answers', async () => {
@@ -174,6 +220,7 @@ describe('Where else', () => {
     })
     show(null, '/where-else/bike')
     const probable = await screen.findByRole('region', { name: 'Probably the same' })
+    expect(screen.queryByRole('progressbar')).toBeNull()
     expect(screen.getByRole('region', { name: 'Confirmed' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Similar' })).toBeInTheDocument()
     fireEvent.click(within(probable).getByRole('button', { name: 'Select all' }))
@@ -191,11 +238,15 @@ describe('Where else', () => {
   })
 
   it('says when nothing is close enough, and compares with everything', async () => {
-    vi.mocked(api.fetchMatches).mockResolvedValue({ subject: null, matches: [] })
+    vi.mocked(api.fetchMatches)
+      .mockResolvedValueOnce({ subject: null, matches: [] })
+      .mockReturnValueOnce(new Promise(() => {}))
     show(null, '/where-else/bike')
     expect(await screen.findByText('Not found anywhere else')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Compare with everything' }))
     await waitFor(() => expect(api.fetchMatches).toHaveBeenCalledWith('bike', true))
+    expect(screen.getByRole('progressbar', { name: 'Comparing your photos…' })).toBeVisible()
+    expect(screen.queryByText('Not found anywhere else')).toBeNull()
   })
 })
 

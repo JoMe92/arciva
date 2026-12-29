@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
-import Loading from '../components/Loading'
+import NoConnection from '../components/NoConnection'
 import NoticeBar, { type Notice } from '../components/NoticeBar'
+import ProgressState from '../components/ProgressState'
 import { SelectedAtBottom, SelectedAtTop, type SelectedAction } from '../components/SelectedPhotos'
 import { countLabel } from '../features/hub/utils'
 import PhotoTile, { LargePhoto, PHOTO_TILES } from '../features/things/PhotoTile'
@@ -13,8 +14,10 @@ import { matchesKey, refreshThings } from '../features/things/keys'
 import { CheckIcon, CloseIcon } from '../features/workspace/components/icons'
 import { answerMatches, fetchMatches, thingPicture, type ThingMatch } from '../shared/api/things'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { useNoConnection } from '../shared/hooks/useNoConnection'
+import { useSeconds } from '../shared/hooks/useSeconds'
 import PeopleIcon from '../shared/icons/PeopleIcon'
-import { t } from '../shared/i18n'
+import { count, t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
 
 /** Other photos of a person or thing. The user says which of them are right. */
@@ -24,8 +27,24 @@ export default function WhereElse() {
   return <Matches key={thingId} thingId={thingId} />
 }
 
+/** Matches arrive all at once, so only the wait can be measured. */
+function ComparingPhotos() {
+  const [since] = useState(() => Date.now())
+  const seconds = useSeconds(since)
+  const title = t('Comparing your photos…')
+  return (
+    <ProgressState
+      icon={<PeopleIcon />}
+      title={title}
+      bar={<div role="progressbar" aria-label={title} className="progress-unknown my-1" />}
+      facts={<span>{count(seconds, '{n} second elapsed', '{n} seconds elapsed')}</span>}
+    />
+  )
+}
+
 function Matches({ thingId }: { thingId: string }) {
   const { compact } = useCompactLayout()
+  const noConnection = useNoConnection()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [everything, setEverything] = useState(false)
@@ -127,8 +146,10 @@ function Matches({ thingId }: { thingId: string }) {
             <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not compare the photos. {message}', { message: query.error.message })}
             </LoadFailed>
+          ) : query.isPending && noConnection ? (
+            <NoConnection />
           ) : query.isPending ? (
-            <Loading>{t('Comparing your photos…')}</Loading>
+            <ComparingPhotos />
           ) : (
             <>
               {sections.length ? (

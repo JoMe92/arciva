@@ -108,9 +108,11 @@ describe('waiting', () => {
       'pages/Share.tsx',
       'pages/Similar.tsx',
       'pages/Trash.tsx',
-      'pages/WhereElse.tsx',
     ])
       expect(source(path), path).toMatch(/<Loading>\{t\('/)
+
+    // Where else waits for a comparison, which can take longer than a page load.
+    expect(source('pages/WhereElse.tsx')).toContain('<ProgressState')
 
     const own = places((text) => {
       const all = text.match(/\b(t|say)\('Loading/g) ?? []

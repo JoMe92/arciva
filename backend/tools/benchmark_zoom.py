@@ -47,9 +47,15 @@ def _generate(path: Path) -> None:
 def _peak_mib() -> float | None:
     if sys.platform != "linux":
         return None
-    import resource
-
-    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    # getrusage can carry the parent's high water mark across exec, including
+    # the much larger buffers used to generate the fixture. VmHWM starts anew.
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return round(int(line.split()[1]) / 1024, 1)
+    except OSError:
+        pass
+    return None
 
 
 async def _run(source: Path, partial: bool) -> dict[str, Any]:

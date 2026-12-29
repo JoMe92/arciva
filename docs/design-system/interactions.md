@@ -2,7 +2,7 @@
 
 What a click, a tap, a drag and a key do. The same movement of the hand does the same thing wherever it is made: that is what makes an app feel like one app.
 
-The rules of this page have the numbers INPUT-1 to INPUT-9, EDIT-1 to EDIT-12 and LAYER-1 to LAYER-16 in [Rules](rules.md#mouse-finger-and-keys). Many of them repeat a [specification](../../openspec/specs), which is named and comes first. All keys are in the [list for users](../user-guide/shortcuts.md) and in the app behind `?`.
+See the rules for [input](rules.md#mouse-finger-and-keys), [editing](rules.md#editing-a-photo) and [layers](rules.md#layers-and-masks). Many of them repeat a [specification](../../openspec/specs), which is named and comes first. All keys are in the [list for users](../user-guide/shortcuts.md) and in the app behind `?`.
 
 ## Three ways in
 
@@ -33,7 +33,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 
 - This is the grid of a project, as the specifications `photo-grid`, `keyboard-shortcuts`, `context-menus` and `mobile-photo-workflow` describe it (INPUT-2, INPUT-3, SEL-1 to SEL-3).
 - A photo cannot be dragged. Nothing in Arciva is moved by dragging a tile.
-- In the library and the trash, a click opens the photo. "Select", the circle on the tile, Ctrl + click and Shift + click begin to choose there. Whether both grids should work the same is [not decided](#not-decided-yet).
+- In the library and the trash, a click opens the photo. "Select", the circle on the tile, Ctrl + click and Shift + click begin to choose there. In the library, arrow keys move the focus, Space selects and Enter opens. [Follow an example](designing.md#two-photos-in-the-library). Whether both grids should work the same is [not decided](#not-decided-yet).
 
 ## An open photo
 
@@ -102,7 +102,7 @@ A tool always has room, also with text at 200 % (LAY-14): on a desktop, all of t
 - A value that was changed is bold, and has its reset beside it (EDIT-3).
 - A scale with a middle rests there, and shows its value with a sign: "+0.35" (EDIT-1).
 - Every tool that sets values has two buttons beside its title: the eye shows the photo without this tool while it is held, and the other one resets it. Only its values go back: the choice between colour and black and white stays (EDIT-15). "Reset all" resets the photo. It is above the tools on a desktop, and at the end on a phone (EDIT-8).
-- With several photos chosen, a change goes to all of them, and the panel says so (SEL-6).
+- With several photos selected, check **Edit all**. When off, only the open photo changes. When on, the selected photos change with it. If that includes an extra photo, the panel gives the actual count. [Exposure in a project](designing.md#exposure-in-a-project) shows all three cases (EDIT-20).
 
 A control shows what the photo has now, also if a look brought it (EDIT-17). If the grain of a look is there, **Amount** has its value, and moving it keeps the film. Where there is nothing to change, its place stays empty and says what to do first.
 

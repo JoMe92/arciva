@@ -1,7 +1,7 @@
 # drafts Specification
 
 ## Purpose
-Define where collages, photo books and films are found, so that users meet them where their photos are.
+Define where users find collages, photo books and films and how the editor protects their changes.
 
 ## Requirements
 
@@ -34,6 +34,27 @@ A page below the projects SHALL list the drafts of all projects and those that w
 #### Scenario: Draft from the library
 - **WHEN** a draft was started with photos of the library
 - **THEN** it is in the list without a project, and leads back to the list
+
+### Requirement: Changes stay in the editor until saved or discarded
+On phones and wide screens the editor SHALL show unsaved changes immediately, even while waiting to send them. It SHALL save automatically and show “Saved” only for the last confirmed content. Before navigating away, including with Back, it SHALL keep the draft open until the latest changes have been saved or the user explicitly discards them.
+
+#### Scenario: Undo before saving
+- **WHEN** a user changes the title and undoes the change before the request starts
+- **THEN** the status changes from “Saved” to “Not saved” and back to “Saved” without sending a request
+
+#### Scenario: The last save fails on the way out
+- **WHEN** a user follows a link while a change is pending and saving fails
+- **THEN** the editor keeps the change, explains the failure and offers to retry, cancel leaving or discard the changes
+- **AND** a successful retry continues to the original destination
+
+#### Scenario: Back without a connection
+- **WHEN** a user edits a draft offline and goes back in the browser
+- **THEN** the editor asks before losing the changes and cancelling keeps them available to edit and retry
+- **AND** discarding leaves without sending the discarded changes
+
+#### Scenario: Another device has edited the draft
+- **WHEN** the server has a different version and the user tries to leave
+- **THEN** the editor asks before losing the local version and the user can stay to save it as a copy
 
 ### Requirement: Own drafts only
 The drafts of a project SHALL only be given to the account they belong to.

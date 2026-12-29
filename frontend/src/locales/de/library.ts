@@ -414,6 +414,9 @@ const texts: Texts = {
   'All pages': 'Alle Seiten',
   Redo: 'Wiederholen',
   'Not saved': 'Nicht gespeichert',
+  'Unsaved changes': 'Ungespeicherte Änderungen',
+  'If you leave now, you will lose your unsaved changes.':
+    'Beim Verlassen gehen deine ungespeicherten Änderungen verloren.',
   'Could not open the draft. {message}': 'Der Entwurf konnte nicht geöffnet werden. {message}',
   'To all drafts': 'Zu allen Entwürfen',
   'All collages, books and films': 'Alle Collagen, Bücher, Filme',

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import NewCreationDialog from '../../features/creations/NewCreationDialog'
 import * as api from '../../shared/api/creations'
 import * as soundsApi from '../../shared/api/sounds'
@@ -80,12 +80,15 @@ afterEach(() => vi.useRealTimers())
 const show = (element: React.ReactNode, path = '/creations/one') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/creations/:id" element={<CreationEditor />} />
-          <Route path="/new" element={element} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter(
+          [
+            { path: '/creations/:id', element: <CreationEditor /> },
+            { path: '/new', element },
+          ],
+          { initialEntries: [path] }
+        )}
+      />
     </QueryClientProvider>
   )
 

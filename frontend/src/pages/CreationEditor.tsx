@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import Loading from '../components/Loading'
+import ModalShell from '../components/modals/ModalShell'
 import { OverflowMenu } from '../components/OverflowMenu'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
@@ -25,7 +27,7 @@ import ExportCreationDialog from '../features/creations/ExportCreationDialog'
 import FilmPreview from '../features/creations/FilmPreview'
 import { FilmPanel, ItemPanel, PagePanel } from '../features/creations/Panel'
 import Stage from '../features/creations/Stage'
-import { openDraft, useDraft, type SaveState } from '../features/creations/useDraft'
+import { useDraft, type SaveState } from '../features/creations/useDraft'
 import PageOverview from '../features/creations/PageOverview'
 import { usePictures } from '../features/creations/usePictures'
 import { ProgressSlot } from '../features/hub/progressSlot'
@@ -34,6 +36,7 @@ import MusicDialog, { SOUNDS_KEY } from '../features/creations/MusicDialog'
 import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
 import {
   createCreation,
+  fetchCreation,
   type Creation,
   type CreationItem,
   type CreationPage,
@@ -49,6 +52,7 @@ import LoadFailed from '../components/LoadFailed'
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: t('Saved'),
+  unsaved: t('Not saved'),
   saving: t('Saving…'),
   conflict: t('Not saved'),
   failed: t('Not saved'),
@@ -59,12 +63,10 @@ export default function CreationEditor() {
   const { id = '' } = useParams()
   const query = useQuery({
     queryKey: ['creation', id],
-    queryFn: () => openDraft(id),
-    // The editor keeps the content from here on. A draft opened again is read again.
+    queryFn: () => fetchCreation(id),
+    // A background refresh on reconnect must not replace the open draft.
     gcTime: 0,
-    staleTime: Infinity,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
+    staleTime: 'static',
   })
   if (query.data)
     return (
@@ -215,8 +217,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       setPage(arrange({ ...page, items }, size, known, spacing))
     }
     setAdding(false)
-    // The answer has the edits of the new photos. The change is there after this moment.
-    window.setTimeout(() => void draft.save())
+    // The answer has the edits of the new photos.
+    void draft.save()
   }
   const addText = () => {
     setPage({ items: [...page.items, newText(size, page.background)] })
@@ -232,16 +234,38 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     showPage(to)
   }
 
+  const copied = useRef<{ path: string; title: string; document: Creation['document'] } | null>(
+    null
+  )
   const copy = useMutation({
-    mutationFn: () =>
-      createCreation({
+    mutationFn: async () => {
+      const { id } = await createCreation({
         kind: creation.kind,
         title: t('{title} (copy)', { title: draft.title.trim() || t('Untitled') }).slice(0, 120),
         project_id: creation.project_id,
         document: doc,
-      }),
-    onSuccess: ({ id }) => navigate(`/creations/${id}`, { replace: true }),
+      })
+      return { path: `/creations/${id}`, title: draft.title, document: doc }
+    },
+    onSuccess: (result) => {
+      copied.current = result
+      navigate(result.path, { replace: true })
+    },
   })
+
+  const { saveState, save } = draft
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (saveState === 'saved' || currentLocation.pathname === nextLocation.pathname) return false
+    // A copy resolves a conflict only if it includes every change made while it was saving.
+    const snapshot = copied.current
+    if (saveState !== 'conflict' || snapshot?.path !== nextLocation.pathname) return true
+    return snapshot.title !== draft.title || snapshot.document !== doc
+  })
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (saveState === 'unsaved') void save()
+    if (saveState === 'saved') blocker.proceed()
+  }, [blocker, saveState, save])
 
   const { undo, redo } = draft
   useEffect(() => {
@@ -325,12 +349,25 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     : { to: '/creations', label: t('To all drafts') }
 
   const beside = !compact || short
+  const problem =
+    saveState === 'conflict' ? (
+      t('This draft was changed on another device. Your changes here are not saved.')
+    ) : saveState === 'failed' ? (
+      <>
+        {t('Could not save the draft.')} {draft.problem}
+      </>
+    ) : null
+  const retry = (
+    <button type="button" onClick={() => void save()} className="btn btn--secondary">
+      {t('Try again')}
+    </button>
+  )
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <header className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
         <h1 className="sr-only">{t('Edit {title}', { title: draft.title })}</h1>
         <div
-          className={`flex h-14 items-center gap-1 px-2 lg:gap-2 lg:px-4 ${compact ? 'phone-bar' : ''}`}
+          className={`flex min-h-14 flex-wrap items-center gap-x-1 px-2 py-1 lg:gap-x-2 lg:px-4 ${compact ? 'phone-bar' : ''}`}
         >
           <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -347,8 +384,11 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             }}
             className="field min-w-0 flex-1 font-semibold lg:max-w-sm"
           />
-          <span role="status" className="field-hint hidden flex-none px-1 sm:block lg:mr-auto">
-            {SAVE_LABELS[draft.saveState]}
+          <span
+            role="status"
+            className={`field-hint mt-0 flex-none px-1 ${!beside || narrow ? 'order-last w-full text-center' : 'mr-auto w-36'}`}
+          >
+            {SAVE_LABELS[saveState]}
           </span>
           {/* A phone upright has no room for it beside the title. The other pages show it. */}
           {beside ? <ProgressSlot /> : null}
@@ -366,14 +406,27 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         </div>
       </header>
 
-      {draft.saveState === 'conflict' ? (
+      {blocker.state === 'blocked' && problem ? (
+        createPortal(
+          <ModalShell
+            danger
+            title={t('Unsaved changes')}
+            onClose={blocker.reset}
+            primaryLabel={t('Discard changes')}
+            onPrimary={blocker.proceed}
+            footerLeft={saveState === 'failed' ? retry : null}
+          >
+            <p role="alert">{problem}</p>
+            <p className="mt-2">{t('If you leave now, you will lose your unsaved changes.')}</p>
+          </ModalShell>,
+          document.body
+        )
+      ) : saveState === 'conflict' ? (
         <div
           role="alert"
           className="message message--warning m-2 flex flex-wrap items-center gap-2"
         >
-          <span className="min-w-48 flex-1">
-            {t('This draft was changed on another device. Your changes here are not saved.')}
-          </span>
+          <span className="min-w-0 grow basis-48">{problem}</span>
           <button
             type="button"
             onClick={() => copy.mutate()}
@@ -386,18 +439,10 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             {t('Open the other version')}
           </button>
         </div>
-      ) : draft.saveState === 'failed' ? (
+      ) : saveState === 'failed' ? (
         <div role="alert" className="message message--danger m-2 flex flex-wrap items-center gap-2">
-          <span className="min-w-48 flex-1">
-            {t('Could not save the draft.')} {draft.problem}
-          </span>
-          <button
-            type="button"
-            onClick={() => void draft.save()}
-            className="btn btn--secondary btn--compact"
-          >
-            {t('Try again')}
-          </button>
+          <span className="min-w-0 grow basis-48">{problem}</span>
+          {retry}
         </div>
       ) : null}
       {copy.error ? (

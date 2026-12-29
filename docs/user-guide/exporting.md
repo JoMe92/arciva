@@ -218,7 +218,9 @@ A collage, a book or a film is a draft: Arciva keeps it, and you change it later
 - **Text:** lines break only where you press Enter. There is one font, with Latin, Greek and Cyrillic letters. Emoji are not possible.
 - **Show what the apps cover** marks the areas of a 9:16 page where Instagram and TikTok put their own buttons. They are approximate, and change with the apps.
 
-The draft saves itself. If you changed it on two devices at the same time, Arciva tells you and offers to keep yours as a copy.
+The draft saves itself. The header shows **Not saved** as soon as you make a change and **Saved** when it reaches Arciva. If saving fails when you go back, **Try again** saves the draft before you leave. **Cancel** keeps you in the editor. **Discard changes** leaves without the unsaved changes.
+
+If you changed the draft on two devices at the same time, Arciva tells you and offers to keep yours as a copy.
 
 **Export** makes JPEG or PNG files, or one PDF with all pages. Pages in centimetres have 300 dpi. The files have the current edits of the photos: those of the project the draft was started in, or in the library those of the project a photo was added to last. The small pictures in the list of drafts show the photos without edits. Videos cannot be used.
 

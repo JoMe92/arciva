@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { bookPages, newBook } from '../../features/creations/document'
 import NewCreationDialog from '../../features/creations/NewCreationDialog'
 import * as api from '../../shared/api/creations'
@@ -44,12 +44,15 @@ beforeEach(() => {
 const show = (element: React.ReactNode, path: string) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/creations/:id" element={<CreationEditor />} />
-          <Route path="/new" element={element} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter(
+          [
+            { path: '/creations/:id', element: <CreationEditor /> },
+            { path: '/new', element },
+          ],
+          { initialEntries: [path] }
+        )}
+      />
     </QueryClientProvider>
   )
 

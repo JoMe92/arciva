@@ -388,7 +388,8 @@ class LibraryTest {
             after.run(listOf(Statement.of("INSERT INTO photos (id, scope, state) VALUES ('other', '', 'here')") to emptyList()))
             assertEquals(setOf(1L), after.removed("").map { it.mediaId }.toSet())
             look(after, "", item(1, "a.jpg"), item(2, "b.jpg"))
-            assertEquals(mapOf("a.jpg" to "removed", "b.jpg" to "here", null to "here"), after.photos("").associate { it.name to it.state })
+            // The row without a file is gone.
+            assertEquals(mapOf("a.jpg" to "removed", "b.jpg" to "here", "" to "gone"), after.photos("").associate { it.name to it.state })
             after.run(listOf(setState("removed", "b.jpg")))
         }
         // And once more, after a write in the new one.

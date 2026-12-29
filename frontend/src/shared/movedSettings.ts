@@ -42,6 +42,8 @@ export const MOVES: readonly string[] = [
 export const STAYS: readonly string[] = [
   // Changes that were not sent. The library of the phone has those that nobody may lose.
   'arciva:unsaved:',
+  // The next server may be a newer one.
+  'arciva:server-is-old',
   'arciva-welcomed-',
   'arciva-phone-ai-asked-',
   'arciva-phone-ai-no-',

@@ -4,6 +4,7 @@ import { SIMPLE_SIZES } from '../../grain/films'
 import { GrainFilms } from '../../grain/GrainFilms'
 import { useKnowsFilms } from '../../grain/support'
 import { useEditGroup, useEditPanel } from '../editContext'
+import { OldServerNote } from '../OldServerNote'
 import { QuickFixGroup } from '../QuickFixGroup'
 import { SliderControl } from '../QuickFixSlider'
 
@@ -18,11 +19,20 @@ export function GrainGroup() {
 /** Only there while the tool is open. */
 function GrainControls() {
   const knowsFilms = useKnowsFilms()
+  const { saved, serverIsOld } = useEditPanel()
+  // Grain like film that waits for the update can still be changed.
+  if (serverIsOld && !saved.grain.profile)
+    return (
+      <>
+        <OldServerNote text={t('Grain like film needs an update of the server.')} />
+        <SimpleGrain />
+      </>
+    )
   if (knowsFilms === null) return <div className="min-h-32" />
   return knowsFilms ? <GrainFilms /> : <SimpleGrain />
 }
 
-/** What a renderer before 0.9 can do. */
+/** What a renderer before 0.9 can do, and a server before 0.56. */
 function SimpleGrain() {
   const { state, set, common } = useEditGroup('grain')
   const { saved, disabled, change } = useEditPanel()

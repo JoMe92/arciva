@@ -1,3 +1,4 @@
+import { isServerOld } from '../../../shared/api/oldServer'
 import {
   COLOR_GRADING_DEFAULTS,
   HSL_DEFAULTS,
@@ -61,6 +62,8 @@ const changedToning = ({ colorGrading, splitToning }: Toning): Partial<Toning> =
 /** Switches a photo or a layer. The other side keeps its values. */
 export function showInBlackWhite<T extends Edited>(state: T, enabled: boolean): T {
   const { aside, ...mix } = state.blackWhite
+  // An older server would lose what waits here. As in the app before, all values stay in use then.
+  if (isServerOld() && !aside) return { ...state, blackWhite: { ...mix, enabled } }
   const colors = together(colorsOf(state), aside)
   const waiting: Partial<Toning> = {
     ...(aside?.colorGrading && { colorGrading: aside.colorGrading }),

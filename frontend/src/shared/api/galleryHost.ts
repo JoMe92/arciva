@@ -1,3 +1,4 @@
+import { requireFeature } from './features'
 import { request } from './request'
 
 /** The small server in the internet that shows galleries. */
@@ -31,13 +32,17 @@ export const fetchGalleryHost = () => request<GalleryHost>(PATH)
 export const connectGalleryHost = (body: { address: string; key: string }) =>
   request<GalleryHost>(PATH, { method: 'PUT', body: JSON.stringify(body) })
 
-export const setUpAtFly = (body: {
+export const setUpAtFly = async (body: {
   token: string
   name: string
   organisation: string
   /** Only connects to one that is there. */
   existing: boolean
-}) => request<GalleryHost>(`${PATH}/fly`, { method: 'POST', body: JSON.stringify(body) })
+}) => {
+  // An older server would set up a new one instead.
+  if (body.existing) await requireFeature('gallery-host-again')
+  return request<GalleryHost>(`${PATH}/fly`, { method: 'POST', body: JSON.stringify(body) })
+}
 
 /** Whether Fly.io could load the image for a new one. */
 export const fetchGalleryHostImage = () =>

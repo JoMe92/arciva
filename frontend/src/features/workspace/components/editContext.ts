@@ -34,6 +34,8 @@ export type EditPanel = {
   stored: QuickFixState | null
   disabled: boolean
   cropping: boolean
+  /** It would lose looks as a step, lines for the perspective, and grain like film. */
+  serverIsOld: boolean
   /** The sliders act on a layer and not on the photo. */
   onLayer: boolean
   photo: ProfilePhoto | null

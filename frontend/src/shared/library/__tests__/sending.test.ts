@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LOOK } from '../../api/__tests__/oldEdits'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
 import { beforeCall, edit, GRAIN, JUNE, mark, ONE, P, Q, ruleFor, start, THREE, TWO } from './start'
@@ -55,6 +56,47 @@ describe('edits', () => {
     const [{ body }] = server.asked('POST', /device-changes/)
     expect(body.photos).toMatchObject([{ edits: { base: GRAIN, now: { texture: 7 } } }])
   })
+
+  it.each([
+    ['server-old', { features: [] as string[] }],
+    ['connection', { featuresStatus: 503 }],
+  ])(
+    'wait for a server that would lose a part of them, while stars and others arrive: %s',
+    async (reason, trouble) => {
+      const look = { ...LOOK, texture: 3 }
+      Object.assign(server, trouble)
+      server.photo(ONE, JUNE, { project: P })
+      server.photo(TWO, JUNE, { project: P })
+      phone.photo({ id: ONE, rule: 'camera' })
+      phone.photo({ id: TWO, rule: 'camera' })
+      phone.rules = [ruleFor(P)]
+      const { ask, currentLibrary, sendLibrary } = await start(phone, server)
+      await ask(...edit(P, ONE, look))
+      await ask(...edit(P, TWO, { texture: 7 }))
+      await ask(...mark(P, [ONE], { rating: 4 }))
+      await ask(`/v1/projects/${P}/assets/${TWO}/versions`, 'PUT', { name: 'A', adjustments: look })
+      phone.uploaded(ONE)
+      phone.uploaded(TWO)
+      await sendLibrary()
+      expect(server.marks(P, TWO)?.edits).toEqual({ quick_fix: { texture: 7 } })
+      expect(server.marks(P, ONE)).toMatchObject({ rating: 4, edits: null })
+      expect(server.versions).toEqual([])
+      expect(changes()).toEqual([
+        { kind: 'phone-edits', photo: ONE, project: P },
+        { kind: 'version', photo: TWO, project: P },
+      ])
+      const { waitingChanges } = await import('../sync')
+      const waiting = await waitingChanges((await currentLibrary())!)
+      expect(waiting.map((change) => change.reason)).toEqual([reason, reason])
+
+      // The server was updated while the app is open.
+      Object.assign(server, { features: ['look-steps'], featuresStatus: 200 })
+      await sendLibrary()
+      expect(server.marks(P, ONE)?.edits).toEqual({ quick_fix: look })
+      expect(server.versions).toEqual([{ photo: TWO, name: 'A' }])
+      expect(changes()).toEqual([])
+    }
+  )
 
   it('do not lose against stars that were set later', async () => {
     phone.photo({ id: ONE, rule: 'camera' })

@@ -3,11 +3,21 @@ import { formatPercent } from '../../../../shared/format'
 import { t } from '../../../../shared/i18n'
 import { useEditPanel, useWholeEdits } from '../editContext'
 import { LooksTool } from '../LooksTool'
+import { OldServerNote } from '../OldServerNote'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 export function LooksGroup() {
-  const { stored, saved, photo, disabled, sliderEvents, slideWhole, onApplyLook, onNotify } =
-    useEditPanel()
+  const {
+    stored,
+    saved,
+    photo,
+    disabled,
+    sliderEvents,
+    slideWhole,
+    onApplyLook,
+    onNotify,
+    serverIsOld,
+  } = useEditPanel()
   const [isFarAway, setFarAway] = useState(false)
   const toolRef = useRef<HTMLDivElement | null>(null)
   const whole = useWholeEdits((edits) => edits)
@@ -40,10 +50,26 @@ export function LooksGroup() {
       }
     >
       <div ref={toolRef}>
+        {serverIsOld ? (
+          <OldServerNote
+            action={
+              look ? (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onApplyLook(null)}
+                  className="btn btn--secondary btn--compact"
+                >
+                  {t('Remove the look')}
+                </button>
+              ) : null
+            }
+          />
+        ) : null}
         <LooksTool
           state={stored && whole}
           saved={stored && saved}
-          disabled={disabled}
+          disabled={disabled || serverIsOld}
           photo={photo}
           onApply={onApplyLook}
           onNotify={onNotify}

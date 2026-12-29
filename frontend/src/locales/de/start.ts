@@ -275,6 +275,13 @@ const texts: Texts = {
   '{waiting} not saved yet': '{waiting} noch nicht gespeichert',
   'No connection': 'Keine Verbindung',
   'The server does not answer': 'Der Server antwortet nicht',
+  'The server has not answered yet. Try again.':
+    'Der Server hat noch nicht geantwortet. Versuche es noch einmal.',
+  'The server needs an update to save this': 'Der Server braucht ein Update, um das zu speichern',
+  'The server needs an update for this. Update Arciva there first.':
+    'Der Server braucht dafür ein Update. Aktualisiere zuerst dort Arciva.',
+  'The server needs an update for this. Arciva does not send it, as a part would be lost.':
+    'Der Server braucht dafür ein Update. Arciva sendet es nicht, weil ein Teil verloren ginge.',
   '{why}. {what}. Arciva keeps the changes on this device and tries again by itself.':
     '{why}. {what}. Arciva behält die Änderungen auf diesem Gerät und versucht es von selbst noch einmal.',
   '{waiting} unsaved': '{waiting} ungespeichert',

@@ -178,6 +178,15 @@ it('puts "Phone photos" into the one of this phone', async () => {
   }
 })
 
+it('does not bring back a photo that was removed from Arciva here', async () => {
+  const page = await used()
+  const { text } = await save(page)
+  await rate(page, P, ONE, 1)
+  phone.db.exec(`UPDATE photos SET state = 'removed' WHERE id = '${ONE}'`)
+  await page.read(text)
+  expect(links()[0]).toMatchObject({ sha256: RED, state: 'removed' })
+})
+
 it('says nothing about accounts, servers and places', async () => {
   const page = await used()
   phone.db.exec(`INSERT INTO facts (scope, name, value) VALUES ('', 'login', 'secret mark'),

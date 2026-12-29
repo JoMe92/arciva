@@ -301,6 +301,7 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
   - The same photo is found by its checksum, whatever its name or album is. For photos that are not on the phone, the stars and edits wait until they come.
   - What is newer on the phone stays. Edits that are replaced stay as the version "Before reading a file". What was never set on one side comes from the other.
   - The same file can be read twice, and changes nothing then.
+  - A photo that was removed from Arciva on this phone stays removed. The file itself does not say which photos were removed, because nobody could tell whether that is newer than what the user has done here since then.
   - "Phone photos" of the file goes into the one of this phone.
 - **No backup by Android.** The app has the backup of the system switched off, and it would take nothing above 25 MB. It stays off. The protection of edits without a server is "Save as a file".
 

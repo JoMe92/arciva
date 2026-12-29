@@ -102,6 +102,12 @@ After a slider was moved with mouse or finger, the keys SHALL belong to the phot
 - **WHEN** a user clicks "Edit" beside an open photo and then presses the right arrow key
 - **THEN** the next photo opens, and "Edit" stays chosen
 
+#### Scenario: Focused project divider
+- **WHEN** a user focuses either side panel divider in a project and presses Left or Right
+- **THEN** the divider moves in that direction within its limits, keeping focus, the current photo and the selection even with Shift held
+- **AND** Enter or Space collapses the panel or restores its chosen width
+- **AND** while collapsed, the arrow towards the photo restores the panel and the other arrow leaves it collapsed
+
 #### Scenario: Closed panels
 - **WHEN** both panels of a project are closed and a user goes through the page with the Tab key
 - **THEN** only controls that can be seen get the focus

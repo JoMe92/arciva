@@ -147,6 +147,8 @@ To see the photo without edits or to export with `E`, choose **Photo** in the la
 | `,` / `.` | Harder / softer edge of the mask brush |
 | `Esc` | Put the tool away |
 
+If your keyboard needs `AltGr` to type `[` or `]`, use it as usual to change the brush size.
+
 While a tool is active on the photo, the arrow keys, `Home` and `End` stay on that photo. Rating shortcuts are paused too. Use `Tab` to reach a handle, such as the source of a repair, and the arrow keys to move it. Press `Esc` to put the tool away. Closing its section or the editing panel also ends it. The mask brush stays ready while you adjust the same layer.
 
 ### Mask and repair handles
@@ -200,6 +202,8 @@ On a wide screen, use `Tab` to reach a divider.
 | `Alt` + `[` / `]` | Hide / show the left panel |
 | Left / Right arrows | Resize the panel at the focused divider |
 | `Enter` / `Space` | Hide or show the panel at the divider |
+
+Left and Right move the divider in the direction of the arrow. When a panel is closed, the arrow towards the photo opens it at its previous width. Your photo and selection stay the same.
 
 ### Sliders and curves
 

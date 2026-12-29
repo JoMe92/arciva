@@ -11,10 +11,11 @@ export const isTyping = (target: EventTarget | null) =>
       'textarea, select, input:not([type="range"], [type="checkbox"], [type="radio"])'
     ))
 
-/** Whether the key changes the slider, or the choice of a group, that has the focus. */
+/** Sliders, dividers and groups keep their navigation keys even when already at a limit. */
 export const movesControl = ({ key, target }: KeyboardEvent) =>
   target instanceof HTMLElement &&
-  ((/^(Arrow|Page|Home$|End$)/.test(key) && target.matches('input[type="range"]')) ||
+  ((/^(Arrow|Page|Home$|End$)/.test(key) &&
+    target.matches('input[type="range"], [role="separator"]')) ||
     (/^(Arrow| $)/.test(key) && target.matches('input[type="radio"]')))
 
 /**

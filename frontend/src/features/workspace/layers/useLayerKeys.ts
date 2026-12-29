@@ -39,17 +39,21 @@ export function useLayerKeys({
     const handleKeyDown = (event: KeyboardEvent) => {
       const { local, onNotice } = latest.current
       if (isTyping(event.target) || coversPhotos()) return
-      if (event.key === 'Alt' && onLayer && painting) {
+      const altGraph = event.getModifierState('AltGraph') || (event.ctrlKey && event.altKey)
+      if (event.key === 'Alt' && !altGraph && onLayer && painting) {
         // Some browsers would open their menu.
         event.preventDefault()
         event.stopImmediatePropagation()
         local.setSwapped(true)
         return
       }
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+      if (event.metaKey || event.shiftKey) return
       const key = event.key.toLowerCase()
+      const resize = painting && (key === smaller || key === larger)
+      // Some layouts need AltGr for the brackets. Leave every other modified key alone.
+      if ((event.ctrlKey || event.altKey || altGraph) && !(resize && altGraph)) return
       let done = true
-      if (painting && (key === smaller || key === larger)) {
+      if (resize) {
         local.setBrush({ ...local.brush, size: brushStep(local.brush.size, key === larger) })
       } else if (local.part?.type === 'brush' && (key === harder || key === softer)) {
         local.setBrush({ ...local.brush, softness: brushStep(local.brush.softness, key === softer) })

@@ -130,6 +130,11 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 - **THEN** `B` takes the brush, `E` lets the brush take away, Alt changes between both while it is held, `M` shows or hides the mask, `O` changes between lightening and darkening on a layer of Dodge & Burn, and `[` and `]` change the size of the brush
 - **AND** without a layer, `B` shows the photo without edits and `E` exports
 
+#### Scenario: Brush size on a keyboard with AltGr
+- **WHEN** a mask or repair brush is active and the user types `[` or `]` with AltGr, including when the browser reports Ctrl + Alt
+- **THEN** the brush size changes, the panel stays in place and the chosen painting mode stays active
+- **AND** Alt with a bracket still hides or shows the left panel when AltGr is absent
+
 #### Scenario: Set the soft edge on the photo
 - **WHEN** the brush of a mask is active for adding or removing, even while another part of the layer is open
 - **THEN** `,` makes the edge harder and `.` makes it softer by five points on the scale from 0 to 100

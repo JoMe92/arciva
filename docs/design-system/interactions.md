@@ -222,8 +222,11 @@ Buttons in the header that would change photos wait: they are disabled and keep 
 - Deleting, duplicating and inverting are in the menu of the layer, as they are needed rarely.
 - The order of layers is changed by dragging the handle of a row, or with the arrow keys on it.
 - `B` paints with the brush, `E` takes away with it, and `Alt` changes between both while it is held. `M` shows or hides the mask and `O` changes between lightening and darkening in Dodge & Burn.
-- With the mask brush active, `[` and `]` change its size. A comma (`,`) makes its edge harder and a period (`.`) makes it softer. The preview appears on the photo without moving focus or opening "Mask" over another part. In a number field both marks belong to the number (`useLayerKeys.ts`, LAYER-5, INPUT-7).
+- With a mask or repair brush active, `[` and `]` change its size. Accept the brackets also on keyboards that need AltGr. Browsers can report AltGr as Ctrl + Alt. Only the two bracket characters have this exception. Keep plain Alt with a bracket for the left panel.
+- For a mask brush, a comma (`,`) makes its edge harder and a period (`.`) makes it softer. The preview appears on the photo without moving focus or opening "Mask" over another part. In a number field both marks belong to the number (`useLayerKeys.ts`, LAYER-5, INPUT-7).
 
 ## Panels
 
 The panels beside the photo of a project can be collapsed to a rail and made wider or narrower: with their arrow, by dragging the line between panel and photo, by a double click on that line, and with the keyboard on the line. What the user chose is kept on this device (SCREEN-9).
+
+Tab to either divider. Left and Right move the line in the same direction as a drag. Enter or Space collapses the panel or restores its width. On a collapsed panel, moving the line towards the photo restores the panel. Keep focus on the divider and leave the photo and selection alone, even at the edge or with Shift held (INPUT-7, KEY-2).

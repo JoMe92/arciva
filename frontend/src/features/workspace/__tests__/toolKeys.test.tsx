@@ -120,3 +120,105 @@ it('keeps Delete in a value field or on the slider until focus returns to the ph
   await act(async () => void fireEvent.keyDown(document.body, { key: 'Delete' }))
   expect(remove).toHaveBeenCalledOnce()
 })
+
+it.each([
+  ['Resize Project Overview panel', 'ArrowRight', 'ArrowLeft'],
+  ['Resize photo panel', 'ArrowLeft', 'ArrowRight'],
+])('keeps focus, photo and selection while using %s (SCREEN-9)', async (name, widen, narrow) => {
+  await openSmallProject([file('a'), file('b'), file('c')])
+  fireEvent.keyDown(document.body, { key: 'ArrowRight', shiftKey: true })
+  const divider = screen.getByRole('separator', { name })
+  const width = () => Number(divider.getAttribute('aria-valuenow'))
+  const initial = width()
+  const marks = ['a', 'b', 'c'].map((id) =>
+    screen.getByRole('button', { name: `Select ${id}.jpg` })
+  )
+  const press = (key: string, shiftKey = false) => {
+    fireEvent.keyDown(divider, { key, shiftKey })
+    expect(divider).toHaveFocus()
+    expect(screen.getByText('2 of 3')).toBeInTheDocument()
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    for (const mark of marks) expect(mark).toBeInTheDocument()
+    expect(marks.map((mark) => mark.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'true',
+      'false',
+    ])
+  }
+  divider.focus()
+  press(widen)
+  expect(width()).toBeGreaterThan(initial)
+  press(narrow, true)
+  expect(width()).toBe(initial)
+  press('ArrowUp')
+  press('ArrowDown', true)
+  press('Enter')
+  expect(divider).toHaveAttribute('aria-valuetext', 'Collapsed')
+  press(narrow)
+  expect(divider).toHaveAttribute('aria-valuetext', 'Collapsed')
+  press(widen)
+  expect(width()).toBe(initial)
+  press(' ')
+  expect(divider).toHaveAttribute('aria-valuetext', 'Collapsed')
+  press(' ')
+  expect(width()).toBe(initial)
+
+  const current = screen.getByRole('button', { name: 'Open b.jpg' })
+  current.focus()
+  fireEvent.keyDown(current, { key: 'ArrowRight' })
+  expect(screen.getByRole('button', { name: 'Open c.jpg' })).toHaveFocus()
+  expect(screen.getByText('1 selected')).toBeInTheDocument()
+})
+
+it.each(['mask', 'repair'])(
+  'keeps AltGr brackets on the %s brush and Alt on the panel',
+  async (tool) => {
+    await openSmallProject([file('photo')])
+    const ctrlAlt = { ctrlKey: true, altKey: true }
+    expect(fireEvent.keyDown(document.body, { key: '[', ...ctrlAlt })).toBe(true)
+    fireEvent.keyDown(document.body, { key: 'q' })
+    if (tool === 'mask') {
+      fireEvent.click(await screen.findByRole('button', { name: 'New layer' }))
+      const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
+      fireEvent.click(within(choice).getByRole('button', { name: /^Brush/ }))
+    } else {
+      fireEvent.click(await screen.findByRole('tab', { name: 'Retouch' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Heal' }))
+    }
+    const divider = screen.getByRole('separator', { name: 'Resize Project Overview panel' })
+    const width = divider.getAttribute('aria-valuenow')
+    const size = screen.getByRole('slider', { name: 'Size' }) as HTMLInputElement
+    const initial = Number(size.value)
+    size.focus()
+    expect(fireEvent.keyDown(size, { key: 'Alt', ...ctrlAlt })).toBe(true)
+    fireEvent.keyDown(size, { key: '[', ...ctrlAlt })
+    if (tool === 'mask') {
+      expect(screen.getByRole('button', { name: 'Add', pressed: true })).toBeInTheDocument()
+    }
+    fireEvent.keyUp(size, { key: 'Alt' })
+    expect(Number(size.value)).toBeLessThan(initial)
+    expect(divider).toHaveAttribute('aria-valuenow', width)
+    const larger = new KeyboardEvent('keydown', {
+      key: ']',
+      altKey: true,
+      modifierAltGraph: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    expect(larger.getModifierState('AltGraph')).toBe(true)
+    fireEvent(size, larger)
+    expect(Number(size.value)).toBe(initial)
+    expect(size).toHaveFocus()
+    expect(size).toHaveAttribute('aria-keyshortcuts', '[ ]')
+    expect(fireEvent.keyDown(size, { key: '.', ...ctrlAlt })).toBe(true)
+    fireEvent.keyDown(size, { key: ']' })
+    expect(Number(size.value)).toBeGreaterThan(initial)
+    fireEvent.keyDown(size, { key: '[' })
+    expect(Number(size.value)).toBe(initial)
+    fireEvent.keyDown(size, { key: '[', altKey: true })
+    expect(divider).toHaveAttribute('aria-valuetext', 'Collapsed')
+    fireEvent.keyDown(size, { key: ']', altKey: true })
+    expect(divider).toHaveAttribute('aria-valuenow', width)
+    expect(Number(size.value)).toBe(initial)
+  }
+)

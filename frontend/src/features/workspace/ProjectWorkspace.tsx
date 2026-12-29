@@ -1414,7 +1414,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!event.altKey || isTyping(event.target) || coversPhotos()) return
+      // AltGr can produce the brackets themselves, including as Ctrl + Alt.
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (event.getModifierState('AltGraph') || isTyping(event.target) || coversPhotos()) return
       if (event.key === '[') {
         event.preventDefault()
         setLeftPanelCollapsed(true)
@@ -1510,48 +1512,31 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [rightPanelCollapsed, rightPanelWidth]
   )
 
-  const handleLeftHandleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === 'ArrowLeft') {
-        if (leftPanelCollapsed) return
-        event.preventDefault()
-        setLeftPanelWidth((prev) => clampNumber(prev - RESIZE_STEP, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        setLeftPanelCollapsed(false)
-        setLeftPanelWidth((prev) => clampNumber(prev + RESIZE_STEP, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
-      } else if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        setLeftPanelCollapsed(!leftPanelCollapsed)
-      }
-    },
-    [leftPanelCollapsed, setLeftPanelCollapsed]
-  )
-
-  const handleRightHandleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (event.key === 'ArrowLeft') {
-        if (rightPanelCollapsed) return
-        event.preventDefault()
-        setRightPanelWidth((prev) =>
-          clampNumber(prev - RESIZE_STEP, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH)
-        )
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        if (rightPanelCollapsed) {
-          setRightPanelCollapsed(false)
-          return
-        }
-        setRightPanelWidth((prev) =>
-          clampNumber(prev + RESIZE_STEP, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH)
-        )
-      } else if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        setRightPanelCollapsed(!rightPanelCollapsed)
-      }
-    },
-    [rightPanelCollapsed, setRightPanelCollapsed]
-  )
+  const handlePanelKeyDown = (side: Side, event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const left = side === 'left'
+    const collapsed = left ? leftPanelCollapsed : rightPanelCollapsed
+    const setCollapsed = left ? setLeftPanelCollapsed : setRightPanelCollapsed
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      setCollapsed(!collapsed)
+      return
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    // Like a drag, moving the divider to the left widens the panel on the right.
+    const wider = left ? event.key === 'ArrowRight' : event.key === 'ArrowLeft'
+    if (collapsed) {
+      if (wider) setCollapsed(false)
+      return
+    }
+    const step = wider ? RESIZE_STEP : -RESIZE_STEP
+    if (left) {
+      setLeftPanelWidth((width) => clampNumber(width + step, LEFT_MIN_WIDTH, LEFT_MAX_WIDTH))
+    } else {
+      setRightPanelWidth((width) => clampNumber(width + step, RIGHT_MIN_WIDTH, RIGHT_MAX_WIDTH))
+    }
+  }
 
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
@@ -2103,7 +2088,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       if (isTyping(event.target)) return
-      // A slider or a choice that was reached with the Tab key keeps the keys that move it.
+      // A focused control keeps its own navigation keys.
       if (movesControl(event)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
       // Goes to the projects, on every page.
@@ -4745,7 +4730,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 tabIndex={0}
                 className="panel-resizer"
                 onPointerDown={handleLeftHandlePointerDown}
-                onKeyDown={handleLeftHandleKeyDown}
+                onKeyDown={(event) => handlePanelKeyDown('left', event)}
                 onDoubleClick={() => setLeftPanelCollapsed(!leftPanelCollapsed)}
               />
             )}
@@ -4824,7 +4809,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 tabIndex={0}
                 className="panel-resizer"
                 onPointerDown={handleRightHandlePointerDown}
-                onKeyDown={handleRightHandleKeyDown}
+                onKeyDown={(event) => handlePanelKeyDown('right', event)}
                 onDoubleClick={() => setRightPanelCollapsed(!rightPanelCollapsed)}
               />
             )}

@@ -4,11 +4,13 @@ import { Link } from 'react-router-dom'
 import AiSettings from '../../features/ai/AiSettings'
 import RecognitionSettings from '../../features/things/RecognitionSettings'
 import ModalShell from './ModalShell'
+import LoadFailed from '../LoadFailed'
+import Loading from '../Loading'
 import Section from '../Section'
 import SectionNav from '../SectionNav'
 import { useAuth } from '../../features/auth/AuthContext'
 import { requireBase } from '../../shared/api/base'
-import { request } from '../../shared/api/request'
+import { fetchOriginalsSize } from '../../shared/api/hub'
 import type { SettingsSection } from '../../shared/api/agent'
 import AnalogSettings from '../AnalogSettings'
 import AppearanceSettings from '../AppearanceSettings'
@@ -60,6 +62,49 @@ const Part = ({ id, children }: { id: string; children: React.ReactNode }) => (
   </div>
 )
 
+function DownloadOriginals() {
+  const { data, isPending, error, refetch, isFetching } = useQuery({
+    queryKey: ['originals-size'],
+    queryFn: fetchOriginalsSize,
+  })
+  return (
+    <Section
+      title={t('Download all originals')}
+      hint={t(
+        'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.'
+      )}
+    >
+      {isPending ? (
+        <Loading>{t('Loading the download size…')}</Loading>
+      ) : error ? (
+        <LoadFailed onRetry={refetch} busy={isFetching}>
+          {t('Could not load the download size. {message}', { message: error.message })}
+        </LoadFailed>
+      ) : null}
+      {data ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {data.photos ? (
+            <a
+              href={requireBase('/v1/image-hub/originals.zip')}
+              download
+              className="btn btn--secondary"
+            >
+              {t('Download originals')}
+            </a>
+          ) : null}
+          <span className="text-footnote text-text-muted">
+            {data.photos
+              ? count(data.photos, '{n} photo, {value}', '{n} photos, {value}', {
+                  value: formatBytes(data.bytes),
+                })
+              : t('There are no photos yet.')}
+          </span>
+        </div>
+      ) : null}
+    </Section>
+  )
+}
+
 const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   open,
   onClose,
@@ -68,11 +113,6 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
 }) => {
   const { user } = useAuth()
   const [hold, setHold] = React.useState(false)
-  const { data: originals } = useQuery({
-    queryKey: ['originals-size'],
-    enabled: open && canDo('server'),
-    queryFn: () => request<{ photos: number; bytes: number }>('/v1/image-hub/originals'),
-  })
 
   if (!open) return null
 
@@ -159,33 +199,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
                 {t('Choose the app')}
               </Link>
             </Section>
-            <Section
-              title={t('Download all originals')}
-              hint={t(
-                'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.'
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-3">
-                {originals?.photos ? (
-                  <a
-                    href={requireBase('/v1/image-hub/originals.zip')}
-                    download
-                    className="btn btn--secondary"
-                  >
-                    {t('Download originals')}
-                  </a>
-                ) : null}
-                <span className="text-footnote text-text-muted">
-                  {originals
-                    ? originals.photos
-                      ? count(originals.photos, '{n} photo, {value}', '{n} photos, {value}', {
-                          value: formatBytes(originals.bytes),
-                        })
-                      : t('There are no photos yet.')
-                    : null}
-                </span>
-              </div>
-            </Section>
+            <DownloadOriginals />
           </Part>
         </>
       )}

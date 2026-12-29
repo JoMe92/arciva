@@ -20,6 +20,7 @@ import List, { ListRow } from '../../components/List'
 import Section from '../../components/Section'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import LoadFailed from '../../components/LoadFailed'
+import Loading from '../../components/Loading'
 
 type Change = { kind: 'add' } | { kind: 'password' | 'lock' | 'delete'; account: Account }
 
@@ -42,7 +43,10 @@ export default function ServerAccounts() {
 
 function Accounts() {
   const queryClient = useQueryClient()
-  const { data, error, refetch } = useQuery({ queryKey: ACCOUNTS_KEY, queryFn: fetchAccounts })
+  const { data, isPending, error, refetch, isFetching } = useQuery({
+    queryKey: ACCOUNTS_KEY,
+    queryFn: fetchAccounts,
+  })
   const [change, setChange] = useState<Change | null>(null)
   const [done, setDone] = useState<string | null>(null)
 
@@ -137,7 +141,13 @@ function Accounts() {
         'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.'
       )}
     >
-      {error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
+      {isPending ? (
+        <Loading>{t('Loading the accounts…')}</Loading>
+      ) : error ? (
+        <LoadFailed onRetry={refetch} busy={isFetching}>
+          {t('Could not load the accounts. {message}', { message: error.message })}
+        </LoadFailed>
+      ) : null}
       <List label={t('Accounts of this server')}>
         {data?.map((account) => {
           const changed = change?.kind !== 'add' && change?.account.id === account.id

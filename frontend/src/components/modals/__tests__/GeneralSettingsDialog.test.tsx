@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import SecondFactorGate from '../../../features/auth/SecondFactorGate'
@@ -8,7 +8,7 @@ import * as auth from '../../../shared/api/auth'
 import { goBackOnPage } from '../../../shared/back'
 import GeneralSettingsDialog from '../GeneralSettingsDialog'
 
-const user = vi.hoisted(() => ({ id: "1", is_owner: false, new_devices: 0 }))
+const user = vi.hoisted(() => ({ id: '1', is_owner: false, new_devices: 0 }))
 const logout = vi.fn()
 const noteChange = vi.fn()
 vi.mock('../../../features/auth/AuthContext', () => ({
@@ -17,9 +17,6 @@ vi.mock('../../../features/auth/AuthContext', () => ({
 vi.mock('../../../features/galleries/GalleryHostSettings', () => ({ default: () => null }))
 vi.mock('../../../features/ai/AiSettings', () => ({ default: () => <h3>AI</h3> }))
 vi.mock('../../../features/things/RecognitionSettings', () => ({ default: () => null }))
-vi.mock('../../../features/auth/ServerAccounts', () => ({
-  default: () => <h3>Accounts of this server</h3>,
-}))
 vi.mock('../../AnalogSettings', () => ({ default: () => null }))
 vi.mock('../../AppearanceSettings', () => ({ default: () => null }))
 vi.mock('../../AppLockSettings', () => ({ default: () => null }))
@@ -27,7 +24,6 @@ vi.mock('../../BackupSettings', () => ({ default: () => null }))
 vi.mock('../../DatabaseSettings', () => ({ default: () => null }))
 vi.mock('../../NetworkSettings', () => ({ default: () => null }))
 vi.mock('../../OriginalsSettings', () => ({ default: () => null }))
-vi.mock('../../PairSettings', () => ({ default: () => null }))
 vi.mock('../../UpdateSettings', () => ({ default: () => null }))
 vi.mock('../../StorageSettings', () => ({ default: () => null }))
 
@@ -41,17 +37,28 @@ const requests = vi.fn(async (url: string, init?: RequestInit) => {
       : { photos: 0, bytes: 0 }
   )
 })
+
+const answers: Record<string, unknown> = {
+  '/v1/settings/pairs': { stack_pairs: true },
+  '/v1/image-hub/originals': { photos: 2, bytes: 5000 },
+  '/auth/devices': [{ id: 'a', name: 'Firefox on Linux', current: true }],
+  '/auth/accounts': [{ id: '2', email: 'you@example.com', used_bytes: 0 }],
+  '/v1/helpers': { helpers: [{ name: 'Studio', state: 'ready' }] },
+}
+const answer: typeof fetch = async (url) => Response.json(answers[new URL(String(url)).pathname])
+
 beforeEach(() => {
   seen.length = 0
   user.is_owner = false
   user.new_devices = 0
-  vi.stubGlobal('fetch', requests)
+  vi.stubGlobal('fetch', vi.fn(answer))
   Element.prototype.scrollIntoView = function () {
     seen.push(this.id)
   }
 })
 afterEach(() => {
   vi.restoreAllMocks()
+  act(() => onlineManager.setOnline(true))
   Element.prototype.scrollIntoView = original
   vi.unstubAllGlobals()
   vi.clearAllMocks()
@@ -60,21 +67,24 @@ afterEach(() => {
 const parts = () => within(screen.getByRole('navigation', { name: 'Parts of the settings' }))
 const settings = (onClose = vi.fn(), section?: SettingsSection) =>
   render(
-    <QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter>
-      <Routes>
-        <Route
-          path="/"
-          element={<GeneralSettingsDialog open section={section} onClose={onClose} />}
-        />
-        <Route path="*" element={<p>Left Settings</p>} />
-      </Routes>
-    </MemoryRouter>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter>
+        <Routes>
+          <Route
+            path="/"
+            element={<GeneralSettingsDialog open section={section} onClose={onClose} />}
+          />
+          <Route path="*" element={<p>Left Settings</p>} />
+        </Routes>
+      </MemoryRouter>
     </QueryClientProvider>
   )
 
 it('does not confirm a new device below the fold when opening and closing Settings', async () => {
   user.new_devices = 1
+  vi.stubGlobal('fetch', requests)
   const { unmount } = settings()
   await screen.findByRole('button', { name: 'Log out Chrome on Android' })
   expect(parts().getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'true')
@@ -138,7 +148,14 @@ it.each(['optional', 'required'])(
     const back = () => window.dispatchEvent(new PopStateEvent('popstate', { state: { idx: 1 } }))
     const close = vi.fn()
     const required = kind === 'required'
-    if (required) render(<QueryClientProvider client={new QueryClient()}><SecondFactorGate /></QueryClientProvider>)
+    if (required)
+      render(
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <SecondFactorGate />
+        </QueryClientProvider>
+      )
     else {
       user.is_owner = true
       settings(close)
@@ -217,4 +234,83 @@ it('allows cancelling again after a rejected code and keeps the entry for a retr
   expect(button('Turn on second factor…')).toBeEnabled()
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
   expect(close).toHaveBeenCalledOnce()
+})
+
+const pairs = { name: 'Stack RAW and JPEG pairs' }
+const download = { name: 'Download originals' }
+const sections = [
+  ['RAW and JPEG', 'the RAW and JPEG setting'],
+  ['Download all originals', 'the download size'],
+  ['Accounts of this server', 'the accounts'],
+  ['Phones and browsers', 'the phones and browsers'],
+  ['Devices', 'the devices'],
+]
+
+const inSection = (name: string) =>
+  within(screen.getByRole('heading', { name }).closest('section')!)
+
+it('waits for the saved switch, download size and lists before showing their values', async () => {
+  user.is_owner = true
+  settings()
+  for (const [title, missing] of sections)
+    expect(inSection(title).getByRole('status')).toHaveTextContent(`Loading ${missing}…`)
+  expect(screen.queryByRole('switch', pairs)).toBeNull()
+  expect(screen.queryByRole('link', download)).toBeNull()
+  expect(screen.queryByText('There are no photos yet.')).toBeNull()
+  expect(await screen.findByRole('switch', pairs)).toBeChecked()
+  expect(await screen.findByRole('link', download)).toHaveAttribute(
+    'href',
+    expect.stringMatching(/\/v1\/image-hub\/originals\.zip$/)
+  )
+  expect(screen.getByText(/^2 photos, /)).toBeInTheDocument()
+})
+
+it('retries each failed setting in place without repeating the other requests', async () => {
+  user.is_owner = true
+  vi.mocked(fetch).mockImplementation(async () =>
+    Response.json({ detail: 'Busy.' }, { status: 503 })
+  )
+  settings()
+  await inSection('RAW and JPEG').findByRole('alert')
+  expect(screen.queryByRole('switch', pairs)).toBeNull()
+  expect(screen.queryByRole('link', download)).toBeNull()
+  expect(screen.queryByText('There are no photos yet.')).toBeNull()
+  expect(screen.getByRole('link', { name: 'Show devices' })).toBeInTheDocument()
+  vi.mocked(fetch).mockImplementation(answer)
+  for (const [title, missing] of sections) {
+    const alert = await inSection(title).findByRole('alert')
+    expect(alert).toHaveTextContent(`Could not load ${missing}. Busy.`)
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+  }
+  expect(await screen.findByRole('switch', pairs)).toBeChecked()
+  expect(await screen.findByRole('link', download)).toBeInTheDocument()
+  expect(await screen.findByText('you@example.com')).toBeInTheDocument()
+  expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument()
+  expect(await screen.findByText('Studio helps this server.')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(fetch).toHaveBeenCalledTimes(2 * sections.length)
+})
+
+it('resumes offline queries and only shows an empty library after an answer', async () => {
+  user.is_owner = true
+  onlineManager.setOnline(false)
+  vi.mocked(fetch).mockImplementation(async (url) =>
+    String(url).endsWith('/originals') ? Response.json({ photos: 0, bytes: 0 }) : answer(url)
+  )
+  settings()
+  expect(fetch).not.toHaveBeenCalled()
+  for (const [title] of sections)
+    expect(inSection(title).getByRole('status')).toHaveTextContent('No connection')
+  expect(screen.queryByRole('switch', pairs)).toBeNull()
+  expect(screen.queryByText('There are no photos yet.')).toBeNull()
+  act(() => onlineManager.setOnline(true))
+  expect(await screen.findByText('There are no photos yet.')).toBeInTheDocument()
+  expect(await screen.findByRole('switch', pairs)).toBeChecked()
+  expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument()
+  expect(await screen.findByText('you@example.com')).toBeInTheDocument()
+  expect(await screen.findByText('Studio helps this server.')).toBeInTheDocument()
+  expect(screen.queryByRole('link', download)).toBeNull()
+  act(() => onlineManager.setOnline(false))
+  expect(screen.getByRole('switch', pairs)).toBeChecked()
+  expect(screen.queryByText('No connection')).toBeNull()
 })

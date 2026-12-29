@@ -239,6 +239,9 @@ const texts: Texts = {
   'Windows lets every account into {names}.': 'Windows gibt jedem Konto Zugriff auf {names}.',
   // components/PairSettings.tsx
   'RAW and JPEG': 'RAW und JPEG',
+  'Loading the RAW and JPEG setting…': 'Die Einstellung für RAW und JPEG wird geladen…',
+  'Could not load the RAW and JPEG setting. {message}':
+    'Die Einstellung für RAW und JPEG konnte nicht geladen werden. {message}',
   'Stack RAW and JPEG pairs': 'Paare aus RAW und JPEG stapeln',
   'Both files of a shot are shown as one photo, in the library and in all projects.':
     'Beide Dateien einer Aufnahme erscheinen als ein Foto, in der Mediathek und in allen Projekten.',
@@ -401,6 +404,9 @@ const texts: Texts = {
     'Übernimm deine Fotos aus Lightroom, Capture One, Apple Fotos, Google Fotos und anderen, mit Bewertungen, Stichwörtern, Alben und Bearbeitungen.',
   'Choose the app': 'App auswählen',
   'Download all originals': 'Alle Originale herunterladen',
+  'Loading the download size…': 'Größe des Downloads wird geladen…',
+  'Could not load the download size. {message}':
+    'Die Größe des Downloads konnte nicht geladen werden. {message}',
   'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.':
     'Ein ZIP-Archiv mit allen Fotos der Mediathek, so wie sie importiert wurden, mit einem Ordner für jeden Tag. Deine Bearbeitungen sind nicht dabei.',
   '{n} photo, {value}': '{n} Foto, {value}',
@@ -685,6 +691,8 @@ const texts: Texts = {
   'This deletes the account with all of its photos, {value}. It cannot be undone.':
     'Das löscht das Konto mit allen seinen Fotos, {value}. Das lässt sich nicht rückgängig machen.',
   'Accounts of this server': 'Konten dieses Servers',
+  'Loading the accounts…': 'Konten werden geladen…',
+  'Could not load the accounts. {message}': 'Die Konten konnten nicht geladen werden. {message}',
   'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.':
     'Nur du siehst das, weil du den Server eingerichtet hast. Jedes Konto hat seine eigene Mediathek, die niemand sonst sieht.',
   Locked: 'Gesperrt',

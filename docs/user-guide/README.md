@@ -60,6 +60,8 @@ The menu **⋮** at the top right leads to this guide and to **Log out**. **Sett
 
 ## Settings
 
+The **RAW and JPEG** switch appears once Arciva knows your choice. If you see **No connection**, Arciva loads missing settings when you are back online. If a section fails to load, choose **Try again** there. You can keep using the other settings.
+
 - **Appearance:** light, dark, or as your system is set.
 - **Language:** English or German, on this device. “Automatic” follows your browser. The page is loaded again after your changes are saved.
 - **Analog photography:** shows or hides the tools for scans of film, see [Analog photography](film.md#show-the-tools-for-film). It is also in the menu **⋮** of a project.

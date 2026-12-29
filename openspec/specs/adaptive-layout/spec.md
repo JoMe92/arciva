@@ -239,6 +239,19 @@ A page without content SHALL say what it is for and offer the first step, if the
 - **WHEN** a user moves all photos to the trash
 - **THEN** the empty library is shown and the deletion can still be undone
 
+### Requirement: Settings that wait for an answer
+Each part of Settings SHALL say what it is loading until the first answer arrives. If a request fails, that part SHALL say what could not be loaded and offer to retry just that request. Other settings SHALL stay usable.
+
+#### Scenario: Settings open before the server answers
+- **WHEN** the choice for RAW and JPEG or the size of the download of all originals is still unknown
+- **THEN** the section shows what is loading in place of the switch or download
+- **AND** only an answer with zero photos says that there are no photos
+
+#### Scenario: Accounts and devices without a connection
+- **WHEN** the list of accounts, the phones and browsers or the summary of computers that help is waiting for the network
+- **THEN** the missing part says "No connection" and loads by itself when the connection is back
+- **AND** information already shown stays in sight
+
 ### Requirement: Pages without a connection
 A page whose content waits for the network SHALL say that there is no connection, that nothing is lost, and that it loads by itself. It MUST NOT say that there is nothing, nor show a number of photos it does not know. Content that is already loaded SHALL stay.
 

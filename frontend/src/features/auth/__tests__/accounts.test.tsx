@@ -470,7 +470,7 @@ describe('accounts of the server', () => {
     type(/^Password/, 'a-long-password')
     type(/Your own password/, 'mine')
     press('Add account')
-    expect((await screen.findByRole('status')).textContent).toMatch(/you@example.com can log in/)
+    expect(await screen.findByText(/you@example.com can log in/)).toHaveAttribute('role', 'status')
     expect(sent[0].body).toEqual({
       email: 'you@example.com',
       password: 'a-long-password',

@@ -14,6 +14,7 @@ import { useTopDialog } from '../../shared/openDialogs'
 import List, { ListRow } from '../../components/List'
 import Section from '../../components/Section'
 import LoadFailed from '../../components/LoadFailed'
+import Loading from '../../components/Loading'
 
 /** The server writes "Firefox on Windows", or what it knows of it. */
 function nameOf(device: string) {
@@ -25,7 +26,7 @@ function nameOf(device: string) {
 export default function Devices({ titled = true }: { titled?: boolean }) {
   const queryClient = useQueryClient()
   const { user, noteChange } = useAuth()
-  const { data, error, refetch, isFetchedAfterMount, fetchStatus } = useQuery({
+  const { data, error, refetch, isFetchedAfterMount, fetchStatus, isPending, isFetching } = useQuery({
     queryKey: DEVICES_KEY,
     queryFn: fetchDevices,
     refetchOnMount: 'always',
@@ -87,6 +88,13 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
   )
   const content = (
     <>
+      {isPending ? (
+        <Loading>{t('Loading the phones and browsers…')}</Loading>
+      ) : error ? (
+        <LoadFailed onRetry={refetch} busy={isFetching}>
+          {t('Could not load the phones and browsers. {message}', { message: error.message })}
+        </LoadFailed>
+      ) : null}
       <List label={t('Phones and browsers')}>
         {data?.map((device) => (
           <ListRow
@@ -136,7 +144,6 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
           {t('Log out all other devices')}
         </button>
       ) : null}
-      {error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
       {problem ? (
         <p role="alert" className="field-error">
           {problem.message}

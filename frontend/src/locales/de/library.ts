@@ -475,6 +475,9 @@ const texts: Texts = {
   'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Show devices → Help another Arciva.':
     'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen.',
   'Phones and browsers': 'Handys und Browser',
+  'Loading the phones and browsers…': 'Handys und Browser werden geladen…',
+  'Could not load the phones and browsers. {message}':
+    'Die Handys und Browser konnten nicht geladen werden. {message}',
   // pages/FilmProfile.tsx
   '{text} On average {average}, and {before} with the standard profile.':
     '{text} Im Durchschnitt {average}, mit dem Standardprofil {before}.',

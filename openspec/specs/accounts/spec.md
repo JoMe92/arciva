@@ -80,6 +80,19 @@ The owner, and somebody with access to the server by a command, SHALL be able to
 ### Requirement: Second factor
 A user SHALL be able to protect the account with the codes of an authenticator app. Turning it on SHALL need the password and a right code, SHALL give recovery codes, and SHALL log out all other devices. Each code SHALL work once. The database SHALL only hold the secret of the app encrypted.
 
+The application SHALL keep setup open while it waits for the server and until the user confirms keeping the recovery codes. This applies both in Settings and when the server requires a second factor. The application SHALL show the codes only once and SHALL NOT store them on the device.
+
+#### Scenario: Waiting for activation
+- **WHEN** a user submits the code from the app
+- **THEN** Cancel, Done, the close button, Escape, Back and links out of Settings cannot dismiss setup
+- **AND** required setup disables Log out, and both flows ask the browser to warn before closing or reloading the page
+- **AND** if the server refuses the code, the entry stays and the user can try again or cancel
+
+#### Scenario: Keep the recovery codes
+- **WHEN** the server returns the recovery codes
+- **THEN** the same protection stays in place while the codes are visible
+- **AND** confirming that the codes are safe clears them from the screen and allows Settings to close or required setup to finish
+
 #### Scenario: Log in
 - **WHEN** a user with a second factor enters the right password
 - **THEN** the login page asks for the code, and logs in only with a right one

@@ -34,7 +34,11 @@ function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: B
 }
 
 /** The backup of the phone. Only the app for phones has it. */
-export default function BackupSettings({ onLeave }: { onLeave?: () => void }) {
+export default function BackupSettings({
+  exitLink,
+}: {
+  exitLink?: React.AnchorHTMLAttributes<HTMLAnchorElement>
+}) {
   const { data, error, refetch } = useBackup()
   if (!data) return error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null
   // An app without rules has only these settings, such as the one for iPhone.
@@ -49,7 +53,7 @@ export default function BackupSettings({ onLeave }: { onLeave?: () => void }) {
             ? t('{photos} waiting.', { photos: photos(waiting) })
             : t('Everything is backed up.')}
       </p>
-      <Link to="/this-phone" onClick={onLeave} className="btn btn--secondary">
+      <Link to="/this-phone" {...exitLink} className="btn btn--secondary aria-disabled:opacity-50">
         {t('Open “This phone”')}
       </Link>
     </Section>

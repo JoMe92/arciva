@@ -9,7 +9,7 @@ import Section from '../../components/Section'
 import { t } from '../../shared/i18n'
 
 /** The account that is logged in, and what can be done with it. */
-export default function AccountSettings() {
+export default function AccountSettings({ keepOpen }: { keepOpen?: (hold: boolean) => void }) {
   const { user } = useAuth()
   const [changing, setChanging] = useState(false)
   const [done, setDone] = useState<string | null>(null)
@@ -74,7 +74,7 @@ export default function AccountSettings() {
           </p>
         ) : null}
       </div>
-      <SecondFactor />
+      <SecondFactor keepOpen={keepOpen} />
       <Devices />
       <SecurityEvents load={() => fetchEvents()} title={t('Recent activity')} />
     </Section>

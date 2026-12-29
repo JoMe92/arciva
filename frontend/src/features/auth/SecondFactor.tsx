@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { prepareSecondFactor, turnOffSecondFactor, turnOnSecondFactor } from '../../shared/api/auth'
+import { useBack } from '../../shared/back'
 import AccountForm, { Field, OwnPassword } from './AccountForm'
 import { useAuth } from './AuthContext'
 import { rich, t } from '../../shared/i18n'
@@ -26,10 +27,18 @@ export const CodeField = ({ label, autoFocus }: { label: string; autoFocus?: boo
 )
 
 /** A code from an app on the phone, so a stolen password is not enough. */
-export default function SecondFactor({ onDone }: { onDone?: () => void }) {
+export default function SecondFactor({
+  onDone,
+  keepOpen,
+}: {
+  onDone?: () => void
+  keepOpen?: (hold: boolean) => void
+}) {
   const { user, noteChange } = useAuth()
   const queryClient = useQueryClient()
   const [step, setStep] = useState<Step>({ name: 'idle' })
+  const [waiting, setWaiting] = useState(false)
+  const warning = useRef<HTMLParagraphElement>(null)
   const cancel = () => setStep({ name: 'idle' })
   const note = (second_factor: boolean) => {
     noteChange({ second_factor })
@@ -40,6 +49,37 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
   // Where the server demands it, this is the one thing to do on the page.
   const main = Boolean(onDone)
 
+  // The server only sends the codes once. Keep them here until the user confirms.
+  const hold = waiting || step.name === 'codes'
+  useLayoutEffect(() => {
+    if (!hold) return
+    keepOpen?.(true)
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    // Back and Forward inside BrowserRouter skip beforeunload. Keep the router
+    // on this page and restore its history index without adding an entry.
+    const here = window.history.state?.idx
+    const stay = (event: PopStateEvent) => {
+      const next = event.state?.idx
+      if (!Number.isInteger(here) || !Number.isInteger(next) || here === next) return
+      event.stopImmediatePropagation()
+      window.history.go(here - next)
+    }
+    window.addEventListener('beforeunload', warn)
+    window.addEventListener('popstate', stay, true)
+    return () => {
+      window.removeEventListener('popstate', stay, true)
+      window.removeEventListener('beforeunload', warn)
+      keepOpen?.(false)
+    }
+  }, [hold, keepOpen])
+  // On the required setup page there is no dialog to take the phone's back button.
+  useBack(main && hold, () => warning.current?.focus())
+  useLayoutEffect(() => {
+    if (step.name === 'codes' && !document.activeElement?.closest('.agent-panel')) {
+      warning.current?.focus()
+    }
+  }, [step.name])
+
   return (
     <Section
       title={t('Second factor')}
@@ -47,7 +87,7 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
     >
       {step.name === 'codes' ? (
         <div className="space-y-3">
-          <p className="message message--warning">
+          <p ref={warning} tabIndex={-1} className="message message--warning">
             {t(
               'Keep these codes in a safe place, but not on your phone. Each one lets you log in once if you lose the phone. They are not shown again.'
             )}
@@ -62,7 +102,10 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
           </ul>
           <button
             type="button"
-            onClick={onDone ?? cancel}
+            onClick={() => {
+              cancel()
+              onDone?.()
+            }}
             className={`btn ${main ? 'btn--primary' : 'btn--secondary'}`}
           >
             {t('I have kept them')}
@@ -72,6 +115,7 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
         <AccountForm
           key="scan"
           main={main}
+          keepOpen={setWaiting}
           action={t('Turn on second factor')}
           onCancel={cancel}
           onSubmit={async (data) => {
@@ -104,6 +148,7 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
         <AccountForm
           key="start"
           main={main}
+          keepOpen={setWaiting}
           action={t('Continue')}
           onCancel={cancel}
           onSubmit={async (data) => {

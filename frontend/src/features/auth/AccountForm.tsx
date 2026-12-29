@@ -34,6 +34,7 @@ export default function AccountForm({
   main = false,
   onSubmit,
   onCancel,
+  keepOpen,
   children,
 }: {
   action: string
@@ -42,6 +43,8 @@ export default function AccountForm({
   main?: boolean
   onSubmit: (data: FormData) => Promise<void>
   onCancel: () => void
+  /** While waiting for an answer that cannot be requested again. */
+  keepOpen?: (waiting: boolean) => void
   children: ReactNode
 }) {
   const [pending, setPending] = useState(false)
@@ -51,12 +54,15 @@ export default function AccountForm({
     event.preventDefault()
     if (pending) return
     setPending(true)
+    keepOpen?.(true)
     setError(null)
     try {
       await onSubmit(new FormData(event.currentTarget))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t('That did not work.'))
       setPending(false)
+    } finally {
+      keepOpen?.(false)
     }
   }
 
@@ -70,7 +76,12 @@ export default function AccountForm({
       ) : null}
       {/* As in every dialog: the way out on the left, the action on its right. */}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={onCancel} className="btn btn--secondary">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={pending && Boolean(keepOpen)}
+          className="btn btn--secondary"
+        >
           {t('Cancel')}
         </button>
         <button
@@ -78,7 +89,7 @@ export default function AccountForm({
           disabled={pending}
           className={`btn ${danger ? 'btn--danger-plain' : main ? 'btn--primary' : 'btn--secondary'}`}
         >
-          {action}
+          {pending && keepOpen ? t('Checking…') : action}
         </button>
       </div>
     </form>

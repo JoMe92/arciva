@@ -61,6 +61,8 @@ Use one dialog at a time. It does not open by itself, and never when the app sta
 
 Keep a draft with the item it belongs to (DLG-4, SAVE-3). In a [shared gallery](../../openspec/specs/shared-galleries/spec.md#requirement-drafts-in-the-open-gallery), visitors can close the comments sheet or the photo and come back to the same text and mark. Keep the message with the selection separately. A late reply clears only the unchanged draft that was sent. Show a failure with that draft, even if another photo was open when the reply came.
 
+**A result shown only once needs confirmation** (DLG-4, DLG-7, SAVE-3). When turning on a [second factor](../../openspec/specs/accounts/spec.md#requirement-second-factor), keep the form and its dialog open while the server answers. If it refuses the code, keep the entry and allow another attempt or Cancel. When the recovery codes arrive, focus the instructions. Keep the dialog open and disable links that leave Settings until the user chooses **I have kept them**. On the required setup page, the same protection applies to **Log out**. Never save the codes on the device.
+
 ## Choosing
 
 - **On a desktop**, a click chooses in a project. In the library and trash it opens the photo until choosing begins. There, use "Select", the circle on the tile, Ctrl or Shift to start. [Grid interactions](interactions.md#a-photo-in-a-grid)

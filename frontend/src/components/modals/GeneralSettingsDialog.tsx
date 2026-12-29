@@ -67,6 +67,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   request: led,
 }) => {
   const { user } = useAuth()
+  const [hold, setHold] = React.useState(false)
   const { data: originals } = useQuery({
     queryKey: ['originals-size'],
     enabled: open && canDo('server'),
@@ -74,6 +75,12 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
   })
 
   if (!open) return null
+
+  // Links also leave the dialog, even if its own close buttons are disabled.
+  const stay = (event: React.MouseEvent) => event.preventDefault()
+  const exitLink = hold
+    ? { 'aria-disabled': true, onClick: stay, onContextMenu: stay }
+    : { onClick: onClose }
 
   // Everything else is about the account, the server and what it does.
   const alone = !canDo('server')
@@ -86,11 +93,14 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
     <ModalShell
       title={t('Settings')}
       onClose={onClose}
-      // Every setting is saved when it is changed, so nothing is left to confirm.
-      footerRight={
-        <button type="button" onClick={onClose} className="btn btn--secondary">
-          {t('Done')}
-        </button>
+      closeDisabled={hold}
+      done
+      footerLeft={
+        hold ? (
+          <span role="status" className="text-footnote text-text-muted">
+            {t('Finish setting up the second factor under Account.')}
+          </span>
+        ) : null
       }
       nav={
         sections.length ? (
@@ -106,7 +116,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
     >
       <Part id="settings-general">
         <AppearanceSettings />
-        <LanguageSettings />
+        <LanguageSettings disabled={hold} />
         <AnalogSettings />
         <AppLockSettings />
         <InstallSettings />
@@ -125,14 +135,14 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
       {alone ? null : (
         <>
           <Part id="settings-account">
-            <AccountSettings />
+            <AccountSettings keepOpen={setHold} />
           </Part>
           <Part id="settings-ai">
             <AiSettings />
             <RecognitionSettings />
           </Part>
           <Part id="settings-photos">
-            <BackupSettings onLeave={onClose} />
+            <BackupSettings exitLink={exitLink} />
             <StorageSettings />
             <OriginalsSettings />
             <Section
@@ -141,7 +151,11 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
                 'Bring your photos from Lightroom, Capture One, Apple Photos, Google Photos and others, with ratings, keywords, albums and edits.'
               )}
             >
-              <Link to="/switch" onClick={onClose} className="btn btn--secondary">
+              <Link
+                to="/switch"
+                {...exitLink}
+                className="btn btn--secondary aria-disabled:opacity-50"
+              >
                 {t('Choose the app')}
               </Link>
             </Section>
@@ -183,7 +197,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
       {user?.is_owner ? (
         <Part id="settings-server">
           <ServerAccounts />
-          <DevicesSettings onLeave={onClose} />
+          <DevicesSettings exitLink={exitLink} />
           <NetworkSettings />
           <DatabaseSettings />
           <UpdateSettings />

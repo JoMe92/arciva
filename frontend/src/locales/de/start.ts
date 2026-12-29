@@ -390,6 +390,8 @@ const texts: Texts = {
   'Empty fields stay as they are. The original files are not changed. The search finds this data, and exports contain it.':
     'Was du leer lässt, bleibt wie bisher. Die Originale bleiben unverändert. Die Suche findet diese Daten, und Exporte enthalten sie.',
   // components/modals/GeneralSettingsDialog.tsx
+  'Finish setting up the second factor under Account.':
+    'Schließe die Einrichtung des zweiten Faktors unter „Konto“ ab.',
   General: 'Allgemein',
   Account: 'Konto',
   Server: 'Server',

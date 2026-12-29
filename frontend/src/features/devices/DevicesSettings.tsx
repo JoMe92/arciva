@@ -22,7 +22,11 @@ function summary({ helpers }: DevicesOverview) {
 }
 
 /** The way to the page about the devices, with what matters most. */
-export default function DevicesSettings({ onLeave }: { onLeave: () => void }) {
+export default function DevicesSettings({
+  exitLink,
+}: {
+  exitLink: React.AnchorHTMLAttributes<HTMLAnchorElement>
+}) {
   const { user } = useAuth()
   const { data } = useQuery({
     queryKey: HELPERS_KEY,
@@ -35,7 +39,7 @@ export default function DevicesSettings({ onLeave }: { onLeave: () => void }) {
       title={t('Devices')}
       hint={data ? summary(data) : t('Which computers work for this server.')}
     >
-      <Link to="/devices" onClick={onLeave} className="btn btn--secondary">
+      <Link to="/devices" {...exitLink} className="btn btn--secondary aria-disabled:opacity-50">
         {t('Show devices')}
       </Link>
     </Section>

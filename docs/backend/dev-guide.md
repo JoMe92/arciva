@@ -83,6 +83,14 @@ The list of a project is read from two indexes that have all its columns, `ix_as
 
 The project overview counts the links of each project in the same query that reads the projects. The [automatic covers](../../backend/app/services/project_covers.py) share one query across all cards. The database ranks only picked photos, then uses `ix_project_assets_shown` to find the newest usable photo for each project without a pick. Keep the tests for the query count in `test_projects.py` and the SQLite query plans in `test_photo_date.py` when changing the order.
 
+An open page asks for changes every few seconds. [Find changed IDs](../../backend/app/services/library.py) by timestamp before checking whether a photo belongs to the project. Removed links still signal a change. Apply the limit to distinct IDs, since one photo can change in more than one project. The project total counts live links in the index and subtracts temporary duplicates from uploads. This count still grows with project size. The library reuses the processing count for the worker status.
+
+When a [device sends changes](../../backend/app/services/device_changes.py), look up exact project and photo pairs. Independent lists of projects and photos can match thousands of unrelated links. Lock the metadata in a consistent order, skip the edits for a batch of ratings, and read versions for conflicts together. The [app queue](../../frontend/src/shared/saving/outbox.ts) tracks the rows touched since the last successful write. Acknowledging an older write must leave a newer edit in the queue.
+
+After restoring a project, [recount live links](../../backend/app/services/project_backup.py) for up to 500 photos per query. Scope the count to the account that owns the new project. A photo that is already in the library can belong to several projects.
+
+On worker recovery, [read the queue IDs together](../../backend/app/services/jobs.py). Paging by position can skip jobs as a worker takes them. Fetch at most 256 job bodies at a time. The list of IDs still needs memory proportional to the queue size.
+
 The SQL files in `backend/migrations/` are history and are not run.
 
 ### Measure with many photos

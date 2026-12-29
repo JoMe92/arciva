@@ -39,8 +39,6 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-          # Copies of each pull request would push out the one that all of them use.
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Build the interface
         env:

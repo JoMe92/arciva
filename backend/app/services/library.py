@@ -9,7 +9,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import case, func, select, union_all
+from sqlalchemy import case, func, select, union, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -219,17 +219,22 @@ async def find_changes(
             given_up = given_up.where(member)
             links = links.where(belongs_to(link.project_id, project_id))
         states = links.join(state, state.link_id == link.id)
-        # A UNION can sort every branch before it sees the limit. Keep the
-        # limit after deduplication: one photo can have many changed links.
-        candidates = union_all(
+        branches = (
             photos,
             links.where(link.updated_at >= since),
             states.where(state.updated_at >= since),
             given_up,
-        ).subquery()
+        )
+        # Both plans limit distinct photos, even with multiple changed links.
+        # SQLite can stop a DISTINCT on streamed rows early, but builds the
+        # whole UNION. PostgreSQL can merge a UNION in index order instead.
+        if db.get_bind().dialect.name == "sqlite":
+            candidates = union_all(*branches).subquery()
+            query = select(candidates.c.id).distinct()
+        else:
+            query = union(*branches)
         rows = await db.scalars(
-            select(candidates.c.id).distinct().limit(MAX_CHANGES + 1),
-            execution_options={"include_deleted": True},
+            query.limit(MAX_CHANGES + 1), execution_options={"include_deleted": True}
         )
         ids = list(rows)
     own = models.Asset.user_id == user_id

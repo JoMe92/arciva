@@ -27,8 +27,10 @@ import {
 import { SliderControl } from '../components/QuickFixSlider'
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons'
 import type { Photo } from '../types'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { t } from '../../../shared/i18n'
 import { formatNumber, formatPercent, formatSize } from '../../../shared/format'
+import './SocialMediaExportModal.css'
 
 const BACKGROUNDS = [
   { color: '#ffffff', name: t('White') },
@@ -42,6 +44,7 @@ const FORMATS = SOCIAL_TEMPLATES.map(({ id, label, description }) => ({
   title: label,
   text: description,
 }))
+const RATIOS = FORMATS.map(({ value, text }) => ({ value, label: text }))
 const FILL = [
   { value: 'whole', label: t('Whole photo') },
   { value: 'fill', label: t('Fill') },
@@ -62,10 +65,12 @@ type Props = {
 export function SocialMediaExportModal({ onClose, ...props }: Props) {
   // Changes behind the window must not start the images afresh.
   const [{ photos, adjustments }] = useState(props)
+  const { compact } = useCompactLayout()
   const several = photos.length > 1
   const [collage, setCollage] = useState(false)
   const [current, setCurrent] = useState(0)
   const [template, setTemplate] = useState(SOCIAL_TEMPLATES[0])
+  const chooseFormat = (id: string) => setTemplate(SOCIAL_TEMPLATES.find((item) => item.id === id)!)
   const [background, setBackground] = useState(BACKGROUNDS[0].color)
   const [border, setBorder] = useState(0)
   /** Whether the edges are cut off, apart from a collage, which has its own choice. */
@@ -253,9 +258,15 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
         ) : null
       }
     >
-      <div className="flex flex-col gap-3 short:flex-row sm:flex-row sm:gap-4">
+      <div className="social-export flex min-w-0 flex-col gap-2 sm:flex-row sm:gap-4">
         <div
-          className={`sticky top-0 z-10 flex min-w-0 flex-none items-center justify-center rounded-card shadow-[0_0_0_8px_var(--surface)] bg-surface-subtle p-2 short:h-[44dvh] short:flex-1 short:self-start sm:h-[50dvh] sm:flex-1 sm:self-start ${several ? 'h-[22dvh]' : 'h-[30dvh]'}`}
+          className={`relative flex min-w-0 flex-none items-center justify-center rounded-card bg-surface-subtle p-2 sm:sticky sm:top-0 sm:flex-1 sm:self-start ${
+            compact
+              ? several
+                ? 'h-[clamp(6rem,94dvh-33rem,18rem)] sm:h-[44dvh]'
+                : 'h-[clamp(7rem,94dvh-30rem,20rem)] sm:h-[44dvh]'
+              : 'h-[50dvh]'
+          }`}
         >
           {problem ? (
             <p role="alert" className="text-center text-[13px]">
@@ -289,12 +300,12 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
             className={`max-h-full max-w-full border border-border ${movable ? 'cursor-grab touch-none active:cursor-grabbing' : ''} ${ready && !problem ? '' : 'hidden'}`}
           />
           {size && !problem ? (
-            <span className="badge badge--photo pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 tabular-nums">
+            <span className="badge badge--photo pointer-events-none absolute bottom-3 left-1/2 w-max max-w-full -translate-x-1/2 tabular-nums">
               {formatSize(size.width, size.height, 'px')}
             </span>
           ) : null}
           {several && !collage ? (
-            <div className="absolute inset-x-2 flex justify-between">
+            <div className="pointer-events-none absolute inset-x-2 flex justify-between">
               {[-1, 1].map((step) => (
                 <button
                   key={step}
@@ -306,7 +317,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                     setProblem(null)
                     setCurrent(current + step)
                   }}
-                  className="icon-button bg-surface"
+                  className="icon-button pointer-events-auto bg-surface"
                 >
                   {step < 0 ? (
                     <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -319,12 +330,19 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           ) : null}
         </div>
 
-        <div className="flex flex-none flex-col gap-3 short:w-80 short:gap-2 sm:w-68 sm:gap-4">
+        <div
+          className={`flex min-w-0 flex-none flex-col ${
+            compact
+              ? 'gap-2 sm:w-80 md:short:grid md:short:w-[34rem] md:short:grid-cols-2 md:short:items-end'
+              : 'gap-4 sm:w-68'
+          }`}
+        >
           {several ? (
             <div>
               <SegmentedChoice
                 label={t('{length} photos', { length: photos.length })}
                 labelled
+                wraps={compact}
                 name="several"
                 options={[
                   { value: 'series', label: t('One image each') },
@@ -350,19 +368,33 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
               ) : null}
             </div>
           ) : null}
-          <OptionCards
-            legend={t('Format')}
-            name="format"
-            options={FORMATS}
-            value={template.id}
-            disabled={busy}
-            dense
-            onChange={(id) => setTemplate(SOCIAL_TEMPLATES.find((item) => item.id === id)!)}
-          />
+          {compact ? (
+            <SegmentedChoice
+              label={t('Format')}
+              labelled
+              name="format"
+              options={RATIOS}
+              value={template.id}
+              disabled={busy}
+              wraps
+              onChange={chooseFormat}
+            />
+          ) : (
+            <OptionCards
+              legend={t('Format')}
+              name="format"
+              options={FORMATS}
+              value={template.id}
+              disabled={busy}
+              dense
+              onChange={chooseFormat}
+            />
+          )}
 
           <SegmentedChoice
             label={t('Photo in its place')}
             labelled
+            wraps={compact}
             name="whole"
             options={FILL}
             value={(collage ? fill : !whole) ? 'fill' : 'whole'}
@@ -374,6 +406,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           {movable ? (
             <div className="touch-panel">
               <SliderControl
+                inline={compact}
                 label={t('Section')}
                 value={section}
                 min={0}
@@ -388,10 +421,8 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
 
           {/* Nothing of it is seen if the photo fills everything. */}
           {!collage && !whole && !border ? null : (
-            <fieldset className="flex flex-wrap items-center gap-2">
-              <legend className="mb-1.5 text-[13px] font-medium short:sr-only">
-                {t('Background')}
-              </legend>
+            <fieldset className="flex min-w-0 flex-wrap items-center gap-2">
+              <legend className="field-label mb-1">{t('Background')}</legend>
               {BACKGROUNDS.map(({ color, name }) => (
                 <button
                   key={color}
@@ -401,7 +432,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                   aria-pressed={color === background}
                   disabled={busy}
                   onClick={() => setBackground(color)}
-                  className="h-9 w-9 flex-none pointer-coarse:h-11 pointer-coarse:w-11 rounded-full border border-border-strong aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2"
+                  className="color-swatch flex-none focus-visible:outline-offset-4"
                   style={{ backgroundColor: color }}
                 />
               ))}
@@ -412,13 +443,14 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 value={background}
                 disabled={busy}
                 onChange={(event) => setBackground(event.target.value)}
-                className="h-9 w-12 flex-none cursor-pointer border border-border bg-transparent p-1 pointer-coarse:h-11 short:w-9 pointer-coarse:short:w-11"
+                className="h-control w-control flex-none cursor-pointer border border-border bg-transparent p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               />
             </fieldset>
           )}
 
           <div className="touch-panel">
             <SliderControl
+              inline={compact}
               label={t('Border')}
               value={border}
               min={0}

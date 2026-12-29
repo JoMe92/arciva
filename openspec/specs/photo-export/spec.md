@@ -247,11 +247,19 @@ With several photos selected, a user SHALL be able to make an image for each pho
 - **THEN** each photo fills its place, and its edges may be cut off
 
 ### Requirement: Social media image on phones
-On phones, the preview, all formats, the background and the button of the social media image SHALL be visible without scrolling, in portrait and in landscape. If the device can share files, a touch device SHALL offer the share sheet.
+On phones at the standard text size, the preview, all formats, the background and the button of the social media image SHALL be visible without scrolling, in portrait and in landscape. If the device can share files, a touch device SHALL offer the share sheet.
 
 #### Scenario: Small phone
 - **WHEN** a user opens the social media image on a phone with 360×640
 - **THEN** the preview, the formats, the background and "Share or save" are visible
+
+#### Scenario: Turn the phone
+- **WHEN** a user chooses a ratio and background on a 390×844 phone and turns it to 844×390
+- **THEN** the preview, all five ratios, the background colours and the main action remain visible with the same choices and keyboard focus
+
+#### Scenario: Larger text
+- **WHEN** the user doubles the size of the text and the choices no longer fit together
+- **THEN** the dialog can scroll to reveal every control, including its main action, without shrinking touch targets
 
 ### Requirement: Corrected dates in exports
 Exported photos SHALL carry the corrected capture date.

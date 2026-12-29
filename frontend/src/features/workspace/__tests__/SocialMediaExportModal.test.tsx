@@ -1,5 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import de from '../../../locales/de'
+import { setTexts } from '../../../shared/i18n'
 import { SocialMediaExportModal } from '../modals/SocialMediaExportModal'
 import type { Photo } from '../types'
 
@@ -55,8 +57,65 @@ describe('SocialMediaExportModal', () => {
     )
   })
   afterEach(() => {
+    setTexts({})
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+
+  it.each([
+    [360, 640],
+    [390, 844],
+    [844, 390],
+  ])('offers all five ratios and restores the chosen colour at %i × %i', async (width, height) => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    touch(vi.fn())
+    open(1)
+    const send = await button('Share or save')
+    const format = within(screen.getByRole('radiogroup', { name: 'Format' }))
+    const ratios = format.getAllByRole('radio')
+    expect(ratios.map((radio) => radio.closest('label')?.textContent)).toEqual([
+      '4:5', '3:4', '1:1', '1.91:1', '9:16',
+    ])
+    expect(ratios[0]).toBeChecked()
+    fireEvent.click(format.getByRole('radio', { name: '1:1' }))
+    expect(screen.getByRole('img')).toHaveAccessibleName(/Square, 1:1/)
+
+    const background = () => within(screen.getByRole('group', { name: 'Background' }))
+    expect(background().getAllByRole('button')).toHaveLength(4)
+    fireEvent.click(background().getByRole('button', { name: 'Sand' }))
+    expect(background().getByRole('button', { name: 'Sand' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(background().getByLabelText('Own color'), { target: { value: '#123456' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Fill' }))
+    expect(screen.queryByRole('group', { name: 'Background' })).toBeNull()
+    expect(screen.getByRole('slider', { name: 'Section' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('radio', { name: 'Whole photo' }))
+    expect(background().getByLabelText('Own color')).toHaveValue('#123456')
+    expect(screen.getByRole('slider', { name: 'Border' })).toBeEnabled()
+    expect(send).toBeEnabled()
+  })
+
+  it('keeps focus and choices when turning a phone with the German dialog open', async () => {
+    setTexts(de.texts)
+    vi.stubGlobal('innerWidth', 390)
+    vi.stubGlobal('innerHeight', 844)
+    open(1)
+    await waitFor(() => expect(drawImage).toHaveBeenCalled())
+    const dialog = screen.getByRole('dialog', { name: 'Bild für soziale Medien' })
+    expect(dialog).toHaveFocus()
+    const own = within(dialog).getByLabelText('Eigene Farbe')
+    fireEvent.change(own, { target: { value: '#112233' } })
+    const ratio = within(dialog).getByRole('radio', { name: '9:16' })
+    ratio.focus()
+    fireEvent.click(ratio)
+    vi.stubGlobal('innerWidth', 844)
+    vi.stubGlobal('innerHeight', 390)
+    fireEvent.resize(window)
+    expect(ratio).toHaveFocus()
+    expect(ratio).toBeChecked()
+    expect(within(dialog).getByRole('group', { name: 'Hintergrund' })).toContainElement(own)
+    expect(own).toHaveValue('#112233')
+    expect(within(dialog).getByRole('slider', { name: 'Rand' })).toBeEnabled()
   })
 
   it('makes one image of one photo', async () => {

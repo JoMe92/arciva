@@ -43,6 +43,10 @@ and its controls must agree. Each wait has a limit of 60 seconds. Set
 - `small` lists controls under 44 CSS pixels wide or high on touch screens
   (SPACE-2), or under 24 pixels with a mouse. Check whether a larger label
   or a surrounding touch area makes the full target big enough.
+- In **Social media image** the preview, all five formats, the background
+  colors and the primary action must be visible together before scrolling.
+  The check tests the upper and lower edges to catch controls hidden
+  behind the footer even when the page fits horizontally.
 - `FAIL` names the step that failed. The walk stops for that viewport and
   continues with the next one. It exits with code 1 if any step failed and
   code 2 for invalid arguments or missing credentials. A completed walk can

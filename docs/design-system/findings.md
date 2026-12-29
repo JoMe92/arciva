@@ -96,6 +96,7 @@ The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findi
 | D255 | Low | At 360 px with large German text, four destinations used the space reserved for three. Only a bar with three destinations now uses the larger labels. | NAV-1, LAY-14 · [Navigation](components.md#navigation) | `AppNav.test.tsx`, Eye |
 | D256 | Medium | At 1440 px the German project header left a single letter of the name beside the grid controls. At 360 px the name broke off mid-word. The header now makes room for the name before adding labels, with up to two lines on a phone. | LAY-11, LAY-14 · [Header](components.md#header) | `TopBar.test.tsx`, Eye |
 | D257 | High | Pick and Reject could disappear from the project bar as the window or the panels changed width. Both buttons keep their targets and show their labels when the pair has room. | SCREEN-5, SPACE-2 · [Project](screens.md#project) | `CullingBar.test.tsx`, Eye |
+| D258 | Medium | On a phone, the footer hid the background colours in the social media image dialog. In landscape it also cut off the last format. The compact view now shows all five ratios, the preview, background colours and the primary action together at the usual text size. | SCREEN-11, FORM-5, SPACE-2, LAY-14 · [Social media image](screens.md#social-media-image) | `SocialMediaExportModal.test.tsx`, `audit.test.js`, Audit |
 
 ### Earlier reviews
 

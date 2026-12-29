@@ -83,6 +83,32 @@ function photoVisible(view) {
 const button = (scope, name, state) => scope.getByRole('button', { name, exact: true, ...state })
 const dialog = (page, name) => page.getByRole('dialog', { name, exact: true })
 
+// The preview can fit the page while the bottom of a choice is behind the dialog footer.
+// Do not use scrollIntoView or a Playwright action here. Both would hide the problem.
+function checkSocialImage(panel) {
+  const format = panel.querySelectorAll('input[name="format"]')
+  const color = panel.querySelector('input[type="color"]')
+  const swatches = color?.closest('fieldset')?.querySelectorAll('button')
+  if (format.length !== 5 || swatches?.length !== 4)
+    throw new Error('Expected five formats and four background colors')
+  const targets = [
+    panel.querySelector('[role="img"]'),
+    ...Array.from(format, (choice) => choice.labels[0]),
+    ...swatches,
+    color,
+    panel.querySelector('.btn--primary'),
+  ]
+  for (const target of targets) {
+    if (!target) throw new Error('Missing preview or export control')
+    const { left, right, top, bottom } = target.getBoundingClientRect()
+    const hit = (y) => target.contains(document.elementFromPoint((left + right) / 2, y))
+    if (left < 0 || right > innerWidth || !hit(top + 2) || !hit(bottom - 2)) {
+      const label = target.getAttribute('aria-label') || target.innerText.trim()
+      throw new Error('Hidden or clipped before scrolling: ' + label.replace(/\s+/g, ' '))
+    }
+  }
+}
+
 async function openFilters(scope, press) {
   // The number of active filters can be a badge, in parentheses or spoken.
   const name = /^Filters\b/
@@ -300,6 +326,8 @@ async function walk(browser, dir, options) {
       await action()
       const name = `${String(number++).padStart(2, '0')}-${title}.png`
       await page.screenshot({ path: path.join(dir, name), animations: 'disabled' })
+      if (title === 'social-image')
+        await dialog(page, 'Social media image').evaluate(checkSocialImage)
       const m = await page.evaluate(measure, Boolean(options.hasTouch))
       const list = (key) =>
         `${key}(${m[key].length})=${[...new Set(m[key])].slice(0, 12).join('|')}`
@@ -349,4 +377,4 @@ if (require.main === module) {
   })
 }
 
-module.exports = { DEVICES, measure, photoVisible, openFilters, chooseTool, walk }
+module.exports = { DEVICES, measure, photoVisible, checkSocialImage, openFilters, chooseTool, walk }

@@ -27,7 +27,7 @@ A review compares what is on the screen with the [rules](rules.md). It does not 
 
    The [audit](../../tools/ux-audit/README.md) checks the expected view before each picture. For example, the library and the project grid must show a photo, and the Color tab and tool must both be active in Edit (KEY-12). Count a failed step and any that follow it on that screen as unchecked. Run that size again after resolving the failure.
 
-   Check horizontal overflow and controls outside the screen at each width, including 1024 px (LAY-14). On touch screens examine every target reported below 44 px in either direction (SPACE-2). Check the whole area that accepts a tap, including any label or invisible extension.
+   Check horizontal overflow and controls outside the screen at each width, including 1024 px (LAY-14). Check what a fixed footer can hide inside a dialog. For a single [social media image](screens.md#social-media-image), open the dialog on a phone in both orientations. At the usual text size the preview, five formats, background colours and the primary action must be in sight before scrolling (SCREEN-11). At 200 % check that every control can be reached and retains visible focus. On touch screens examine every target reported below 44 px in either direction (SPACE-2). Check the whole area that accepts a tap, including any label or invisible extension.
 5. **Open the gallery** at `/design-system.html` beside the app. It shows how every element should look.
 
 ## Where to look
@@ -60,7 +60,7 @@ The rules with **Eye** as their check need a person. These questions lead throug
 | Question | Rules |
 | --- | --- |
 | Do I know where I am, how to get back and which photo I was looking at? | P8, LAY-4, LAY-5, NAV-2, NAV-8 |
-| Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-10, LAY-9, LAY-11, LAY-12 |
+| Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-11, LAY-9, LAY-11, LAY-12 |
 | Does something move away while I press it, or after it? | LAY-17, FB-4 |
 | Is there a second button or a second value for the same thing, and how many levels lead to it? | LAY-18, LAY-19, FORM-17, FORM-18 |
 | What is the one main thing I can do here? | P2, BTN-1, BTN-3, LAY-8 |

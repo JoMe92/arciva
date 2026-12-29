@@ -210,6 +210,12 @@ A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer
 - **Settings of a project**, `ProjectSettingsDialog.tsx`: name, description, client, tags, cover and backup. It saves by itself and says so in the footer, beside "Done". Archiving and deleting are at the left of the footer.
 - **Import**, `ImportDialog.tsx`: the title names the destination. Choose a source, review the photos and press "Import". See [Importing photos](#importing-photos) for direct file selection. After that the import has its place in the header (`ImportStatus.tsx`), and `ImportQueueDialog.tsx` has its details.
 
+### Social media image
+
+**SCREEN-11.** In [Social media image](../../openspec/specs/photo-export/spec.md#requirement-social-media-image-on-phones), compare formats with the preview in sight. On a phone, show all five ratios as [segments](components.md#segments). At 360 × 640 and 390 × 844 the preview sits above them. At 844 × 390 it sits beside two columns of settings. A desktop has space for the names and ratios on [option cards](components.md#option-cards).
+
+Check the whole preview, all five ratios, the four colour buttons, the custom colour field and the main action before scrolling. **Fill** hides a background that would be completely covered. **Whole photo** brings back the same colour. Keep the chosen ratio and keyboard focus when the phone turns. With large text and little room, let the title and actions scroll with the controls so they remain reachable at 44 px or more (KEY-1, LAY-14, SPACE-2).
+
 ## Logging in
 
 One card on a picture, with the logo at the top left: title, fields, the filled button, and one quiet link below. No header and no navigation.

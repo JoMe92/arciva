@@ -195,6 +195,8 @@ A box above the photos says in a few steps what to do. It depends on what you al
 
 In a project, choose **Share** at the top and then **Social media image**, or find it in the window **Export**. With a photo open on a phone, choose **⋮ → Share → Social media image**. Choose 4:5, 3:4, 1:1, 1.91:1 or 9:16. **Whole photo** places the photo on a background without cutting it off, in white, black, charcoal, sand or your own colour. **Fill** cuts off what does not fit: drag the photo to choose the section. The size of the image in pixels is shown below it. **Border** leaves more space around the photo. Videos cannot be used.
 
+On a phone, tap a ratio under **Format** to see how the photo fits. Turn the phone sideways to see the preview beside the settings. The chosen format and colour stay the same. With large text, scroll to reach all the settings and the buttons.
+
 If several photos are selected, choose between:
 
 - **One image each**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.

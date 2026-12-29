@@ -121,7 +121,7 @@ The assistant uses `.icon-button--send` and `.icon-button--stop` on the same `.i
 - If the error concerns the whole form or cannot be tied to a field in it, show it once in a `.message--danger` with `role="alert"`, just above the buttons.
 - **Searching** is `.field field--search`, a pill. It may have an `aria-label` instead of a label.
 - Set `type`, `autocomplete` and `enterkeyhint`, so that the phone shows the right keyboard.
-- For 5 or more short values, use the `select` of the browser. On a phone it is better than anything of our own. Fewer are [segments](#segments), which show all of them without a click.
+- For 5 or more short values, use the `select` of the browser. On a phone it is better than anything of our own. Fewer are [segments](#segments), which show all of them without a click. The five aspect ratios for a social media image need to stay in sight together on a phone (FORM-5).
 - In a bar or a panel for the mouse, such as the filters of a project, a field has `.field--compact`: 36 px high, and 44 px on a touch screen. In dialogs and settings, fields keep their full height.
 
 ## Link to the guide
@@ -135,6 +135,8 @@ The assistant uses `.icon-button--send` and `.icon-button--stop` on the same `.i
 ## Segments
 
 `SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards). With `wraps`, names that do not fit beside each other, as with large text, continue in a second line. A choice between pictures, such as films and camera profiles, is a radio group of buttons with `chooseWithArrows` and `tabStops` from `choiceKeys.ts`: one stop for Tab, and the arrow keys choose (KEY-1).
+
+The five ratios of a [social media image](screens.md#social-media-image) are an exception to the usual limit of four. Use `wraps` so they stay visible together on a phone and can take another line as the letters grow (SCREEN-11, FORM-5).
 
 - With `labelled`, its label stands above it like that of a field. Leave it out only where a title directly above says the same.
 - With `disabled`, nothing can be chosen while something runs. An option can be `disabled` on its own; a `.field-hint` below then says why.

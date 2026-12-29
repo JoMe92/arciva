@@ -4,7 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 const { after, before, test } = require('node:test')
 const { chromium } = require('playwright')
-const { DEVICES, chooseTool, measure, openFilters, photoVisible, walk } = require('./audit')
+const { DEVICES, checkSocialImage, chooseTool, measure, openFilters, photoVisible, walk } = require('./audit')
 
 let browser
 let page
@@ -106,4 +106,22 @@ test('chooses Color in Parts of the edits and then in Tools, without changing th
   await chooseTool(page, 'Color', 'Color')
   assert.equal(await page.getByRole('region').isVisible(), true)
   assert.equal(await page.locator('body > button').innerText(), 'Color')
+})
+
+test('the social image needs every background color above the footer before scrolling', async () => {
+  await page.setContent(`
+    <div role="dialog">
+      <div role="img">Preview</div>
+      ${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="format">${n}</label>`).join('')}
+      <fieldset style="border:none; padding:0; margin:0;">
+        <button>White</button><button>Sand</button><button>Gray</button><button>Black</button>
+        <input type="color" aria-label="Custom">
+      </fieldset>
+      <footer style="position:relative; background:white"><button class="btn--primary">Download</button></footer>
+    </div>
+  `)
+  const panel = page.getByRole('dialog')
+  await panel.evaluate(checkSocialImage)
+  await page.locator('footer').evaluate((footer) => (footer.style.top = '-12px'))
+  await assert.rejects(panel.evaluate(checkSocialImage), /Hidden or clipped before scrolling/)
 })

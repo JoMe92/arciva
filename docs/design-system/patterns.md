@@ -77,6 +77,7 @@ Keep a draft with the item it belongs to (DLG-4, SAVE-3). In a [shared gallery](
 ## Choosing
 
 - **On a desktop**, a click chooses in a project. In the library and trash it opens the photo until choosing begins. There, use "Select", the circle on the tile, Ctrl or Shift to start. [Grid interactions](interactions.md#a-photo-in-a-grid)
+- **Escape** in the project grid returns to a single selected photo. Its mark, focus and position replace the count of selected photos. In the library and trash, Escape clears the marks and **Select** replaces **Done**.
 - **Right-clicking outside the selection** replaces it in a project. In the library the menu is for that photo alone and the selection stays. In both, a right-click inside a selection keeps it and acts on it.
 - **Phone:** "Select" or holding a photo starts, a tap chooses, "Done" ends. The photos stay where they are.
 - Selected photos have a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour.

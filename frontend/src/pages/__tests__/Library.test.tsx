@@ -1040,10 +1040,21 @@ describe('Library', () => {
     fireEvent.keyDown(document.body, { key: 'l' })
     fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByText('2 selected')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
     fireEvent.keyDown(document.body, { key: '/' })
     expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveFocus()
+  })
+
+  it('moves only the selected library photos to the trash with Delete', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('two'), { ctrlKey: true })
+    expect(await tile('two')).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalledExactlyOnceWith(['two']))
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
 
   it('shows few actions for selected photos, and the others in a menu', async () => {

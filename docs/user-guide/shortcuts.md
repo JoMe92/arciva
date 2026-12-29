@@ -78,7 +78,7 @@ On a phone or in a narrow window, `Ctrl`+`A` selects all photos shown in the gri
 | `Ctrl`+`S` | Save the edits now |
 | `Delete` | Remove from the project (the photo stays in the library) |
 | `Alt`+`[` / `Alt`+`]` | Hide / show the left panel |
-| `Esc` | Close, or show the controls again |
+| `Esc` | Close, or show the controls again. In the grid, return to one selected photo |
 
 While a layer is chosen, its mask has keys of its own. To see the photo without edits or to export with `E`, choose **Photo** in the layers first.
 

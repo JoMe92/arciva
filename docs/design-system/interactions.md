@@ -18,10 +18,21 @@ On Android, the Back button and gesture leave the innermost visible step first (
 
 ## A photo in a grid
 
+On a desktop the project is for working on a selection. The library and trash open a photo for inspection until the user starts selecting (INPUT-2, SEL-1). The grid determines what Delete can change.
+
+| Grid | Click on a photo | Escape with a selection | Delete with a selection |
+| --- | --- | --- | --- |
+| Project | Select just this photo. Double click or Enter opens it | Keep one selected photo in view and focus it. Keep the current one if selected, otherwise the first selected one | Remove from this project only, with **Undo**. The photos stay in the library and other projects |
+| Library | Open it, or toggle it while selecting | End selection and show **Select** again | Move to the trash, with **Undo** |
+| Trash | Open it, or toggle it while selecting | End selection and show **Select** again | Ask before deleting the selected photos for good |
+
+Escape closes a menu or dialog first (INPUT-6). Cancelling a deletion in the trash leaves the selection intact. In the library and trash, **Select**, the circle on the tile, Ctrl + click or Shift + click start a selection. Arrow keys move the focus, Space selects and Enter opens. [Follow an example](designing.md#two-photos-in-the-library).
+
+Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `context-menus` and `mobile-photo-workflow` (INPUT-3, SEL-2, SEL-3).
+
 | | Desktop | Phone |
 | --- | --- | --- |
-| Click or tap | Chooses the photo | Opens it. While choosing: chooses it |
-| Double click, or Enter | Opens it | |
+| Tap | | Opens the photo, or toggles it while selecting |
 | Ctrl + click | Adds it to the chosen ones, or takes it out | |
 | Shift + click | Chooses all from the last one to this one | |
 | The circle on the tile | Always visible. Click to add or remove the photo. The last one stays selected | Appears while choosing |
@@ -30,13 +41,10 @@ On Android, the Back button and gesture leave the innermost visible step first (
 | Pinch | | More or fewer columns |
 | Arrow keys, Home, End | Go to the photo beside, above, below, the first, the last. With Shift they choose | |
 | 1 to 5, 0, P, X, U, 6 to 9 | Stars, pick, reject, colour label, for all chosen photos. The same key again takes it back | |
-| Delete | Takes the chosen photos out, at once and with "Undo" | |
-| Escape | Ends choosing | "Done" ends choosing |
+| End selection | Escape returns to one photo | **Done** ends selection |
 
-- This is the grid of a project, as the specifications `photo-grid`, `keyboard-shortcuts`, `context-menus` and `mobile-photo-workflow` describe it (INPUT-2, INPUT-3, SEL-1 to SEL-3).
 - **With a keyboard on a narrow screen**, Ctrl + A, the arrow keys, Home and End start the same selection mode as **Select**. Shift extends a range. Keep the ticks, pressed states, live count and actions together when the window changes width (SEL-3, SEL-5, SEL-9, KEY-12). Escape ends the selection like **Done**. Without a marked tile, rating keys and Delete leave the grid alone, even if a photo was open before.
 - A photo cannot be dragged. Nothing in Arciva is moved by dragging a tile.
-- In the library and the trash, a click opens the photo. "Select", the circle on the tile, Ctrl + click and Shift + click begin to choose there. In the library, arrow keys move the focus, Space selects and Enter opens. [Follow an example](designing.md#two-photos-in-the-library). Whether both grids should work the same is [not decided](#not-decided-yet).
 
 ## An open photo
 
@@ -213,10 +221,4 @@ The panels beside the photo of a project can be collapsed to a rail and made wid
 
 ## Not decided yet
 
-Here the same movement does different things, and no rule says which one is right. Each is an open [finding](findings.md).
-
-| What | How it differs | Finding |
-| --- | --- | --- |
-| A click on a photo in a grid | Chooses it in a project on a desktop, opens it in the library and the trash | D73 |
-| Escape with chosen photos | Ends choosing in the library, does nothing in a project | D73 |
-| Delete | Takes a photo out of the project in a project, moves it to the trash in the library | D73 |
+No grid decisions remain open. See [A photo in a grid](#a-photo-in-a-grid) for the agreed behaviour of click, Escape and Delete.

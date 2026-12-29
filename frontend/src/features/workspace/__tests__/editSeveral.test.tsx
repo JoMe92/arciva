@@ -224,3 +224,49 @@ it('keeps the end of the grid as the anchor while extending and shrinking a sele
   expect(await bar.findByText(/· 2 picked/)).toBeInTheDocument()
   expect(bar.getByText('2 selected')).toBeInTheDocument()
 })
+
+it('returns from a range to the current photo in the project grid with Escape', async () => {
+  await openSmallProject(['a', 'b', 'c'].map((name) => file(name)))
+  await key('g')
+  const tile = (name: string) => screen.getByRole('button', { name: `Open ${name}.jpg` })
+  const mark = (name: string) => screen.getByRole('button', { name: `Select ${name}.jpg` })
+  fireEvent.click(tile('b'))
+  expect(mark('b')).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(tile('c'), { shiftKey: true })
+  expect(screen.getByText('2 of 3 selected')).toBeInTheDocument()
+
+  await key('c', { shiftKey: true })
+  const comparison = await screen.findByRole('dialog', { name: 'Compare photos' })
+  fireEvent.keyDown(comparison, { key: 'Escape' })
+  await waitFor(() => expect(comparison).not.toBeInTheDocument())
+  expect(screen.getByText('2 of 3 selected')).toBeInTheDocument()
+  await key('Escape')
+  expect(screen.queryByText('2 of 3 selected')).toBeNull()
+  expect(mark('b')).toHaveAttribute('aria-pressed', 'false')
+  expect(mark('c')).toHaveAttribute('aria-pressed', 'true')
+  expect(tile('c')).toHaveFocus()
+  fireEvent.click(tile('a'), { shiftKey: true })
+  expect(screen.getByText('3 of 3 selected')).toBeInTheDocument()
+})
+
+it('removes only the remaining selection from the project with Delete', async () => {
+  const removed: string[] = []
+  const photos = [file('a'), file('b'), file('c')]
+  await openSmallProject(photos, {
+    answer(path, init) {
+      if (path.endsWith('/projects/p/assets:remove')) {
+        removed.push(...JSON.parse(String(init?.body)).asset_ids)
+        return { changed: removed.length }
+      }
+      if (path.endsWith('/projects/p/assets')) return photos.filter((p) => !removed.includes(p.id))
+    },
+  })
+  await key('g')
+  await key('a', { ctrlKey: true })
+  fireEvent.click(screen.getByRole('button', { name: 'Select c.jpg' }))
+  expect(screen.getByText('2 of 3 selected')).toBeInTheDocument()
+  await key('Escape')
+  await key('Delete')
+  await waitFor(() => expect(removed).toEqual(['a']))
+  expect(screen.getByText(/removed from “Norway”. Still in the library/)).toBeInTheDocument()
+})

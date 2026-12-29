@@ -2,7 +2,9 @@
 
 ## Grid and detail
 
-A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. On a wide screen, use **Size** beside **Grid** to change the thumbnail size. If the slider is hidden, widen the window or narrow the chat. On a phone, pinch the grid or choose **Settings → Thumbnails**. The library uses the same size on your phone. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
+A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. On a wide screen, use **Size** beside **Grid** to change the thumbnail size. If the slider is hidden, widen the window or narrow the chat. On a phone, pinch the grid or choose **Settings → Thumbnails**. The library uses the same size on your phone. On a computer, click a photo to select it. Double click or press `Enter` or `D` to open it in the **detail** view. `G` brings you back.
+
+With several photos selected in the project grid, press `Esc` to keep just the current photo selected. If you have just deselected it, the first selected photo gets the focus instead. In the [library and trash](library.md), `Esc` ends selection and a click opens a photo again.
 
 ![An open photo with its details](images/photo-info.webp "The detail view with the Info tab")
 

@@ -136,6 +136,7 @@ const PROJECT: ShortcutSection[] = [
       ['U', t('Remove pick and reject')],
       ['6 / 7 / 8 / 9', t('Red, yellow, green, blue label')],
       [t('Ctrl + A'), t('Select all photos in the grid')],
+      [t('Esc'), t('Return to one selected photo in the grid')],
       [t('Shift + C'), t('Compare two to four selected photos')],
       [t('Ctrl + G'), t('Stack the selected photos, with Shift dissolve the stack')],
       [t('Shift + S'), t('Open or close the stack')],

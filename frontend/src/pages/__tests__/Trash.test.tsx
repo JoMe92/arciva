@@ -65,11 +65,23 @@ describe('Trash', () => {
     expect(await screen.findByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
   })
 
-  it('selects several with the keys', async () => {
+  it('cancels permanent deletion before leaving the selection with Escape', async () => {
     const first = await screen.findByRole('button', { name: /^one.jpg/ })
     act(() => first.focus())
     fireEvent.keyDown(first, { key: 'ArrowRight', shiftKey: true })
     expect(screen.getByText('2 selected')).toBeInTheDocument()
+
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    const question = screen.getByRole('dialog', { name: 'Delete for good' })
+    expect(question).toHaveTextContent('2 photos will be deleted from the disk')
+    fireEvent.keyDown(question, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
+    expect(deleteForGood).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: /^one.jpg/ }))
+    expect(await screen.findByRole('dialog', { name: 'one.jpg' })).toBeInTheDocument()
   })
 
   it('empties the trash only after a confirmation', async () => {

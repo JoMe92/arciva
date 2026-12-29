@@ -2110,7 +2110,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       // It has keys of its own, and hides the photos these would change.
       if (coversPhotos() || projectPanelShown) return
       if (event.key === 'Escape') {
-        setPhotoOnly(false)
+        const selected = selectedRef.current
+        if (!isMobileLayout && gridRef.current && selected.size > 1) {
+          if (event.defaultPrevented || event.repeat) return
+          event.preventDefault()
+          // A Ctrl-click can leave the focus on a photo that was just deselected.
+          const { list } = visibleRef.current
+          const at = requestedRef.current
+          const keep =
+            list[at] && selected.has(list[at].id)
+              ? at
+              : list.findIndex(({ id }) => selected.has(id))
+          if (keep >= 0) goTo(keep)
+        } else setPhotoOnly(false)
         return
       }
       if (normalizedKey === 'q') {
@@ -2194,6 +2206,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     extendSelection,
     goTo,
     photoShown,
+    isMobileLayout,
     projectPanelShown,
     selectionBarShown,
     gridShown,

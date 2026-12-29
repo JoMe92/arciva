@@ -75,11 +75,15 @@ While rejected photos are hidden and no filter is set, the grid SHALL say how ma
 - **THEN** it says "37 photos · 4 rejected hidden" with a button to show them
 
 ### Requirement: The whole tile is one target
-A click on the name below a photo SHALL do the same as a click on the photo.
+A click on the name below a photo SHALL do the same as a click on the photo. In a desktop project grid a plain click SHALL select just this photo, and a double click or Enter SHALL open it. In the library and trash a plain click SHALL open the photo until selection starts, then toggle its selection.
 
-#### Scenario: Click on the name
-- **WHEN** a user clicks the file name of a photo in the grid
-- **THEN** the photo is selected
+#### Scenario: Click on the name in a desktop project
+- **WHEN** a user clicks the file name of a photo in the project grid
+- **THEN** only that photo is selected and the grid stays open
+
+#### Scenario: Inspect a photo again
+- **WHEN** a user ends selection in the library or trash and clicks a photo
+- **THEN** the photo opens in the large view
 
 ### Requirement: Select with a circle
 On wide screens, every tile in the project grid SHALL show its selection circle even before the pointer reaches it. Clicking the circle SHALL add the photo to the selection or remove it while keeping at least one photo selected. A plain click on the photo or its name SHALL select it alone, and a double click SHALL open it. Beside "Actions", the grid SHALL show and announce the number selected separately from the current position, even for one photo.

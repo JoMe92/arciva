@@ -156,7 +156,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| SEL-1 | On a desktop a click selects in a project and opens in the library and trash until selection starts. Ctrl adds, Shift selects a range and Ctrl + A selects all when available | [Choosing](patterns.md#choosing) | `Library.test.tsx`, Eye |
+| SEL-1 | In desktop grids Ctrl toggles, Shift selects a range and Ctrl + A selects all when available. Escape reduces a multiple selection to one photo in a project and ends selection in the library and trash | [Choosing](patterns.md#choosing) | `editSeveral.test.tsx`, `Library.test.tsx`, `Trash.test.tsx`, Eye |
 | SEL-2 | A right-click outside the selection replaces it in a project. In the library the menu acts on that photo alone and keeps the selection, as specified in `context-menus` | [Choosing](patterns.md#choosing) | `Library.test.tsx`, Eye |
 | SEL-3 | On a phone, "Select" or holding a photo starts choosing, a tap chooses, "Done" ends. The photos stay where they are | [Choosing](patterns.md#choosing) | Eye |
 | SEL-4 | A selected photo has a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour | [Selection](components.md#selection) | `states.test.ts` |
@@ -251,7 +251,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | INPUT-1 | No gesture, hover, right-click or key is the only way to a function. Each also has a button that can be seen | [Three ways in](interactions.md#three-ways-in) | Eye |
-| INPUT-2 | On a phone, a tap on a photo opens it. On a desktop, in a project, a click chooses it and a double click or Enter opens it | [A photo in a grid](interactions.md#a-photo-in-a-grid) | Eye |
+| INPUT-2 | A desktop project grid selects on click and opens on double click or Enter. In the library and trash, and on a phone, a click or tap opens a photo until selection starts | [A photo in a grid](interactions.md#a-photo-in-a-grid) | `editSeveral.test.tsx`, `Library.test.tsx`, `Trash.test.tsx`, Eye |
 | INPUT-3 | Holding a finger on a photo in a grid begins to choose. It never opens a menu there. The specification `context-menus` demands this | [A photo in a grid](interactions.md#a-photo-in-a-grid) | Eye |
 | INPUT-4 | An open photo answers the same everywhere: zoom buttons and keys use the same step, wheel and pinch zoom at their place, a drag moves a zoomed photo, a double click or two taps go closer and back, a swipe or the arrow keys lead to the next photo | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, `ZoomablePhoto.test.tsx`, `CompareDialog.test.tsx`, Eye |
 | INPUT-5 | One tap on an open photo hides all controls, and one more brings them back. A computer has the key F and a button for it | [An open photo](interactions.md#an-open-photo) | Eye |

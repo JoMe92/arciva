@@ -895,6 +895,7 @@ const texts: Texts = {
   'Remove pick and reject': '„Behalten“ oder „Aussortieren“ zurücknehmen',
   'Red, yellow, green, blue label': 'Farbmarkierung Rot, Gelb, Grün, Blau',
   'Select all photos in the grid': 'Alle Fotos im Raster auswählen',
+  'Return to one selected photo in the grid': 'Im Raster nur ein Foto ausgewählt lassen',
   'Compare two to four selected photos': 'Zwei bis vier ausgewählte Fotos vergleichen',
   'Stack the selected photos, with Shift dissolve the stack':
     'Ausgewählte Fotos stapeln, mit Umschalt den Stapel auflösen',

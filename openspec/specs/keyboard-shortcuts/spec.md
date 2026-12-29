@@ -115,3 +115,21 @@ In the compact project grid, selecting with the keyboard SHALL enter select mode
 #### Scenario: Open a photo from a selection
 - **WHEN** a user opens one photo with Enter or `D` from a selection in the compact grid and presses `4`
 - **THEN** only the open photo gets four stars
+
+### Requirement: Leave a selection in a desktop grid
+Escape SHALL close a menu or dialog first, leaving the selection alone. In a desktop project grid with several photos selected, Escape SHALL keep just the current photo selected, or the first selected photo in grid order if the current one was deselected. The grid SHALL show and focus that photo and start the next range there. In the library and trash, Escape SHALL clear the selection and leave selection mode.
+
+#### Scenario: Shorten a selection to one photo
+- **WHEN** a user selects the second through fourth photos of a project with Shift and presses Escape
+- **THEN** only the fourth photo is selected and focused, and Shift with the left arrow selects the third and fourth photos
+
+#### Scenario: Cancel a confirmation in the trash
+- **WHEN** a user presses Escape while asked to delete two photos for good
+- **THEN** both stay selected and a second Escape leaves selection mode
+
+### Requirement: Delete in a desktop grid
+Delete SHALL act only on the selection. In a project it SHALL remove the photos from that project only. In the library it SHALL move them to the trash. Both actions SHALL offer Undo. In the trash it SHALL ask before deleting the photos for good.
+
+#### Scenario: Remove after leaving a multiple selection
+- **WHEN** a user presses Escape and then Delete with several photos selected in a desktop project grid
+- **THEN** only the remaining selected photo leaves the project and it stays in the library

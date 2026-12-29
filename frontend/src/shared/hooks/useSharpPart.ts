@@ -73,6 +73,33 @@ export function onPixels(part: PhotoPart, width: number, height: number): PhotoP
   return { x, y, width: w, height: h }
 }
 
+// Keep Android's PhotoRegion output below 20 MiB, even after rounding up to
+// pixel boundaries. Give up the extra pan area before any visible detail.
+function phoneArea(area: PhotoPart, wanted: PhotoPart, width: number, height: number) {
+  const scale = Math.ceil(width - 1e-3) / width
+  const fits = (rect: PhotoPart) => {
+    const w = Math.round(rect.width * width * scale)
+    const h = Math.round(rect.height * height * scale)
+    return w <= 8192 && h <= 8192 && w * h <= 5 * 1024 ** 2
+  }
+  if (fits(wanted)) return wanted
+  for (const fraction of [0.5, 0.25]) {
+    const between = (from: number, to: number) => from + fraction * (to - from)
+    const reduced = onPixels(
+      {
+        x: between(area.x, wanted.x),
+        y: between(area.y, wanted.y),
+        width: between(area.width, wanted.width),
+        height: between(area.height, wanted.height),
+      },
+      width,
+      height
+    )
+    if (fits(reduced)) return reduced
+  }
+  return onPixels(area, width, height)
+}
+
 /**
  * The visible part of a photo with all its pixels, once it is magnified beyond its
  * preview. Null while there is none that fits, so that the preview shows.
@@ -149,11 +176,12 @@ export function useSharpPart({
           part.fast &&
           Math.abs(sharpWidth - part.photoWidth) < 0.5 &&
           (loadPart || (!limitedConnection() && mayLoadAhead()))
-        const wanted = onPixels(
+        const expanded = onPixels(
           withMargin(area, ahead ? part.visible : undefined),
           sharpWidth,
           sharpHeight
         )
+        const wanted = loadPart ? phoneArea(area, expanded, sharpWidth, sharpHeight) : expanded
         let url: string | undefined
         try {
           const start = performance.now()

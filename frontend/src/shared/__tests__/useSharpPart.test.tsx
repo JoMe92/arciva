@@ -202,6 +202,26 @@ describe('useSharpPart', () => {
     expect(fetchPart).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [1440, 3200],
+    [2048, 2560],
+  ])('keeps the visible %i by %i pixels inside the phone budget', async (w, h) => {
+    const loadPart = vi.fn<typeof fetchPhotoPart>().mockResolvedValue(new Blob(['local']))
+    const photoWidth = 8640
+    const photoHeight = 11520
+    const visible = { x: 0.25, y: 0.25, width: w / photoWidth, height: h / photoHeight }
+    renderHook(() => useSharpPart({ ...usual, loadPart, photoWidth, photoHeight, visible }))
+    await settle()
+    const [, part] = loadPart.mock.calls[0]
+    expect(part.photo_width).toBe(photoWidth)
+    expect(part.x).toBeLessThanOrEqual(visible.x)
+    expect(part.y).toBeLessThanOrEqual(visible.y)
+    expect(part.x + part.width).toBeGreaterThanOrEqual(visible.x + visible.width)
+    expect(part.y + part.height).toBeGreaterThanOrEqual(visible.y + visible.height)
+    const pixels = Math.round(photoWidth * part.width) * Math.round(photoHeight * part.height)
+    expect(pixels).toBeLessThanOrEqual(5 * 1024 ** 2)
+  })
+
   it('drops a late reply from the phone and never sends it to the server', async () => {
     let finish!: (file: Blob) => void
     const loadPart = vi

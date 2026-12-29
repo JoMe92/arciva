@@ -218,6 +218,14 @@ The app can be newer than its server, which leaves out fields that it does not k
 - **WHEN** a photo has an edit with a part that the server does not know
 - **THEN** the edit stays on the device with the message that the server needs an update. The stars of the photo and the edits of other photos are sent at once
 
+#### Scenario: A look is taken off
+- **WHEN** a photo had a look, and new edits without one are sent to a server that does not know looks
+- **THEN** they are saved at once, as only what they are based on has the look
+
+#### Scenario: A change is held back for another reason than expected
+- **WHEN** a request is not sent because a part would be lost, and the app had not seen this before
+- **THEN** its edits wait like the others, and the app tries again after a minute at the earliest or when something changes. Everything else is sent
+
 #### Scenario: The server was updated
 - **WHEN** the server names `look-steps`, while the app is open or at its next start
 - **THEN** the edits that wait are sent, and the tools can be used

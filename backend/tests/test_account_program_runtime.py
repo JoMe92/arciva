@@ -44,6 +44,8 @@ assert "OPENAI_API_KEY" not in os.environ
 if sys.argv[1:] == ["login", "status"]:
     sys.exit()
 assert sys.argv[1] == "exec" and sys.stdin.read()
+assert 'web_search="disabled"' in sys.argv
+assert "goals" in sys.argv and "shell_tool" in sys.argv
 assert sys.argv[sys.argv.index("--model") + 1] == "photo-model"
 if "--image" in sys.argv:
     assert pathlib.Path("photo.jpg").read_bytes()

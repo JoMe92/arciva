@@ -61,6 +61,7 @@ CODEX_TOOLS = (
     "image_generation",
     "in_app_browser",
     "multi_agent",
+    "goals",
 )
 
 
@@ -388,13 +389,7 @@ async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout, model):
     with tempfile.TemporaryDirectory(prefix="arciva-codex-") as name_:
         folder = Path(name_)
         (folder / "schema.json").write_text(json.dumps(schema), encoding="utf-8")
-        arguments = [
-            *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
-            *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
-            *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
-            *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
-            *("--output-schema", "schema.json"),
-        ]
+        arguments = [*_codex_arguments(), "--output-schema", "schema.json"]
         if model := model or get_settings().codex_model:
             arguments += ["--model", model]
         if jpeg:
@@ -542,6 +537,17 @@ def _claude_text(
     return None
 
 
+def _codex_arguments() -> list[str]:
+    """The read-only sandbox alone still offers web search."""
+    return [
+        *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
+        *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
+        *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
+        *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
+        *("-c", 'web_search="disabled"'),
+    ]
+
+
 def _codex_work(tools_url: str) -> list[str]:
     server = {
         "url": tools_url,
@@ -552,10 +558,7 @@ def _codex_work(tools_url: str) -> list[str]:
         "tool_timeout_sec": _TOOL_SECONDS,
     }
     arguments = [
-        *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),
-        *("--ignore-user-config", "--ignore-rules", "--sandbox", "read-only"),
-        *(part for tool in CODEX_TOOLS for part in ("--disable", tool)),
-        *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
+        *_codex_arguments(),
         *(
             part
             for key, value in server.items()

@@ -912,7 +912,7 @@ describe('Library', () => {
     const more = bar.getByRole('button', { name: 'More actions' })
     fireEvent.click(more)
     expect(screen.getByRole('menuitem', { name: 'Use AI ratings' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Share gallery' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Share gallery…' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: /^Turn/ })).toBeNull()
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
     const turn = bar.getByRole('button', { name: 'Turn' })

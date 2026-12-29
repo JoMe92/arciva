@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
 import { DetailView } from '../components/Views'
 import { ZoomControls } from '../components/ZoomControls'
-import { DetailView } from '../components/Views'
 import type { Photo } from '../types'
 
 it('zooms a project photo by the same step with the buttons and keys', () => {

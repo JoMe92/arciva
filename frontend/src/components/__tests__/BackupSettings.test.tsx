@@ -78,7 +78,7 @@ const show = (
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <BackupSettings onLeave={onLeave} />
+        <BackupSettings exitLink={{ onClick: onLeave }} />
       </MemoryRouter>
     </QueryClientProvider>
   )

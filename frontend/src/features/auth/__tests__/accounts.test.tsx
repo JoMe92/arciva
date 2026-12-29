@@ -427,7 +427,7 @@ describe('own account', () => {
     show(<NewDeviceNotice />, client)
     press('Look at the devices')
     await reveal(screen.getByText('New'))
-    await screen.findByText('Could not refresh the devices.')
+    await screen.findByText('Could not load the phones and browsers. Could not refresh the devices.')
     await reveal(screen.getByText('New'))
     press('Done')
     expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')

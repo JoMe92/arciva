@@ -87,7 +87,7 @@ async function openFilters(scope, press) {
   // The number of active filters can be a badge, in parentheses or spoken.
   const name = /^Filters\b/
   await press(button(scope, name, { expanded: false }))
-  await button(scope, name, { expanded: true }).waitFor()
+  await button(scope, name, { expanded: true, includeHidden: true }).waitFor()
 }
 
 async function chooseTool(page, part, tool) {
@@ -146,7 +146,7 @@ async function visit(page, compact, step) {
   })
   await step('projects-new', async () => {
     await close(filters)
-    const add = button(header, 'Add')
+    const add = button(header, /^(Add|New project or import photos)$/)
     const create = button(header, 'New project')
     await add.or(create).waitFor()
     if (await add.isVisible()) {
@@ -165,7 +165,7 @@ async function visit(page, compact, step) {
   })
   await step('library-filters', async () => {
     await openFilters(main, press)
-    await button(main, 'JPEG').waitFor()
+    await button(filters, 'JPEG').waitFor()
   })
   await step('grid', async () => {
     await go('/projects/' + ARCIVA_PROJECT_ID)
@@ -245,9 +245,10 @@ async function visit(page, compact, step) {
       await close(dialog(page, /^Import photos into /))
       await photos.first().tap()
       await waitForPhoto()
-      await openMenu()
+      await button(header, 'More actions').tap()
       await page.getByRole('tab', { name: 'Share', exact: true }).tap()
-      await menu.getByRole('menuitem', { name: /^Social media image/ }).tap()
+      const share = page.getByRole('menu', { name: 'Share', exact: true })
+      await share.getByRole('menuitem', { name: /^Social media image/ }).tap()
       await dialog(page, 'Social media image').getByRole('img').waitFor()
     })
   } else {

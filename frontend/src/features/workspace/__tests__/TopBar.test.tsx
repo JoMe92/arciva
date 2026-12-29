@@ -6,7 +6,8 @@ import AnalysisStatus from '../../ai/AnalysisStatus'
 import { AI_KEY } from '../../ai/useAi'
 import { DEFAULT_WIDTH, setAgentWidth } from '../../agent/agentSize'
 import { setAgentOpen } from '../../agent/agentStore'
-import { TopBar } from '../components/TopBar'
+import { PhoneFilters, TopBar } from '../components/TopBar'
+import * as library from '../../../shared/library'
 import german from '../../../locales/de'
 import { setTexts } from '../../../shared/i18n'
 import { type WorkspaceFilterControls } from '../types'
@@ -94,7 +95,20 @@ describe('TopBar layout', () => {
   )
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
+
+  const renderGrid = (layout: 'desktop' | 'mobile') => {
+    vi.stubGlobal('innerWidth', layout === 'mobile' ? 390 : 1440)
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" layout={layout} />
+        {layout === 'mobile' ? (
+          <PhoneFilters controls={baseProps.filters} count={0} onReset={baseProps.onResetFilters} />
+        ) : null}
+      </ThemeProvider>
+    )
+  }
 
   it.each([
     [1440, 'Assistant', 'Export3'],
@@ -133,26 +147,41 @@ describe('TopBar layout', () => {
   it.each(['desktop', 'mobile'] as const)(
     'takes / straight to the photo search on %s (D62)',
     (layout) => {
-      render(
-        <ThemeProvider>
-          <TopBar {...baseProps} view="grid" layout={layout} />
-        </ThemeProvider>
-      )
+      renderGrid(layout)
       const filters = screen.getByRole('button', { name: 'Filters' })
+      expect(filters).toHaveAttribute('aria-keyshortcuts', '/')
       expect(filters).toHaveAccessibleDescription('Search photos (/)')
       filters.focus()
       fireEvent.keyDown(filters, { key: '/' })
       const search = screen.getByRole('searchbox', { name: 'Search photos' })
       expect(search).toHaveFocus()
+      expect(filters).toHaveAttribute('aria-controls', screen.getByRole('dialog').id)
       expect(filters).toHaveAttribute('aria-expanded', 'true')
       fireEvent.keyDown(search, { key: 'Escape' })
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(filters).toHaveFocus()
+      expect(filters).toHaveAttribute('aria-expanded', 'false')
 
       fireEvent.click(filters)
       const dialog = screen.getByRole('dialog', { name: 'Filters' })
       fireEvent.keyDown(dialog, { key: '/' })
       expect(dialog).toHaveFocus()
+    }
+  )
+
+  it.each(['desktop', 'mobile'] as const)(
+    'offers filters without advertising or intercepting / without a server on %s',
+    (layout) => {
+      vi.spyOn(library, 'canDo').mockReturnValue(false)
+      renderGrid(layout)
+      const filters = screen.getByRole('button', { name: 'Filters' })
+      expect(filters).not.toHaveAttribute('aria-keyshortcuts')
+      expect(filters).not.toHaveAttribute('aria-description')
+      expect(fireEvent.keyDown(filters, { key: '/' })).toBe(true)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      fireEvent.click(filters)
+      expect(screen.getByRole('group', { name: 'Minimum rating' })).toBeInTheDocument()
+      expect(screen.queryByRole('searchbox')).toBeNull()
     }
   )
 
@@ -163,6 +192,7 @@ describe('TopBar layout', () => {
       </ThemeProvider>
     )
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Import photos into this project' })).toBeNull()
     fireEvent.keyDown(document.body, { key: '/' })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -335,7 +365,7 @@ describe('TopBar layout', () => {
         'Social media image…',
         'New collage, book or film…',
         'Print 1 photo…',
-        'Share gallery of 23 photos',
+        'Share gallery of 23 photos…',
         'Slideshow of 23 photos',
       ])
       fireEvent.click(screen.getByRole('menuitem', { name: 'Print 1 photo…' }))
@@ -413,7 +443,7 @@ describe('TopBar layout', () => {
           'Projekt',
         ])
         fireEvent.click(screen.getByRole('tab', { name: 'Teilen' }))
-        expect(labels()).toEqual(['Galerie teilen'])
+        expect(labels()).toEqual(['Galerie teilen…'])
       } finally {
         setTexts({})
       }
@@ -471,7 +501,7 @@ describe('TopBar layout', () => {
     expect(names(2)).toEqual(names(1))
   })
 
-  it('shows progress before the filters when the AI status arrives on a phone (LAY-17)', () => {
+  it('shows progress before Import when the AI status arrives on a phone (LAY-17)', () => {
     const header = (waiting: number) => (
       <ThemeProvider>
         <TopBar {...baseProps} view="grid" layout="mobile" />
@@ -479,12 +509,12 @@ describe('TopBar layout', () => {
       </ThemeProvider>
     )
     const { rerender } = render(header(0))
-    const filters = screen.getByRole('button', { name: 'Filters' })
-    const after = filters.nextElementSibling
+    const importButton = screen.getByRole('button', { name: 'Import photos into this project' })
+    const after = importButton.nextElementSibling
     rerender(header(40))
     const progress = screen.getByRole('button', { name: /The AI looks at/ })
-    expect(progress.compareDocumentPosition(filters)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    expect(filters.nextElementSibling).toBe(after)
+    expect(progress.compareDocumentPosition(importButton)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(importButton.nextElementSibling).toBe(after)
   })
 
   it('keeps the name of the project readable with large letters on a phone', () => {
@@ -555,16 +585,17 @@ describe('TopBar layout', () => {
 
   it('resets the filters from the header where there is no row for them', () => {
     const onResetFilters = vi.fn()
-    const bar = (resetInHeader: boolean) => (
+    const bar = (resetInHeader: boolean, filterCount = 2) => (
       <ThemeProvider>
         <TopBar
           {...baseProps}
           view="grid"
           layout="mobile"
-          filterCount={2}
+          filterCount={filterCount}
           onResetFilters={onResetFilters}
           resetInHeader={resetInHeader}
         />
+        <PhoneFilters controls={baseProps.filters} count={filterCount} onReset={onResetFilters} />
       </ThemeProvider>
     )
     const { rerender } = render(bar(false))
@@ -576,6 +607,9 @@ describe('TopBar layout', () => {
     rerender(bar(true))
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(onResetFilters).toHaveBeenCalledOnce()
+    rerender(bar(true, 0))
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
+    expect(screen.queryByText('0')).toBeNull()
   })
 
   it('leaves out what needs a photo while none is selected', () => {
@@ -635,6 +669,8 @@ describe('TopBar layout', () => {
     rerender(bar(true))
     expect(names()).toEqual(before)
     expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeDisabled()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(screen.queryByRole('dialog')).toBeNull()
     vi.unstubAllGlobals()
   })
 

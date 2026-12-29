@@ -28,9 +28,14 @@ it.each([false, true])(
     const header = within(title.closest('header')!)
     const button = header.getByRole('button', { name: 'Import photos into this project' })
     expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    const filters = header.queryByRole('button', { name: /^Filters/ })
+    if (phone) expect(filters).toBeNull()
+    else expect(filters).toBeInTheDocument()
     fireEvent.click(button)
     const dialog = within(screen.getByRole('dialog', { name: 'Import photos into “Norway”' }))
     expect(dialog.getByText('From the library')).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: '/' })
+    expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull()
     vi.stubGlobal(
       'URL',
       class extends URL {
@@ -48,7 +53,17 @@ it.each([false, true])(
 
 it('SCREEN-3 keeps filters next to the sort order on the phone grid', async () => {
   await openSmallProject([file('one'), file('two')], { phone: true })
-  const filter = within(screen.getByRole('main')).getByRole('button', { name: /^Filters/ })
+  const grid = within(screen.getByRole('main'))
+  const filter = grid.getByRole('button', { name: /^Filters/ })
+  const sort = grid.getByRole('combobox', { name: 'Sort' })
+  expect(filter.previousElementSibling).toContainElement(sort)
   fireEvent.click(filter)
-  expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument()
+  const dialog = screen.getByRole('dialog', { name: 'Filters' })
+  expect(dialog).toHaveFocus()
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(filter).toHaveFocus()
+
+  fireEvent.keyDown(filter, { key: '/' })
+  expect(filter).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveFocus()
 })

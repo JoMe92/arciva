@@ -92,7 +92,7 @@ it('shows what is chosen, and what it consists of', () => {
 it('keeps the order of the project sections when collapsed', () => {
   const drafts = <span>Draft</span>
   const { rerender } = render(sidebar({ drafts }))
-  const names = ['Date', 'Overview', 'Collages, books and films', 'Import']
+  const names = ['Date', 'Overview', 'Collages, books and films']
   const sections = screen.getAllByRole('button', {
     name: /^(Date|Overview|Collages, books and films|Import)$/,
   })

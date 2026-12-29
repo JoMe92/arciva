@@ -167,35 +167,8 @@ export function TopBar({
 
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(projectName)
-  const [openedFor, setOpenedFor] = useState<'filters' | 'search' | null>(null)
-  const filtersOpen = openedFor !== null
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  const [filtersAnchorRect, setFiltersAnchorRect] = useState<DOMRect | null>(null)
-
-  const syncFiltersAnchor = useCallback(() => {
-    if (!filtersButtonRef.current) return
-    setFiltersAnchorRect(filtersButtonRef.current.getBoundingClientRect())
-  }, [])
-
-  const closeFilters = useCallback(() => {
-    setOpenedFor(null)
-    setFiltersAnchorRect(null)
-    filtersButtonRef.current?.focus()
-  }, [])
-
-  useLayoutEffect(() => {
-    if (!filtersOpen) return
-    const handle = () => syncFiltersAnchor()
-    handle()
-    window.addEventListener('resize', handle)
-    window.addEventListener('scroll', handle, true)
-    return () => {
-      window.removeEventListener('resize', handle)
-      window.removeEventListener('scroll', handle, true)
-    }
-  }, [filtersOpen, syncFiltersAnchor])
 
   useEffect(() => {
     if (!editing) {
@@ -259,7 +232,6 @@ export function TopBar({
     void commitRename()
   }, [commitRename, renamePending])
 
-  const filterLabel = filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')
   const compact = layout === 'mobile'
   const narrow = !usePageFrom(1180) && !compact
   // Before the name of the project is cut to a few letters.
@@ -462,12 +434,6 @@ export function TopBar({
     return <OverflowMenu items={items} />
   }
 
-  const openFilters = (target: 'filters' | 'search') => {
-    syncFiltersAnchor()
-    setOpenedFor(target)
-  }
-  useShortcuts({ '/': photoOpen || waiting ? undefined : () => openFilters('search') })
-
   usePageTitle(projectName)
 
   const title = editing ? (
@@ -517,23 +483,9 @@ export function TopBar({
     </h1>
   )
 
-  const dialogs = (
-    <>
-      {filtersOpen ? (
-        <FiltersDialog
-          controls={filters}
-          focusSearch={openedFor === 'search'}
-          onReset={() => {
-            onResetFilters()
-            closeFilters()
-          }}
-          onClose={closeFilters}
-          anchorRect={filtersAnchorRect}
-        />
-      ) : null}
-      {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
-    </>
-  )
+  const shortcuts = shortcutsOpen ? (
+    <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />
+  ) : null
 
   if (compact) {
     return (
@@ -555,7 +507,7 @@ export function TopBar({
             {title}
             <ProgressSlot />
             {photoSteps}
-            {resetInHeader && filterCount && !photoPosition ? (
+            {resetInHeader && filterCount > 0 && !photoOpen ? (
               <ClearFiltersButton onClear={onResetFilters} />
             ) : null}
             <SaveStatus compact />
@@ -566,7 +518,7 @@ export function TopBar({
             {moreActions()}
           </div>
         </div>
-        {dialogs}
+        {shortcuts}
       </header>
     )
   }
@@ -613,25 +565,12 @@ export function TopBar({
           value={view}
           onChange={onChangeView}
         />
-        <button
-          type="button"
-          ref={filtersButtonRef}
-          onClick={() => openFilters('filters')}
-          className={pillClasses}
-          data-active={filterCount > 0 || undefined}
-          aria-haspopup="dialog"
-          aria-expanded={filtersOpen}
-          aria-controls={filtersOpen ? FILTERS_DIALOG_ID : undefined}
-          aria-label={filterLabel}
-          aria-description={t('Search photos (/)')}
-          aria-keyshortcuts="/"
-          title={narrow ? filterLabel : `${filterLabel} · ${t('Search photos (/)')}`}
-          data-testid="topbar-filters"
-        >
-          <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          <span className={pillLabel}>{t('Filters')}</span>
-          {filterCount ? <span className="badge badge--news">{filterCount}</span> : null}
-        </button>
+        <ProjectFilters
+          controls={filters}
+          count={filterCount}
+          onReset={onResetFilters}
+          desktop={{ className: pillClasses, narrow, waiting }}
+        />
         {onQuickFix ? (
           <OverflowMenu
             label={t('Automatic corrections')}
@@ -712,7 +651,7 @@ export function TopBar({
         ) : null}
         {moreActions()}
       </div>
-      {dialogs}
+      {shortcuts}
     </header>
   )
 }
@@ -749,41 +688,93 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-export function PhoneFilters({
-  controls,
-  count,
-  onReset,
-}: {
+type ProjectFilterProps = {
   controls: WorkspaceFilterControls
   count: number
   onReset: () => void
+}
+
+export function PhoneFilters(props: ProjectFilterProps) {
+  return <ProjectFilters {...props} />
+}
+
+/** Only the visible button owns the shortcut, in the desktop header or beside Sort on a phone. */
+function ProjectFilters({
+  controls,
+  count: filterCount,
+  onReset,
+  desktop,
+}: ProjectFilterProps & {
+  desktop?: { className: string; narrow: boolean; waiting: boolean }
 }) {
-  const [open, setOpen] = useState(false)
-  const label = count ? t('Filters, {filterCount} active', { filterCount: count }) : t('Filters')
+  const button = useRef<HTMLButtonElement>(null)
+  const [openedFor, setOpenedFor] = useState<'filters' | 'search' | null>(null)
+  const open = openedFor !== null
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null)
+  const anchored = open && Boolean(desktop)
+  const syncAnchor = useCallback(() => {
+    if (button.current) setAnchorRect(button.current.getBoundingClientRect())
+  }, [])
+  useLayoutEffect(() => {
+    if (!anchored) return
+    window.addEventListener('resize', syncAnchor)
+    window.addEventListener('scroll', syncAnchor, true)
+    return () => {
+      window.removeEventListener('resize', syncAnchor)
+      window.removeEventListener('scroll', syncAnchor, true)
+    }
+  }, [anchored, syncAnchor])
+
+  const show = (target: 'filters' | 'search') => {
+    if (desktop) syncAnchor()
+    setOpenedFor(target)
+  }
+  const close = () => {
+    setOpenedFor(null)
+    setAnchorRect(null)
+    button.current?.focus()
+  }
+  const label = filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')
+  const search = canDo('search') && !desktop?.waiting ? t('Search photos (/)') : undefined
+  useShortcuts({ '/': search ? () => show('search') : undefined })
+
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="icon-button relative"
+        ref={button}
+        onClick={() => show('filters')}
+        className={desktop?.className ?? 'icon-button relative'}
+        data-active={filterCount > 0 || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-controls={open ? FILTERS_DIALOG_ID : undefined}
         aria-label={label}
-        title={label}
+        aria-description={search}
+        aria-keyshortcuts={search ? '/' : undefined}
+        title={desktop && !desktop.narrow && search ? `${label} · ${search}` : label}
+        data-testid={desktop ? 'topbar-filters' : undefined}
       >
-        <FilterIcon className="h-5 w-5" aria-hidden="true" />
-        {count ? (
-          <span className="badge badge--news absolute -right-0.5 -top-0.5">{count}</span>
+        <FilterIcon className={desktop ? 'h-4 w-4' : 'h-5 w-5'} aria-hidden="true" />
+        {desktop ? (
+          <span className={desktop.narrow ? 'sr-only' : undefined}>{t('Filters')}</span>
+        ) : null}
+        {filterCount ? (
+          <span className={`badge badge--news${desktop ? '' : ' absolute -right-0.5 -top-0.5'}`}>
+            {filterCount}
+          </span>
         ) : null}
       </button>
       {open ? (
         <FiltersDialog
           controls={controls}
+          focusSearch={openedFor === 'search'}
           onReset={() => {
             onReset()
-            setOpen(false)
+            close()
           }}
-          onClose={() => setOpen(false)}
+          onClose={close}
+          anchorRect={anchorRect}
         />
       ) : null}
     </>
@@ -840,7 +831,9 @@ export function FiltersDialog({
         </div>
       ) : null}
       <div className="space-y-3 short:grid short:grid-cols-2 short:items-start short:gap-x-6 short:gap-y-3 short:space-y-0">
-        {canDo('search') ? <PhotoFinderFields finder={controls.finder} focusSearch={focusSearch} /> : null}
+        {canDo('search') ? (
+          <PhotoFinderFields finder={controls.finder} focusSearch={focusSearch} />
+        ) : null}
         <div>
           <div className="mb-1.5 text-[12px] font-medium text-text-muted">
             {t('Rating')}

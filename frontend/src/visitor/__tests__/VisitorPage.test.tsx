@@ -422,20 +422,29 @@ it('keeps a later tap ahead of a slow bulk reply and waits for both saves', asyn
 
 it('ignores a late refresh and does not poll over a pending selection', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-  answers['GET '] = () => json(named({ complete: false }))
+  const load = delay('GET ')
   const finish = delay('PUT /marks/1')
   render(<VisitorPage token="secret" />)
-  const select = await screen.findByRole('button', { name: 'Select photo 1' })
+  // Flush the effect that starts polling before advancing the clock.
+  await load(json(named({ complete: false })))
+  const select = screen.getByRole('button', { name: 'Select photo 1' })
   const refresh = delay('GET ')
   vi.advanceTimersByTime(3000)
+  expect(calls.map(([, path]) => path)).toEqual(['', ''])
   fireEvent.click(select)
-  await screen.findByText('1 of 1')
-  await refresh(json(named({ complete: false })))
+  expect(screen.getByText('1 of 1')).toBeInTheDocument()
+  await refresh(json(named({ complete: false, title: 'Stale gallery' })))
+  expect(screen.getByRole('heading', { name: 'Coast' })).toBeInTheDocument()
   vi.advanceTimersByTime(3000)
   expect(calls.map(([, path]) => path)).toEqual(['', '', '/marks/1'])
   expect(select).toHaveAttribute('aria-pressed', 'true')
   await finish(done())
   expect(select).toHaveAttribute('aria-pressed', 'true')
+  const next = delay('GET ')
+  vi.advanceTimersByTime(3000)
+  expect(calls.map(([, path]) => path)).toEqual(['', '', '/marks/1', ''])
+  await next(json(named({ complete: true, photos: [{ ...photo(1), chosen: true }, photo(2)] })))
+  expect(pressed()).toEqual([true, false])
 })
 
 it('offers a retry in the open photo when saving stars fails', async () => {

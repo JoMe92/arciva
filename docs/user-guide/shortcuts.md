@@ -101,6 +101,7 @@ On a phone or in a narrow window, `Ctrl`+`A` selects all photos shown in the gri
 | `U` | Remove pick and reject |
 | `6` / `7` / `8` / `9` | Red, yellow, green, blue label. The same key again removes it. Purple has no key |
 | `Ctrl` + `A` | Select all photos in the grid |
+| `Esc` | On a desktop, return to one selected photo in the grid. On a phone, end selection |
 | `Shift` + `C` | Compare two to four selected photos |
 | `Ctrl` + `G` | Stack the selected photos. Add `Shift` to dissolve the stack |
 | `Shift` + `S` | Open or close the stack |

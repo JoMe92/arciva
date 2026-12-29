@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import DownloadNotice from '../../features/phone/DownloadNotice'
 import ModalShell from '../../components/modals/ModalShell'
-import german from '../../locales/de'
-import { setTexts } from '../i18n'
 import ChangeServer from '../../features/auth/ChangeServer'
 import de from '../../locales/de'
 import ConnectServer from '../../pages/ConnectServer'
@@ -167,7 +165,7 @@ describe('app for phones', () => {
   })
 
   it('explains an expired file in German without retrying an unreadable link', async () => {
-    setTexts(german.texts)
+    setTexts(de.texts)
     render(<DownloadNotice />)
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Failed to fetch')))
     triggerBrowserDownload('blob:expired', 'collage.png')

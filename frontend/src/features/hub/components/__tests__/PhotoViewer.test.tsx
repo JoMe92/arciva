@@ -134,7 +134,7 @@ it('zooms and fits a library photo on a phone without a pinch or a double tap', 
   const zoom = within(screen.getByRole('group', { name: 'Zoom' }))
   const scale = () => screen.getByAltText('a.jpg').parentElement!.style.transform
   fireEvent.click(zoom.getByRole('button', { name: 'Zoom in' }))
-  expect(scale()).toContain('scale(1.5)')
+  expect(scale()).toContain('scale(1.2)')
   fireEvent.click(zoom.getByRole('button', { name: 'Zoom out' }))
   expect(scale()).toContain('scale(1)')
   fireEvent.click(zoom.getByRole('button', { name: /Look closely/ }))

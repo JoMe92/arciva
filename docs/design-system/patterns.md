@@ -33,6 +33,7 @@ Whoever presses a button looks at that spot, and often presses again there. So n
 
 - **An area with changing content** (the controls of the chosen tool, the steps of a dialog, the result of a search) has the height of its largest usual content. What does not fit scrolls inside, or is under "More".
 - **What comes and goes** has its room all the time (a value that is only there after a change, a hint, the number of selected photos), floats above the page, or stands at the end of what it belongs to. Use `invisible`, not leaving it out.
+- **The assistant in a header** has room for its icon and, where shown, its translated name from the first paint. Until the current account has an action there, keep the space with a hidden span that takes no clicks or focus. Progress goes between the title and the actions, so the plus on Projects and the filters in a project stay put (LAY-17, SCREEN-1).
 - **A button that changes its word**, such as "Export" and "Exporting…", keeps its width, or stands where nothing comes after it.
 - What somebody opens may push what is below it, because that is what they asked for. What is above it stays.
 - **News above the page** takes its height from the page (FB-9), so it would move everything. What can wait, such as a question or a new version, therefore comes with the next page. Only what changes what the user may do now, such as a lost connection, or is about the safety of the account, such as a new device, comes at once.

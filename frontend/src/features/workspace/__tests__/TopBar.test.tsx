@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render as renderPlain, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { vi } from 'vitest'
+import AnalysisStatus from '../../ai/AnalysisStatus'
 import { AI_KEY } from '../../ai/useAi'
 import { TopBar } from '../components/TopBar'
 import { type WorkspaceFilterControls } from '../types'
@@ -224,6 +225,22 @@ describe('TopBar layout', () => {
       return buttons.map((name) => name?.replace(/\d+$/, ''))
     }
     expect(names(2)).toEqual(names(1))
+  })
+
+  it('shows progress before the filters when the AI status arrives on a phone (LAY-17)', () => {
+    const header = (waiting: number) => (
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" layout="mobile" />
+        <AnalysisStatus waiting={waiting} />
+      </ThemeProvider>
+    )
+    const { rerender } = render(header(0))
+    const filters = screen.getByRole('button', { name: 'Filters' })
+    const after = filters.nextElementSibling
+    rerender(header(40))
+    const progress = screen.getByRole('button', { name: /The AI looks at/ })
+    expect(progress.compareDocumentPosition(filters)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(filters.nextElementSibling).toBe(after)
   })
 
   it('keeps the name of the project readable with large letters on a phone', () => {

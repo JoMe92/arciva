@@ -507,6 +507,7 @@ export function TopBar({
               <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
             </button>
             {title}
+            <ProgressSlot />
             {/* Filters belong to the list of the photos. */}
             {photoPosition ? null : (
               <button
@@ -530,7 +531,6 @@ export function TopBar({
             {resetInHeader && filterCount && !photoPosition ? (
               <ClearFiltersButton onClear={onResetFilters} />
             ) : null}
-            <ProgressSlot />
             <SaveStatus compact />
             <AgentButton compact />
             <OverflowMenu items={menuItems} />

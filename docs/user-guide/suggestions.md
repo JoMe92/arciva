@@ -200,6 +200,8 @@ With up to 120 descriptions, this step is not needed: all of them are read in st
 
 ### Assistant
 
+The other buttons stay in place while Arciva checks whether you can use the assistant. If a program is installed but AI is off for your account, choose **Assistant** in the page header to open **Settings → AI**.
+
 **Assistant** or the key `A` opens a chat beside every page. Its sign is the frame a camera shows around what it has found, and it marks everything that comes from the AI. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
 
 ![The assistant beside an open photo](images/ai-assistant.webp "The assistant suggests what you could ask.")

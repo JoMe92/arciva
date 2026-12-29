@@ -9,7 +9,8 @@ import SectionNav from '../../../components/SectionNav'
 import { goBackOnPage } from '../../../shared/back'
 import { ThemeProvider } from '../../../shared/theme'
 import { AI_KEY } from '../../ai/useAi'
-import Agent from '../Agent'
+import Agent, { AgentButton } from '../Agent'
+import { DialogAgentButton } from '../OpenAgentButton'
 import '../AgentPanel'
 import {
   forgetRequests,
@@ -181,6 +182,20 @@ describe('the assistant beside a dialog', () => {
       forgetRequests()
     })
     vi.unstubAllGlobals()
+  })
+
+  it('reserves space without offering setup over photos or dialogs when the AI status is off', () => {
+    const client = new QueryClient()
+    client.setQueryData(AI_KEY, { installed: true, enabled: false })
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <AgentButton compact onPhoto />
+        <DialogAgentButton />
+      </QueryClientProvider>
+    )
+    expect(container.querySelector('button, [tabindex]')).toBeNull()
+    expect(container.children[0]).toHaveClass('invisible', 'btn--photo', 'w-control')
+    expect(container.children[1]).toHaveClass('invisible', 'btn--compact')
   })
 
   it('opens from its header, and what was entered stays', async () => {

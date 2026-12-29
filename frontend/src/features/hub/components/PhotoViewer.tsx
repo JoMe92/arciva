@@ -9,6 +9,7 @@ import type { MenuItem } from '../../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
 import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { isDeleteKey } from '../../../shared/keyboard'
+import { trapTab } from '../../../shared/trapTab'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
 import { AgentButton } from '../../agent/Agent'
@@ -160,21 +161,19 @@ export default function PhotoViewer({
     else if (isDeleteKey(event.key)) {
       if (canTrash) onDelete()
     } else if (event.ctrlKey || event.metaKey) return
-    else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) setPhotoOnly(!photoOnly)
-    else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport?.()
+    else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) {
+      if (!event.repeat) {
+        // The key may have come from a button that is about to disappear.
+        event.currentTarget.focus({ preventScroll: true })
+        setPhotoOnly(!photoOnly)
+      }
+    } else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport?.()
     else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd?.()
     else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails?.()
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(PHOTO_ZOOM_STEP)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / PHOTO_ZOOM_STEP)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
-    else if (event.key === 'Tab') {
-      const targets = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>('a, video, button:not(:disabled)') ?? []
-      )
-      const position = targets.indexOf(document.activeElement as HTMLElement)
-      const next = position + (event.shiftKey ? -1 : 1)
-      targets[(next + targets.length) % targets.length]?.focus()
-    } else return
+    else return trapTab(event, dialogRef.current)
     event.preventDefault()
     event.stopPropagation()
   }
@@ -317,6 +316,7 @@ export default function PhotoViewer({
       className={`beside-assistant fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none ${photoOnly ? '' : 'safe-top safe-bottom safe-x'}`}
     >
       <div
+        inert={photoOnly}
         className={`phone-bar h-14 flex-shrink-0 items-center gap-1 px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
       >
         <button
@@ -520,18 +520,18 @@ export default function PhotoViewer({
                 </>
               )}
               {projects.map(({ key, to, state, title, label, hint }) => (
-            <Link
-              key={key}
-              to={to}
-              state={state}
-              title={label}
-              className="btn btn--photo max-w-full bg-on-photo/10 hover:bg-on-photo/20"
-            >
-              <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-              <span className="truncate">{title}</span>
-              {hint ? <span className="text-footnote text-white/80">{hint}</span> : null}
-            </Link>
-          ))}
+                <Link
+                  key={key}
+                  to={to}
+                  state={state}
+                  title={label}
+                  className="btn btn--photo max-w-full bg-on-photo/10 hover:bg-on-photo/20"
+                >
+                  <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+                  <span className="truncate">{title}</span>{' '}
+                  {hint ? <span className="text-footnote text-on-photo/80">{hint}</span> : null}
+                </Link>
+              ))}
             </div>
           ) : null}
         </div>

@@ -73,12 +73,14 @@ describe('Share', () => {
   })
 
   it('keeps one import title and the photo count on a desktop and a phone', async () => {
+    show()
     const main = screen.getByRole('main')
     const heading = () => screen.getByRole('heading', { level: 1 })
     expect(heading()).toHaveTextContent(/^Import$/)
     expect(main.firstElementChild).toHaveClass('page', 'page--reading')
     await screen.findByRole('button', { name: 'Alps' })
     expect(main).toContainElement(heading())
+    expectHeadings('Import 2 photos')
     expect(screen.getByText('2 photos')).toBeInTheDocument()
 
     vi.stubGlobal('innerWidth', 390)
@@ -86,6 +88,7 @@ describe('Share', () => {
       fireEvent(window, new Event('resize'))
       expect(heading()).toHaveTextContent(/^Import$/)
       expect(main).not.toContainElement(heading())
+      expectHeadings('Import 2 photos')
       expect(screen.getByText('2 photos')).toBeInTheDocument()
     } finally {
       vi.unstubAllGlobals()
@@ -141,6 +144,7 @@ describe('Share', () => {
     finish()
     expect(await screen.findByRole('alert')).toHaveTextContent('1 photo could not be imported')
     expectHeadings('Import 1 photo')
+    expect(screen.getByText('1 photo')).toBeInTheDocument()
     expect(forgetSharedPhotos).toHaveBeenCalledWith(['1.jpg'])
 
     vi.mocked(putUpload).mockResolvedValue({ ok: true, bytes: 1 })
@@ -178,9 +182,8 @@ describe('Share', () => {
       expectHeadings(t('No shared photos'))
 
       fireEvent.click(screen.getByRole('link', { name: 'Share more' }))
-      const count = language === 'de' ? '2 Fotos importieren' : 'Import 2 photos'
-      await screen.findByText(count)
-      expectHeadings(count)
+      await screen.findByText(language === 'de' ? '2 Fotos' : '2 photos')
+      expectHeadings(language === 'de' ? '2 Fotos importieren' : 'Import 2 photos')
     })
   })
 })

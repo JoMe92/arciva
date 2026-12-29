@@ -11,6 +11,8 @@ const button =
   'inline-flex h-10 min-w-10 items-center justify-center text-[13px] font-semibold text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white disabled:opacity-40'
 
 type SinglePhoto = {
+  /** The photo-only button stays available while a preview is missing. */
+  canZoom?: boolean
   minZoom: number
   maxZoom: number
   /** Where every pixel of the photo is one of the screen. Null while its size is not known. */
@@ -46,6 +48,7 @@ export function ZoomControls(props: ZoomProps) {
   const closeZoom = photo?.closeZoom ?? 2.5
   const photoOnly = photo?.photoOnly ?? false
   const onPhotoOnlyChange = photo?.onPhotoOnlyChange
+  const showZoom = photo?.canZoom !== false && !(compact && photoOnly)
   const zoomed = zoom > minZoom + 0.001
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -76,7 +79,7 @@ export function ZoomControls(props: ZoomProps) {
       data-keep-clear
       className={comparing && compact ? undefined : `absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2 ${compact && photoOnly ? 'safe-bottom safe-x' : ''}`}
     >
-      {zoomed && photo && !compact ? (
+      {showZoom && zoomed && photo && !compact ? (
         <div
           data-testid="zoom-overview"
           className="relative cursor-pointer touch-none overflow-hidden rounded-md bg-black/60 shadow-lg ring-1 ring-black/30"
@@ -107,7 +110,7 @@ export function ZoomControls(props: ZoomProps) {
           compact ? 'phone-bar flex items-center gap-1' : 'flex overflow-hidden rounded-full bg-black/60'
         }
       >
-        {compact && photoOnly ? null : (
+        {showZoom ? (
           <div
             role="group"
             aria-label={t('Zoom')}
@@ -147,7 +150,7 @@ export function ZoomControls(props: ZoomProps) {
               <PlusIcon className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        )}
+        ) : null}
         {onPhotoOnlyChange ? (
           <button
             type="button"

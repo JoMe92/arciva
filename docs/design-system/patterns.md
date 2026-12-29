@@ -135,7 +135,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 ## Photos
 
 - Around a photo there is nothing bright or colourful, and nothing covers it without need.
-- "Only the photo" (F) hides the bars and tools. Keep the button to show them again in the same corner. Arrow keys, or a swipe on a phone, go to the next one.
+- "Only the photo" (F) hides the bars and tools. Keep the button to show them again in the same corner. Arrow keys, or a swipe on a phone, go to the next one. If its preview is still missing, show the waiting message clear of that button and keep the button available (PHOTO-2, INPUT-5).
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
 - A photo that stands there without its edits says so after 1 s, at its lower edge (`EditsComing.tsx`).
 - In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, always the nearest photo next, and nothing that has left the grid. [What a tile shows until then](components.md#progress)
@@ -143,7 +143,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - At 100 %, one pixel of the photo is exactly one pixel of the screen (PHOTO-11), also on a screen with 1.5 or 2 pixels per point. A photo that is a pixel too wide, or starts between two pixels, is drawn anew by the browser and loses its finest detail, grain first. `photoPixels.ts` puts size and place on whole pixels.
 - "Hold to show the original" compares with the photo before the edits.
 - The same version of a photo looks and works the same wherever it is opened (PHOTO-9). A project shows its own edits. The library shows the original without project edits, even when filtered to one project. An imported export already includes the changes made before import.
-- If the photo belongs to a project, say which version is on view beside the controls. Name every project and mark the ones with known edits. Open the same shot in the chosen project, even when several have edits. Never pick one by order or date. Hide the explanation with the controls in "Only the photo".
+- If the photo belongs to a project, say which version is on view beside the controls. Name every project and mark the ones with known edits. Keep the project name and “Edited” separate when read aloud (KEY-12). Open the same shot in the chosen project, even when several have edits. Never pick one by order or date. Hide the explanation with the controls in "Only the photo".
 - Use the same [neutral ground](foundations.md#on-photos) for working in a project, looking through the library and comparing photos, even in a dialog that fills the window. “Only the photo” and the slideshow use black.
 - In a strip of photos, at least two are in sight on each side of the open one. The strip moves only as far as that needs.
 
@@ -171,7 +171,7 @@ Use the [names and states](agents.md#reading-the-screen) of controls to follow a
 - Shortcuts are one letter, do nothing while the user writes, are named in the `title` ("Export (E)"), and are in the [list for users](../user-guide/shortcuts.md) and in `shared/shortcuts.ts`, which `?` shows. Use `useShortcuts` for them.
 - Give each page and tool its own section in both lists (KEY-5). Name what needs the focus when the same key does different things. With a line end focused, Delete removes the line. On a mask handle the arrow keys move the handle. Only list an optional tool's key when the tool is available for this photo. In the archive, leave out N for a new project.
 - One letter means the same on every page: E exports, I is the info, R turns, L adds to a project, A opens the assistant. With Shift, P, L and A go to the pages Projects, Library and Archive. Browsers keep many keys with Ctrl and Alt for themselves.
-- Keep exactly one `h1` while a page loads, when it is empty and when something goes wrong (KEY-7). On compact screens `AppHeader` supplies it. On wide screens put `PageTitle.tsx` before the content that changes. For example, “Import” stays the page title and “No shared photos” or “Import 2 photos” follows as an `h2` (KEY-11).
+- Keep exactly one `h1` while a page loads, when it is empty and when something goes wrong (KEY-7). On compact screens `AppHeader` supplies it. On wide screens put `PageTitle.tsx` before the content that changes. For example, “Import” stays the page title and the `h2` shows “No shared photos” or the number left to import. The visible “2 photos” has the accessible name “Import 2 photos” (KEY-11).
 - Pictures have an `alt`, which is empty if the name is beside them.
 - If a button has an `aria-label`, it contains the words that are on the button, one after the other: "Auto exposure" for "Auto". Who controls the page by voice says what they see. This counts for the translation as well: "Auto: Belichtung", not "Belichtung automatisch".
 - A heading is at most one level below the one before it. The name of a part that opens and closes is a heading with the button in it.

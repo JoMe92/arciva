@@ -288,6 +288,7 @@ export default function ZoomablePhoto({
     else if (event.pointerType === 'touch' || (photoOnly && clickToShow)) singleTap.tapped()
   }
 
+  const showControls = (controls ?? !compact) && Boolean(preview || onPhotoOnlyChange)
   const shownWidth = fitWidth * zoom
   const shownHeight = fitHeight * zoom
   const visible = {
@@ -393,14 +394,18 @@ export default function ZoomablePhoto({
           {swiping ? <SwipeNeighbours previous={previous} next={next} /> : null}
         </div>
         {preview ? null : (
-          <p className="badge badge--photo absolute inset-x-0 bottom-4 mx-auto w-fit max-w-full text-center text-body">
+          <p
+            role="status"
+            className={`badge badge--photo absolute inset-x-0 mx-auto w-fit max-w-full text-center text-body ${showControls ? 'top-1/2 -translate-y-1/2' : 'bottom-4'}`}
+          >
             {t('The preview is not ready yet.')}
           </p>
         )}
       </div>
-      {preview && (controls ?? !compact) ? (
+      {showControls ? (
         <ZoomControls
           compact={compact}
+          canZoom={Boolean(preview)}
           zoom={zoom}
           minZoom={1}
           maxZoom={maxZoom}
@@ -413,7 +418,9 @@ export default function ZoomablePhoto({
           photoOnly={photoOnly}
           onPhotoOnlyChange={onPhotoOnlyChange}
         >
-          <img src={placeholder ?? preview} alt="" draggable={false} className="h-full w-full" />
+          {preview ? (
+            <img src={placeholder ?? preview} alt="" draggable={false} className="h-full w-full" />
+          ) : null}
         </ZoomControls>
       ) : null}
     </>

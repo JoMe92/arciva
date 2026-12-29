@@ -203,21 +203,13 @@ export default function Share() {
     navigate('/', { replace: true })
   }
 
+  const photoCount = photos?.length ? countLabel(photos.length) : ''
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={pageTitle} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page page--reading flex min-h-full flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
-            <PageTitle hint={photos?.length ? countLabel(photos.length) : null}>
-              {pageTitle}
-            </PageTitle>
-            {photos?.length && !progress ? (
-              <button type="button" onClick={() => void discard()} className="btn btn--plain">
-                {t('Cancel')}
-              </button>
-            ) : null}
-          </div>
+          <PageTitle>{pageTitle}</PageTitle>
           {photos === null ? (
             <Loading>{t('Loading the photos…')}</Loading>
           ) : !photos.length ? (
@@ -236,6 +228,20 @@ export default function Share() {
             </div>
           ) : (
             <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2
+                  className="text-title2"
+                  aria-label={t('Import {value}', { value: photoCount })}
+                  aria-live="polite"
+                >
+                  {photoCount}
+                </h2>
+                {progress ? null : (
+                  <button type="button" onClick={() => void discard()} className="btn btn--plain">
+                    {t('Cancel')}
+                  </button>
+                )}
+              </div>
               <PhotoStrip photos={photos} />
               {missing ? (
                 <p role="status" className="message message--warning">

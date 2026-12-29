@@ -3,6 +3,18 @@ export default {
   Sharing: 'Teilen',
   Gallery: 'Galerie',
   Visitors: 'Besucher',
+  'Open requests': 'Offene Wünsche',
+  'Open requests ({count})': 'Offene Wünsche ({count})',
+  'Selected by the client': 'Vom Kunden ausgewählt',
+  'Client comments could not be updated. {message}':
+    'Die Kundenkommentare konnten nicht aktualisiert werden. {message}',
+  'Client comments': 'Kundenkommentare',
+  'Show marked places': 'Markierte Stellen einblenden',
+  'Hide marked places': 'Markierte Stellen ausblenden',
+  'The marked place is outside the current crop.':
+    'Die markierte Stelle liegt außerhalb des aktuellen Bildausschnitts.',
+  'This copy is too old to locate the mark.':
+    'Bei dieser älteren Kopie lässt sich die markierte Stelle nicht zuordnen.',
 
   // Settings
   'Galleries on the internet': 'Galerien im Internet',

@@ -81,6 +81,9 @@ import {
   type WorkspaceFilterControls,
 } from './types'
 import { activeFilters } from './activeFilters'
+import { fetchProjectFeedback } from '../../shared/api/galleries'
+import { matchesClient, withFeedback, type ClientFilter } from './clientFeedback'
+import { useClientRequests } from './components/ClientRequests'
 import {
   createCropDraft,
   cropFromDraft,
@@ -1558,12 +1561,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     enabled: Boolean(id) && canDo('ai'),
     staleTime: 60_000,
   })
+  const [clientFilter, setClientFilter] = useState<ClientFilter | null>(null)
+  const feedback = useQuery({
+    queryKey: ['project-feedback', id],
+    queryFn: ({ signal }) => fetchProjectFeedback(id!, signal),
+    enabled: Boolean(id && anyPhotos) && canDo('galleries'),
+    retry: false,
+    refetchInterval: 60_000,
+  })
   const displayPhotos: Photo[] = useMemo(() => {
     const marked = photos.map((photo) =>
       suggestions[photo.id]?.discard ? { ...photo, aiDiscard: true } : photo
     )
-    return waitingLast(stackPairsEnabled ? stackPairs(marked) : marked)
-  }, [photos, stackPairsEnabled, suggestions])
+    return withFeedback(waitingLast(stackPairsEnabled ? stackPairs(marked) : marked), feedback.data)
+  }, [photos, stackPairsEnabled, suggestions, feedback.data])
 
   // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
@@ -1643,6 +1654,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setShowVideos(true)
     setShowExports(true)
     setOnlyPicked(false)
+    setClientFilter(null)
     setHideRejected(true)
     setOnlyHere(false)
     clearDateFilter()
@@ -1660,6 +1672,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const { matches, ranks } = finder
   const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
+      if (clientFilter && !matchesClient(p, clientFilter)) return false
       if (
         matches &&
         !matches.has(p.id) &&
@@ -1693,6 +1706,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return shown.sort((a, b) => rank(a) - rank(b))
   }, [
     displayPhotos,
+    clientFilter,
     matches,
     ranks,
     selectedDateKey,
@@ -1927,6 +1941,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const soFar = photosComplete ? '' : ` ${t('so far')}`
   const hasPhonePhotos = useMemo(() => photos.some((p) => p.source === 'phone'), [photos])
   const filterControls: WorkspaceFilterControls = {
+    clientError: feedback.error && !isGone(feedback.error) ? feedback.error.message : undefined,
+    clients:
+      feedback.data?.length || clientFilter
+        ? { filter: clientFilter, change: setClientFilter }
+        : undefined,
     minStars,
     setMinStars,
     filterColor,
@@ -3967,6 +3986,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
   ])
 
+  const requests = useClientRequests(
+    currentPhoto,
+    shownQuickFixState,
+    currentDetailAspectRatio,
+    () => {
+      if (!isMobileLayout) {
+        setRightPanelCollapsed(false)
+        setView('detail')
+      } else if (activeMobilePanel === 'photos') selectMobilePanel('details')
+    }
+  )
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
   const editorShown =
     !photoOnly && (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
@@ -3983,6 +4013,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         />
       )}
       <LiveDetailView
+        clientMarks={!comparing && localTool?.type !== 'film' ? requests?.overlay : null}
         live={liveQuickFix}
         items={detailItems}
         index={current}
@@ -4149,6 +4180,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : undefined
   const renderMobileInspector = (tab: InspectorTab) => (
     <PhotoPanel
+      requests={requests}
       collapsed={false}
       onCollapse={() => {}}
       onExpand={() => {}}
@@ -4722,6 +4754,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
             {photoOnly ? null : (
               <PhotoPanel
+                requests={requests}
                 collapsed={rightPanelCollapsed}
                 onCollapse={() => setRightPanelCollapsed(true)}
                 onExpand={() => setRightPanelCollapsed(false)}

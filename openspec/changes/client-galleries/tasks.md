@@ -1,6 +1,6 @@
 Each part can be released on its own. Part 1 needs no gallery host.
 
-The page of the visitor came first, to look at it: `backend/share` with `python -m backend.share.demo`, and `frontend/src/visitor`. It covers the side of the visitor in 2.1, 2.2, 3.1 to 3.4, 4.2 and 5.1. Part 2 came before part 1: Arciva publishes galleries to the host, sets it up at Fly.io, and has a page for each gallery with its photos and all feedback. Photos can be added, removed and updated. Galleries are still public from the start, without a draft, and are listed in the library, not in the project. Galleries at the own address still use the older page with one selection for all. `gallery_photos` and the other tables were not needed: `galleries` has the numbers and the feedback as JSON.
+The page of the visitor came first, to look at it: `backend/share` with `python -m backend.share.demo`, and `frontend/src/visitor`. It covers the side of the visitor in 2.1, 2.2, 3.1 to 3.4, 4.2 and 5.1. Part 2 came before part 1: Arciva publishes galleries to the host, sets it up at Fly.io, and has a page for each gallery with its photos and all feedback. Photos can be added, removed and updated. Galleries are still public from the start, without a draft, and are listed in the library, not in the project. Local and hosted galleries use the same visitor page. Local feedback lives in `gallery_visitors`, `gallery_marks` and `gallery_comments`. The gallery keeps hosted feedback and numbered copies as JSON, including the framing of each new copy on the owner’s server.
 
 Changed on the way: a key instead of signatures and six words, and whole feedback instead of events, see [design.md](design.md#connection).
 
@@ -38,11 +38,12 @@ Changed on the way: a key instead of signatures and six words, and whole feedbac
 
 ## 3. Feedback
 - [x] 3.1 Visitors with a name, own selection, move the selection of today
-- [ ] 3.2 Comments with answers, on photos and the gallery. "Done", delete, block a visitor
-- [ ] 3.3 Marks: point and area first, then arrow and free line. Checked on phone and desktop
-- [ ] 3.4 Stars, if the owner wants them
-- [ ] 3.5 In the project: sign on the photo, filters, thread, marks over the photo while editing
-- [ ] 3.6 Marks after a new crop or turn
+- [x] 3.2 Comments with answers, on photos and the gallery. "Done" and delete
+- [ ] 3.2a Block a visitor
+- [x] 3.3 Marks: point and area first, then arrow and free line. Checked on phone and desktop
+- [x] 3.4 Stars, if the owner wants them
+- [x] 3.5 In the project: sign on the photo, filters, thread, marks over the photo while editing
+- [x] 3.6 Marks after a new crop or turn
 - [ ] 3.7 List of file names
 - [ ] 3.8 Limits, and tests against scripts in names and comments
 - [ ] 3.9 The assistant cannot be ordered by a comment

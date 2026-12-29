@@ -364,3 +364,68 @@ async def test_the_page_of_an_earlier_version(client, people, add_photo):  # noq
     answer = await browser.put("/choices/1", json={"chosen": True, "note": ""})
     assert answer.status_code == 409 and "load it again" in answer.json()["detail"]
     assert (await browser.post("/choices/send", json={})).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_requests_follow_the_photo_in_own_projects(
+    client, people, add_photo, stranger  # noqa: F811
+) -> None:
+    a, b = [await add_photo(_jpeg(), name) for name in ("a.jpg", "b.jpg")]
+    one = await _share(client, a, b, **ALL)
+    two = await _share(client, b, a, **ALL)
+    anna, ben = await people(one, "Anna"), await people(two, "Ben")
+    await _choose(anna, 2)
+    await anna.post("/comments", json={"text": "About everything"})
+    await anna.post("/comments", json={"text": "First", "number": 1})
+    await ben.post("/comments", json={"text": "Second", "number": 2})
+    own = f"/v1/galleries/{one['id']}"
+    await client.post(f"{own}/comments", json={"number": 1, "text": "Answer"})
+    path = f"/v1/galleries/project/{add_photo.project_id}"
+    with stranger:
+        assert (await client.get(path)).status_code == 404
+        assert (await client.get(own)).status_code == 404
+
+    async def index() -> dict:
+        return {p["asset_id"]: p for p in (await client.get(path)).json()}
+
+    result = await index()
+    first = result[str(a.id)]
+    assert first["open_comments"] == 2 and not first["chosen"]
+    assert set(first["galleries"]) == {one["id"], two["id"]}
+    assert result[str(b.id)] == {
+        "asset_id": str(b.id),
+        "chosen": True,
+        "open_comments": 0,
+        "galleries": [],
+    }
+    comment = (await client.get(own)).json()["comments"][1]
+    await client.put(f"{own}/comments/{comment['id']}", json={"done": True})
+    assert (await index())[str(a.id)]["open_comments"] == 1
+    await client.delete(f"/v1/galleries/{two['id']}/photos/2")
+    first = (await index())[str(a.id)]
+    assert first["open_comments"] == 0 and first["galleries"] == [one["id"]]
+    await client.post("/v1/trash", json={"asset_ids": [str(a.id)]})
+    assert set(await index()) == {str(b.id)}
+
+
+@pytest.mark.asyncio
+async def test_mark_keeps_the_crop_of_its_copy(
+    client, people, add_photo  # noqa: F811
+) -> None:
+    asset = await add_photo(_jpeg())
+    project = str(add_photo.project_id)
+    url = f"/v1/projects/{project}/assets/{asset.id}/quick-fix"
+    assert (await client.patch(url, json={"crop": {"aspect_ratio": 1}})).is_success
+    gallery = await _share(client, asset, **ALL, project_id=project)
+    own = f"/v1/galleries/{gallery['id']}"
+    anna = await people(gallery, "Anna")
+    said = {"number": 1, "text": "Remove", "shape": AREA}
+    assert (await anna.post("/comments", json=said)).is_success
+    assert (await client.patch(url, json={"crop": {"aspect_ratio": 2}})).is_success
+    assert (await client.post(f"{own}/refresh")).is_success
+    assert (await anna.post("/comments", json=said)).is_success
+    before, after = (await client.get(own)).json()["comments"]
+    assert before["frame"]["turn"] == 0
+    assert before["frame"]["crop"]["aspect_ratio"] == 1
+    assert after["frame"]["crop"]["aspect_ratio"] == 2
+    assert "frame" not in (await _look(anna)).json()["comments"][0]

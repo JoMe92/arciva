@@ -79,6 +79,8 @@ export type GalleryComment = {
   number: number | null
   text: string
   shape: Shape | null
+  /** Framing of the shared copy when the visitor drew the shape. */
+  frame?: { turn: number; crop?: unknown; geometry?: unknown; distortion?: unknown } | null
   created_at: string
   done: boolean
   by_owner: boolean
@@ -114,6 +116,16 @@ export type GallerySelection = {
 }
 
 const PATH = '/v1/galleries'
+
+export type GalleryPhotoFeedback = {
+  asset_id: string
+  chosen: boolean
+  open_comments: number
+  galleries: string[]
+}
+
+export const fetchProjectFeedback = (id: string, signal: AbortSignal) =>
+  request<GalleryPhotoFeedback[]>(`${PATH}/project/${id}`, { signal })
 
 export const fetchGalleries = () => request<Gallery[]>(PATH)
 

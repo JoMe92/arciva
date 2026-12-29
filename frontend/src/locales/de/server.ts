@@ -432,6 +432,10 @@ const texts: Texts = {
     'Inzwischen ist ein anderes Konto angemeldet. Bitte lade die Seite neu.',
   '{name} does not accept the key. Check the key and your credit there.':
     '{name} nimmt den Schlüssel nicht an. Prüfe den Schlüssel und dein Guthaben dort.',
+  'Already signed in to Codex. Please reload the page.':
+    'Du bist schon bei Codex angemeldet. Bitte lade die Seite neu.',
+  'Codex could not start the sign-in. Try again or use the command.':
+    'Codex konnte die Anmeldung nicht starten. Versuche es erneut oder verwende den Befehl im Terminal.',
   '{program} is not installed on the server.': '{program} ist auf dem Server nicht installiert.',
   'The {kind} limit of your {program} plan is reached.':
     'Das Limit deines Tarifs bei {program} ist erreicht ({kind}).',

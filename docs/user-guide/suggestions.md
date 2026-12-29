@@ -92,6 +92,8 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 [Install the program](../ai-setup.md) on the computer that runs Arciva. On your phone, in the desktop app or in a browser, open **Settings → AI**, choose **Claude Code** or **Codex**, sign in and choose **Turn on AI**. Your choice applies to photos and the assistant on all your devices.
 
+With Codex, choose **Sign in with ChatGPT** and follow the [steps for the device code](../ai-setup.md#codex-with-chatgpt). You can do this without opening a terminal on the server. Both programs can develop photos in chat, use layers and looks, organise projects and undo changes. The same actions need your confirmation with either program.
+
 To switch programs, choose **Turn off AI** first. After switching, start a **New chat** if you want to keep earlier messages out of requests to the new provider.
 
 ![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")

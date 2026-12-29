@@ -43,6 +43,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -274,6 +275,73 @@ class LibraryTest {
         file.writeBytes(ByteArray(8_192) { 7 })
         LibraryDatabase(context, NAME).use { assertEquals(0, LibraryStore(it).counts("").photos) }
         assertTrue(file.parentFile!!.list()!!.any { it.startsWith("$NAME.broken-") })
+    }
+
+    private fun item(id: Long, name: String) = GalleryItem(
+        "$id", Spot("external_primary", id), "DCIM/Camera", name, "image/jpeg", id, "$id-1", id, id, 4, 3, "7", null, "r",
+    )
+
+    /** As the look at the gallery does it, with these files. */
+    private fun look(store: LibraryStore, scope: String, vararg items: GalleryItem) {
+        val rows = store.rows(scope)
+        val view = GalleryView(complete = true, stable = true, volumes = setOf("external_primary"))
+        assertNotNull(store.write(scope, rows, GalleryCompare(items.toList(), rows.photos, rows.places, view, newId = LibraryStore::newId).plan()))
+    }
+
+    private fun states(store: LibraryStore, scope: String) = store.photos(scope).associate { it.name to it.state }
+
+    private fun breakFile() {
+        database.close()
+        val file = context.getDatabasePath(NAME)
+        File(file.path + "-wal").delete()
+        file.writeBytes(ByteArray(8_192) { 7 })
+    }
+
+    /** The backup would send them otherwise, and nobody could say any more which ones they were. */
+    @Test
+    fun whatWasRemovedStaysRemovedIfTheFileBreaks() {
+        val files = arrayOf(item(1, "a.jpg"), item(2, "b.jpg"), item(3, "c.jpg"))
+        look(store, "", *files)
+        look(store, "server other", *files.map { GalleryItem("${it.key}+", Spot("external_primary", it.spot.mediaId + 10), it.folder, it.name, it.type, it.size, it.version, it.taken, it.added, 4, 3, "7", null, "r") }.toTypedArray())
+        run("UPDATE photos SET state = 'removed' WHERE scope = '' AND name IN ('a.jpg', 'c.jpg')")
+        run("UPDATE photos SET state = 'here' WHERE scope = '' AND name = 'c.jpg'")
+        // An account takes the library over, as the interface does it.
+        run("UPDATE photos SET scope = 'server me' WHERE scope = ''")
+        breakFile()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            assertEquals(0, after.counts("server me").photos)
+            // Before anybody has looked at the gallery.
+            assertEquals(setOf(1L), after.removed("server me").map { it.mediaId }.toSet())
+            assertTrue(after.hasLost("server me"))
+            for (scope in listOf("", "server other")) assertEquals(emptySet<Spot>() to false, after.removed(scope) to after.hasLost(scope))
+            look(after, "server me", *files)
+            assertEquals(mapOf("a.jpg" to "removed", "b.jpg" to "here", "c.jpg" to "here"), states(after, "server me"))
+            assertEquals(setOf(1L), after.removed("server me").map { it.mediaId }.toSet())
+            assertFalse(after.hasLost("server me"))
+            // The user brings it back, and that counts.
+            after.run(listOf(Statement.of("UPDATE photos SET state = 'here'") to emptyList()))
+            assertEquals(emptySet<Spot>(), after.removed("server me"))
+        }
+        breakFile()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            look(after, "server me", *files)
+            assertEquals(setOf("here"), states(after, "server me").values.toSet())
+        }
+    }
+
+    @Test
+    fun withoutRemovedPhotosABrokenFileChangesNothingForTheBackup() {
+        look(store, "server me", item(1, "a.jpg"))
+        breakFile()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            assertFalse(after.hasLost("server me"))
+            look(after, "server me", item(1, "a.jpg"))
+            assertEquals(mapOf("a.jpg" to "here"), states(after, "server me"))
+            assertEquals(emptySet<Spot>(), after.removed("server me"))
+        }
     }
 
     @Test

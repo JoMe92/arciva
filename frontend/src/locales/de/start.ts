@@ -952,6 +952,8 @@ const texts: Texts = {
   'Remove the selection from the project': 'Auswahl aus dem Projekt entfernen',
   'Collages, books and films': 'Collagen, Bücher, Filme',
   'Go to the next photo or text': 'Zum nächsten Foto oder Text',
+  'Show the controls and move through them forwards or backwards':
+    'Bedienelemente einblenden und vorwärts oder rückwärts durchgehen',
   Arrows: 'Pfeiltasten',
   'Move what is chosen, with Shift ten times as far':
     'Ausgewähltes verschieben, mit Umschalt zehnmal so weit',

@@ -769,7 +769,7 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
       : ['HEADER > Detail', 'HEADER > Edit'],
     [
       'Export 1 photo > Export',
-      `${isSmall ? 'More actions' : 'Share and print'} > Social media image…`,
+      `${isSmall ? 'Share' : 'Share and print'} > Social media image…`,
       'Photo panel > Retouch',
       'Photo panel > Heal',
       'Layer > Duplicate layer',

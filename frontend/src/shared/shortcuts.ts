@@ -280,6 +280,7 @@ const PROJECT: ShortcutSection[] = [
   {
     title: t('Slideshow'),
     keys: [
+      ['Tab / Shift+Tab', t('Show the controls and move through them forwards or backwards')],
       [t('Space'), t('Pause or play')],
       [t('Left / Right arrows'), t('Move between photos')],
       [t('Esc'), t('Close')],

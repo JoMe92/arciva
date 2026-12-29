@@ -925,7 +925,7 @@ describe('Library', () => {
     expect(turn).toHaveFocus()
     expect(await screen.findByText('2 photos turned.')).toBeInTheDocument()
     expect(turnLibraryPhotos).toHaveBeenCalledExactlyOnceWith(['one', 'two'], 3)
-    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    expect(screen.getByText('2 selected', { selector: '[aria-live="polite"]' })).toBeInTheDocument()
   })
 
   it('offers Drehen on a phone on its side and checks the selection for upright photos', async () => {

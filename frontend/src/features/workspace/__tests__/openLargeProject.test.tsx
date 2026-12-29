@@ -134,6 +134,7 @@ const setPhone = (phone: boolean) => {
 }
 
 beforeEach(() => {
+  Element.prototype.scrollTo ??= () => {}
   localStorage.clear()
   sessionStorage.clear()
   vi.stubGlobal('matchMedia', () => ({

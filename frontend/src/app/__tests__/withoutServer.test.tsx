@@ -769,8 +769,8 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
     [
       'Export 1 photo > Export',
       `${isSmall ? 'More actions' : 'Share and print'} > Social media image…`,
-      // A small screen only says that this needs a server.
-      isSmall ? 'Photo panel > Grain' : 'Photo panel > Retouch',
+      'Photo panel > Retouch',
+      'Photo panel > Heal',
       'Layer > Duplicate layer',
     ],
   ],

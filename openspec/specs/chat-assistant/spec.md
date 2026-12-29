@@ -195,6 +195,14 @@ The assistant SHALL explain how Arciva works from a guide that belongs to the ap
 - **WHEN** a control the guide names is renamed on the page
 - **THEN** a test fails
 
+#### Scenario: Rating keys in a project
+- **WHEN** a user asks the assistant how to rate photos or which keyboard shortcuts work in a project
+- **THEN** both explanations agree with the shortcut list for that view. `1` to `5` give stars, `0` removes the stars and `6` to `9` give red, yellow, green and blue labels in that order
+
+#### Scenario: Menu entry that opens a dialog
+- **WHEN** a user asks the assistant to show how to change the title of a project photo
+- **THEN** the explanation and the highlighted step use the full menu entry “Title and keywords…” including the ellipsis, or “Titel und Stichwörter…” in German
+
 #### Scenario: Not the owner
 - **WHEN** a user who is not the owner asks how to connect Fly.io
 - **THEN** the assistant says that the owner has to do it, and does not open the settings

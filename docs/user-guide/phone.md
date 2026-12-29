@@ -33,7 +33,15 @@ If you download the app on a computer first, you can check that the file is comp
 3. Open a photo in a project. With Android 10 or later you can crop it, adjust light and colour, paint a mask on a layer and repair a spot with **Heal** or **Clone**.
 4. Choose **Export** to save a separate JPEG or share it with another app. Your original stays as it was. An app you share with can send the copy elsewhere.
 
-Your projects and edits live in this installation of Arciva. Save them before you clear its data or uninstall it. A JPEG shows the result. It cannot restore individual edits.
+Without a server, Arciva does not upload your library. If the Android WebView crashes, Android may send a crash report to Google if you have allowed this on the phone.
+
+### Save your work before changing phones
+
+1. Open **This phone → Projects, stars and edits as a file** and choose **Save as a file…**. Keep the file somewhere safe outside the phone. It is not encrypted and contains project and photo names.
+2. Copy the original photos separately. The file contains no photos, and an exported JPEG cannot restore individual edits.
+3. On the other phone, give Arciva access to the albums and choose **Read a file…** in the same section. Check the counts before clearing the old phone. If a photo is missing, its stars and edits wait for it.
+
+Removing a photo from Arciva leaves the original in the gallery. On Android 11 or later, deleting it from the phone takes a second confirmation. Look in the Android trash if you change your mind.
 
 The separate [Arciva Local build](../mobile/android.md#build-it) starts here automatically. Android gives it no internet permission. It has its own library and cannot connect to a server later.
 
@@ -42,7 +50,9 @@ The separate [Arciva Local build](../mobile/android.md#build-it) starts here aut
 1. Choose **Connect with your server** at the start or in **Settings**. Enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
 2. Choose **Connect**, and log in with your account.
 
-To use another server, log out and choose **Change server** on the login page.
+Check the account before bringing your local projects into it. To use another server, log out and choose **Change server** on the login page.
+
+If Arciva asks what to do with the library when you log out, choose **Keep locked** on a shared phone. Only the same account on the same server can open it again. **Open on this phone** allows anyone using the phone to see it without logging in. This option is unavailable if the phone already has separate local projects. **Remove from Arciva** leaves the photos in the Android gallery.
 
 With `http://`, others in the network can read your password and photos on the way. Use [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer) if you can, for example with Tailscale. It also works when you are not at home.
 
@@ -174,6 +184,7 @@ Several people can take turns in the app, each with an account of their own. Onl
 
 - **Update:** download and open the file of the new release in the same way. Your login and settings stay. The app does not update itself.
 - **Update the server first, then the app.** The app may be newer than your server. What such a server cannot save yet, for example looks, lines for the perspective and grain like film, is switched off then, with a note. If an edit has some of it already, the app says **The server needs an update to save this**, keeps the edit on the phone and sends it after the update of the server. Stars and all other edits are saved as always.
+- **Before uninstalling or clearing app data**, [save your local work](#save-your-work-before-changing-phones) or check that it has reached your server.
 - **Android refuses the update:** if you installed a test version before, remove it once. Its signature is another one.
 - **Remove:** as any other app. Photos on the server and in the gallery of the phone stay. Edits that were not sent yet are lost, so open Arciva with a connection first.
 

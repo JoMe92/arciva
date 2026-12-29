@@ -6,6 +6,7 @@ import type {
   RawHandlingStrategy,
   ExportSizeMode,
 } from '../../shared/api/exports'
+import { newId } from '../../shared/newId'
 import { t } from '../../shared/i18n'
 
 const STORAGE_KEY = 'workspace-export-presets'
@@ -145,13 +146,6 @@ function persistPresets(presets: ExportPreset[]) {
   }
 }
 
-function makePresetId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `preset-${Date.now()}-${Math.round(Math.random() * 10_000)}`
-}
-
 export function useExportPresets() {
   const [presets, setPresets] = useState<ExportPreset[]>(() => readPresetsFromStorage())
 
@@ -161,7 +155,7 @@ export function useExportPresets() {
       throw new Error(t('Preset name required'))
     }
     const preset: ExportPreset = {
-      id: makePresetId(),
+      id: newId(),
       name: trimmed,
       settings: snapshot,
     }

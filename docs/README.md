@@ -4,7 +4,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 
 ## Using Arciva
 
-- [User guide](user-guide/README.md): from the first login to the export
+- [User guide](user-guide/README.md): start on Android or sign in to a server, then choose, edit and export photos
   - [What Arciva can do](user-guide/overview.md)
   - [Projects](user-guide/projects.md)
   - [Importing photos](user-guide/importing.md)

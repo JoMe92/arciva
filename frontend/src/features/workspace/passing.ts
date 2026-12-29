@@ -31,18 +31,3 @@ export function waitFor(photoId: string, signal: AbortSignal): Promise<void> {
     })
   })
 }
-
-/** Large files that are here already, so that nobody has to wait for them. */
-const loaded = new Set<string>()
-export const isLoaded = (src: string) => loaded.has(src)
-export const noteLoaded = (src: string) => void loaded.add(src)
-
-/** Loads a file ahead. The function that it returns ends that, unless it is done. */
-export function loadAhead(src: string): () => void {
-  const image = new Image()
-  image.onload = () => noteLoaded(src)
-  image.src = src
-  return () => {
-    if (!image.complete) image.src = ''
-  }
-}

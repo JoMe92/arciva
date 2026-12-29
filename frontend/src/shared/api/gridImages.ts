@@ -1,17 +1,47 @@
 import { withBase } from './base'
 
-/** Lets the browser load the smallest grid image that looks sharp. */
+/** Grid files are limited by their long edge. Width descriptors are always horizontal. */
 export function gridSrcSet(item: {
   thumb_url?: string | null
   medium_url?: string | null
   grid_url?: string | null
+  width?: number | null
+  height?: number | null
 }): string | undefined {
+  const { width, height } = item
   const sizes = [
     [item.thumb_url, 256],
-    // Up to 600 px it still looks sharp, and the next one is three times the data.
-    [item.medium_url, 600],
+    [item.medium_url, 512],
     [item.grid_url, 1024],
   ] as const
-  const entries = sizes.flatMap(([url, width]) => (url ? [`${withBase(url)} ${width}w`] : []))
-  return entries.length > 1 ? entries.join(', ') : undefined
+  const entries = new Map<number, string>()
+  for (const [url, edge] of sizes) {
+    if (!url) continue
+    // Same rounding as photo::fit. Small originals are never enlarged.
+    const pixels =
+      width && height
+        ? Math.max(1, Math.round(width * Math.min(1, edge / Math.max(width, height))))
+        : edge
+    if (!entries.has(pixels)) entries.set(pixels, `${withBase(url)} ${pixels}w`)
+  }
+  return entries.size > 1 ? [...entries.values()].join(', ') : undefined
+}
+
+/** How wide the picture itself is, including the part cropped off by object-cover. */
+export function gridSizes(
+  width: number,
+  height: number,
+  aspect: number | null | undefined,
+  fit: 'contain' | 'cover'
+): string {
+  const ratio = aspect || 1
+  const across =
+    fit === 'contain' ? Math.min(width, height * ratio) : Math.max(width, height * ratio)
+  // Keep the existing tolerance for the 512 px file only. A 190 px tile at
+  // 3x would otherwise need the 1024 px file for just 58 more pixels.
+  const medium = Math.round(512 * Math.min(1, ratio))
+  const density = window.devicePixelRatio || 1
+  const pixels = across * density
+  if (pixels > medium && pixels <= medium * (600 / 512)) return `${medium / density}px`
+  return `${across}px`
 }

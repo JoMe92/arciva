@@ -40,16 +40,57 @@ describe('useSharpPart', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+    resetMobileData()
     vi.unstubAllGlobals()
   })
 
   it('loads more than is visible, but never more than the photo', () => {
     const inside = withMargin({ x: 0.4, y: 0.4, width: 0.2, height: 0.2 })
-    expect(inside.x).toBeCloseTo(0.36)
-    expect(inside.width).toBeCloseTo(0.28)
+    expect(inside.x).toBeCloseTo(0.39)
+    expect(inside.width).toBeCloseTo(0.22)
     const corner = withMargin({ x: 0, y: 0.9, width: 0.2, height: 0.1 })
     expect(corner.x).toBe(0)
     expect(corner.y + corner.height).toBeCloseTo(1)
+  })
+
+  it('keeps the first 1:1 request small, then prepares the direction of a pan', async () => {
+    const photo = { ...usual, photoWidth: 11520, photoHeight: 8640, fullWidth: 11520 }
+    const at = (left: number) => ({
+      ...photo,
+      visible: { x: left / 11520, y: 3780 / 8640, width: 1920 / 11520, height: 1080 / 8640 },
+    })
+    const { result, rerender } = renderHook((props) => useSharpPart(props), {
+      initialProps: at(4800),
+    })
+    await settle()
+    expect(result.current!.width * 11520).toBeCloseTo(2112)
+    expect(result.current!.height * 8640).toBeCloseTo(1188)
+    rerender(at(5000))
+    await settle()
+    expect(result.current!.width * 11520).toBeCloseTo(2688)
+    expect(result.current!.height * 8640).toBeCloseTo(1188)
+    // 600 pixels further are sharp already, but a jump gets the small border again.
+    rerender(at(5600))
+    await settle()
+    expect(fetchPart).toHaveBeenCalledTimes(2)
+    rerender(at(2000))
+    await settle()
+    expect(result.current!.width * 11520).toBeCloseTo(2112)
+    rerender(at(1800))
+    await settle()
+    expect(result.current!.x * 11520).toBeCloseTo(1800 - 672)
+  })
+
+  it('keeps the small border on a slow connection and releases it on zoom out', async () => {
+    vi.stubGlobal('navigator', { connection: { effectiveType: '3g' } })
+    const { result, rerender } = renderHook((props) => useSharpPart(props), { initialProps: usual })
+    await settle()
+    rerender({ ...usual, visible: { ...usual.visible, y: 0.45 } })
+    await settle()
+    expect(result.current!.height).toBeCloseTo(0.22)
+    rerender({ ...usual, enabled: false })
+    expect(result.current).toBeNull()
+    expect(revoke).toHaveBeenCalledWith('blob:2')
   })
 
   it('cuts parts between two pixels of the photo', () => {
@@ -141,7 +182,42 @@ describe('useSharpPart', () => {
     renderHook(() => useSharpPart(usual))
     await settle()
     expect(fetchPart).not.toHaveBeenCalled()
-    resetMobileData()
+    const loadPart = vi
+      .fn<typeof fetchPhotoPart>()
+      .mockResolvedValueOnce(new Blob(['local']))
+      .mockRejectedValue(new Error('missing'))
+    const { result, rerender } = renderHook((props) => useSharpPart({ ...props, loadPart }), {
+      initialProps: usual,
+    })
+    await settle()
+    expect(result.current?.url).toBe('blob:1')
+    expect(loadPart).toHaveBeenCalledWith(
+      'a',
+      expect.objectContaining({ photo_width: 5000 }),
+      expect.any(AbortSignal)
+    )
+    rerender({ ...usual, assetId: 'b' })
+    await settle()
+    expect(result.current).toBeNull()
+    expect(fetchPart).not.toHaveBeenCalled()
+  })
+
+  it('drops a late reply from the phone and never sends it to the server', async () => {
+    let finish!: (file: Blob) => void
+    const loadPart = vi
+      .fn<typeof fetchPhotoPart>()
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+      .mockRejectedValue(new Error('unsupported'))
+    const { result, rerender } = renderHook((props) => useSharpPart({ ...props, loadPart }), {
+      initialProps: usual,
+    })
+    await settle()
+    rerender({ ...usual, assetId: 'b' })
+    expect(loadPart.mock.calls[0][2].aborted).toBe(true)
+    await act(async () => finish(new Blob(['late'])))
+    await settle()
+    expect(result.current).toBeNull()
+    expect(fetchPart).not.toHaveBeenCalled()
   })
 
   it('keeps the part for small movements and loads another one for large ones', async () => {
@@ -150,7 +226,7 @@ describe('useSharpPart', () => {
     })
     await settle()
     expect(result.current?.url).toBe('blob:1')
-    rerender({ ...usual, visible: { ...usual.visible, x: 0.43 } })
+    rerender({ ...usual, visible: { ...usual.visible, x: 0.409 } })
     await settle()
     expect(fetchPart).toHaveBeenCalledTimes(1)
     rerender({ ...usual, visible: { ...usual.visible, x: 0.6 } })

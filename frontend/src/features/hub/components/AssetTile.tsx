@@ -1,5 +1,5 @@
 import React from 'react'
-import { gridSrcSet } from '../../../shared/api/gridImages'
+import { gridSizes, gridSrcSet } from '../../../shared/api/gridImages'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
@@ -43,8 +43,11 @@ type AssetTileProps = {
 const Photo: React.FC<{
   tile: HubTile
   width: number
+  height: number
   className: string
-}> = ({ tile, width, className }) => {
+}> = ({ tile, width, height, className }) => {
+  const photo = tile.primary
+  const ratio = photo.width && photo.height ? photo.width / photo.height : null
   const thumb = withBase(tile.primary.thumb_url)
   const picture = usePicture(thumb)
   const holdsBack = useHoldsBack()
@@ -71,7 +74,7 @@ const Photo: React.FC<{
           src={thumb}
           // The browser picks the smallest size that looks sharp on this screen.
           srcSet={holdsBack ? undefined : gridSrcSet(tile.primary)}
-          sizes={`${width}px`}
+          sizes={gridSizes(width, height, ratio, 'cover')}
           className="h-full w-full object-cover"
           onError={() => void pictureFailed(thumb)}
         />
@@ -215,6 +218,7 @@ export default function AssetTile({
           <Photo
             tile={tile}
             width={64}
+            height={48}
             className={`h-12 w-16 flex-shrink-0 rounded ${disabled ? 'opacity-40' : ''}`}
           />
           <span className="min-w-0 flex-1">
@@ -246,6 +250,7 @@ export default function AssetTile({
           <Photo
             tile={tile}
             width={width}
+            height={compact ? width : (width * 2) / 3}
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />
           {/* A small tile has room for one of them, and only this one says why it is grey. */}

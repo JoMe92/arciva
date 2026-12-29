@@ -7,6 +7,7 @@ import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import type { MenuItem } from '../../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
 import { isDeleteKey } from '../../../shared/keyboard'
+import { ImageHistory } from '../../../shared/recentImages'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
 import { AgentButton } from '../../agent/Agent'
@@ -113,8 +114,9 @@ export default function PhotoViewer({
     placeholder: photo.placeholder,
   }
   const preview = useBestPicture(pictureSizes) ?? null
+  const cached = React.useContext(ImageHistory).get(pictureSizes.thumb)
   const placeholder =
-    preview === pictureSizes.preview ? (pictureSizes.grid ?? pictureSizes.thumb) : preview
+    preview === pictureSizes.preview ? (cached ?? pictureSizes.grid ?? pictureSizes.thumb) : preview
   const onExport = canDo('server-export', photo) ? given.onExport : undefined
   const onTurn = canDo('turn', photo) ? given.onTurn : undefined
   const changes = canDo('details', photo) ? given : {}
@@ -139,14 +141,6 @@ export default function PhotoViewer({
     dialogRef.current?.focus()
     return () => previous?.focus({ preventScroll: true })
   }, [])
-
-  // The neighbours are loaded ahead, so stepping shows them at once.
-  useEffect(() => {
-    for (const tile of [next, previous]) {
-      const url = withBase(tile?.primary.preview_url)
-      if (url) new Image().src = url
-    }
-  }, [next, previous])
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {

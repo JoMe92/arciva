@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchPhotoPart } from '../api/assets'
-import { t } from '../i18n'
-import { useHoldsBack } from '../mobileData'
+import { limitedConnection } from '../imageConnection'
+import { mayLoadAhead, useHoldsBack } from '../mobileData'
 
 /** A part of a photo, as fractions of its width and height. */
 export type PhotoPart = { x: number; y: number; width: number; height: number }
 
 type SharpPart = PhotoPart & {
   url: string
+  visible: PhotoPart
+  fast: boolean
+  loadPart?: typeof fetchPhotoPart
   /** What the photo looked like. */
   key: string
   /** Width of the whole photo for which this part is sharp, in pixels of the screen. */
@@ -26,7 +29,9 @@ const SETTLED_MS = 150
 /** The same for a slider that is still held. Each rest costs the server a picture. */
 const HELD_MS = 350
 /** Loaded around the visible part, so that small movements need nothing new. */
-const MARGIN = 0.2
+const MARGIN = 0.05
+// Keep the old 40% total reserve only along the axis of a pan, mostly ahead.
+const AHEAD = 0.35
 /** The preview may be enlarged by this, except at 100 %. */
 const TOLERANCE = 1.1
 
@@ -36,14 +41,24 @@ const covers = (outer: PhotoPart, inner: PhotoPart) =>
   outer.x + outer.width >= inner.x + inner.width - 1e-4 &&
   outer.y + outer.height >= inner.y + inner.height - 1e-4
 
-export function withMargin({ x, y, width, height }: PhotoPart): PhotoPart {
-  const left = Math.max(0, x - MARGIN * width)
-  const top = Math.max(0, y - MARGIN * height)
+export function withMargin({ x, y, width, height }: PhotoPart, previous?: PhotoPart): PhotoPart {
+  const dx = previous ? (x - previous.x) / width : 0
+  const dy = previous ? (y - previous.y) / height : 0
+  // A new scale or a jump to a different area says nothing about the next movement.
+  const pan =
+    previous &&
+    width === previous.width &&
+    height === previous.height &&
+    Math.max(Math.abs(dx), Math.abs(dy)) < 1
+  const forward = pan && Math.abs(dx) >= Math.abs(dy) ? dx : 0
+  const down = pan && Math.abs(dy) > Math.abs(dx) ? dy : 0
+  const left = Math.max(0, x - (forward < 0 ? AHEAD : MARGIN) * width)
+  const top = Math.max(0, y - (down < 0 ? AHEAD : MARGIN) * height)
   return {
     x: left,
     y: top,
-    width: Math.min(1, x + (1 + MARGIN) * width) - left,
-    height: Math.min(1, y + (1 + MARGIN) * height) - top,
+    width: Math.min(1, x + (1 + (forward > 0 ? AHEAD : MARGIN)) * width) - left,
+    height: Math.min(1, y + (1 + (down > 0 ? AHEAD : MARGIN)) * height) - top,
   }
 }
 
@@ -73,6 +88,7 @@ export function useSharpPart({
   fullWidth = 0,
   held = false,
   enabled,
+  loadPart,
   onLoading,
 }: {
   assetId: string | undefined
@@ -90,6 +106,8 @@ export function useSharpPart({
   /** Whether a slider is held that changes the photo. */
   held?: boolean
   enabled: boolean
+  /** Only for an original on this device. Never falls back to the network. */
+  loadPart?: typeof fetchPhotoPart
   /** Whether a part is on its way. Always the same function. */
   onLoading?: (loading: boolean) => void
 }): SharpPart | null {
@@ -98,7 +116,7 @@ export function useSharpPart({
   const holdsBack = useHoldsBack()
   const needed =
     enabled &&
-    !holdsBack &&
+    (!holdsBack || !!loadPart) &&
     !!assetId &&
     previewWidth > 0 &&
     (photoWidth > previewWidth * TOLERANCE ||
@@ -107,7 +125,9 @@ export function useSharpPart({
   const sharpWidth = fullWidth ? Math.min(photoWidth, fullWidth) : photoWidth
   const sharpHeight = (photoHeight * sharpWidth) / photoWidth
   const key = needed ? JSON.stringify([assetId, previewUrl, adjustments]) : ''
-  const fits = part !== null && part.key === key
+  const fits = part !== null && part.key === key && part.loadPart === loadPart
+  // Do not retain the last large blob after zooming out or changing photos.
+  if (part && !fits) setPart(null)
   const enough =
     !needed || (fits && covers(part, visible) && Math.abs(sharpWidth - part.photoWidth) < 0.5)
   const { x, y, width, height } = visible
@@ -123,25 +143,48 @@ export function useSharpPart({
     const timer = setTimeout(
       async () => {
         onLoading?.(true)
-        const wanted = onPixels(withMargin({ x, y, width, height }), sharpWidth, sharpHeight)
+        const area = { x, y, width, height }
+        const ahead =
+          fits &&
+          part.fast &&
+          Math.abs(sharpWidth - part.photoWidth) < 0.5 &&
+          (loadPart || (!limitedConnection() && mayLoadAhead()))
+        const wanted = onPixels(
+          withMargin(area, ahead ? part.visible : undefined),
+          sharpWidth,
+          sharpHeight
+        )
         let url: string | undefined
         try {
-          const file = await fetchPhotoPart(
+          const start = performance.now()
+          const file = await (loadPart ?? fetchPhotoPart)(
             assetId,
             { ...wanted, photo_width: Math.ceil(sharpWidth - 1e-3), adjustments },
             controller.signal
           )
+          controller.signal.throwIfAborted()
+          // Include the server time. Even with good Wi-Fi, a busy server needs less work.
+          const fast = performance.now() - start <= SETTLED_MS
           url = URL.createObjectURL(file)
           // Shown only when it is complete.
           const image = new Image()
           image.src = url
           await image.decode()
-          if (controller.signal.aborted)
-            throw new DOMException(t('Not needed any more'), 'AbortError')
+          controller.signal.throwIfAborted()
           const ratio =
             (image.naturalWidth * wanted.height) / (image.naturalHeight * wanted.width) || 1
           const pixels = { width: image.naturalWidth, height: image.naturalHeight }
-          setPart({ ...wanted, key, url, photoWidth: sharpWidth, ratio, pixels })
+          setPart({
+            ...wanted,
+            key,
+            url,
+            photoWidth: sharpWidth,
+            ratio,
+            pixels,
+            visible: area,
+            fast,
+            loadPart,
+          })
         } catch {
           // The preview is good enough, and the next movement asks again.
           if (url) URL.revokeObjectURL(url)
@@ -155,7 +198,21 @@ export function useSharpPart({
       controller.abort()
       onLoading?.(false)
     }
-  }, [enough, assetId, key, x, y, width, height, sharpWidth, sharpHeight, onLoading])
+  }, [
+    enough,
+    assetId,
+    key,
+    fits,
+    part,
+    loadPart,
+    x,
+    y,
+    width,
+    height,
+    sharpWidth,
+    sharpHeight,
+    onLoading,
+  ])
 
   const urlRef = useRef<string | undefined>(undefined)
   useEffect(() => {

@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
+import { mayLoadAhead, onMobileData } from '../mobileData'
+import { planImages } from '../imageQueue'
 
 /** Moving more than this in one step is not looking at photos any more. */
 const PASSING_SCREENS = 0.75
@@ -24,7 +26,57 @@ class Gate {
 
 /** Whether a list moves too fast to look at photos, or at least for their edits. */
 class Passing extends Gate {
+  scroller: HTMLElement | null = null
+  direction = 1
+  readonly mayLoadAhead = mayLoadAhead
   readonly edits = new Gate()
+
+  watch(scroller: HTMLElement | null) {
+    if (!scroller) return
+    const stop = onMobileData(() => planImages())
+    this.scroller = scroller
+    let previous = scroller.scrollTop
+    let distance = 0
+    let since = performance.now()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const settle = () => {
+      clearTimeout(timer)
+      this.set(false)
+      this.edits.set(false)
+    }
+    const handleScroll = () => {
+      const height = scroller.clientHeight
+      if (scroller.scrollTop !== previous) this.direction = Math.sign(scroller.scrollTop - previous)
+      const step = Math.abs(scroller.scrollTop - previous)
+      previous = scroller.scrollTop
+      distance += step
+      const now = performance.now()
+      const time = now - since
+      const jump = step > PASSING_SCREENS * height
+      if (jump) {
+        this.set(true)
+        this.edits.set(true)
+      }
+      if (time >= MEASURED_MS) {
+        const speed = ((distance / time) * 1000) / height
+        // Slower again: load at once, before the list stands still.
+        this.set(jump || speed > PASSING_SCREENS_PER_SECOND)
+        this.edits.set(jump || speed > NO_EDITS_SCREENS_PER_SECOND)
+        distance = 0
+        since = now
+      }
+      clearTimeout(timer)
+      if (this.edits.now) timer = setTimeout(settle, SETTLED_MS)
+    }
+    // Before the grid creates the tiles for this position.
+    scroller.addEventListener('scroll', handleScroll, { passive: true, capture: true })
+    return () => {
+      scroller.removeEventListener('scroll', handleScroll, { capture: true })
+      stop()
+      this.scroller = null
+      settle()
+    }
+  }
 }
 
 /** Of the grid around a tile. */
@@ -36,47 +88,7 @@ export const PassingContext = createContext<Passing | null>(null)
  */
 export function useFastScroll(scroller: HTMLElement | null): Passing {
   const [passing] = useState(() => new Passing())
-  useEffect(() => {
-    if (!scroller) return
-    let previous = scroller.scrollTop
-    let distance = 0
-    let since = performance.now()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const settle = () => {
-      clearTimeout(timer)
-      passing.set(false)
-      passing.edits.set(false)
-    }
-    const handleScroll = () => {
-      const height = scroller.clientHeight
-      const step = Math.abs(scroller.scrollTop - previous)
-      previous = scroller.scrollTop
-      distance += step
-      const now = performance.now()
-      const time = now - since
-      const jump = step > PASSING_SCREENS * height
-      if (jump) {
-        passing.set(true)
-        passing.edits.set(true)
-      }
-      if (time >= MEASURED_MS) {
-        const speed = ((distance / time) * 1000) / height
-        // Slower again: load at once, before the list stands still.
-        passing.set(jump || speed > PASSING_SCREENS_PER_SECOND)
-        passing.edits.set(jump || speed > NO_EDITS_SCREENS_PER_SECOND)
-        distance = 0
-        since = now
-      }
-      clearTimeout(timer)
-      if (passing.edits.now) timer = setTimeout(settle, SETTLED_MS)
-    }
-    // Before the grid creates the tiles for this position.
-    scroller.addEventListener('scroll', handleScroll, { passive: true, capture: true })
-    return () => {
-      scroller.removeEventListener('scroll', handleScroll, { capture: true })
-      settle()
-    }
-  }, [passing, scroller])
+  useLayoutEffect(() => passing.watch(scroller), [passing, scroller])
   return passing
 }
 

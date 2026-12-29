@@ -1,15 +1,7 @@
-import { useEffect, useState, type ComponentProps } from 'react'
-import { isLoaded, noteLoaded, pauseFor } from '../passing'
-
-/** Ends the request for a photo that is no longer on the page. */
-const endWhenGone = (image: HTMLImageElement | null) => {
-  if (!image) return
-  return () =>
-    // In development, React also calls this for an image that stays.
-    queueMicrotask(() => {
-      if (!image.isConnected && !image.complete) image.removeAttribute('src')
-    })
-}
+import { useContext, useEffect, useState, type ComponentProps } from 'react'
+import { ImageHistory } from '../../../shared/recentImages'
+import { preferPreview } from '../../../shared/imageQueue'
+import { pauseFor } from '../passing'
 
 /**
  * The large file of a photo. Whoever goes through the photos quickly only loads the one where
@@ -21,7 +13,8 @@ export function LargePhoto({
   onLoad,
   ...image
 }: { photoId: string; src: string } & Omit<ComponentProps<'img'>, 'src' | 'ref'>) {
-  const [waits, setWaits] = useState(() => pauseFor(photoId) > 0 && !isLoaded(src))
+  const history = useContext(ImageHistory)
+  const [waits, setWaits] = useState(() => pauseFor(photoId) > 0 && !history.get(src))
   useEffect(() => {
     if (!waits) return
     const timer = setTimeout(() => setWaits(false), pauseFor(photoId))
@@ -39,10 +32,11 @@ export function LargePhoto({
   return (
     <img
       {...image}
-      ref={endWhenGone}
+      ref={preferPreview}
+      fetchPriority="high"
       src={src}
       onLoad={(event) => {
-        noteLoaded(src)
+        history.note(src)
         onLoad?.(event)
       }}
     />

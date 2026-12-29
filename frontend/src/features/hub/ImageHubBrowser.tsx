@@ -2264,7 +2264,7 @@ export default function ImageHubBrowser({
                       notAtHome={notAtHome}
                       viewMode={viewMode}
                       compact={compact}
-                      width={compact ? Math.round(width) : undefined}
+                      width={width}
                       selected={
                         tile.phone
                           ? undefined

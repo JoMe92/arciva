@@ -1,4 +1,6 @@
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { preferPreview } from '../../../shared/imageQueue'
+import { usePreviewNeighbours } from '../../../shared/hooks/usePreviewNeighbours'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { SwipeNeighbours, type SwipeNeighbour } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
@@ -86,7 +88,11 @@ export default function ZoomablePhoto({
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
   const areaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 0, height: 0 })
-  const [loaded, setLoaded] = useState<{ width: number; height: number } | null>(null)
+  const [loaded, setLoaded] = useState<{
+    width: number
+    height: number
+    src: typeof preview
+  } | null>(null)
   const [ownView, setOwnView] = useState(WHOLE)
   const view = sharedView ?? ownView
   const setView = onViewChange ?? setOwnView
@@ -98,6 +104,7 @@ export default function ZoomablePhoto({
     setOwnView(WHOLE)
     setLoaded(null)
   }
+  usePreviewNeighbours(Boolean(loaded && loaded.src === preview), next?.src, previous?.src)
   const trackRef = useRef<HTMLDivElement>(null)
   const { swiping, ...swipe } = useSwipeTrack({
     trackRef,
@@ -336,13 +343,15 @@ export default function ZoomablePhoto({
             ) : null}
             {preview ? (
               <img
+                ref={preferPreview}
+                fetchPriority="high"
                 src={preview}
                 alt={name}
                 draggable={false}
                 onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
                   if (!naturalWidth || !naturalHeight) return
                   const size = { width: naturalWidth, height: naturalHeight }
-                  setLoaded(size)
+                  setLoaded({ ...size, src: preview })
                   onLoaded?.(size)
                 }}
                 className="absolute inset-0 h-full w-full object-contain"

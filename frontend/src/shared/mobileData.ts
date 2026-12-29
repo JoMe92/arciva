@@ -43,6 +43,10 @@ export function noteMobileData(next: MobileDataStatus | undefined) {
 export const tellChange = () => changes.forEach((listener) => listener())
 export const mobileData = () => status
 
+/** A temporary permission on mobile data is for the pictures the user asks for. */
+export const mayLoadAhead = () =>
+  !status || (status.state === 'full' && status.network === 'free' && !status.saver)
+
 /** Null in a browser and with an older app. */
 export const useMobileData = () => useSyncExternalStore(subscribe, mobileData)
 

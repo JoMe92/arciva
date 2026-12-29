@@ -64,6 +64,7 @@ describe('fields (FORM-15)', () => {
     'components/modals/DeleteModal.tsx',
     'components/modals/FilmDataDialog.tsx',
     'components/modals/ProjectFields.tsx',
+    'features/auth/AccountForm.tsx',
     'features/auth/AuthGate.tsx',
     'features/hub/components/ProjectPicker.tsx',
     'pages/ColorProfiles.tsx',

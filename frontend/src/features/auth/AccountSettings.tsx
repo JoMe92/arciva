@@ -44,6 +44,7 @@ export default function AccountSettings({ keepOpen }: { keepOpen?: (hold: boolea
               name="current"
               type="password"
               autoComplete="current-password"
+              enterKeyHint="next"
               autoFocus
             />
             <Field

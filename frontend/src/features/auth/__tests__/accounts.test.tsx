@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { DEVICES_KEY } from '../../../shared/api/auth'
+import de from '../../../locales/de'
+import { setTexts } from '../../../shared/i18n'
 import AccountSettings from '../AccountSettings'
 import AuthGate from '../AuthGate'
 import NewDeviceNotice from '../NewDeviceNotice'
@@ -101,6 +103,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  setTexts({})
   vi.clearAllMocks()
   vi.unstubAllGlobals()
 })
@@ -205,12 +208,57 @@ describe('own account', () => {
     press('Change password…')
     type(/Current password/, 'wrong')
     type(/New password/, 'a-new-password')
+    const current = screen.getByLabelText('Current password')
+    const next = screen.getByLabelText(/New password/)
+    screen.getByRole('button', { name: 'Change password' }).focus()
     press('Change password')
-    expect((await screen.findByRole('alert')).textContent).toBe('The current password is wrong.')
+    const error = await screen.findByRole('alert')
+    expect(error).toHaveTextContent('The current password is wrong.')
+    expect(current).toHaveFocus()
+    expect(current).toHaveAttribute('aria-invalid', 'true')
+    expect(current).toHaveAccessibleDescription('The current password is wrong.')
+    expect(current).toHaveValue('wrong')
+    expect(next).toHaveValue('a-new-password')
+    expect(next).not.toHaveAttribute('aria-invalid')
+    expect(current).toHaveAttribute('enterkeyhint', 'next')
+    expect(next).toHaveAttribute('enterkeyhint', 'go')
     type(/Current password/, 'right')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(current).not.toHaveAttribute('aria-invalid')
     press('Change password')
     expect((await screen.findByRole('status')).textContent).toMatch(/devices are logged out/)
     expect(sent[1].body).toEqual({ current_password: 'right', new_password: 'a-new-password' })
+  })
+
+  it('points to a rejected new password and keeps the current one', async () => {
+    const message = 'This password is easy to guess. Please choose another one.'
+    serve({ 'POST /auth/password': failure(422, message) })
+    show(<AccountSettings />)
+    press('Change password…')
+    type(/Current password/, 'mine')
+    type(/New password/, 'aaaaaaaaaaaa')
+    press('Change password')
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    const next = screen.getByLabelText(/New password/)
+    expect(next).toHaveFocus()
+    expect(next).toHaveAccessibleDescription(message)
+    expect(screen.getByLabelText('Current password')).toHaveValue('mine')
+  })
+
+  it('keeps an unknown refusal on the form above its actions', async () => {
+    const message = 'Password changes are unavailable.'
+    serve({ 'POST /auth/password': failure(400, message) })
+    show(<AccountSettings />)
+    press('Change password…')
+    type(/Current password/, 'mine')
+    type(/New password/, 'a-new-password')
+    press('Change password')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(message)
+    expect(alert).toHaveClass('message', 'message--danger')
+    expect(alert.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByLabelText('Current password')).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText(/New password/)).toHaveValue('a-new-password')
   })
 
   it('turns on the second factor and shows the recovery codes once', async () => {
@@ -238,15 +286,27 @@ describe('own account', () => {
 
   it('turns off the second factor only with password and code', async () => {
     auth.user.second_factor = true
-    const sent = serve({})
+    let tries = 0
+    const sent = serve({
+      'POST /auth/second-factor:remove': () =>
+        tries++ ? undefined : failure(400, 'This code is wrong or was used already.')(),
+    })
     show(<AccountSettings />)
     expect(screen.getByText('On')).toHaveClass('state-sign')
     press('Turn off second factor…')
     type(/Your own password/, 'mine')
+    type(/Code of the app/, '000000')
+    press('Turn off second factor')
+    const code = screen.getByLabelText(/Code of the app/)
+    expect(await screen.findByRole('alert')).toHaveTextContent('This code is wrong')
+    expect(code).toHaveFocus()
+    expect(code).toHaveAccessibleDescription('This code is wrong or was used already.')
+    expect(code).toHaveAttribute('enterkeyhint', 'go')
+    expect(screen.getByLabelText('Your own password')).toHaveAttribute('enterkeyhint', 'next')
     type(/Code of the app/, '654321')
     press('Turn off second factor')
     await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ second_factor: false }))
-    expect(sent[0]).toMatchObject({
+    expect(sent[1]).toMatchObject({
       path: '/auth/second-factor:remove',
       body: { own_password: 'mine', code: '654321' },
     })
@@ -416,6 +476,44 @@ describe('accounts of the server', () => {
       password: 'a-long-password',
       own_password: 'mine',
     })
+  })
+
+  it('distinguishes the two passwords and the email when adding an account in German', async () => {
+    setTexts(de.texts, de.fromServer)
+    const errors = [
+      failure(409, 'There is an account with this email address already.'),
+      failure(422, 'This password is too close to your email address.'),
+      failure(400, 'The current password is wrong.'),
+    ]
+    serve({ 'POST /auth/accounts': () => errors.shift()?.() })
+    show(<ServerAccounts />)
+    press('Konto hinzufügen…')
+    type(/^E-Mail/, 'you@example.com')
+    type(/^Passwort/, 'you@example.com')
+    type(/Dein eigenes Passwort/, 'mine')
+    const email = screen.getByLabelText('E-Mail')
+    const password = screen.getByLabelText(/^Passwort/)
+    const own = screen.getByLabelText('Dein eigenes Passwort')
+    expect(email).toHaveAttribute('enterkeyhint', 'next')
+    expect(password).toHaveAttribute('enterkeyhint', 'next')
+    expect(own).toHaveAttribute('enterkeyhint', 'go')
+
+    press('Konto hinzufügen')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Mit dieser E-Mail-Adresse')
+    expect(email).toHaveFocus()
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    type(/^E-Mail/, 'other@example.com')
+    press('Konto hinzufügen')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dieses Passwort ähnelt')
+    expect(password).toHaveFocus()
+    type(/^Passwort/, 'a-long-password')
+    press('Konto hinzufügen')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Das aktuelle Passwort ist falsch.')
+    expect(own).toHaveFocus()
+    expect(own).toHaveAccessibleDescription('Das aktuelle Passwort ist falsch.')
+    expect(email).toHaveValue('other@example.com')
+    expect(password).toHaveValue('a-long-password')
+    expect(own).toHaveValue('mine')
   })
 
   it.each([

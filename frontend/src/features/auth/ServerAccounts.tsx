@@ -29,6 +29,7 @@ const NewPassword = ({ label }: { label: string }) => (
     name="password"
     type="password"
     autoComplete="new-password"
+    enterKeyHint="next"
     minLength={MIN_PASSWORD_LENGTH}
   />
 )
@@ -200,7 +201,14 @@ function Accounts() {
             finish(t('{email} can log in now and has a library of its own.', { email }))
           }}
         >
-          <Field label={t('Email')} name="email" type="email" autoComplete="off" autoFocus />
+          <Field
+            label={t('Email')}
+            name="email"
+            type="email"
+            autoComplete="off"
+            enterKeyHint="next"
+            autoFocus
+          />
           <NewPassword label={t('Password')} />
           <OwnPassword />
         </AccountForm>

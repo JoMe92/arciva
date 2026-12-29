@@ -174,7 +174,7 @@ export default function SecondFactor({
             cancel()
           }}
         >
-          <OwnPassword autoFocus />
+          <OwnPassword autoFocus enterKeyHint="next" />
           <CodeField label={t('Code of the app, or a recovery code')} />
         </AccountForm>
       ) : (

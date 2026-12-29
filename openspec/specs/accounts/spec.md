@@ -60,7 +60,8 @@ A user SHALL be able to change the password after entering the current one. All 
 
 #### Scenario: Wrong current password
 - **WHEN** the current password is wrong
-- **THEN** nothing changes and the form says so
+- **THEN** the password stays unchanged and the form focuses the current password, with the error below it
+- **AND** both entries stay in the form so the user can correct just the current password
 
 ### Requirement: Forgotten password
 The owner, and somebody with access to the server by a command, SHALL be able to set a new password for an account, and to remove its second factor.
@@ -219,6 +220,15 @@ The page to log in or sign up SHALL warn if the connection is not encrypted and 
 
 ### Requirement: Readable errors
 Errors of the server SHALL be shown as sentences, not as data. The cursor SHALL go to the field that has to be corrected.
+
+#### Scenario: An entry in an account form is refused
+- **WHEN** the server identifies one entry to correct, such as a new password that is easy to guess or an email address already in use
+- **THEN** the form keeps all entries, focuses that field and gives it the message below it as its accessible description
+- **AND** the error clears when the user edits that field
+
+#### Scenario: No entry to correct
+- **WHEN** a refusal cannot be attributed to a field in the account form
+- **THEN** the form keeps the entries and shows the message once above the buttons without marking any field as invalid
 
 #### Scenario: Wrong password
 - **WHEN** a user logs in with a wrong password

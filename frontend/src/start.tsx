@@ -35,8 +35,10 @@ if (!isNative()) {
   }
 }
 
+// The Android welcome page and the library that follows it share the same root.
+const root = ReactDOM.createRoot(document.getElementById('root')!)
 showFirstPage((page) =>
-  ReactDOM.createRoot(document.getElementById('root')!).render(
+  root.render(
     <React.StrictMode>
       <ThemeProvider>{page}</ThemeProvider>
     </React.StrictMode>

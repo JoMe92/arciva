@@ -4,7 +4,7 @@ import { startPage } from './pages'
 import { startDownloads } from '../shared/downloads'
 import { startLibrary } from '../shared/library'
 import { startMobileData } from '../shared/mobileData'
-import { isAlone, needsServer } from '../shared/native'
+import { canBeAlone, needsServer, phoneLibraryState, startAlone } from '../shared/native'
 
 const ConnectServer = React.lazy(() => import('../pages/ConnectServer'))
 
@@ -21,13 +21,22 @@ function startApp() {
 /** With a server at once. Without one, only the app knows what the user wants. */
 export function showFirstPage(show: (page: React.ReactElement) => void) {
   if (!needsServer()) return show(startApp())
-  void isAlone().then((alone) =>
+  void phoneLibraryState().then((alone) =>
     show(
       alone ? (
         startApp()
       ) : (
         <React.Suspense fallback={<div className="app-screen" />}>
-          <ConnectServer />
+          <ConnectServer
+            openPhone={
+              alone === false && canBeAlone()
+                ? async () => {
+                    await startAlone()
+                    show(startApp())
+                  }
+                : undefined
+            }
+          />
         </React.Suspense>
       )
     )

@@ -30,6 +30,7 @@ import ServerAccounts from '../../features/auth/ServerAccounts'
 import { formatBytes } from '../../shared/formatBytes'
 import { count, t } from '../../shared/i18n'
 import { canDo } from '../../shared/library'
+import { allowsServer } from '../../shared/native'
 
 type GeneralSettingsDialogProps = {
   open: boolean
@@ -110,7 +111,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <AppLockSettings />
         <InstallSettings />
         <PairSettings />
-        {alone ? (
+        {alone && allowsServer() ? (
           <Section
             title={t('Connect with your server')}
             hint={t(

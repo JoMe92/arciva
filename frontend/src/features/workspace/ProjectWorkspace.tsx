@@ -3381,9 +3381,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const localSource = useMemo(
     () =>
       currentAssetId && localUrl
-        ? { url: localUrl, assetId: currentAssetId, film: currentFilm }
+        ? {
+            url: localUrl,
+            assetId: currentAssetId,
+            film: currentFilm,
+            onPhone: currentPhoto?.onPhone,
+          }
         : null,
-    [currentAssetId, currentFilm, localUrl]
+    [currentAssetId, currentFilm, localUrl, currentPhoto?.onPhone]
   )
   const noticeOfStep = useCallback(
     (message: string, step?: unknown) =>
@@ -3578,8 +3583,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onMirror: mirrorOpenPhoto,
       onAuto: openOnPhone ? undefined : autoAdjustOpenPhoto,
       cropping,
-      // Masks and repairs are pictures that only a server keeps.
-      local: openOnPhone ? undefined : local,
+      local: blockedEdits ? undefined : local,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
@@ -5024,14 +5028,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
 const NO_SUGGESTIONS: Suggestions = {}
 
-/**
- * What a photo can take over of other edits. Masks and repairs are pictures of the server, so one
- * that only the phone has keeps its own, and an old phone cannot edit it at all.
- */
+/** Brush strokes, geometry and repair offsets travel with the edits. Stored images do not. */
 function possibleEdits(photo: Photo | undefined, own: QuickFixState, next: QuickFixState) {
   if (!photo?.onPhone) return next
   if (!canEditOnPhone()) return own
-  return { ...next, layers: own.layers, retouch: own.retouch }
+  if (
+    next.layers.some((layer) => layer.mask.some((part) => part.type === 'image')) ||
+    next.retouch.some((step) => step.type === 'patch')
+  )
+    return { ...next, layers: own.layers, retouch: own.retouch }
+  return next
 }
 
 const inferTypeFromName = (name: string): ImgType =>

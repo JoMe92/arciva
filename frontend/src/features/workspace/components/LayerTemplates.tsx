@@ -59,10 +59,12 @@ function TemplatePicture({ template, looks }: { template: LayerTemplate; looks: 
 
 /** Ready layers to begin with: those of the user first, then those of Arciva. */
 export function LayerTemplates({
+  onPhone,
   free,
   onChoose,
 }: {
   /** How many layers the photo can still have. */
+  onPhone?: boolean
   free: number
   onChoose: (template: LayerTemplate) => void
 }) {
@@ -70,11 +72,12 @@ export function LayerTemplates({
   const { photo } = useEditPanel()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
-  const {
-    data: saved,
-    isError,
-    refetch,
-  } = useQuery({ queryKey: TEMPLATES_KEY, queryFn: fetchLayerPresets })
+  const { data, isError, refetch } = useQuery({
+    queryKey: TEMPLATES_KEY,
+    queryFn: fetchLayerPresets,
+    enabled: !onPhone,
+  })
+  const saved = onPhone ? undefined : data
   const onSettled = () => queryClient.invalidateQueries({ queryKey: TEMPLATES_KEY })
   const change = useMutation({
     mutationFn: ({ id, position }: { id: string; position: number }) =>
@@ -204,7 +207,7 @@ export function LayerTemplates({
           })}
         </DeleteQuestion>
       ) : null}
-      {isError ? (
+      {!onPhone && isError ? (
         <LoadFailed onRetry={refetch}>{t('Your templates could not be loaded.')}</LoadFailed>
       ) : null}
       {failure ? (
@@ -217,9 +220,11 @@ export function LayerTemplates({
         <ActionList
           tiles
           label={t('From Arciva')}
-          actions={LAYER_TEMPLATES.map((template) =>
-            actionOf(template, BUILT_IN_LOOKS.get(template)!)
-          )}
+          actions={LAYER_TEMPLATES.filter(
+            (template) =>
+              !onPhone ||
+              template.layers.every(({ start }) => start !== 'object' && start !== 'background')
+          ).map((template) => actionOf(template, BUILT_IN_LOOKS.get(template)!))}
           onSelect={choose}
         />
       </section>

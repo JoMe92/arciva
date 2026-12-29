@@ -2,6 +2,10 @@ import type { Texts } from '../../shared/i18n'
 
 /** Photos that only the phone has, and what waits on it. */
 const texts: Texts = {
+  'Save to photos': 'In Fotos sichern',
+  'Saved in the Arciva album.': 'Im Album „Arciva“ gespeichert.',
+  'Save a copy in the Arciva album on this phone.':
+    'Speichere eine Kopie im Album „Arciva“ auf diesem Handy.',
   // pages/Share.tsx
   'The photos are saved in the gallery of this phone, in the album “Shared”. Those that are there already are not saved again.':
     'Die Fotos werden in der Galerie dieses Handys gespeichert, im Album „Shared“. Was dort schon ist, wird nicht noch einmal gespeichert.',
@@ -275,11 +279,11 @@ const texts: Texts = {
     '{n} Foto fehlt hier, weil es bisher nur dieses Handy hat.',
   '{n} photos are left out, because only this phone has them so far.':
     '{n} Fotos fehlen hier, weil sie bisher nur dieses Handy hat.',
-  'Only this phone has it so far. Auto, turning, masks and retouching follow when your server has it.':
-    'Bisher hat es nur dieses Handy. Auto, Drehen, Masken und Retusche gibt es, sobald dein Server es hat.',
+  'Only this phone has it so far. Auto, turning and object recognition follow when your server has it.':
+    'Bisher hat es nur dieses Handy. Auto, Drehen und Objekterkennung gibt es, sobald dein Server es hat.',
 
-  'Auto, turning, masks and retouching need a server.':
-    'Auto, Drehen, Masken und Retusche brauchen einen Server.',
+  'Auto, turning and object recognition need a server.':
+    'Auto, Drehen und Objekterkennung brauchen einen Server.',
 
   // features/workspace/ExportDialog.tsx
   'This phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need a server.':

@@ -194,9 +194,9 @@ Two wishes need the same thing: to edit a photo before its backup, and to use th
 
 **What it answers** in the first step, as the meaning of "a photo of the phone can be edited": the user of the phone; projects (list, make with an ID, one, change); the photos of a project in its four orders, their order and their changes; putting photos into a project; stars, flags and labels; edits; one photo and its projects; the lists of the library and what changed in them; saved looks; versions of a photo; the settings that the workspace reads; and empty answers for profiles, lookup tables, suggestions, stacks and processing. These are about 30 of about 119 kinds of requests.
 
-**Hidden in the first step:** "Auto", the analysis of film, zoom beyond the preview, selection of objects, fill, dust, turning, masks and retouching, the export of the server, and developing RAW.
+**Hidden in the first step:** "Auto", the analysis of film, zoom beyond the preview, selection of objects, fill, dust, turning, the export of the server, and developing RAW.
 
-**Masks and retouching** are pictures that the server stores and names. In the first step, the tools for brush, objects and retouching are hidden for photos that the server does not have. Later the local library keeps these pictures as files and sends them before the edits.
+**Masks and retouching** with brush strokes, gradients, healing and cloning are part of the edit data on the phone. Object selections and patches refer to separate image files. The phone cannot keep those yet, so it only offers tools that work without them.
 
 **With a server, lists are merged.** The server filters, sorts, pages and counts its photos. Photos of the phone appear in the timeline without filters and in their projects. Filters by stars, flag, label, type, date and origin are also applied to them by the local library. All other filters show photos of the server only, and the row of the filters says so. Without a server, the local library answers all lists alone.
 
@@ -353,7 +353,7 @@ Photos that no rule covers stay on the phone only, with their changes. The page 
 
 What was kept of the server is removed in all cases, as today. If the login has only expired, nothing is asked and nothing changes. If the library cannot be changed after the end of the session, it stays locked, and the app says so. If the app only cannot leave the server, it says that the library comes back with the next login. If the app ends in the moment between the end of the session and the change, the library stays locked, also after "Remove from Arciva": nothing is deleted later, when nobody has asked for it. The same login shows it again, and the user can remove it then.
 
-Until the app can be started without a server, nobody sees this question (`ALONE_IS_OFFERED`), and a logout keeps the library locked.
+Only an Android app with a phone library asks this question. Other clients keep the library locked at logout.
 
 ## On the way
 

@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -388,6 +389,9 @@ class AppTest {
     fun choosesAServerAndShowsItsLogin() {
         open()
         waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        val connect = "[...document.querySelectorAll('button')].find(b => /Connect with your server|Mit deinem Server verbinden/.test(b.textContent))"
+        waitFor("choose a server", "!!$connect")
+        run("$connect.click()")
         waitFor("form for the address", "!!document.querySelector('input[name=address]')")
         val refused = await("Capacitor.nativePromise('ArcivaServer', 'connect', {address: 'http://127.0.0.1:1'})")
         assertTrue(refused, refused.startsWith("error:No server answers"))
@@ -619,9 +623,11 @@ class AppTest {
         }
 
         Server.save(context, null)
-        Server.startAlone(context)
         open()
         waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        val local = "[...document.querySelectorAll('button')].find(b => /Use on this phone|Auf diesem Handy verwenden/.test(b.textContent))"
+        waitFor("choose this phone", "!!$local")
+        run("$local.click()")
         waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
         outside.asked.clear()
         paths.clear()
@@ -1310,6 +1316,26 @@ class AppTest {
             assertEquals("400", picture(id, "?size=300"))
             assertEquals("400", picture(id, ""))
             assertEquals("404", picture("0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0001", "?size=256"))
+
+            // The page supplies an ID, never a path. Check orientation and the scope again on delivery.
+            Server.startAlone(context)
+            val files = "Capacitor.nativePromise('ArcivaFiles', "
+            val export = await("$files'render', {photo: '$id', name: 'copy.jpg', edits: '{}', edge: 300, quality: 90}).then(r => r.id)")
+            val handle = export.removePrefix("ok:")
+            val copy = File(context.cacheDir, "outgoing/$handle/copy.jpg")
+            assertTrue(export, copy.isFile)
+            val bitmap = BitmapFactory.decodeFile(copy.path)
+            assertEquals(200, bitmap.width)
+            assertEquals(300, bitmap.height)
+            bitmap.recycle()
+            Server.save(context, origin)
+            try {
+                assertTrue(await("$files'save', {ids: ['$handle']})").startsWith("error:Unknown file"))
+            } finally {
+                Server.save(context, null)
+            }
+            await("$files'release', {ids: ['$handle']})")
+            assertFalse(copy.exists())
 
             // The checksum is that of the file as the camera made it.
             val sum = await("$call'checksum', {ids: ['$id']}).then(a => a.ids['$id'])")

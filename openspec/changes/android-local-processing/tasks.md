@@ -1,0 +1,8 @@
+- [x] Offer the local library at first start and a connection later. Provide a separate build without internet permission.
+- [x] Budget thumbnail memory and cancel unused loads. Adapt the preview to the device.
+- [x] Build a native Chroma Lab renderer for Android. Compare generated images on a device.
+- [x] Export local files through the Android file and sharing actions. Keep a local fallback.
+- [x] Check manual masks and repairs without a server.
+- [x] Evaluate GPU previews, local RAW development and model files independently of server access.
+- [x] Document the [device measurements](measurements.md) and limits.
+- [ ] Verify both packaged applications and run the connected Android tests in CI.

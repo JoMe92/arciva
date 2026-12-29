@@ -65,13 +65,16 @@ export function RetouchTool({
   sliderEvents: SliderEvents
   onReset: () => void
 }) {
-  const kind = KINDS.find(({ type }) => type === local.tool?.type)
+  const kinds = local.source?.onPhone
+    ? KINDS.filter(({ type }) => type === 'heal' || type === 'clone')
+    : KINDS
+  const kind = kinds.find(({ type }) => type === local.tool?.type)
   const chosen = local.step === null ? null : state.retouch[local.step]
   const dustCount = state.retouch.filter(isDust).length
   return (
     <div className="space-y-3 text-[var(--text,#1F1E1B)]">
       <div role="group" aria-label={t('Retouch tools')} className="flex flex-wrap gap-2">
-        {KINDS.map(({ type, label }) => (
+        {kinds.map(({ type, label }) => (
           <button
             key={type}
             type="button"

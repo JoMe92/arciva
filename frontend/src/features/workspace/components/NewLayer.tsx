@@ -30,11 +30,13 @@ const PANEL = 'new-layer-choices'
 
 /** The button for a new layer. It asks what is to be edited, and not which tool to take. */
 export function NewLayer({
+  onPhone,
   disabled,
   free,
   onChoose,
   onTemplate,
 }: {
+  onPhone?: boolean
   disabled: boolean
   /** How many layers the photo can still have. */
   free: number
@@ -50,7 +52,12 @@ export function NewLayer({
     'tools'
   )
   // Known before the question is asked, so that own templates do not push the others down.
-  useQuery({ queryKey: TEMPLATES_KEY, queryFn: fetchLayerPresets, staleTime: 60_000 })
+  useQuery({
+    queryKey: TEMPLATES_KEY,
+    queryFn: fetchLayerPresets,
+    staleTime: 60_000,
+    enabled: !onPhone,
+  })
   return (
     <>
       <button
@@ -84,7 +91,9 @@ export function NewLayer({
               <ActionList
                 tiles
                 label={t('What do you want to edit?')}
-                actions={CHOICES.map(({ start, hint }) => ({
+                actions={CHOICES.filter(
+                  ({ start }) => !onPhone || (start !== 'object' && start !== 'background')
+                ).map(({ start, hint }) => ({
                   key: start,
                   icon: <LineIcon path={START_PATHS[start]} />,
                   title: START_NAMES[start],
@@ -97,6 +106,7 @@ export function NewLayer({
               />
             ) : (
               <LayerTemplates
+                onPhone={onPhone}
                 free={free}
                 onChoose={(template) => {
                   setButton(null)

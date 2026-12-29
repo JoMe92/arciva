@@ -1,6 +1,10 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  'Your photos on this phone': 'Deine Fotos auf diesem Handy',
+  'Choose albums and edit photos without an account. You can connect a server later in Settings.':
+    'Wähle Alben aus und bearbeite Fotos ohne Konto. In den Einstellungen kannst du später einen Server verbinden.',
+  'Use on this phone': 'Auf diesem Handy verwenden',
   // components/ActionBar.tsx
   'Selected photos': 'Ausgewählte Fotos',
   More: 'Mehr',

@@ -634,7 +634,10 @@ function pressable() {
     const label = (element as HTMLInputElement).labels?.[0]?.textContent
     const name = element.getAttribute('aria-label') ?? label ?? element.textContent ?? ''
     if (name.endsWith('enter a number')) continue
-    const key = `${place?.getAttribute('aria-label') ?? place?.tagName ?? ''} > ${name.trim()}`
+    // A copy has its own menu with a new name. Duplicate once, and still try
+    // the other actions on every layer, including the new copy.
+    const menu = place?.getAttribute('aria-label') ?? place?.tagName ?? ''
+    const key = name === 'Duplicate layer' ? 'Layer > Duplicate layer' : `${menu} > ${name.trim()}`
     if (!found.has(key)) found.set(key, element)
   }
   return found
@@ -737,7 +740,12 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
   [
     `/projects/${PROJECT}`,
     ['HEADER > Detail', 'HEADER > Edit'],
-    ['Export 1 photo > Export', 'Share and print > Social media image…', 'Photo panel > Retouch'],
+    [
+      'Export 1 photo > Export',
+      'Share and print > Social media image…',
+      'Photo panel > Retouch',
+      'Layer > Duplicate layer',
+    ],
   ],
 ]
 it.each(PLACES)(

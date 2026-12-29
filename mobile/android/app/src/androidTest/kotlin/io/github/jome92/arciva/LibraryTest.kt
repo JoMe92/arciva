@@ -33,6 +33,7 @@ import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.library.PhotoRow
 import io.github.jome92.arciva.library.PlaceRow
 import io.github.jome92.arciva.library.Refused
+import io.github.jome92.arciva.library.RemovedFile
 import io.github.jome92.arciva.library.Renamed
 import io.github.jome92.arciva.library.Said
 import io.github.jome92.arciva.library.Spot
@@ -346,6 +347,68 @@ class LibraryTest {
         }
         run("UPDATE photos SET state = 'removed'")
         assertEquals(mapOf("a.jpg" to "removed"), states(store, ""))
+    }
+
+    /** What the list says once the library is gone, by the numbers of the files. */
+    private fun lostAfterABreak(vararg scopes: String): List<Set<Long>> {
+        breakFile()
+        return LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            scopes.map { scope -> after.removed(scope).map { it.mediaId }.toSet() }
+        }
+    }
+
+    private val abort = Statement.of("INSERT INTO photos (id) VALUES ('without a scope')") to emptyList<Any?>()
+    private fun setState(state: String, name: String) = Statement.of("UPDATE photos SET state = ? WHERE name = ?") to listOf(state, name)
+
+    @Test
+    fun aWriteThatIsAbortedChangesNothingInTheList() {
+        look(store, "", item(1, "a.jpg"), item(2, "b.jpg"), item(3, "c.jpg"))
+        store.run(listOf(setState("removed", "a.jpg")))
+        assertThrows(SQLiteException::class.java) { store.run(listOf(setState("removed", "b.jpg"), abort)) }
+        assertThrows(SQLiteException::class.java) { store.run(listOf(setState("here", "a.jpg"), abort)) }
+        assertEquals(setOf(1L), database.removed.now.getValue("").map { it.spot.mediaId }.toSet())
+        // The list was written, and then the library could not be. The next change corrects it.
+        val c = RemovedFile(Spot("external_primary", 3), "c.jpg", "3-1")
+        database.removed.keep(mapOf("" to database.removed.now.getValue("") + c))
+        store.run(listOf(setState("removed", "b.jpg")))
+        assertEquals(listOf(setOf(1L, 2L)), lostAfterABreak(""))
+    }
+
+    @Test
+    fun aNewLibraryKnowsWhatWasRemovedBefore() {
+        look(store, "", item(1, "a.jpg"), item(2, "b.jpg"))
+        store.run(listOf(setState("removed", "a.jpg")))
+        // The file is not broken but gone, so Android just makes a new one.
+        database.close()
+        for (end in listOf("", "-wal", "-shm")) File(context.getDatabasePath(NAME).path + end).delete()
+        LibraryDatabase(context, NAME).use { new ->
+            val after = LibraryStore(new)
+            // A write before anybody has looked at the gallery.
+            after.run(listOf(Statement.of("INSERT INTO photos (id, scope, state) VALUES ('other', '', 'here')") to emptyList()))
+            assertEquals(setOf(1L), after.removed("").map { it.mediaId }.toSet())
+            look(after, "", item(1, "a.jpg"), item(2, "b.jpg"))
+            assertEquals(mapOf("a.jpg" to "removed", "b.jpg" to "here", null to "here"), after.photos("").associate { it.name to it.state })
+            after.run(listOf(setState("removed", "b.jpg")))
+        }
+        // And once more, after a write in the new one.
+        assertEquals(listOf(setOf(1L, 2L)), lostAfterABreak(""))
+    }
+
+    @Test
+    fun theListFollowsPhotosToAnotherAccount() {
+        look(store, "http://a me", item(1, "a.jpg"))
+        look(store, "http://a other", item(2, "b.jpg"))
+        look(store, "", item(3, "c.jpg"), item(4, "d.jpg"))
+        for (name in listOf("a.jpg", "b.jpg", "c.jpg")) store.run(listOf(setState("removed", name)))
+        // A server has said its key, and an account takes over the library of the phone.
+        store.moveScope("http://a me", "key me")
+        run("UPDATE photos SET scope = 'key me' WHERE scope = ''")
+        assertEquals(
+            mapOf("key me" to setOf(1L, 3L), "key other" to setOf(2L)),
+            database.removed.now.mapValues { (_, files) -> files.map { it.spot.mediaId }.toSet() },
+        )
+        assertEquals(listOf(setOf(1L, 3L), setOf(2L), emptySet(), emptySet()), lostAfterABreak("key me", "key other", "", "http://a me"))
     }
 
     @Test

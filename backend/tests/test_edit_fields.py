@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from typing import Any, Iterator
 
-from app import schemas_edits
-from app.features import FEATURES
+from backend.app import schemas_edits
+from backend.app.features import FEATURES
 
 FILE = Path(__file__).parent / "fixtures" / "edit_fields.json"
 KNOWN = json.loads(FILE.read_text())

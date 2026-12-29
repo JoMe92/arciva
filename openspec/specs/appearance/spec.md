@@ -34,6 +34,17 @@ The interface SHALL be described by the design system in `docs/design-system`. T
 - **WHEN** a color is changed so that one of the pairs loses its contrast in one theme
 - **THEN** the automated tests fail
 
+### Requirement: Chosen segment in a form or toolbar
+In both themes, a form and a toolbar SHALL mark the chosen segment with the same background and inner edge. The edge SHALL have a contrast of at least 3 to 1 against the background. Keyboard focus SHALL be visible separately from the choice. Controls over a photo MAY use their own contrasting colors.
+
+#### Scenario: Focus moves without changing the view
+- **WHEN** Grid is pressed in the toolbar and the user tabs to List
+- **THEN** Grid keeps the same mark as a checked choice in a form and List has the focus ring
+
+#### Scenario: Changing the contents of a panel
+- **WHEN** the user switches from Info to Edit in a panel
+- **THEN** Edit is the selected tab for that panel and keeps the appearance of a tab
+
 ### Requirement: Choice of the theme
 The settings SHALL let the user choose between the theme of the device, light and dark, and the choice SHALL be kept on that device.
 

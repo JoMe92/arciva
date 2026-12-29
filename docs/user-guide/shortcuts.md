@@ -23,6 +23,8 @@ A right-click shows what you can do, with the shortcut beside it:
 
 ## Everywhere
 
+An inner edge marks the current choice, both under **Appearance** in the settings and on **Grid** or **List** in the library. Press `Tab` to move the outer focus ring from **Grid** to **List** without changing the view.
+
 | Key | Effect |
 | --- | --- |
 | `?` | Show the shortcuts of this page |

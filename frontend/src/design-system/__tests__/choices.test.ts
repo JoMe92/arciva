@@ -73,6 +73,19 @@ const inputs = (kind: string) => (text: string) =>
   tags(text, 'input').filter((tag) => tag.includes(kind)).length
 
 describe('one of several', () => {
+  it('shares the mark inside a segment and the focus ring outside it (FORM-5, KEY-3)', () => {
+    const rules = CSS.split('}')
+    const chosen = rules.find((rule) => rule.includes('.segment:has(:checked)'))
+    expect(chosen).toContain(".segment[aria-pressed='true']")
+    expect(chosen).toContain('background-color: var(--surface-muted)')
+    expect(chosen).toContain('box-shadow: inset 0 0 0 2px var(--primary)')
+
+    const focus = rules.find((rule) => rule.includes('.segment:has(:focus-visible)'))
+    expect(focus).toContain('.segment:focus-visible')
+    expect(focus).toContain('outline: 2px solid var(--focus)')
+    expect(focus).toContain('outline-offset: 2px')
+  })
+
   it('is a selection list only where there are more than four', () => {
     const wrong = Object.entries(LISTS)
       .map(([path, [allowed]]) => [path, tags(source(path), 'select').length, allowed] as const)

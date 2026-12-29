@@ -16,7 +16,7 @@ Choose by meaning, never by look. The dark theme then works on its own.
 | `--text-muted` | Secondary text, help, icons that are not chosen |
 | `--surface` | Bars, cards, panels, dialogs, fields |
 | `--surface-subtle` | The page behind them, footers of dialogs |
-| `--surface-muted` | Chosen tab or segment, badges, own messages in the chat |
+| `--surface-muted` | Chosen segment, bar behind tabs, badges, own messages in the chat |
 | `--surface-hover` | Rows and quiet buttons under the pointer |
 | `--border` | Lines and outlines |
 | `--border-strong` | Marks that need more weight, such as stars that are not set |

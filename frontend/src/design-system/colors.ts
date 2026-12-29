@@ -7,7 +7,8 @@ const onSurfaces = (on: string, use: string, min: 4.5 | 3 = 4.5): ColorPair[] =>
 export const COLOR_PAIRS: ColorPair[] = [
   ...onSurfaces('--text', 'Text'),
   { on: '--text', below: '--surface-hover', min: 4.5, use: 'Row under the pointer' },
-  { on: '--text', below: '--surface-muted', min: 4.5, use: 'Chosen tab or segment' },
+  { on: '--text', below: '--surface-muted', min: 4.5, use: 'Chosen segment' },
+  { on: '--primary', below: '--surface-muted', min: 3, use: 'Edge of the chosen segment' },
   ...onSurfaces('--text-muted', 'Secondary text'),
   { on: '--text-muted', below: '--surface-hover', min: 4.5, use: 'Secondary text in a row' },
   { on: '--text-muted', below: '--surface-muted', min: 4.5, use: 'Badge' },

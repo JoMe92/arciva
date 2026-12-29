@@ -343,6 +343,12 @@ function Fields() {
 
 function Choices() {
   const [size, setSize] = useState('medium')
+  const [part, setPart] = useState('color')
+  const parts = [
+    { value: 'light', label: 'Light', example: 'Exposure' },
+    { value: 'color', label: 'Color', example: 'White balance', changed: true },
+    { value: 'crop', label: 'Crop', example: 'Aspect ratio' },
+  ]
   const [tags, setTags] = useState(['Family'])
   const [on, setOn] = useState(true)
   return (
@@ -358,17 +364,10 @@ function Choices() {
         value={size}
         onChange={setSize}
       />
-      <Tabs
-        label="Parts"
-        panelId="gallery-tabs"
-        tabs={[
-          { value: 'small', label: 'Light' },
-          { value: 'medium', label: 'Color', changed: true },
-          { value: 'large', label: 'Crop' },
-        ]}
-        value={size}
-        onChange={setSize}
-      />
+      <Tabs label="Parts" panelId="gallery-tabs" tabs={parts} value={part} onChange={setPart} />
+      <div id="gallery-tabs" role="tabpanel" aria-labelledby={`tab-${part}`}>
+        {parts.find(({ value }) => value === part)?.example}
+      </div>
       <div role="group" aria-label="Tags" className="flex flex-wrap gap-2">
         {['Family', 'Travel', 'Black and white'].map((tag) => (
           <button
@@ -475,21 +474,18 @@ const PURPOSES = [
 /** One of several: the same choice never has two forms. */
 function OneOfSeveral() {
   const [view, setView] = useState('grid')
+  const [defaultView, setDefaultView] = useState('grid')
+  const views = [
+    { value: 'grid', label: 'Grid' },
+    { value: 'list', label: 'List' },
+  ]
   const [purpose, setPurpose] = useState('web')
   const [seconds, setSeconds] = useState('5 s')
   const [format, setFormat] = useState('4:5')
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <Case when="Another view of the same, in a bar">
-        <ViewSegments
-          label="View"
-          options={[
-            { value: 'grid', label: 'Grid' },
-            { value: 'list', label: 'List' },
-          ]}
-          value={view}
-          onChange={setView}
-        />
+        <ViewSegments label="View" options={views} value={view} onChange={setView} />
         <div className="flex gap-6">
           <span aria-hidden="true" className="switch" />
           <span aria-hidden="true" className="switch switch--on" />
@@ -497,6 +493,14 @@ function OneOfSeveral() {
         <p className="text-meta">Off and on in a menu, where the whole entry is pressed.</p>
       </Case>
       <Case when="2 to 4 with short names: segments">
+        <SegmentedChoice
+          label="Default view"
+          labelled
+          name="gallery-default-view"
+          options={views}
+          value={defaultView}
+          onChange={setDefaultView}
+        />
         <SegmentedChoice
           label="With a label above, and one that is not possible now"
           labelled

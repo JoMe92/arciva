@@ -139,12 +139,15 @@ The icon in a button never shrinks: with large text, the word gets less room and
 - With `onPhoto`, it has the colours of `.btn--photo`, for the controls of a slideshow.
 - The same choice has the same names in the same order: whether a photo is cut is always "Whole photo", "Fill".
 
-To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.tsx`, where the chosen one has the ground `--surface-muted`. They are 36 px high, and 44 px on a touch screen.
+To switch a view in a bar ("Grid", "List"), use `ViewSegments.tsx`. The group is 36 px high, and 44 px on a touch screen.
+
+Both use `.segments` and `.segment` (FORM-5). In a form the checked radio button marks its label. In a bar the button has `aria-pressed="true"`. In both, the chosen segment has `--text` on `--surface-muted` with an inner edge in `--primary`. The edge takes up no space. The focus ring in `--focus` is outside, so that the choice stays clear when the keyboard reaches another button (KEY-3). On a photo the light and dark colours of the segment switch places instead.
 
 ## Tabs
 
 Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, Home and End, which then do not open another photo, and marks a tab with changes by a dot (`changed`).
 
+- The tab with `aria-selected="true"` stands on `--surface` above the bar in `--surface-muted`. Its `aria-controls` names the panel (FORM-6).
 - With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel. Either all tabs of a bar have one, or none.
 - Tabs stay at the same place when another one is chosen. In a sheet, which stands at the bottom, they would move with its height: there, `OverlayDialog` gets `steady` and has its full height at once.
 - A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone and the pages of the library use it as well.

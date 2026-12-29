@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
+import LoadFailed from '../../../components/LoadFailed'
+import Loading from '../../../components/Loading'
 import { fetchGallery, type GalleryDetail } from '../../../shared/api/galleries'
 import { t } from '../../../shared/i18n'
 import { CommentIcon } from '../../../shared/icons/FeedbackIcons'
@@ -163,18 +165,11 @@ export function useClientRequests(
         ) : null}
       </div>
       <div hidden={!open} className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-        {pending ? (
-          <p role="status" className="field-hint">
-            {t('Loading the gallery…')}
-          </p>
-        ) : null}
+        {pending ? <Loading>{t('Loading the gallery…')}</Loading> : null}
         {failed ? (
-          <div role="alert" className="message message--danger">
+          <LoadFailed onRetry={() => failed.refetch()} busy={failed.isFetching}>
             {failed.error?.message}
-            <button type="button" className="btn btn--plain" onClick={() => failed.refetch()}>
-              {t('Try again')}
-            </button>
-          </div>
+          </LoadFailed>
         ) : null}
         {!pending && !failed && !threads.length ? (
           <p className="field-hint">{t('No comments.')}</p>

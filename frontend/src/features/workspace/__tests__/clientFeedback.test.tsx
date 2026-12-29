@@ -72,7 +72,8 @@ function Editor() {
 }
 
 it('keeps marks, replies and done actions apart across galleries with the same comment id', async () => {
-  vi.mocked(api.fetchGallery).mockImplementation(async (id) => {
+  const fetch = vi.mocked(api.fetchGallery).mockClear()
+  fetch.mockImplementation(async (id) => {
     const number = id === 'first' ? 2 : 7
     const comment = {
       id: 1,
@@ -98,7 +99,7 @@ it('keeps marks, replies and done actions apart across galleries with the same c
       <Editor />
     </QueryClientProvider>
   )
-  expect(api.fetchGallery).not.toHaveBeenCalled()
+  expect(fetch).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText('Open requests (2)'))
   const second = within((await screen.findByText('second')).closest('section')!)
   expect(screen.queryByText('Not about the photo')).toBeNull()
@@ -118,4 +119,25 @@ it('keeps marks, replies and done actions apart across galleries with the same c
   expect(api.answerInGallery).toHaveBeenCalledWith('second', 7, 'Will do')
   fireEvent.click(second.getByText('Mark as done'))
   await waitFor(() => expect(api.finishComment).toHaveBeenCalledWith('second', 1, true))
+})
+
+it('retries only the gallery that failed to load', async () => {
+  const fetch = vi.mocked(api.fetchGallery).mockClear()
+  fetch
+    .mockRejectedValueOnce(new Error('Unavailable'))
+    .mockImplementation(
+      async (id) => ({ id, photos: [], comments: [] }) as unknown as api.GalleryDetail
+    )
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <Editor />
+    </QueryClientProvider>
+  )
+  fireEvent.click(screen.getByText('Open requests (2)'))
+  expect(screen.getByRole('status')).toHaveTextContent('Loading the gallery…')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unavailable')
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText('No comments.')).toBeInTheDocument()
+  expect(fetch.mock.calls.map(([id]) => id)).toEqual(['first', 'second', 'first'])
 })

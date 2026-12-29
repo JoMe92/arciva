@@ -75,20 +75,21 @@ export function useGallery(token: string) {
   }
 
   /** What is only for a download stays in this window. */
-  const pick = (numbers: number[], chosen: boolean) =>
+  const pick = (numbers: ReadonlySet<number>, chosen: boolean) =>
     setGallery(
       (now) =>
         now && {
           ...now,
           photos: now.photos.map((photo) =>
-            numbers.includes(photo.number) ? { ...photo, chosen } : photo
+            numbers.has(photo.number) ? { ...photo, chosen } : photo
           ),
         }
     )
 
   /** Shows it at once, and takes it back if the host does not accept it. */
   const mark = async (photo: Photo, patch: Partial<Pick<Photo, 'chosen' | 'stars'>>) => {
-    if (!gallery?.selection && patch.chosen !== undefined) return pick([photo.number], patch.chosen)
+    if (!gallery?.selection && patch.chosen !== undefined)
+      return pick(new Set([photo.number]), patch.chosen)
     if (!(await named())) return
     const next = { ...photo, ...patch }
     const put = (value: Photo) =>
@@ -118,22 +119,24 @@ export function useGallery(token: string) {
   /** Many photos in one request. Resolves to those that changed. */
   const choose = async (numbers: number[], chosen: boolean): Promise<number[]> => {
     if (gallery?.selection && !(await named())) return []
+    const requested = new Set(numbers)
     const changing = (gallery?.photos ?? [])
-      .filter((photo) => numbers.includes(photo.number) && photo.chosen !== chosen)
+      .filter((photo) => requested.has(photo.number) && photo.chosen !== chosen)
       .map(({ number }) => number)
     if (!changing.length) return []
+    const affected = new Set(changing)
     if (!gallery?.selection) {
-      pick(changing, chosen)
+      pick(affected, chosen)
       return changing
     }
     setNotice(null)
     changes.current++
-    pick(changing, chosen)
+    pick(affected, chosen)
     try {
       await ask(token, '/marks', 'PUT', { numbers: changing, chosen })
       return changing
     } catch (reason) {
-      pick(changing, !chosen)
+      pick(affected, !chosen)
       setNotice((reason as Error).message)
       return []
     } finally {

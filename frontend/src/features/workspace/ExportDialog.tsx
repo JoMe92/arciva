@@ -251,7 +251,7 @@ function ExportContent({
         }
       >
         <div className="flex flex-col items-center gap-3 py-4 text-center short:py-1">
-          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-[var(--river-100,#DCEDEC)] text-[var(--river-700,#2C5B58)] short:hidden">
+          <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-surface-muted text-text short:hidden">
             <CheckIcon className="h-7 w-7" aria-hidden="true" />
           </span>
           <SkippedPhotos names={skipped} />
@@ -390,7 +390,7 @@ function ExportContent({
           {photos.slice(0, SHOWN_PHOTOS).map((photo) => (
             <span
               key={photo.id}
-              className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
+              className="relative h-12 w-12 flex-none overflow-hidden rounded-lg bg-(--placeholder-bg-beige)"
             >
               {pictureOf ? pictureOf(photo.id) : <SmallPicture src={photo.thumbSrc} />}
             </span>

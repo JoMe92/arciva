@@ -68,8 +68,8 @@ export function DetailGroup() {
           </p>
         ) : (
           <>
-            <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
-            <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">{t('Denoise')}</h4>
+            <div className="border-t border-border pt-2" />
+            <h4 className="text-xs font-medium text-text">{t('Denoise')}</h4>
             <SliderControl
               label={t('Luminance')}
               value={state.denoiseLuminance}
@@ -86,8 +86,8 @@ export function DetailGroup() {
               onChange={(denoiseColor) => set({ denoiseColor })}
               {...common}
             />
-            <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
-            <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">
+            <div className="border-t border-border pt-2" />
+            <h4 className="text-xs font-medium text-text">
               {t('Color fringes at edges')}
             </h4>
             <SliderControl

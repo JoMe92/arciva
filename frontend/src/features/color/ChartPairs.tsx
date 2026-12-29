@@ -57,9 +57,7 @@ function Slot({
           ? t('Change the photo: {label}', { label })
           : t('Choose the photo: {label}', { label })
       }
-      className={`flex min-w-0 flex-col overflow-hidden rounded-item border text-left ${
-        filled ? 'border-border bg-surface' : 'border-dashed border-border-strong bg-surface-subtle'
-      }`}
+      className={`choice-tile ${filled ? '' : 'border-dashed border-border-strong bg-surface-subtle'}`}
     >
       <span className="flex aspect-[3/2] w-full items-center justify-center bg-surface-muted text-footnote text-text-muted">
         {thumb ? (

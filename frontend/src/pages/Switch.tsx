@@ -215,7 +215,7 @@ export default function Switch() {
 
   const title = welcome ? t('Welcome to Arciva') : t('Switch to Arciva')
   return (
-    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={title} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page page--reading flex flex-col gap-8 text-body">
@@ -324,8 +324,8 @@ export default function Switch() {
                 }}
                 className={`flex flex-col items-center gap-3 rounded-card border-2 border-dashed p-5 text-center text-sm ${
                   dragActive
-                    ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)]'
-                    : 'border-[var(--border,#E1D3B9)]'
+                    ? 'border-primary bg-surface-muted'
+                    : 'border-border'
                 }`}
               >
                 <div className="flex flex-wrap justify-center gap-2">

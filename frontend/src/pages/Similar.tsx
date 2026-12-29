@@ -190,7 +190,7 @@ export default function Similar() {
   }
 
   return (
-    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={t('Similar photos')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-4">
@@ -217,7 +217,7 @@ export default function Similar() {
           ) : groups.length ? (
             <>
               {progress}
-              <p className="text-sm text-[var(--text-muted,#6B645B)]">
+              <p className="text-sm text-text-muted">
                 {count(
                   total,
                   '1 group of photos that show nearly the same. Open a photo to look closely, and select what can go.',
@@ -233,12 +233,12 @@ export default function Similar() {
                   <section
                     key={ids[0]}
                     aria-label={`${countLabel(ids.length)}, ${photoDateLabel(group.shots[0].asset)}`}
-                    className="rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3"
+                    className="rounded-card border border-border bg-surface p-3"
                   >
                     <div className="mb-2 flex flex-wrap items-center gap-2">
                       <h2 className="min-w-0 flex-[1_1_10rem] text-sm font-semibold">
                         {countLabel(ids.length)}
-                        <span className="block text-xs font-normal text-[var(--text-muted,#6B645B)]">
+                        <span className="block text-xs font-normal text-text-muted">
                           {photoDateLabel(group.shots[0].asset)}
                         </span>
                       </h2>

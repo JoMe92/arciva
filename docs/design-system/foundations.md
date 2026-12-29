@@ -4,7 +4,7 @@ The values everything is built from. Every rule here has a number in [Rules](rul
 
 Every value has a name, a *token*. Most work as Tailwind classes: `--surface` is `bg-surface`, `--text-muted` is `text-text-muted`, `--border` is `border-border`. All others are used with `var()`.
 
-Older code writes `bg-[var(--surface,#FFFFFF)]`. The value after the comma is never used and often wrong. Write `bg-surface` in new code.
+Use `bg-surface` for a surface and `var(--surface)` in a style or SVG. Both themes define the colour. A fallback such as `var(--surface,#FFFFFF)` hides a missing token and can put a light colour on a dark screen (COL-2).
 
 ## Colours
 
@@ -137,6 +137,8 @@ What lies above what, from low to high. Write `z-(--layer-dialog)`, never a numb
 | `--layer-notice` | Notices with undo |
 | `--layer-menu` | Menus |
 | `--layer-pointer` | What the assistant points at |
+
+Keep the levels of a map inside `.photo-map` with `isolation: isolate`. An error in the same container uses `z-(--layer-raised)` to appear above its controls. The map and its error stay below the menus and dialogs of the page (SHAPE-3).
 
 ## Motion
 

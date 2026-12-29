@@ -587,7 +587,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
-    <div className="app-page bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-page bg-surface-subtle text-text">
       <div className="sticky top-0 z-40">{header}</div>
       <main
         // The frame of the other pages has the room beside the buttons of the phone around it.

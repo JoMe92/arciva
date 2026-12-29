@@ -45,8 +45,8 @@ export function GeometryGroup() {
           onChange={(horizontal) => set({ horizontal })}
           {...common}
         />
-        <div className="border-t border-[var(--border,#EDE1C6)] pt-2" />
-        <h4 className="text-xs font-medium text-[var(--text,#1F1E1B)]">{t('Distortion')}</h4>
+        <div className="border-t border-border pt-2" />
+        <h4 className="text-xs font-medium text-text">{t('Distortion')}</h4>
         <SliderControl
           label={t('Lens distortion')}
           value={state.distortionK1}

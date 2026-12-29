@@ -83,7 +83,7 @@ export default function NoticeBar({
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className={`beside-agent fixed inset-x-4 bottom-(--notice-bottom) [--notice-bottom:7.5rem] short:[--notice-bottom:4rem] z-[75] mx-auto flex max-w-md items-center gap-1 rounded-card bg-[var(--text,#1F1E1B)] py-1 pl-4 pr-1 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:[--notice-bottom:2rem] ${stacked ? 'flex-wrap overflow-y-auto [&>.icon-button]:ml-auto' : ''}`}
+      className={`beside-agent fixed inset-x-4 bottom-(--notice-bottom) [--notice-bottom:7.5rem] short:[--notice-bottom:4rem] z-(--layer-notice) mx-auto flex max-w-md items-center gap-1 rounded-card bg-text py-1 pl-4 pr-1 text-sm text-surface shadow-xl lg:[--notice-bottom:2rem] ${stacked ? 'flex-wrap overflow-y-auto [&>.icon-button]:ml-auto' : ''}`}
     >
       <div
         className={stacked ? 'flex w-full items-center gap-1 [overflow-wrap:anywhere]' : 'contents'}

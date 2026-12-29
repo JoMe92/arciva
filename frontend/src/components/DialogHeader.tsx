@@ -31,18 +31,18 @@ export function DialogHeader({
 }: DialogHeaderProps) {
   return (
     <header
-      className={`flex flex-shrink-0 items-center justify-between gap-3 border-b border-[var(--border,#E1D3B9)] px-4 py-3 text-[var(--text,#1F1E1B)] sm:px-6 sm:py-4 ${className}`}
+      className={`flex flex-shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 text-text sm:px-6 sm:py-4 ${className}`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         {(title || subtitle) && (
           <div className="min-w-0">
             {title ? (
-              <p className="text-base font-semibold leading-tight text-[var(--text,#1F1E1B)]">
+              <p className="text-base font-semibold leading-tight text-text">
                 {title}
               </p>
             ) : null}
             {subtitle ? (
-              <p className="text-[12px] text-[var(--text-muted,#6B645B)]">{subtitle}</p>
+              <p className="text-[12px] text-text-muted">{subtitle}</p>
             ) : null}
           </div>
         )}

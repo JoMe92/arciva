@@ -115,7 +115,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
   return (
     <nav
       aria-label={t('Main')}
-      className={`border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${
+      className={`border-border bg-surface ${
         short ? 'nav-rail border-r' : `safe-bottom safe-x flex-shrink-0 border-t ${className}`
       }`}
     >
@@ -126,13 +126,8 @@ export function BottomNav({ className = '' }: { className?: string }) {
             to={to}
             aria-current={current}
             aria-label={to === '/library' ? newsLabel(label, news) : undefined}
-            className={`bar-word bar-word--few relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl ${
-              short ? '' : 'flex-1'
-            } ${
-              active
-                ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-                : 'text-[var(--text-muted,#6B645B)]'
-            }`}
+            data-active={active || undefined}
+            className={`nav-link bar-word bar-word--few relative ${short ? '' : 'flex-1'}`}
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
             <span>{label}</span>
@@ -193,7 +188,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
   }
 
   return (
-    <header className="group/header safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+    <header className="group/header safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
       <div
         className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? 'phone-bar' : 'wide-bar'} ${roomy ? 'lg:gap-6' : ''}`}
       >
@@ -237,7 +232,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
               onClick={() => setSettingsOpen(true)}
               title={t('Application settings')}
               data-active={isSettingsPage(pathname) || undefined}
-              className="btn btn--secondary btn--compact data-active:border-primary data-active:bg-surface-muted"
+              className="btn btn--secondary btn--compact"
             >
               <SettingsIcon className="h-4 w-4" aria-hidden="true" />
               {t('Settings')}

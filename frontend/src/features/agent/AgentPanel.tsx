@@ -44,7 +44,7 @@ import { readTheGuide } from './controlNames'
 import { whatIsOpen } from './whatIsOpen'
 import { fromServer, count, t } from '../../shared/i18n'
 
-const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
+const muted = 'text-[13px] text-text-muted'
 // The panel stands beside a page that has its main action: nothing here is filled.
 const pill = 'btn btn--secondary btn--compact'
 
@@ -293,11 +293,11 @@ export default function AgentPanel() {
         add(event.dataTransfer.files)
       }}
       style={{ bottom }}
-      className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] outline-none"
+      className="agent-panel fixed z-(--layer-assistant) flex flex-col overflow-hidden border-border bg-surface text-text outline-none"
     >
       {compact ? null : <ResizeHandle />}
       <header
-        className={`flex h-14 flex-shrink-0 items-center gap-1 border-b border-[var(--border,#E1D3B9)] pr-2 lg:h-16 ${
+        className={`flex h-14 flex-shrink-0 items-center gap-1 border-b border-border pr-2 lg:h-16 ${
           several ? 'pl-2' : 'gap-2 pl-4'
         }`}
       >
@@ -312,13 +312,13 @@ export default function AgentPanel() {
               className="btn btn--plain max-w-full justify-start gap-2 px-2 text-text"
               onClick={() => setChoosing(!choosing)}
             >
-              <AiMark className="h-4 w-4 flex-shrink-0 text-[var(--ai,#2C5B58)]" />
+              <AiMark className="h-4 w-4 flex-shrink-0 text-ai" />
               <span className="truncate text-subhead">
                 {choosing ? t('Chats') : (current?.title ?? t('Assistant'))}
               </span>
               <svg
                 viewBox="0 0 24 24"
-                className={`h-4 w-4 flex-shrink-0 text-[var(--text-muted,#6B645B)] ${choosing ? 'rotate-180' : ''}`}
+                className={`h-4 w-4 flex-shrink-0 text-text-muted ${choosing ? 'rotate-180' : ''}`}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"
@@ -332,7 +332,7 @@ export default function AgentPanel() {
           </h2>
         ) : (
           <>
-            <AiMark className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
+            <AiMark className="h-4 w-4 text-ai" />
             <h2 className="flex-1 text-[15px] font-semibold">{t('Assistant')}</h2>
           </>
         )}
@@ -455,7 +455,7 @@ export default function AgentPanel() {
         </div>
       </div>
       {archived && !choosing ? (
-        <div className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-3">
+        <div className="safe-bottom flex-shrink-0 border-t border-border px-3 pt-3">
           <div className="agent-column flex flex-wrap items-center gap-2 pb-3">
             {failure ? (
               <p role="alert" className="field-error basis-full px-1">
@@ -476,7 +476,7 @@ export default function AgentPanel() {
       ) : null}
       <form
         hidden={choosing || archived}
-        className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-2"
+        className="safe-bottom flex-shrink-0 border-t border-border px-3 pt-2"
         onSubmit={(event) => {
           event.preventDefault()
           send(text)
@@ -501,7 +501,7 @@ export default function AgentPanel() {
             </p>
           ) : null}
           {label ? (
-            <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
+            <p className="truncate px-1 pb-1 text-[12px] text-text-muted">
               {t('About: {label}', { label })}
             </p>
           ) : null}
@@ -539,7 +539,7 @@ export default function AgentPanel() {
                     type="button"
                     aria-label={t('Remove example {value}', { value: index + 1 })}
                     onClick={() => drop(key)}
-                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
+                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface text-base leading-none"
                   >
                     ×
                   </button>
@@ -560,9 +560,9 @@ export default function AgentPanel() {
             }}
           />
           <div
-            className={`mb-3 flex items-end gap-1 rounded-3xl border bg-[var(--surface,#FFFFFF)] p-1 ${
-              dragging ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border-strong,#C8BFAF)]'
-            } focus-within:border-[var(--focus,#A56A4A)]`}
+            className={`mb-3 flex items-end gap-1 rounded-3xl border bg-surface p-1 ${
+              dragging ? 'border-ai' : 'border-border-strong'
+            } focus-within:border-focus`}
           >
             <button
               type="button"
@@ -605,17 +605,17 @@ export default function AgentPanel() {
                 event.preventDefault()
                 send(text)
               }}
-              className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-[var(--text-muted,#6B645B)]"
+              className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-text-muted"
             />
             {working ? (
               <button
                 type="button"
                 aria-label={t('Stop')}
                 title={t('Stop')}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
+                className="icon-button icon-button--stop"
                 onClick={() => void stopTurn(working).catch(() => undefined)}
               >
-                <span className="h-3.5 w-3.5 rounded-[3px] bg-[var(--surface,#FFFFFF)]" />
+                <span className="h-3.5 w-3.5 rounded-[3px] bg-current" />
               </button>
             ) : (
               <button
@@ -623,7 +623,7 @@ export default function AgentPanel() {
                 aria-label={t('Send')}
                 title={t('Send')}
                 disabled={!ready || sending || Boolean(workingIn)}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
+                className="icon-button icon-button--send"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -696,7 +696,7 @@ function Welcome({
             type="button"
             disabled={disabled}
             onClick={() => onPick(request)}
-            className="min-h-11 rounded-card border border-[var(--border,#E1D3B9)] px-4 py-2 text-left text-[14px] hover:border-[var(--ai,#2C5B58)] disabled:opacity-50 lg:min-h-9 lg:text-[13px]"
+            className="min-h-11 rounded-card border border-border px-4 py-2 text-left text-[14px] hover:border-ai disabled:opacity-50 lg:min-h-9 lg:text-[13px]"
           >
             {request}
           </button>
@@ -994,7 +994,7 @@ const Card = ({ label, children }: { label: string; children: ReactNode }) => (
   <div
     role="group"
     aria-label={label}
-    className="space-y-3 rounded-card border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] p-3"
+    className="space-y-3 rounded-card border border-warning-border bg-warning-surface p-3"
   >
     <p className="text-[14px] font-semibold [overflow-wrap:anywhere]">{label}</p>
     {children}

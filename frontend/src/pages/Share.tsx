@@ -44,11 +44,11 @@ function PhotoStrip({ photos }: { photos: SharedPhoto[] }) {
           src={url}
           alt=""
           decoding="async"
-          className="h-24 w-24 flex-shrink-0 rounded-lg bg-[var(--sand-100,#F3EBDD)] object-cover"
+          className="h-24 w-24 flex-shrink-0 rounded-lg bg-surface-muted object-cover"
         />
       ))}
       {photos.length > SHOWN_PHOTOS ? (
-        <span className="flex h-24 w-24 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--sand-100,#F3EBDD)] text-sm font-semibold">
+        <span className="flex h-24 w-24 flex-shrink-0 items-center justify-center rounded-lg bg-surface-muted text-sm font-semibold">
           +{photos.length - SHOWN_PHOTOS}
         </span>
       ) : null}
@@ -204,7 +204,7 @@ export default function Share() {
   }
 
   return (
-    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={title} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex min-h-full max-w-xl flex-col gap-4 p-4">

@@ -493,13 +493,13 @@ export function TopBar({
         type="button"
         onClick={startEditing}
         title={t('Rename project')}
-        className={`min-w-0 rounded-lg px-2 text-left text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'phone-title phone-title--project min-h-11 flex-1' : 'h-9 truncate text-sm font-semibold'}`}
+        className={`btn btn--plain min-w-0 px-2 text-left ${compact ? 'phone-title phone-title--project flex-1 flex-col items-stretch gap-0' : 'btn--compact block truncate text-sm'}`}
       >
         {compact && photoPosition ? (
           <>
             {/* Phones enlarge the text, and lines with a fixed height would cut it off. */}
             <span className="block truncate leading-tight">{projectName}</span>
-            <span className="block text-[0.8em] font-normal leading-tight text-[var(--text-muted,#6B645B)]">
+            <span className="block text-[0.8em] font-normal leading-tight text-text-muted">
               {photoPosition}
             </span>
           </>
@@ -529,7 +529,7 @@ export function TopBar({
 
   if (compact) {
     return (
-      <header className="safe-top z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+      <header className="safe-top z-40 flex-shrink-0 border-b border-border bg-surface">
         <div className="safe-x">
           <div className="phone-bar flex h-14 items-center gap-1.5 px-2">
             <button
@@ -580,10 +580,10 @@ export function TopBar({
   const pillClasses = `btn btn--secondary btn--compact whitespace-nowrap ${narrow ? 'min-w-9 px-2' : ''}`
 
   return (
-    <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+    <header className="z-40 flex-shrink-0 border-b border-border bg-surface">
       <div className={`wide-bar flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
         <nav
-          className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
+          className="flex min-w-0 flex-1 items-center gap-2 text-sm text-text-muted"
           aria-label={t('Breadcrumb')}
         >
           {narrow ? null : <StoneTrailLogo className="shrink-0" showLabel={false} />}
@@ -603,7 +603,7 @@ export function TopBar({
         {view === 'grid' && (room === null || room >= 1200) ? (
           <label
             data-testid="top-bar-size-control"
-            className="hidden h-9 w-[140px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-[var(--text-muted,#6B645B)] xl:flex"
+            className="hidden h-9 w-[140px] flex-shrink-0 items-center gap-2 text-[12px] font-medium text-text-muted xl:flex"
           >
             {t('Size')}
             <input
@@ -615,7 +615,7 @@ export function TopBar({
               // The arrow keys belong to the photos again.
               onPointerUp={(event) => event.currentTarget.blur()}
               aria-label={t('Thumbnail size')}
-              className="h-1.5 min-w-0 flex-1 accent-[var(--text,#1F1E1B)]"
+              className="h-1.5 min-w-0 flex-1 accent-text"
             />
           </label>
         ) : null}
@@ -632,7 +632,8 @@ export function TopBar({
           type="button"
           ref={filtersButtonRef}
           onClick={toggleFilters}
-          className={`${pillClasses} ${filterCount ? 'border-primary! bg-surface-muted!' : ''}`}
+          className={pillClasses}
+          data-active={filterCount > 0 || undefined}
           aria-haspopup="dialog"
           aria-expanded={filtersOpen}
           title={filterLabel}
@@ -803,9 +804,9 @@ export function FiltersDialog({
       anchorRect={anchorRect}
     >
       {controls.dateFilterActive ? (
-        <div className="mb-3 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] px-3 py-2">
-          <div className="text-[11px] font-semibold text-[var(--text,#1F1E1B)]">{t('Date')}</div>
-          <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-muted,#6B645B)]">
+        <div className="mb-3 rounded-xl border border-border bg-surface-subtle px-3 py-2">
+          <div className="text-[11px] font-semibold text-text">{t('Date')}</div>
+          <div className="mt-1 flex items-center justify-between text-[11px] text-text-muted">
             <span className="truncate">{controls.selectedDateLabel ?? t('Custom date range')}</span>
             <button
               type="button"
@@ -823,13 +824,13 @@ export function FiltersDialog({
       <div className="space-y-3 short:grid short:grid-cols-2 short:items-start short:gap-x-6 short:gap-y-3 short:space-y-0">
         <PhotoFinderFields finder={controls.finder} />
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
+          <div className="mb-1.5 text-[12px] font-medium text-text-muted">
             {t('Rating')}
           </div>
           <MinStarRow value={controls.minStars} onChange={controls.setMinStars} />
         </div>
         <div>
-          <div className="mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]">
+          <div className="mb-1.5 text-[12px] font-medium text-text-muted">
             {t('Color')}
           </div>
           <ColorFilter value={controls.filterColor} onChange={controls.setFilterColor} />

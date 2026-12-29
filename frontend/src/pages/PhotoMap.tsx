@@ -49,7 +49,7 @@ export default function PhotoMap() {
   const error = places.error ?? photos.error
 
   return (
-    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={t('Map')} />
       <main className="safe-x flex min-h-0 flex-1 flex-col lg:flex-row">
         {compact ? null : <h1 className="sr-only">{t('Map')}</h1>}
@@ -80,7 +80,7 @@ export default function PhotoMap() {
             </div>
             <section
               aria-label={t('Photos in this area')}
-              className="flex h-[38%] flex-shrink-0 flex-col border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:h-auto lg:w-80 lg:border-l lg:border-t-0"
+              className="flex h-[38%] flex-shrink-0 flex-col border-t border-border bg-surface lg:h-auto lg:w-80 lg:border-l lg:border-t-0"
             >
               <div className="flex flex-shrink-0 items-center gap-2 px-3 py-1.5 lg:px-4 lg:py-3">
                 <h2 className="min-w-0 flex-1 text-sm font-semibold" aria-live="polite">
@@ -114,7 +114,7 @@ export default function PhotoMap() {
                 ) : !photos.data ? (
                   <Loading>{t('Loading photos…')}</Loading>
                 ) : !tiles.length ? (
-                  <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                  <p className="text-sm text-text-muted">
                     {t('No photos in this part of the map. Move it, or zoom out.')}
                   </p>
                 ) : (

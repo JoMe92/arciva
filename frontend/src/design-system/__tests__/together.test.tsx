@@ -40,10 +40,7 @@ describe('"Try again" (BTN-2, FB-7)', () => {
         .filter((button) => !/btn--secondary|btn--photo border-|\{otherButton/.test(button))
         .map(() => path.replace('/src/', ''))
     )
-    expect(wrong).toEqual([
-      // A sign in the header that is a button as a whole.
-      'components/SaveStatus.tsx',
-    ])
+    expect(wrong).toEqual([])
   })
 })
 

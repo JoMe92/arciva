@@ -101,11 +101,11 @@ export default function MenuEntries({
           onChosen()
           item.onSelect()
         }}
-        className={`flex w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline-none disabled:opacity-45 ${dense ? 'min-h-8 pointer-coarse:min-h-11' : 'min-h-11'}`}
+        className={`flex w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none disabled:opacity-45 ${dense ? 'min-h-8 pointer-coarse:min-h-11' : 'min-h-11'}`}
       >
         {icons ? (
           <span
-            className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center text-[var(--text-muted,#6B645B)]"
+            className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center text-text-muted"
             aria-hidden="true"
           >
             {item.icon}

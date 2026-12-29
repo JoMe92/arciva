@@ -303,7 +303,7 @@ function Points({
         key={index}
         aria-hidden="true"
         className={`pointer-events-none absolute grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-xs font-bold leading-none text-white ${
-          adds ? 'bg-[var(--focus-ring,#1A73E8)]' : 'bg-black/70'
+          adds ? 'bg-primary' : 'bg-black/70'
         }`}
         style={{ left, top }}
       >
@@ -368,7 +368,7 @@ export function Handle({
       type="button"
       aria-label={label}
       title={label}
-      className="absolute grid -translate-x-1/2 -translate-y-1/2 cursor-move touch-none place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+      className="icon-button icon-button--plain absolute -translate-x-1/2 -translate-y-1/2 cursor-move touch-none border-0 focus-visible:outline-on-photo"
       style={{
         left,
         top,
@@ -429,7 +429,7 @@ export function Handle({
         <span
           className={`rounded-full border-2 border-white shadow-[0_0_3px_rgba(0,0,0,0.8)] ${
             small ? 'h-3 w-3' : 'h-4 w-4'
-          } ${active ? 'bg-[var(--focus-ring,#1A73E8)]' : 'bg-white/40'}`}
+          } ${active ? 'bg-primary' : 'bg-white/40'}`}
         />
       )}
     </button>

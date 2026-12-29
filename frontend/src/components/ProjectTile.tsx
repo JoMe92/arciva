@@ -35,7 +35,7 @@ export default function ProjectTile({
   return (
     <article
       onContextMenu={(event) => onContextMenu?.(project, event)}
-      className="relative overflow-hidden rounded-card border border-[var(--border,#E1D3B9)] transition-colors hover:border-[var(--text-muted,#6B645B)] bg-[var(--surface,#FFFFFF)]"
+      className="relative overflow-hidden rounded-card border border-border transition-colors hover:border-text-muted bg-surface"
     >
       <button
         type="button"
@@ -44,9 +44,9 @@ export default function ProjectTile({
           .filter(Boolean)
           .join(', ')}
         data-testid={`project-card-open-${project.id}`}
-        className="block w-full rounded-card text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus,#6B7C7A)]"
+        className="block w-full rounded-card text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
       >
-        <span className="relative block aspect-[4/3] overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+        <span className="relative block aspect-[4/3] overflow-hidden bg-(--placeholder-bg-beige)">
           {cover ? (
             <CoverPicture
               src={cover}
@@ -69,7 +69,7 @@ export default function ProjectTile({
         </span>
         <span className="block py-2.5 pl-3 pr-11">
           <span className="block truncate text-sm font-semibold">{project.title}</span>
-          <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
+          <span className="block truncate text-xs text-text-muted">
             {[
               countPhotos(count),
               here === undefined ? null : t('{n} on this phone', { n: here }),
@@ -97,11 +97,11 @@ export default function ProjectTile({
 
 export function ProjectTileSkeleton() {
   return (
-    <div className="animate-pulse overflow-hidden rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className="aspect-[4/3] bg-[var(--placeholder-bg-beige,#F3EBDD)]" />
+    <div className="animate-pulse overflow-hidden rounded-card border border-border bg-surface">
+      <div className="aspect-[4/3] bg-(--placeholder-bg-beige)" />
       <div className="space-y-2 px-3 py-3.5">
-        <div className="h-3 w-2/3 rounded-full bg-[var(--placeholder-motif-bar,#4A463F)]/20" />
-        <div className="h-2 w-1/3 rounded-full bg-[var(--placeholder-motif-bar,#4A463F)]/15" />
+        <div className="h-3 w-2/3 rounded-full bg-(--placeholder-motif-bar)/20" />
+        <div className="h-2 w-1/3 rounded-full bg-(--placeholder-motif-bar)/15" />
       </div>
     </div>
   )

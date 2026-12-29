@@ -1556,7 +1556,7 @@ export default function ImageHubBrowser({
       }`}
     >
       <span
-        className={`text-xs text-[var(--text-muted,#6B645B)] ${
+        className={`text-xs text-text-muted ${
           // Always the same room, or the field beside it would change its width while one types.
           summaryOnTop ? 'text-right max-sm:sr-only sm:min-w-20' : ''
         }`}
@@ -1643,7 +1643,7 @@ export default function ImageHubBrowser({
   const fieldClass = 'field field--compact lg:w-auto'
 
   const message = (content: React.ReactNode) => (
-    <div className="flex h-full flex-col items-center justify-center-safe gap-3 overflow-auto p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
+    <div className="flex h-full flex-col items-center justify-center-safe gap-3 overflow-auto p-6 text-center text-sm text-text-muted">
       {content}
     </div>
   )
@@ -2056,7 +2056,7 @@ export default function ImageHubBrowser({
         <div className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-1 lg:flex-row lg:gap-4">
           {tab === 'all' ? null : (
             <aside
-              className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] lg:max-h-none lg:w-72 ${compact && (!sourceOpen || filtersOpen) ? 'hidden' : 'flex'}`}
+              className={`max-h-[45%] flex-shrink-0 flex-col overflow-y-auto rounded-xl border border-border bg-surface lg:max-h-none lg:w-72 ${compact && (!sourceOpen || filtersOpen) ? 'hidden' : 'flex'}`}
             >
               {tab === 'project' ? (
                 <ProjectList
@@ -2154,7 +2154,7 @@ export default function ImageHubBrowser({
                   />
                 ) : null}
                 {summaryOnTop ? (
-                  <span className="flex-shrink-0 text-xs text-[var(--text-muted,#6B645B)] sm:hidden">
+                  <span className="flex-shrink-0 text-xs text-text-muted sm:hidden">
                     {totalLabel}
                   </span>
                 ) : (

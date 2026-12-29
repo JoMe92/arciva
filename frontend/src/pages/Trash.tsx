@@ -150,13 +150,13 @@ export default function Trash() {
   const undoIds = notice?.undoIds
 
   const message = (content: React.ReactNode) => (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-text-muted">
       {content}
     </div>
   )
 
   return (
-    <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={t('Trash')} />
       <main className="safe-x flex min-h-0 flex-1 flex-col">
         <div className="page flex min-h-0 flex-1 flex-col gap-3 pb-0!">

@@ -136,6 +136,11 @@
     border-color: var(--text-muted);
   }
 
+  .btn--secondary[data-active] {
+    border-color: var(--primary);
+    background-color: var(--surface-muted);
+  }
+
   .btn--plain {
     padding-inline: 0.75rem;
     color: var(--text);
@@ -352,6 +357,35 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(max(4.25rem, (100% - 1rem) / 3 - 1px), 1fr));
     gap: 0.5rem;
+  }
+
+  /* Both edges of the workspace can be moved by pointer or keyboard. */
+  .panel-resizer {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    border-inline: 1px solid var(--border);
+    background-color: var(--surface-subtle);
+    cursor: col-resize;
+  }
+
+  .panel-resizer::after {
+    width: 2px;
+    height: 2.5rem;
+    border-radius: 9999px;
+    background-color: var(--border);
+    content: '';
+    transition: background-color var(--duration-fast);
+  }
+
+  .panel-resizer:hover::after {
+    background-color: var(--text-muted);
+  }
+
+  .panel-resizer:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
   }
 
   .panel-bar {
@@ -798,20 +832,6 @@
   }
 
   /* A place in a navigation that is a row. */
-  /*
-   * A word below an icon in the bar at the bottom of a phone. It grows with the letters as far as
-   * five of them fit beside each other, and three of them with `--few`.
-   */
-  .bar-word {
-    font-size: max(11px, min(var(--text-caption2), 3.4vw));
-    font-weight: 600;
-    line-height: 1.2;
-  }
-
-  .bar-word--few {
-    font-size: max(11px, min(var(--text-caption2), 5vw));
-  }
-
   .nav-link {
     display: inline-flex;
     height: var(--spacing-control-compact);
@@ -825,6 +845,32 @@
     font-weight: 600;
     white-space: nowrap;
     transition: color var(--duration-fast);
+  }
+
+  /*
+   * A word below an icon in the bar at the bottom of a phone. It grows with the letters as far as
+   * five of them fit beside each other, and three of them with `--few`.
+   */
+  .bar-word {
+    font-size: max(11px, min(var(--text-caption2), 3.4vw));
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .nav-link.bar-word {
+    height: auto;
+    min-height: 3.25rem;
+    min-width: 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-item);
+    padding-inline: 0;
+    white-space: normal;
+  }
+
+  .nav-link.bar-word--few {
+    font-size: max(11px, min(var(--text-caption2), 5vw));
   }
 
   .nav-link:hover {
@@ -875,6 +921,25 @@
     border-color: transparent;
     background-color: transparent;
     color: inherit;
+  }
+
+  /* The action in the input of the assistant. */
+  .icon-button:is(.icon-button--send, .icon-button--stop) {
+    border-color: transparent;
+  }
+
+  .icon-button--send {
+    color: var(--primary-contrast);
+    background-color: var(--primary);
+  }
+
+  .icon-button--send:is(:hover, :active) {
+    background-color: var(--primary-strong);
+  }
+
+  .icon-button--stop {
+    color: var(--surface);
+    background-color: var(--text);
   }
 
   .icon-button--photo {
@@ -1451,6 +1516,8 @@
 
   /* The map draws its markers and names itself, so it needs classes. */
   .photo-map {
+    /* Keep Leaflet's panes and controls below the map's own error message. */
+    isolation: isolate;
     background-color: var(--river-100);
     font: inherit;
   }

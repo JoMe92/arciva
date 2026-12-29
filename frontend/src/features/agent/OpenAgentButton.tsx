@@ -70,7 +70,7 @@ export default function OpenAgentButton({
       {!open && news ? (
         <span
           aria-hidden="true"
-          className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-[var(--ai,#2C5B58)] ring-2 ring-[var(--surface,#FFFFFF)] lg:-right-0.5 lg:-top-0.5 ${
+          className={`absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-ai ring-2 ring-surface lg:-right-0.5 lg:-top-0.5 ${
             news === 'working' ? 'agent-thinking' : ''
           }`}
         />

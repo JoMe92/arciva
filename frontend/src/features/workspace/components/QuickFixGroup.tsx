@@ -215,7 +215,7 @@ export function QuickFixGroup({
               }`}
             />
             <div className="flex flex-col">
-              <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
+              <span className="text-sm font-semibold text-text">
                 {title}
                 {changed ? ' ' : null}
                 {changed ? (
@@ -231,7 +231,7 @@ export function QuickFixGroup({
                 ) : null}
               </span>
               {subtitle && (
-                <span className="text-[11px] text-[var(--text-muted,#6B645B)]">{subtitle}</span>
+                <span className="text-[11px] text-text-muted">{subtitle}</span>
               )}
             </div>
           </button>

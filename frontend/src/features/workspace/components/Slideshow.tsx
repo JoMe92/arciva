@@ -203,7 +203,7 @@ export function Slideshow({
       onPointerMove={(event) => {
         if (event.pointerType === 'mouse') wake()
       }}
-      className={`beside-assistant fixed inset-0 z-[70] bg-photo-fullscreen text-on-photo outline-none ${controls ? '' : 'cursor-none'}`}
+      className={`beside-assistant fixed inset-0 z-(--layer-popover) bg-photo-fullscreen text-on-photo outline-none ${controls ? '' : 'cursor-none'}`}
     >
       {mounted.map((photo) => {
         const shown = photo.id === current.id

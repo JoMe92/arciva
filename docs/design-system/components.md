@@ -95,7 +95,9 @@ The icon in a button never shrinks: with large text, the word gets less room and
 
 **Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there. On a photo or on the dark ground around it, add `.icon-button--photo`, which has the colours of `.btn--photo`. The "×" of a notice or of news has `.icon-button--plain`, without a border. A button without words is never a `.btn` with its width taken away.
 
-**Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters".
+The assistant uses `.icon-button--send` and `.icon-button--stop` on the same `.icon-button` in the input. The arrow for sending changes to a square for stopping. Both keep the same size (BTN-2).
+
+**Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters". Mark a `.btn--secondary` with `data-active` while filters apply. `aria-expanded` says whether the dialog is open.
 
 **Link:** what opens a page is an `<a>` or `Link`, also if it looks like a button.
 
@@ -281,7 +283,7 @@ Without its slider, a dot beside the name says that the brightness is changed, a
 - The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`. A place whose page below it is open looks the same, with `aria-current="true"`.
 - Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`navPages.ts`). On a phone they are in the menu, and the arrow back leads to the first page of the place. At most 6 pages below a place: a seventh is a sign that something stands in the wrong place.
 - **Jump marks** for the parts of a long dialog: `SectionNav.tsx`, above the content that scrolls. They look like the navigation, but only scroll: all parts stay below each other on one page. The part that is read has `aria-current="true"`, never `"page"`.
-- Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.
+- Desktop: in the header. Phone: at the bottom. Phone on its side: on the left. Both phone bars use `.nav-link` with `.bar-word` for the word below the icon.
 
 ## Header
 
@@ -359,7 +361,7 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 ## State of saving
 
-`SaveStatus.tsx`, in the header: "Saving…", then "Saved", in a fixed width so that nothing moves. If changes wait because of an error, it becomes a red button with the number of photos and "Try again". The reason is in its hint: no connection, no answer, or a server that needs an update to keep these edits. On a phone (`compact`) only that button is shown.
+`SaveStatus.tsx`, in the header: "Saving…", then "Saved", in a fixed width so that nothing moves. If changes wait because of an error, it becomes a `.btn--secondary` with the colours of an error, the number of photos and "Try again". The reason is in its hint: no connection, no answer, or a server that needs an update to keep these edits. On a phone (`compact`) only that button is shown.
 
 Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, which keeps them on the device across reloads and retries automatically (SAVE-9). Do not send them with a request of your own. Only report completion after confirmation. [Other changes and failures](patterns.md#sending-and-saving)
 
@@ -429,7 +431,7 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
-- **Pictures to choose from:** `.tile-choice` has three in a row, and two if large text would leave no room for the names. Looks and lookup tables use it.
+- **Pictures to choose from:** use `.choice-tile` for the photos in the assistant, the import and pairs of colour charts. For groups of small pictures, `.tile-choice` has three in a row, and two if large text would leave no room for the names. Looks and lookup tables use it.
 - **Look:** in `LooksTool.tsx`. The photo with the look, its name below, and a line in `--primary` around the chosen one. A tap applies it. The first tile is always "None", which takes it away. The user's own looks have their menu in the top right corner, on `bg-photo-control`, so that it can be seen on every photo. Its name has up to two lines. Until the picture is there, its place is an empty area in `--surface-muted`, never the photo without the look. Pictures in sight come first. A look that was deleted has "Only in this photo" below its name. Groups stand above as chips in one row, the strength below, with the name of the look.
 - **Photo that is not on this phone:** `BlurredPhoto.tsx` shows its colors, blurred, with a cloud. Only the app for phones uses it, while mobile data is saved. It is no error, so never use the sign of `BrokenPhoto.tsx` for it.
 - **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
@@ -462,6 +464,8 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 - **Keyboard and screen readers:** a `role="slider"` with the arrow keys, Page Up, Page Down, Home and End. The focus shows it, with the ring around the pill. Its `aria-valuetext` is the complete date, because a screen reader does not see the title beside it.
 
 ## Panel
+
+Both edges between the photo and its panels use `.panel-resizer`. Each has the role `separator`, a name and a value for its current width. Dragging and the arrow keys move the same edge.
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". Both scroll into sight when they are opened (`showOpened.ts`, LAY-21). In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
 

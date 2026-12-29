@@ -72,8 +72,8 @@ const FILES = [
 const OWN: Record<string, [count: number, why: string]> = {
   'components/modals/ProjectSettingsDialog.tsx': [1, 'the pictures to choose the cover from'],
   'features/agent/AgentPanel.tsx': [
-    4,
-    'send and stop, which are filled circles in the field; the cross on an attached picture of 64 px; the examples, which are sentences of several lines',
+    2,
+    'the cross on an attached picture of 64 px and examples that span several lines',
   ],
   'features/creations/PageOverview.tsx': [1, 'the picture of a page'],
   'features/hub/components/SimilarViewer.tsx': [1, 'the small pictures of the group'],

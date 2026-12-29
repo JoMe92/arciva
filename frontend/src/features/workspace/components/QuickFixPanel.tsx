@@ -456,7 +456,7 @@ function QuickFixPanelComponent({
         <div className={compact ? 'px-1' : 'px-4 py-2'}>{note}</div>
       ) : null}
       {disableMessage ? (
-        <div className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">{disableMessage}</div>
+        <div className="px-4 py-3 text-xs text-text-muted">{disableMessage}</div>
       ) : null}
 
       {!disableMessage && selectionCount > 1 ? (
@@ -480,7 +480,7 @@ function QuickFixPanelComponent({
       ) : null}
 
       {compact && onLayer && (showsMask || tool !== t('Layers')) ? (
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border,#EDE1C6)] bg-[var(--sand-100,#F3EBDD)] px-4 py-1 text-xs text-[var(--text,#1F1E1B)]">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-surface-muted px-4 py-1 text-xs text-text">
           <span className="min-w-0 truncate">
             {t('Editing')} <strong>{local?.layer?.name}</strong>
           </span>

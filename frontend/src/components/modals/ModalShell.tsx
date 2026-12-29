@@ -107,7 +107,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   }
 
   return (
-    <div className="dialog-backdrop z-[72]" data-assistant={covers ? 'covered' : 'beside'}>
+    <div className="dialog-backdrop z-(--layer-dialog)" data-assistant={covers ? 'covered' : 'beside'}>
       <div
         ref={panelRef}
         role="dialog"
@@ -137,7 +137,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
         >
           {children}
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border bg-surface-subtle px-4 py-3 sm:px-6 sm:py-4">
           {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}
           <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 text-sm">
             {renderFooterRight()}

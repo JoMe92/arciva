@@ -95,7 +95,7 @@ export function OverflowMenu({
       {position
         ? createPortal(
             <div
-              className={`fixed inset-0 z-[80] ${compact ? 'flex items-end justify-center bg-black/40' : ''}`}
+              className={`fixed inset-0 z-(--layer-menu) ${compact ? 'flex items-end justify-center bg-black/40' : ''}`}
               onClick={() => close()}
             >
               {tabs && tabs.length > 1 ? (

@@ -125,7 +125,7 @@ export function ValueField({
       title={t('Enter a number')}
       className={`touch-compact -mr-2 h-full rounded-full px-2 text-right tabular-nums ${
         changed ? 'font-semibold text-text' : 'text-text-muted'
-      } enabled:hover:bg-[var(--surface-muted,#F3EBDD)]`}
+      } enabled:hover:bg-surface-muted`}
     >
       {text}
     </button>
@@ -234,7 +234,7 @@ export function SliderControl({
               disabled={disabled}
               aria-label={t('Reset {label}', { label: spokenLabel })}
               title={t('Reset')}
-              className="flex h-full items-center justify-center rounded-full px-2 text-text-muted hover:bg-[var(--surface-muted,#F3EBDD)]"
+              className="flex h-full items-center justify-center rounded-full px-2 text-text-muted hover:bg-surface-muted"
             >
               <ResetIcon className="h-3.5 w-3.5" />
             </button>

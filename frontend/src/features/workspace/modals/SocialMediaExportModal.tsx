@@ -255,7 +255,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     >
       <div className="flex flex-col gap-3 short:flex-row sm:flex-row sm:gap-4">
         <div
-          className={`sticky top-0 z-10 flex min-w-0 flex-none items-center justify-center rounded-card shadow-[0_0_0_8px_var(--surface)] bg-[var(--surface-subtle,#FBF7EF)] p-2 short:h-[44dvh] short:flex-1 short:self-start sm:h-[50dvh] sm:flex-1 sm:self-start ${several ? 'h-[22dvh]' : 'h-[30dvh]'}`}
+          className={`sticky top-0 z-10 flex min-w-0 flex-none items-center justify-center rounded-card shadow-[0_0_0_8px_var(--surface)] bg-surface-subtle p-2 short:h-[44dvh] short:flex-1 short:self-start sm:h-[50dvh] sm:flex-1 sm:self-start ${several ? 'h-[22dvh]' : 'h-[30dvh]'}`}
         >
           {problem ? (
             <p role="alert" className="text-center text-[13px]">
@@ -286,7 +286,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
             onPointerMove={move}
             onPointerUp={() => (drag.current = null)}
             onPointerCancel={() => (drag.current = null)}
-            className={`max-h-full max-w-full border border-[var(--border,#E1D3B9)] ${movable ? 'cursor-grab touch-none active:cursor-grabbing' : ''} ${ready && !problem ? '' : 'hidden'}`}
+            className={`max-h-full max-w-full border border-border ${movable ? 'cursor-grab touch-none active:cursor-grabbing' : ''} ${ready && !problem ? '' : 'hidden'}`}
           />
           {size && !problem ? (
             <span className="badge badge--photo pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 tabular-nums">
@@ -306,7 +306,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                     setProblem(null)
                     setCurrent(current + step)
                   }}
-                  className="icon-button bg-[var(--surface,#FFFFFF)]"
+                  className="icon-button bg-surface"
                 >
                   {step < 0 ? (
                     <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -401,7 +401,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                   aria-pressed={color === background}
                   disabled={busy}
                   onClick={() => setBackground(color)}
-                  className="h-9 w-9 flex-none pointer-coarse:h-11 pointer-coarse:w-11 rounded-full border border-[var(--border-strong,#B9A88A)] aria-pressed:ring-2 aria-pressed:ring-[var(--primary,#A56A4A)] aria-pressed:ring-offset-2"
+                  className="h-9 w-9 flex-none pointer-coarse:h-11 pointer-coarse:w-11 rounded-full border border-border-strong aria-pressed:ring-2 aria-pressed:ring-primary aria-pressed:ring-offset-2"
                   style={{ backgroundColor: color }}
                 />
               ))}
@@ -412,7 +412,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 value={background}
                 disabled={busy}
                 onChange={(event) => setBackground(event.target.value)}
-                className="h-9 w-12 flex-none cursor-pointer border border-[var(--border,#E1D3B9)] bg-transparent p-1 pointer-coarse:h-11 short:w-9 pointer-coarse:short:w-11"
+                className="h-9 w-12 flex-none cursor-pointer border border-border bg-transparent p-1 pointer-coarse:h-11 short:w-9 pointer-coarse:short:w-11"
               />
             </fieldset>
           )}

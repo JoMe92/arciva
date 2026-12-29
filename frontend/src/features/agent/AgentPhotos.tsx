@@ -55,7 +55,7 @@ function Thumb({ photo, more, blocked }: { photo: AgentPhoto; more: number; bloc
       onClick={show}
       disabled={blocked}
       aria-label={more ? t('Show {more} more photos', { more }) : t('Open {name}', { name })}
-      className="relative aspect-square overflow-hidden rounded-xl bg-[var(--surface-placeholder,#F3EBDD)]"
+      className="choice-tile relative aspect-square bg-(--surface-placeholder)"
     >
       {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : null}
       {more ? (

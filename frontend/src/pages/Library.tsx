@@ -49,7 +49,7 @@ export default function Library() {
 
   return (
     <div
-      className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]"
+      className="app-screen flex flex-col bg-surface-subtle text-text"
       onDragOver={(event) => {
         if (!canImport || !event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
@@ -97,7 +97,7 @@ export default function Library() {
           />
         </div>
         {dragActive ? (
-          <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-card border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
+          <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-card border-2 border-dashed border-primary bg-surface-subtle text-lg font-semibold">
             <ImportIcon className="h-12 w-12" aria-hidden="true" />
             {t('Drop photos to import them')}
           </div>

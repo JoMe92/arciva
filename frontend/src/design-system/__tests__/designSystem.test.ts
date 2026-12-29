@@ -107,6 +107,14 @@ describe('design system', () => {
     expect(contrast(light['--on-photo'], `#${channel.repeat(3)}`)).toBeGreaterThanOrEqual(4.5)
   })
 
+  it('keeps map failures above Leaflet controls inside the map (SHAPE-3)', () => {
+    expect(css).toMatch(/\.photo-map \{[^}]*isolation: isolate/)
+    for (const map of ['PlacePicker', 'PlacesMap']) {
+      const component = SOURCES[`/src/features/hub/components/${map}.tsx`]
+      expect(component).toMatch(/role="alert"[^>]*z-\(--layer-raised\)/)
+    }
+  })
+
   it('has the fixed colors that the pairs are checked with', () => {
     expect(css).toContain('--on-photo: #ffffff;')
     expect(css).toContain('--photo-backdrop: #161513;')

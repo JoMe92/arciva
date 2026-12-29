@@ -175,7 +175,7 @@ export function GridView({
                 .filter(Boolean)
                 .join(', ')}
               aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
+              className={`relative aspect-square overflow-hidden rounded-md bg-(--placeholder-bg-beige) focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
             >
               <GridImage
                 photo={p}
@@ -242,13 +242,13 @@ export function GridView({
       {(p, idx) => (
         <div
           onContextMenu={(event) => onMenu?.(idx, event)}
-          className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
+          className={`group border bg-surface flex flex-col transition-shadow ${
             selectedIds?.has(p.id)
               ? 'border-primary shadow-[0_0_0_1px_var(--primary)]'
               : 'border-border'
           }`}
         >
-          <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
+          <div className="relative aspect-square w-full overflow-hidden bg-(--placeholder-bg-beige) flex items-center justify-center">
             <button
               className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-focus"
               type="button"
@@ -690,7 +690,7 @@ const StripPhoto = memo(function StripPhoto({
           .filter(Boolean)
           .join(', ')}
       >
-        <div className="absolute inset-0 flex items-center justify-center bg-[var(--placeholder-bg-beige,#F3EBDD)]">
+        <div className="absolute inset-0 flex items-center justify-center bg-(--placeholder-bg-beige)">
           <StripImage photo={p} state={edits} />
         </div>
         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
@@ -707,9 +707,9 @@ const StripPhoto = memo(function StripPhoto({
         ) : null}
       </button>
       {compact ? null : (
-        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-[var(--text-muted,#6B645B)]">
+        <div className="mt-1 flex h-4 items-center justify-center gap-1 text-text-muted">
           {p.rating ? (
-            <span className="inline-flex items-center gap-0.5 text-[var(--primary,#A56A4A)]">
+            <span className="inline-flex items-center gap-0.5 text-primary">
               <StarIcon filled className="h-3 w-3" />
               {p.rating}
             </span>
@@ -724,7 +724,7 @@ const StripPhoto = memo(function StripPhoto({
             />
           ) : null}
           {p.picked ? <span className="text-success-text">{t('Pick')}</span> : null}
-          {p.rejected ? <span className="text-[var(--danger,#C73A37)]">{t('Reject')}</span> : null}
+          {p.rejected ? <span className="text-danger">{t('Reject')}</span> : null}
         </div>
       )}
     </div>
@@ -849,7 +849,7 @@ const FilmStrip = memo(function FilmStrip({
   return (
     <div
       inert={resting}
-      className={`group relative w-full min-w-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${resting ? 'opacity-40' : ''}`}
+      className={`group relative w-full min-w-0 border-t border-border bg-surface ${resting ? 'opacity-40' : ''}`}
     >
       {items.length > 0 ? (
         <div
@@ -889,7 +889,7 @@ const FilmStrip = memo(function FilmStrip({
           <div className="h-full grid place-items-center">
             <RawPlaceholderFrame
               ratio="3x2"
-              className="w-[220px] h-[132px] rounded-lg border border-[var(--border,#E1D3B9)]"
+              className="w-[220px] h-[132px] rounded-lg border border-border"
               title={t('Placeholder image')}
             />
           </div>
@@ -1876,7 +1876,7 @@ export function DetailView({
           <div className="absolute inset-0 grid place-items-center">
             <RawPlaceholderFrame
               ratio="16x9"
-              className="w-[380px] h-[240px] rounded-xl border border-[var(--border,#E1D3B9)]"
+              className="w-[380px] h-[240px] rounded-xl border border-border"
               title={t('Placeholder image')}
             />
           </div>
@@ -1912,18 +1912,18 @@ export const ThumbContent = memo(function ThumbContent({
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
       {typeLabel(p) === 'JPEG' ? null : (
-        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+        <span className="px-1 py-0.5 rounded border border-border bg-(--surface-frosted)">
           {typeLabel(p)}
         </span>
       )}
       {p.onPhone ? (
-        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+        <span className="px-1 py-0.5 rounded border border-border bg-(--surface-frosted)">
           {t('On phone')}
         </span>
       ) : null}
       {p.hasEdits ? (
         <span
-          className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
+          className="px-1 py-0.5 rounded border border-border bg-(--surface-frosted)"
           title={t('Has adjustments')}
         >
           ±
@@ -1986,14 +1986,14 @@ export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
 
   return (
     // The grid relies on all captions having the same height.
-    <div className="flex h-7 items-center justify-between gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 text-[12px]">
-      <span className="min-w-0 truncate font-semibold text-[var(--text,#1F1E1B)]">{p.name}</span>
+    <div className="flex h-7 items-center justify-between gap-2 border-t border-border bg-surface px-2 text-[12px]">
+      <span className="min-w-0 truncate font-semibold text-text">{p.name}</span>
       <span className="flex flex-none items-center gap-1.5">
         {p.rating ? (
           <span
             role="img"
             aria-label={countOf(p.rating, '{n} star', '{n} stars')}
-            className="inline-flex items-center gap-0.5 font-semibold text-[var(--primary,#A56A4A)]"
+            className="inline-flex items-center gap-0.5 font-semibold text-primary"
           >
             <StarIcon filled className="h-3.5 w-3.5" />
             {p.rating}
@@ -2017,7 +2017,7 @@ export const ThumbCaption = memo(function ThumbCaption({ p }: { p: Photo }) {
           <span
             role="img"
             aria-label={t('Rejected')}
-            className="text-base leading-none text-[var(--danger,#C73A37)]"
+            className="text-base leading-none text-danger"
           >
             ×
           </span>

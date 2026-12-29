@@ -4483,7 +4483,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   return (
     <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits} filmTool={filmTool}>
       <div
-        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'app-screen--photo bg-photo-fullscreen' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
+        className={`app-screen flex flex-col overflow-hidden text-text ${photoOnly ? 'app-screen--photo bg-photo-fullscreen' : 'bg-(--surface-placeholder)'}`}
       >
         {photoOnly ? null : (
           <TopBar
@@ -4584,7 +4584,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {isMobileLayout ? (
           <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
             {isShortLayout ? mobileNav : null}
-            <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
+            <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-surface">
               {activeMobilePanel === 'project' ? (
                 <div className="h-full overflow-y-auto">
                   <Sidebar
@@ -4616,8 +4616,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   <div
                     className={
                       isShortLayout
-                        ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
-                        : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
+                        ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-border'
+                        : 'min-h-0 flex-1 border-t border-border'
                     }
                   >
                     {renderMobileInspector(photoPanel)}
@@ -4712,21 +4712,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label={t('Resize Project Overview panel')}
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="panel-resizer"
                 onPointerDown={handleLeftHandlePointerDown}
                 onKeyDown={handleLeftHandleKeyDown}
                 onDoubleClick={() => setLeftPanelCollapsed(!leftPanelCollapsed)}
-              >
-                <span
-                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                  aria-hidden="true"
-                />
-              </button>
+              />
             )}
 
             <main
               ref={setContentRef}
-              className="relative flex min-h-0 min-w-0 flex-col bg-[var(--surface,#FFFFFF)]"
+              className="relative flex min-h-0 min-w-0 flex-col bg-surface"
             >
               {photoOnly ? null : (
                 <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
@@ -4796,16 +4791,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 }
                 aria-label={t('Resize photo panel')}
                 tabIndex={0}
-                className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="panel-resizer"
                 onPointerDown={handleRightHandlePointerDown}
                 onKeyDown={handleRightHandleKeyDown}
                 onDoubleClick={() => setRightPanelCollapsed(!rightPanelCollapsed)}
-              >
-                <span
-                  className="h-10 w-[2px] rounded-full bg-[var(--border,#EDE1C6)] transition-colors group-hover:bg-[var(--text-muted,#6B645B)]"
-                  aria-hidden="true"
-                />
-              </button>
+              />
             )}
 
             {photoOnly ? null : (

@@ -113,6 +113,20 @@ describe('TopBar layout', () => {
     expect(screen.getByText('Export')).toHaveClass('sr-only')
   })
 
+  it('marks applied filters separately from the open dialog (BTN-2)', () => {
+    const { rerender } = render(bar)
+    expect(screen.getByTestId('topbar-filters')).not.toHaveAttribute('data-active')
+    rerender(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" layout="desktop" filterCount={2} />
+      </ThemeProvider>
+    )
+    const filters = screen.getByTestId('topbar-filters')
+    expect(filters).toHaveClass('btn', 'btn--secondary')
+    expect(filters).toHaveAttribute('data-active')
+    expect(filters).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('offers the size control only in the grid', () => {
     const { rerender } = render(
       <ThemeProvider>

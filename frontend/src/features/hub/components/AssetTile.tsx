@@ -201,13 +201,13 @@ export default function AssetTile({
       aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${primary.not_uploaded ? t(', not uploaded') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
-          ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
-          : `flex-col ${compact ? 'rounded' : 'rounded-lg border bg-[var(--surface,#FFFFFF)]'}`
+          ? 'items-center gap-3 rounded-lg border bg-surface px-3'
+          : `flex-col ${compact ? 'rounded' : 'rounded-lg border bg-surface'}`
       } ${
         selected
           ? // Above the photo, which would hide a ring of the button itself.
             'border-primary after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
-          : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
+          : 'border-border hover:border-text-muted'
       }`}
     >
       {list ? (
@@ -221,7 +221,7 @@ export default function AssetTile({
             <span className="block truncate text-sm font-semibold">
               {primary.original_filename}
             </span>
-            <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
+            <span className="block truncate text-xs text-text-muted">
               {date} ·{' '}
               {onlyHere
                 ? tile.phone?.waitsFor === 'wifi'
@@ -233,7 +233,7 @@ export default function AssetTile({
             </span>
           </span>
           {place ? <PlaceSign place={place} className="h-5 w-5 text-text-muted" /> : null}
-          <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
+          <span className="hidden w-28 text-xs text-text-muted md:block">
             {primary.width && primary.height ? `${primary.width} × ${primary.height}` : ''}
           </span>
           {selectable ? <SelectMark selected={selected} /> : null}
@@ -270,7 +270,7 @@ export default function AssetTile({
               <span className="block truncate text-sm font-semibold">
                 {primary.original_filename}
               </span>
-              <span className="block text-xs text-[var(--text-muted,#6B645B)]">{date}</span>
+              <span className="block text-xs text-text-muted">{date}</span>
             </span>
           )}
           {selectable ? (

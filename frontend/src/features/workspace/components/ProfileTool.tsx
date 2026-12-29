@@ -13,8 +13,8 @@ import { formatNumber } from '../../../shared/format'
 import LoadFailed from '../../../components/LoadFailed'
 import { chooseWithArrows, tabStops } from '../../../components/choiceKeys'
 
-const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
-const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
+const headingClasses = 'mb-2 text-xs font-medium text-text-muted'
+const noteClasses = 'text-xs text-text-muted'
 
 /** Reading a RAW file is work, so not for photos that are only passed by. */
 const SETTLED_MS = 300
@@ -137,11 +137,11 @@ export function ProfileTool({
         onClick={() => onChange(id)}
         className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
           active
-            ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
-            : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
+            ? 'border-primary bg-surface-muted ring-1 ring-primary'
+            : 'border-border bg-surface'
         }`}
       >
-        <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
+        <span className="relative block aspect-[3/2] w-full bg-surface-muted">
           {isPlaceholderData ? null : (
             <img
               src={
@@ -164,10 +164,10 @@ export function ProfileTool({
             <span className="badge badge--photo absolute left-1 top-1">{t('In camera')}</span>
           ) : null}
         </span>
-        <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-[var(--text,#1F1E1B)]">
+        <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-text">
           {profile.name}
           {profile.measured ? null : (
-            <span aria-hidden="true" className="font-normal text-[var(--text-muted,#6B645B)]">
+            <span aria-hidden="true" className="font-normal text-text-muted">
               {' '}
               ≈
             </span>

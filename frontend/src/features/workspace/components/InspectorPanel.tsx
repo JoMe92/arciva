@@ -200,7 +200,7 @@ export function InspectorPanel({
   const panelRef = useRailFocus<HTMLElement>(collapsedState)
   const panelShellClass = isMobilePanel
     ? 'flex h-full min-h-0 flex-col'
-    : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
+    : 'flex h-full min-h-0 flex-col overflow-hidden bg-surface'
 
   const keyDataRows = useMemo(
     () => [
@@ -214,7 +214,7 @@ export function InspectorPanel({
             {
               label: t('AI suggests'),
               value: (
-                <span className="inline-flex items-center gap-1 text-[var(--ai,#2C5B58)]">
+                <span className="inline-flex items-center gap-1 text-ai">
                   <AiMark className="h-3.5 w-3.5" />
                   {suggestion.rating} / 5{suggestion.pick ? t(', pick') : ''}
                 </span>
@@ -298,7 +298,7 @@ export function InspectorPanel({
       >
         <div className={panelShellClass}>
           {!isMobilePanel ? (
-            <header className="flex-none border-b border-[var(--border,#EDE1C6)] px-3 py-2">
+            <header className="flex-none border-b border-border px-3 py-2">
               <div className="wide-bar mb-2 flex items-center gap-3">
                 <button
                   type="button"
@@ -310,8 +310,8 @@ export function InspectorPanel({
                 >
                   <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <InspectorIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
-                <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
+                <InspectorIcon className="h-4 w-4 text-text" aria-hidden="true" />
+                <span className="text-sm font-semibold text-text">
                   {t('Photo')}
                 </span>
               </div>
@@ -382,7 +382,7 @@ export function InspectorPanel({
                         {about ? <div className="mt-3">{about}</div> : null}
                       </>
                     ) : (
-                      <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                      <p className="text-sm text-text-muted">
                         {t('Select a photo from the gallery to inspect its details.')}
                       </p>
                     )}
@@ -413,12 +413,12 @@ export function InspectorPanel({
                       metadataRows.length ? (
                         <KeyDataGrid rows={metadataRows} />
                       ) : (
-                        <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                        <p className="text-sm text-text-muted">
                           {metadataLoading ? '…' : t('The file has no other metadata.')}
                         </p>
                       )
                     ) : (
-                      <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                      <p className="text-sm text-text-muted">
                         {t('Select a photo to review metadata.')}
                       </p>
                     )}
@@ -505,7 +505,7 @@ function ColorLabelValue({ value }: { value: ColorTag }) {
   return (
     <span className="inline-flex w-full items-center justify-end gap-2 text-right">
       <span
-        className="h-3 w-3 rounded-full border border-[var(--border,#EDE1C6)]"
+        className="h-3 w-3 rounded-full border border-border"
         style={{ backgroundColor: swatch }}
       />
       {colorName(value)}
@@ -528,7 +528,7 @@ function InspectorRail({
     <div
       role="toolbar"
       aria-label={t('Photo panel rail')}
-      className="pointer-events-auto flex h-full w-full flex-col items-center bg-[var(--surface,#FFFFFF)] px-1 py-3"
+      className="pointer-events-auto flex h-full w-full flex-col items-center bg-surface px-1 py-3"
     >
       <div className="flex flex-col items-center gap-2">
         <InspectorRailButton
@@ -573,7 +573,7 @@ function OtherProjects({
     <ul className="space-y-2">
       {projects.map((project) => (
         <li key={project.id} className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text,#1F1E1B)]">
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">
             {project.name}
           </span>
           <button

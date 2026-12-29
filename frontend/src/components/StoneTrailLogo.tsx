@@ -25,7 +25,7 @@ export function StoneTrailLogo({
     <div
       role="img"
       aria-label={`${title} logo`}
-      className={`stone-trail-logo inline-flex items-center gap-2 select-none font-semibold text-[var(--stone-trail-mark-text,#1F1E1B)] cursor-default ${className}`}
+      className={`stone-trail-logo inline-flex items-center gap-2 select-none font-semibold text-(--stone-trail-mark-text) cursor-default ${className}`}
     >
       <span aria-hidden className="inline-flex h-10 w-10 items-center justify-center">
         <StoneTrailIcon size={showLabel ? 38 : 34} title={`${title} logo`} />
@@ -37,7 +37,7 @@ export function StoneTrailLogo({
         >
           <span className="font-semibold">{title}</span>
           {slogan ? (
-            <span className="stone-trail-logo__slogan text-[11px] font-normal uppercase tracking-[0.2em] leading-tight text-[var(--text-muted,#6B645B)]">
+            <span className="stone-trail-logo__slogan text-[11px] font-normal uppercase tracking-[0.2em] leading-tight text-text-muted">
               {slogan}
             </span>
           ) : null}

@@ -64,7 +64,7 @@ export default function ContextMenu({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80]"
+      className="fixed inset-0 z-(--layer-menu)"
       // The menu belongs to a page that listens to these events as well.
       onClick={(event) => {
         event.stopPropagation()

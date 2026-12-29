@@ -94,7 +94,7 @@ export function MobileNav({
   return (
     <nav
       aria-label={t('Workspace')}
-      className={`flex-shrink-0 border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] ${
+      className={`flex-shrink-0 border-border bg-surface ${
         rail ? 'h-full overflow-y-auto border-r' : 'safe-bottom border-t'
       }`}
     >
@@ -106,13 +106,7 @@ export function MobileNav({
             onClick={item.onClick}
             disabled={item.disabled}
             aria-current={item.active ? 'page' : undefined}
-            className={`bar-word flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors disabled:opacity-40 ${
-              rail ? 'min-h-[52px]' : 'min-h-[52px] px-1'
-            } ${
-              item.active
-                ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-                : 'text-[var(--text-muted,#6B645B)]'
-            }`}
+            className={`nav-link bar-word flex-1 disabled:opacity-40 ${rail ? '' : 'px-1'}`}
           >
             {item.icon}
             <span>{item.label}</span>
@@ -202,7 +196,7 @@ export function MobileGridToolbar({
     // With large letters, the buttons go to a line of their own.
     <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
       <span
-        className={`min-w-0 py-1.5 font-medium text-[var(--text-muted,#6B645B)] ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
+        className={`min-w-0 py-1.5 font-medium text-text-muted ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
         aria-live="polite"
       >
         {label}
@@ -306,7 +300,7 @@ export function CullingBar({
       data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
-      className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-y-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-[4px] py-1 disabled:opacity-40 sm:gap-x-1 sm:px-2"
+      className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-y-1 border-0 border-t border-border bg-surface px-[4px] py-1 disabled:opacity-40 sm:gap-x-1 sm:px-2"
     >
       {/* On a phone the eight controls fit across 360 px and stay put when the suggestion goes. */}
       <div className="contents min-w-0 flex-wrap items-center sm:flex">

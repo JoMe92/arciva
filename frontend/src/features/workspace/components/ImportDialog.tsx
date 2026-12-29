@@ -87,12 +87,12 @@ function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => vo
       aria-label={file.name}
       title={file.name}
       onClick={onToggle}
-      className={`relative aspect-square overflow-hidden rounded-lg bg-[var(--sand-100,#F3EBDD)] [content-visibility:auto] ${selected ? '' : 'opacity-45'}`}
+      className={`choice-tile relative aspect-square bg-surface-muted [content-visibility:auto] ${selected ? '' : 'opacity-45'}`}
     >
       {failed ? (
         <span className="flex h-full flex-col items-center justify-center gap-1 px-2 text-xs">
           <span className="font-semibold uppercase">{extensionOf(file.name)}</span>
-          <span className="w-full truncate text-center text-[11px] text-[var(--text-muted,#6B645B)]">
+          <span className="w-full truncate text-center text-[11px] text-text-muted">
             {file.name}
           </span>
         </span>
@@ -108,7 +108,7 @@ function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => vo
       )}
       <span
         aria-hidden="true"
-        className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow ${selected ? 'bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]' : 'bg-black/20'}`}
+        className={`absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow ${selected ? 'bg-primary text-primary-contrast' : 'bg-black/20'}`}
       >
         {selected ? <CheckIcon className="h-4 w-4" /> : null}
       </span>
@@ -595,7 +595,7 @@ export default function ImportDialog({
         ) : photos.length ? (
           <>
             <div className="mb-3 flex flex-wrap items-center gap-x-3 text-footnote">
-              <p className="flex-1 whitespace-nowrap text-[var(--text-muted,#6B645B)]">
+              <p className="flex-1 whitespace-nowrap text-text-muted">
                 {photos.length === chosen.length
                   ? mediaLabel(photos.map(({ file }) => file.name))
                   : t('{value} of {value2}', {
@@ -691,7 +691,7 @@ export default function ImportDialog({
           </p>
         ) : null}
         {leftOut && !reading ? (
-          <p role="status" className="mt-3 text-footnote text-[var(--text-muted,#6B645B)]">
+          <p role="status" className="mt-3 text-footnote text-text-muted">
             {count(
               leftOut,
               '1 file is no photo or video and was left out.',

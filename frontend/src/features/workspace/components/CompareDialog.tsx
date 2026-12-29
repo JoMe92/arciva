@@ -87,7 +87,7 @@ export function CompareDialog({
       aria-label={t('Compare photos')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-photo-backdrop text-on-photo outline-none"
+      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none"
     >
       <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
         <button

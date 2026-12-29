@@ -24,7 +24,7 @@ function Sign() {
       className="splash flex items-center gap-3"
       style={waited ? { animationDelay: `${300 - waited}ms` } : undefined}
     >
-      <span className="inline-flex h-10 w-10 items-center justify-center rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] shadow-sm">
+      <span className="inline-flex h-10 w-10 items-center justify-center rounded-card border border-border bg-surface shadow-sm">
         <StoneTrailIcon size={24} />
       </span>
       <span className="text-base font-semibold tracking-tight">{t('Loading…')}</span>
@@ -35,7 +35,7 @@ function Sign() {
 /** Shown while the app starts, but only if that takes long enough to notice. */
 export default function Splash() {
   return (
-    <div className="fixed inset-0 grid place-items-center bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
+    <div className="fixed inset-0 grid place-items-center bg-surface-subtle text-text">
       <Sign />
     </div>
   )

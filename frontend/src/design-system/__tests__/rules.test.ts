@@ -29,7 +29,6 @@ const found = (pattern: RegExp, only: (path: string) => boolean = () => true) =>
       const count = [...text.matchAll(pattern)].length
       return count ? [{ path, count }] : []
     })
-const total = (places: { count: number }[]) => places.reduce((sum, { count }) => sum + count, 0)
 
 /** Pages that are part of the navigation. Those for visitors, for the login
  * and for photos that another application sends are not. */
@@ -37,10 +36,6 @@ const inNavigation = (path: string) =>
   path.includes('/pages/') && SOURCES[path].includes('<AppHeader') && !path.endsWith('/Share.tsx')
 
 const SHARED_BUTTON = /\b(btn|icon-button|chip|nav-link|color-swatch|choice-tile)\b/
-const ownButtons = () =>
-  Object.values(SOURCES)
-    .flatMap((text) => text.match(/<button\b[^>]*?className=(?:"[^"]*"|\{`[^`]*`\})/g) ?? [])
-    .filter((button) => /\b(rounded|border)\b/.test(button) && !SHARED_BUTTON.test(button)).length
 
 describe('rules of the design system', () => {
   it.each([
@@ -70,6 +65,8 @@ describe('rules of the design system', () => {
       /(DateTimeFormat|toLocale(Date|Time)?String)\((undefined|'default'|\))/g,
       () => true,
     ],
+    ['colors with a hex fallback (COL-2)', /var\(--[\w-]+,\s*#/g, () => true],
+    ['numeric layer overrides (SHAPE-3)', /\bz-\[-?\d+\]/g, () => true],
     ['texts below 11 px', /text-\[(\d|10)px\]/g, () => true],
     [
       'words in the bars of a phone that do not grow with the letters',
@@ -83,13 +80,13 @@ describe('rules of the design system', () => {
     expect(found(pattern, where)).toEqual([])
   })
 
-  // What older code still does. Lower the number when you repair some, never raise it.
-  it.each([
-    ['colors with a value behind the comma', 339, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
-    ['levels as numbers', 15, () => total(found(/\bz-\[\d+\]/g))],
-    ['buttons from single classes', 19, ownButtons],
-  ])('has not more %s than before', (_, limit, count) => {
-    expect(count()).toBeLessThanOrEqual(limit)
+  it('has no buttons built from border and rounding classes (BTN-2)', () => {
+    const own = Object.entries(SOURCES).flatMap(([path, text]) =>
+      (text.match(/<button\b[^>]*?className=(?:"[^"]*"|\{`[^`]*`\})/g) ?? [])
+        .filter((button) => /\b(rounded|border)\b/.test(button) && !SHARED_BUTTON.test(button))
+        .map(() => path)
+    )
+    expect(own).toEqual([])
   })
 
   it('knows every finding by one number, and the test that guards it', () => {

@@ -95,7 +95,7 @@ export default function ImportFromLibrary({
               checked={keep}
               disabled={settingsPending}
               onChange={(event) => setKeep(event.target.checked)}
-              className="h-5 w-5 flex-shrink-0 accent-[var(--primary,#A56A4A)]"
+              className="h-5 w-5 flex-shrink-0 accent-primary"
             />
             {t('Keep ratings and edits from other projects')}
           </label>

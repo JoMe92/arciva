@@ -97,11 +97,11 @@ export const AuthGate: React.FC = () => {
       <form
         ref={formRef}
         onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-4 rounded-3xl short:space-y-2 short:max-w-2xl short:px-5 short:py-3 border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur"
+        className="w-full max-w-md space-y-4 rounded-3xl short:space-y-2 short:max-w-2xl short:px-5 short:py-3 border border-border bg-surface/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur"
       >
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
-          <p className="text-sm text-[var(--text-muted,#6B645B)] short:hidden">
+          <p className="text-sm text-text-muted short:hidden">
             {mode === 'login'
               ? t('Access your Arciva library.')
               : t(

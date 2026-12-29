@@ -148,7 +148,7 @@ export function Sidebar({
   const panelRef = useRailFocus<HTMLElement>(collapsedState)
   const panelShellClass = isMobilePanel
     ? 'flex h-full min-h-0 flex-col overflow-y-auto'
-    : 'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--surface,#FFFFFF)]'
+    : 'flex h-full min-h-0 flex-col overflow-hidden bg-surface'
   const panelContentClass = isMobilePanel
     ? 'flex flex-1 min-h-0 flex-col pb-4'
     : 'flex flex-1 min-h-0 flex-col overflow-y-auto'
@@ -187,7 +187,7 @@ export function Sidebar({
       >
         <div className={panelShellClass}>
           {!isMobilePanel ? (
-            <header className="wide-bar flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
+            <header className="wide-bar flex flex-none items-center gap-3 border-b border-border px-3 py-2">
               <button
                 type="button"
                 aria-label={say('Collapse sidebar')}
@@ -198,8 +198,8 @@ export function Sidebar({
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
-              <LayoutListIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
-              <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
+              <LayoutListIcon className="h-4 w-4 text-text" aria-hidden="true" />
+              <span className="text-sm font-semibold text-text">
                 {say('Project')}
               </span>
             </header>
@@ -233,7 +233,7 @@ export function Sidebar({
                         onSelect={() => onSelectDate(yearNode)}
                       />
                       {expandedYears.has(yearNode.id) ? (
-                        <ul className="ml-4 mt-1 space-y-1 border-l border-[var(--border,#EDE1C6)] pl-2">
+                        <ul className="ml-4 mt-1 space-y-1 border-l border-border pl-2">
                           {yearNode.months.map((monthNode) => (
                             <li key={monthNode.id}>
                               <DateRow
@@ -246,7 +246,7 @@ export function Sidebar({
                                 onSelect={() => onSelectDate(monthNode)}
                               />
                               {expandedMonths.has(monthNode.id) ? (
-                                <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--border,#EDE1C6)] pl-2">
+                                <ul className="ml-4 mt-1 space-y-0.5 border-l border-border pl-2">
                                   {monthNode.days.map((dayNode) => (
                                     <li key={dayNode.id}>
                                       <DateRow
@@ -268,7 +268,7 @@ export function Sidebar({
                   ))}
                 </ul>
               ) : photosLoading ? null : (
-                <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                <p className="text-xs text-text-muted">
                   {say('No dates available.')}
                 </p>
               )}
@@ -324,7 +324,7 @@ export function Sidebar({
                 onToggle={() => setImportSectionOpen((open) => !open)}
               >
                 <div className="space-y-3">
-                  <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                  <p className="text-xs text-text-muted">
                     {say('Add photos to this project.')}
                   </p>
                   <button
@@ -353,7 +353,7 @@ export function Sidebar({
             <div
               role="toolbar"
               aria-label={say('Sidebar rail')}
-              className="pointer-events-auto flex h-full w-full flex-col items-center bg-[var(--surface,#FFFFFF)] px-1 py-3"
+              className="pointer-events-auto flex h-full w-full flex-col items-center bg-surface px-1 py-3"
             >
               <div className="flex flex-col items-center gap-2">
                 <InspectorRailButton
@@ -435,8 +435,8 @@ function DateRow({
     <div
       className={`flex items-stretch rounded-md transition ${DATE_ROW_TEXT[level]} ${
         selected
-          ? 'bg-[var(--river-100,#E3F2F4)] font-semibold text-[var(--river-700,#2F5F62)]'
-          : `text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)] ${level === 'day' ? '' : 'font-medium'}`
+          ? 'bg-surface-muted font-semibold text-text'
+          : `text-text hover:bg-surface-subtle ${level === 'day' ? '' : 'font-medium'}`
       }`}
     >
       {onToggle ? (
@@ -446,10 +446,10 @@ function DateRow({
           aria-expanded={expanded}
           aria-label={toggleLabel}
           title={toggleLabel}
-          className="flex w-7 flex-none items-center justify-center pointer-coarse:w-11"
+          className="icon-button icon-button--plain h-auto w-7 pointer-coarse:w-control"
         >
           <ChevronRightIcon
-            className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${expanded ? 'rotate-90' : ''}`}
+            className={`h-3 w-3 text-text-muted transition-transform ${expanded ? 'rotate-90' : ''}`}
             aria-hidden="true"
           />
         </button>
@@ -458,7 +458,7 @@ function DateRow({
         type="button"
         onClick={onSelect}
         aria-current={selected ? 'date' : undefined}
-        className={`flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pr-2 text-left pointer-coarse:min-h-11 ${onToggle ? '' : 'pl-2'}`}
+        className={`btn btn--plain btn--compact min-w-0 flex-1 justify-start py-1 pr-2 text-left [font:inherit] ${onToggle ? 'pl-0' : 'pl-2'}`}
       >
         <span className="truncate">{label}</span>
         <span className="ml-auto text-[11px] font-normal opacity-70">{formatNumber(count)}</span>
@@ -641,7 +641,7 @@ function ProjectOverviewDetails({
               </button>
             ))
           ) : (
-            <span className="text-[12px] text-[var(--text-muted,#6B645B)]">{say('No tags')}</span>
+            <span className="text-[12px] text-text-muted">{say('No tags')}</span>
           )}
         </div>
         <div className="mt-2 flex items-center gap-2">
@@ -669,16 +669,16 @@ function ProjectOverviewDetails({
           </button>
         </div>
       </div>
-      <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
+      <div className="grid gap-2 rounded-[18px] border border-border bg-surface-subtle p-3 text-[12px] text-text-muted grid-cols-2">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide">{say('Files')}</p>
-          <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
+          <p className="mt-1 text-base font-semibold text-text">
             {formatNumber(data.assetCount)}
           </p>
         </div>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide">{say('Created')}</p>
-          <p className="mt-1 text-sm text-[var(--text,#1F1E1B)]">{createdLabel}</p>
+          <p className="mt-1 text-sm text-text">{createdLabel}</p>
         </div>
       </div>
       {updateError ? (

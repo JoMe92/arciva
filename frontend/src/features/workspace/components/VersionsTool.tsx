@@ -68,7 +68,7 @@ export function VersionsTool({
       : null
 
   return (
-    <div className="space-y-4 text-[var(--text,#1F1E1B)]">
+    <div className="space-y-4 text-text">
       {isPending && noConnection ? (
         <p role="status" className="field-hint">
           {t('No connection. Your versions are here again as soon as it is back.')}

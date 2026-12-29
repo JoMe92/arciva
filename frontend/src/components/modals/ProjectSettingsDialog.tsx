@@ -185,7 +185,7 @@ function ProjectSettingsContent({
                   aria-pressed={index === 0}
                   disabled={!assetId || choosing}
                   onClick={() => void chooseCover(assetId!)}
-                  className="relative h-24 w-32 flex-shrink-0 overflow-hidden rounded-xl aria-pressed:ring-2 aria-pressed:ring-[var(--primary,#A56A4A)]"
+                  className="relative h-24 w-32 flex-shrink-0 overflow-hidden rounded-xl aria-pressed:ring-2 aria-pressed:ring-primary"
                 >
                   <img
                     src={url}
@@ -195,7 +195,7 @@ function ProjectSettingsContent({
                     className="h-full w-full object-cover"
                   />
                   {index === 0 ? (
-                    <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]">
+                    <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-contrast">
                       <CheckIcon className="h-4 w-4" aria-hidden="true" />
                     </span>
                   ) : null}

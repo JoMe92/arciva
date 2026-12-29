@@ -25,7 +25,7 @@ Text SHALL have a contrast of at least 4.5 to 1 against its background in the li
 - **THEN** its text reaches the required contrast
 
 ### Requirement: Colors are defined
-Every color variable that the interface uses SHALL be defined for the light and the dark theme.
+Every color variable that the interface uses SHALL be defined for the light and the dark theme. Components SHALL use these variables without a fixed fallback color, including in inline styles and SVG.
 
 #### Scenario: A new variable is used
 - **WHEN** a component uses a color variable that the stylesheet does not define
@@ -33,6 +33,16 @@ Every color variable that the interface uses SHALL be defined for the light and 
 
 ### Requirement: Design system
 The interface SHALL be described by the design system in `docs/design-system`. The tokens, classes and components it names SHALL exist, and its pairs of colors SHALL have a contrast of at least 4.5 to 1 for text and 3 to 1 for shapes in both themes.
+
+Buttons SHALL use the shared control for their role and overlays SHALL use the named level for their purpose.
+
+#### Scenario: A filter button with active filters on a wide screen
+- **WHEN** a user applies a filter and closes the dialog
+- **THEN** the shared secondary button still shows that filters apply and reports that the dialog is closed
+
+#### Scenario: The map cannot load its tiles
+- **WHEN** the map shows a failure and the user opens a menu over the map
+- **THEN** the failure stays above the map controls and below the menu
 
 #### Scenario: A token is renamed
 - **WHEN** a token, class or component is renamed, but not in the design system

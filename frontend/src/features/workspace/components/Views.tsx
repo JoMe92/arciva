@@ -1819,8 +1819,9 @@ export function DetailView({
               <EditsComing key={cur.id} />
             ) : null}
             {/* It would lie on the ends of lines. The wheel and the keys still zoom. */}
-            {compact || cropModeActive || linesActive || !onZoomChange ? null : (
+            {cropModeActive || linesActive || !onZoomChange ? null : (
               <ZoomControls
+                compact={compact}
                 zoom={zoomValue}
                 minZoom={minZoom}
                 maxZoom={maxZoom}

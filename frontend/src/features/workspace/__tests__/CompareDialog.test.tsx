@@ -171,6 +171,25 @@ describe('CompareDialog', () => {
     }
   })
 
+  it('has one set of zoom buttons for the whole comparison on a phone', ({ onTestFinished }) => {
+    vi.stubGlobal('innerWidth', 360)
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+    show([photo('a'), photo('b')])
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    press('Zoom in')
+    expect(zoomOf('a')).toBe('scale(1.2)')
+    expect(zoomOf('b')).toBe('scale(1.2)')
+    press('Zoom out')
+    expect(zoomOf('a')).toBe('scale(1)')
+    expect(zoomOf('b')).toBe('scale(1)')
+    press('Zoom in')
+    press('1.2×, Fit the photos')
+    expect(zoomOf('a')).toBe('scale(1)')
+    expect(zoomOf('b')).toBe('scale(1)')
+  })
+
   it('changes only the photo of the control', () => {
     show([photo('a', { rating: 3 }), photo('b', { rejected: true })])
     expect(pane('a').getByRole('button', { name: 'Pick' })).toHaveTextContent('Pick')

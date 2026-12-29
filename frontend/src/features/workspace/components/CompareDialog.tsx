@@ -15,7 +15,6 @@ import { RatingStars } from './Common'
 import { ChevronLeftIcon } from './icons'
 import { ZoomControls } from './ZoomControls'
 import { t } from '../../../shared/i18n'
-import { fixed } from '../../../shared/language'
 
 export const MAX_COMPARED = 4
 
@@ -43,7 +42,6 @@ export function CompareDialog({
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   const [view, setView] = useState(WHOLE)
-  const shownZoom = view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')
   const asking = useAgentOpen()
   useTellAgent(
     {
@@ -90,7 +88,9 @@ export function CompareDialog({
       onKeyDown={handleKeyDown}
       className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none"
     >
-      <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
+      <div
+        className={`flex h-14 flex-shrink-0 items-center px-2 short:h-11 ${compact ? 'phone-bar gap-1' : 'gap-2'}`}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -100,19 +100,18 @@ export function CompareDialog({
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">
+        <h2
+          className={`min-w-0 flex-1 ${compact ? 'phone-title phone-title--project' : 'truncate text-sm font-semibold'}`}
+        >
           {t('Compare {length} photos', { length: photos.length })}
         </h2>
         {compact ? (
-          <button
-            type="button"
-            onClick={() => setView(WHOLE)}
-            aria-label={`${shownZoom}, ${t('Fit the photos')}`}
-            title={t('Fit the photos (0)')}
-            className="btn btn--photo min-w-16 px-3 tabular-nums"
-          >
-            {shownZoom}
-          </button>
+          <ZoomControls
+            compact
+            zoom={view.zoom}
+            onZoom={(next) => zoomRef.current?.zoomBy(next / view.zoom)}
+            onFitAll={() => setView(WHOLE)}
+          />
         ) : null}
         <AgentButton onPhoto compact={compact || narrow} />
       </div>

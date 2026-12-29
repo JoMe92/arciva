@@ -211,11 +211,13 @@ With a photo open, tap **⋮**. Choose a tab at the top of the menu. Arciva show
 | Gesture | Effect |
 | --- | --- |
 | Tap a photo in the grid | Open it |
-| Tap an open photo | Hide or show all controls |
+| Tap an open photo | Hide or show the bars and tools |
 | Swipe | Next or previous photo |
 | Pinch an open photo | Zoom |
 | Double tap | Zoom in or out |
 | Pinch the grid | More or fewer columns |
+
+In a project or the library, use **+** and **−** at the bottom right of the photo to zoom. Tap the scale between them to see the whole photo again. The button next to **+** shows **Only the photo**. Tap it again to bring the controls back. When you compare photos, the zoom buttons at the top work on all of them together.
 
 To work with several photos, choose **Select** in the grid and tap them. The bar at the bottom then shows what you can do with them.
 

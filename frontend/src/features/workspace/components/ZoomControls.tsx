@@ -30,13 +30,14 @@ type SinglePhoto = {
 }
 
 type ZoomProps = {
+  compact?: boolean
   zoom: number
   onZoom: (zoom: number) => void
 } & (SinglePhoto | { onFitAll: () => void })
 
 /** A comparison has one set of buttons, without an overview of any one photo. */
 export function ZoomControls(props: ZoomProps) {
-  const { zoom, onZoom } = props
+  const { zoom, onZoom, compact = false } = props
   const comparing = 'onFitAll' in props
   const photo = comparing ? null : props
   const minZoom = photo?.minZoom ?? 1
@@ -61,11 +62,21 @@ export function ZoomControls(props: ZoomProps) {
         title: zoomed ? t('Fit the photo (Z)') : t('{action} (Z)', { action: closeName }),
         run: () => onZoom(zoomed ? minZoom : closeZoom),
       }
-  const shown = realZoom ? formatPercent(zoom / realZoom) : zoomed ? `${fixed(zoom, 1)}×` : t('Fit')
+  const shown = realZoom
+    ? formatPercent(zoom / realZoom)
+    : zoomed || compact
+      ? `${fixed(zoom, 1)}×`
+      : t('Fit')
+  const middleName = `${shown}, ${toggle.name}`
+  const iconButton = compact ? 'icon-button icon-button--photo' : button
+  const onlyName = compact && photoOnly ? t('Show the controls') : t('Only the photo')
   const percent = (value: number) => `${value * 100}%`
   return (
-    <div data-keep-clear className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
-      {zoomed && photo ? (
+    <div
+      data-keep-clear
+      className={comparing && compact ? undefined : `absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2 ${compact && photoOnly ? 'safe-bottom safe-x' : ''}`}
+    >
+      {zoomed && photo && !compact ? (
         <div
           data-testid="zoom-overview"
           className="relative cursor-pointer touch-none overflow-hidden rounded-md bg-black/60 shadow-lg ring-1 ring-black/30"
@@ -92,47 +103,61 @@ export function ZoomControls(props: ZoomProps) {
         </div>
       ) : null}
       <div
-        role="group"
-        aria-label={t('Zoom')}
-        className="flex overflow-hidden rounded-full bg-black/60"
+        className={
+          compact ? 'phone-bar flex items-center gap-1' : 'flex overflow-hidden rounded-full bg-black/60'
+        }
       >
-        <button
-          type="button"
-          aria-label={t('Zoom out')}
-          title={t('Zoom out (−)')}
-          disabled={!zoomed}
-          onClick={() => onZoom(zoom / PHOTO_ZOOM_STEP)}
-          className={button}
-        >
-          <MinusIcon className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          aria-label={`${shown}, ${toggle.name}`}
-          title={toggle.title}
-          onClick={toggle.run}
-          className={`${button} min-w-14 tabular-nums`}
-        >
-          {shown}
-        </button>
-        <button
-          type="button"
-          aria-label={t('Zoom in')}
-          title={t('Zoom in (+)')}
-          disabled={zoom >= maxZoom - 0.001}
-          onClick={() => onZoom(zoom * PHOTO_ZOOM_STEP)}
-          className={button}
-        >
-          <PlusIcon className="h-4 w-4" aria-hidden="true" />
-        </button>
+        {compact && photoOnly ? null : (
+          <div
+            role="group"
+            aria-label={t('Zoom')}
+            className={compact ? 'flex items-center gap-1' : 'flex'}
+          >
+            <button
+              type="button"
+              aria-label={t('Zoom out')}
+              title={t('Zoom out (−)')}
+              disabled={!zoomed}
+              onClick={() => onZoom(zoom / PHOTO_ZOOM_STEP)}
+              className={iconButton}
+            >
+              <MinusIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label={middleName}
+              title={compact ? middleName : toggle.title}
+              onClick={toggle.run}
+              className={
+                compact
+                  ? 'btn btn--photo min-w-control px-2 tabular-nums'
+                  : `${button} min-w-14 tabular-nums`
+              }
+            >
+              {shown}
+            </button>
+            <button
+              type="button"
+              aria-label={t('Zoom in')}
+              title={t('Zoom in (+)')}
+              disabled={zoom >= maxZoom - 0.001}
+              onClick={() => onZoom(zoom * PHOTO_ZOOM_STEP)}
+              className={iconButton}
+            >
+              <PlusIcon className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
         {onPhotoOnlyChange ? (
           <button
             type="button"
-            aria-label={t('Only the photo')}
-            aria-pressed={photoOnly}
-            title={photoOnly ? t('Show the controls (F)') : t('Only the photo (F)')}
+            aria-label={onlyName}
+            aria-pressed={compact ? undefined : photoOnly}
+            title={
+              compact ? onlyName : photoOnly ? t('Show the controls (F)') : t('Only the photo (F)')
+            }
             onClick={() => onPhotoOnlyChange(!photoOnly)}
-            className={button}
+            className={iconButton}
           >
             <svg
               viewBox="0 0 24 24"

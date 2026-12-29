@@ -55,7 +55,7 @@ export default function ZoomablePhoto({
   onViewChange,
   workspace = false,
   dimmed = false,
-  controls = true,
+  controls,
   overlay,
   ref,
 }: {
@@ -93,6 +93,7 @@ export default function ZoomablePhoto({
   workspace?: boolean
   /** A rejected shot fades without dimming its surroundings or messages. */
   dimmed?: boolean
+  /** Show the zoom buttons. By default only wide layouts have room for them. */
   controls?: boolean
   /** Lies on the photo and moves with it. It is told how much the photo is magnified. */
   overlay?: (zoom: number) => React.ReactNode
@@ -397,8 +398,9 @@ export default function ZoomablePhoto({
           </p>
         )}
       </div>
-      {preview && controls && !compact ? (
+      {preview && (controls ?? !compact) ? (
         <ZoomControls
+          compact={compact}
           zoom={zoom}
           minZoom={1}
           maxZoom={maxZoom}

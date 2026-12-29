@@ -427,6 +427,7 @@ export default function PhotoViewer({
           <ZoomablePhoto
             workspace
             ref={zoomRef}
+            controls
             assetId={photo.asset_id}
             name={photo.original_filename}
             placeholder={placeholder}

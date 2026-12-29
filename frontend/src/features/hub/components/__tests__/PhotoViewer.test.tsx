@@ -102,7 +102,7 @@ it('marks dialog entries in the context menu of the open photo (MENU-3)', () => 
 })
 
 it('reverses a zoom step with either the keyboard or the buttons', () => {
-  mocks.compact = false
+  vi.stubGlobal('innerWidth', 1440)
   show()
   const dialog = screen.getByRole('dialog')
   const zoomOut = screen.getByRole('button', { name: 'Zoom out' })
@@ -126,6 +126,21 @@ it('has its actions with words at the bottom of a phone, and the rest in a menu'
   fireEvent.click(bar.getByRole('button', { name: 'More actions' }))
   for (const name of ['Turn left', 'Turn right', 'Change capture date…', 'Change place…'])
     expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
+})
+
+it('zooms and fits a library photo on a phone without a pinch or a double tap', () => {
+  vi.stubGlobal('innerWidth', 360)
+  show()
+  const zoom = within(screen.getByRole('group', { name: 'Zoom' }))
+  const scale = () => screen.getByAltText('a.jpg').parentElement!.style.transform
+  fireEvent.click(zoom.getByRole('button', { name: 'Zoom in' }))
+  expect(scale()).toContain('scale(1.5)')
+  fireEvent.click(zoom.getByRole('button', { name: 'Zoom out' }))
+  expect(scale()).toContain('scale(1)')
+  fireEvent.click(zoom.getByRole('button', { name: /Look closely/ }))
+  expect(scale()).toContain('scale(2.5)')
+  fireEvent.click(zoom.getByRole('button', { name: /Fit the photo/ }))
+  expect(scale()).toContain('scale(1)')
 })
 
 it('leaves "Only the photo" with the first Escape, and the photo with the second', () => {

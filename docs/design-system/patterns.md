@@ -135,7 +135,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 ## Photos
 
 - Around a photo there is nothing bright or colourful, and nothing covers it without need.
-- "Only the photo" (F) hides all controls. Arrow keys, or a swipe on a phone, go to the next one.
+- "Only the photo" (F) hides the bars and tools. Keep the button to show them again in the same corner. Arrow keys, or a swipe on a phone, go to the next one.
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
 - A photo that stands there without its edits says so after 1 s, at its lower edge (`EditsComing.tsx`).
 - In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, always the nearest photo next, and nothing that has left the grid. [What a tile shows until then](components.md#progress)

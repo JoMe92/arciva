@@ -235,7 +235,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | PHOTO-1 | Around a photo there is nothing bright or colourful. The ground of a photo that is edited is a gray without colour | [Photos](patterns.md#photos) | Eye |
-| PHOTO-2 | Nothing covers a photo without need. "Only the photo" (F) hides all controls | [Photos](patterns.md#photos) | Eye |
+| PHOTO-2 | Nothing covers a photo without need. "Only the photo" hides the bars and tools. Keep a way to show them again | [Photos](patterns.md#photos) | Eye |
 | PHOTO-3 | While a sharper version loads, the smaller one stays visible, and its room is reserved | [Photos](patterns.md#photos) | Eye |
 | PHOTO-4 | Text and icons on a photo are white on `--photo-control`. Without it, no text is put on a photo | [On photos](foundations.md#on-photos) | `designSystem.test.ts` |
 | PHOTO-5 | An open photo has square corners | [Shapes](foundations.md#shapes) | Eye |
@@ -254,7 +254,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | INPUT-2 | A desktop project grid selects on click and opens on double click or Enter. In the library and trash, and on a phone, a click or tap opens a photo until selection starts | [A photo in a grid](interactions.md#a-photo-in-a-grid) | `editSeveral.test.tsx`, `Library.test.tsx`, `Trash.test.tsx`, Eye |
 | INPUT-3 | Holding a finger on a photo in a grid selects it at any screen width and never opens a menu there, as specified in `context-menus` | [A photo in a grid](interactions.md#a-photo-in-a-grid) | `projectGridMenu.test.tsx`, `Library.test.tsx`, Eye |
 | INPUT-4 | An open photo answers the same everywhere: zoom buttons and keys use the same step, wheel and pinch zoom at their place, a drag moves a zoomed photo, a double click or two taps go closer and back, a swipe or the arrow keys lead to the next photo | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, `ZoomablePhoto.test.tsx`, `CompareDialog.test.tsx`, Eye |
-| INPUT-5 | One tap on an open photo hides all controls, and one more brings them back. A computer has the key F and a button for it | [An open photo](interactions.md#an-open-photo) | Eye |
+| INPUT-5 | One tap on an open photo hides the controls, and one more brings them back. In a project and the library there is a button for both steps, also on a phone. F does the same | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, Eye |
 | INPUT-6 | Escape and Android Back leave one visible step at a time, the innermost first, as specified for Back in `mobile-app` | [Three ways in](interactions.md#three-ways-in) | `back.test.tsx`, `firstPage.test.tsx`, Eye |
 | INPUT-7 | The keys of a page work wherever the focus is, and do nothing while somebody writes or while a dialog or menu is open | [Keys](interactions.md#keys) | Eye |
 | INPUT-8 | While files are dragged over a page that takes them, the whole page says what a drop will do. There is always a button that does the same | [Files from the computer](interactions.md#files-from-the-computer) | Eye |

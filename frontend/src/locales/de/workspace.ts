@@ -890,6 +890,7 @@ const texts: Texts = {
   // features/workspace/components/ZoomControls.tsx
   Zoom: 'Zoom',
   'Fit the photo': 'Foto einpassen',
+  'Show the controls': 'Bedienelemente anzeigen',
   'Show the controls (F)': 'Bedienelemente anzeigen (F)',
   // features/workspace/components/photoActions.tsx
   'Print…': 'Drucken…',

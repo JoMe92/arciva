@@ -51,9 +51,9 @@ Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `con
 | | Mouse | Finger | Keys |
 | --- | --- | --- | --- |
 | Next and previous photo in the library and projects | Arrows beside the position below the photo, or a click in the strip | Arrows beside the position in the header, a swipe to the side or a tap in the strip | ← → |
-| Zoom | Wheel, at the place of the pointer; buttons on the photo; double click: 100 %, or back to the whole photo | Pinch, at the place of the fingers; tap twice | + −, and in a project Z like the double click; elsewhere 0 for the whole photo |
+| Zoom | Wheel, at the place of the pointer; buttons on the photo; double click: 100 %, or back to the whole photo | Zoom buttons, pinch at the place of the fingers or tap twice | + −, and in a project Z like the double click; elsewhere 0 for the whole photo |
 | Move a photo that is zoomed | Drag | Drag | |
-| Only the photo | Button beside the zoom | One tap | F |
+| Only the photo | Button beside the zoom | Same button or one tap on the photo | F |
 | Without the edits | Hold the button on the photo | Hold the button | Hold B |
 | Before and after side by side | Button on the photo; drag the line | The same | Y; ← → on the line |
 | Menu | Right-click | Hold | Shift + F10 |
@@ -61,6 +61,7 @@ Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `con
 
 - Zoom goes from the whole photo to its real pixels, and keeps the place under the pointer or the fingers (INPUT-4, specification `mobile-photo-workflow`).
 - The `+` button or key multiplies the current zoom by 1.2, and `−` divides it by 1.2, up to the limits of the photo. The same step applies to all photos in a comparison (INPUT-4).
+- In a project and the library, keep the zoom buttons at the bottom right on a phone too (INPUT-1). The middle button shows the scale and fits a magnified photo. Leave the overview to wide screens. In a comparison, one group in the header zooms all photos together.
 - The photo follows the finger while it swipes, and the next one is already beside it (MOTION-3).
 - The [arrows](components.md#controls-on-photos) stay in sight without hovering, even without the strip or with Info or Edit open. Hide them with the other controls in "Only the photo" and while a [tool on the photo](#tools-on-the-photo) is active (INPUT-1, SCREEN-7, PHOTO-9, EDIT-9).
 - Escape leaves one thing with each press, the innermost first: a menu, a dialog, a tool, "Only the photo", choosing, and at last a view that fills the window (INPUT-6). It never leaves two at once, and never something the user does not see.

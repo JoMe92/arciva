@@ -22,6 +22,8 @@ The compact grid SHALL offer a select mode for choosing several photos and expor
 ### Requirement: Gesture navigation
 The compact detail view and the viewer of the library SHALL support swiping between photos, pinch to zoom, and double tap to toggle zoom. During a swipe the photo SHALL follow the finger, with the neighbouring photo beside it. Zooming SHALL keep the place below the fingers or the pointer where it is, and reach at least the real pixels of the photo.
 
+On compact screens, the open photo in a project or the library and the comparison of photos SHALL also offer visible, named buttons to zoom in, zoom out and fit the photo. The comparison SHALL have one set of buttons for all photos.
+
 #### Scenario: Swipe
 - **WHEN** a user swipes left on an unzoomed photo
 - **THEN** the next photo is shown
@@ -37,6 +39,11 @@ The compact detail view and the viewer of the library SHALL support swiping betw
 #### Scenario: Two fingers
 - **WHEN** a user moves both fingers during a pinch
 - **THEN** the photo follows them
+
+#### Scenario: Zoom without a gesture
+- **WHEN** a user opens a photo in a project or the library on a compact screen
+- **THEN** visible, named buttons let them zoom in, zoom out and fit the magnified photo without a gesture or keyboard
+- **AND** these buttons keep their size while the photo is magnified
 
 #### Scenario: Swipe that is too short
 - **WHEN** a user moves the photo slowly by a tenth of the screen and lifts the finger
@@ -200,6 +207,10 @@ With two to four photos selected in a project, the system SHALL offer to show th
 - **WHEN** a user compares two photos and double taps a face in one of them
 - **THEN** both photos are magnified at the same place and show their real pixels
 
+#### Scenario: Compare without a gesture
+- **WHEN** a user compares photos on a compact screen
+- **THEN** one visible group of buttons zooms in, zooms out and fits all the photos together
+
 #### Scenario: Cropped photo
 - **WHEN** a photo of a comparison or a slideshow was cropped to a square
 - **THEN** it is shown as a square, and nothing in it is stretched
@@ -237,7 +248,11 @@ The system SHALL show the photos of a project one after the other on the whole s
 - **THEN** the slideshow ends and the project is shown as before
 
 ### Requirement: Photo on the whole screen
-A single tap on an open photo SHALL hide all controls, in projects and in the library, and the next one SHALL show them again. On computers, the key F and a button SHALL do the same. Swiping, pinching, double tap and the keys for ratings SHALL keep working.
+A single tap on an open photo SHALL hide the bars and tools, in projects and in the library, and the next one SHALL show them again. A visible button on both compact and wide screens and the key F SHALL do the same. Swiping, pinching, double tap and the keys for ratings SHALL keep working.
+
+#### Scenario: Show the controls again without a gesture
+- **WHEN** a user chooses "Only the photo" on a compact screen
+- **THEN** the zoom buttons disappear and a named button stays in reach to show the controls again without changing the photo or its zoom
 
 #### Scenario: Phone held sideways
 - **WHEN** a user taps an open photo at 844×390

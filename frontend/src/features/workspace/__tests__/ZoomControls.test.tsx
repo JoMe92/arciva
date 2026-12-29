@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { expect, it, vi } from 'vitest'
+import { DetailView } from '../components/Views'
 import { ZoomControls } from '../components/ZoomControls'
 import { DetailView } from '../components/Views'
 import type { Photo } from '../types'
@@ -30,6 +32,38 @@ const props = {
   ratio: 1.5,
   children: null,
 }
+
+it('offers zoom and a way into and out of Only the photo in a compact project', () => {
+  const photo = { id: 'a', name: 'a.jpg', type: 'JPEG', previewSrc: '/a.jpg' } as Photo
+  function ProjectPhoto() {
+    const [zoom, setZoom] = useState(1)
+    const [only, setOnly] = useState(false)
+    return (
+      <DetailView
+        compact
+        items={[photo]}
+        index={0}
+        setIndex={vi.fn()}
+        showFilmstrip={false}
+        zoom={zoom}
+        onZoomChange={setZoom}
+        photoOnly={only}
+        onPhotoOnlyChange={setOnly}
+      />
+    )
+  }
+  render(<ProjectPhoto />)
+  const button = (name: string | RegExp) => screen.getByRole('button', { name })
+  expect(button('Zoom out')).toBeDisabled()
+  fireEvent.click(button('Zoom in'))
+  expect(button('Zoom out')).toBeEnabled()
+  expect(screen.queryByTestId('zoom-overview')).not.toBeInTheDocument()
+  fireEvent.click(button('Only the photo'))
+  expect(screen.queryByRole('group', { name: 'Zoom' })).not.toBeInTheDocument()
+  fireEvent.click(button('Show the controls'))
+  fireEvent.click(button(/Fit the photo/))
+  expect(button('Zoom out')).toBeDisabled()
+})
 
 it('says how large the pixels are, and changes between the whole photo and 100 %', () => {
   const onZoom = vi.fn()

@@ -1,7 +1,9 @@
 """Regression tests for the local checks and the frontend PR workflow."""
 
+import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -50,6 +52,22 @@ class CheckTests(unittest.TestCase):
                     check.changed_files("HEAD"),
                     ({"before", "after", "edited", "new file"}, {"edited"}),
                 )
+
+    def test_prefers_the_active_environment_over_the_one_of_the_checkout(self) -> None:
+        with tempfile.TemporaryDirectory() as repo, patch.dict("os.environ"):
+            os.environ.pop("CONDA_PREFIX", None)
+            own = Path(repo, ".venv", "bin", "python")
+            with (
+                patch.object(check, "__file__", str(Path(repo, "tools", "check.py"))),
+                patch.object(check.sys, "base_prefix", "/usr"),
+                patch.object(check.sys, "prefix", "/usr"),
+            ):
+                self.assertEqual(check.python(), sys.executable)
+                own.parent.mkdir(parents=True)
+                own.touch()
+                self.assertEqual(check.python(), str(own.resolve()))
+                with patch.object(check.sys, "prefix", "/active"):
+                    self.assertEqual(check.python(), sys.executable)
 
     def test_backend_test_names_need_only_two_frontend_files(self) -> None:
         paths = {"backend/tests/test_accounts.py", "backend/app/models.py"}

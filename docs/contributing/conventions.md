@@ -36,6 +36,8 @@ python -m pytest -q backend/tests/test_accounts.py -x
 pnpm --filter ./frontend test --run --maxWorkers=2 src/shared/trapTab.test.tsx
 ```
 
+`python3 tools/setup_worktree.py` prepares [a fresh worktree](../backend/dev-guide.md#a-worktree-for-tests), and `.venv/bin/python` is then its environment.
+
 Vitest without `--run` watches for changes in an interactive terminal. Use it for an editing session and stop it afterwards. Reuse installed packages. Install again after a dependency or lockfile change. Use [pnpm 12](../frontend/setup.md#install-the-packages) and run `npm ci` in `website/` before its first test.
 
 ### Before a pull request or handoff
@@ -69,13 +71,15 @@ Run the full checks below for each affected part when changing shared infrastruc
 | Website, in `website/` | `npm ci`, `npm test` |
 | Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
 
+The first run of the Rust checks builds all packages. Worktrees can share them with `export CARGO_TARGET_DIR=~/.cache/arciva-dev/target`.
+
 CI uses `black` 24.3.0. It runs the backend tests in several processes, and those marked `alone` afterwards, see [Test](../backend/dev-guide.md#test). If a frontend test starts reading a file outside `frontend/`, update the workflow paths and `external_tests` in `tools/check.py` together.
 
 ## CI
 
 | Workflow | Task |
 | --- | --- |
-| `backend-ci.yml` | Checks and tests for Python and Rust |
+| `backend-ci.yml` | Checks the style and the Rust module, and beside that runs the backend tests with SQLite and with PostgreSQL. Only pushes to `develop` and `main` save the built Rust packages, and pull requests use those |
 | `frontend-ci.yml` | For pull requests confined to backend, docs and specifications, run only the frontend tests that read those inputs. The design rules only read the names of Python tests, so editing one in place needs no frontend run. Other matching changes and pushes to develop and main run lint, tests and both builds, including the [Dockerfile](../installation.md#option-a-build-it-yourself). |
 | `interface-texts.yml` | Runs the tests of the backend that read the interface and the app |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |

@@ -81,6 +81,9 @@ import {
   type WorkspaceFilterControls,
 } from './types'
 import { activeFilters } from './activeFilters'
+import { fetchProjectFeedback } from '../../shared/api/galleries'
+import { matchesClient, withFeedback, type ClientFilter } from './clientFeedback'
+import { useClientRequests } from './components/ClientRequests'
 import {
   createCropDraft,
   cropFromDraft,
@@ -188,6 +191,7 @@ import {
   type Suggestions,
 } from '../ai/suggestions'
 import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
+import { selectedInOrder } from '../../shared/selectedInOrder'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
 import { HistogramBar } from './components/PhotoTonesPanel'
@@ -1558,12 +1562,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     enabled: Boolean(id) && canDo('ai'),
     staleTime: 60_000,
   })
+  const [clientFilter, setClientFilter] = useState<ClientFilter | null>(null)
+  const feedback = useQuery({
+    queryKey: ['project-feedback', id],
+    queryFn: ({ signal }) => fetchProjectFeedback(id!, signal),
+    enabled: Boolean(id && anyPhotos) && canDo('galleries'),
+    retry: false,
+    refetchInterval: 60_000,
+  })
   const displayPhotos: Photo[] = useMemo(() => {
     const marked = photos.map((photo) =>
       suggestions[photo.id]?.discard ? { ...photo, aiDiscard: true } : photo
     )
-    return waitingLast(stackPairsEnabled ? stackPairs(marked) : marked)
-  }, [photos, stackPairsEnabled, suggestions])
+    return withFeedback(waitingLast(stackPairsEnabled ? stackPairs(marked) : marked), feedback.data)
+  }, [photos, stackPairsEnabled, suggestions, feedback.data])
 
   // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
@@ -1643,6 +1655,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setShowVideos(true)
     setShowExports(true)
     setOnlyPicked(false)
+    setClientFilter(null)
     setHideRejected(true)
     setOnlyHere(false)
     clearDateFilter()
@@ -1660,6 +1673,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const { matches, ranks } = finder
   const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
+      if (clientFilter && !matchesClient(p, clientFilter)) return false
       if (
         matches &&
         !matches.has(p.id) &&
@@ -1693,6 +1707,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return shown.sort((a, b) => rank(a) - rank(b))
   }, [
     displayPhotos,
+    clientFilter,
     matches,
     ranks,
     selectedDateKey,
@@ -1715,10 +1730,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => arrangeStacks(filtered, stacks.byPhoto, stacks.open),
     [filtered, stacks.byPhoto, stacks.open]
   )
-  const smallPictures = useMemo(
-    () => visible.flatMap(({ thumbSrc }) => (thumbSrc ? [thumbSrc] : [])),
-    [visible]
-  )
+  // A step to the next photo changes neither the positions nor the counts.
+  const { positions, smallPictures, missingCount, picked } = useMemo(() => {
+    const positions = new Map<string, number>()
+    const smallPictures: string[] = []
+    let missingCount = 0
+    let picked = 0
+    visible.forEach((photo, index) => {
+      positions.set(photo.id, index)
+      if (photo.thumbSrc) smallPictures.push(photo.thumbSrc)
+      if (isNotUploaded(photo)) missingCount++
+      if (photo.picked) picked++
+    })
+    return { positions, smallPictures, missingCount, picked }
+  }, [visible])
   // The handle would end at the last photo that is loaded.
   const sortedByDate =
     photosComplete && !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
@@ -1730,10 +1755,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [sortedByDate, dayChosen, visible]
   )
 
-  const selectedPhotos = useMemo(() => {
-    if (!selectedPhotoIds.size) return []
-    return visible.filter((photo) => selectedPhotoIds.has(photo.id))
-  }, [visible, selectedPhotoIds])
+  const selectedPhotos = useMemo(
+    () => selectedInOrder(visible, positions, selectedPhotoIds),
+    [visible, positions, selectedPhotoIds]
+  )
 
   useEffect(() => {
     // Rejected photos may be hidden at once. Another photo must not take their place.
@@ -1748,19 +1773,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   // Keys can come faster than the screen is drawn. They belong to the photo that was asked
   // for last, so the handlers read these instead of what was drawn.
-  const visibleRef = useRef(visible)
+  const visibleRef = useRef({ list: visible, positions })
   const selectedRef = useRef(selectedPhotoIds)
   const requestedRef = useRef(current)
   useLayoutEffect(() => {
-    visibleRef.current = visible
+    visibleRef.current = { list: visible, positions }
     selectedRef.current = selectedPhotoIds
     requestedRef.current = current
-  }, [visible, selectedPhotoIds, current])
+  }, [visible, positions, selectedPhotoIds, current])
 
   const gridRef = useRef<GridHandle | null>(null)
   /** Opens or selects the photo at a place of the list. */
   const goTo = useCallback((index: number, focus = true) => {
-    const list = visibleRef.current
+    const { list } = visibleRef.current
     const next = Math.max(0, Math.min(index, list.length - 1))
     const photo = list[next]
     if (!photo) return
@@ -1779,10 +1804,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** The photos a key applies to. */
   const keyTargets = useCallback(() => {
-    const list = visibleRef.current
-    const selected = selectedRef.current
+    const { list, positions } = visibleRef.current
     // What was just rejected may be hidden and still selected.
-    const targets = list.filter((photo) => selected.has(photo.id))
+    const targets = selectedInOrder(list, positions, selectedRef.current)
     const open = list[requestedRef.current]
     return targets.length ? targets : open ? [open] : []
   }, [])
@@ -1791,15 +1815,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** Marks photos, and goes on to the next one if the user wants that. */
   const mark = useCallback(
     (targets: ReadonlySet<string>, patch: InteractionPatch, goOn = nextAfterRating) => {
-      const list = visibleRef.current
-      const [first] = targets
-      const index = list.findIndex((photo) => photo.id === first)
+      const { list, positions } = visibleRef.current
       applyInteraction(targets, patch)
       if (!goOn || targets.size !== 1 || !givesMark(patch)) return
       // Phones rate in the grid only while photos are being selected.
       if (isMobileLayout && view === 'grid') return
       // If the filters hide the photo now, the next one keeps its place in the shorter list.
-      if (index >= 0 && index + 1 < list.length) goTo(index + 1)
+      const [first] = targets
+      const index = positions.get(first)
+      if (index !== undefined && index + 1 < list.length) goTo(index + 1)
     },
     [applyInteraction, goTo, isMobileLayout, nextAfterRating, view]
   )
@@ -1808,7 +1832,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (patch: InteractionPatch, without?: InteractionPatch, goOn?: boolean) => {
       const targets = keyTargets()
       if (!targets.length) return
-      const marked = new Map(photosRef.current.map((photo) => [photo.id, photo]))
+      // Two key presses can arrive before the first change has been drawn.
+      const marked =
+        photosRef.current === photos
+          ? photoById
+          : new Map(photosRef.current.map((photo) => [photo.id, photo]))
       const all = targets.every(({ id }) =>
         (Object.keys(patch) as (keyof InteractionPatch)[]).every(
           (key) => marked.get(id)?.[key] === patch[key]
@@ -1819,7 +1847,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!all || goOn) mark(ids, patch, goOn)
       else if (without) mark(ids, without)
     },
-    [keyTargets, mark]
+    [keyTargets, mark, photos, photoById]
   )
 
   useEffect(() => {
@@ -1841,14 +1869,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [location.key, setStackOpen, wantedStack])
   useEffect(() => {
     if (!wantedPhotoId || shownWantedRef.current === location.key) return
-    const index = visible.findIndex((photo) => photo.id === wantedPhotoId)
-    if (index < 0) return
+    const index = positions.get(wantedPhotoId)
+    if (index === undefined) return
     shownWantedRef.current = location.key
     currentPhotoIdRef.current = wantedPhotoId
     setCurrent(index)
     setDesktopView('detail')
     setSelectedPhotoIds(new Set([wantedPhotoId]))
-  }, [location.key, visible, wantedPhotoId])
+  }, [location.key, positions, wantedPhotoId])
 
   useEffect(() => {
     setSelectedPhotoIds((prev) => {
@@ -1858,11 +1886,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         selectionAnchorRef.current = null
         return new Set<string>()
       }
-      const allowed = new Set(visible.map((p) => p.id))
       let changed = false
       const next = new Set<string>()
       prev.forEach((id) => {
-        if (allowed.has(id)) {
+        if (positions.has(id)) {
           next.add(id)
         } else {
           changed = true
@@ -1887,7 +1914,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       return changed ? next : prev
     })
-  }, [visible, current])
+  }, [visible, positions, current])
 
   const selectionSizeRef = useRef(0)
   useEffect(() => {
@@ -1910,8 +1937,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       return
     }
     // The others were rejected and are hidden now. The last one stays selected.
-    const left = visible.findIndex((item) => selectedPhotoIds.has(item.id))
-    if (previousSize > 1 && left >= 0) {
+    const [remaining] = selectedPhotoIds
+    const left = positions.get(remaining)
+    if (previousSize > 1 && left !== undefined) {
       setCurrent(left)
       return
     }
@@ -1921,12 +1949,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     lastSelectedPhotoIdRef.current = photo.id
     selectionAnchorRef.current = photo.id
-  }, [current, visible, view, selectedPhotoIds])
+  }, [current, visible, positions, view, selectedPhotoIds])
 
   /** Follows every number of photos until all of them are known. */
   const soFar = photosComplete ? '' : ` ${t('so far')}`
   const hasPhonePhotos = useMemo(() => photos.some((p) => p.source === 'phone'), [photos])
   const filterControls: WorkspaceFilterControls = {
+    clientError: feedback.error && !isGone(feedback.error) ? feedback.error.message : undefined,
+    clients:
+      feedback.data?.length || clientFilter
+        ? { filter: clientFilter, change: setClientFilter }
+        : undefined,
     minStars,
     setMinStars,
     filterColor,
@@ -1958,7 +1991,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ...(onlyHere ? [{ label: t('Only on this phone'), onRemove: () => setOnlyHere(false) }] : []),
   ]
   const filtersActive = currentFilters.length > 0
-  const missingCount = visible.filter(isNotUploaded).length
   const missingLabel = missingCount ? t(', {count} not uploaded', { count: missingCount }) : ''
   // Closed stacks count as one photo, as in the grid.
   const unfilteredCount = useMemo(
@@ -1981,7 +2013,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!id || !visible.length) return
     const wanted = lastPhotoRef.current && photoIdNow(lastPhotoRef.current)
     if (wanted) {
-      const index = visible.findIndex((photo) => photo.id === wanted)
+      const index = positions.get(wanted) ?? -1
       // It may only come with the rest of a long list. Whoever moves on does not wait.
       if (index < 0 && !photosComplete && current === 0) return
       lastPhotoRef.current = null
@@ -1992,11 +2024,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
     }
     rememberVisit(id, { view: desktopView, photoId: visible[current]?.id ?? null })
-  }, [current, desktopView, goTo, id, photosComplete, visible])
+  }, [current, desktopView, goTo, id, photosComplete, positions, visible])
 
   // Not a filter for the user, but still the reason why the numbers differ.
-  const hiddenRejects =
-    !filtersActive && hideRejected ? displayPhotos.filter((photo) => photo.rejected).length : 0
+  const hiddenRejects = useMemo(
+    () =>
+      !filtersActive && hideRejected ? displayPhotos.filter((photo) => photo.rejected).length : 0,
+    [displayPhotos, filtersActive, hideRejected]
+  )
   const showRejects = () => setHideRejected(false)
 
   const applyChanges = useCallback(async () => {
@@ -2006,11 +2041,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** Selects everything from the photo where the selection began. */
   const extendSelection = useCallback((index: number) => {
-    const list = visibleRef.current
+    const { list, positions } = visibleRef.current
     const to = Math.max(0, Math.min(index, list.length - 1))
-    const start = list.findIndex((photo) => photo.id === selectionAnchorRef.current)
     if (!list[to]) return
-    const from = start < 0 ? requestedRef.current : start
+    const anchor = selectionAnchorRef.current
+    const from = (anchor ? positions.get(anchor) : undefined) ?? requestedRef.current
     selectionAnchorRef.current = list[from].id
     lastSelectedPhotoIdRef.current = list[to].id
     requestedRef.current = to
@@ -2107,7 +2142,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       const grid = gridRef.current
       const at = requestedRef.current
-      const last = visibleRef.current.length - 1
+      const last = visibleRef.current.list.length - 1
       const rowOf = (index: number) => Math.floor(index / (grid?.columns ?? 1))
       const places: Record<string, number | undefined> = {
         ArrowRight: at + 1,
@@ -2234,8 +2269,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             lastSelectedPhotoIdRef.current ??
             (prev.size ? (prev.values().next().value ?? null) : null)
           if (anchorId) {
-            const anchorIndex = visible.findIndex((item) => item.id === anchorId)
-            if (anchorIndex !== -1) {
+            const anchorIndex = positions.get(anchorId)
+            if (anchorIndex !== undefined) {
               const start = Math.min(anchorIndex, idx)
               const end = Math.max(anchorIndex, idx)
               const next = new Set<string>()
@@ -2273,7 +2308,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suppressSelectionSyncRef.current = false
       }
     },
-    [visible, current]
+    [visible, positions, current]
   )
   /** For everything that means all photos. Otherwise it would leave most of them out. */
   const allLoaded = useCallback(() => {
@@ -2282,9 +2317,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [photosComplete])
   const selectAll = useCallback(() => {
     if (!visible.length || !allLoaded()) return
-    setSelectedPhotoIds(new Set(visible.map((photo) => photo.id)))
+    setSelectedPhotoIds(new Set(positions.keys()))
     setSelectionEmpty(false)
-  }, [allLoaded, visible])
+  }, [allLoaded, positions, visible])
   useEditShortcuts({ onSelectAll: view === 'grid' ? selectAll : undefined })
   const toggleSelecting = () => {
     if (selecting) handlePhotoSelect(current)
@@ -2956,9 +2991,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const chosen = selectedPhotos.filter(({ type, onPhone }) => type !== 'VIDEO' && !onPhone)
     develop(all ? chosen.map((photo) => photo.id) : [currentAssetId], kind, part)
   }
-  const undeveloped = visible.filter(
-    ({ id: photoId, type, onPhone }) =>
-      type !== 'VIDEO' && !onPhone && !quickFixStateByPhoto[photoId]?.film
+  const currentFilm = currentQuickFixState?.film
+  // A development can be changed and removed, even if the tools for film are hidden.
+  const filmOffered = analogTools || Boolean(currentFilm)
+  const undeveloped = useMemo(
+    () =>
+      filmOffered
+        ? visible.filter(
+            ({ id: photoId, type, onPhone }) =>
+              type !== 'VIDEO' && !onPhone && !quickFixStateByPhoto[photoId]?.film
+          )
+        : [],
+    [filmOffered, visible, quickFixStateByPhoto]
   )
   const developAll = () => {
     if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
@@ -3351,9 +3395,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const localUrl = currentPhoto
     ? developedPreview(currentPhoto, currentQuickFixState) || currentPhoto.thumbSrc
     : null
-  const currentFilm = currentQuickFixState?.film
-  // A development can be changed and removed, even if the tools for film are hidden.
-  const filmOffered = analogTools || Boolean(currentFilm)
   // The tools for film alone say nothing about this photo.
   const scanned = Boolean(currentFilm) || Object.keys(currentAssetDetail?.film ?? {}).length > 0
   const turnOnAnalogTools = useCallback(() => {
@@ -3876,6 +3917,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const turnChosen = acting && possibleFor('turn', selectedPhotos) ? turnSelection : undefined
   const removeChosen =
     acting && possibleFor('remove-from-project', selectedPhotos) ? handleRemovePhotos : undefined
+  const hasServerPhoto = (list: Photo[]) => list.some(({ onPhone }) => !onPhone)
   const onServer = (list: Photo[]) => list.filter(({ onPhone }) => !onPhone)
   const leftOutOf = (list: Photo[]) => list.length - onServer(list).length
   const actedOn = actionCount > 0 ? selectedPhotos : visible
@@ -3971,6 +4013,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
   ])
 
+  const requests = useClientRequests(
+    currentPhoto,
+    shownQuickFixState,
+    currentDetailAspectRatio,
+    () => {
+      if (!isMobileLayout) {
+        setRightPanelCollapsed(false)
+        setView('detail')
+      } else if (activeMobilePanel === 'photos') selectMobilePanel('details')
+    }
+  )
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
   const editorShown =
     !photoOnly && (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
@@ -3987,6 +4040,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         />
       )}
       <LiveDetailView
+        clientMarks={!comparing && localTool?.type !== 'film' ? requests?.overlay : null}
         live={liveQuickFix}
         items={detailItems}
         index={current}
@@ -4095,11 +4149,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           ? 'details'
           : null
   const rollOfSelection = applyToSelection && selectedPhotos.length > 1
-  const rollIds = (rollOfSelection ? selectedPhotos : visible).flatMap(({ id: photoId }) =>
-    photoId !== currentAssetId && quickFixStateByPhoto[photoId]?.film?.kind === currentFilm?.kind
-      ? photoId
-      : []
-  )
+  const roll = rollOfSelection ? selectedPhotos : visible
+  const rollIds = useMemo(() => {
+    if (!currentFilm) return []
+    return roll.flatMap(({ id: photoId }) =>
+      photoId !== currentAssetId && quickFixStateByPhoto[photoId]?.film?.kind === currentFilm.kind
+        ? photoId
+        : []
+    )
+  }, [currentAssetId, currentFilm, quickFixStateByPhoto, roll])
   const filmTool: FilmToolProps | null =
     filmOffered && !openOnPhone
       ? {
@@ -4153,6 +4211,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : undefined
   const renderMobileInspector = (tab: InspectorTab) => (
     <PhotoPanel
+      requests={requests}
       collapsed={false}
       onCollapse={() => {}}
       onExpand={() => {}}
@@ -4186,7 +4245,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     />
   )
   const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
-  const picked = visible.filter((photo) => photo.picked).length
   const photoPosition = finder.meaning.unanswered
     ? ''
     : [
@@ -4221,7 +4279,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     shownCount: photosComplete ? visible.length : undefined,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
     onCompose:
-      onServer(composedPhotos).length && !cropping
+      hasServerPhoto(composedPhotos) && !cropping
         ? () => setComposing(forDraft(composedPhotos))
         : undefined,
     onCopyEdits: canCopyEdits ? copyEdits : undefined,
@@ -4241,11 +4299,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onChangeFilmData:
       analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
     onPrint:
-      onServer(actedOn).length && !cropping
+      hasServerPhoto(actedOn) && !cropping
         ? () => (actionCount > 0 || allLoaded()) && setPrinting(true)
         : undefined,
     onShareGallery:
-      onServer(sharedPhotos).length && !cropping
+      hasServerPhoto(sharedPhotos) && !cropping
         ? () => (actionCount > 1 || allLoaded()) && setSharing(true)
         : undefined,
     // Above the grid, it is a button.
@@ -4726,6 +4784,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
             {photoOnly ? null : (
               <PhotoPanel
+                requests={requests}
                 collapsed={rightPanelCollapsed}
                 onCollapse={() => setRightPanelCollapsed(true)}
                 onExpand={() => setRightPanelCollapsed(false)}

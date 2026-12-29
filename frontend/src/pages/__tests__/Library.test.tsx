@@ -23,6 +23,8 @@ import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
 import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
+import german from '../../locales/de'
+import { setTexts, t } from '../../shared/i18n'
 import { ThemeProvider } from '../../shared/theme'
 import { LibraryUpdates } from '../../features/hub/libraryUpdates'
 import { expectChanges } from '../../shared/hooks/useChanges'
@@ -717,7 +719,9 @@ describe('Library', () => {
 
     await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['two']))
     await waitFor(() => expect(screen.queryByRole('button', { name: /^two.jpg/ })).toBeNull())
-    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    expect(undo.closest('[role="status"]')).toHaveTextContent('1 photo moved to the trash.')
+    fireEvent.click(undo)
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
   })
 
@@ -835,18 +839,61 @@ describe('Library', () => {
     expect(screen.getByText('3 selected')).toBeInTheDocument()
   })
 
-  it('keeps what was selected if the trash fails, and offers another try', async () => {
-    vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))
-    renderLibrary()
-    await tile('one')
-    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
-    fireEvent.click(await tile('one'))
-    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/)
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText('1 photo moved to the trash.')).toBeInTheDocument()
-  })
+  // The path in the design system (SEL-9, KEY-12) works by name and state alone.
+  it.each([
+    { width: 1440, language: 'en', count: '2 selected', name: 'Move to trash' },
+    { width: 390, language: 'de', count: '2 ausgewählt', name: 'In den Papierkorb' },
+  ])(
+    'keeps the same targets through retry and undo at $width px ($language)',
+    async ({ width, language, count, name }) => {
+      window.innerWidth = width
+      const all = { assets: [photo('one'), photo('two'), photo('three')], total: 3, buckets: [] }
+      fetchAssets.mockResolvedValue(all)
+      vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))
+      const checkSelection = async () => {
+        expect(
+          await screen.findByText(count, { selector: '[aria-live="polite"]' })
+        ).toBeInTheDocument()
+        expect(await tile('one')).toHaveAttribute('aria-pressed', 'true')
+        expect(await tile('two')).toHaveAttribute('aria-pressed', 'true')
+        expect(await tile('three')).toHaveAttribute('aria-pressed', 'false')
+      }
+      try {
+        if (language === 'de') setTexts(german.texts, german.fromServer)
+        renderLibrary()
+        await tile('one')
+        fireEvent.click(screen.getByRole('button', { name: t('Select') }))
+        fireEvent.click(await tile('one'))
+        fireEvent.click(await tile('two'))
+        await checkSelection()
+        const actions =
+          width === 390 ? within(screen.getByRole('group', { name: t('Selected photos') })) : screen
+        fireEvent.click(actions.getByRole('button', { name }))
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent('No connection')
+        expect(moveToTrash).toHaveBeenCalledExactlyOnceWith(['one', 'two'])
+        await checkSelection()
+
+        fetchAssets.mockResolvedValue({ assets: [photo('three')], total: 1, buckets: [] })
+        fireEvent.click(within(alert).getByRole('button', { name: t('Try again') }))
+        const undo = await screen.findByRole('button', { name: t('Undo') })
+        expect(undo.closest('[role="status"]')).toHaveTextContent(
+          language === 'de' ? '2 Fotos in den Papierkorb gelegt.' : '2 photos moved to the trash.'
+        )
+        expect(moveToTrash).toHaveBeenCalledTimes(2)
+        expect(moveToTrash).toHaveBeenLastCalledWith(['one', 'two'])
+        expect(screen.queryByRole('button', { name: /^(one|two)\.jpg/ })).toBeNull()
+        expect(await tile('three')).toBeVisible()
+        fetchAssets.mockResolvedValue(all)
+        fireEvent.click(undo)
+        expect(await tile('one')).toBeVisible()
+        expect(await tile('two')).toBeVisible()
+        expect(restoreFromTrash).toHaveBeenCalledExactlyOnceWith(['one', 'two'])
+      } finally {
+        setTexts({})
+      }
+    }
+  )
 
   it('shows the photos again if the server refuses', async () => {
     vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))

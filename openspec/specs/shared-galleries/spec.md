@@ -43,7 +43,7 @@ Before a gallery is made, the user SHALL choose between the internet and this se
 - **THEN** the internet cannot be chosen, and the dialog says who can set it up
 
 ### Requirement: The main action follows from the state
-After a gallery was made, in the list and on its page, the main action SHALL be to copy the link if others can open it. If it can only be opened on this computer, the main action SHALL be to put it on the internet, and its link SHALL NOT be offered to be copied. While photos are uploaded, the number of those that have arrived SHALL be shown. The share sheet of the device SHALL only be offered on touch devices; others get a message to copy with the link and its end, which says that there is a password, but not which one.
+In the dialog, list and gallery page, the main action SHALL copy the link if others can open it. For a link limited to this computer, it SHALL put the gallery on the internet and copying the link SHALL NOT be offered. Uploads SHALL show how many photos have arrived. Only touch devices SHALL offer the share sheet. Other devices SHALL offer a message to copy with the link, its end and whether it needs a password, without the password itself.
 
 #### Scenario: Only on this computer
 - **WHEN** a gallery was made at `localhost`
@@ -54,7 +54,7 @@ After a gallery was made, in the list and on its page, the main action SHALL be 
 - **THEN** the message says that the password follows separately, and does not contain it
 
 ### Requirement: Put a gallery on the internet later
-The owner of a gallery SHALL be able to move it from this server to the gallery host. Title, photos, end and options SHALL stay. The gallery SHALL get a new link, the old one SHALL stop working at once, and the user SHALL be told before. Visitors, selections, stars, comments and messages from before SHALL stay with the owner, together with those that follow, and SHALL be marked as from before. Nothing that is fetched from the gallery host SHALL replace them. Visitors SHALL begin anew with the new link, and the user SHALL be told. The password SHALL stay. If its hash is of an earlier version, which the gallery host cannot check, it SHALL be entered again, and the gallery SHALL never be published without one instead.
+The owner SHALL be able to move a gallery to the gallery host with its title, photos, end and options. The old link SHALL stop working at once. The owner SHALL be told beforehand that the link changes and visitors start anew. Earlier visitors, selections, stars, comments and messages SHALL stay marked as earlier beside new feedback, even after fetching from the host. The password SHALL stay or, for an incompatible older hash, be required again before publishing.
 
 #### Scenario: Feedback from before
 - **WHEN** visitors have selected, rated and commented photos, and the owner puts the gallery on the internet
@@ -263,3 +263,22 @@ If the owner allows it, visitors SHALL be able to give stars, to comment on phot
 #### Scenario: Different opinions
 - **WHEN** the owner gave a photo two stars and a visitor gives it five
 - **THEN** the two stars of the owner stay
+
+### Requirement: Client comments while editing
+The owner SHALL be able to read a photo's comments in a project, answer in the corresponding gallery, and close or reopen a visitor's comment. This SHALL work for local and hosted galleries, including earlier comments kept after a move. Answers SHALL belong to the current link. Neither loading the comments nor showing marks SHALL change any edits, ratings or picks.
+
+#### Scenario: Several galleries
+- **WHEN** a photo has comments from two galleries and the photographer answers in one
+- **THEN** only that gallery receives the answer, even if the visitors or comments have identical names or numbers
+
+#### Scenario: Mark on an earlier copy
+- **WHEN** a visitor marks a place on a copy and the photographer recrops, mirrors or turns the photo, even if the gallery has since been updated
+- **THEN** the mark follows the same place in the editor and can be hidden, and the comment says when the place is outside the crop
+
+#### Scenario: Older gallery with no recorded crop
+- **WHEN** Arciva cannot establish where an older mark belongs
+- **THEN** the text stays readable and a message explains why the editor cannot show the mark
+
+#### Scenario: Private framing
+- **WHEN** a gallery is published
+- **THEN** only the owner's server keeps the crop and turn used for mapping marks, and neither visitors nor the host receive them

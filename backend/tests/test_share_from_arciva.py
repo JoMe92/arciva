@@ -139,6 +139,16 @@ async def test_publish_see_and_answer(
     assert detail["visitors"][0]["message"] == "Done"
     comment = detail["comments"][0]
     assert (comment["name"], comment["shape"]) == ("Jana", said["shape"])
+    assert comment["frame"] == {"turn": 0}
+    grid = await client.get(f"/v1/galleries/project/{add_photo.project_id}")
+    assert grid.json() == [
+        {
+            "asset_id": str(second.id),
+            "chosen": True,
+            "open_comments": 1,
+            "galleries": [gallery["id"]],
+        }
+    ]
     assert (await client.post(f"{url}/seen")).is_success
 
     answer = {"number": 2, "text": "Will do"}

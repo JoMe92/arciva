@@ -124,28 +124,33 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   for (const { number } of comments)
     if (number !== null) talked.set(number, (talked.get(number) ?? 0) + 1)
   const general = comments.filter((comment) => comment.number === null)
-  const chosen = photos.filter((photo) => photo.chosen).length
   const lists: Record<Filter, Photo[]> = {
     all: photos,
     chosen: photos.filter((photo) => photo.chosen),
     comments: photos.filter((photo) => talked.has(photo.number)),
   }
+  const chosen = lists.chosen.length
   const shown = lists[filter]
-  const selected = shown.filter((photo) => photo.chosen)
+  const selected = filter === 'comments' ? shown.filter((photo) => photo.chosen) : lists.chosen
   const mayDownload = canDownload(gallery)
   const maySelect = canSelect(gallery)
   const isSelecting = selecting && maySelect
   /** What has arrived already, but does not say that the visitor is done. */
   const said = comments.some((comment) => comment.mine) || photos.some((photo) => photo.stars > 0)
 
-  const toggle = (photo: Photo, range: boolean) => {
+  const toggle = (photo: Photo, to: number, range: boolean) => {
     setCleared([])
-    const numbers = shown.map(({ number }) => number)
-    const from = numbers.indexOf(last.current ?? -1)
-    const to = numbers.indexOf(photo.number)
+    const previous = last.current
     last.current = photo.number
-    if (!range || from < 0) void visit.mark(photo, { chosen: !photo.chosen })
-    else void visit.choose(numbers.slice(Math.min(from, to), Math.max(from, to) + 1), true)
+    const from =
+      range && previous !== null ? shown.findIndex((item) => item.number === previous) : -1
+    if (from < 0) void visit.mark(photo, { chosen: !photo.chosen })
+    else {
+      const first = Math.min(from, to)
+      const numbers: number[] = []
+      for (let i = first; i <= Math.max(from, to); i++) numbers.push(shown[i].number)
+      void visit.choose(numbers, true)
+    }
   }
   const selectAll = () => {
     setCleared([])
@@ -314,7 +319,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           {shown.length ? (
             // Rows of equal height: each photo grows with its shape.
             <ul className="flex flex-wrap gap-1 px-1 pb-8 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:px-6 lg:[--row:17rem]">
-              {shown.map((photo) => (
+              {shown.map((photo, index) => (
                 <Tile
                   key={photo.number}
                   visit={visit}
@@ -322,7 +327,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                   photo={photo}
                   comments={talked.get(photo.number) ?? 0}
                   selecting={isSelecting}
-                  onToggle={(range) => toggle(photo, range)}
+                  onToggle={(range) => toggle(photo, index, range)}
                   onOpen={() =>
                     setOpen({
                       number: photo.number,

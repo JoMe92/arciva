@@ -47,28 +47,34 @@ Walk through tasks, not through pages. A task is what somebody came for:
 
 Do each one also with something going wrong: without a connection, with a slow one, with a file that cannot be read, and by leaving in the middle.
 
+Repeat the critical step using only [roles, names and states](agents.md#reading-the-screen). Try it in English and German. If the task is available through chat, compare the target, the decision and the result with the direct route. For example, [moving two photos](designing.md#two-photos-in-the-library) requires a question only on the chat route.
+
 ## What to ask
 
 The rules with **Eye** as their check need a person. These questions lead through them in the order in which a screen is met.
 
 | Question | Rules |
 | --- | --- |
-| Do I know where I am, and how to get back? | P8, LAY-4, LAY-5, NAV-2 |
-| Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-9, LAY-9, LAY-11, LAY-12 |
+| Do I know where I am, how to get back and which photo I was looking at? | P8, LAY-4, LAY-5, NAV-2, NAV-8 |
+| Is everything where the [screen](screens.md) says it is, and at the same place as on the other screens? | SCREEN-1 to SCREEN-10, LAY-9, LAY-11, LAY-12 |
 | Does something move away while I press it, or after it? | LAY-17, FB-4 |
 | Is there a second button or a second value for the same thing, and how many levels lead to it? | LAY-18, LAY-19, FORM-17, FORM-18 |
 | What is the one main thing I can do here? | P2, BTN-1, BTN-3, LAY-8 |
 | Does every button say what it does, and what it works on? | BTN-4, BTN-6, BTN-8, SEL-6, WORD-4 |
+| Can I identify the control and check the same targets before a change, after an error and on retry, without relying on position? | KEY-10, KEY-12, SEL-5, SEL-9 |
 | Is every entry of a menu in the menu where I look for it? | MENU-1, MENU-5, MENU-6, MENU-7 |
 | Can I do the same with mouse, finger and keys? | P3, INPUT-1 to INPUT-9, KEY-1, KEY-5, KEY-6 |
 | Does the photo stay the most important thing? | P1, PHOTO-1, PHOTO-2, PHOTO-3 |
-| While I edit: do I see what a slider changes, and can I take it back? | EDIT-1 to EDIT-12, LAYER-1 to LAYER-8 |
+| While I edit, do I see which photos and layers a slider changes, and can I take it back? | EDIT-1 to EDIT-20, LAYER-1 to LAYER-16 |
 | Did the app answer my press at once? | FB-1, SAVE-1, SAVE-2 |
 | If it takes long: do I see how far it is, can I go on, and can I stop it? | FB-2, FB-3, FB-5, FB-13 |
 | Does something appear by itself, or cover what I need? | DLG-3, FB-5, FB-9, PHOTO-2 |
 | If it fails: is everything still there, and do the words help? | SAVE-3, SAVE-4, SAVE-6, FB-7 |
-| Am I asked before something is gone for good, and only then? | P4, UNDO-1, UNDO-2, UNDO-4, DLG-4 |
+| Is it clear which work is kept locally and which failed action needs a retry? | SAVE-5, SAVE-9, FB-18 |
+| Am I asked before something is gone for good? Can I undo a reversible action? | P4, UNDO-1, UNDO-2, UNDO-4, DLG-4 |
 | Can I tell what comes from the AI? | P5, AI-1, AI-2, AI-3 |
+| Does the assistant refer to the current photo or dialog, protect private input and use the names I see? | AI-9, AI-10, AI-11, DLG-12 |
+| Does it leave decisions to me and say what changed, even if I stop it? | AI-12, AI-13 |
 | Does a state have more than a colour? | P6, SEL-4, FB-8 |
 | Does it look like the rest of the app? | BTN-2, BTN-7, TEXT-1, SHAPE-1, SPACE-1, COL-1, ICON-2 |
 | Are the words the ones the app uses everywhere? | WORD-1, WORD-3, WORD-7 |

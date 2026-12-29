@@ -213,6 +213,37 @@ fn try_jpeg_region(
     Some(PyBytes::new(py, &jpeg).unbind())
 }
 
+/// Sequential 1:1 regions of one upright JPEG. Dropping this object closes
+/// its file and frees its rows. Python never receives the uncompressed data.
+#[pyclass(frozen)]
+struct JpegWindow(std::sync::Mutex<photo::JpegWindow>);
+
+#[pymethods]
+impl JpegWindow {
+    #[new]
+    fn new(source: PathBuf, max_bytes: usize) -> Self {
+        Self(std::sync::Mutex::new(photo::JpegWindow::new(
+            source, max_bytes,
+        )))
+    }
+
+    #[pyo3(signature = (edits, rect, width))]
+    fn region(
+        &self,
+        py: Python<'_>,
+        edits: Option<String>,
+        rect: [f64; 4],
+        width: u32,
+    ) -> Option<(Py<PyBytes>, bool)> {
+        let (bytes, restarted) = guarded(py, || {
+            let mut reader = self.0.lock().map_err(|_| "reader closed".to_string())?;
+            Ok::<_, String>(reader.region(edits.as_deref(), rect, width))
+        })
+        .ok()??;
+        Some((PyBytes::new(py, &bytes).unbind(), restarted))
+    }
+}
+
 /// A photo with Quick Fix adjustments (JSON) in full size, to cut parts from.
 #[pyclass(frozen)]
 struct FinishedPhoto(photo::Finished);
@@ -693,6 +724,7 @@ fn refine_mask(
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
     module.add_class::<FinishedPhoto>()?;
+    module.add_class::<JpegWindow>()?;
     module.add_class::<LinearPhoto>()?;
     module.add_function(wrap_pyfunction!(limit_pixels, module)?)?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;

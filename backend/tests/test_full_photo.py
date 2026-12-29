@@ -13,6 +13,11 @@ from backend.app.services.full_photo import FullPhotos, PhotoKey
 from test_image_pipeline import add_photo  # noqa: F401
 
 
+@pytest.fixture(autouse=True)
+def stable_memory(monkeypatch):
+    monkeypatch.setattr(full_photo.render_slots, "has_pressure", lambda: False)
+
+
 def _photo(size=(1200, 800)):
     """Dark, but bright in the right lower quarter."""
     width, height = size
@@ -320,12 +325,16 @@ async def test_region_shortcut_is_after_account_check(
         asset.width, asset.height = 11520, 8640
         await db.commit()
     body = {"x": 0.25, "y": 0.25, "width": 0.1, "height": 0.1, "photo_width": 11520}
-    monkeypatch.setattr(
-        full_photo.arciva_imaging,
-        "try_jpeg_region",
-        lambda *args: b"part",
-        raising=False,
-    )
+
+    class Reader:
+        def __init__(self, *args):
+            pass
+
+        def region(self, *args):
+            return b"part", True
+
+    monkeypatch.setattr(full_photo, "WINDOW_BYTES", 72 * 1024**2)
+    monkeypatch.setattr(full_photo.arciva_imaging, "JpegWindow", Reader)
     response = await client.post(url, json=body)
     assert response.content == b"part"
     assert response.headers["cache-control"] == "no-store"
@@ -371,3 +380,131 @@ async def test_plain_jpeg_near_the_bottom_prefers_a_full_decode_when_it_fits(
     assert len(calls) == 3
     monkeypatch.setattr(full_photo, "MAX_PIXELS", 50_000_000)
     assert await FullPhotos().region(key, low, 11520) == b"part"
+
+
+@pytest.mark.asyncio
+async def test_window_reuses_rows_only_for_the_same_version_and_view(
+    monkeypatch, tmp_path
+):
+    opened = []
+    calls = []
+
+    class Reader:
+        def __init__(self, path, budget):
+            opened.append((path, budget))
+
+        def region(self, edits, part, width):
+            calls.append(part)
+            return b"part", len(calls) == 1
+
+    monkeypatch.setattr(full_photo.arciva_imaging, "JpegWindow", Reader)
+    monkeypatch.setattr(full_photo, "WINDOW_BYTES", 72 * 1024**2)
+    photos = FullPhotos()
+    key = _large(tmp_path / "photo")._replace(version="v1")
+    part = (0.25, 0.25, 0.1, 0.1)
+    assert (
+        await asyncio.gather(*[photos.region(key, part, 11520) for _ in range(3)])
+        == [b"part"] * 3
+    )
+    assert await photos.region(key, (0.35, 0.25, 0.1, 0.1), 11520) == b"part"
+    assert len(calls) == 2 and opened == [(str(key.source), full_photo.WINDOW_BYTES)]
+    assert photos.warmups == 0
+    for changed in (
+        key._replace(owner=uuid.uuid4()),
+        key._replace(version="v2"),
+        key._replace(version="v2", adjustments="{}"),
+    ):
+        assert await photos.region(changed, part, 11520) == b"part"
+    assert len(opened) == 4
+    monkeypatch.setattr(full_photo, "WINDOW_SECONDS", 0)
+    await photos.region(key, (0, 0, 0.1, 0.1), 11520)
+    await asyncio.sleep(0)
+    assert photos._window is None
+
+
+@pytest.mark.asyncio
+async def test_repeated_restarts_and_pressure(monkeypatch, tmp_path):
+    class Reader:
+        def __init__(self, *args):
+            pass
+
+        def region(self, edits, part, width):
+            return b"scan", True
+
+    class Finished:
+        size = (11520, 8640)
+
+    limit = full_photo.render_slots.FairLimit(2, budget=4 * 1024**3)
+    monkeypatch.setattr(full_photo.render_slots, "one_photo", limit)
+    monkeypatch.setattr(full_photo, "MAX_PIXELS", 100_000_000)
+    monkeypatch.setattr(full_photo, "WINDOW_BYTES", 72 * 1024**2)
+    monkeypatch.setattr(full_photo.arciva_imaging, "JpegWindow", Reader)
+    monkeypatch.setattr(
+        full_photo.arciva_imaging, "try_jpeg_region", lambda *args: b"single"
+    )
+    monkeypatch.setattr(FullPhotos, "_finish", staticmethod(lambda key: Finished()))
+    photos = FullPhotos()
+    key = _large(tmp_path / "photo")._replace(version="v1")
+
+    async def at(y):
+        return await photos.region(key, (0, y, 0.1, 0.1), 11520)
+
+    assert await at(0.6) == await at(0.4) == b"scan"
+    assert photos.warmups == 0
+    # A third scan near the top is still cheap. Only a deeper miss merits a warmup.
+    assert await at(0.2) == b"scan"
+    assert photos.warmups == 0
+    assert await at(0.65) == b"scan"
+    assert photos.warmups == 1 and photos._window is None
+    await photos._photos[key]
+    assert photos.unused_warmups == 0
+    monkeypatch.setattr(full_photo.render_slots, "has_pressure", lambda: True)
+    assert await at(0.2) == b"single"
+    assert not photos._photos and not photos._recent and not photos._window
+    assert photos.unused_warmups == 1
+
+
+@pytest.mark.asyncio
+async def test_busy_reader_is_not_reused_or_replaced_after_switch(
+    monkeypatch, tmp_path
+):
+    loop = asyncio.get_running_loop()
+    started, release = asyncio.Event(), asyncio.Event()
+
+    class Reader:
+        def __init__(self, *args):
+            pass
+
+        def region(self, *args):
+            loop.call_soon_threadsafe(started.set)
+            asyncio.run_coroutine_threadsafe(release.wait(), loop).result()
+            return b"first", True
+
+    monkeypatch.setattr(
+        full_photo.render_slots,
+        "one_photo",
+        full_photo.render_slots.FairLimit(2, budget=4 * 1024**3),
+    )
+    monkeypatch.setattr(full_photo, "WINDOW_BYTES", 72 * 1024**2)
+    monkeypatch.setattr(full_photo.arciva_imaging, "JpegWindow", Reader)
+    monkeypatch.setattr(
+        full_photo.arciva_imaging, "try_jpeg_region", lambda *args: b"single"
+    )
+    photos = FullPhotos()
+    key = _large(tmp_path / "photo")._replace(version="v1")
+    part = (0.1, 0.1, 0.1, 0.1)
+    first = asyncio.create_task(photos.region(key, part, 11520))
+    try:
+        await started.wait()
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        assert (
+            await photos.region(key._replace(owner=uuid.uuid4()), part, 11520)
+            == b"single"
+        )
+    finally:
+        release.set()
+    await asyncio.gather(*photos._parts.values())
+    assert photos._window is None and not photos._reading
+    assert len(photos._recent) == 1

@@ -602,6 +602,7 @@ async def get_region(
         storage.edit_images(asset.id),
         is_film,
         owner=current_user.id,
+        version=asset.sha256,
         pixels=(asset.width or 0) * (asset.height or 0),
         jpeg_width=asset.width if asset.format == "JPEG" else None,
     )
@@ -647,6 +648,7 @@ async def find_dust(
         asset.turn or 0,
         profile,
         owner=current_user.id,
+        version=asset.sha256,
         pixels=(asset.width or 0) * (asset.height or 0),
     )
     try:

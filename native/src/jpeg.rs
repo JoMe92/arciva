@@ -131,6 +131,91 @@ impl<R: BufRead + Seek> Scanlines<R> {
     }
 }
 
+/// Keep complete source rows so that a horizontal pan doesn't need the file.
+/// The decoder owns the scan position even when a scanline session is dropped.
+pub struct Window<R> {
+    pub jpeg: Scanlines<R>,
+    rows: std::collections::VecDeque<Vec<u8>>,
+    capacity: usize,
+    next: usize,
+}
+
+impl<R: BufRead + Seek> Window<R> {
+    pub fn new(jpeg: Scanlines<R>, bytes: usize) -> Self {
+        let capacity = (bytes / (jpeg.size.0 as usize * 3)).min(2048);
+        Self {
+            jpeg,
+            rows: Default::default(),
+            capacity,
+            next: 0,
+        }
+    }
+
+    pub fn fits(&self, height: u32) -> bool {
+        height as usize <= self.capacity
+    }
+
+    pub fn passed(&self, y: u32) -> bool {
+        (y as usize) < self.next - self.rows.len()
+    }
+
+    /// The caller discards the window on error. Keep some earlier rows after
+    /// a backward miss so that the next small upward step can use them.
+    pub fn read(&mut self, [x, y, width, height]: [u32; 4], backwards: bool) -> Option<RgbImage> {
+        if self.passed(y) || !self.fits(height) {
+            return None;
+        }
+        let top = y as usize;
+        let end = top + height as usize;
+        if end > self.next {
+            let from = if backwards {
+                end.saturating_sub(self.capacity)
+            } else {
+                top
+            };
+            let mut scan = self.jpeg.decoder.scanline_output();
+            if scan.start().ok()? != ScanlineStatus::Ready || scan.output_scanline() != self.next {
+                return None;
+            }
+            if self.next < from {
+                self.rows.clear();
+                while scan.output_scanline() < from {
+                    let left = from - scan.output_scanline();
+                    if !matches!(
+                        scan.skip_scanlines(left).ok()?,
+                        ScanlineReadStatus::RowsProcessed { rows: 1.. }
+                    ) {
+                        return None;
+                    }
+                }
+                self.next = from;
+            }
+            let stride = scan.output_row_bytes()?;
+            while self.next < end {
+                let mut row = if self.rows.len() == self.capacity {
+                    self.rows.pop_front()?
+                } else {
+                    vec![0; stride]
+                };
+                if scan.read_scanlines(&mut row, stride).ok()?
+                    != (ScanlineReadStatus::RowsProcessed { rows: 1 })
+                {
+                    return None;
+                }
+                self.rows.push_back(row);
+                self.next += 1;
+            }
+        }
+        let start = x as usize * 3;
+        let offset = top.checked_sub(self.next - self.rows.len())?;
+        let mut pixels = RgbImage::new(width, height);
+        for (i, dst) in pixels.chunks_exact_mut(width as usize * 3).enumerate() {
+            dst.copy_from_slice(self.rows.get(offset + i)?.get(start..start + dst.len())?);
+        }
+        Some(pixels)
+    }
+}
+
 /// The JPEG format allows restart markers, after which decoding does not depend on
 /// what came before. So a photo can be cut into bands that are encoded in parallel.
 pub fn encode(

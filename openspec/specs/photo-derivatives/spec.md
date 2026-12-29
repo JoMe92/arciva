@@ -152,8 +152,8 @@ Local Android decoders SHALL share a memory allowance and give priority to pendi
 - **WHEN** a local export is waiting while the user continues zooming
 - **THEN** at most three new foreground jobs pass it and full-resolution jobs do not overlap
 
-#### Scenario: The page stops
-- **WHEN** an Android thumbnail provider is still working as the page stops
+#### Scenario: The page closes
+- **WHEN** an Android thumbnail provider is still working as the page closes
 - **THEN** the app signals cancellation and does not fall back to a full decode after cancellation
 
 #### Scenario: Local preview storage fills
@@ -172,3 +172,21 @@ For an eligible large upright baseline JPEG, the native renderer SHALL be able t
 #### Scenario: Unsupported source or edit
 - **WHEN** a file needs rotation, a different decoder, scaling or an unverified edit
 - **THEN** the native shortcut declines the request and the existing full renderer remains responsible for it
+
+### Requirement: Reuse the active JPEG decoder
+
+The server SHALL bound reusable JPEG rows in bytes and time and isolate them by account, original version and rendering parameters. A 1:1 region SHALL equal the corresponding region of the finished photo.
+
+#### Scenario: Pan across an eligible JPEG
+- **WHEN** another visible part uses rows still retained by the decoder
+- **THEN** the server can render those pixels without rescanning the file or preparing the full photo
+- **AND** moving down can continue from the last row
+
+#### Scenario: Move before the retained rows
+- **WHEN** an earlier row is needed
+- **THEN** the decoder restarts or the server uses the ordinary renderer
+- **AND** insufficient capacity, an ineligible file or an unsupported edit cannot change the image
+
+#### Scenario: Leave the photo
+- **WHEN** the decoder is idle, the source changes or memory is scarce
+- **THEN** reusable rows can be dropped without affecting the original or pending edits

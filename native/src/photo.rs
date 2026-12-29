@@ -689,6 +689,75 @@ pub fn jpeg_region(
     region.encode_scanlines(jpeg, edits)
 }
 
+/// A short-lived reader for an immutable original. One owner serialises the
+/// scan position. If the read fails, never reuse partially decoded rows.
+pub struct JpegWindow {
+    source: std::path::PathBuf,
+    bytes: usize,
+    reader: Option<jpeg::Window<jpeg::Buffered<std::fs::File>>>,
+}
+
+impl JpegWindow {
+    pub fn new(source: std::path::PathBuf, bytes: usize) -> Self {
+        Self {
+            source,
+            bytes: bytes.min(72 * 1024 * 1024),
+            reader: None,
+        }
+    }
+
+    fn open(&self) -> Option<jpeg::Window<jpeg::Buffered<std::fs::File>>> {
+        let file = std::fs::File::open(&self.source).ok()?;
+        let input = jpeg::Buffered(std::io::BufReader::with_capacity(128 * 1024, file));
+        Some(jpeg::Window::new(jpeg::Scanlines::open(input)?, self.bytes))
+    }
+
+    /// Return the JPEG and whether reaching these rows needed a new scan.
+    pub fn region(
+        &mut self,
+        edits: Option<&str>,
+        part: [f64; 4],
+        width: u32,
+    ) -> Option<(Vec<u8>, bool)> {
+        if edits.is_some_and(|json| !local_edits(json)) {
+            return None;
+        }
+        let fresh = self.reader.is_none();
+        let mut reader = match self.reader.take() {
+            Some(reader) => reader,
+            None => self.open()?,
+        };
+        let size = reader.jpeg.size;
+        let region = Region::for_jpeg(size, part, width)?;
+        let bounds @ [x, y, _, h] = region.bounds(size);
+        let backwards = reader.passed(y);
+        if backwards {
+            drop(reader);
+            reader = self.open()?;
+            if reader.jpeg.size != size {
+                return None;
+            }
+        }
+        if !reader.fits(h) {
+            // A tall viewport still fits the ordinary bounded region path.
+            if !fresh && !backwards {
+                drop(reader);
+                reader = self.open()?;
+                if reader.jpeg.size != size {
+                    return None;
+                }
+            }
+            return Some((region.encode_scanlines(reader.jpeg, edits)?, true));
+        }
+        let pixels = reader.read(bounds, backwards)?;
+        self.reader = Some(reader);
+        Some((
+            region.encode_pixels(pixels, edits, x, y)?,
+            fresh || backwards,
+        ))
+    }
+}
+
 /// Keep the same fractional crop and filtering for the whole photo, film grain
 /// and a part read from the JPEG.
 struct Region {
@@ -723,8 +792,18 @@ impl Region {
         edits: Option<&str>,
     ) -> Option<Vec<u8>> {
         let bounds @ [x, y, ..] = self.bounds(jpeg.size);
+        self.encode_pixels(jpeg.read(bounds)?, edits, x, y)
+    }
+
+    fn encode_pixels(
+        &self,
+        pixels: RgbImage,
+        edits: Option<&str>,
+        x: u32,
+        y: u32,
+    ) -> Option<Vec<u8>> {
         let photo = Decoded {
-            image: jpeg.read(bounds)?.into(),
+            image: pixels.into(),
             icc: None,
         };
         let finished = Finished::new(photo, edits, None).ok()?;
@@ -888,8 +967,17 @@ mod tests {
                 let edits = edits.as_deref();
                 assert!(edits.is_none_or(local_edits));
                 let full = Finished::new(open(&source, 0).unwrap(), edits, None).unwrap();
+                let open_window = || {
+                    jpeg::Window::new(
+                        jpeg::Scanlines::open(Cursor::new(&source)).unwrap(),
+                        w as usize * 3 * (h as usize / 2),
+                    )
+                };
+                let mut window = open_window();
                 for part in [
                     [0.0, 0.0, 0.24, 0.2],
+                    [0.42, 0.0, 0.24, 0.2],
+                    [0.42, 0.1, 0.24, 0.2],
                     [0.167, 0.395, 0.267, 0.332],
                     [0.8, 0.71, 0.2, 0.29],
                     [0.17, 0.9, 0.4, 0.2],
@@ -908,6 +996,18 @@ mod tests {
                         assert!(input.position() < source.len() as u64 / 2);
                     }
                     let expected = full.region(part, w, None).unwrap();
+                    let bounds @ [x, y, ..] = region.bounds((w, h));
+                    let rewind = window.passed(y);
+                    if rewind {
+                        assert!(window.read(bounds, false).is_none());
+                        window = open_window();
+                    }
+                    let pixels = window.read(bounds, rewind).unwrap();
+                    let cached = region.encode_pixels(pixels, edits, x, y).unwrap();
+                    assert!(
+                        cached == expected,
+                        "window {sampling:?}, {restart}, {edits:?}, {part:?}"
+                    );
                     assert!(
                         actual == expected,
                         "{sampling:?}, {restart}, {edits:?}, {part:?}"

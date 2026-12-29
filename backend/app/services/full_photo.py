@@ -20,6 +20,9 @@ KEEP_SECONDS = 60
 #: Four photos with 24 megapixels, as in a comparison, need 288 MB.
 MAX_PHOTOS = 4
 PART_BYTES = min(16 * 1024**2, render_slots.CACHE_BYTES // 8)
+# Only one active decoder. The RGB rows share the budget for finished photos.
+WINDOW_BYTES = min(72 * 1024**2, render_slots.CACHE_BYTES // 4)
+WINDOW_SECONDS = 10
 MAX_PIXELS = (render_slots.CACHE_BYTES - PART_BYTES) // 3
 _T = TypeVar("_T")
 _Gone = Callable[[], Awaitable[bool]]
@@ -47,6 +50,7 @@ class PhotoKey(NamedTuple):
     pixels: int = 0
     #: Only an original JPEG can take the shortcut. Its header is checked again.
     jpeg_width: int | None = None
+    version: str | None = None
 
     def working_bytes(self) -> int:
         return render_slots.photo_bytes(
@@ -77,6 +81,14 @@ class _Part(NamedTuple):
     width: int
 
 
+class _Window:
+    def __init__(self, photo: PhotoKey) -> None:
+        self.photo = photo
+        self.reader = arciva_imaging.JpegWindow(str(photo.source), WINDOW_BYTES)
+        self.scans = 0
+        self.idle: asyncio.TimerHandle | None = None
+
+
 class FullPhotos:
     """The photos that were looked at last."""
 
@@ -92,6 +104,34 @@ class FullPhotos:
             OrderedDict()
         )
         self._warming: PhotoKey | None = None
+        self._window: _Window | None = None
+        self._reading = False
+        self._prepared: set[PhotoKey] = set()
+        self.warmups = 0
+        self.unused_warmups = 0
+
+    def _close_window(self) -> None:
+        if self._window and self._window.idle:
+            self._window.idle.cancel()
+        self._window = None
+
+    def _relieve_pressure(self) -> None:
+        if not render_slots.has_pressure():
+            return
+        self._close_window()
+        for _, timer in self._recent.values():
+            timer.cancel()
+        self._recent.clear()
+        for key, task in list(self._photos.items()):
+            if task.done():
+                self._forget(key)
+            elif (
+                key == self._warming
+                and key not in self._started
+                and not self._waiting[key]
+            ):
+                task.cancel()
+                self._forget(key)
 
     async def region(
         self,
@@ -101,6 +141,9 @@ class FullPhotos:
         is_gone: _Gone | None = None,
     ) -> bytes:
         """A JPEG. Keep pending work as long as somebody still needs it."""
+        self._relieve_pressure()
+        if self._window and key != self._window.photo:
+            self._close_window()
         adjustments, grain = without_film_grain(key.adjustments)
         base = key._replace(adjustments=adjustments)
         if (
@@ -118,21 +161,22 @@ class FullPhotos:
                 return jpeg
 
         photo = await self._photo(base, is_gone)
-        return await asyncio.to_thread(photo.region, part, photo_width, grain)
+        return await render_slots.one_photo.run(
+            lambda: photo.region(part, photo_width, grain), visible=True
+        )
 
     async def _part(self, part: _Part, is_gone: _Gone | None) -> bytes | None:
         if cached := self._recent.get(part):
             self._recent.move_to_end(part)
             return cached[0]
         if part not in self._parts:
-            # Even a tiny region has to decode the stripes above it. Around the
-            # middle of a plain JPEG that already costs as much as a full decode
-            # on the Pi. Keep using stripes when a full render would crowd out
-            # other work, or an adjustment would touch millions of extra pixels.
+            # A first look near the bottom of an unedited photo may already
+            # cost a full scan. An active decoder can continue where it stopped.
             key = part.photo
             if (
                 not key.adjustments
-                and part.rect[1] + part.rect[3] >= 0.5
+                and self._window is None
+                and part.rect[1] + part.rect[3] >= (0.8 if key.version else 0.5)
                 and key not in self._photos
                 and key.pixels <= MAX_PIXELS
                 and render_slots.one_photo.spare(key.working_bytes())
@@ -141,25 +185,82 @@ class FullPhotos:
             self._parts[part] = asyncio.create_task(self._read_part(part))
         return await self._wait(part, self._parts[part], is_gone)
 
+    def _acquire_window(self, part: _Part) -> _Window | None:
+        key = part.photo
+        if (
+            not key.version
+            or not key.owner
+            or key == self._warming
+            or render_slots.has_pressure()
+            or self._reading
+        ):
+            return None
+        # The filter needs four neighbouring pixels on each side, plus rounding.
+        rows = part.rect[3] * key.pixels / part.width + 10
+        if rows > min(2048, WINDOW_BYTES // (part.width * 3)):
+            return None
+        if not self._window or self._window.photo != key:
+            self._close_window()
+            self._window = _Window(key)
+            self._trim()
+        window = self._window
+        if window.idle:
+            window.idle.cancel()
+            window.idle = None
+        self._reading = True
+        return window
+
     async def _read_part(self, part: _Part) -> bytes | None:
         key = part.photo
+        window = None
         try:
-            jpeg = await render_slots.one_photo.run(
-                lambda: arciva_imaging.try_jpeg_region(
+            window = self._acquire_window(part)
+
+            def read() -> tuple[bytes, bool] | None:
+                if window:
+                    return window.reader.region(key.adjustments, part.rect, part.width)
+                jpeg = arciva_imaging.try_jpeg_region(
                     str(key.source), key.adjustments, key.turn, part.rect, part.width
-                ),
-                visible=True,
-                started=lambda: self._started.add(part),
+                )
+                return (jpeg, True) if jpeg is not None else None
+
+            result = await render_slots.one_photo.run(
+                read, visible=True, started=lambda: self._started.add(part)
             )
-            if jpeg is not None and self._waiting[part]:
-                self._remember(part, jpeg)
+            if result is None:
+                if window is self._window:
+                    self._close_window()
+                return None
+            jpeg, new_scan = result
+            if window and new_scan:
+                window.scans += 1
+            if self._waiting[part] and not render_slots.has_pressure():
+                # A second viewport is cheap while the rows are reusable.
+                # After repeated restarts only a long scan justifies a full
+                # render. Panning towards the top gets cheaper with each miss.
+                prepare = (not self._reading and self._window is None) or (
+                    window is self._window
+                    and window is not None
+                    and new_scan
+                    and window.scans >= 3
+                    and part.rect[1] + part.rect[3] >= 0.5
+                )
+                self._remember(part, jpeg, prepare)
             return jpeg
         finally:
+            if window:
+                self._reading = False
+                if render_slots.has_pressure() or not self._waiting[part]:
+                    self._close_window()
+            if window and window is self._window:
+                window.idle = asyncio.get_running_loop().call_later(
+                    WINDOW_SECONDS, self._close_window
+                )
             if self._parts.get(part) is asyncio.current_task():
                 self._parts.pop(part)
                 self._started.discard(part)
 
-    def _remember(self, part: _Part, jpeg: bytes) -> None:
+    def _remember(self, part: _Part, jpeg: bytes, prepare: bool) -> None:
         key = part.photo
         moved = any(previous.photo == key for previous in self._recent)
         if len(jpeg) <= PART_BYTES:
@@ -174,24 +275,32 @@ class FullPhotos:
                 _, (_, old_timer) = self._recent.popitem(last=False)
                 old_timer.cancel()
 
-        # Only a second position pays for a full decode. While it runs the next
+        # Only repeated misses pay for a full decode. While it runs the next
         # part can still arrive independently, without waiting for the whole photo.
         if (
-            moved
+            prepare
+            and moved
             and self._warming is None
             and key not in self._photos
             and key.pixels <= MAX_PIXELS
             and render_slots.one_photo.spare(key.working_bytes())
         ):
+            self._close_window()
             self._warming = key
+            self.warmups += 1
+            self._prepared.add(key)
             self._start(key, visible=False)
 
     async def whole(self, key: PhotoKey, long_edge: int) -> bytes:
         """The whole photo as a JPEG that is not larger than `long_edge`."""
+        self._relieve_pressure()
+        self._close_window()
         photo = await self._photo(key)
         width, height = photo.size
         photo_width = max(1, round(width * min(1, long_edge / max(width, height))))
-        return await asyncio.to_thread(photo.region, (0, 0, 1, 1), photo_width)
+        return await render_slots.one_photo.run(
+            lambda: photo.region((0, 0, 1, 1), photo_width), visible=True
+        )
 
     async def _wait(
         self, key: PhotoKey | _Part, task: asyncio.Task[_T], is_gone: _Gone | None
@@ -218,6 +327,7 @@ class FullPhotos:
     ) -> arciva_imaging.FinishedPhoto:
         if key not in self._photos:
             self._start(key, visible=True)
+        self._prepared.discard(key)
         self._photos.move_to_end(key)
         task = self._photos[key]
         if task.done():
@@ -234,7 +344,7 @@ class FullPhotos:
                 self._warming = None
             if self._photos.get(key) is not done:
                 return
-            if failed:
+            if failed or render_slots.has_pressure():
                 self._forget(key)
             else:
                 self._keep(key)
@@ -247,7 +357,12 @@ class FullPhotos:
         self._timers[key] = asyncio.get_running_loop().call_later(
             KEEP_SECONDS, self._forget, key
         )
-        count = pixels = 0
+
+        self._trim()
+
+    def _trim(self) -> None:
+        count = 0
+        pixels = (WINDOW_BYTES + 2) // 3 if self._window else 0
         for other, task in reversed(list(self._photos.items())):
             if not task.done() or task.cancelled() or task.exception():
                 continue
@@ -281,6 +396,9 @@ class FullPhotos:
         )
 
     def _forget(self, key: PhotoKey) -> None:
+        if key in self._prepared:
+            self.unused_warmups += 1
+            self._prepared.remove(key)
         self._photos.pop(key, None)
         if timer := self._timers.pop(key, None):
             timer.cancel()

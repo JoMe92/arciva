@@ -52,10 +52,18 @@ class LibraryPictures(private val context: Context) {
     private val made = AnswerStore(File(context.cacheDir, "library"))
     private val previews = PreviewJobs()
 
+    @Volatile
+    private var visible = true
+
+    fun showPreviews(show: Boolean) {
+        visible = show
+        if (!show) small.evictAll()
+    }
+
     fun stopPreviews() {
         previews.cancelAll()
         budget.reconsider()
-        small.evictAll()
+        showPreviews(false)
     }
 
     /** Android cannot read this kind of file. */
@@ -107,7 +115,7 @@ class LibraryPictures(private val context: Context) {
 
         // A pan supersedes only this photo. Comparisons can have several different photos open.
         val request = Any()
-        pending[id] = request
+        if (pending.put(id, request) != null) budget.reconsider()
         try {
             return budget.run(PictureBudget.Priority.DETAIL, wanted = { pending[id] === request }) {
                 if (pending[id] !== request || !allowed()) throw FileNotFoundException()
@@ -154,7 +162,7 @@ class LibraryPictures(private val context: Context) {
             } catch (_: IOException) {
                 // The phone is almost full. Then it is made again the next time.
             }
-            if (size <= GRID && !request.cancelled) small.put(key, bytes)
+            if (size <= GRID && visible && !request.cancelled) small.put(key, bytes)
             bytes
         }
         // Every reader authorizes its own response, even if another row did the work.

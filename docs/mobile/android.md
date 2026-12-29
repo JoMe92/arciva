@@ -108,7 +108,7 @@ The phone keeps photos, projects and changes itself, so that they can be rated a
 | `LibraryPlugin.kt` | The plugin `ArcivaLibrary` |
 | `PageThread.kt` | The threads of plugins, and their questions to the user. A call that comes after its page is gone does nothing. |
 
-Android decodes up to three small previews at a time within a shared allowance. A zoom region, a whole photo or a native export uses the allowance alone. A running export can finish. At most three new foreground jobs can pass a waiting export. Stopping the page cancels pending previews and drops their memory cache. It leaves edits and exports alone.
+Android decodes up to three small previews at a time within a shared allowance. A zoom region, a whole photo or a native export uses the allowance alone. A running export can finish. At most three new foreground jobs can pass a waiting export. Hiding the app drops the memory cache. Closing the page cancels pending previews. It leaves edits and exports alone.
 
 The local preview cache on disk is separate from the projects kept offline. On the first new file after launch and when the estimated size reaches 256 MiB, one background task checks the actual size. If over budget, it makes room down to 224 MiB. The app updates the last use of a local preview on disk at most once per minute.
 

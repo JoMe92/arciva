@@ -7,5 +7,5 @@
 ## 2. Scheduling and storage
 
 - [x] 2.1 Schedule local pictures by memory and priority and preserve export progress.
-- [x] 2.2 Share matching previews and cancel the provider when the page stops.
+- [x] 2.2 Share matching previews and cancel the provider when the page closes.
 - [x] 2.3 Bound concurrent cache walks, preserve pinned files and group timestamp writes.

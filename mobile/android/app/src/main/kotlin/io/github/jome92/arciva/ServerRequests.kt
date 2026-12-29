@@ -31,6 +31,8 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     private val shared = SharedPhotos(context)
     private val library = LibraryPictures(context)
 
+    fun showPreviews(visible: Boolean) = library.showPreviews(visible)
+
     fun stopPreviews() = library.stopPreviews()
 
     /** Runs on a thread of its own, so waiting for the network is fine. */

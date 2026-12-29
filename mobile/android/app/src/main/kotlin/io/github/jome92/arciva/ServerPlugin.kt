@@ -18,8 +18,18 @@ import javax.net.ssl.SSLException
 class ServerPlugin : Plugin() {
     private var requests: ServerRequests? = null
 
+    override fun handleOnStart() {
+        requests?.showPreviews(true)
+    }
+
     override fun handleOnStop() {
+        // The same page can return. Failing an <img> here would leave a broken tile on resume.
+        requests?.showPreviews(false)
+    }
+
+    override fun handleOnDestroy() {
         requests?.stopPreviews()
+        requests = null
     }
 
     /**

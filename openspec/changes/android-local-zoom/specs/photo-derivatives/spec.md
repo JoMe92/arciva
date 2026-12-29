@@ -23,8 +23,8 @@ Local Android decoders SHALL share a memory allowance and give priority to pendi
 - **WHEN** a local export is waiting while the user continues zooming
 - **THEN** at most three new foreground jobs pass it and full-resolution jobs do not overlap
 
-#### Scenario: The page stops
-- **WHEN** an Android thumbnail provider is still working as the page stops
+#### Scenario: The page closes
+- **WHEN** an Android thumbnail provider is still working as the page closes
 - **THEN** the app signals cancellation and does not fall back to a full decode after cancellation
 
 #### Scenario: Local preview storage fills

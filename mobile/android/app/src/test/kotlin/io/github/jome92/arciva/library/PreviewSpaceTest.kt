@@ -24,6 +24,17 @@ class PreviewSpaceTest {
     }
 
     @Test
+    fun `a nearly full cache is checked as soon as the next write exceeds the budget`() {
+        val space = PreviewSpace(80) { it() }
+        var walks = 0
+        space.written(1) { _, _ -> walks++; 79L }
+        space.written(1) { _, _ -> walks++; 80L }
+        assertEquals(1, walks)
+        space.written(1) { _, _ -> walks++; 70L }
+        assertEquals(2, walks)
+    }
+
+    @Test
     fun `only one walk runs even when a write fills the cache during a scan`() {
         val work = mutableListOf<() -> Unit>()
         val space = PreviewSpace(80) { work.add(it) }

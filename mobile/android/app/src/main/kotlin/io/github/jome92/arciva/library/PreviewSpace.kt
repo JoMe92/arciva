@@ -33,7 +33,8 @@ internal class PreviewSpace(
                 synchronized(this) {
                     bytes = bytes - before + (remaining ?: limit)
                     // Pinned pictures or a failed deletion must not cause a permanent busy loop.
-                    checkAt = maxOf(limit, (remaining ?: limit) + limit / 8)
+                    checkAt = if (remaining != null && remaining <= limit) limit + 1
+                    else (remaining ?: limit) + limit / 8
                     if (bytes < checkAt) {
                         checking = false
                         return@start

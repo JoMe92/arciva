@@ -20,6 +20,9 @@ class RemovedFiles(private val file: File) {
     private var known: State? = null
     private val state get() = known ?: read().also { known = it }
 
+    /** What the database says, or some more if the app ended before it did. */
+    val now: Map<String, Set<RemovedFile>> @Synchronized get() = state.now
+
     /**
      * Before the database says so. `all` has those of before the change as well, so that a break
      * at any moment leaves too many of them and never too few.

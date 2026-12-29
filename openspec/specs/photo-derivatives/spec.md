@@ -42,8 +42,12 @@ Derivatives SHALL keep the colour profile of the source and SHALL be upright.
 The system SHALL provide grid images with a long edge of 256, 512 and 1024 px for every photo, and grids and project covers SHALL load the smallest one that looks sharp on the screen.
 
 #### Scenario: Phone
-- **WHEN** a project is opened on a phone with three pixels per CSS pixel
-- **THEN** its tiles load the 512 px images
+- **WHEN** a project shows square, 3:2 or 2:3 photos in 125 px square tiles at three pixels per CSS pixel
+- **THEN** the tiles load the 512 px images
+
+#### Scenario: Larger tiles on a phone
+- **WHEN** a 3:2 or 2:3 photo fills a 190 px square tile at three pixels per CSS pixel
+- **THEN** the tile loads the 1024 px image to keep the cropped area sharp
 
 #### Scenario: Photo imported before this change
 - **WHEN** a photo has no 512 px image

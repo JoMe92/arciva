@@ -2,4 +2,4 @@
 - [x] Match variants to portrait and landscape tiles on both screen sizes.
 - [x] Prioritize the open photo, limit outstanding decodes and discard stale work.
 - [x] Limit address history to the current account and test returning to photos.
-- [ ] Run focused checks and document results and limitations.
+- [x] Run focused checks and document results and limitations.

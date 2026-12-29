@@ -66,6 +66,23 @@ describe('Similar', () => {
     mac.mockRestore()
   })
 
+  it('draws and names the suggested shot until the user selects it', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
+    const viewer = within(screen.getByRole('dialog', { name: 'Similar photos' }))
+    const shots = within(viewer.getByRole('group', { name: 'Shots' }))
+    const best = shots.getByRole('button', { name: /^Show one\.jpg/ })
+    expect(best).toHaveTextContent(/^$/)
+    expect(best.querySelector('svg[fill="currentColor"]')).toHaveAttribute('aria-hidden', 'true')
+    expect(best).toHaveAccessibleName('Show one.jpg, Suggested')
+    expect(shots.getByRole('button', { name: 'Show two.jpg' }).querySelector('svg')).toBeNull()
+
+    fireEvent.click(best)
+    fireEvent.click(viewer.getByRole('button', { name: 'Select one.jpg' }))
+    expect(best).toHaveAccessibleName('Show one.jpg, Selected')
+    expect(best.querySelector('.badge--photo')).toBeNull()
+  })
+
   it('selects photos in the large view', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))

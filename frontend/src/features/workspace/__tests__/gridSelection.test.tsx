@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+import german from '../../../locales/de'
 import type { ImageHubAsset } from '../../../shared/api/hub'
+import { setTexts } from '../../../shared/i18n'
 import AssetTile from '../../hub/components/AssetTile'
 import { GridView } from '../components/Views'
 import type { Photo } from '../types'
@@ -98,10 +100,33 @@ it('selects a photo of the library with its circle, while a click opens it', () 
   fireEvent.click(circle)
   expect(onSelect).toHaveBeenCalledOnce()
   expect(onClick).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: /^a\.jpg/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^a\.jpg, .*4 stars$/ }))
   expect(onClick).toHaveBeenCalledOnce()
   // Stars belong to a project, which the library does not show otherwise.
   expect(screen.getByTitle('Rated in Lisbon')).toBeInTheDocument()
+})
+
+it('draws the rating on a selected phone tile and names it in German', () => {
+  const primary: ImageHubAsset = {
+    asset_id: 'a',
+    original_filename: 'a.jpg',
+    type: 'JPEG',
+    rating: 1,
+  }
+  const tile = { id: 'a', primary, assetIds: ['a'], isPaired: false }
+  setTexts(german.texts)
+  try {
+    render(<AssetTile tile={tile} viewMode="grid" onClick={vi.fn()} compact selected />)
+    const photo = screen.getByRole('button', { pressed: true })
+    expect(photo).toHaveTextContent(/^1$/)
+    expect(photo.querySelector('.badge--photo svg[fill="currentColor"]')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    )
+    expect(photo).toHaveAccessibleName(/^a\.jpg, .*1 Stern$/)
+  } finally {
+    setTexts({})
+  }
 })
 
 it('says on a small tile only that the photo is in the project, without a badge below it', () => {

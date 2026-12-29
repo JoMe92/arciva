@@ -7,6 +7,7 @@ import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { StarIcon } from '../../../shared/icons/FeedbackIcons'
 import { trapTab } from '../../../shared/trapTab'
 import { ChevronLeftIcon } from '../../workspace/components/icons'
 import ZoomablePhoto, { WHOLE, type ZoomHandle } from './ZoomablePhoto'
@@ -144,36 +145,40 @@ export default function SimilarViewer({
         aria-label={t('Shots')}
         className="viewer-actions flex flex-shrink-0 gap-2 overflow-x-auto p-2 short:p-1"
       >
-        {shots.map(({ asset }, position) => (
-          <button
-            key={asset.asset_id}
-            type="button"
-            onClick={() => onIndexChange(position)}
-            aria-current={position === index}
-            aria-label={t('Show {original_filename}', {
-              original_filename: asset.original_filename,
-            })}
-            className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border-2 short:h-11 short:w-11 ${
-              position === index ? 'border-on-photo' : 'border-transparent'
-            }`}
-          >
-            <img
-              src={withBase(asset.thumb_url) ?? undefined}
-              alt=""
-              className="h-full w-full object-cover"
-            />
-            {leaving.has(asset.asset_id) ? (
-              <span className="absolute right-0.5 top-0.5">
-                <SelectMark selected />
-              </span>
-            ) : asset.asset_id === bestId ? (
-              // A star, because a tick means that the photo goes.
-              <span className="badge badge--photo absolute bottom-0.5 left-0.5" aria-hidden="true">
-                ★
-              </span>
-            ) : null}
-          </button>
-        ))}
+        {shots.map(({ asset }, position) => {
+          const selected = leaving.has(asset.asset_id)
+          const suggested = asset.asset_id === bestId
+          const show = t('Show {original_filename}', { original_filename: asset.original_filename })
+          const mark = selected ? t('Selected') : suggested ? t('Suggested') : null
+          return (
+            <button
+              key={asset.asset_id}
+              type="button"
+              onClick={() => onIndexChange(position)}
+              aria-current={position === index}
+              aria-label={mark ? `${show}, ${mark}` : show}
+              className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border-2 short:h-11 short:w-11 ${
+                position === index ? 'border-on-photo' : 'border-transparent'
+              }`}
+            >
+              <img
+                src={withBase(asset.thumb_url) ?? undefined}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+              {selected ? (
+                <span className="absolute right-0.5 top-0.5">
+                  <SelectMark selected />
+                </span>
+              ) : suggested ? (
+                // A star, because a tick means that the photo goes.
+                <span className="badge badge--photo absolute bottom-0.5 left-0.5">
+                  <StarIcon filled className="h-4 w-4" />
+                </span>
+              ) : null}
+            </button>
+          )
+        })}
       </div>
     </div>,
     document.body

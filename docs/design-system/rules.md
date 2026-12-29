@@ -441,10 +441,10 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| ICON-1 | Icons are drawn in the code as lines in the colour of the text: 24×24, line 1.6, round ends. Filled icons are only for a state | [Icons](foundations.md#icons) | Eye |
+| ICON-1 | Icons are drawn in the code as lines in the colour of the text: 24×24, line 1.6, round ends. Filled icons are only for a state | [Icons](foundations.md#icons) | `gridSelection.test.tsx`, `Similar.test.tsx`, Eye |
 | ICON-2 | One icon has one meaning everywhere. The focus frame only marks the AI | [Icons](foundations.md#icons) | Eye |
 | ICON-3 | An icon is 20 px in round buttons and navigation, 16 px beside text | [Icons](foundations.md#icons) | Eye |
-| ICON-4 | Beside a text, an icon is hidden from screen readers | [Icons](foundations.md#icons) | Eye |
+| ICON-4 | Beside a text, an icon is hidden from screen readers | [Icons](foundations.md#icons) | `gridSelection.test.tsx`, `Similar.test.tsx`, Eye |
 
 ## Given up
 

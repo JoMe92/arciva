@@ -28,6 +28,13 @@ The library SHALL show every imported photo of the user, independent of projects
 - **WHEN** a project is archived
 - **THEN** its photos stay in the library
 
+### Requirement: Ratings in the library grid
+For a photo the user has rated, the grid SHALL show a star beside the rating even if the device font lacks the star. The accessible name of the photo button SHALL include the rating in the language of the interface.
+
+#### Scenario: Select a rated photo
+- **WHEN** a user selects a photo rated four stars on a phone whose font has no star
+- **THEN** the tile shows a star and the number 4, and its name includes "4 stars" in English or "4 Sterne" in German
+
 ### Requirement: Stack RAW and JPEG everywhere
 A user SHALL be able to choose once for their account whether the RAW and the JPEG file of a shot are shown as one photo. The choice SHALL count in the library and in all projects, and SHALL be offered in the settings and in the menu of a project. Without a choice, pairs SHALL be stacked if a project stacked them in an earlier version. In the library, files that no project pairs SHALL be a pair if only these two have the same name and the same capture time. Files from a folder for exports are left out. Files of other accounts MUST NOT be paired.
 
@@ -573,6 +580,12 @@ Photos SHALL be compared in the background, each photo once, and the result SHAL
 
 ### Requirement: Look closely at similar photos
 A photo of a group SHALL open in a large view that steps through the shots of the group and keeps the magnified place.
+
+The strip of shots SHALL mark the suggested photo with a star regardless of the device font. Selecting that photo for the trash SHALL replace the star with a tick. The accessible name of the thumbnail button SHALL say whether the photo is suggested or selected.
+
+#### Scenario: Select the suggested shot
+- **WHEN** a user selects the suggested shot in the large view
+- **THEN** its thumbnail shows a tick and its button says "Selected" in place of "Suggested"
 
 #### Scenario: Same detail
 - **WHEN** a user magnifies a detail and goes to the next shot

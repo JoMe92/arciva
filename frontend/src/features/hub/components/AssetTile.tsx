@@ -12,6 +12,7 @@ import { pictureFailed, useUnreadable } from '../../../shared/phonePictures'
 import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
+import { StarIcon } from '../../../shared/icons/FeedbackIcons'
 import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import { useHoldsBack, usePicture } from '../../../shared/mobileData'
@@ -105,12 +106,9 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
       className={`badge badge--photo absolute left-1.5 px-1 ${className}`}
     >
       {asset.rating ? (
-        <span
-          role="img"
-          aria-label={count(asset.rating, '{n} star', '{n} stars')}
-          className="px-0.5"
-        >
-          ★ {asset.rating}
+        <span aria-hidden="true" className="inline-flex items-center gap-0.5">
+          <StarIcon filled className="h-4 w-4" />
+          {asset.rating}
         </span>
       ) : (
         <SuggestionBadge suggestion={suggestion} onPhoto wordClass="hidden @min-[7.5rem]:inline" />
@@ -151,6 +149,8 @@ export default function AssetTile({
             : primary.type
   const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
+  const rating =
+    !list && primary.rating ? `, ${count(primary.rating, '{n} star', '{n} stars')}` : ''
   // It says more than "From the phone".
   const onlyHere = Boolean(tile.phone ?? primary.on_phone)
   const fromPhone = primary.source === 'phone' && !onlyHere
@@ -198,7 +198,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${primary.not_uploaded ? t(', not uploaded') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${rating}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${primary.not_uploaded ? t(', not uploaded') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-surface px-3'

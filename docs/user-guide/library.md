@@ -4,6 +4,8 @@ The library shows all photos of your account, whether or not they are in a proje
 
 ![The library with all photos](images/library.webp "The newest photos come first.")
 
+In the grid, a star with a number at the bottom left of a photo shows your rating.
+
 Open a photo and use the arrows beside the photo count to see the previous or next one. On a computer the arrows are below the photo. On a phone they are at the top, and you can also swipe.
 
 ## Find photos
@@ -144,7 +146,9 @@ Exported photos contain the place only [if you want it](exporting.md).
 
 **Similar photos** groups shots that look alike, such as a burst. Arciva compares your photos in the background, also while the page is closed, and each photo only once. Until it has finished, the page says how far it is, for example "1,200 of 4,000 photos compared", and already shows the groups found so far. New photos are compared after their import.
 
-Arciva marks one of each group as **Suggested**. Click a photo to see it large, and step through the group: if you zoom in, the next photo shows the same place. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the top, on a phone at the bottom, then moves all selected photos, and **Undo** brings them back. Check the suggestion first, you know best which one matters.
+Arciva marks one photo in each group as **Suggested**. Click a photo to see it large. In the strip below, a star without a number marks the suggestion. A tick marks a photo you selected for the trash. If you zoom in, the next photo shows the same place.
+
+Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the top, on a phone at the bottom, then moves all selected photos, and **Undo** brings them back. Check the suggestion first, you know best which one matters.
 
 If all photos of a group should stay, press **Keep all**. The group is done and only comes back when another similar photo joins it. **Show more groups** at the end loads the next ones.
 

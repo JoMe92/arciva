@@ -183,7 +183,7 @@ function OnlyHere() {
     <>
       <EmptyState icon={<PhoneIcon />} title={t('Only on this phone')}>
         {t(
-          'You use Arciva without a server. Nothing leaves this phone, and there is no backup: your ratings, projects and edits are only here.'
+          'You use Arciva without a server. Arciva sends nothing from this phone, and there is no backup: your ratings, projects and edits are only here.'
         )}
       </EmptyState>
       <PhoneAlbums />

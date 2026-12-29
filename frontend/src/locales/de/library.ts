@@ -197,6 +197,8 @@ const texts: Texts = {
   Uploaded: 'Hochgeladen',
   '{value} failed': '{value} fehlgeschlagen',
   'Import queue': 'Import-Warteschlange',
+  'Closing the queue does not stop the import.': 'Schließen stoppt den Import nicht.',
+  'Hide queue': 'Ausblenden',
   'Stop import': 'Import stoppen',
   '1. Upload': '1. Hochladen',
   '{value} of {value2} · {value3} of {value4}': '{value} von {value2} · {value3} von {value4}',
@@ -208,14 +210,16 @@ const texts: Texts = {
   '2. Prepare on the server': '2. Auf dem Server vorbereiten',
   '{value} waiting': '{value} in der Warteschlange',
   'Nothing is waiting.': 'Die Warteschlange ist leer.',
-  'The server reads each photo and makes its previews. Nothing is lost if you close Arciva.':
-    'Der Server liest jedes Foto und erstellt die Vorschau. Wenn du Arciva schließt, geht nichts verloren.',
+  'The server makes previews of the photos that have arrived.':
+    'Der Server erstellt Vorschauen der angekommenen Fotos.',
   Now: 'Jetzt',
   'Next: {next} and {value} more': 'Als Nächstes: {next} und {value} weitere',
   'Next: {next}': 'Als Nächstes: {next}',
   '{value} not imported': '{value} nicht importiert',
-  'And {value} more': 'Und {value} weitere',
-  'And {value} more folders': 'Weitere Ordner: {value}',
+  'Failed uploads': 'Fehlgeschlagene Uploads',
+  'Show more failed uploads ({hidden} left)':
+    'Weitere fehlgeschlagene Uploads anzeigen (noch {hidden})',
+  'Show more folders ({hidden} left)': 'Weitere Ordner anzeigen (noch {hidden})',
   // features/hub/components/ImportStatus.tsx
   left: 'übrig',
   'All photos are at home. You can erase the card.':

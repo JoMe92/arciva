@@ -388,6 +388,10 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 `ImportStatus.tsx` is the ring of an import. `AnalysisStatus.tsx` is the one of the AI, once the photos themselves are ready, so there is only one at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
 
+- Use "Hide queue" while the import runs or waits. Say that closing the queue leaves the import unchanged. Only "Stop import" leaves out waiting photos (FB-13).
+- Show success only when every file arrived. Keep the result visible while the queue is open. If any failed, show the count with a warning sign and offer "Try again" for those files (FB-7, FB-8).
+- A long list can start with a few rows. Give a button with the remaining count to reach every failed file and its reason, every folder and its progress, and every unreadable path before the import starts (SAVE-4, SAVE-6).
+
 ## Empty page
 
 `EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults.tsx` offers "Clear filters". While a [search by meaning](../user-guide/suggestions.md#search-by-meaning) runs or after it failed, `MeaningSearchState.tsx` takes the place of the photos.

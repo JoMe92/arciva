@@ -493,6 +493,60 @@ const inTheFolder = (path: string) => {
   return photo
 }
 
+it('keeps the failed upload and its reason in the queue, then retries only that file', async () => {
+  vi.useFakeTimers()
+  try {
+    vi.mocked(putUpload).mockRejectedValueOnce(new Error('Too large'))
+    show()
+    await start(['1.jpg', '2.jpg'])
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    fireEvent.click(screen.getByRole('button', { name: 'Show queue' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
+    expect(dialog.queryByText('All have arrived.')).toBeNull()
+    expect(dialog.getByRole('alert')).toHaveTextContent('1 photo not imported')
+    expect(dialog.getByText('Too large')).toBeInTheDocument()
+    expect(dialog.queryByText(/Nothing is lost if you close Arciva/)).toBeNull()
+    await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Try again' })))
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    expect(completeUpload).toHaveBeenCalledTimes(2)
+    expect(completeUpload).toHaveBeenLastCalledWith('1.jpg', 't')
+    expect(dialog.getByText('All have arrived.')).toBeInTheDocument()
+    expect(dialog.queryByRole('alert')).toBeNull()
+    expect(dialog.queryByRole('button', { name: 'Try again' })).toBeNull()
+    fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
+    await act(() => vi.advanceTimersByTimeAsync(9000))
+    expect(screen.queryByRole('button', { name: '1 photo imported' })).toBeNull()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('lets the user reach every failed file, reason and folder in a large queue', async () => {
+  vi.mocked(beginUploads).mockImplementation(async (files) =>
+    files.map(({ filename }) => ({ error: `Cannot upload ${filename}`, status: 400 }))
+  )
+  show()
+  const photos = Array.from({ length: 201 }, (_, i) => inTheFolder(`folder-${i}/${i}.jpg`))
+  await act(async () => startImport(photos, client))
+  const details = await openRing('201 photos not imported')
+  fireEvent.click(details.getByRole('button', { name: 'Show queue' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
+  expect(dialog.queryByText('All have arrived.')).toBeNull()
+  const failed = dialog.getByRole('list', { name: 'Failed uploads' })
+  expect(failed.children).toHaveLength(100)
+  fireEvent.click(dialog.getByRole('button', { name: /Show more failed uploads/ }))
+  fireEvent.click(dialog.getByRole('button', { name: /Show more failed uploads/ }))
+  expect(failed.children).toHaveLength(201)
+  expect(within(failed).getByText('folder-200/200.jpg').closest('li')).toHaveTextContent(
+    'Cannot upload 200.jpg'
+  )
+  const folders = dialog.getByRole('list', { name: 'Folders' })
+  expect(folders.children).toHaveLength(200)
+  fireEvent.click(dialog.getByRole('button', { name: /Show more folders/ }))
+  expect(folders.children).toHaveLength(201)
+  expect(within(folders).getByText('folder-200').closest('li')).toHaveTextContent('1 failed')
+})
+
 it('shows the whole queue by folders, pauses it and goes on', async () => {
   const finish: (() => void)[] = []
   vi.mocked(putUpload).mockImplementation(
@@ -510,7 +564,7 @@ it('shows the whole queue by folders, pauses it and goes on', async () => {
 
   const details = await openRing(/^Importing/)
   fireEvent.click(details.getByRole('button', { name: 'Show queue' }))
-  const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
+  let dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
   expect(dialog.getByText(/^0 of 1,200 photos/)).toBeInTheDocument()
   expect(dialog.getByText('0 of 900')).toBeInTheDocument()
   expect(dialog.getByText('0 of 300')).toBeInTheDocument()
@@ -521,6 +575,11 @@ it('shows the whole queue by folders, pauses it and goes on', async () => {
   expect(putUpload).toHaveBeenCalledTimes(sent)
   expect(dialog.getByText(/^Paused/)).toBeInTheDocument()
   expect(canClose()).toBe(false)
+  fireEvent.keyDown(dialog.getByRole('button', { name: 'Go on' }), { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click((await openRing(/^Import paused/)).getByRole('button', { name: 'Show queue' }))
+  dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
+  expect(dialog.getByText(/^\d+ of 1,200 photos/)).toBeInTheDocument()
   await act(async () => fireEvent.click(dialog.getByRole('button', { name: 'Go on' })))
   expect(vi.mocked(putUpload).mock.calls.length).toBeGreaterThan(sent)
 
@@ -670,8 +729,27 @@ it('leaves the queue open when the first photos replace the empty page', async (
   expect(screen.getByRole('dialog', { name: 'Import queue' })).toBeInTheDocument()
   rerender(page(false))
   const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
-  fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
+  expect(dialog.getByText('Closing the queue does not stop the import.')).toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: 'Hide queue' }))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('keeps the failed upload visible while the empty library waits for previews', async () => {
+  vi.mocked(putUpload).mockRejectedValueOnce(new Error('Too large'))
+  vi.mocked(fetchProcessingState).mockResolvedValue({
+    running: true,
+    waiting: 1,
+    originals: 'connected',
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <ImportProgress />
+    </QueryClientProvider>
+  )
+  await start(['1.jpg', '2.jpg'])
+  expect(await screen.findByRole('heading', { name: 'Preparing 1 photo' })).toBeInTheDocument()
+  expect(screen.queryByText(/All photos have arrived/)).toBeNull()
+  expect(screen.getByText('1 photo not imported')).toBeInTheDocument()
 })
 
 it('fills the empty page until the first photos are there', async () => {

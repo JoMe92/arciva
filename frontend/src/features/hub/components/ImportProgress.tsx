@@ -66,7 +66,9 @@ export default function ImportProgress() {
             ? t(
                 'The first photos appear here in a moment. You can go on working, but keep Arciva open until all are imported.'
               )
-            : t('All photos have arrived. They appear here one after another.')}
+            : state?.failed.length
+              ? t('{value} not imported', { value: countLabel(state.failed.length) })
+              : t('All photos have arrived. They appear here one after another.')}
       </p>
     </ProgressState>
   )

@@ -24,9 +24,11 @@ import {
   photoFiles,
 } from '../../../shared/photoFiles'
 import { chooseCard, type Card } from '../../../shared/card'
+import { formatNumber } from '../../../shared/format'
 import CardIcon from '../../../shared/icons/CardIcon'
 import LibraryIcon from '../../../shared/icons/LibraryIcon'
 import PhotosIcon from '../../../shared/icons/PhotosIcon'
+import WarningIcon from '../../../shared/icons/WarningIcon'
 import { hasPlugin } from '../../../shared/native'
 import { chooseWindowFolder, urlOf } from '../../../shared/windowFolder'
 import { isInWindow } from '../../../shared/windowKey'
@@ -225,6 +227,31 @@ function FolderRow({
   )
 }
 
+function UnreadableFiles({ paths }: { paths: string[] }) {
+  const [shown, setShown] = useState(3)
+  const hidden = paths.length - shown
+  return (
+    <div className="message message--warning mb-3 space-y-2">
+      <div role="alert" className="flex items-start gap-2">
+        <WarningIcon className="h-5 w-5 shrink-0" />
+        <div className="min-w-0 break-words">
+          <p>{t('Could not be read: {value}', { value: paths.slice(0, shown).join(', ') })}</p>
+          <p>{t('Check that you can open these files or folders, then choose them again.')}</p>
+        </div>
+      </div>
+      {hidden > 0 ? (
+        <button
+          type="button"
+          onClick={() => setShown(shown + SHOWN_AT_ONCE)}
+          className="btn btn--plain w-full"
+        >
+          {t('Show more names ({hidden} left)', { hidden: formatNumber(hidden) })}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 /** Brings photos of this device or of the library into the project. */
 export default function ImportDialog({
   projectId,
@@ -275,8 +302,16 @@ export default function ImportDialog({
       )
     )
 
-  const add = useCallback((files: File[], failed: string[] = []) => {
-    setUnreadable(failed)
+  const add = useCallback((files: File[], failed: string[] = [], visited?: Set<string>) => {
+    // Adding another folder keeps earlier warnings until those paths can be read.
+    setUnreadable((before) => {
+      if (!before.length) return failed
+      const missing = new Set(before)
+      visited?.forEach((path) => missing.delete(path))
+      for (const file of files) missing.delete(pathOf(file))
+      for (const path of failed) missing.add(path)
+      return [...missing]
+    })
     if (!files.length) return
     const usable = files.filter(isMediaFile)
     setLeftOut(files.length - usable.length)
@@ -300,12 +335,14 @@ export default function ImportDialog({
       const control = new AbortController()
       readingRef.current = control
       const failed: string[] = []
+      const visited = new Set<string>()
       let shownAt = 0
       try {
         const files = await readFiles({
           signal: control.signal,
           onUnreadable: (path) => failed.push(path),
           onProgress: (found, folder) => {
+            visited.add(folder)
             const now = performance.now()
             if (now - shownAt < 100 || control.signal.aborted) return
             shownAt = now
@@ -313,8 +350,8 @@ export default function ImportDialog({
           },
         })
         if (control.signal.aborted) return
-        add(files, failed)
-        if (!files.some(isMediaFile))
+        add(files, failed, visited)
+        if (!failed.length && !files.some(isMediaFile))
           setFolderHint(t('There are no photos or videos in what you chose.'))
       } catch (error) {
         if (control.signal.aborted) return
@@ -552,6 +589,7 @@ export default function ImportDialog({
           )
         }
       >
+        {unreadable.length && !reading ? <UnreadableFiles paths={unreadable} /> : null}
         {reading ? (
           <ReadingFiles reading={reading} />
         ) : photos.length ? (
@@ -659,16 +697,6 @@ export default function ImportDialog({
               '1 file is no photo or video and was left out.',
               '{n} files are no photos or videos and were left out.'
             )}
-          </p>
-        ) : null}
-        {unreadable.length && !reading ? (
-          <p role="alert" className="mt-3 break-words text-footnote text-danger">
-            {unreadable.length > 3
-              ? t('Could not be read: {value} and {value2} more', {
-                  value: unreadable.slice(0, 3).join(', '),
-                  value2: unreadable.length - 3,
-                })
-              : t('Could not be read: {value}', { value: unreadable.slice(0, 3).join(', ') })}
           </p>
         ) : null}
       </ModalShell>

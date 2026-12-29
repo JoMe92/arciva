@@ -252,9 +252,14 @@ describe('dialogs', () => {
     expect(done.filter((path) => /t\('Close'\)/.test(source(path)))).toEqual([])
     expect(done.filter((path) => /primaryLabel=\{t\('Done'\)\}/.test(source(path)))).toEqual([])
     const own = done.filter((path) => !/\n +done\n| done>/.test(source(path)))
-    // It says "Try again" while a change did not arrive.
-    expect(own).toEqual(['components/modals/ProjectSettingsDialog.tsx'])
+    // The form offers another try. A running import can be hidden without stopping it.
+    expect(own).toEqual([
+      'components/modals/ProjectSettingsDialog.tsx',
+      'features/hub/components/ImportQueueDialog.tsx',
+    ])
     expect(source(own[0])).toMatch(/className="btn btn--secondary"\s*>\s*\{[^}]*t\('Done'\)/)
+    expect(source(own[1])).toContain('done={!running}')
+    expect(source(own[1])).toContain("t('Hide queue')")
   })
 
   it('name the menu of a row after the row, and delete with the bin (MENU-11, MENU-1)', () => {

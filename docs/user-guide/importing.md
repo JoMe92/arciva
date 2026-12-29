@@ -7,6 +7,8 @@
 3. Check the photos and take out those you do not want.
 4. Start the import.
 
+If Arciva cannot read a file or folder, **Show more names** reveals any paths that did not fit in the warning. Check whether you can open them on your device and choose them again. You can import the other photos meanwhile.
+
 ![The import window with the choice between device and library](images/import.webp "Choose files, drop them, or take photos from the library.")
 
 The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep Arciva open** until all photos are uploaded. If you close it earlier, the browser or the [desktop application](../desktop.md) asks first, even if the import is paused. In the desktop application, choose **Cancel** on Windows or **Keep working** on Linux, or press **Escape**. The import continues or stays paused as before.
@@ -31,6 +33,10 @@ Press the ring in the header, then **Show queue**. You see:
 - which photos are being sent now, and what comes next
 - the progress of each folder
 - photos that failed, with the reason and **Try again**
+
+Use **Show more failed uploads** or **Show more folders** to see the rest of a long list. **Try again** retries every failed upload, including those further down the list. The result stays visible while you read it.
+
+**Hide queue** closes the details. A running import continues and a paused one stays paused.
 
 **Pause** holds the import until you press **Go on**, for example while you need the connection for something else. **Stop import** leaves out the photos that still wait. What arrived stays, and if you import the folder again later, nothing is stored twice.
 

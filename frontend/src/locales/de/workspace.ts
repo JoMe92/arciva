@@ -156,7 +156,9 @@ const texts: Texts = {
     '1 Datei ist kein Foto oder Video und wurde ausgelassen.',
   '{n} files are no photos or videos and were left out.':
     '{n} Dateien sind keine Fotos oder Videos und wurden ausgelassen.',
-  'Could not be read: {value} and {value2} more': 'Nicht lesbar: {value} und {value2} weitere',
+  'Check that you can open these files or folders, then choose them again.':
+    'Prüfe, ob du diese Dateien oder Ordner öffnen kannst, und wähle sie erneut aus.',
+  'Show more names ({hidden} left)': 'Weitere Namen anzeigen (noch {hidden})',
   'Could not be read: {value}': 'Nicht lesbar: {value}',
   'Drop to add the photos': 'Loslassen, um die Fotos hinzuzufügen',
   'Folder to import': 'Ordner für den Import',

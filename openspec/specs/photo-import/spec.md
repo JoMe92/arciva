@@ -124,6 +124,12 @@ On devices with a mouse, the library and projects SHALL import all photos, RAW f
 - **WHEN** a user takes out the folder "2026/05/Export"
 - **THEN** its files are not imported, and all others are
 
+#### Scenario: Several paths cannot be read
+- **WHEN** five files or folders cannot be read and the user adds another folder before importing
+- **THEN** the user can still see every unreadable path and how to try again
+- **AND** choosing a path again removes its warning if it can now be read
+- **AND** the readable photos can be imported without those that could not be read
+
 ### Requirement: Reading a folder is visible
 From the moment a folder is chosen or dropped, the import SHALL say that it is being read. Where the browser lets the page read folders, it SHALL do so itself, show how many files were found so far and in which folder it is, and offer to cancel. If the browser asks whether the page may view the files, the import SHALL say so and why before the folder is chosen, and show that it waits until the question is answered. Otherwise it SHALL explain that the browser reads the folder and then asks a question of its own. Large folders SHALL be listed without loading their photos; photos are loaded for the tiles that are shown.
 
@@ -239,6 +245,15 @@ While photos are uploaded, the header SHALL show how many are left. The user SHA
 - **WHEN** a user opens the queue while 8,900 of 9,000 photos wait
 - **THEN** it names this number and shows the progress of each folder
 
+#### Scenario: More rows than fit at first
+- **WHEN** an import has 201 folders and more than 100 failed uploads
+- **THEN** the queue lets the user reach each folder with its progress and each failed file with its relative path and reason
+
+#### Scenario: The last upload ends with failures
+- **WHEN** the upload ends and one or more files have failed
+- **THEN** the queue shows how many arrived, how many failed and "Try again", and never says that all arrived
+- **AND** trying again sends only the failed files and keeps the result visible while the queue is open
+
 #### Scenario: Pause
 - **WHEN** a user pauses the import
 - **THEN** the photos on their way still arrive, no other is sent until the user goes on, and the header says that the import is paused
@@ -251,6 +266,11 @@ While photos are uploaded, the header SHALL show how many are left. The user SHA
 #### Scenario: Stop
 - **WHEN** a user stops the import
 - **THEN** the photos that wait are left out, and those that arrived stay
+
+#### Scenario: Hide the queue
+- **WHEN** the import is running or paused
+- **THEN** the queue explains that closing it leaves the import unchanged and offers "Hide queue" separately from "Stop import"
+- **AND** hiding it, pressing Escape or using the close button preserves the running or paused state
 
 ### Requirement: Space for more photos
 The settings SHALL show how much of the disk with the photos is used and free, and keep this current while they are open. They SHALL estimate how many more photos fit from the latest photos of the account with their previews, and SHALL NOT give a number if there are none. They SHALL warn when the disk is almost full.

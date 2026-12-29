@@ -82,6 +82,13 @@ class RuleOwnersTest {
     }
 
     @Test
+    fun `a rule whose project was deleted on the phone leads to none`() {
+        val phone = RuleOwners(null, emptyList(), mapOf(RuleOwners.PHONE to listOf(party, camera)))
+        val taken = phone.takePhoneRules("s me", mapOf("9" to "9"), "9" to "Phone photos")
+        assertEquals(listOf(null, "9"), taken.of("s me")!!.map(Rule::project))
+    }
+
+    @Test
     fun `rules of the phone change neither those that an account has nor its backup`() {
         val both = mine.with(RuleOwners.PHONE, listOf(alps))
         val taken = both.takePhoneRules("s me", mapOf("8" to "8"))

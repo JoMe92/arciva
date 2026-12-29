@@ -48,6 +48,18 @@ class GalleryCompareTest {
     private fun know(id: String, sha256: String) { photos = photos + (id to photos.getValue(id).copy(sha256 = sha256)) }
 
     @Test
+    fun `after a deletion, only photos without any file are gone`() {
+        val card = Spot("card", 1)
+        val files = mapOf("one" to listOf(Spot(MAIN, 1)), "two" to listOf(Spot(MAIN, 2)), "twice" to listOf(Spot(MAIN, 3), card))
+        assertEquals(files.keys, photosWithoutFile(files, emptyList()))
+        // Android has moved only some of the files.
+        assertEquals(setOf("one"), photosWithoutFile(files, listOf(Spot(MAIN, 2), card)))
+        assertEquals(emptySet<String>(), photosWithoutFile(files, files.values.flatten()))
+        // Android does not answer.
+        assertEquals(emptySet<String>(), photosWithoutFile(files, null))
+    }
+
+    @Test
     fun `new photos of the rules get a row, once`() {
         gallery += listOf(file(1), file(2), file(3, rule = null))
         refresh().expect(added = 2)
@@ -103,6 +115,22 @@ class GalleryCompareTest {
         val file = gallery.removeAt(0)
         refresh().expect(gone = 1)
         assertEquals(PhotoRow.GONE, photos.getValue(id).state)
+        gallery += file
+        refresh().expect(back = 1)
+        assertEquals(id to PhotoRow.HERE, idAt(1) to photos.getValue(id).state)
+    }
+
+    @Test
+    fun `a photo that the user has removed stays removed, until its file was gone`() {
+        gallery += listOf(file(1), file(2))
+        refresh()
+        val id = idAt(1)!!
+        photos = photos + (id to photos.getValue(id).copy(state = PhotoRow.REMOVED))
+        refresh().expect()
+        assertEquals(id to PhotoRow.REMOVED, idAt(1) to photos.getValue(id).state)
+        // Restored from the trash of the phone.
+        val file = gallery.removeAt(0)
+        refresh().expect(gone = 1)
         gallery += file
         refresh().expect(back = 1)
         assertEquals(id to PhotoRow.HERE, idAt(1) to photos.getValue(id).state)

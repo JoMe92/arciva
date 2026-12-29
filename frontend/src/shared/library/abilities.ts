@@ -37,6 +37,9 @@ export type ServerAbility =
   /** Login, other devices, the backup, and everything else that is about the server itself. */
   | 'server'
 
+/** Of these, a phone alone can do some by itself. */
+const ALONE_TOO: ServerAbility[] = ['remove-from-project', 'delete-project']
+
 type MaybeOnPhone = { on_phone?: boolean } | null | undefined
 
 /**
@@ -44,7 +47,7 @@ type MaybeOnPhone = { on_phone?: boolean } | null | undefined
  * always.
  */
 export const canDo = (ability: ServerAbility, ...photos: MaybeOnPhone[]): boolean =>
-  !needsServer() && !photos.some((photo) => photo?.on_phone)
+  needsServer() ? ALONE_TOO.includes(ability) : !photos.some((photo) => photo?.on_phone)
 
 /** The library has answered that only a server can do this. */
 export const needsServerError = (error: unknown) =>

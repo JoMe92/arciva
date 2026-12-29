@@ -505,6 +505,30 @@ describe('the library of the phone, which never had an account', () => {
     expect((await alone.ask('/v1/projects')).body).toEqual([])
   })
 
+  it.each([
+    ['into an empty library', false],
+    ['into one with the same photo', true],
+  ])('leaves out what the user has removed from Arciva, taken over %s', async (_, hasPhoto) => {
+    phone.scope = ''
+    const alone = await start(phone, server)
+    await alone.setRemoved([ONE], true)
+    expect((await alone.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
+    expect((await alone.ask(`/v1/projects/${Q}/assets`)).body.items ?? []).toEqual([])
+    phone.scope = 'server account'
+    if (hasPhoto) phone.photo({ id: TWO, scope: 'server account', sha256: 'one' })
+    const first = await start(phone, server)
+    await first.takeOverLibrary('')
+    expect((await first.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
+    const [removed] = await first.photosInState('removed')
+    expect(removed).toMatchObject({ changed: true })
+    // Its stars were not lost.
+    await first.setRemoved([removed.id], false)
+    expect(phone.rows('SELECT rating FROM inProjects WHERE photo = ?', removed.id)).toEqual([
+      { rating: 5 },
+    ])
+    expect((await first.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(1)
+  })
+
   it('brings its rules later if the app ends before', async () => {
     const first = await start(phone, server)
     const taken = phone.rulesTaken

@@ -308,8 +308,36 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **THEN** it is gone from the timeline and from its projects
 
 #### Scenario: Removed from Arciva
-- **WHEN** a user removes a photo in the app
-- **THEN** it stays in the gallery, unless the user chooses to delete it there as well
+- **WHEN** a user without a server removes a photo in the app
+- **THEN** it leaves the library and its projects, stays in the gallery, and can be brought back with its stars and edits
+
+#### Scenario: Taken out of a project
+- **WHEN** a user without a server takes a photo out of a project, and its album belongs to that project
+- **THEN** it stays in the library, and neither the next look at the gallery nor the backup after a login puts it back into the project
+
+#### Scenario: A project deleted without a server
+- **WHEN** a user without a server deletes a project, also the one that the app has made, and confirms it with its name
+- **THEN** its photos stay in the library, and the next look at the gallery does not make the project again
+
+#### Scenario: Deleted from the phone as well
+- **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
+- **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again
+
+#### Scenario: The user says no to Android
+- **WHEN** the user does not agree when Android asks
+- **THEN** the photo stays in the gallery and in Arciva
+
+#### Scenario: Removed before the first login
+- **WHEN** an account takes over a library from which photos were removed, and turns the backup on
+- **THEN** no removed photo is sent or shown, until the user brings it back
+
+#### Scenario: Only removed, and nothing else
+- **WHEN** a user without a server has only removed photos, and an account logs in for the first time
+- **THEN** the app asks whose the library becomes, as with any other work in it
+
+#### Scenario: The library cannot be read
+- **WHEN** the backup runs while the app cannot read its library
+- **THEN** it sends nothing, says why, tries again later, and then goes on as usual
 
 #### Scenario: Only some photos allowed
 - **WHEN** a user without a server allows only selected photos

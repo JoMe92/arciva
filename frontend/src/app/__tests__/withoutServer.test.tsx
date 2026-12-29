@@ -60,6 +60,8 @@ afterEach(() => {
   phone.remove()
 })
 
+const stateOf = (id: string) => phone.rows('SELECT state FROM photos WHERE id = ?', id)[0].state
+
 /** Until nothing more happens for a moment. */
 async function settled(pause = 60) {
   for (let quiet = 0; quiet < 5; quiet++)
@@ -262,7 +264,8 @@ it.each([
     }
     if (method === 'add') {
       kept.push(options.files)
-      phone.photo({ id: saved, rule: null })
+      // The user had removed one of them from Arciva before.
+      phone.photo({ id: saved, rule: null, state: choice === 'Trip' ? 'removed' : 'here' })
       return { photos: [saved] }
     }
     if (method === 'forget')
@@ -280,6 +283,7 @@ it.each([
   fireEvent.click(await screen.findByRole('button', { name: choice }))
   expect(await screen.findByRole('alert')).toHaveTextContent(/does not accept this kind of file/)
   expect(kept).toEqual([[{ volume: 'v', id: 7 }]])
+  expect(stateOf(saved)).toBe('here')
   // What did not work stays, and only that.
   expect(waiting.map(({ key }) => key)).toEqual([broken])
   expect(
@@ -392,6 +396,122 @@ it('knows screenshots by their album, and no other kind', async () => {
   nothingAsked()
 })
 
+it('deletes a project after its name, and keeps the photos', async () => {
+  await open('/')
+  fireEvent.contextMenu(await screen.findByTestId(`project-card-open-${PROJECT}`), { button: 2 })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete project…' }))
+  const dialog = await screen.findByRole('dialog', { name: /^Delete project/ })
+  expect(dialog).toHaveTextContent('The photos stay in Arciva and in the gallery.')
+  // There is no trash of Arciva.
+  expect(within(dialog).queryByRole('radio')).toBeNull()
+  const remove = within(dialog).getByRole('button', { name: 'Delete project' })
+  expect(remove).toBeDisabled()
+  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Trip' } })
+  fireEvent.click(remove)
+  await waitFor(() =>
+    expect(phone.rows('SELECT * FROM projects WHERE title = ?', 'Trip')).toEqual([])
+  )
+  expect(stateOf(PHOTO)).toBe('here')
+  nothingAsked()
+})
+
+it('removes a photo from Arciva, and brings it back with its stars', async () => {
+  await open('/library')
+  phone.db.exec(`UPDATE inProjects SET rating = 4`)
+  fireEvent.click(await screen.findByRole('button', { name: /^1111\.jpg/ }))
+  fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  expect(stateOf(PHOTO)).toBe('here')
+  // Nothing leaves the phone by itself, and this phone has no trash.
+  expect(within(dialog).getByRole('radio', { name: /^Only from Arciva/ })).toBeChecked()
+  expect(within(dialog).getByRole('radio', { name: /^Also from this phone/ })).toBeDisabled()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(stateOf(PHOTO)).toBe('removed'))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^1111\.jpg/ })).toBeNull())
+  cleanup()
+
+  await open('/this-phone', { empty: true })
+  const card = await screen.findByRole('region', { name: 'Removed from Arciva' })
+  fireEvent.click(within(card).getByRole('button', { name: 'Bring back…' }))
+  const back = screen.getByRole('dialog', { name: /^Bring photos back/ })
+  expect(within(back).getByRole('button', { name: 'Bring back' })).toBeDisabled()
+  fireEvent.click(within(back).getByRole('button', { name: /^1111\.jpg/ }))
+  fireEvent.click(within(back).getByRole('button', { name: 'Bring back 1 photo' }))
+  await waitFor(() => expect(stateOf(PHOTO)).toBe('here'))
+  expect(phone.rows('SELECT rating FROM inProjects')).toEqual([{ rating: 4 }])
+  await waitFor(() => expect(card).not.toBeInTheDocument())
+  nothingAsked()
+})
+
+it('deletes a photo from the phone only if the user chooses it and agrees', async () => {
+  const asked: string[][] = []
+  const answers = [
+    { photos: [], kept: 0, cancelled: true },
+    { photos: [], kept: 1, cancelled: false },
+    { photos: [PHOTO], kept: 0, cancelled: false },
+  ]
+  phone.trash = (ids) => {
+    asked.push(ids)
+    return answers[asked.length - 1]
+  }
+  await open('/library')
+  fireEvent.click(await screen.findByRole('button', { name: /^1111\.jpg/ }), { ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  const phoneToo = within(dialog).getByRole('radio', { name: /^Also from this phone/ })
+  await waitFor(() => expect(phoneToo).toBeEnabled())
+  fireEvent.click(phoneToo)
+  expect(dialog).toHaveTextContent('This may be the only copy')
+  const remove = within(dialog).getByRole('button', { name: 'Delete from this phone…' })
+  expect(asked).toEqual([])
+  fireEvent.click(remove)
+  await waitFor(() => expect(asked).toEqual([[PHOTO]]))
+  await waitFor(() => expect(remove).toBeEnabled())
+  expect(within(dialog).queryByRole('alert')).toBeNull()
+  fireEvent.click(remove)
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(/^1 photo stays/)
+  expect(stateOf(PHOTO)).toBe('here')
+  fireEvent.click(remove)
+  expect(await screen.findByText('1 photo is in the trash of this phone.')).toBeInTheDocument()
+  expect(dialog).not.toBeInTheDocument()
+  expect(stateOf(PHOTO)).toBe('gone')
+  nothingAsked()
+})
+
+it('keeps the photos that Android has not deleted', async () => {
+  const OTHER = idOf('2222')
+  phone.photo({ id: OTHER })
+  phone.trash = () => ({ photos: [PHOTO], kept: 1, cancelled: false })
+  await open('/library')
+  for (const name of [/^1111\.jpg/, /^2222\.jpg/])
+    fireEvent.click(await screen.findByRole('button', { name }), { ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  const phoneToo = within(dialog).getByRole('radio', { name: /^Also from this phone/ })
+  await waitFor(() => expect(phoneToo).toBeEnabled())
+  fireEvent.click(phoneToo)
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete from this phone…' }))
+  expect(
+    await screen.findByText(/^1 photo is in the trash of this phone\. 1 photo stays/)
+  ).toBeInTheDocument()
+  expect([stateOf(PHOTO), stateOf(OTHER)]).toEqual(['gone', 'here'])
+  expect(await screen.findByRole('button', { name: /^2222\.jpg/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^1111\.jpg/ })).toBeNull()
+  nothingAsked()
+})
+
+it('says before Android 11 why photos cannot be deleted', async () => {
+  await open('/library')
+  fireEvent.click(await screen.findByRole('button', { name: /^1111\.jpg/ }), { ctrlKey: true })
+  fireEvent.keyDown(document.body, { key: 'Delete' })
+  const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
+  await within(dialog).findByText(
+    'Needs Android 11 or newer. Delete them in the gallery app instead.'
+  )
+  expect(within(dialog).getByRole('radio', { name: /^Also from this phone/ })).toBeDisabled()
+  nothingAsked()
+})
+
 it('keeps a rating on the phone, and asks nobody about the login', async () => {
   await open(`/projects/${PROJECT}`)
   fireEvent.doubleClick((await screen.findAllByRole('button', { name: /1111\.jpg/ }))[0])
@@ -494,6 +614,7 @@ async function pressEverything(path: string, first: string[]) {
     localStorage.clear()
     phone = new FakePhone('')
     phone.photo({ id: PHOTO })
+    phone.photo({ id: idOf('2222'), state: 'removed' })
     await open(path)
     look('at the start')
     for (const key of [...first, ...way]) {
@@ -528,8 +649,12 @@ async function pressEverything(path: string, first: string[]) {
 const PLACES: [path: string, first: string[], among: string[]][] = [
   ['/', [], ['New project > Create project', 'Actions for Trip > Project settings']],
   ['/archive', [], ['HEADER > More actions']],
-  ['/library', [], ['Add to project > Create', 'HEADER > Settings']],
-  ['/this-phone', [], ['MAIN > Add albums']],
+  ['/library', [], ['Add to project > Create', 'HEADER > Settings', 'Remove photos > Remove']],
+  [
+    '/this-phone',
+    [],
+    ['MAIN > Add albums', 'MAIN > Bring back…', 'Bring photos back > Select all'],
+  ],
   [
     `/projects/${PROJECT}`,
     ['HEADER > Detail', 'HEADER > Edit'],

@@ -56,8 +56,13 @@ data class RuleOwners(
         return left.with(
             account,
             phone.map { rule ->
-                val project = rule.project?.let(projects::get)
-                if (project == null) rule.copy(project = own?.first, title = own?.second) else rule.copy(project = project)
+                val project = rule.project
+                when {
+                    project == null -> rule.copy(project = own?.first, title = own?.second)
+                    // The user has deleted it on the phone.
+                    project !in projects -> rule.copy(project = null, title = null)
+                    else -> rule.copy(project = projects[project])
+                }
             },
         )
     }

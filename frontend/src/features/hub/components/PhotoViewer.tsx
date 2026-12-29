@@ -31,13 +31,13 @@ import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
+import { needsServer } from '../../../shared/native'
 import MissingPicture, { useBestPicture } from '../../phone/MissingPicture'
 import { DiscardNote } from '../../ai/discard'
 import { suggestsDiscard } from '../discardPhotos'
 import { rawText } from '../../phone/rawText'
 import { formatNumber, formatSize } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
-import { needsServer } from '../../../shared/native'
 
 const neighbour = (tile: HubTile | undefined) => {
   if (!tile) return null
@@ -101,7 +101,8 @@ export default function PhotoViewer({
   const inTrash = Boolean(onRestore)
   const isVideo = photo.type === 'VIDEO'
   // Some things need the server, which does not have a photo of the phone yet.
-  const canTrash = canDo('trash', photo)
+  const alone = needsServer()
+  const canTrash = alone || canDo('trash', photo)
   const pictureSizes = {
     thumb: withBase(photo.thumb_url),
     grid: withBase(photo.grid_url),
@@ -177,7 +178,7 @@ export default function PhotoViewer({
 
   // The project opens with the photo, so that it can be rated and edited at once.
   const inEditor = photo.on_phone ? { photo: photo.asset_id } : undefined
-  const deleteLabel = inTrash ? t('Delete for good') : t('Move to trash')
+  const deleteLabel = inTrash ? t('Delete for good') : alone ? t('Remove…') : t('Move to trash')
   const actions: ViewerAction[] = []
   if (onRestore)
     actions.push({
@@ -273,7 +274,7 @@ export default function PhotoViewer({
     separated: true,
     danger: true,
     label: deleteLabel,
-    shortLabel: inTrash ? t('Delete') : t('Trash'),
+    shortLabel: inTrash ? t('Delete') : alone ? t('Remove…') : t('Trash'),
     icon: <TrashIcon className="h-5 w-5" />,
     shortcut: 'Delete',
     onSelect: onDelete,

@@ -153,6 +153,28 @@ class LibraryStore(private val database: LibraryDatabase) {
         scope, photo, make = ::placeOf,
     )
 
+    /** Files of photos that the user has removed from Arciva. */
+    fun removed(scope: String): Set<Spot> = all(
+        "SELECT volume, mediaId FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.REMOVED}'", scope,
+    ) { Spot(it.getString(0), it.getLong(1)) }.toSet()
+
+    /**
+     * Files of photos that the user has taken out of projects without a server, with these projects.
+     * Also of photos that such a file has become since then. The interface writes the facts as
+     * `left/<project>/<photo>`, see `leftOut.ts`.
+     */
+    fun leftOut(scope: String): Map<Spot, Set<String>> = all(
+        "WITH out AS (SELECT substr(name, 6, 36) AS project, substr(name, 43) AS photo FROM facts WHERE scope = ? AND name > 'left/' AND name < 'left0')," +
+            " both AS (SELECT * FROM out UNION SELECT out.project, photos.replacedBy FROM out JOIN photos ON photos.id = out.photo WHERE replacedBy IS NOT NULL)" +
+            " SELECT volume, mediaId, project FROM both JOIN places ON places.photo = both.photo",
+        scope,
+    ) { Spot(it.getString(0), it.getLong(1)) to it.getString(2) }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
+
+    /** Their files have just gone into the trash of the phone. If one comes back, so does its photo. */
+    fun markGone(scope: String, ids: Collection<String>) = writing.run {
+        inTransaction { ids.forEach { id -> photo(scope, id)?.let { save(it.copy(state = PhotoRow.GONE)) } } }
+    }
+
     fun photoAt(scope: String, spot: Spot): String? = first(
         "SELECT p.id FROM places l JOIN photos p ON p.id = l.photo WHERE p.scope = ? AND l.volume = ? AND l.mediaId = ? AND p.state = 'here'",
         scope, spot.volume, "${spot.mediaId}",
@@ -395,7 +417,11 @@ class LibraryStore(private val database: LibraryDatabase) {
                 val renamed = said.assetId?.let { rename(scope, said.id, it) }
                 val now = photo(scope, renamed?.to ?: said.id)
                 // Only the gallery knows whether a file is gone, and which ones are old.
-                val state = if (now?.state == PhotoRow.GONE || now?.state == PhotoRow.OLD) now.state else said.state
+                val state = when (now?.state) {
+                    PhotoRow.GONE, PhotoRow.OLD -> now.state
+                    PhotoRow.REMOVED -> if (said.onServer) said.state else now.state
+                    else -> said.state
+                }
                 val next = now?.copy(onServer = said.onServer, state = state, sha256 = now.sha256 ?: said.sha256)
                 if (next != null && next != now) {
                     save(next)
@@ -439,6 +465,15 @@ class LibraryStore(private val database: LibraryDatabase) {
             insertWithOnConflict("inProjects", null, row, SQLiteDatabase.CONFLICT_REPLACE).let { check(it >= 0) }
         }
         execSQL("DELETE FROM inProjects WHERE photo = ?", arrayOf(from))
+        execSQL(
+            "UPDATE OR REPLACE facts SET name = substr(name, 1, 42) || ? WHERE scope = ? AND name > 'left/' AND name < 'left0' AND substr(name, 43) = ?",
+            arrayOf(to, scope, from),
+        )
+        // One of two rows is still in the project, so the photo is.
+        execSQL(
+            "DELETE FROM facts WHERE scope = ? AND name IN (SELECT 'left/' || project || '/' || photo FROM inProjects WHERE photo = ?)",
+            arrayOf(scope, to),
+        )
         // No change is ever dropped here. Both photos may have some.
         execSQL("UPDATE changes SET photo = ? WHERE photo = ?", arrayOf(to, from))
         // An order of photos, for example, names them inside. IDs are long enough to be found as text.

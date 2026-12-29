@@ -1,5 +1,6 @@
 import { callNative } from '../native'
 import { sharedSteps } from './bringHere'
+import { copyLeft, forgetDeleted } from './leftOut'
 import type { Library } from './library'
 import { PHONE_PROJECT, settlePhoneProject, UNTOUCHED } from './phoneProject'
 import { FIELDS } from './projects'
@@ -99,7 +100,8 @@ async function copiedAt(lib: Library): Promise<Map<string, number>> {
 
 /**
  * Photos alone are no news, as the open library finds them in the gallery as well. Their time also
- * comes from the clock of the phone or of a camera app, and can be in the future.
+ * comes from the clock of the phone or of a camera app, and can be in the future. One that the user
+ * has removed without a server is news: the account would find it in the gallery and send it.
  */
 async function hasNews(lib: Library, from: string, since: number): Promise<boolean> {
   const row = await lib.one<{ news: number }>(
@@ -109,8 +111,10 @@ async function hasNews(lib: Library, from: string, since: number): Promise<boole
        OR EXISTS (SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
                   LEFT JOIN projects ON projects.id = i.project
                   WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?
-                  AND NOT (photos.scope = '' AND ${UNTOUCHED})) AS news`,
-    ...[1, 2, 3].flatMap(() => [from, since])
+                  AND NOT (photos.scope = '' AND ${UNTOUCHED}))
+       OR EXISTS (SELECT 1 FROM photos WHERE scope = ? AND scope = '' AND state = 'removed') AS news`,
+    ...[1, 2, 3].flatMap(() => [from, since]),
+    from
   )
   return Boolean(row?.news)
 }
@@ -224,11 +228,19 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
       values: [to, to, to, from],
     },
     {
+      // The gallery may have brought them here again.
+      sql: `UPDATE photos SET state = 'removed' WHERE scope = ? AND state = 'here' AND onServer = 0
+            AND id IN (SELECT f.value FROM facts f JOIN photos old ON f.name = 'take.photo/' || old.id
+              WHERE f.scope = ? AND old.scope = ? AND old.state = 'removed')`,
+      values: [to, to, from],
+    },
+    {
       // A file has one place. If the other library is opened again, it finds its files again.
       sql: `UPDATE places SET photo = ${mapped('photo', 'photo')}, ${READ_AGAIN}
             WHERE photo IN (SELECT id FROM photos WHERE scope = ?)`,
       values: [to, from],
     },
+    copyLeft(from, to, mapped),
     ...renameSteps(from, to, since),
     {
       sql: `INSERT OR IGNORE INTO projects (id, scope, title, dataJson, createdAt, updatedAt, confirmed, gone)
@@ -315,6 +327,11 @@ export async function takeBack(lib: Library): Promise<void> {
     ...sameSteps(lib.scope),
     ...moveSteps('', lib.scope),
     ...sharedSteps(lib.scope),
+    {
+      // Removed after the logout. The server has it, so it is there, as the server would say itself.
+      sql: "UPDATE photos SET state = 'here' WHERE scope = ? AND state = 'removed' AND onServer = 1",
+      values: [lib.scope],
+    },
     ...joinSteps(lib.scope),
     ...putAway(lib.scope, now),
   ])
@@ -427,6 +444,7 @@ const putAway = (to: string, now: number): Step[] => [
           WHERE scope = '' AND (name LIKE 'copied.%' OR name LIKE 'library.%' OR name = '${PHONE_PROJECT}')`,
     values: [to],
   },
+  forgetDeleted(to),
   ...moveSteps('', putAwayName(to, now)),
   { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
   { sql: 'DELETE FROM facts WHERE scope = ? AND name IN (?, ?)', values: [to, COPIED, OWNER] },

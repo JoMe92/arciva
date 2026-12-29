@@ -3,6 +3,7 @@ import { wasThere } from './bringHere'
 import type { Library } from './library'
 import { ITS_ID, keepCopies, withPhoneProject } from './phoneProject'
 import { MADE_HERE } from './projects'
+import { isDeleted, leftOut } from './leftOut'
 import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
 import { adopt, DROPPED } from './writes'
 
@@ -106,7 +107,8 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
   const isNew = fact?.value !== present
   const steps: Step[] = []
   for (const { id, project, title, projectGone } of rules) {
-    if (!project) continue
+    if (!project || (await isDeleted(lib, project))) continue
+    const out = leftOut(lib, project)
     if (projectGone) {
       steps.push({
         // The backup cannot find a project that was made here and still has to be sent.
@@ -131,8 +133,9 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
                    OR (? = ${ITS_ID} AND id NOT IN (SELECT photo FROM inProjects)))
               AND (onServer = 0 OR id IN (SELECT changes.photo FROM changes
                    JOIN projects ON projects.id = changes.project AND projects.gone = 1
-                   WHERE changes.scope = ? AND changes.photo IS NOT NULL))`,
-        values: [project, now, now, lib.scope, id, project, lib.scope],
+                   WHERE changes.scope = ? AND changes.photo IS NOT NULL))
+              AND id NOT IN ${out.sql}`,
+        values: [project, now, now, lib.scope, id, project, lib.scope, ...out.values],
       }
     )
   }
@@ -193,6 +196,25 @@ export async function lookAtGallery(
   return all
 }
 
+export type OddState = 'gone' | 'trashed' | 'deleted' | 'removed'
+
+/**
+ * Without a server: takes photos out of the library and its projects, or back into them. Their
+ * files stay in the gallery. Stars and edits stay here, so nothing is lost by it.
+ */
+export async function setRemoved(lib: Library, ids: readonly string[], removed: boolean) {
+  const [from, to] = removed ? ['here', 'removed'] : ['removed', 'here']
+  await lib.write(
+    parts(ids).map((part) => ({
+      sql: `UPDATE photos SET state = ? WHERE scope = ? AND state = ? AND onServer = 0
+            AND id IN (${places(part)})`,
+      values: [to, lib.scope, from, ...part],
+    }))
+  )
+  lib.held.clear()
+  lib.note(ids)
+}
+
 export type OddPhoto = {
   id: string
   name: string | null
@@ -202,10 +224,7 @@ export type OddPhoto = {
 }
 
 /** Photos that are gone from the gallery, or that the server has in its trash or has deleted. */
-export async function photosInState(
-  lib: Library,
-  state: 'gone' | 'trashed' | 'deleted'
-): Promise<OddPhoto[]> {
+export async function photosInState(lib: Library, state: OddState): Promise<OddPhoto[]> {
   const rows = await lib.allRows<Omit<OddPhoto, 'changed'> & { changed: number }>(
     `SELECT id, name, taken, EXISTS (SELECT 1 FROM changes WHERE changes.photo = photos.id
        AND changes.scope = photos.scope AND changes.kind <> 'link') AS changed

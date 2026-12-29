@@ -60,7 +60,7 @@ A rule in `rules`:
 | `failed` | `[{name, reason}]` |
 | `leftOut` | Photos that came to the phone before `from` |
 | `lastAt` | When the last photo arrived, in milliseconds, or `0` |
-| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `not-connected`, `no-internet` (before Android 9, Wi-Fi without internet), `unknown-server` (the same, and the app cannot recognise the server), `wifi-not-used` (Android uses mobile data instead of this Wi-Fi). `month` comes with part 6 |
+| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `no-library` (the app cannot read its library, and may not know what the user has removed), `not-connected`, `no-internet` (before Android 9, Wi-Fi without internet), `unknown-server` (the same, and the app cannot recognise the server), `wifi-not-used` (Android uses mobile data instead of this Wi-Fi). `month` comes with part 6 |
 | `projectGone` | The project was deleted. Photos go into the library, and the rule asks for a project |
 
 An unknown value of `waitsFor` is shown as "Waits".
@@ -82,6 +82,13 @@ Without a server, `ArcivaShare` has two more calls: `save({key})` puts a shared 
 Without a server, the status also has `copies: [{id, project, title}]`, the folders with copies of memory cards. Photos in them have this `id` as their rule in the library. `selected` says that Android shows only photos that the user has selected. `rules` is never empty: it begins with the camera.
 
 The others answer with the new status, except `pick`. `ArcivaPhone.photos` gives each photo two more optional fields: `rule` and `waitsFor`.
+
+Without a server, two calls of `ArcivaPhone` delete photos from the phone:
+
+| Call | Sent | Answer |
+| --- | --- | --- |
+| `hasTrash` | | `{possible}`, true from Android 11 |
+| `trash` | `{photos}`, up to 500 IDs of the library | `{photos, kept, cancelled}`. Android asks the user. `photos` are those that are now in its trash, and `gone` in the library. `kept` says how many could not go. With a server, it is refused |
 
 ## Part 4: the local library
 
@@ -112,7 +119,8 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | Table | Columns |
 | --- | --- |
 | `facts` | `scope`, `name`, `value`. Primary key: the first two |
-| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1), `fileDate`. If the app has read the date in the file, `taken` is that one, and `fileDate` is what the gallery says. Otherwise `fileDate` is null. Whether two rows are the same photo is only decided by the date of the gallery |
+| | Without a server, `left/<project>/<photo>` says that the user has taken the photo out of the project. The value has its marks and changes in JSON, in case it comes back. The interface writes it. The app reads it for the backup, and moves it if the photo gets another ID. `deleted/<project>` says that the project was deleted. It does not go to an account |
+| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `removed`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1), `fileDate`. If the app has read the date in the file, `taken` is that one, and `fileDate` is what the gallery says. Otherwise `fileDate` is null. Whether two rows are the same photo is only decided by the date of the gallery |
 | `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`. A photo can have several. `taken` is what the gallery says. `dated` is null if Android knows when the photo was taken. Otherwise it is 0 until the app has read the date in the file, and 1 afterwards |
 | `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |
 | `inProjects` | `project`, `photo`, `rating`, `label`, `flag`, `editsJson`, `addedAt`, `updatedAt`. Primary key: the first two |

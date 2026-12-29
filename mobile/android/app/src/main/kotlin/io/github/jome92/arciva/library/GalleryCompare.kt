@@ -53,6 +53,15 @@ class GalleryPlan(
 }
 
 /**
+ * After a deletion: the photos of `files` that have none of their files in the gallery any more.
+ * Nothing counts as gone if Android does not say what is `left`.
+ */
+fun photosWithoutFile(files: Map<String, Collection<Spot>>, left: Collection<Spot>?): Set<String> {
+    val there = left?.toSet() ?: return emptySet()
+    return files.filterValues { spots -> spots.none(there::contains) }.keys
+}
+
+/**
  * Finds the files of the rows again, and rows for new files. A file is known by its place, then
  * by name, size and time, then by its checksum. Everything is in memory: with 50,000 photos,
  * nobody can wait for a question per photo.
@@ -275,10 +284,10 @@ class GalleryCompare(
             val item = best[photo.id]
             val now = when {
                 item != null -> photo.seenAs(item)
-                photo.state == PhotoRow.HERE && mayBeGone(photo) -> photo.copy(state = PhotoRow.GONE)
+                (photo.state == PhotoRow.HERE || photo.state == PhotoRow.REMOVED) && mayBeGone(photo) -> photo.copy(state = PhotoRow.GONE)
                 else -> photo
             }
-            if (now.state == PhotoRow.GONE && photo.state == PhotoRow.HERE) gone++
+            if (now.state == PhotoRow.GONE && photo.state != PhotoRow.GONE) gone++
             if (now.state == PhotoRow.HERE && photo.state == PhotoRow.GONE) back++
             if (now != original[photo.id]) changed += now
         }

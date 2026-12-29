@@ -73,6 +73,8 @@ const texts: Texts = {
     'Du wurdest abgemeldet. Die Sicherung geht weiter, sobald du dich wieder anmeldest.',
   'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.':
     'In diesem Netzwerk hat ein anderes Gerät die Adresse deines Servers. Die Sicherung wartet auf deinen. Wenn er neu eingerichtet wurde, wähle ihn auf der Anmeldeseite noch einmal aus.',
+  'Arciva cannot read its library on this phone. Until then, nothing is sent, as you may have removed some of the photos. The backup tries it again by itself. If this stays, restart the phone.':
+    'Arciva kann seine Bibliothek auf diesem Handy nicht lesen. Bis dahin wird nichts gesendet, denn du hast vielleicht Fotos davon entfernt. Die Sicherung versucht es von selbst wieder. Bleibt das so, starte das Handy neu.',
   'The server does not answer. The backup tries it again later.':
     'Der Server antwortet nicht. Die Sicherung versucht es später noch einmal.',
   'There are no photos in the chosen albums.': 'In den ausgewählten Alben sind keine Fotos.',
@@ -337,6 +339,8 @@ const texts: Texts = {
   'This action cannot be undone.': 'Das lässt sich nicht rückgängig machen.',
   'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.':
     'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Originale bleiben, wenn du unten nichts anderes auswählst.',
+  'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The photos stay in Arciva and in the gallery. New photos of its albums belong to no project then.':
+    'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Fotos bleiben in Arciva und in der Galerie. Neue Fotos aus seinen Alben gehören dann zu keinem Projekt.',
   'Type <0>“{normalizedTitle}”</0> to confirm':
     'Gib zur Bestätigung <0>„{normalizedTitle}“</0> ein',
   'Photos of this project': 'Fotos dieses Projekts',

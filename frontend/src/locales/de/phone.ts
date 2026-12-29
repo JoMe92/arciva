@@ -108,6 +108,39 @@ const texts: Texts = {
     '{n} Foto ist nicht mehr in der Galerie, und dein Server hat es nie bekommen. Kommt es zurück, kennt Arciva seine Sterne und Bearbeitungen noch.',
   '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.':
     '{n} Fotos sind nicht mehr in der Galerie, und dein Server hat sie nie bekommen. Kommen sie zurück, kennt Arciva ihre Sterne und Bearbeitungen noch.',
+  'Removed from Arciva': 'Aus Arciva entfernt',
+  'Bring back…': 'Zurückholen…',
+  'You have removed {n} photo from Arciva. It is still in the gallery of this phone, and Arciva keeps its stars and edits.':
+    'Du hast {n} Foto aus Arciva entfernt. Es ist noch in der Galerie dieses Handys, und Arciva behält seine Sterne und Bearbeitungen.',
+  'You have removed {n} photos from Arciva. They are still in the gallery of this phone, and Arciva keeps their stars and edits.':
+    'Du hast {n} Fotos aus Arciva entfernt. Sie sind noch in der Galerie dieses Handys, und Arciva behält ihre Sterne und Bearbeitungen.',
+  'Bring photos back': 'Fotos zurückholen',
+  'Bring back {n} photo': '{n} Foto zurückholen',
+  'Bring back {n} photos': '{n} Fotos zurückholen',
+  'They appear in the library and in their projects again, with stars and edits.':
+    'Sie erscheinen wieder in der Bibliothek und in ihren Projekten, mit Sternen und Bearbeitungen.',
+  'Where from': 'Woraus',
+  'Only from Arciva': 'Nur aus Arciva',
+  'The photos stay in the gallery. Under “This phone”, you can bring them back with their stars and edits.':
+    'Die Fotos bleiben in der Galerie. Unter „Dieses Handy“ kannst du sie mit Sternen und Bearbeitungen zurückholen.',
+  'Also from this phone': 'Auch von diesem Handy',
+  'Needs Android 11 or newer. Delete them in the gallery app instead.':
+    'Braucht Android 11 oder neuer. Lösche sie stattdessen in der Galerie-App.',
+  'The photos go to the trash of this phone. Android asks you once more.':
+    'Die Fotos kommen in den Papierkorb dieses Handys. Android fragt dich noch einmal.',
+  'Delete from this phone…': 'Von diesem Handy löschen…',
+  'This may be the only copy, because no server has it. Android empties its trash by itself after some time. If you restore a photo in the gallery app before, its stars and edits are there again.':
+    'Das ist vielleicht die einzige Kopie, denn kein Server hat sie. Android leert seinen Papierkorb nach einiger Zeit von selbst. Stellst du ein Foto vorher in der Galerie-App wieder her, sind seine Sterne und Bearbeitungen wieder da.',
+  '{n} photo is removed from Arciva. It is still in the gallery.':
+    '{n} Foto ist aus Arciva entfernt. Es ist noch in der Galerie.',
+  '{n} photos are removed from Arciva. They are still in the gallery.':
+    '{n} Fotos sind aus Arciva entfernt. Sie sind noch in der Galerie.',
+  '{n} photo is in the trash of this phone.': '{n} Foto liegt im Papierkorb dieses Handys.',
+  '{n} photos are in the trash of this phone.': '{n} Fotos liegen im Papierkorb dieses Handys.',
+  '{n} photo stays, because Android does not let Arciva delete it, or because it has just changed.':
+    '{n} Foto bleibt, weil Android es Arciva nicht löschen lässt oder weil es sich gerade geändert hat.',
+  '{n} photos stay, because Android does not let Arciva delete them, or because they have just changed.':
+    '{n} Fotos bleiben, weil Android sie Arciva nicht löschen lässt oder weil sie sich gerade geändert haben.',
   'In the trash of Arciva': 'Im Papierkorb von Arciva',
   'Open the trash': 'Papierkorb öffnen',
   '{n} photo of this phone is in the trash of your server, so it is not backed up. Restore it there to have it again.':

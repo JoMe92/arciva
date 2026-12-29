@@ -76,6 +76,31 @@ export async function openPhotoInGallery(id: string): Promise<void> {
   return openInGallery(found)
 }
 
+type Trashed = { photos: string[]; kept: number; cancelled: boolean }
+/** So many fit into one question of Android. */
+const TRASH_AT_ONCE = 500
+
+/** Without a server: puts the files of photos into the trash of the phone, after Android has asked. */
+export async function trashOnPhone(ids: readonly string[]): Promise<Trashed> {
+  const all: Trashed = { photos: [], kept: 0, cancelled: false }
+  for (let from = 0; from < ids.length && !all.cancelled; from += TRASH_AT_ONCE) {
+    const photos = ids.slice(from, from + TRASH_AT_ONCE)
+    const step = await call<Trashed>('trash', { photos }).catch((error: unknown) => {
+      // Those before are gone, which the user has to hear.
+      if (!all.photos.length) throw error
+      return { photos: [], kept: ids.length - from, cancelled: true }
+    })
+    all.photos.push(...step.photos)
+    all.kept += step.kept
+    all.cancelled = step.cancelled
+  }
+  return all
+}
+
+/** Android has a trash for photos since version 11. */
+export const hasPhoneTrash = () =>
+  call<{ possible: boolean }>('hasTrash').then(({ possible }) => possible)
+
 /** Before Android 10, the system only gives a small picture of a photo. */
 export function canEditOnPhone(agent = navigator.userAgent): boolean {
   const version = /Android (\d+)/.exec(agent)?.[1]

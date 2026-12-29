@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { askLibraryFirst } from '../api/send'
 import { callNative, hasPlugin, listenNative } from '../native'
 import { leaveOutbox, openOutbox, renamePhoto } from '../saving/outbox'
-import type { OddPhoto } from './gallery'
+import type { OddPhoto, OddState } from './gallery'
 import type { BeforeLogout, Goodbye } from './leave'
 import type { Library } from './library'
 import type { ReplacedPhoto } from './replaced'
@@ -193,8 +193,14 @@ export const isProjectOnServer = (id: string) =>
 export const waitingChanges = () =>
   withLibrary<WaitingChange[]>([], (found, lib) => found.waitingChanges(lib))
 
+/** Without a server: takes photos out of Arciva, or back in. The gallery stays as it is. */
+export const setRemoved = (ids: readonly string[], removed: boolean) =>
+  withLibrary<void>(undefined, async (_, lib) =>
+    (await import('./gallery')).setRemoved(lib, ids, removed)
+  )
+
 /** Photos that are gone from the gallery, or in the trash of the server, or deleted there. */
-export const photosInState = (state: 'gone' | 'trashed' | 'deleted') =>
+export const photosInState = (state: OddState) =>
   withLibrary<OddPhoto[]>([], (found, lib) => found.photosInState(lib, state))
 
 /**

@@ -74,6 +74,8 @@ export class FakePhone {
   rulesTaken: Record<string, string>[] = []
   /** And the one that the app had made for rules without a project. */
   ownTaken: { project: string; title?: string }[] = []
+  /** What Android does with the files that go into the trash. Without it, the phone has no trash. */
+  trash: ((ids: string[]) => { photos: string[]; kept: number; cancelled: boolean }) | null = null
   /** What the plugin answers next instead of writing. */
   failure: Error | null = null
   private readonly listeners = new Map<string, Set<(data: never) => void>>()
@@ -83,7 +85,7 @@ export class FakePhone {
     Object.assign(window, {
       Capacitor: {
         isNativePlatform: () => true,
-        plugins: ['ArcivaLibrary', 'ArcivaBackup'],
+        plugins: ['ArcivaLibrary', 'ArcivaBackup', 'ArcivaPhone'],
         nativePromise: async (plugin: string, method: string, options: object) =>
           this.call(plugin, method, options as never),
         addListener: (_: string, event: string, listener: (data: never) => void) => {
@@ -172,6 +174,14 @@ export class FakePhone {
     }
   ) {
     if (plugin === 'ArcivaCard') return this.card?.(method, options as never) ?? {}
+    if (plugin === 'ArcivaPhone' && method === 'hasTrash') return { possible: Boolean(this.trash) }
+    if (plugin === 'ArcivaPhone' && method === 'trash') {
+      const answer = this.trash!((options as unknown as { photos: string[] }).photos)
+      for (const id of answer.photos)
+        this.db.prepare("UPDATE photos SET state = 'gone' WHERE id = ?").run(id)
+      return answer
+    }
+    if (plugin === 'ArcivaPhone') throw new Error('not implemented')
     if (plugin === 'ArcivaShare') return this.share?.(method, options as never) ?? {}
     if (plugin === 'ArcivaServer') {
       this.askedAlone++

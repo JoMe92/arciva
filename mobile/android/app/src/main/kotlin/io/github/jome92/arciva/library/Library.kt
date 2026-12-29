@@ -1,7 +1,6 @@
 package io.github.jome92.arciva.library
 
 import android.content.Context
-import android.database.sqlite.SQLiteException
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
@@ -22,6 +21,7 @@ import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.offline.Offline
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
@@ -165,8 +165,9 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
             } catch (error: SecurityException) {
                 // Somebody has just taken the permission away.
                 Log.i("Arciva", "The dates of photos cannot be read now", error)
-            } catch (error: SQLiteException) {
-                Log.w("Arciva", "The dates of photos could not be kept", error)
+            } catch (error: RuntimeException) {
+                // It would end the app, and again after each start. Its text can name a file.
+                Log.w("Arciva", "The dates of photos could not be read or kept: ${error.javaClass.name}")
             } finally {
                 reading.remove(scope)
             }
@@ -175,7 +176,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
 
     /** Reads the dates that Android does not know, each file once. */
     @VisibleForTesting
-    fun readDates(scope: String) {
+    fun readDates(scope: String, dateOf: (PhonePhoto) -> Long? = PhonePhoto::cameraDate) {
         val tried = HashSet<PlaceRow>()
         var told = SystemClock.elapsedRealtime()
         var changed = false
@@ -184,7 +185,22 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
             val places = store.undated(scope).filter(tried::add).ifEmpty { break }
             for (some in places.chunked(DATES_AT_ONCE)) {
                 val files = media.read(some.map { it.spot.mediaId })?.associateBy { it.spot to it.version } ?: return
-                val dates = some.mapNotNull { place -> files[place.spot to place.version]?.let { place to it.cameraDate() } }.toMap()
+                val dates = HashMap<PlaceRow, Long?>()
+                for (place in some) {
+                    val file = files[place.spot to place.version] ?: continue
+                    try {
+                        dates[place] = dateOf(file)
+                    } catch (error: SecurityException) {
+                        // Without any permission, this is the end. A single file waits for the next look.
+                        if (!media.mayReadSome()) throw error
+                    } catch (_: IOException) {
+                        dates[place] = null
+                    } catch (error: RuntimeException) {
+                        // A broken file has no date. If it stayed unread, it would come again each time.
+                        Log.i("Arciva", "The date in a file cannot be read: ${error.javaClass.name}")
+                        dates[place] = null
+                    }
+                }
                 // Between two looks at the gallery, which would have to begin again otherwise.
                 if (synchronized(REFRESHING) { store.keepDates(scope, dates) }) changed = true
                 if (changed && SystemClock.elapsedRealtime() - told > TELL_MS) {

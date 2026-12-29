@@ -7,7 +7,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** When a photo was taken, as `capture_date` in `imaging.py` finds it. */
+/**
+ * When a photo was taken. `capture_date` in `imaging.py` looks at the same tags in this order, but before
+ * the last one also at those of the maker, XMP and IPTC, which Android does not read as dates. A photo
+ * with only `DateTime` and one of these can get another day when the server has it.
+ */
 object CameraDate {
     /** From the time the camera noted to dates that programs may have written. */
     private val TAGS = listOf(ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED, ExifInterface.TAG_DATETIME)

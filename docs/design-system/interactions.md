@@ -70,7 +70,8 @@ Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `con
 ## Keys
 
 - The keys of a page work wherever the focus is, as long as nobody writes, and no dialog or menu is open (INPUT-7, specification `keyboard-shortcuts`). They are attached with `useShortcuts`.
-- After a slider was moved or a choice of a group was made with the mouse or a finger, the keys belong to the photos again. A slider or a group that was reached with Tab keeps the arrow keys, and then no other key of the page does anything that cannot be seen there (EDIT-6).
+- After a slider was moved or a choice of a group was made with the mouse or a finger, the keys belong to the photos again. A slider or a group reached with Tab keeps the arrow keys. With focus on the slider, `4` gives the photo four stars. In its value field, `4` types a digit (EDIT-6).
+- Delete never removes photos while a field or slider has focus or a tool is active on the photo. It can still delete text, a chosen point of a curve or a perspective line at its handle (INPUT-7).
 - One letter means the same on every page (KEY-6). Before a letter gets a meaning, look into `shared/shortcuts.ts`: E exports, I is the info, R turns, L adds to a project, Q edits, F shows only the photo, A is the assistant.
 - Lines that can be dragged (between panels, between before and after), and handles on the photo, can be focused and moved with the arrow keys.
 - The same counts for tabs: after a click, the arrow keys go through the photos, and only whoever came with Tab goes through the tabs with them.
@@ -110,7 +111,7 @@ A tool always has room, also with text at 200 % (LAY-14): on a desktop, all of t
 | Do | Result |
 | --- | --- |
 | Drag | The photo follows at once (EDIT-2). Letting go is one step for undo (EDIT-5) |
-| Click on the value | The value becomes a field. Enter saves, Escape leaves it as it was, a number that is too large becomes the largest (EDIT-4) |
+| Click on the value | The value becomes a field. Enter saves, Escape discards the draft. Both return focus to the value and leave the tool open. A number outside the scale goes to the nearer end (EDIT-4, INPUT-6, KEY-2) |
 | Double click on the slider, or the reset beside the value | Back to where it started (EDIT-3) |
 | Tab, then arrow keys | One step, with Shift ten, with Alt a tenth |
 | Hold Alt while dragging | The slider follows ten times slower |

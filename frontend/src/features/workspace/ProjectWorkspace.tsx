@@ -1414,7 +1414,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!event.altKey || coversPhotos()) return
+      if (!event.altKey || isTyping(event.target) || coversPhotos()) return
       if (event.key === '[') {
         event.preventDefault()
         setLeftPanelCollapsed(true)
@@ -3520,37 +3520,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (localTool && editing) setView('detail')
   }, [editing, localTool, setView])
   useEffect(() => (toolPossible ? endLocalTool : undefined), [endLocalTool, toolPossible])
+  const leaveTool = cropping
+    ? cancelCrop
+    : (closeLines ?? (toolPossible && localTool ? leaveLocalTool : null))
   useEffect(() => {
-    if (!(localTool || closeLines) || !toolPossible) return
+    if (!leaveTool) return
+    // Let fields, menus and the crop frame handle their own keys before the tool,
+    // then keep the same press from reaching the photo shortcuts on window.
     const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null
-      if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
-      if (closeLines) closeLines()
-      else leaveLocalTool()
-      event.stopImmediatePropagation()
+      if (!cropping && event.key !== 'Escape') return
+      if (event.defaultPrevented || isTyping(event.target) || coversPhotos()) return
+      if (event.key === 'Escape') leaveTool()
+      else if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) confirmCrop()
+      event.stopPropagation()
     }
-    window.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [closeLines, localTool, toolPossible, leaveLocalTool])
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [leaveTool, confirmCrop, cropping])
   useBack(Boolean(localTool) && toolPossible, leaveLocalTool)
-
-  useEffect(() => {
-    if (!cropping) return
-    // The shortcuts of the workspace would leave the photo. Stopping the event
-    // does not affect what the browser does with it, such as pressing a button.
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null
-      const typing = target?.matches('textarea, input:not([type="range"], [type="checkbox"])')
-      if (typing || target?.closest('[role="dialog"]')) return
-      // The frame handles its arrow keys itself.
-      if (event.key.startsWith('Arrow') && target?.closest('[data-testid="crop-frame"]')) return
-      if (event.key === 'Escape') cancelCrop()
-      if (event.key === 'Enter' && !target?.matches('button')) confirmCrop()
-      event.stopImmediatePropagation()
-    }
-    window.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [cancelCrop, confirmCrop, cropping])
   useBack(cropping, cancelCrop)
   const startCropWith = useCallback(
     (draft: CropDraft) => {
@@ -3969,7 +3956,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onCopy: copyEdits,
     onPaste: paste,
     onPasteChosen: choosePaste,
-    onRemove: removeChosen && (() => removeChosen('project')),
+    onRemove: removeChosen && !leaveTool ? () => removeChosen('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
     onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
     onHistogram: aidsOffered ? () => toggleAid(histogramAid) : undefined,

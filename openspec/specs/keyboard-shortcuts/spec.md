@@ -20,11 +20,20 @@ Shift + P, Shift + L and Shift + A SHALL open the projects, the library and the 
 - **THEN** the library opens
 
 ### Requirement: Shortcuts do not get in the way
-Shortcuts without Ctrl SHALL do nothing while the user writes. The shortcuts for pages, for `/`, `N`, `E`, `I` and `L` SHALL do nothing while a dialog or a menu is open.
+Shortcuts without Ctrl SHALL do nothing while the user writes. The shortcuts for pages, for `/`, `N`, `E`, `I` and `L` SHALL do nothing while a dialog or a menu is open. Escape in a slider value or a menu SHALL affect only that control. Delete SHALL NOT remove photos from a project while a field or slider has focus, a menu or dialog is open, or a tool is active on the photo.
 
 #### Scenario: Name of a project
 - **WHEN** a user types a capital L in the name of a project
 - **THEN** the page does not change
+
+#### Scenario: Menu over a tool
+- **WHEN** a user opens a menu while cropping or drawing perspective lines and presses Escape
+- **THEN** only the menu closes and focus returns to its button
+
+#### Scenario: Delete while editing
+- **WHEN** a user presses Delete on a slider reached with Tab
+- **THEN** the selected photos stay in the project
+- **AND** pressing Delete on the end of a perspective line removes only that line
 
 ### Requirement: Same key for the same action
 `E` SHALL export, `I` SHALL show the info, `R` SHALL turn, and `/` SHALL go to the search wherever the page has it. `N` SHALL create a project on the projects page.

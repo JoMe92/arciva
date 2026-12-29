@@ -29,8 +29,9 @@ export function leaveChoice({ detail, currentTarget }: MouseEvent<HTMLElement>) 
   requestAnimationFrame(() => input?.blur())
 }
 
-/** Whether a dialog or a menu lies on the page, so that keys must not change what is below. */
-export const coversPhotos = () => Boolean(document.querySelector('[role="dialog"], [role="menu"]'))
+/** A menu always covers the photos. A dialog can itself contain the photos being chosen. */
+export const coversPhotos = (inDialog = false) =>
+  Boolean(document.querySelector(inDialog ? '[role="menu"]' : '[role="dialog"], [role="menu"]'))
 
 export const isDeleteKey = (key: string) => key === 'Delete' || (key === 'Backspace' && isMac())
 

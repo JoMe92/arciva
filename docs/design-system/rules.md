@@ -256,7 +256,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | INPUT-4 | An open photo answers the same everywhere: zoom buttons and keys use the same step, wheel and pinch zoom at their place, a drag moves a zoomed photo, a double click or two taps go closer and back, a swipe or the arrow keys lead to the next photo | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, `ZoomablePhoto.test.tsx`, `CompareDialog.test.tsx`, Eye |
 | INPUT-5 | One tap on an open photo hides the controls, and one more brings them back. In a project and the library there is a button for both steps, also on a phone. F does the same | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, Eye |
 | INPUT-6 | Escape and Android Back leave one visible step at a time, the innermost first, as specified for Back in `mobile-app` | [Three ways in](interactions.md#three-ways-in) | `back.test.tsx`, `firstPage.test.tsx`, Eye |
-| INPUT-7 | The keys of a page work wherever the focus is, and do nothing while somebody writes or while a dialog or menu is open | [Keys](interactions.md#keys) | Eye |
+| INPUT-7 | Page shortcuts work wherever focus is except while typing or while a dialog or menu is open, and Delete also leaves photos in place while a field or slider has focus or a tool is active on the photo | [Keys](interactions.md#keys) | `toolKeys.test.tsx`, `CompareButton.test.tsx`, Eye |
 | INPUT-8 | While files are dragged over a page that takes them, the whole page says what a drop will do. There is always a button that does the same | [Files from the computer](interactions.md#files-from-the-computer) | Eye |
 | INPUT-9 | What can be dragged on a photo has a handle of at least 44 px, and can be focused and moved with the arrow keys | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
 
@@ -267,7 +267,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-1 | A slider has its label on the left and its value on the right. A scale with a middle rests there and shows a sign | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-2 | The photo follows a slider while it moves | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-3 | A changed value is bold and has its reset beside it. A double click on the slider resets it as well | [A slider](interactions.md#a-slider) | Eye |
-| EDIT-4 | A value can be typed: Enter saves, Escape leaves it as it was, and a number outside of the scale becomes its end | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-4 | Enter saves a typed value, limited to the ends of the scale, and Escape discards it without leaving the tool | [A slider](interactions.md#a-slider) | `QuickFixSlider.test.tsx`, `toolKeys.test.tsx` |
 | EDIT-5 | One movement of a slider is one step for undo, however long it takes | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-6 | After a slider was moved or a choice was made with the mouse or a finger, the keys belong to the photos again. A slider or a group reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
 | EDIT-7 | The tools stand in seven parts, in the order of the work, the same on every device and for every photo. The first of each part is open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |

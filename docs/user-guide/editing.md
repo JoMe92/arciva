@@ -13,7 +13,8 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Zoom:** double-click a place in the photo or press `Z` to see it at 100 %, where every pixel of the photo is one of the screen. A photo that is hardly larger than the screen is shown at 2.5 times its size instead. Do it again for the whole photo. `+` and `-`, the mouse wheel and the buttons on the photo zoom in steps.
 - **Histogram:** it is above the tools, with how the photo was taken. In a low window it is smaller and has no room for the latter, which is also under **Info**. `H` hides it. On a phone, the button beside **Undo** shows it on the photo. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
-- **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
+- **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value. For example, when you change the brush size, the first `Esc` discards the number and a second `Esc` puts the brush away.
+- When a field or slider has focus or a tool is active on the photo, `Delete` leaves the photo in the project.
 - **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
 - **Reset everything:** **Reset all** above the tools, on a phone at the end, removes all edits of the photo with its crop. The development of a scan stays. A message offers **Undo**.

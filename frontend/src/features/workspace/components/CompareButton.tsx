@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { isDeleteKey, isTyping } from '../../../shared/keyboard'
+import { coversPhotos, isDeleteKey, isTyping } from '../../../shared/keyboard'
 import { holdHandlers } from '../../../shared/hold'
 import { t } from '../../../shared/i18n'
 
@@ -107,8 +107,8 @@ export function useEditShortcuts(actions: {
     const stop = () => latest.current.onCompare?.(false)
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.repeat) return
-      if (isTyping(event.target)) return
-      if (!latest.current.inDialog && document.querySelector('[role="dialog"]')) return
+      if (event.defaultPrevented || isTyping(event.target) || coversPhotos(latest.current.inDialog))
+        return
       const key = event.key.toLowerCase()
       if (event.ctrlKey || event.metaKey) {
         const { onSelectAll, onStack, onUnstack } = latest.current
@@ -119,7 +119,11 @@ export function useEditShortcuts(actions: {
         action()
         return
       }
-      if (isDeleteKey(event.key)) latest.current.onRemove?.()
+      if (isDeleteKey(event.key)) {
+        if (event.target instanceof Element && event.target.closest('input, [role="slider"]'))
+          return
+        latest.current.onRemove?.()
+      }
       if (key === 'r') latest.current.onTurn?.(event.shiftKey ? 3 : 1)
       if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
       else if (key === 'c') latest.current.onCopy?.()

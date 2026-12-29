@@ -132,7 +132,7 @@ While several photos are selected, the editing tools SHALL say once how many pho
 - **THEN** the button has named three photos, and a message says that the edits of three photos were removed and offers to undo it
 
 ### Requirement: Keys after a slider
-The keys of a project SHALL work on after a slider was moved with the mouse. A slider that was reached with the keyboard SHALL only keep the keys that move it.
+After a slider is moved with a mouse or finger, the keys SHALL belong to the photos again. A slider reached with Tab SHALL keep the keys that move it. Rating keys SHALL still work, but Delete SHALL NOT remove photos while the slider has focus.
 
 #### Scenario: Rate after the exposure
 - **WHEN** a user drags the exposure and then presses 4
@@ -454,15 +454,16 @@ A point SHALL only be added on the line of a curve, where it does not change the
 - **THEN** the tools scroll to its numbers, and the chosen point stays chosen
 
 ### Requirement: Enter a value
-The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end.
+The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end. Enter SHALL accept the number and Escape SHALL discard it. Both SHALL return focus to the value and leave the active tool open.
 
 #### Scenario: Type a number
 - **WHEN** a user taps the value of the contrast, types 25 and presses Enter
 - **THEN** the contrast is +25
 
-#### Scenario: Cancel
-- **WHEN** a user types a number and presses Escape
-- **THEN** the value stays as it was
+#### Scenario: Cancel a number while painting
+- **WHEN** a user types a new brush size and presses Escape
+- **THEN** the old size has focus and the brush stays active
+- **AND** pressing Escape again puts the brush away
 
 ### Requirement: Order of the tools
 The tools SHALL be in parts, in the order of the work and the same on every device: develop, light, color, crop, detail, looks and retouch. "Develop" has what makes a photo out of the file: the profile of the camera, the calibration and the development of film (see `camera-profiles` and `film-studio`). Beside a wide photo, the mask of a chosen layer comes before them (see `photo-layers`). In each part, the most frequent tool comes first. Each part SHALL have a symbol and a word. The parts MUST NOT change with the kind of the photo. If they do not fit beside each other, the bar SHALL show that it goes on. On a wide screen, only the first tool of a part SHALL be open at first. Until the user chooses a part, the tools SHALL begin with "develop" for a RAW photo and for scans of film, and with "light" for others. A photo is known as a scan if it was developed as film or has data of its film; that the tools for film are on says nothing about it. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.

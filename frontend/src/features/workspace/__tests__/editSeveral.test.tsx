@@ -1,6 +1,9 @@
-import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { MAX_CACHED_EDITS } from '../edits/projectEdits'
+import { MAX_CACHED_EDITS, ProjectEdits } from '../edits/projectEdits'
+import { usePageContext } from '../../agent/agentStore'
+import * as picture from '../../phone/MissingPicture'
+import * as live from '../components/LiveViews'
 import { openOutbox, waitingEdits } from '../../../shared/saving/outbox'
 import { file, openSmallProject } from './smallProject'
 
@@ -119,4 +122,51 @@ it('keeps individual crops and layers across a whole selection, undo and redo', 
   } finally {
     await act(() => openOutbox(null))
   }
+})
+
+it('steps through a selection without copying the list for a reduced preview', async () => {
+  const best = vi.spyOn(picture, 'useBestPicture').mockImplementation(({ thumb }) => thumb)
+  const detail = vi.spyOn(live, 'LiveDetailView')
+  const hasEdits = vi.spyOn(ProjectEdits.prototype, 'hasEdits')
+  const photos = Array.from({ length: 16 }, (_, i) => ({
+    ...file('shot-' + i),
+    thumb_url: '/small/' + i,
+    preview_url: '/large/' + i,
+    on_phone: i === 3,
+  }))
+  await openSmallProject(photos)
+  const { result } = renderHook(() => usePageContext())
+  await key('g')
+  await key('a', { ctrlKey: true })
+  await key('d')
+  const selection = result.current.selected
+  expect(selection).toEqual(photos.filter((photo) => !photo.on_phone).map((photo) => photo.id))
+  const shown = () => detail.mock.lastCall![0]
+  const { items } = shown()
+  expect(shown().currentPhoto).toMatchObject({
+    id: 'shot-0',
+    reduced: true,
+    previewSrc: items[0].thumbSrc,
+  })
+  hasEdits.mockClear()
+  await key('ArrowRight')
+  expect(shown().items).toBe(items)
+  expect(items[0].previewSrc).toMatch(/\/large\/0$/)
+  expect(shown().currentPhoto).toMatchObject({
+    id: 'shot-1',
+    reduced: true,
+    previewSrc: items[1].thumbSrc,
+  })
+  expect(result.current.photo_id).toBe('shot-1')
+  expect(result.current.selected).toBe(selection)
+  expect(hasEdits.mock.calls.length).toBeLessThan(photos.length)
+  best.mockImplementation(({ preview }) => preview)
+  await key('ArrowRight')
+  expect(shown().currentPhoto).toBe(items[2])
+  await key('ArrowRight')
+  expect(result.current.photo_id).toBeUndefined()
+  expect(result.current.selected).toBe(selection)
+  await key('g')
+  await key('Home')
+  expect(result.current.selected).toEqual(['shot-0'])
 })

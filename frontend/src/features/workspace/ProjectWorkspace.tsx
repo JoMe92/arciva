@@ -267,6 +267,7 @@ import ProjectDrafts from '../creations/ProjectDrafts'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate, scaleOf } from '../../shared/dateScale'
 import { indexPhotos, replacePhotos } from './projectIndex'
+import { describeSelection } from './projectSelection'
 import {
   inDate,
   makeMonthKey,
@@ -1451,18 +1452,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [filtered, stacks.byPhoto, stacks.open]
   )
   // A step to the next photo changes neither the positions nor the counts.
-  const { positions, smallPictures, missingCount, picked } = useMemo(() => {
+  const { positions, smallPictures, missingCount, picked, hasServerPhotos } = useMemo(() => {
     const positions = new Map<string, number>()
     const smallPictures: string[] = []
     let missingCount = 0
     let picked = 0
+    let hasServerPhotos = false
     visible.forEach((photo, index) => {
       positions.set(photo.id, index)
       if (photo.thumbSrc) smallPictures.push(photo.thumbSrc)
       if (isNotUploaded(photo)) missingCount++
       if (photo.picked) picked++
+      if (!photo.onPhone) hasServerPhotos = true
     })
-    return { positions, smallPictures, missingCount, picked }
+    return { positions, smallPictures, missingCount, picked, hasServerPhotos }
   }, [visible])
   // The handle would end at the last photo that is loaded.
   const sortedByDate =
@@ -1479,6 +1482,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => selectedInOrder(visible, positions, selectedPhotoIds),
     [visible, positions, selectedPhotoIds]
   )
+  const selection = useMemo(() => describeSelection(selectedPhotos), [selectedPhotos])
 
   useEffect(() => {
     // Rejected photos may be hidden at once. Another photo must not take their place.
@@ -1927,16 +1931,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     placeholder: baseCurrentPhoto?.placeholder,
   }
   const bestPicture = useBestPicture(pictureSizes)
-  const detailItems: Photo[] = useMemo(
+  // A smaller preview belongs to just the open photo. The list and the
+  // neighbours keep their usual sources, even when the connection changes.
+  const currentPhoto = useMemo(
     () =>
-      bestPicture === wantedPicture
-        ? visible
-        : visible.map((photo, index) =>
-            index === current ? { ...photo, previewSrc: bestPicture, reduced: true } : photo
-          ),
-    [bestPicture, current, visible, wantedPicture]
+      baseCurrentPhoto && bestPicture !== wantedPicture
+        ? { ...baseCurrentPhoto, previewSrc: bestPicture, reduced: true }
+        : baseCurrentPhoto,
+    [baseCurrentPhoto, bestPicture, wantedPicture]
   )
-  const currentPhoto = detailItems[current] ?? baseCurrentPhoto ?? null
 
   /** The saved edits as the photo shows them. A slider that moves replaces them. */
   const shownQuickFixState = useMemo(
@@ -2418,15 +2421,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (states: EditBatch) => inOrder(() => setQuickFixStates(states)),
     [inOrder, setQuickFixStates]
   )
-  /** Photos that get the changes of the open one as well. */
-  const editedTogether = useMemo(
+  // Moving within a selection does not change the set of edit targets.
+  // Skip the open photo only when applying the change to the others.
+  const editTargets = useMemo(
     () =>
       applyToSelection &&
       currentAssetId &&
       selectedPhotoIds.size > 1 &&
       selectedPhotoIds.has(currentAssetId)
-        ? new Set([...selectedPhotoIds].filter((id) => id !== currentAssetId))
-        : new Set<string>(),
+        ? selectedPhotoIds
+        : new Set(currentAssetId ? [currentAssetId] : []),
     [applyToSelection, currentAssetId, selectedPhotoIds]
   )
   /** The edits of photo `id` after the open one has changed from `before` to `after`. */
@@ -2456,11 +2460,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** The edits of a photo while a slider moves on the open one. */
   const editsTogetherWith = useCallback(
     (id: string, live: QuickFixState) => {
-      if (!currentAssetId || !editedTogether.has(id)) return projectEdits.get(id)
+      if (!currentAssetId || id === currentAssetId || !editTargets.has(id))
+        return projectEdits.get(id)
       const before = projectEdits.get(currentAssetId)
       return withChangeOfOpen(id, before, live)
     },
-    [currentAssetId, editedTogether, projectEdits, withChangeOfOpen]
+    [currentAssetId, editTargets, projectEdits, withChangeOfOpen]
   )
   const applyQuickFixChange = useCallback(
     (
@@ -2475,8 +2480,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const undoStates = new EditBatch().add(currentAssetId, before)
       const redoStates = new EditBatch().add(currentAssetId, after)
       let changed = !areQuickFixStatesEqual(before, after)
-      for (const id of editedTogether) {
-        if (turningRef.current.has(id)) continue
+      for (const id of editTargets) {
+        if (id === currentAssetId || turningRef.current.has(id)) continue
         const own = projectEdits.get(id)
         // Only a reset changes everything.
         const next =
@@ -2504,7 +2509,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [
       currentAssetId,
-      editedTogether,
+      editTargets,
       photoById,
       pushStep,
       projectEdits,
@@ -2523,12 +2528,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [applyQuickFixChange, photoRatio]
   )
   /** How many photos the tools change. */
-  const editedCount = editedTogether.size + 1
+  const editedCount = editTargets.size || 1
   const editedHaveEdits = useMemo(() => {
-    if (currentAssetId && projectEdits.hasEdits(currentAssetId)) return true
-    for (const photoId of editedTogether) if (projectEdits.hasEdits(photoId)) return true
+    for (const photoId of editTargets) if (projectEdits.hasEdits(photoId)) return true
     return false
-  }, [currentAssetId, editedTogether, projectEdits])
+  }, [editTargets, projectEdits])
   const handleQuickFixGlobalReset = useCallback(() => {
     const step = applyQuickFixChange(
       // Otherwise a negative would be all that is left.
@@ -2619,10 +2623,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     notify: setNotice,
     pushStep,
   })
-  /** Whether the server has all of these photos. It cannot do anything for the others. */
-  const possibleFor = (ability: ServerAbility, list: Photo[]) =>
-    canDo(ability, { on_phone: list.some(({ onPhone }) => onPhone) })
-  const autoAdjustSelection = possibleFor('auto', selectedPhotos)
+  const possibleForSelection = (ability: ServerAbility) =>
+    canDo(ability, { on_phone: selection.hasLocal })
+  const autoAdjustSelection = possibleForSelection('auto')
     ? (action: QuickFixAction) => autoAdjust(Array.from(selectedPhotoIds), action)
     : undefined
   const autoAdjustOpenPhoto = useCallback(
@@ -2776,12 +2779,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const uprightSelection = () => turnUpright(selectedPhotos.map((photo) => fileIdsOf([photo])))
   const turnOpenPhoto = useCallback(
     (quarters: 1 | 3) => {
-      const open = visible.filter((photo) => photo.id === currentAssetId)
-      const chosen = applyToSelection && selectedPhotos.length ? selectedPhotos : open
+      const chosen =
+        applyToSelection && selectedPhotos.length
+          ? selectedPhotos
+          : baseCurrentPhoto
+            ? [baseCurrentPhoto]
+            : []
       const list = chosen.filter(({ onPhone }) => !onPhone)
       turn(fileIdsOf(list), quarters, list.length)
     },
-    [applyToSelection, currentAssetId, fileIdsOf, selectedPhotos, turn, visible]
+    [applyToSelection, baseCurrentPhoto, fileIdsOf, selectedPhotos, turn]
   )
   /**
    * Takes photos out of the project, or out of all of them, which one step takes back.
@@ -2955,9 +2962,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     notify: setNotice,
     pushStep,
   })
-  const allFromPhone =
-    selectedPhotos.length > 0 && selectedPhotos.every((photo) => photo.source === 'phone')
-  const canChangeSource = canSource && possibleFor('details', selectedPhotos)
+  const { allFromPhone, onlyVideos } = selection
+  const canChangeSource = canSource && possibleForSelection('details')
   const sayFromPhone = (source: 'phone' | 'not-phone') =>
     void changeSource(
       selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
@@ -2971,9 +2977,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     : undefined
   // Nobody has said it yet, so both answers are possible.
   const denySource =
-    canChangeSource && selectedPhotos.some((photo) => photo.source === 'unknown')
-      ? () => sayFromPhone('not-phone')
-      : undefined
+    canChangeSource && selection.hasUnknownSource ? () => sayFromPhone('not-phone') : undefined
   const canKinds = useServerCan('photo-kinds')
   const changeKind = usePhotoKind({ refresh: refreshAfterDates, notify: setNotice, pushStep })
   const canDiscard = useServerCan('phone-ai')
@@ -3007,7 +3011,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const [sorting, setSorting] = useState<Photo[] | null>(null)
   const askForKind =
-    canKinds && allFromPhone && possibleFor('details', selectedPhotos)
+    canKinds && allFromPhone && possibleForSelection('details')
       ? () => {
           setNotice(null)
           setSorting(selectedPhotos)
@@ -3038,7 +3042,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setNotice(null)
     setFilmDataOf(list.map((photo) => photo.id))
   }
-  const openDetails = currentPhoto && possibleFor('details', [currentPhoto]) ? currentPhoto : null
+  const openDetails =
+    currentPhoto && canDo('details', { on_phone: Boolean(currentPhoto.onPhone) })
+      ? currentPhoto
+      : null
   const changeOpenDate = openDetails ? () => askForDate([openDetails]) : undefined
   const changeOpenPlace = openDetails ? () => askForPlace([openDetails]) : undefined
   const cropping = Boolean(
@@ -3235,8 +3242,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       setReadingChart(currentPhoto?.type === 'RAW' && !currentPhoto.onPhone ? currentPhoto : null),
     [currentPhoto]
   )
-  const selectedRawIds = selectedPhotos.flatMap(({ id: photoId, type, onPhone }) =>
-    type === 'RAW' && !onPhone ? photoId : []
+  const selectedRawIds = useMemo(
+    () =>
+      readingChart
+        ? selectedPhotos
+            .filter((photo) => photo.type === 'RAW' && !photo.onPhone)
+            .map((photo) => photo.id)
+        : [],
+    [readingChart, selectedPhotos]
   )
   const applyChart = async (change: ChartChange, scope: ChartScope, camera: string | null) => {
     if (!readingChart || !projectId) return
@@ -3366,20 +3379,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : selectedPhotoIds.size
   // A video has no edited picture that could be drawn, but can be in a film.
   const composedPhotos = actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
-  const socialPhotos = composedPhotos.filter(({ type }) => type !== 'VIDEO')
-  // The assistant asks the server, which does not know photos of the phone.
-  const spokenOf = (
-    actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
-  ).filter(({ onPhone }) => !onPhone)
+  const hasSocialPhoto =
+    actionCount > 1 ? !onlyVideos : !!baseCurrentPhoto && baseCurrentPhoto.type !== 'VIDEO'
+  const socialPhotos = socialExportOpen ? composedPhotos.filter(({ type }) => type !== 'VIDEO') : []
+  // On a phone the grid can have focus without a selection. One open
+  // photo is supplied separately and must not also count as a selection.
+  const spokenOf =
+    actionCount > 1 || (actionCount > 0 && view === 'grid') ? selection.serverIds : undefined
   const spokenPhoto = photoInWork && !openOnPhone ? currentPhoto : null
   useTellAgent({
     project_id: id,
     photo_id: spokenPhoto?.id,
-    selected: spokenOf.map((photo) => photo.id),
+    selected: spokenOf,
     label:
-      spokenOf.length > 1
+      spokenOf && spokenOf.length > 1
         ? t('{length} selected photos', { length: spokenOf.length })
-        : (spokenOf[0]?.name ?? spokenPhoto?.name ?? projectName),
+        : ((spokenOf?.length ? selection.firstServerName : null) ??
+          spokenPhoto?.name ??
+          projectName),
   })
   const comparable =
     photoInWork && !cropping && (hasLook(currentQuickFixState) || Boolean(currentFilm))
@@ -3423,7 +3440,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setNotice({ message: t('Painted layers cannot be copied.') })
       return
     }
-    const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
+    const ratio = copySourceId ? photoById.get(copySourceId)?.aspectRatio : undefined
     setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
     const left = copySource.layers.filter(isDrawn).length
     // They belong to places of this photo.
@@ -3471,8 +3488,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : undefined
   // A crop alone would take away all other edits of the photos.
   const stackable =
-    actionCount > 0 && !cropping && possibleFor('stacks', selectedPhotos) ? selectedPhotos : []
-  const stacked = stackable.filter((photo) => photo.stack)
+    actionCount > 0 && !cropping && possibleForSelection('stacks') ? selectedPhotos : []
   const onlyStacked = stackable.length === 1 ? stackable[0].stack : undefined
   /** The photo on top stays when the others disappear below it. */
   const stayWith = (photoId: string) => {
@@ -3499,7 +3515,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             stayWith(top.id)
           }
         : undefined,
-    onUnstack: stacked.length ? () => stacks.unstack(stacked.map((photo) => photo.id)) : undefined,
+    onUnstack:
+      stackable.length && selection.hasStack
+        ? () => stacks.unstack(stackable.filter((photo) => photo.stack).map((photo) => photo.id))
+        : undefined,
     onToggle: onlyStacked ? () => toggleStack(stackable[0]) : undefined,
     onPutOnTop:
       onlyStacked && !onlyStacked.top
@@ -3513,7 +3532,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     open: onlyStacked?.open ?? false,
   }
   // An old phone only has a small picture of its photos.
-  const editable = canEditOnPhone() || !selectedPhotos.some(({ onPhone }) => onPhone)
+  const editable = canEditOnPhone() || !selection.hasLocal
   const canPasteEdits = actionCount > 0 && editable && hasPortableLook(copiedEdits?.state)
   /** Nothing in the grid shows how many photos a key has changed. */
   const sayPasted = ({ changed, without, step }: ReturnType<typeof transferEdits>) => {
@@ -3574,11 +3593,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }
   // What only a server does is left out as soon as one of the photos is only on this phone.
   const acting = actionCount > 0 && !cropping
-  const canChangeDetails = acting && possibleFor('details', selectedPhotos)
-  const turnChosen = acting && possibleFor('turn', selectedPhotos) ? turnSelection : undefined
+  const canChangeDetails = acting && possibleForSelection('details')
+  const turnChosen = acting && possibleForSelection('turn') ? turnSelection : undefined
   const removeChosen =
-    acting && possibleFor('remove-from-project', selectedPhotos) ? handleRemovePhotos : undefined
-  const hasServerPhoto = (list: Photo[]) => list.some(({ onPhone }) => !onPhone)
+    acting && possibleForSelection('remove-from-project') ? handleRemovePhotos : undefined
+  const serverSelection = selection.serverIds.length > 0
   const onServer = (list: Photo[]) => list.filter(({ onPhone }) => !onPhone)
   const leftOutOf = (list: Photo[]) => list.length - onServer(list).length
   const actedOn = actionCount > 0 ? selectedPhotos : visible
@@ -3606,8 +3625,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   // A right-click on a photo. The menu is for the whole selection if the photo is part of it.
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
-  // Videos can be neither edited nor turned.
-  const onlyVideos = selectedPhotos.every(({ type }) => type === 'VIDEO')
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const openPhotoMenu = (idx: number, event: React.MouseEvent) => {
     const photo = visible[idx]
@@ -3703,7 +3720,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       <LiveDetailView
         clientMarks={!comparing && localTool?.type !== 'film' ? requests?.overlay : null}
         live={liveQuickFix}
-        items={detailItems}
+        items={visible}
+        currentPhoto={currentPhoto}
         index={current}
         setIndex={setCurrent}
         className="h-full"
@@ -3772,7 +3790,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ) : (
         <InThisPhoto assetId={currentPhoto.id} />
       )}
-      {canDiscard && openDiscard(currentPhoto) && possibleFor('ai', [currentPhoto]) ? (
+      {canDiscard &&
+      openDiscard(currentPhoto) &&
+      canDo('ai', { on_phone: Boolean(currentPhoto.onPhone) }) ? (
         <DiscardNote
           assetId={currentPhoto.id}
           onKeep={() => {
@@ -3938,9 +3958,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
     shownCount: photosComplete ? visible.length : undefined,
-    onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
+    onOpenSocialExport: hasSocialPhoto ? () => setSocialExportOpen(true) : undefined,
     onCompose:
-      hasServerPhoto(composedPhotos) && !cropping
+      (actionCount > 1 ? serverSelection : currentPhoto && !openOnPhone) && !cropping
         ? () => setComposing(forDraft(composedPhotos))
         : undefined,
     onCopyEdits: canCopyEdits ? copyEdits : undefined,
@@ -3960,11 +3980,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onChangeFilmData:
       analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
     onPrint:
-      hasServerPhoto(actedOn) && !cropping
+      (actionCount > 0 ? serverSelection : hasServerPhotos) && !cropping
         ? () => (actionCount > 0 || allLoaded()) && setPrinting(true)
         : undefined,
     onShareGallery:
-      hasServerPhoto(sharedPhotos) && !cropping
+      (actionCount > 1 ? serverSelection : hasServerPhotos) && !cropping
         ? () => (actionCount > 1 || allLoaded()) && setSharing(true)
         : undefined,
     // Above the grid, it is a button.
@@ -3972,6 +3992,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onMerge: stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined,
     stack: stackActions,
   }
+  const cullSelection = actionCount && !(view === 'detail' && currentPhoto) ? selectedPhotos : null
+  const marks = useMemo(() => commonCulling(cullSelection ?? []), [cullSelection])
+  const suggested = useMemo(() => {
+    let count = 0
+    for (const photo of cullSelection ?? []) if (openSuggestion(photo, suggestions)) count++
+    return count
+  }, [cullSelection, suggestions])
   const cullingBar =
     view === 'detail' && currentPhoto ? (
       <CullingBar
@@ -3986,9 +4013,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       />
     ) : (
       <CullingBar
-        value={commonCulling(actionCount ? selectedPhotos : [])}
+        value={marks}
         disabled={!actionCount}
-        suggested={actionCount ? withSuggestion(selectedPhotos).length : 0}
+        suggested={suggested}
         onUseSuggestion={() => acceptAiRatings(selectedPhotos)}
         position={photoPosition}
         photoActions={isMobileLayout ? undefined : photoActions}
@@ -4684,7 +4711,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           projectId={projectId ?? null}
           onSocialImage={
             // Without a selection, the export takes all photos, and this only the open one.
-            actionCount > 0 && socialPhotos.length
+            actionCount > 0 && hasSocialPhoto
               ? () => {
                   setExportDialogOpen(false)
                   setSocialExportOpen(true)

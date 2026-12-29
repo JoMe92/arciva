@@ -749,6 +749,7 @@ const StripPhoto = memo(function StripPhoto({
 /** All photos below the open one. A slider that moves does not draw it. */
 const FilmStrip = memo(function FilmStrip({
   items,
+  currentPhoto,
   index,
   setIndex,
   selectedIds,
@@ -760,6 +761,7 @@ const FilmStrip = memo(function FilmStrip({
   resting,
 }: {
   items: Photo[]
+  currentPhoto: Photo
   index: number
   setIndex: (n: number) => void
   selectedIds?: Set<string>
@@ -921,7 +923,7 @@ const FilmStrip = memo(function FilmStrip({
               return (
                 <StripPhoto
                   key={p.id}
-                  photo={p}
+                  photo={i === index ? currentPhoto : p}
                   edits={savedStateOf?.(p.id)}
                   index={i}
                   size={THUMB}
@@ -944,6 +946,7 @@ const FilmStrip = memo(function FilmStrip({
 export function DetailView({
   clientMarks,
   items,
+  currentPhoto,
   index,
   setIndex,
   className = '',
@@ -979,6 +982,8 @@ export function DetailView({
 }: {
   clientMarks?: ((width: number, height: number) => React.ReactNode) | null
   items: Photo[]
+  /** The open photo may have a smaller preview while saving mobile data. */
+  currentPhoto?: Photo | null
   index: number
   setIndex: (n: number) => void
   className?: string
@@ -1033,7 +1038,7 @@ export function DetailView({
     onSelect?.(idx, options)
   )
   const openMenu = useSteady((idx: number, event: React.MouseEvent) => onMenu?.(idx, event))
-  const cur = items[index]
+  const cur = currentPhoto ?? items[index]
   const cropModeActive = Boolean(cropDraft)
   const canPrev = index > 0
   const canNext = index < items.length - 1
@@ -1910,6 +1915,7 @@ export function DetailView({
       {showFilmstrip ? (
         <FilmStrip
           items={items}
+          currentPhoto={cur}
           index={index}
           setIndex={setIndex}
           selectedIds={compact ? undefined : selectedIds}

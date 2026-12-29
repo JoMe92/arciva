@@ -192,6 +192,34 @@ class SenderTest {
         assertEquals(setOf("large.mp4"), log.tooLarge)
     }
 
+    /** The user can make place, so no file has failed. */
+    @Test
+    fun stopsAtAFullServer() {
+        arciva.full = true
+        val error = assertThrows(ApiError::class.java) { send(Photo("a.jpg", bytes(10)), Photo("b.jpg", bytes(20))) }
+        assertEquals(507, error.status)
+        assertTrue(log.finished.isEmpty() && log.failed.isEmpty())
+        arciva.full = false
+        assertTrue(send(Photo("a.jpg", bytes(10)), Photo("b.jpg", bytes(20))))
+        assertEquals(2, log.finished.size)
+    }
+
+    /** It asks nobody who is there, as every server says the same. */
+    @Test
+    fun asksNobodyWithoutALogin() {
+        var login: String? = null
+        val nobody = object : Cookies {
+            override fun read() = login
+            override fun write(header: String) = Unit
+        }
+        val api = ArcivaApi("http://127.0.0.1:${server.port}", nobody)
+        assertEquals(401, assertThrows(ApiError::class.java) { api.accountInBackground() }.status)
+        assertEquals(0, server.requestCount)
+        login = "session=1"
+        assertEquals("me", api.accountInBackground())
+        assertEquals(1, server.requestCount)
+    }
+
     @Test
     fun waitsForTheLogin() {
         arciva.signedIn = false

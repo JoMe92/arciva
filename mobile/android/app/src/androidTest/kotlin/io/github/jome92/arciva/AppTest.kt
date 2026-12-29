@@ -95,6 +95,11 @@ class AppTest {
 
     @Volatile
     private var signedIn = false
+        set(value) {
+            field = value
+            // As a real login. When it expires on the server, the phone still has it.
+            if (value) WebCookies(context, origin).write("session=me; HttpOnly; Path=/; Max-Age=3600")
+        }
 
     @Volatile
     private var reachable = true
@@ -1084,7 +1089,7 @@ class AppTest {
                 server.dispatcher = object : Dispatcher() {
                     override fun dispatch(request: RecordedRequest) = answer.clone().also { seen += request }
                 }
-                assertEquals(name, BackupWork.End.LATER, BackupWork(context, false, { false }, {}).run())
+                assertEquals(name, BackupWork.End.AWAY, BackupWork(context, false, { false }, {}).run())
                 assertEquals(name, 1, seen.size)
                 assertTrue(name, seen.single().path!!.startsWith("/health?nonce="))
                 assertNull(name, seen.single().getHeader("Cookie"))

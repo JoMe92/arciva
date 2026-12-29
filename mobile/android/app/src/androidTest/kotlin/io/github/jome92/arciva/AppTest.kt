@@ -750,8 +750,10 @@ class AppTest {
 
     /** The interface as it starts without the one of before, with an app that has heard nothing yet. */
     private fun openAgain() {
+        // The previous page can still answer while Android starts the next activity.
+        run("window.isBefore = true")
         open()
-        waitFor("page of the account", "!!document.querySelector('a[href=\"/library\"]')")
+        waitFor("page of the account", "!window.isBefore && !!document.querySelector('a[href=\"/library\"]')")
     }
 
     /** The server is on this phone, so it would answer. But Arciva asks nobody without a network. */

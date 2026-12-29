@@ -58,6 +58,7 @@ import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 import { count, t } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
+import { clientFilters, type ClientFilter } from '../clientFeedback'
 
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
 
@@ -820,6 +821,26 @@ export function FiltersDialog({
             {t('Hide rejects')}
           </FilterChip>
         </div>
+        {controls.clientError ? (
+          <p role="alert" className="field-error">
+            {t('Client comments could not be updated. {message}', {
+              message: controls.clientError,
+            })}
+          </p>
+        ) : null}
+        {controls.clients ? (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t('Shared galleries')}>
+            {(Object.keys(clientFilters) as ClientFilter[]).map((filter) => (
+              <FilterChip
+                key={filter}
+                on={controls.clients?.filter === filter}
+                onChange={(on) => controls.clients?.change(on ? filter : null)}
+              >
+                {clientFilters[filter]}
+              </FilterChip>
+            ))}
+          </div>
+        ) : null}
         {controls.hasPhonePhotos || controls.source ? (
           <SourceSelect
             label={canDo('server') ? t('Phone photos') : t('Kind', undefined, 'photo')}

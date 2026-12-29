@@ -2,7 +2,7 @@
 
 What is where on every screen. A new screen takes its regions from here, and a review compares a screen with its map. If the app and this page differ, that is a [finding](findings.md).
 
-The rules of this page have the numbers SCREEN-1 to SCREEN-9 in [Rules](rules.md#screens). [Patterns](patterns.md#layout) says how the three layouts are told apart: *desktop*, *phone* (`compact`: narrower than 1024 px or lower than 500 px) and *phone on its side* (`short`: lower than 500 px).
+First [choose a place for the task](designing.md#choose-a-place), then use the [screen rules](rules.md#screens) and the maps below. [Patterns](patterns.md#layout) explains the three layouts. [Make room](designing.md#make-room) shows how the same task fits each one, also with chat open.
 
 ## The frame
 
@@ -135,7 +135,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 
 ## Library
 
-`Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, shared galleries, trash) share the header and its second row, and have their content in `.page`.
+`Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, shared galleries, trash) share the header and its second row, and have their content in `.page`. [Follow a selection through failure, retry and undo](designing.md#two-photos-in-the-library).
 
 ```text
 Desktop                                                    Phone

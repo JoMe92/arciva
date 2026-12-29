@@ -1,4 +1,5 @@
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
+import { CommentIcon } from '../../../shared/icons/FeedbackIcons'
 import React, {
   memo,
   useContext,
@@ -158,6 +159,7 @@ export function GridView({
                 selecting
                   ? t('Select {name}', { name: p.name || t('photo') })
                   : t('Open {title}', { title: p.name || t('photo') }),
+                requestLabel(p),
                 p.onPhone && t('only on this phone'),
                 problemOf(p),
                 placeText(placeOf(p)),
@@ -192,6 +194,7 @@ export function GridView({
                 </span>
               ) : null}
               <CompactThumbBadges photo={p} place={placeOf(p)} />
+              <RequestBadge photo={p} compact />
               {selecting ? (
                 <span className="absolute right-1.5 top-1.5">
                   <SelectMark selected={selected} />
@@ -259,6 +262,7 @@ export function GridView({
               onDoubleClick={() => onOpen(idx)}
               aria-label={[
                 t('Open {value}', { value: p.name || t('photo') }),
+                requestLabel(p),
                 placeText(placeOf(p)),
               ]
                 .filter(Boolean)
@@ -273,6 +277,7 @@ export function GridView({
               />
             </button>
             <ThumbContent p={p} place={placeOf(p)} />
+            <RequestBadge photo={p} />
             <StackButton
               photo={p}
               onToggle={onToggleStack}
@@ -305,6 +310,26 @@ export function GridView({
         </div>
       )}
     </PhotoGridLayout>
+  )
+}
+
+const requestLabel = (photo: Photo) =>
+  photo.feedback?.open_comments
+    ? t('Open requests ({count})', { count: photo.feedback.open_comments })
+    : null
+
+function RequestBadge({ photo, compact }: { photo: Photo; compact?: boolean }) {
+  const label = requestLabel(photo)
+  if (!label) return null
+  return (
+    <span
+      title={label}
+      aria-hidden="true"
+      className={`badge badge--photo pointer-events-none absolute ${compact ? 'left-1/2 top-1 -translate-x-1/2' : 'bottom-1 left-1'}`}
+    >
+      <CommentIcon className="h-4 w-4" />
+      {photo.feedback?.open_comments}
+    </span>
   )
 }
 
@@ -900,6 +925,7 @@ const FilmStrip = memo(function FilmStrip({
 })
 
 export function DetailView({
+  clientMarks,
   items,
   index,
   setIndex,
@@ -934,6 +960,7 @@ export function DetailView({
   aids,
   onToggleAid,
 }: {
+  clientMarks?: ((width: number, height: number) => React.ReactNode) | null
   items: Photo[]
   index: number
   setIndex: (n: number) => void
@@ -1736,6 +1763,20 @@ export function DetailView({
                           />
                         )}
                       </SplitView>
+                    ) : null}
+                    {clientMarks &&
+                    !photoOnly &&
+                    !cropModeActive &&
+                    !linesActive &&
+                    !adjusting &&
+                    scaledWidth ? (
+                      <div
+                        className="pointer-events-none absolute overflow-hidden"
+                        style={photoBox}
+                        inert={working}
+                      >
+                        {clientMarks(scaledWidth, scaledHeight)}
+                      </div>
                     ) : null}
                     {gridShown && !cropModeActive && scaledWidth ? (
                       <div className="pointer-events-none absolute" style={photoBox}>

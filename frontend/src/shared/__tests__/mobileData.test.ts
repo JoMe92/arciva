@@ -185,3 +185,60 @@ describe('the question before something large', () => {
     expect(asked('release')[0][2]).toEqual({ id: '7' })
   })
 })
+
+it('asks a slow phone only once per picture while a long list is being checked', async () => {
+  vi.useFakeTimers()
+  try {
+    startMobileData()
+    await vi.advanceTimersByTimeAsync(0)
+    callNative.mockClear()
+    const many = Array.from({ length: 2500 }, (_, i) => `/v1/${i}.jpg`)
+    const pending: (() => void)[] = []
+    callNative.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pending.push(() => resolve({ here: [] }))
+        })
+    )
+    const { result, rerender } = renderHook(() => useMissing(many))
+    await act(() => vi.advanceTimersByTimeAsync(31))
+    rerender()
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    const batches = callNative.mock.calls.map(([, , { paths }]) => paths)
+    // A picture can arrive before the phone answers the older question.
+    act(() => {
+      window.dispatchEvent(Object.assign(new Event('arciva:pictures'), { paths: [many[0]] }))
+    })
+    await act(async () => pending.reverse().forEach((answer) => answer()))
+    expect(batches.map((part) => part.length)).toEqual([1000, 1000, 500])
+    expect(batches.flat()).toEqual(many)
+    expect(result.current).toBe(2499)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('does not recount a project on each render or arrival, and counts duplicate paths', async () => {
+  startMobileData()
+  const many = Array.from({ length: 2500 }, (_, i) => `/v1/${i}.jpg`)
+  many.push(window.location.origin + many[0])
+  const read = vi.fn(() => '/v1/1.jpg')
+  Object.defineProperty(many, 1, { get: read })
+  const { result, rerender } = renderHook((list: string[]) => useMissing(list), {
+    initialProps: many,
+  })
+  await waitFor(() => expect(result.current).toBe(2501))
+  read.mockClear()
+  rerender(many)
+  act(() => {
+    window.dispatchEvent(Object.assign(new Event('arciva:pictures'), { paths: [many[0], many[0]] }))
+  })
+  expect(result.current).toBe(2499)
+  expect(read).not.toHaveBeenCalled()
+  rerender([many[0], '/v1/2.jpg'])
+  expect(result.current).toBe(1)
+  act(() => noteMobileData({ ...saving, state: 'full', reason: null }))
+  expect(result.current).toBe(0)
+  act(() => noteMobileData(saving))
+  expect(result.current).toBe(1)
+})

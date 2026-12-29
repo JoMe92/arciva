@@ -27,7 +27,7 @@ Every rule of the design system in one sentence, with a number. Use the number w
 | INPUT | [Mouse, finger and keys](#mouse-finger-and-keys) | [Interactions](interactions.md) |
 | EDIT | [Editing a photo](#editing-a-photo) | [Interactions](interactions.md#editing) |
 | LAYER | [Layers and masks](#layers-and-masks) | [Interactions](interactions.md#layers-and-masks) |
-| AI | [Suggestions of the AI](#suggestions-of-the-ai) | [Patterns](patterns.md#suggestions-of-the-ai) |
+| AI | [Suggestions of the AI](#suggestions-of-the-ai) and the assistant | [Patterns](patterns.md#suggestions-of-the-ai), [Agents](agents.md#the-assistant-in-arciva) |
 | KEY | [Keyboard and screen readers](#keyboard-and-screen-readers) | [Patterns](patterns.md#keyboard-and-screen-readers) |
 | WORD | [Wording](#wording) | [Patterns](patterns.md#wording) |
 | FORM | [Fields and choices](#fields-and-choices) | [Components](components.md#fields) |
@@ -48,10 +48,10 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | P1 | The photo comes first. Controls are quiet, and leave when they are not needed | [Principles](README.md#principles) | Eye |
 | P2 | One main action in each view. Everything else is quieter | [Principles](README.md#principles) | Eye |
 | P3 | Phone and desktop are equal: the same names and functions, arranged for thumb or mouse | [Principles](README.md#principles) | Eye |
-| P4 | Undo instead of asking. Only what cannot be undone asks first | [Principles](README.md#principles) | Eye |
-| P5 | The user decides, the AI suggests. Both can always be told apart | [Principles](README.md#principles) | Eye |
+| P4 | Prefer undo for direct actions. Ask before irreversible changes and for decisions the assistant must leave to the user (AI-12) | [Principles](README.md#principles) | Eye |
+| P5 | The user decides. Suggestions, requests and changes already made can always be told apart | [Principles](README.md#principles) | Eye |
 | P6 | Never by colour alone. A state also has a shape, an icon, a word or a weight | [Principles](README.md#principles) | Eye |
-| P7 | It is done when the user has done it. The app takes care that it arrives, and only speaks up when it does not | [Principles](README.md#principles) | Eye |
+| P7 | Respond to the user at once. Only report a change as saved after confirmation | [Principles](README.md#principles) | Eye |
 | P8 | The user always knows where they are: the same frame on every page, and a way back | [Principles](README.md#principles) | Eye |
 
 ## Building an element
@@ -116,6 +116,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | NAV-5 | What opens a page is a link. A button never only goes somewhere, and a link never does something | [Button](components.md#button) | Eye |
 | NAV-6 | An address that does not exist says so, and offers a way on | [Feedback](patterns.md#feedback) | `NotFound.test.tsx` |
 | NAV-7 | The parts of a long dialog have jump marks, `SectionNav.tsx`: they scroll to a part and mark the one that is read with `aria-current="true"`. Every part stays on the one page | [Navigation](components.md#navigation) | `GeneralSettingsDialog.test.tsx`, `settingsForms.test.ts` |
+| NAV-8 | A grid keeps the top photo in sight when the layout changes and shows the last photo seen on return from the viewer, as specified in `photo-grid` | [Returning to photos](designing.md#choose-a-place) | `gridPlace.test.tsx` |
 
 ## Buttons
 
@@ -155,21 +156,22 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| SEL-1 | On a desktop a click chooses, Ctrl adds, Shift chooses a range, Ctrl + A all | [Choosing](patterns.md#choosing) | Eye |
-| SEL-2 | A right-click on a photo outside of the selection chooses it first. On one of the selection it keeps the selection | [Choosing](patterns.md#choosing) | Eye |
+| SEL-1 | On a desktop a click selects in a project and opens in the library and trash until selection starts. Ctrl adds, Shift selects a range and Ctrl + A selects all when available | [Choosing](patterns.md#choosing) | `Library.test.tsx`, Eye |
+| SEL-2 | A right-click outside the selection replaces it in a project. In the library the menu acts on that photo alone and keeps the selection, as specified in `context-menus` | [Choosing](patterns.md#choosing) | `Library.test.tsx`, Eye |
 | SEL-3 | On a phone, "Select" or holding a photo starts choosing, a tap chooses, "Done" ends. The photos stay where they are | [Choosing](patterns.md#choosing) | Eye |
 | SEL-4 | A selected photo has a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour | [Selection](components.md#selection) | `states.test.ts` |
 | SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | `SelectedPhotos.test.tsx`, Eye |
-| SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | `TopBar.test.tsx`, Eye |
+| SEL-6 | An action says what it works on, for example "Export 12 photos". Actions requiring a selection are hidden or disabled without one | [Choosing](patterns.md#choosing) | `TopBar.test.tsx`, Eye |
 | SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `ActionBar.test.tsx`, `Library.test.tsx` |
 | SEL-8 | The word is "selected", and the number is written "12 selected", on every page and also for a visitor. Not "marked" and not "chosen" | [Choosing](patterns.md#choosing) | `states.test.ts` |
+| SEL-9 | The marks, announced count and action agree on the selection, also after a failure. Where an action uses a different set, name its scope as specified in `adaptive-layout` | [Check the target](agents.md#check-the-target) | `Library.test.tsx`, `TopBar.test.tsx`, Eye |
 
 ## Dialogs
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | DLG-1 | A dialog is only used where nothing quieter fits: a value is changed in place, what happened is a notice, an error stands where it happened, a long task is a page | [Dialogs](patterns.md#dialogs) | Eye |
-| DLG-2 | There is only one dialog at a time | [Dialogs](patterns.md#dialogs) | Eye |
+| DLG-2 | Use one dialog at a time. The assistant may open Settings over a dialog or go to a part of Settings already open, as specified in `chat-assistant` | [Dialogs](patterns.md#dialogs) | `besideDialogs.test.tsx`, Eye |
 | DLG-3 | Nothing opens by itself, and nothing when the app starts | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
@@ -185,7 +187,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| UNDO-1 | What can be undone happens at once and offers "Undo": an edit, a rating, the trash | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
+| UNDO-1 | A direct, reversible action such as an edit, rating or move to the trash happens at once and offers "Undo" | [Deleting and undoing](patterns.md#deleting-and-undoing) | `Library.test.tsx`, Eye |
 | UNDO-2 | What cannot be undone asks in a dialog that says what is lost | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
 | UNDO-3 | What cannot be undone and is large, such as a project, also asks for its name | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
 | UNDO-4 | "Cancel" is always the way out, and never the highlighted button | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
@@ -222,11 +224,11 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SAVE-2 | Nobody has to wait for saving. On its way it shows nothing, or a quiet word | [Sending and saving](patterns.md#sending-and-saving) | Eye |
 | SAVE-3 | Nothing is ever lost. After an error, what was written, chosen or selected is still there | [Sending and saving](patterns.md#sending-and-saving) | `Library.test.tsx`, `agent.test.tsx` |
 | SAVE-4 | Nothing fails silently, and nothing only in the console | [Sending and saving](patterns.md#sending-and-saving) | Eye |
-| SAVE-5 | Without a connection, a change fails at once. None waits for the connection by itself | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| SAVE-5 | Without a connection, report a failed change at once. Only changes explicitly kept for later delivery (SAVE-9) may wait to be sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx`, `outbox.test.ts` |
 | SAVE-6 | An error says in words what did not work, why, and what helps. Never a code alone, never the text of the browser, never blame | [Sending and saving](patterns.md#sending-and-saving) | `send.test.ts`, `rules.test.ts` |
 | SAVE-7 | Changes save themselves. "Save" is only for forms that are sent as a whole; elsewhere the last button is "Done", and the state of saving is visible | [Sending and saving](patterns.md#sending-and-saving) | `ProjectSettingsDialog.test.tsx` |
 | SAVE-8 | The interface waits for the server only with what cannot be taken back, costs money or time, or goes to other people | [Sending and saving](patterns.md#sending-and-saving) | Eye |
-| SAVE-9 | Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the device until the server has them | [State of saving](components.md#state-of-saving) | Eye |
+| SAVE-9 | Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, survive a reload and retry automatically until confirmed or refused, as specified in `photo-adjustments` | [State of saving](components.md#state-of-saving) | `outbox.test.ts` |
 
 ## Photos
 
@@ -281,6 +283,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-17 | A control shows what the photo has now, also if a look brought it. Moving it changes exactly that, and what the photo does not have gets no control | [A slider](interactions.md#a-slider) | `GrainFilms.test.tsx` |
 | EDIT-18 | With large text, a fixed bar never takes the room of the tools: at least two controls stay visible above it, or it scrolls along | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
 | EDIT-19 | A tool with "Done" gives the keyboard to what lies on the photo when it starts, and to the button that starts it again when it ends. It never takes it from another control | [Tools on the photo](interactions.md#tools-on-the-photo) | `QuickFixPanel.test.tsx` |
+| EDIT-20 | The panel shows which photos will change before an edit. Only "Edit all" extends an adjustment beyond the open photo, and resetting several names the count, as specified in `photo-adjustments` | [Exposure in a project](designing.md#exposure-in-a-project) | `QuickFixPanel.test.tsx`, `editSeveral.test.tsx` |
 
 ## Layers and masks
 
@@ -305,9 +308,11 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 ## Suggestions of the AI
 
+AI-9 to AI-13 follow the [chat-assistant specification](../../openspec/specs/chat-assistant/spec.md). AI-11 also follows [interface-language](../../openspec/specs/interface-language/spec.md).
+
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| AI-1 | Everything from the AI has the colour `--ai`, the focus frame of `AiMark.tsx` and a dashed border. Nothing else has them | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-1 | AI suggestions have the colour `--ai`, the focus frame of `AiMark.tsx` and a dashed border. User decisions use solid shapes | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-2 | A suggestion never looks like a rating of the user, and disappears once the user has decided | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-3 | The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-4 | A suggestion says why. The reasons are closed at first and open with one press | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
@@ -315,6 +320,11 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | AI-6 | Without AI, nothing of it is visible, and nothing is missing | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-7 | Before the AI works on photos, the interface says where they go, how long it takes and what it uses up | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-8 | Settings of the AI first show what works already, and with what. What costs extra comes after that and says that it is optional, what it changes, who bills it and what is sent | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
+| AI-9 | The chat names the current context and sends the project, open photo and selection that apply to the request, giving the visible viewer precedence | [Context and guidance](agents.md#context-and-guidance) | `agent.test.tsx` |
+| AI-10 | A dialog shares its title, current part and failure with the assistant, keeping field values and secrets out of the request | [Context and guidance](agents.md#context-and-guidance) | `besideDialogs.test.tsx` |
+| AI-11 | Help uses the control names in the language of the interface and highlights the steps in order, leaving each press to the user | [Context and guidance](agents.md#context-and-guidance) | `test_agent_tools.py`, `controlNames.test.ts`, `agent.test.tsx` |
+| AI-12 | For trash, removal from a project or changes to more than 50 photos, Arciva shows the affected photos and waits for the user to decide before the assistant acts | [Decisions](agents.md#decisions) | `test_agent_tools.py`, `test_agent_orders.py`, `agent.test.tsx` |
+| AI-13 | The chat shows progress and Stop, reports what changed and what remains after interruption, and distinguishes Try again, Continue and Undo | [Results and recovery](agents.md#results-and-recovery) | `agent.test.tsx`, `test_agent_orders.py` |
 
 ## Keyboard and screen readers
 
@@ -331,6 +341,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
 | KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 | KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
+| KEY-12 | Within the active view, a control can be identified by its role, name and group. Its state and the result of using it are available without seeing its colour or position | [Reading the screen](agents.md#reading-the-screen) | `Library.test.tsx`, Eye |
 
 ## Wording
 

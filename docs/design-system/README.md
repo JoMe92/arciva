@@ -1,6 +1,27 @@
 # Design system
 
-How the interface of Arciva looks and behaves. Read this before you build or change an element, and name its rules when you review one.
+Arciva is a workspace for photos. A person should be able to find a photo, work on it and come back to the same place. At each step the screen should tell them **where they are, what will change and how to go back**. Those answers must also be available through the names and states of the controls, so someone using a keyboard, a screen reader or an agent can follow the same steps.
+
+**UX** is the path through a task, including waiting, mistakes and recovery. **UI** is how the screen makes each step clear through its layout, words, controls and feedback. The design system connects the two. The [specifications](../../openspec/specs) define what Arciva does. The [rules](rules.md) define how it should feel and look. [Open findings](findings.md#open) show where the current app still differs.
+
+## Start with a task
+
+Designing a screen? Start with [the task and its layout](designing.md). Using Arciva through an agent? Start with [reading the screen](agents.md#reading-the-screen). Changing the code? Use the [handoff for a change](agents.md#building-and-reviewing).
+
+| Task | Start here | Build with | Rules to check first |
+| --- | --- | --- | --- |
+| Add a destination or a page | [Choose a place](designing.md#choose-a-place) | [Frame](screens.md#the-frame) | NAV-2, LAY-3, LAY-5, SCREEN-1 |
+| Arrange a screen for a phone and a desktop | [Make room](designing.md#make-room) | [Layout](patterns.md#layout) | LAY-1, LAY-13, LAY-14, SPACE-2 |
+| Set visual priorities | [Guide the eye](designing.md#guide-the-eye) | [Foundations](foundations.md) | BTN-1, COL-1, PHOTO-1, TEXT-1 |
+| Find and open photos | [Library](screens.md#library) | [Grid](interactions.md#a-photo-in-a-grid) | FORM-10, INPUT-2, NAV-8 |
+| Act on a selection | [Two photos in the library](designing.md#two-photos-in-the-library) | [Selection](components.md#selection) | SEL-5, SEL-6, SEL-9, UNDO-1 |
+| Edit a photo | [Exposure in a project](designing.md#exposure-in-a-project) | [Editing](interactions.md#editing) | SCREEN-8, EDIT-2, EDIT-5, EDIT-20, SAVE-9 |
+| Ask for a value or a decision | [Dialogs](patterns.md#dialogs) | [Fields](components.md#fields) | DLG-7, DLG-10, FORM-2, FORM-8 |
+| Handle waiting, failure or an empty list | [Show the right state](designing.md#show-the-right-state) | [Progress](components.md#progress) | FB-7, FB-12, FB-18, SAVE-5 |
+| Name a control or expose its state | [Reading the screen](agents.md#reading-the-screen) | [Wording](patterns.md#wording) | KEY-4, KEY-10, KEY-12, WORD-2 |
+| Guide someone or act through chat | [The assistant](agents.md#the-assistant-in-arciva) | [Chat panel](components.md#assistant) | AI-9, AI-10, AI-11, AI-12, AI-13 |
+
+## Reference
 
 | Page | Answers |
 | --- | --- |
@@ -12,8 +33,6 @@ How the interface of Arciva looks and behaves. Read this before you build or cha
 | [Foundations](foundations.md) | Which colour, text style, distance, shape, shadow, motion or icon? |
 | [Reviewing](reviewing.md) | How is the interface checked, and how is a finding written? |
 | [Findings](findings.md) | What went wrong before, what is still open, and what keeps it from coming back? |
-
-The first three say what Arciva wants to be like to use. The next three say how that is built. The last two keep it that way.
 
 ## Citing a rule
 
@@ -47,10 +66,10 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 1. **The photo comes first.** Controls are quiet, and leave when they are not needed. Around a photo, colours are neutral.
 2. **One main action.** Each view has at most one filled button. Everything else is quieter.
 3. **Phone and desktop are equal.** The same names and functions, arranged for thumb or mouse.
-4. **Undo instead of asking.** Only what cannot be undone asks first.
-5. **The user decides, the AI suggests.** Both can always be told apart.
+4. **Prefer undo.** Ask before an irreversible step. [Requests to the assistant](agents.md#decisions) have additional safeguards.
+5. **The user decides.** Distinguish an AI suggestion, an instruction from the user and a change already made.
 6. **Never by colour alone.** A state also has a shape, an icon, a word or a weight.
-7. **It is done when the user has done it.** What was pressed, written or sent is there at once. The app takes care that it arrives, and only speaks up when it does not. [How](patterns.md#sending-and-saving)
+7. **Respond at once.** Show the effect immediately. Say “Saved” only when the change has arrived. [Sending and saving](patterns.md#sending-and-saving)
 8. **The user always knows where they are.** The same frame on every page, and a way back.
 
 ## Building an element
@@ -62,6 +81,7 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 
 ### Checklist
 
+- [ ] The starting point, affected photos, result and way back are clear, also from the names and states of the controls
 - [ ] Uses tokens only, and works in the light and the dark theme
 - [ ] Has all states: normal, hover, pressed, focus, chosen, disabled, busy, error, empty
 - [ ] Can be used with the keyboard, and the focus is visible
@@ -90,5 +110,7 @@ Whoever notices that something looks or behaves differently than here, in a revi
 Values are in [index.css](../../frontend/src/index.css) (colours), [tokens.css](../../frontend/src/design-system/tokens.css) (everything else) and [components.css](../../frontend/src/design-system/components.css) (classes). Change them there, and in the same pull request these pages and the gallery.
 
 A rule is changed in [Rules](rules.md) and on the page that explains it, in the same pull request. Its number stays. A rule that is given up moves to the end of the list with the reason, and its number is never used again: old reviews and findings still name it.
+
+Keep the [task index](#start-with-a-task) small. Each row has a task, two links and a comma-separated list of active rule numbers. People can follow the links and agents can look up just those rows in Rules. Keep the rule text and its checks there.
 
 Tests guard it, in `frontend/src/design-system/__tests__/`. The most important ones: `rules.test.ts` counts what is [not allowed any more](findings.md#limits). `designSystem.test.ts` fails when a pair of colours in [colors.ts](../../frontend/src/design-system/colors.ts) is too pale in one of the themes, or when these pages name a token, class or component that does not exist. `ruleNumbers.test.ts` fails when a number is used twice, when a page or a finding names a rule that does not exist, when a link leads to a title that is gone, or when a finding has no rule.

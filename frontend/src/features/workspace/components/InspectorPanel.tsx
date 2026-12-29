@@ -114,6 +114,7 @@ function Description({ text }: { text: string }) {
 }
 
 export function InspectorPanel({
+  requests,
   collapsed,
   onCollapse,
   onExpand,
@@ -139,6 +140,7 @@ export function InspectorPanel({
   onActiveTabChange,
   onLiveQuickFixChange,
 }: {
+  requests?: { panel: React.ReactNode; open: boolean; close: () => void } | null
   collapsed: boolean
   onCollapse: () => void
   onExpand: () => void
@@ -321,11 +323,18 @@ export function InspectorPanel({
                   { value: 'quick-fix', label: t('Edit') },
                 ]}
                 value={activeTab}
-                onChange={setActiveTab}
+                onChange={(tab) => {
+                  requests?.close()
+                  setActiveTab(tab)
+                }}
               />
             </header>
           ) : null}
-          <div id={RIGHT_PANEL_CONTENT_ID} className="flex min-h-0 flex-1 flex-col">
+          {requests?.panel}
+          <div
+            id={RIGHT_PANEL_CONTENT_ID}
+            className={requests?.open ? 'hidden' : 'flex min-h-0 flex-1 flex-col'}
+          >
             {activeTab === 'details' ? (
               <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
                 <PanelSection

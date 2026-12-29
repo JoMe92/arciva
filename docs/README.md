@@ -58,4 +58,4 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Learning hub](learning/README.md): short introductions to the technologies used
 - [Specifications](../openspec/specs): what the application must do, one folder per topic
 - [Comparison with Lightroom and Capture One](feature-comparison.md): what is missing, and in which order it comes
-- [Design system](design-system/README.md): colours, text, elements and patterns of the interface
+- [Design system](design-system/README.md) with guides to [designing a task](design-system/designing.md) and [using the interface with agents](design-system/agents.md)

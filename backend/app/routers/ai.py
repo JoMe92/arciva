@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from math import ceil
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +17,7 @@ from ..services import (
     agent,
     ai_consent,
     assistants,
+    codex_login,
     photo_analysis,
     photo_discard,
     photo_search,
@@ -120,6 +121,44 @@ async def get_state(
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
     return await _state(db, user)
+
+
+@router.post("/codex/sign-in")
+async def start_codex_sign_in(
+    body: schemas.CodexSignIn,
+    response: Response,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.CodexDeviceCode:
+    _check_account(body.account, user)
+    if not assistants.installed("codex"):
+        raise HTTPException(409, "Codex is not installed on the server.")
+    # Do not keep a connection while Codex contacts OpenAI.
+    await db.commit()
+    attempt, code = await codex_login.start(user.id)
+    if code is None:
+        raise HTTPException(409, "Already signed in to Codex. Please reload the page.")
+    if not code:
+        raise HTTPException(
+            502, "Codex could not start the sign-in. Try again or use the command."
+        )
+    response.headers["Cache-Control"] = "no-store"
+    return schemas.CodexDeviceCode(id=attempt, code=code)
+
+
+@router.get("/codex/sign-in/{attempt}")
+async def waiting_for_codex(
+    attempt: UUID, response: Response, user: models.User = Depends(get_current_user)
+) -> bool:
+    response.headers["Cache-Control"] = "no-store"
+    return codex_login.pending(user.id, attempt)
+
+
+@router.delete("/codex/sign-in/{attempt}", status_code=204)
+async def cancel_codex_sign_in(
+    attempt: UUID, user: models.User = Depends(get_current_user)
+) -> None:
+    await codex_login.cancel(user.id, attempt)
 
 
 @router.put("/program", response_model=schemas.AiState)

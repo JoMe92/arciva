@@ -345,7 +345,11 @@ TOPICS: dict[str, Topic] = {
     "ai": Topic(
         "Settings, AI. Choose Claude Code (Anthropic) or Codex (OpenAI) for photos "
         "and the assistant per account. To switch, use “Turn off AI” first, choose "
-        "the program, sign in if needed and use “Turn on AI”. A separate choice for "
+        "the program, sign in if needed and use “Turn on AI”. For Codex, choose "
+        "“Sign in with ChatGPT” and then “Open OpenAI sign-in”. Enter the device "
+        "code only there. Never ask the user to share it. For Claude Code or an "
+        "older server use “Copy command” in Settings and run it in a terminal on "
+        "the server. A separate choice for "
         "search stays in place. Continuing a chat can send earlier messages to the "
         "new provider. “New chat” starts without them. "
         "When on, each imported photo is described, turned upright and "

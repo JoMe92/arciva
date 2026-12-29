@@ -17,6 +17,7 @@ import { refreshLibrary } from '../hub/libraryUpdates'
 import { t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
 import { countPhotos as photos } from '../../shared/countPhotos'
+import HelpLink from '../../components/HelpLink'
 import OptionCards from '../../components/OptionCards'
 import Section from '../../components/Section'
 import StateSign from '../../components/StateSign'
@@ -92,6 +93,11 @@ export default function AiSettings() {
             />
           )
         ) : null}
+        {state?.programs?.some((program) => !program.installed) && !state.enabled ? (
+          <p className={muted}>
+            <HelpLink to="aiSetup">{t('How to install Claude Code or Codex')}</HelpLink>
+          </p>
+        ) : null}
         {state && !state.installed && (state.enabled || !state.programs) ? (
           <p className={muted}>
             {t('{program} is not installed on the server. This page continues once it is.', {
@@ -101,6 +107,7 @@ export default function AiSettings() {
         ) : !state?.installed || state.signed_in ? null : (
           <SignIn
             key={state.program}
+            codex={state.program_id === 'codex'}
             program={state.program}
             command={state.sign_in_command ?? ''}
           />

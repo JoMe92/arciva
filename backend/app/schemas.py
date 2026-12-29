@@ -293,6 +293,15 @@ class AiProgramChoice(BaseModel):
     account: UUID
 
 
+class CodexSignIn(BaseModel):
+    account: UUID
+
+
+class CodexDeviceCode(BaseModel):
+    id: UUID
+    code: str
+
+
 class AiState(BaseModel):
     program_id: Literal["claude", "codex"]
     programs: list[AiProgramOption]

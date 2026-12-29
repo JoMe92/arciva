@@ -629,6 +629,29 @@ it('opens the social media image from the photo without a server', async () => {
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 })
 
+it('duplicates a layer after returning to Layers without a server', async () => {
+  await openPhoto()
+  const layers = () => {
+    if (isSmall) fireEvent.click(screen.getByRole('tab', { name: /^Layers/ }))
+  }
+  if (isSmall) {
+    const nav = within(screen.getByRole('navigation', { name: 'Workspace' }))
+    fireEvent.click(nav.getByRole('button', { name: 'Edit' }))
+  } else fireEvent.click(screen.getByRole('tab', { name: 'Edit' }))
+  layers()
+  fireEvent.click(await screen.findByRole('button', { name: 'New layer' }))
+  const choose = within(screen.getByRole('dialog', { name: 'What do you want to edit?' }))
+  fireEvent.click(choose.getByRole('button', { name: /^Whole photo/ }))
+  // A new layer opens Light. The general walk presses a tab only once.
+  layers()
+  fireEvent.click(await screen.findByRole('button', { name: 'Actions for Whole photo' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate layer' }))
+  await settled()
+  if (isSmall && !screen.queryByRole('button', { name: 'Actions for Whole photo' })) layers()
+  expect(screen.getAllByRole('button', { name: /^Actions for Whole photo/ })).toHaveLength(2)
+  nothingAsked()
+})
+
 it('keeps a rating on the phone, and asks nobody about the login', async () => {
   await openPhoto()
   fireEvent.keyDown(document.body, { key: '4' })
@@ -796,7 +819,7 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
       'Export 1 photo > Export as JPEG',
       'Photo panel > Retouch',
       'Photo panel > Heal',
-      'Layer > Duplicate layer',
+      isSmall ? 'Photo panel > New layer' : 'Layer > Duplicate layer',
     ],
   ],
 ]

@@ -40,7 +40,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
   - Then the server was back, still without that check: two photos were sent in the background, unchanged. That took 8 minutes, as the pause after each failed try gets longer
 - [ ] 2.18 Checked on the Redmi A3 with a SIM card, together with 6.10: Android uses mobile data instead of a Wi-Fi without internet, and the app says so
 - [x] 2.19 A server that is not there: the pause of the backup and of the import of a card is 30 minutes at most, and opening the app ends it
-- [x] 2.20 Checked on the Redmi A3: how long photos wait once the server is back. Unplugged, screen off, lying still: 108 minutes, as Android only let the app run in its own windows, 18 to 121 minutes apart. The pause of 30 minutes was never reached
+- [x] 2.20 Checked on the Redmi A3: how long photos wait once the server is back. Unplugged, screen off, lying still: 108 minutes, as Android only let the app run in its own windows, 18 to 121 minutes apart. The pause of 30 minutes was never reached there. On USB power, one run each: 16 minutes with the limit, 41 without
 
 ## 3. State of the backup
 - [x] 3.1 `BackupLog` keeps the rule and the time of each file

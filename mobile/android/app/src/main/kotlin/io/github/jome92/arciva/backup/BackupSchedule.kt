@@ -130,6 +130,10 @@ object BackupSchedule {
      * Work keeps the network that it was planned with: by an older version of the app, or before the
      * server had shown its key. What waits gets the one that counts now, and stays the same work. What
      * runs goes on, and has it from its next run on. Waits for WorkManager.
+     *
+     * The new request knows nothing of [ServerPause]. So work that was planned after such a pause begins
+     * at once, or as soon as the run before it has ended, and counts its tries from the start. A pause
+     * of WorkManager itself goes on.
      */
     internal fun giveNetwork(context: Context) {
         // Before that, both conditions are the same.

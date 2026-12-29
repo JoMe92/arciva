@@ -351,6 +351,53 @@ class PauseTest {
         assertEquals(1, open(BackupSchedule.RUN).size)
     }
 
+    /** The server has shown its key, or the app is new. Now the backup may use another network. */
+    private fun giveOtherNetwork() {
+        Server.save(context, origin, "a key")
+        BackupSchedule.giveNetwork(context)
+    }
+
+    /** It is still the same work and only one: it tries once at once, and its pauses begin anew. */
+    @Test
+    fun anotherNetworkEndsThePauseOnce() {
+        val paused = pauseBackup()
+        assertEquals(0, paused.runAttemptCount)
+        val before = work.getWorkInfosForUniqueWork(BackupSchedule.RUN).get().size
+        asked.clear()
+        giveOtherNetwork()
+        waitFor("one try") { open(BackupSchedule.RUN).singleOrNull()?.let { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 1 } == true }
+        val (info, minutes) = waiting(BackupSchedule.RUN)
+        assertEquals(paused.id, info.id)
+        assertTrue("$minutes", minutes <= 0.51)
+        assertEquals(before, work.getWorkInfosForUniqueWork(BackupSchedule.RUN).get().size)
+        // It has its network now, so nothing begins a second time.
+        BackupSchedule.giveNetwork(context)
+        assertEquals(info.generation, open(BackupSchedule.RUN).single().generation)
+    }
+
+    /** The next run was planned already, and the one before it has not ended yet. */
+    @Test
+    fun anotherNetworkKeepsTheRunBehindAnother() {
+        assertTrue(BackupWork.turn.takeFirst { false })
+        val next = try {
+            begin(BackupSchedule.RUN, OneTimeWorkRequestBuilder<BackupWorker>())
+            waitFor("running") { open(BackupSchedule.RUN).singleOrNull()?.state == WorkInfo.State.RUNNING }
+            BackupSchedule.runAfterPause(context, BackupSchedule.RUN)
+            val next = open(BackupSchedule.RUN).single { it.state == WorkInfo.State.BLOCKED }
+            giveOtherNetwork()
+            val infos = open(BackupSchedule.RUN)
+            assertEquals(setOf(WorkInfo.State.RUNNING, WorkInfo.State.BLOCKED), infos.map { it.state }.toSet())
+            assertEquals(next.generation + 1, infos.single { it.id == next.id }.generation)
+            next
+        } finally {
+            BackupWork.turn.leave()
+        }
+        // The first one ends without planning another, and the second one tries once.
+        waitFor("one try") { open(BackupSchedule.RUN).singleOrNull()?.let { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 1 } == true }
+        assertEquals(next.id, open(BackupSchedule.RUN).single().id)
+        assertEquals(2, work.getWorkInfosForUniqueWork(BackupSchedule.RUN).get().size)
+    }
+
     private companion object {
         val NAMES = listOf(BackupSchedule.RUN, BackupSchedule.MOBILE, CardWorker.RUN)
     }

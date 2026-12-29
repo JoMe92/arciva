@@ -74,11 +74,11 @@ From Android 9 on, the backup SHALL also begin in a network that is not metered 
 - **THEN** it follows this rule after the next start of the app, once, and nothing that runs or waits is lost
 
 ### Requirement: Server that is not there
-If the server does not answer in the network of the phone, the backup and the import of a card SHALL try again after at most 30 minutes, as far as Android lets them run. If the server answers with an error, the pause MAY grow further. Opening the app SHALL end the pause. No photo MUST be lost, and no second run MUST be planned.
+If the server does not answer in the network of the phone, the backup and the import of a card SHALL plan their next try after at most 30 minutes. Android MAY move it to later. If the server answers with an error, the pause MAY grow further. Opening the app SHALL end the pause. No photo MUST be lost, and no second run MUST be planned.
 
 #### Scenario: Back at home
 - **WHEN** photos waited all day in a Wi-Fi without the server, and the phone comes home
-- **THEN** they are sent within 30 minutes once Android lets the app run, without opening it
+- **THEN** the next try is planned after at most 30 minutes and sends them, without opening the app. Android can move it to later
 
 #### Scenario: Somebody opens the app
 - **WHEN** the backup waits for its next try, and the user opens the app or taps on "Back up now"

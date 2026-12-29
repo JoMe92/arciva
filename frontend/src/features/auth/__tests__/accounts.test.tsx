@@ -109,6 +109,35 @@ afterEach(() => {
 })
 
 describe('log in', () => {
+  describe.each([
+    { heading: 'Log in', open: false },
+    { heading: 'Create the first account', open: true },
+  ])('$heading', ({ heading, open }) => {
+    it.each([
+      ['iOS', 'http://photos.lan:8000', true],
+      ['iOS', 'https://photos.lan', false],
+      ['iOS', 'http://photos.example.ts.net', false],
+      ['browser', 'http://photos.lan:8000', true],
+      ['browser', 'https://photos.lan', false],
+      ['browser', 'http://localhost:8000', false],
+    ])('checks the %s connection to %s', async (client, server, warns) => {
+      vi.stubGlobal('location', new URL(client === 'iOS' ? 'arciva://server' : server))
+      if (client === 'iOS') {
+        vi.stubGlobal('Capacitor', {
+          isNativePlatform: () => true,
+          server,
+          nativePromise: async () => ({ before: false }),
+        })
+      }
+      serve({ 'GET /auth/signup': { open, needs_code: open } })
+      render(<AuthGate />)
+      const title = await screen.findByRole('heading', { name: heading })
+      const warning = within(title.closest('form')!).queryByText(/can read your password/)
+      if (warns) expect(warning).toBeVisible()
+      else expect(warning).toBeNull()
+    })
+  })
+
   it('offers an account only on a new server', async () => {
     serve({ 'GET /auth/signup': { open: true, needs_code: false } })
     render(<AuthGate />)

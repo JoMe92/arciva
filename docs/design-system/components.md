@@ -362,6 +362,8 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 `.message` stays where it belongs: in a form, dialog or panel. `.message--danger`, `.message--warning` and `.message--success` change the colours. An error has `role="alert"`, news has `role="status"`. The text itself says what kind it is, not only the colour.
 
+**Connection warning (P3, FB-8).** Before someone logs in or creates the first account, show the [warning about an unencrypted connection](../../openspec/specs/accounts/spec.md#requirement-warning-without-encryption) in the form above the submit button. Use `serverOrigin()` to check the connection. On iPhone and iPad the page address `arciva://server` is the same for HTTP and HTTPS.
+
 **Content that could not be loaded:** `LoadFailed.tsx`, in the place of the content, whether it is a page, a list or a part of a panel. One sentence says what is missing, and "Try again" is always beside it, or below it where there is no room. `.field-error` is only for what the user has just done or written.
 
 **A required preview (P7, FB-7, FB-16).** In `MergeDialog.tsx`, keep **Merge** disabled until the latest [HDR or panorama preview](../../openspec/specs/photo-merge/spec.md#requirement-preview) is visible. Even a return to the same shape starts a new request. Show progress in place and ignore earlier pictures and errors. If the preview fails, **Try again** requests just the preview and keeps the choices.

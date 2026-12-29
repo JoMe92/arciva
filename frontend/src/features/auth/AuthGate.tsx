@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { signupState } from '../../shared/api/auth'
+import { serverOrigin } from '../../shared/native'
 import Disclosure from '../../components/Disclosure'
 import Field from '../../components/Field'
 import HelpLink from '../../components/HelpLink'
@@ -17,7 +18,8 @@ const CODE_NEEDED = 428
 const REFUSED = 403
 
 /** Whether others in the network could read the password on its way. */
-function isReadable({ protocol, hostname }: Location): boolean {
+function passwordIsReadable(): boolean {
+  const { protocol, hostname } = new URL(serverOrigin())
   const isPrivate =
     /^(localhost|127\.|\[::1\]|10\.0\.2\.2$)/.test(hostname) ||
     // Tailscale encrypts what is sent to these.
@@ -183,7 +185,7 @@ export const AuthGate: React.FC = () => {
             )}
           </Field>
         ) : null}
-        {isReadable(window.location) ? (
+        {passwordIsReadable() ? (
           <p className="message message--warning">
             {t(
               'This connection is not encrypted. Others in this network can read your password and see your photos.'

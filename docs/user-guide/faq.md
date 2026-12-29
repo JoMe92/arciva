@@ -77,8 +77,8 @@ Enter one of your recovery codes instead. Without them, the owner of the server 
 **Arciva reports a device that I do not know.**
 Open **Settings → Account**. Names such as "Chrome on Android" can also be yours, for example in another browser. If not, log it out, change your password and turn on the [second factor](../self-hosting.md#second-factor).
 
-**The login page says that the connection is not encrypted.**
-Others in the same network can then read your password and your photos. Ask whoever runs the server for [an encrypted address](../installation.md#use-it-from-a-phone-or-another-computer), and do not log in in a public network.
+**Arciva says that the connection is not encrypted.**
+You can see this warning in the app or in a browser when you log in or create the first account. Others in the same network can then read your password and your photos. Ask whoever runs the server for [an encrypted address](../installation.md#use-it-from-a-phone-or-another-computer), and do not log in on a public network.
 
 **Can others on the server see my photos?**
 Not in Arciva: each account has its own library. Whoever runs the server can open the files on its disk, and set a new password for your account.

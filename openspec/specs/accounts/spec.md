@@ -212,11 +212,16 @@ A logout SHALL count from the tap on, also if the app ends before the server has
 - **THEN** the app still shows the login, and knows no account
 
 ### Requirement: Warning without encryption
-The page to log in or sign up SHALL warn if the connection is not encrypted and does not stay on this computer.
+The page to log in or create the first account SHALL warn if the connection to the server is not encrypted and does not stay on this computer. The app SHALL use the address of the selected server for this check.
 
-#### Scenario: Plain HTTP
-- **WHEN** a phone opens the login page at an address that starts with `http://`
-- **THEN** the page says that others in the network can read the password
+#### Scenario: Plain HTTP in a browser or the app
+- **WHEN** a browser or the app connects to a server over plain HTTP on the local network
+- **THEN** the login and first account forms warn that others in the network can read the password
+- **AND** the warning also appears when the app loads the page from `arciva://server`
+
+#### Scenario: Encrypted connection
+- **WHEN** a browser or the app connects to the server over HTTPS
+- **THEN** neither form shows the warning
 
 ### Requirement: Readable errors
 Errors of the server SHALL be shown as sentences, not as data. The cursor SHALL go to the field that has to be corrected.

@@ -28,6 +28,7 @@ from .. import db as database
 from .. import models, schemas
 from ..db import SessionLocal
 from ..deps import get_settings
+from ..imaging import common_jpeg
 from ..sql import one_of
 from ..storage import PosixStorage
 from . import ai_consent, assistants, photo_discard, photo_kinds, shown_records
@@ -72,13 +73,17 @@ async def load_settings(db: AsyncSession, user_id: UUID) -> AnalysisSettings:
     return AnalysisSettings(**await get_app_setting(db, _key(user_id), {}))
 
 
-async def require_switched_on(user_id: UUID) -> None:
+async def require_switched_on(
+    user_id: UUID, program: assistants.Program | None = None
+) -> None:
     """Asked right before something is sent, as the work before it can take a while.
 
     Raises ``NotSwitchedOn``.
     """
     async with database.SessionLocal() as db:
-        if not (await load_settings(db, user_id)).enabled:
+        if not (await load_settings(db, user_id)).enabled or (
+            program is not None and program != await assistants.selected(db, user_id)
+        ):
             raise assistants.NotSwitchedOn("Please switch on the AI functions first.")
 
 
@@ -429,7 +434,7 @@ async def _still_waits(db: AsyncSession, asset_id: UUID) -> bool:
     return (await load_settings(db, analysis.user_id)).enabled
 
 
-async def analyze(asset_id: UUID) -> None:
+async def analyze(asset_id: UUID, program: assistants.Program | None = None) -> None:
     """Raises ``NotReady`` if all photos should wait."""
     assistants.nobody_waits.set(True)
     async with SessionLocal() as db:
@@ -437,6 +442,7 @@ async def analyze(asset_id: UUID) -> None:
         if asset is None:
             return
         user_id = asset.user_id
+        program = program or await assistants.selected(db, user_id)
         # The model here finds more than the assistant, which then sees an upright photo.
         if not await was_edited(db, asset_id):
             await turn_unchecked(db, asset)
@@ -448,8 +454,14 @@ async def analyze(asset_id: UUID) -> None:
     jpeg = None
     if file and not opinion:
         try:
-            jpeg = await asyncio.to_thread(file[1].read_bytes)
-        except OSError as exc:
+            data = await asyncio.to_thread(file[1].read_bytes)
+            # Convert before the final consent check, even on a slow server.
+            jpeg = (
+                await asyncio.to_thread(common_jpeg, data)
+                if program == "codex"
+                else data
+            )
+        except (OSError, ValueError) as exc:
             error = str(exc)
             logger.warning("analyze: asset=%s not read: %s", asset_id, error)
     # Last, as turning and reading can take a while.
@@ -464,16 +476,25 @@ async def analyze(asset_id: UUID) -> None:
             await db.commit()
             return
         of_phone = asset.source == PHONE
+        if program != await assistants.selected(db, user_id):
+            return
     if jpeg:
         try:
-            opinion = await look_at(jpeg, user_id=user_id, of_phone=of_phone)
+            opinion = await look_at(
+                jpeg, user_id=user_id, of_phone=of_phone, program=program
+            )
         except (OSError, ValueError, asyncio.TimeoutError) as exc:
             error = str(exc) or "The answer took too long."
             logger.warning("analyze: asset=%s failed: %s", asset_id, error)
     async with SessionLocal() as db:
         analysis = await db.get(models.PhotoAnalysis, asset_id)
         # Switched off, or deleted in the meantime.
-        if analysis is None or await db.get(models.Asset, asset_id) is None:
+        if (
+            analysis is None
+            or analysis.status != models.AnalysisStatus.WAITING
+            or await db.get(models.Asset, asset_id) is None
+            or program != await assistants.selected(db, user_id)
+        ):
             return
         if opinion:
             try:
@@ -506,13 +527,21 @@ def _pause(problem: assistants.NotReady) -> float:
     return pause
 
 
-async def _set_problem(user_id: UUID, problem: assistants.NotReady | None) -> None:
+async def _set_problem(
+    user_id: UUID,
+    problem: assistants.NotReady | None,
+    program: assistants.Program | None = None,
+) -> None:
     text = str(problem) if problem else None
     reset = getattr(problem, "resets_at", None)
     resets_at = reset.isoformat() if reset else None
     async with SessionLocal() as db:
         settings = await load_settings(db, user_id)
         if (settings.problem, settings.resets_at) != (text, resets_at):
+            if program is not None:
+                await assistants.lock_choice(db, user_id)
+                if program != await assistants.selected(db, user_id):
+                    return
             settings = settings._replace(problem=text, resets_at=resets_at)
             # In one step, or it could undo that somebody switches off meanwhile.
             stored = models.AppSetting
@@ -533,11 +562,16 @@ class _Look(NamedTuple):
     task: asyncio.Task[None]
 
 
+# A plan limit on one program must not delay the other one.
+_PauseKey = UUID | tuple[UUID, assistants.Program]
+
+
 async def _next_photos(
-    paused: Collection[UUID], running: Mapping[UUID, _Look]
-) -> list[tuple[UUID, UUID]]:
+    paused: Collection[_PauseKey], running: Mapping[UUID, _Look]
+) -> list[tuple[UUID, UUID, assistants.Program]]:
     """As many as there are free places, with their users."""
-    chosen: dict[UUID, UUID] = {}
+    chosen: dict[UUID, tuple[UUID, assistants.Program]] = {}
+    waiting = [id_ for id_ in paused if isinstance(id_, UUID)]
     at_once = get_settings().ai_photos_at_once
     async with SessionLocal() as db:
         users = await db.scalars(
@@ -545,12 +579,15 @@ async def _next_photos(
         )
         busy = Counter(look.user_id for look in running.values())
         # Those with the fewest first, so that a large import does not block the others.
-        for user_id in sorted(set(users) - set(paused), key=lambda id_: busy[id_]):
+        for user_id in sorted(set(users), key=lambda id_: busy[id_]):
             free = at_once - len(running) - len(chosen)
             if free <= 0:
                 break
             settings = await load_settings(db, user_id)
             if not settings.enabled:
+                continue
+            program = await assistants.selected(db, user_id)
+            if (user_id, program) in paused:
                 continue
             if settings.problem:
                 # One is enough to find out whether there are answers again.
@@ -568,7 +605,7 @@ async def _next_photos(
                 .where(
                     _WAITING,
                     models.PhotoAnalysis.user_id == user_id,
-                    models.Asset.id.not_in([*running, *paused]),
+                    models.Asset.id.not_in([*running, *waiting]),
                     ai_consent.may_see(consent),
                 )
                 # A phone has thousands of photos, and the newest matter most.
@@ -583,26 +620,30 @@ async def _next_photos(
             )
             for asset in assets.all():
                 if id_ := await _may_start(db, asset, {*running, *chosen}):
-                    chosen[id_] = user_id
+                    chosen[id_] = user_id, program
                     free -= 1
                 if not free:
                     break
-    return [(user_id, id_) for id_, user_id in chosen.items()]
+    return [(user, id_, program) for id_, (user, program) in chosen.items()]
 
 
 _WAITING = models.PhotoAnalysis.status == models.AnalysisStatus.WAITING
 
 
 async def _analyze_for(
-    user_id: UUID, asset_id: UUID, paused_until: dict[UUID, float]
+    user_id: UUID,
+    asset_id: UUID,
+    program: assistants.Program,
+    paused_until: dict[_PauseKey, float],
 ) -> None:
     """Look at one photo. All photos of the user wait if there are no answers.
 
-    `paused_until` has users, and photos that wait alone.
+    `paused_until` has a key per account and program, or per waiting photo.
     """
     clock = asyncio.get_running_loop().time
+    key = user_id, program
     try:
-        await analyze(asset_id)
+        await analyze(asset_id, program)
     except LooksLater:
         paused_until[asset_id] = clock() + LOOK_AGAIN_SECONDS
         return
@@ -613,18 +654,18 @@ async def _analyze_for(
         else:
             logger.error("analyze: asset=%s failed", asset_id, exc_info=exc)
         # Others that run at the same time may know better how long it takes.
-        until = max(paused_until.get(user_id, 0), clock() + pause)
-        paused_until[user_id] = until
+        until = max(paused_until.get(key, 0), clock() + pause)
+        paused_until[key] = until
         if isinstance(exc, assistants.NotReady):
-            await _set_problem(user_id, exc)
+            await _set_problem(user_id, exc, program)
         return
     # A late answer to an earlier question does not end the pause.
-    if paused_until.get(user_id, 0) <= clock():
-        await _set_problem(user_id, None)
+    if paused_until.get(key, 0) <= clock():
+        await _set_problem(user_id, None, program)
 
 
 async def start_waiting(
-    paused_until: dict[UUID, float], running: dict[UUID, _Look]
+    paused_until: dict[_PauseKey, float], running: dict[UUID, _Look]
 ) -> None:
     """Give the free places to the next photos."""
     for asset_id in [id_ for id_, look in running.items() if look.task.done()]:
@@ -636,14 +677,16 @@ async def start_waiting(
     for id_ in [id_ for id_, until in paused_until.items() if until <= now]:
         del paused_until[id_]
     paused = set(paused_until)
-    for user_id, asset_id in await _next_photos(paused, running):
-        task = asyncio.create_task(_analyze_for(user_id, asset_id, paused_until))
+    for user_id, asset_id, program in await _next_photos(paused, running):
+        task = asyncio.create_task(
+            _analyze_for(user_id, asset_id, program, paused_until)
+        )
         running[asset_id] = _Look(user_id, task)
 
 
 async def analyze_forever() -> None:
     """Runs beside the jobs of the worker, so that imports never wait for an answer."""
-    paused_until: dict[UUID, float] = {}
+    paused_until: dict[_PauseKey, float] = {}
     running: dict[UUID, _Look] = {}
     try:
         while True:

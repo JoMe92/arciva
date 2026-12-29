@@ -90,7 +90,9 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 > The Docker image contains neither program. Use the [desktop application](../desktop.md) or another installation without Docker.
 
-[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on AI** in **Settings → AI**.
+[Install the program](../ai-setup.md) on the computer that runs Arciva. On your phone, in the desktop app or in a browser, open **Settings → AI**, choose **Claude Code** or **Codex**, sign in and choose **Turn on AI**. Your choice applies to photos and the assistant on all your devices.
+
+To switch programs, choose **Turn off AI** first. After switching, start a **New chat** if you want to keep earlier messages out of requests to the new provider.
 
 ![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")
 
@@ -181,11 +183,11 @@ If only the look is available, it answers alone, and a search starts by itself w
 
 With up to 120 descriptions, this step is not needed: all of them are read in step 2. The look of the photos also finds those without a description.
 
-**2. Choose the photos.** An AI reads description, date and stars of the candidates and decides which photos fit. You choose which one:
+**2. Choose the photos.** An AI reads description, date and stars of the candidates and decides which photos fit. By default this is the program for your photos and assistant, or TensorX if the server provides the key and you have none of your own. A separate choice here stays in place when you change the program for photos and the assistant.
 
 | Who chooses | What it costs |
 | --- | --- |
-| Claude Code or Codex | A part of your plan for it. Photos and the assistant need the plan of the program that your server uses as well |
+| Claude Code or Codex | Part of your plan. If you choose the same program for photos and the assistant, they share that limit |
 | TensorX | About one US cent per search, in December 2026. Your plan is only used if TensorX gives no answer |
 
 **What a key for TensorX changes.** The search works without one. With a key, TensorX compares meanings in step 1, so Claude Code or Codex no longer has to make search words: with more than 120 descriptions, it is asked once per search instead of twice. With fewer, a key changes nothing in step 1. This costs about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. Whether it also finds better photos has not been measured. Only with a key can TensorX also choose the photos in step 2, and only then is there **Search by itself**, which starts a search when no photo has the words you typed.

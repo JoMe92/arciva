@@ -405,7 +405,8 @@ async def test_starts_again_if_the_program_did_not(client, program, caplog):
     program.fail(times=1)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert (last["state"], last["text"]) == ("done", "All done.")
-    assert "ended without an answer: disturbed" in caplog.text
+    assert "Claude Code ended without an answer (exit 1)" in caplog.text
+    assert "disturbed" not in caplog.text
     program.fail(times=2)
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert last["state"] == "failed"

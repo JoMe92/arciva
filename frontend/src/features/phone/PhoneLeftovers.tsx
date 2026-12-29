@@ -333,10 +333,10 @@ export default function PhoneLeftovers() {
       </Card>
     )),
   ].filter(Boolean)
-  if (!cards.length) return null
   return (
     <>
-      <div className="grid gap-3 lg:grid-cols-2">{cards}</div>
+      {cards.length ? <div className="grid gap-3 lg:grid-cols-2">{cards}</div> : null}
+      {/* Also without any card. The answer can take the last one away before its dialog has closed. */}
       {dropping ? <DropDialog photos={dropping} onClose={() => setDropping(null)} /> : null}
       {settling && replaced.length ? (
         <ReplacedDialog photos={replaced} onClose={() => setSettling(false)} />

@@ -57,7 +57,11 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
   const small = 'btn btn--secondary btn--compact min-w-0 px-2'
   return (
     <div className="space-y-3">
-      {serverIsOld ? <OldServerNote /> : null}
+      {serverIsOld ? (
+        <OldServerNote
+          text={t('Lines need an update of the server. What you set by hand works.')}
+        />
+      ) : null}
       <div role="group" aria-label={t('Straighten')} className="button-pairs">
         {MODES.map(({ mode: own, label }, index) => (
           <button

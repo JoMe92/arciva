@@ -24,7 +24,9 @@ function GrainControls() {
   if (serverIsOld && !saved.grain.profile)
     return (
       <>
-        <OldServerNote text={t('Grain like film needs an update of the server.')} />
+        <OldServerNote
+          text={t('Grain like film needs an update of the server. The simple grain works.')}
+        />
         <SimpleGrain />
       </>
     )

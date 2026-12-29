@@ -1,6 +1,6 @@
 import React from 'react'
 import { countLabel } from '../features/hub/utils'
-import { sendNow, type SaveProblem } from '../shared/saving/outbox'
+import { tryAgain, type SaveProblem } from '../shared/saving/outbox'
 import { useOutbox } from '../shared/saving/useOutbox'
 import { t } from '../shared/i18n'
 import { formatNumber } from '../shared/format'
@@ -23,7 +23,7 @@ export default function SaveStatus({ compact = false }: { compact?: boolean }) {
     return (
       <button
         type="button"
-        onClick={() => void sendNow()}
+        onClick={tryAgain}
         title={t(
           '{why}. {what}. Arciva keeps the changes on this device and tries again by itself.',
           { why, what }

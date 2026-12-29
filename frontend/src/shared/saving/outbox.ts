@@ -71,6 +71,8 @@ export type OutboxEvent =
   /** `assetIds` were saved as well, but the server did not say what they are like now. */
   | { type: 'saved'; projectId: string; items: AssetListItem[]; assetIds?: string[] }
   | { type: 'refused'; projectId: string; assetIds: string[]; reason: string }
+  /** They stay here until the server was updated. */
+  | { type: 'server-old'; projectId: string }
   /** Another device changed them as well. The edits that lost are among their versions. */
   | { type: 'merged'; projectId: string; assetIds: string[] }
 
@@ -634,6 +636,11 @@ async function askServerForEdits(): Promise<Keeps> {
 /** Everything else is sent. These are tried again, as somebody may update the server. */
 function waitForUpdate({ answer, status }: Keeps) {
   if (answer === null) return pause(status)
+  // Once, and again after "Try again": every minute would be too often.
+  if (state.problem !== 'server-old')
+    new Set([...entries.values()].filter(isTooNew).map(({ projectId }) => projectId)).forEach(
+      (projectId) => tell({ type: 'server-old', projectId })
+    )
   publish({ problem: 'server-old' })
   schedule(RETRY_MS[RETRY_MS.length - 1])
 }
@@ -691,6 +698,12 @@ async function sendAll() {
       tell({ type: 'refused', projectId, assetIds: [list[0].assetId], reason: message })
     }
   }
+}
+
+/** The user asks for it, and wants to know again why it does not work. */
+export function tryAgain() {
+  if (state.problem === 'server-old') publish({ problem: null })
+  void sendNow()
 }
 
 /** Sends everything that waits. Returns whether nothing is left. */

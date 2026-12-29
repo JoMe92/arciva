@@ -54,7 +54,7 @@ function show(state: QuickFixState = createDefaultQuickFixState(), compact = tru
 }
 
 const says = (features: string[]) => async () => Response.json({ features })
-const NOTE = /needs an update of the server/
+const NOTE = /needs? an update of the server/
 const open = (tab: string, tool?: string) => {
   fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${tab}`) }))
   if (tool) fireEvent.click(screen.getByRole('button', { name: tool }))

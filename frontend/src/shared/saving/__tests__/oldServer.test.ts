@@ -87,6 +87,8 @@ it.each(NEW_KINDS)('keeps %s until the server was updated', async (_, edits) => 
 
 it('still saves other changes at once', async () => {
   const box = await load()
+  const told = vi.fn()
+  box.onOutboxEvent((event) => event.type === 'server-old' && told(event.projectId))
   box.queueEdits('p', { a: LOOK })
   await later(2)
   expect(box.outboxState().problem).toBe('server-old')
@@ -94,6 +96,12 @@ it('still saves other changes at once', async () => {
   await later(2)
   expect(server.edits.get('b')).toEqual(plain(OLD_KINDS))
   expect(box.outboxState()).toMatchObject({ waiting: 1, problem: 'server-old' })
+  // Said once, and again when the user asks.
+  await later(120)
+  expect(told.mock.calls).toEqual([['p']])
+  box.tryAgain()
+  await later(1)
+  expect(told).toHaveBeenCalledTimes(2)
   // The look is taken off again.
   box.queueEdits('p', { a: { exposure: { exposure: 1 } } })
   await later(2)

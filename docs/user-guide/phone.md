@@ -172,7 +172,7 @@ Several people can take turns in the app, each with an account of their own. Onl
 
 ### Update or remove the app
 
-- **Update:** download and open the file of the new release in the same way. Your login and settings stay. The app does not update itself.
+- **Update:** if the owner allows daily checks on the server, a connected phone offers **Download for Android** when a newer app is ready. This also works for other accounts. **Later** hides the notice for a day. The download stays in **Settings**. Open the file and confirm the update in Android. Your login and settings stay. Without a server, the app stays offline. For the standard app, [download the new file](#install-the-app) in your browser. Arciva Local needs a new build of its own.
 - **Update the server first, then the app.** The app may be newer than your server. What such a server cannot save yet, for example looks, lines for the perspective and grain like film, is switched off then, with a note. If an edit has some of it already, the app says **The server needs an update to save this**, keeps the edit on the phone and sends it after the update of the server. Stars and all other edits are saved as always.
 - **Android refuses the update:** if you installed a test version before, remove it once. Its signature is another one.
 - **Remove:** as any other app. Photos on the server and in the gallery of the phone stay. Edits that were not sent yet are lost, so open Arciva with a connection first.

@@ -10,6 +10,8 @@ export const GUIDES = {
   galleryHost: `${DOCS}gallery-host.md`,
   galleryHostBuild: `${DOCS}gallery-host.md#publish-your-own-build`,
   homeStorage: `${DOCS}home-storage.md`,
+  updateDesktop: `${DOCS}desktop.md#update-and-remove`,
+  updateServer: `${DOCS}self-hosting.md#update`,
   openFolders: `${DOCS}desktop.md#folders-that-others-can-open`,
 }
 export type Guide = keyof typeof GUIDES

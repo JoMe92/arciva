@@ -5,6 +5,7 @@ import AppMenu from '../components/AppMenu'
 import MobileDataQuestion from '../features/phone/MobileDataQuestion'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
+import UpdateNotice from '../components/UpdateNotice'
 import OwnerQuestions from '../components/OwnerQuestions'
 import PageBoundary from '../components/PageBoundary'
 import { PageNotices } from '../components/PageNotices'
@@ -68,6 +69,7 @@ const AppRoutes: React.FC = () => (
       <PhoneQuestions />
       <OwnerQuestions />
       <NewVersion />
+      <UpdateNotice />
     </PageNotices>
     <PageBoundary>
       <Suspense fallback={<PageLoading />}>

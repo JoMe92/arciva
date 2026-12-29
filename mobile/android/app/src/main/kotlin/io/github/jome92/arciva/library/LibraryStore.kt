@@ -232,7 +232,7 @@ class LibraryStore(private val database: LibraryDatabase) {
 
     private fun SQLiteDatabase.write(scope: String, plan: GalleryPlan) {
         compileStatement(
-            "INSERT INTO photos ($COLUMNS, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO photos ($COLUMNS, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).use { insert ->
             for (photo in plan.newPhotos) {
                 bind(insert, valuesOf(photo) + scope)
@@ -247,14 +247,14 @@ class LibraryStore(private val database: LibraryDatabase) {
             }
         }
         compileStatement(
-            "INSERT OR REPLACE INTO places (photo, volume, mediaId, folder, name, size, taken, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO places (photo, volume, mediaId, folder, name, size, taken, version, dated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         ).use { insert ->
             for (place in plan.newPlaces) {
                 bind(
                     insert,
                     listOf(
                         place.photo, place.spot.volume, place.spot.mediaId, place.folder, place.name, place.size,
-                        place.taken, place.version,
+                        place.taken, place.version, place.isRead,
                     ),
                 )
                 insert.executeInsert()
@@ -262,8 +262,30 @@ class LibraryStore(private val database: LibraryDatabase) {
         }
     }
 
+    /** Photos whose date in the file nobody has read yet, the newest first. */
+    fun undated(scope: String): List<PlaceRow> = all(
+        "SELECT $PLACE FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.HERE}' AND dated = 0 ORDER BY added DESC",
+        scope, make = ::placeOf,
+    )
+
+    /** The dates that were found in these files, or null. Returns whether a photo has another one now. */
+    fun keepDates(scope: String, dates: Map<PlaceRow, Long?>): Boolean = writing.run {
+        inTransaction {
+            dates.count { (place, date) ->
+                val values = listOf(place.spot.volume, place.spot.mediaId, place.version)
+                // The file may have been changed since.
+                val isSame = change(this, "UPDATE places SET dated = 1 WHERE volume = ? AND mediaId = ? AND version = ?", values) > 0
+                isSame && date != null &&
+                    change(
+                        this, "UPDATE photos SET fileDate = coalesce(fileDate, taken), taken = ? WHERE scope = ? AND id = ? AND taken IS NOT ?",
+                        listOf(date, scope, place.photo, date),
+                    ) > 0
+            } > 0
+        }
+    }
+
     private fun valuesOf(photo: PhotoRow): List<Any?> = photo.run {
-        listOf(id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer)
+        listOf(id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer, fileDate)
     }
 
     private fun SQLiteDatabase.save(photo: PhotoRow) {
@@ -489,11 +511,12 @@ class LibraryStore(private val database: LibraryDatabase) {
         rule = row.getString(12),
         replacedBy = row.getString(13),
         onServer = row.getInt(14) != 0,
+        fileDate = if (row.isNull(15)) null else row.getLong(15),
     )
 
     private fun placeOf(row: Cursor) = PlaceRow(
         row.getString(0), Spot(row.getString(1), row.getLong(2)), row.getString(3), row.getString(4).orEmpty(),
-        row.getLong(5), row.getLong(6), row.getString(7).orEmpty(),
+        row.getLong(5), row.getLong(6), row.getString(7).orEmpty(), if (row.isNull(8)) null else row.getInt(8) != 0,
     )
 
     private fun markOf(row: Cursor, start: Int = 0): MarkRow {
@@ -505,9 +528,9 @@ class LibraryStore(private val database: LibraryDatabase) {
 
     companion object {
         private const val COLUMNS =
-            "id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer"
+            "id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer, fileDate"
         private const val PLACE =
-            "places.photo, places.volume, places.mediaId, places.folder, places.name, places.size, places.taken, places.version"
+            "places.photo, places.volume, places.mediaId, places.folder, places.name, places.size, places.taken, places.version, places.dated"
         private const val WITHOUT_PLACE =
             "state <> '${PhotoRow.OLD}' AND NOT EXISTS (SELECT 1 FROM places WHERE places.photo = photos.id)"
 

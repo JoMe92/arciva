@@ -36,6 +36,8 @@ const texts: Texts = {
   'The photos were taken out of the project on the server. Add them again to keep them.':
     'Die Fotos wurden auf dem Server aus dem Projekt entfernt. Füge sie wieder hinzu, um die Änderungen zu behalten.',
   'Your server does not accept them.': 'Dein Server nimmt sie nicht an.',
+  'Your server is too old for these edits. They stay on this phone until Arciva is updated there.':
+    'Dein Server ist zu alt für diese Bearbeitungen. Sie bleiben auf diesem Handy, bis Arciva dort aktualisiert ist.',
   'and {n} more': 'und {n} weitere',
   'Changes that wait': 'Wartende Änderungen',
   'Delete the changes of {n} photo…': 'Änderungen von {n} Foto löschen…',

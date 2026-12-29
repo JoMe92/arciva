@@ -60,6 +60,7 @@ import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
 import type { Look } from '../lookSteps'
+import { useServerIsOld } from '../../../shared/hooks/useServerIsOld'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
@@ -392,6 +393,7 @@ function QuickFixPanelComponent({
         : t('This photo has no edits.')
   const canResetAll = !onLayer && !controlsDisabled && hasAdjustments
 
+  const serverIsOld = useServerIsOld()
   const editPanel: EditPanel = {
     compact,
     live,
@@ -400,6 +402,7 @@ function QuickFixPanelComponent({
     stored: quickFixState,
     disabled: controlsDisabled,
     cropping,
+    serverIsOld,
     onLayer,
     photo,
     hasFilm: film,
@@ -435,7 +438,7 @@ function QuickFixPanelComponent({
   const inGeometry = compact && tab === 'crop' && tool === t('Geometry') && !onLayer
   const linesBar =
     lines && !inCrop && (lines.active || inGeometry) ? (
-      <LinesBar tool={lines} disabled={controlsDisabled} fixed={!low} />
+      <LinesBar tool={lines} disabled={controlsDisabled || serverIsOld} fixed={!low} />
     ) : null
   const bar = linesBar ?? cropBar
   // Without room, the bar comes right after the tools, and all of it scrolls.

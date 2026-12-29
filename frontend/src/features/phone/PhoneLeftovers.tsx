@@ -29,6 +29,9 @@ const REASONS: Partial<Record<WaitingFor, string>> = {
     'The photos were taken out of the project on the server. Add them again to keep them.'
   ),
   refused: t('Your server does not accept them.'),
+  'server-old': t(
+    'Your server is too old for these edits. They stay on this phone until Arciva is updated there.'
+  ),
 }
 /** Nothing of these happens without the user. */
 const STUCK: WaitingFor[] = ['project-gone', 'not-in-project', 'refused']

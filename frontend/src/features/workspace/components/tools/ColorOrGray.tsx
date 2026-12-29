@@ -39,7 +39,7 @@ function Note({ children, action }: { children: ReactNode; action?: ReactNode })
 
 /** Whether the photo has colors comes before all that changes them, so it is the first choice. */
 export function ColorOrGray() {
-  const { compact, saved, disabled, local, photo, change } = useEditPanel()
+  const { compact, saved, disabled, local, photo, change, serverIsOld } = useEditPanel()
   const withoutColors = useWithoutColors()
   const shown = useContext(ShownGroupsContext)
   const activeTool = useContext(ActiveGroupContext)
@@ -134,7 +134,7 @@ export function ColorOrGray() {
             { name: grayLook.name || t('Look'), share: formatPercent(grayLook.strength) }
           )}
         </Note>
-      ) : colorsChangeGrays(state) ? (
+      ) : colorsChangeGrays(state) && !serverIsOld ? (
         <Note
           action={
             <button

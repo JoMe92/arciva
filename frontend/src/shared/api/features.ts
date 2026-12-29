@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { errorFrom } from './request'
 import { read } from './early'
 
@@ -11,4 +12,10 @@ export async function fetchFeatures(): Promise<ServerFeature[]> {
   if (!res.ok) throw await errorFrom(res)
   const { features } = (await res.json()) as { features?: ServerFeature[] }
   return features ?? []
+}
+
+/** Before a request with a part that an older server would ignore without a word. */
+export async function requireFeature(feature: ServerFeature): Promise<void> {
+  if (!(await fetchFeatures()).includes(feature))
+    throw new Error(t('The server needs an update for this. Update Arciva there first.'))
 }

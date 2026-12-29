@@ -6,7 +6,15 @@ Define the light and the dark theme, how they are chosen, and that both can be r
 ## Requirements
 
 ### Requirement: Legible in both themes
-Text SHALL have a contrast of at least 4.5 to 1 against its background in the light and in the dark theme. Large text SHALL have at least 3 to 1. Disabled controls are exempt.
+Text SHALL have a contrast of at least 4.5 to 1 against its background in the light and in the dark theme. Large text SHALL have at least 3 to 1. Field outlines and both parts of a slider track SHALL have at least 3 to 1 against each surface on which they appear. Disabled controls are exempt.
+
+#### Scenario: Recognize a field before focusing it
+- **WHEN** a user opens a form in either theme
+- **THEN** the outline of an enabled field has at least 3 to 1 contrast against the field and the surrounding surface before it receives focus
+
+#### Scenario: Read a slider on a tinted panel
+- **WHEN** a user moves a slider in the HSL panel in either theme
+- **THEN** the filled and unfilled parts of the track have at least 3 to 1 contrast against the panel and against each other
 
 #### Scenario: Adjust a photo in the dark theme
 - **WHEN** a user opens the adjustment panel in the dark theme

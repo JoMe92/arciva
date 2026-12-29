@@ -109,7 +109,7 @@ export function ValueField({
           finish(event.key === 'Enter')
           requestAnimationFrame(() => buttonRef.current?.focus())
         }}
-        className="h-7 w-20 rounded-md border border-border-strong bg-surface px-2 text-right text-base tabular-nums text-text lg:text-xs"
+        className="h-7 w-20 rounded-md border border-field-border bg-surface px-2 text-right text-base tabular-nums text-text lg:text-xs"
       />
     )
   return (
@@ -211,8 +211,7 @@ export function SliderControl({
   const percent = (at: number) => `${(100 * (at - low)) / (100 - low)}%`
   const from = percent(Math.min(position, 0))
   const to = percent(Math.max(position, 0))
-  const rest = 'var(--border,#EDE1C6)'
-  const filled = 'var(--focus-ring,#1A73E8)'
+  const filled = 'var(--slider-fill)'
 
   return (
     <div className={inline ? 'slider-line' : undefined}>
@@ -247,7 +246,7 @@ export function SliderControl({
       <div className="relative">
         {centered ? (
           <span
-            className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 border-l border-dashed border-[var(--border-strong,#C8BFAF)]"
+            className="pointer-events-none absolute top-1/2 left-1/2 h-1.5 -translate-x-1/2 -translate-y-1/2 border-l border-dashed border-surface"
             aria-hidden="true"
           />
         ) : null}
@@ -286,9 +285,9 @@ export function SliderControl({
           aria-label={spokenLabel}
           aria-valuetext={text}
           data-testid={testId}
-          className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+          className="block h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slider-track accent-slider-fill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
           style={{
-            backgroundImage: `linear-gradient(90deg, ${rest} ${from}, ${filled} ${from}, ${filled} ${to}, ${rest} ${to})`,
+            backgroundImage: `linear-gradient(90deg, transparent ${from}, ${filled} ${from}, ${filled} ${to}, transparent ${to})`,
           }}
           {...events}
           onPointerUp={(event) => {

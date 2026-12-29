@@ -44,6 +44,9 @@ body {
   --surface-frosted-strong: rgba(255, 255, 255, 0.93);
   --border: #e3dbcf;
   --border-strong: #c8bfaf;
+  --field-border: #897f72;
+  --slider-track: #8c8275;
+  --slider-fill: #572b14;
   --primary: #9d6343;
   --primary-strong: #8d5336;
   --primary-contrast: #ffffff;
@@ -118,6 +121,9 @@ body {
   --surface-frosted-strong: rgba(20, 18, 16, 0.94);
   --border: #3e3934;
   --border-strong: #6b645b;
+  --field-border: #857b6e;
+  --slider-track: #81786c;
+  --slider-fill: #ffdbbe;
   --primary: #c78772;
   --primary-strong: #d99b87;
   --primary-contrast: #0f0e0c;

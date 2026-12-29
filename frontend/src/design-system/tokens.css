@@ -10,6 +10,9 @@
   --color-surface-hover: var(--surface-hover);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-field-border: var(--field-border);
+  --color-slider-track: var(--slider-track);
+  --color-slider-fill: var(--slider-fill);
   --color-focus: var(--focus);
   --color-primary: var(--primary);
   --color-primary-strong: var(--primary-strong);

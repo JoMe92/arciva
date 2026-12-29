@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import { MASK_NAMES } from '../features/workspace/layers/layerState'
 import { LineIcon, MASK_PATHS } from '../features/workspace/components/maskIcons'
@@ -123,8 +123,12 @@ const FORMATS: [string, string][] = [
 
 const nothing = () => {}
 
-const colorOf = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+// ThemeProvider applies data-theme after rendering. Measure the colors once it is on the page.
+const watchTheme = (changed: () => void) => {
+  const observer = new MutationObserver(changed)
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+  return () => observer.disconnect()
+}
 
 /** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
 function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
@@ -154,16 +158,24 @@ function Row({ children }: { children: ReactNode }) {
 }
 
 function Colors() {
-  // Drawn again with every theme, so the measured values belong to it.
-  const { mode } = useTheme()
+  const mode = useSyncExternalStore(watchTheme, () => document.documentElement.dataset.theme)
+  const style = getComputedStyle(document.documentElement)
+  const colorOf = (name: string) => style.getPropertyValue(name).trim()
   return (
     <ul key={mode} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {COLOR_PAIRS.map(({ on, below, min, use }) => (
         <li
           key={on + below}
           className="rounded-item border border-border px-3 py-2"
-          style={{ color: `var(${on})`, backgroundColor: `var(${below})` }}
+          style={
+            min === 4.5 ? { color: `var(${on})`, backgroundColor: `var(${below})` } : undefined
+          }
         >
+          {min === 3 && (
+            <div className="mb-2 rounded-item p-2" style={{ backgroundColor: `var(${below})` }}>
+              <div className="h-1.5 rounded-full" style={{ backgroundColor: `var(${on})` }} />
+            </div>
+          )}
           <span className="block text-body font-semibold">{use}</span>
           <span className="block text-caption">
             {on} on {below}
@@ -1008,7 +1020,7 @@ export default function Gallery() {
         <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-11">
           <Buttons />
         </Part>
-        <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16">
+        <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16, KEY-8, COL-4">
           <Fields />
         </Part>
         <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
@@ -1026,7 +1038,10 @@ export default function Gallery() {
         <Part title="Messages and states" rules="FB-2 to FB-17, SEL-4, SEL-8">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
-        <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4, FORM-14">
+        <Part
+          title="Photos and editing"
+          rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4, FORM-14, KEY-8, COL-4"
+        >
           <Photos />
         </Part>
         <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, DLG-10, SEL-7">

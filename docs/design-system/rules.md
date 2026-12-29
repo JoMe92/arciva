@@ -337,7 +337,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | KEY-5 | A shortcut is one letter, does nothing while the user writes, is named in the `title` of its button, and is in the list that `?` shows | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-6 | One letter means the same on every page | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-7 | Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
-| KEY-8 | Text has a contrast of 4.5 to 1; icons, marks and the focus ring 3 to 1 | [Colours](foundations.md#colours) | `designSystem.test.ts` |
+| KEY-8 | Text has a contrast of at least 4.5 to 1 and icons, marks, field outlines, slider tracks and the focus ring at least 3 to 1 against their surroundings | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
 | KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 | KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
@@ -401,7 +401,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | COL-1 | Colours are tokens, chosen by meaning and never by look. Every element works in the light and the dark theme | [Colours](foundations.md#colours) | Eye |
 | COL-2 | A token is written without a value behind the comma: `bg-surface` | [Foundations](foundations.md) | `rules.test.ts` |
 | COL-3 | Tokens named after a colour, and `--focus-ring`, are not used in new code | [Colours](foundations.md#colours) | Eye |
-| COL-4 | A new pair of text and ground is added to `colors.ts` before it is used | [Colours](foundations.md#colours) | `designSystem.test.ts` |
+| COL-4 | Add each new pair of text or shape and its actual background to `colors.ts` before using it | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | COL-5 | The colour labels of photos are data of the user. The interface does not use them | [Colours](foundations.md#colours) | Eye |
 
 ## Text

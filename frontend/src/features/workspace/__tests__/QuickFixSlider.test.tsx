@@ -22,6 +22,16 @@ function renderSlider(props: Partial<SliderControlProps>) {
 }
 
 describe('SliderControl', () => {
+  it('uses the checked track, fill and field colors when adjusting a value', () => {
+    const { slider } = renderSlider({ value: 0.5 })
+    expect(slider).toHaveClass('bg-slider-track', 'accent-slider-fill')
+    expect(slider.style.backgroundImage).toContain('var(--slider-fill)')
+    fireEvent.click(screen.getByRole('button', { name: /enter a number/ }))
+    expect(screen.getByRole('textbox', { name: 'Contrast value' })).toHaveClass(
+      'border-field-border'
+    )
+  })
+
   it('puts the unedited value in the middle, whatever the range is', () => {
     const { slider, onChange } = renderSlider({ value: 1, min: 0.2, max: 2.5, center: 1 })
     expect(slider.value).toBe('0')

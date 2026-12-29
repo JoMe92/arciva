@@ -48,6 +48,19 @@ describe('design system', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21)
   })
 
+  it('checks field outlines and both parts of the slider on their surrounding surfaces', () => {
+    expect(css).toMatch(/\.field\s*\{[^}]*border: 1px solid var\(--field-border\)/)
+    for (const on of ['--field-border', '--slider-track', '--slider-fill']) {
+      expect(css).toContain(`--color-${on.slice(2)}: var(${on});`)
+      for (const below of ['--surface', '--surface-subtle', '--surface-muted', '--surface-hover']) {
+        expect(COLOR_PAIRS).toContainEqual(expect.objectContaining({ on, below, min: 3 }))
+      }
+    }
+    expect(COLOR_PAIRS).toContainEqual(
+      expect.objectContaining({ on: '--slider-fill', below: '--slider-track', min: 3 })
+    )
+  })
+
   it.each([
     ['light', light],
     ['dark', dark],

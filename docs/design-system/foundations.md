@@ -18,8 +18,11 @@ Choose by meaning, never by look. The dark theme then works on its own.
 | `--surface-subtle` | The page behind them, footers of dialogs |
 | `--surface-muted` | Chosen segment, bar behind tabs, badges, own messages in the chat |
 | `--surface-hover` | Rows and quiet buttons under the pointer |
-| `--border` | Lines and outlines |
+| `--border` | Dividers and decorative outlines |
 | `--border-strong` | Marks that need more weight, such as stars that are not set |
+| `--field-border` | Outline of a field, including a slider value while typing |
+| `--slider-track` | Unfilled part of a slider |
+| `--slider-fill` | Filled part and thumb of a slider |
 | `--primary` | The main action, what is chosen, progress |
 | `--primary-strong` | The main action under the pointer or pressed |
 | `--primary-contrast` | Text on `--primary` |
@@ -36,7 +39,9 @@ Choose by meaning, never by look. The dark theme then works on its own.
 
 **Not in new code:** `--sand-100`, `--river-500` and the other tokens named after a colour, and `--focus-ring`, which is too pale in the light theme. `--stone-trail-mark-surface`, `--placeholder-bg-beige` and their relatives belong to the logo and to the pictures of empty projects.
 
-Text needs a contrast of 4.5 to 1, icons, marks and the focus ring 3 to 1. All approved pairs are in [colors.ts](../../frontend/src/design-system/colors.ts), and a test measures them. Add a pair there before you use a new one. `--success` and `--warning` are for shapes, not for text. What stands on them is `--on-state`, in both themes.
+Text needs a contrast of 4.5 to 1. Icons, marks, field outlines, slider tracks and the focus ring need 3 to 1 against their surroundings. Check both parts of the track against the panel and against each other. Include the actual background in both themes, such as `--surface-muted` behind the HSL sliders.
+
+All approved pairs are in [colors.ts](../../frontend/src/design-system/colors.ts), and a test measures them. Add a pair there before you use a new one. `--success` and `--warning` are for shapes, not for text. What stands on them is `--on-state`, in both themes.
 
 **The colour labels** (red, yellow, green, blue, purple) are data of the user. Do not use them for the interface.
 

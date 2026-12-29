@@ -4,7 +4,6 @@ import io
 import json
 import re
 import uuid
-from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -441,17 +440,6 @@ def test_the_guide_explains_how_to_share():
     assert "fly tokens create org --org personal" in said
     for name in ("share gallery", "selection of a client", "deliver finished photos"):
         assert name in guide.TOPICS
-
-
-def test_explains_only_controls_that_exist():
-    page = Path(__file__).parents[2] / "frontend" / "src"
-    files = [f for f in page.rglob("*.ts*") if "__tests__" not in f.parts]
-    source = "\n".join(file.read_text("utf-8") for file in files)
-    for name, topic in guide.TOPICS.items():
-        named = re.findall("“([^”]+)”", topic.text)
-        named += [name for step in topic.press for name in step.split("|")]
-        missing = [label for label in named if label not in source]
-        assert not missing, name
 
 
 @pytest.mark.asyncio

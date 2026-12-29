@@ -1,13 +1,13 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D114 to D120 of docs/design-system/findings.md from coming back: sections,
    lists, fields, what opens and closes, links to the guide, and one name for a radius. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const source = (path: string) => {
   const text = SOURCES[`/src/${path}`]
   if (text === undefined) throw new Error(`${path} is gone: take it out of this test`)

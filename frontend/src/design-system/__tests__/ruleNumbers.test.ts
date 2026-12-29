@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 /* A number in a review is only worth something if it leads to exactly one rule. */

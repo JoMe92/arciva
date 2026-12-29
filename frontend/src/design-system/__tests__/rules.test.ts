@@ -30,10 +30,8 @@ const found = (pattern: RegExp, only: (path: string) => boolean = () => true) =>
       return count ? [{ path, count }] : []
     })
 
-/** Pages that are part of the navigation. Those for visitors, for the login
- * and for photos that another application sends are not. */
-const inNavigation = (path: string) =>
-  path.includes('/pages/') && SOURCES[path].includes('<AppHeader') && !path.endsWith('/Share.tsx')
+const withAppHeader = (path: string) =>
+  path.includes('/pages/') && SOURCES[path].includes('<AppHeader')
 
 const SHARED_BUTTON = /\b(btn|icon-button|chip|nav-link|color-swatch|choice-tile)\b/
 
@@ -42,12 +40,12 @@ describe('rules of the design system', () => {
     [
       'titles of pages outside of PageTitle',
       /<h1[^>]*className="[^"]*\btext-(xl|2xl|lg)\b/g,
-      inNavigation,
+      withAppHeader,
     ],
     [
       'own edges of a page instead of .page',
       /mx-auto[^"]*max-w-(6xl|3xl|2xl)[^"]*lg:p/g,
-      inNavigation,
+      withAppHeader,
     ],
     [
       'requests without the words for a missing connection',

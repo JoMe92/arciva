@@ -98,9 +98,10 @@ Desktop                                              Phone
 ┌──────────────────────────────────────────────────┐ ┌────────────────────┐
 │ ◍ Projects Library Archive ◔ [New] Import ▾ ✦ ⚙ ⋮ │ │ ◍ Projects    ＋ ✦ ⋮│
 ├──────────────────────────────────────────────────┤ ├────────────────────┤
-│ Search projects…  Filters                        │ │ Search…  Filters   │
-│ active filters                                   │ │ active filters     │
-│ Projects                              12 projects│ │ ▢ ▢                │
+│ Projects                                         │ │ 12 projects        │
+│ 12 projects                                      │ │ Search…  Filters   │
+│ Search projects…  Filters                        │ │ active filters     │
+│ active filters                                   │ │ ▢ ▢                │
 │ ▢ ▢ ▢ ▢ ▢                                        │ │ ▢ ▢                │
 │ ▢ ▢ ▢ ▢ ▢                                        │ ├────────────────────┤
 └──────────────────────────────────────────────────┘ │ Projects Library … │
@@ -108,7 +109,7 @@ Desktop                                              Phone
 ```
 
 - Header: "New project", which is filled, and beside it the "Import" menu with "Import photos into the library" and "Restore a backup…". On a phone, all three are in the menu behind "+". The archive has none of them.
-- Below the header: the search, which the key / leads to, and "Filters", which opens a popover, on a phone a sheet.
+- The title is in the header on a phone and above the list on a desktop. The count, search, filters and tiles scroll together (LAY-2, LAY-3). The key / leads to the search. "Filters" opens a popover, on a phone a sheet.
 - A tile opens its project with a tap anywhere. Its menu ⋮ and a right-click have the same entries: open, settings of the project, archive, backup and delete.
 - "New project" also has the key N. An empty page offers "Create project" and "Import photos into the library".
 

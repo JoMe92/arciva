@@ -411,12 +411,6 @@ body {
   height: calc(100dvh - var(--notices-height, 0px) - var(--agent-below, 0px));
 }
 
-/* A page that scrolls as a whole. Its end stays above the assistant of a phone. */
-.app-page {
-  min-height: calc(100dvh - var(--notices-height, 0px));
-  padding-bottom: var(--agent-below, 0px);
-}
-
 /* News above the page keeps clear of the notch, so the page does not have to. */
 .page-notices:not(:empty) {
   /* With large letters, one message would fill a phone. Its text scrolls, its answers stay. */
@@ -563,8 +557,7 @@ body[data-agent='open'] #root {
 }
 
 /* Bars above the page are in its middle, not in the middle of the screen. */
-body[data-agent='open'] .beside-agent,
-body[data-agent='open'] .above-agent {
+body[data-agent='open'] .beside-agent {
   margin-bottom: var(--agent-below);
 }
 

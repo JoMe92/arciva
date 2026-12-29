@@ -72,6 +72,26 @@ describe('Share', () => {
     vi.mocked(createProject).mockResolvedValue(project('Baltic'))
   })
 
+  it('keeps one import title and the photo count on a desktop and a phone', async () => {
+    const main = screen.getByRole('main')
+    const heading = () => screen.getByRole('heading', { level: 1 })
+    expect(heading()).toHaveTextContent(/^Import$/)
+    expect(main.firstElementChild).toHaveClass('page', 'page--reading')
+    await screen.findByRole('button', { name: 'Alps' })
+    expect(main).toContainElement(heading())
+    expect(screen.getByText('2 photos')).toBeInTheDocument()
+
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      fireEvent(window, new Event('resize'))
+      expect(heading()).toHaveTextContent(/^Import$/)
+      expect(main).not.toContainElement(heading())
+      expect(screen.getByText('2 photos')).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('imports into a project and opens it', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Alps' }))
@@ -87,7 +107,7 @@ describe('Share', () => {
     await screen.findByText(/^2 photos could not be read/)
     expectHeadings('No shared photos')
     fireEvent.click(screen.getByRole('link', { name: 'Share more' }))
-    await screen.findByText('Import 2 photos')
+    await screen.findByText('2 photos')
     expect(screen.getByText(/^2 photos could not be read/)).toBeInTheDocument()
 
     vi.mocked(loadSharedPhotos).mockResolvedValueOnce({ photos: [], missing: 0, lost: 1 })
@@ -135,6 +155,7 @@ describe('Share', () => {
     vi.mocked(loadSharedPhotos).mockResolvedValue({ photos: [], missing: 0, lost: 0 })
     show()
     expect(await screen.findByRole('heading', { name: 'No shared photos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Import$/)
     fireEvent.click(screen.getByRole('button', { name: 'To the library' }))
     expect(await screen.findByText('Library page')).toBeInTheDocument()
   })

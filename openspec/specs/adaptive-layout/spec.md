@@ -38,6 +38,21 @@ The application SHALL use the compact layout when the viewport is narrower than 
 - **WHEN** a phone is rotated while a photo is open
 - **THEN** the same photo and panel stay open in the new orientation
 
+### Requirement: Page frame and title
+On the projects page, in the archive, in “Where else?” and when importing photos shared from another app, only the content SHALL scroll. Each page SHALL have one level-one heading, in the header on compact screens and at the start of the content on wide screens, including while loading and when empty.
+
+#### Scenario: Many projects
+- **WHEN** a user scrolls to the last project on the start page or in the archive
+- **THEN** the header and navigation stay in view and the last tile can be seen in full
+
+#### Scenario: Compare photos
+- **WHEN** a user opens “Where else?” on a wide screen
+- **THEN** the page title appears with the photo being compared, above the groups of matches
+
+#### Scenario: Photos from another app
+- **WHEN** a user shares two photos with Arciva on a phone
+- **THEN** the header says “Import” and the content shows the number of photos above the choice of destination
+
 ### Requirement: No overlapping or clipped controls
 Interactive controls MUST NOT overlap each other or extend beyond the viewport at any width from 360 px, except inside horizontally scrollable strips.
 

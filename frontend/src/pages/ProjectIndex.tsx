@@ -597,113 +597,110 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   if (welcome) return <Navigate to="/switch" state={{ welcome: true }} replace />
 
   return (
-    <div className="app-page bg-surface-subtle text-text">
-      <div className="sticky top-0 z-40">{header}</div>
-      <main
-        // The frame of the other pages has the room beside the buttons of the phone around it.
-        className={`page flex flex-1 flex-col pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
-      >
-        {nothingToFilter ? null : (
-          <div
-            role="search"
-            className="mb-4 flex max-w-2xl items-center gap-2 large-letters:flex-wrap"
-          >
-            <input
-              ref={searchRef}
-              type="search"
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && search && filtered.length) onOpen(filtered[0].id)
-              }}
-              aria-label={say('Search projects…')}
-              placeholder={say('Search projects…')}
-              title={say('Search projects (/)')}
-              data-testid="project-filter-search"
-              className="field field--search min-w-0 flex-1 large-letters:basis-full"
-            />
-            <button
-              type="button"
-              onClick={(event) => setFiltersAt(event.currentTarget.getBoundingClientRect())}
-              aria-haspopup="dialog"
-              aria-expanded={Boolean(filtersAt)}
-              aria-controls={filtersAt ? FILTERS_ID : undefined}
-              className={`btn btn--secondary ${filterCount ? 'border-primary bg-surface-muted' : ''}`}
-            >
-              <FilterIcon className="h-4 w-4" aria-hidden="true" />
-              {filterLabel}
-            </button>
-          </div>
-        )}
-        {filtersAt ? (
-          <ProjectFilters
-            id={FILTERS_ID}
-            projects={visible}
-            value={filters}
-            onChange={changeFilters}
-            onClear={() => setFilters(NO_PROJECT_FILTERS)}
-            shown={filtered.length}
-            anchorRect={filtersAt}
-            onClose={closeFilters}
-          />
-        ) : null}
-        <ActiveFilters
-          filters={activeFilters}
-          summary={say('{value} of {value2}', {
-            value: filtered.length,
-            value2: countProjects(visible.length),
-          })}
-          onClear={clearAll}
-          className="mb-4"
-        />
-        {isMobileLayout ? null : (
+    <div className="app-screen flex flex-col bg-surface-subtle text-text">
+      {header}
+      <main className="safe-x min-h-0 flex-1 overflow-y-auto">
+        <div className="page flex min-h-full flex-col">
           <PageTitle hint={apiProjects && !checking ? headerCopy : null} className="mb-4">
             {title}
           </PageTitle>
-        )}
-        {stateBlocks}
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept={photoFiles()}
-          aria-label={say('Photos to import')}
-          className="hidden"
-          onChange={(event) => {
-            const files = Array.from(event.target.files ?? []).filter(isMediaFile)
-            event.target.value = ''
-            if (!files.length) return
-            startImport(files, queryClient)
-            navigate('/library')
-          }}
-        />
-        {showLoadingSkeleton && noConnection ? (
-          <NoConnection />
-        ) : showLoadingSkeleton ? (
-          <div className={TILE_GRID}>
-            {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
-              <ProjectTileSkeleton key={index} />
-            ))}
-          </div>
-        ) : (
-          <div className={TILE_GRID}>
-            {filtered.map((project) => (
-              <PlacedProjectTile
-                key={project.id}
-                project={project}
-                here={holdsBack ? photosHere?.projects[project.id] : undefined}
-                onOpen={onOpen}
-                menuItems={menuItems(project)}
-                onContextMenu={(target, event) => {
-                  const place = menuPlace(event)
-                  if (place) setMenu({ place, project: target })
+          {nothingToFilter ? null : (
+            <div
+              role="search"
+              className="mb-4 flex max-w-2xl items-center gap-2 large-letters:flex-wrap"
+            >
+              <input
+                ref={searchRef}
+                type="search"
+                value={q}
+                onChange={(event) => setQ(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && search && filtered.length) onOpen(filtered[0].id)
                 }}
+                aria-label={say('Search projects…')}
+                placeholder={say('Search projects…')}
+                title={say('Search projects (/)')}
+                data-testid="project-filter-search"
+                className="field field--search min-w-0 flex-1 large-letters:basis-full"
               />
-            ))}
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={(event) => setFiltersAt(event.currentTarget.getBoundingClientRect())}
+                aria-haspopup="dialog"
+                aria-expanded={Boolean(filtersAt)}
+                aria-controls={filtersAt ? FILTERS_ID : undefined}
+                className={`btn btn--secondary ${filterCount ? 'border-primary bg-surface-muted' : ''}`}
+              >
+                <FilterIcon className="h-4 w-4" aria-hidden="true" />
+                {filterLabel}
+              </button>
+            </div>
+          )}
+          {filtersAt ? (
+            <ProjectFilters
+              id={FILTERS_ID}
+              projects={visible}
+              value={filters}
+              onChange={changeFilters}
+              onClear={() => setFilters(NO_PROJECT_FILTERS)}
+              shown={filtered.length}
+              anchorRect={filtersAt}
+              onClose={closeFilters}
+            />
+          ) : null}
+          <ActiveFilters
+            filters={activeFilters}
+            summary={say('{value} of {value2}', {
+              value: filtered.length,
+              value2: countProjects(visible.length),
+            })}
+            onClear={clearAll}
+            className="mb-4"
+          />
+          {stateBlocks}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={photoFiles()}
+            aria-label={say('Photos to import')}
+            className="hidden"
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []).filter(isMediaFile)
+              event.target.value = ''
+              if (!files.length) return
+              startImport(files, queryClient)
+              navigate('/library')
+            }}
+          />
+          {showLoadingSkeleton && noConnection ? (
+            <NoConnection />
+          ) : showLoadingSkeleton ? (
+            <div className={TILE_GRID}>
+              {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
+                <ProjectTileSkeleton key={index} />
+              ))}
+            </div>
+          ) : (
+            <div className={TILE_GRID}>
+              {filtered.map((project) => (
+                <PlacedProjectTile
+                  key={project.id}
+                  project={project}
+                  here={holdsBack ? photosHere?.projects[project.id] : undefined}
+                  onOpen={onOpen}
+                  menuItems={menuItems(project)}
+                  onContextMenu={(target, event) => {
+                    const place = menuPlace(event)
+                    if (place) setMenu({ place, project: target })
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       </main>
-      {isMobileLayout ? <BottomNav className="above-agent fixed inset-x-0 bottom-0 z-40" /> : null}
+      {isMobileLayout ? <BottomNav /> : null}
       {menu ? (
         <ContextMenu
           place={menu.place}

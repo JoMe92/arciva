@@ -91,8 +91,8 @@ function AddingPhotos() {
 
 /** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
+  const pageTitle = t('Import')
   const { compact } = useCompactLayout()
-  const title = t('Import')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { key: visit } = useLocation()
@@ -205,10 +205,19 @@ export default function Share() {
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title={title} />
+      <AppHeader title={pageTitle} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex min-h-full max-w-xl flex-col gap-4 p-4">
-          <PageTitle className="sr-only">{title}</PageTitle>
+        <div className="page page--reading flex min-h-full flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 empty:hidden">
+            <PageTitle hint={photos?.length ? countLabel(photos.length) : null}>
+              {pageTitle}
+            </PageTitle>
+            {photos?.length && !progress ? (
+              <button type="button" onClick={() => void discard()} className="btn btn--plain">
+                {t('Cancel')}
+              </button>
+            ) : null}
+          </div>
           {photos === null ? (
             <Loading>{t('Loading the photos…')}</Loading>
           ) : !photos.length ? (
@@ -227,20 +236,6 @@ export default function Share() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">
-                  {t('Import {value}', { value: countLabel(photos.length) })}
-                </h2>
-                {progress ? null : (
-                  <button
-                    type="button"
-                    onClick={() => void discard()}
-                    className="h-11 px-2 text-[13px] font-semibold"
-                  >
-                    {t('Cancel')}
-                  </button>
-                )}
-              </div>
               <PhotoStrip photos={photos} />
               {missing ? (
                 <p role="status" className="message message--warning">

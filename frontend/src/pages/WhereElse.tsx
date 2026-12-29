@@ -7,6 +7,7 @@ import EmptyState from '../components/EmptyState'
 import NoConnection from '../components/NoConnection'
 import NoticeBar, { type Notice } from '../components/NoticeBar'
 import ProgressState from '../components/ProgressState'
+import PageTitle from '../components/PageTitle'
 import { SelectedAtBottom, SelectedAtTop, type SelectedAction } from '../components/SelectedPhotos'
 import { countLabel } from '../features/hub/utils'
 import PhotoTile, { LargePhoto, PHOTO_TILES } from '../features/things/PhotoTile'
@@ -43,6 +44,7 @@ function ComparingPhotos() {
 }
 
 function Matches({ thingId }: { thingId: string }) {
+  const title = t('Where else?')
   const { compact } = useCompactLayout()
   const noConnection = useNoConnection()
   const queryClient = useQueryClient()
@@ -117,10 +119,11 @@ function Matches({ thingId }: { thingId: string }) {
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title={t('Where else?')} />
+      <AppHeader title={title} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-5">
           <SelectedAtTop {...picked}>
+            <PageTitle className="mb-2">{title}</PageTitle>
             <div className="flex items-center gap-3">
               <img
                 src={thingPicture(thingId)}
@@ -128,7 +131,6 @@ function Matches({ thingId }: { thingId: string }) {
                 className="h-20 w-20 shrink-0 rounded-card border border-border object-cover"
               />
               <div className="min-w-0 flex-1">
-                {compact ? null : <h1 className="text-title">{t('Where else?')}</h1>}
                 <p className="truncate text-body font-semibold">{name ?? t('Without a name')}</p>
                 {subject ? (
                   <Link

@@ -103,6 +103,35 @@ describe('ProjectIndex', () => {
     })
   })
 
+  it.each([
+    ['Projects', false, 'Alps'],
+    ['Archive', true, 'Baltic'],
+  ] as const)('keeps one title and scrolls the content of %s', async (title, archive, tile) => {
+    renderPage(archive)
+    await screen.findByText(tile)
+    const main = screen.getByRole('main')
+    const frame = main.parentElement!
+    expect(frame).toHaveClass('app-screen', 'flex', 'flex-col')
+    expect(main).toHaveClass('safe-x', 'min-h-0', 'flex-1', 'overflow-y-auto')
+    const page = main.firstElementChild!
+    expect(page).toHaveClass('page')
+    const heading = () => screen.getByRole('heading', { level: 1 })
+    expect(heading()).toHaveTextContent(title)
+    expect(page.firstElementChild).toContainElement(heading())
+
+    vi.stubGlobal('innerWidth', 390)
+    try {
+      fireEvent(window, new Event('resize'))
+      expect(heading()).toHaveTextContent(title)
+      expect(frame.firstElementChild).toContainElement(heading())
+      const nav = screen.getByRole('navigation', { name: 'Main' })
+      expect(nav.parentElement).toBe(frame)
+      expect(nav).not.toHaveClass('fixed')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('has room for the search and the names with large letters on a phone', async () => {
     server = [project('1', 'Norway')]
     renderPage()

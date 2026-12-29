@@ -102,7 +102,7 @@ function PagesNav({ name, pages, here }: NonNullable<ReturnType<typeof pagesArou
  * Main navigation of compact layouts, at the bottom of the screen. Low screens show it
  * at the left edge, where `.nav-rail` makes room for it.
  */
-export function BottomNav({ className = '' }: { className?: string }) {
+export function BottomNav() {
   const pages = usePages()
   const { short } = useCompactLayout()
   const news = useNewSelections()
@@ -110,7 +110,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
     <nav
       aria-label={t('Main')}
       className={`border-border bg-surface ${
-        short ? 'nav-rail border-r' : `safe-bottom safe-x flex-shrink-0 border-t ${className}`
+        short ? 'nav-rail border-r' : 'safe-bottom safe-x flex-shrink-0 border-t'
       }`}
     >
       <div className={short ? 'flex flex-col gap-1 p-1' : 'mx-auto flex max-w-xl gap-1 p-1'}>

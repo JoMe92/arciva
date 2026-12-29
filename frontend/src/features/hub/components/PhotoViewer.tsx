@@ -312,7 +312,7 @@ export default function PhotoViewer({
       aria-label={photo.original_filename || t('Photo')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`beside-assistant fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
+      className={`beside-assistant fixed inset-0 z-[70] flex flex-col bg-photo-backdrop text-on-photo outline-none ${photoOnly ? '' : 'safe-top safe-bottom safe-x'}`}
     >
       <div
         className={`h-14 flex-shrink-0 items-center gap-1 px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
@@ -328,7 +328,7 @@ export default function PhotoViewer({
         </button>
         <div className="min-w-0 flex-1 px-1">
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
-          <p className="truncate text-[11px] text-white/70 sm:text-xs">
+          <p className="truncate text-[11px] text-on-photo/70 sm:text-xs">
             {photoDateLabel(photo)}
             {compact ? ` · ${position}` : ''}
             {!compact && photo.width && photo.height
@@ -337,7 +337,7 @@ export default function PhotoViewer({
           </p>
         </div>
         {compact ? null : (
-          <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">{position}</span>
+          <span className="flex-shrink-0 px-2 text-xs tabular-nums text-on-photo/70">{position}</span>
         )}
         {inTrash ? null : <AgentButton onPhoto compact={small} />}
         {/* On a phone, they are at the bottom, in reach of the thumb. */}
@@ -425,6 +425,7 @@ export default function PhotoViewer({
           />
         ) : (
           <ZoomablePhoto
+            workspace
             ref={zoomRef}
             assetId={photo.asset_id}
             name={photo.original_filename}
@@ -504,7 +505,7 @@ export default function PhotoViewer({
             type="button"
             onClick={onAdd}
             title={t('Add to project (L)')}
-            className="btn btn--photo border-white/40"
+            className="btn btn--photo border-on-photo/40"
           >
             <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
             {t('Add to project')}
@@ -516,7 +517,7 @@ export default function PhotoViewer({
                 onClick={() => onTurn(3)}
                 aria-label={t('Turn left')}
                 title={t('Turn left (Shift + R)')}
-                className="icon-button icon-button--photo border-white/40"
+                className="icon-button icon-button--photo border-on-photo/40"
               >
                 <TurnIcon left className="h-5 w-5" />
               </button>
@@ -525,7 +526,7 @@ export default function PhotoViewer({
                 onClick={() => onTurn(1)}
                 aria-label={t('Turn right')}
                 title={t('Turn right (R)')}
-                className="icon-button icon-button--photo border-white/40"
+                className="icon-button icon-button--photo border-on-photo/40"
               >
                 <TurnIcon className="h-5 w-5" />
               </button>
@@ -537,7 +538,7 @@ export default function PhotoViewer({
               to={to}
               state={state}
               title={label}
-              className="btn btn--photo max-w-full bg-white/10 hover:bg-white/20"
+              className="btn btn--photo max-w-full bg-on-photo/10 hover:bg-on-photo/20"
             >
               <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
               <span className="truncate">{title}</span>

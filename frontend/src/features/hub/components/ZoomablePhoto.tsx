@@ -8,6 +8,7 @@ import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpP
 import { boxOfPart, exactRatio, onPixel, snappedZoom, useOrigin } from '../../../shared/photoPixels'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
 import { t } from '../../../shared/i18n'
+import { photoGroundClass } from '../../../shared/photoGround'
 
 type Point = { x: number; y: number }
 /** How much the photo is magnified, and how far its middle is from that of the screen. */
@@ -46,6 +47,8 @@ export default function ZoomablePhoto({
   onLoaded,
   view: sharedView,
   onViewChange,
+  workspace = false,
+  dimmed = false,
   controls = true,
   overlay,
   ref,
@@ -80,6 +83,10 @@ export default function ZoomablePhoto({
   /** For several photos that are magnified together. */
   view?: View
   onViewChange?: React.Dispatch<React.SetStateAction<View>>
+  /** Presentations and embedded viewers supply their own ground. */
+  workspace?: boolean
+  /** A rejected shot fades without dimming its surroundings or messages. */
+  dimmed?: boolean
   controls?: boolean
   /** Lies on the photo and moves with it. It is told how much the photo is magnified. */
   overlay?: (zoom: number) => React.ReactNode
@@ -308,14 +315,14 @@ export default function ZoomablePhoto({
         ref={areaRef}
         data-testid="photo-area"
         className={`absolute inset-0 touch-none select-none overflow-hidden ${
-          zoomed ? (moving ? 'cursor-grabbing' : 'cursor-grab') : ''
-        }`}
+          workspace ? photoGroundClass(photoOnly) : ''
+        } ${zoomed ? (moving ? 'cursor-grabbing' : 'cursor-grab') : ''}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
       >
-        <div ref={trackRef} className="absolute inset-0">
+        <div ref={trackRef} className={`absolute inset-0 ${dimmed ? 'opacity-35' : ''}`}>
           <div
             key={assetId}
             className="absolute left-1/2 top-1/2"
@@ -379,7 +386,7 @@ export default function ZoomablePhoto({
           {swiping ? <SwipeNeighbours previous={previous} next={next} /> : null}
         </div>
         {preview ? null : (
-          <p className="absolute inset-x-0 bottom-4 text-center text-sm text-white/70">
+          <p className="badge badge--photo absolute inset-x-0 bottom-4 mx-auto w-fit max-w-full text-center text-body">
             {t('The preview is not ready yet.')}
           </p>
         )}

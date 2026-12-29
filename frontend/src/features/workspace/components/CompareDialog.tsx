@@ -87,7 +87,7 @@ export function CompareDialog({
       aria-label={t('Compare photos')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-photo-backdrop text-on-photo outline-none"
     >
       <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
         <button
@@ -142,19 +142,19 @@ export function CompareDialog({
             <section
               key={photo.id}
               aria-label={photo.name}
-              className="@container flex min-h-0 min-w-0 flex-col bg-black/40"
+              className="@container flex min-h-0 min-w-0 flex-col"
             >
               <div className="relative min-h-0 flex-1 overflow-hidden">
-                <div className={`absolute inset-0 ${photo.rejected ? 'opacity-35' : ''}`}>
-                  <ProjectPhoto
-                    ref={index ? undefined : zoomRef}
-                    photo={photo}
-                    state={adjustments[photo.id]}
-                    view={view}
-                    onViewChange={setView}
-                    controls={false}
-                  />
-                </div>
+                <ProjectPhoto
+                  ref={index ? undefined : zoomRef}
+                  photo={photo}
+                  state={adjustments[photo.id]}
+                  view={view}
+                  onViewChange={setView}
+                  workspace
+                  dimmed={photo.rejected}
+                  controls={false}
+                />
                 <button
                   type="button"
                   onClick={() => onRemove(photo.id)}
@@ -167,7 +167,7 @@ export function CompareDialog({
               </div>
               {/* A 178 px column fits three stars and one flag per row. */}
               <div className="flex shrink-0 items-center justify-center py-0.5 @lg:gap-1 @lg:px-2">
-                <span className="hidden min-w-0 flex-1 truncate text-xs text-white/70 @lg:block">
+                <span className="hidden min-w-0 flex-1 truncate text-xs text-on-photo/70 @lg:block">
                   {photo.name}
                 </span>
                 <RatingStars

@@ -88,7 +88,7 @@ export default function SimilarViewer({
       aria-label={t('Similar photos')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
+      className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-photo-backdrop text-on-photo outline-none"
     >
       <div className="flex h-14 flex-shrink-0 items-center gap-2 px-2 short:h-11">
         <button
@@ -102,7 +102,7 @@ export default function SimilarViewer({
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{photo.original_filename}</p>
-          <p className="text-xs text-white/70">
+          <p className="text-xs text-on-photo/70">
             {photo.asset_id === bestId
               ? t('{value} of {length} · Suggested', { value: index + 1, length: shots.length })
               : t('{value} of {length}', { value: index + 1, length: shots.length })}
@@ -122,6 +122,7 @@ export default function SimilarViewer({
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
         <ZoomablePhoto
+          workspace
           ref={zoomRef}
           assetId={photo.asset_id}
           name={photo.original_filename}
@@ -152,7 +153,7 @@ export default function SimilarViewer({
               original_filename: asset.original_filename,
             })}
             className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border-2 short:h-11 short:w-11 ${
-              position === index ? 'border-white' : 'border-transparent'
+              position === index ? 'border-on-photo' : 'border-transparent'
             }`}
           >
             <img

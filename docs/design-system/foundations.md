@@ -33,7 +33,7 @@ Choose by meaning, never by look. The dark theme then works on its own.
 | `--success-surface`, `--success-border`, `--success-text` | Success |
 | `--ai` | [Everything the AI suggests](patterns.md#suggestions-of-the-ai), nothing else |
 | `--focus` | Focus ring |
-| `--on-photo`, `--photo-control`, `--photo-backdrop` | [On photos](#on-photos) |
+| `--photo-ground`, `--photo-fullscreen`, `--photo-backdrop`, `--on-photo`, `--photo-control` | [On photos](#on-photos) |
 | `--photo-place` | Where a photo is about to appear |
 | `--backdrop` | Behind dialogs |
 
@@ -163,12 +163,8 @@ Icons are drawn in the code, as lines in the colour of the text: 24×24, line 1.
 
 ## On photos
 
-A photo can have any colour, so the theme does not help. These tokens are the same in both themes:
+Choose the ground by what the person is doing (PHOTO-1, PHOTO-9). A viewer can fill the window and still be a workspace.
 
-- `--photo-backdrop` is the ground of the full-screen viewer: dark and neutral.
-- `--on-photo` is white, for text and icons.
-- `--photo-control` is black at 60 %. This is the least at which white text can be read on a white photo. Without it, do not put text on a photo.
-
-Around a photo that is edited lies `--photo-ground`, always a gray without colour, because a warm surface makes a photo look colder. It follows the theme until the user chooses light, medium or dark in the settings.
-
-Inside the viewer, buttons need no ground of their own: they are white, with `hover:bg-white/10`.
+- **Working with photos.** Put `bg-photo-ground` on the area that holds the picture, including the space at its sides. The same `--photo-ground` surrounds a photo in a project, in the library and in each pane of a comparison. It is a gray without colour, because a warm surface makes a photo look colder. It follows the theme until the user chooses light, medium or dark in the settings.
+- **Showing photos.** “Only the photo” and the slideshow use `--photo-fullscreen` (black) in both themes. Showing the playback controls keeps that ground. Leaving “Only the photo” brings back the chosen gray.
+- **Controls.** Viewer bars with white text have their own dark `--photo-backdrop`. On the picture or its margins, put white `--on-photo` text and icons on `--photo-control` (black at 60 %), including messages while a preview loads. This keeps them readable even on white (PHOTO-4, KEY-8). In a comparison, dim only the rejected picture. Its ground, messages and rating controls stay at full contrast.

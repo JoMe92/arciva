@@ -42,6 +42,15 @@ describe('Slideshow', () => {
     vi.restoreAllMocks()
   })
 
+  it('keeps the presentation black while the controls appear and disappear', () => {
+    start()
+    const area = () => screen.getByRole('img').closest('[data-testid="photo-area"]')
+    expect(screen.getByRole('dialog')).toHaveClass('bg-photo-fullscreen')
+    expect(area()).not.toHaveClass('bg-photo-ground')
+    wait(4000)
+    expect(area()).not.toHaveClass('bg-photo-ground')
+  })
+
   it('shows one photo after the other, and starts again', () => {
     start({ startId: 'b' })
     expect(shown()).toBe('b.jpg')

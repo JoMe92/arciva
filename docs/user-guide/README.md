@@ -70,7 +70,7 @@ The **RAW and JPEG** switch appears once Arciva knows your choice. If you see **
 - **RAW and JPEG:** shows both files of a shot as one photo, see [RAW and JPEG pairs](choosing.md#raw-and-jpeg-pairs).
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
 - **App lock:** only in the app for phones, see [Lock the app](phone.md#lock-the-app).
-- **Around an open photo:** light gray, gray or dark gray, or one that fits the theme. It has no colour, so that you see the colours of the photo as they are.
+- **Around an open photo:** choose light gray, gray, dark gray or a gray that follows the theme. The same gray surrounds your photos in the library, in a project and when you compare them. **Only the photo** and the slideshow use black.
 - **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account. If you mistype your current password, the cursor returns to it. Your new password stays in the form. If the server requires a second factor, you see “On” and a message explaining why you cannot turn it off. When Arciva reports a new login, choose **Look at the devices**. The warning clears when you have seen all the new devices. If it also mentions a change such as a new password, it waits for **That was me**. **Ask me later** leaves it for your next visit.
 - **Accounts of this server:** only for the owner. Add an account for somebody else, lock or delete it, or set a new password. New accounts start with an empty library and do not see your photos.
 - **AI:** switch on descriptions, suggested ratings and the assistant, see [Suggestions and AI](suggestions.md#switch-on-the-ai).

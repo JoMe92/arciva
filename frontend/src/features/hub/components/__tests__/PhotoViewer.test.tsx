@@ -90,6 +90,7 @@ it('marks dialog entries in the context menu of the open photo (MENU-3)', () => 
 it('has its actions with words at the bottom of a phone, and the rest in a menu', () => {
   mocks.compact = true
   show()
+  expect(screen.getByTestId('photo-area')).toHaveClass('bg-photo-ground')
   const bar = within(screen.getByRole('group', { name: 'Photo' }))
   const buttons = bar.getAllByRole('button').map((button) => button.textContent)
   // What removes the photo is not beside what shares it.
@@ -104,11 +105,17 @@ it('leaves "Only the photo" with the first Escape, and the photo with the second
   const onClose = vi.fn()
   show(onClose)
   const dialog = screen.getByRole('dialog')
+  const area = screen.getByTestId('photo-area')
+  expect(dialog).toHaveClass('bg-photo-backdrop', 'text-on-photo')
+  expect(area).toHaveClass('bg-photo-ground')
+  expect(screen.getByText('The preview is not ready yet.')).toHaveClass('badge--photo')
   const hidden = () => Boolean(screen.getByRole('button', { name: 'Info' }).closest('.hidden'))
   fireEvent.keyDown(dialog, { key: 'f' })
+  expect(area).toHaveClass('bg-photo-fullscreen')
   // The header stays in the page, but nobody sees it.
   expect(hidden()).toBe(true)
   fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(area).toHaveClass('bg-photo-ground')
   expect(onClose).not.toHaveBeenCalled()
   expect(hidden()).toBe(false)
   fireEvent.keyDown(dialog, { key: 'Escape' })

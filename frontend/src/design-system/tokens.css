@@ -34,6 +34,8 @@
   --color-on-photo: var(--on-photo);
   --color-photo-control: var(--photo-control);
   --color-photo-backdrop: var(--photo-backdrop);
+  --color-photo-ground: var(--photo-ground);
+  --color-photo-fullscreen: var(--photo-fullscreen);
 }
 
 @theme static {
@@ -87,10 +89,11 @@
   --duration-medium: 180ms;
   --duration-slow: 300ms;
 
-  /* The same in both themes: photos look best on a dark, neutral ground. */
+  /* Viewer bars and presentations stay dark even when the working ground is light. */
   --on-photo: #ffffff;
   --photo-control: rgb(0 0 0 / 0.6);
   --photo-backdrop: #161513;
+  --photo-fullscreen: #000000;
   --backdrop: rgb(0 0 0 / 0.4);
 
   /* What lies above what. Nothing in between: a new layer gets a name here. */

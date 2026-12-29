@@ -4483,7 +4483,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   return (
     <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits} filmTool={filmTool}>
       <div
-        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'app-screen--photo bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
+        className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'app-screen--photo bg-photo-fullscreen' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
       >
         {photoOnly ? null : (
           <TopBar

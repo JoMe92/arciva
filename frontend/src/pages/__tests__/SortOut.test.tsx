@@ -259,6 +259,7 @@ it('follows the finger up and down', async () => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
   await openGroup()
   await shown('a')
+  expect(screen.getByTestId('photo-area')).toHaveClass('bg-photo-ground')
   const pointer = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', y: number) => {
     const area = screen.getByTestId('photo-area')
     const event = createEvent[type](area, { button: 0 })

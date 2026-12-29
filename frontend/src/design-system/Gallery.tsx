@@ -252,7 +252,7 @@ function Buttons() {
           ]}
         />
       </Row>
-      <Case when="On a photo or the dark ground around it: back at the top left, and what plays ends with “Close”">
+      <Case when="On the dark viewer bar, back at the top left. A presentation ends with “Close”">
         <div className="flex w-fit max-w-full flex-wrap items-center gap-3 rounded-card bg-photo-backdrop p-3">
           <button
             type="button"
@@ -540,7 +540,7 @@ function OneOfSeveral() {
           disabled
           onChange={() => {}}
         />
-        <div className="rounded-card bg-photo-backdrop p-3 large-letters:[&>div]:grid-flow-row large-letters:[&>div]:grid-cols-2 large-letters:[&>div]:rounded-card">
+        <div className="rounded-card bg-photo-fullscreen p-3 large-letters:[&>div]:grid-flow-row large-letters:[&>div]:grid-cols-2 large-letters:[&>div]:rounded-card">
           <SegmentedChoice
             label="Time for each photo"
             name="gallery-seconds"
@@ -899,7 +899,7 @@ function Photos() {
           />
         </div>
         <DatedList />
-        <div className="col-span-full flex flex-wrap justify-end gap-2 rounded-tile bg-[var(--accent)] p-3">
+        <div className="col-span-full flex flex-wrap justify-end gap-2 rounded-tile bg-photo-ground p-3">
           <button type="button" className="btn btn--photo">
             Add to project
           </button>
@@ -1060,7 +1060,7 @@ export default function Gallery() {
         </Part>
         <Part
           title="Photos and editing"
-          rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4, FORM-14, KEY-8, COL-4"
+          rules="PHOTO-6, PHOTO-8, PHOTO-9, EDIT-1 to EDIT-4, FORM-14, KEY-8, COL-4"
         >
           <Photos />
         </Part>

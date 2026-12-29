@@ -70,6 +70,8 @@ describe('Similar', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
     const dialog = screen.getByRole('dialog', { name: 'Similar photos' })
+    expect(within(dialog).getByTestId('photo-area')).toHaveClass('bg-photo-ground')
+    expect(dialog).toHaveClass('bg-photo-backdrop', 'text-on-photo')
     expect(within(dialog).getByText('2 of 3')).toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: 'x' })
     expect(within(dialog).getByRole('button', { name: 'Select two.jpg' })).toHaveAttribute(

@@ -149,6 +149,7 @@ export default function OneByOne({
               />
             ) : (
               <ZoomablePhoto
+                workspace
                 ref={zoomRef}
                 assetId={photo.asset_id}
                 name={photo.original_filename}

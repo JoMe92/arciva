@@ -80,11 +80,21 @@ The settings SHALL let the user choose between the theme of the device, light an
 - **THEN** the application stays dark, also after it is opened again
 
 ### Requirement: Neutral ground around a photo
-An open photo in the workspace SHALL lie on a gray without color. The settings SHALL let the user choose a light, medium or dark gray, or one that follows the theme, and the choice SHALL be kept on that device.
+An open photo in the workspace SHALL lie on the same gray without color in project detail, the library, the trash, similar photos and each pane of a comparison. This SHALL also apply when the workspace fills the window. Viewer bars and controls over the picture SHALL remain legible on every ground. The settings SHALL let the user choose a light, medium or dark gray, or one that follows the theme, and the choice SHALL be kept on that device.
 
 #### Scenario: Dark gray in the light theme
 - **WHEN** "Dark gray" is chosen and the theme is light
 - **THEN** an open photo lies on dark gray, also after the application is opened again
+
+#### Scenario: Compare on light gray
+- **WHEN** a user chooses light gray, opens a photo in the library, opens it in a project and compares it with a rejected photo
+- **THEN** the space around each picture is the same light gray throughout
+- **AND** only the rejected picture is dimmed, with the rating controls and any preview message still legible
+
+#### Scenario: Show only the photo
+- **WHEN** a user switches to "Only the photo" in the library or a project
+- **THEN** the ground is black, as in a slideshow even while its controls are visible
+- **AND** leaving "Only the photo" restores the chosen gray
 
 ### Requirement: Settings from every start page
 The settings SHALL be reachable from the header of the project overview, library, archive and trash.

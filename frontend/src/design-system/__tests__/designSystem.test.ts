@@ -91,6 +91,22 @@ describe('design system', () => {
     expect(unknown).toEqual([])
   })
 
+  it('uses neutral grays in both themes and for every fixed photo ground', () => {
+    expect(css).toContain('--color-photo-ground: var(--photo-ground);')
+    expect(css).toContain('--color-photo-fullscreen: var(--photo-fullscreen);')
+    expect(css).toContain('--photo-fullscreen: #000000;')
+    const choices = ['light', 'medium', 'dark'].map((name) => `:root[data-photo-ground='${name}']`)
+    for (const selector of [':root', ":root[data-theme='dark']", ...choices]) {
+      expect(colors(selector)['--photo-ground']).toMatch(/^#([0-9a-f]{2})\1\1$/i)
+    }
+  })
+
+  it('keeps white controls legible even over a white photo', () => {
+    const opacity = Number(css.match(/--photo-control: rgb\(0 0 0 \/ ([\d.]+)\);/)?.[1])
+    const channel = Math.round(255 * (1 - opacity)).toString(16).padStart(2, '0')
+    expect(contrast(light['--on-photo'], `#${channel.repeat(3)}`)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('has the fixed colors that the pairs are checked with', () => {
     expect(css).toContain('--on-photo: #ffffff;')
     expect(css).toContain('--photo-backdrop: #161513;')

@@ -242,7 +242,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | PHOTO-6 | On a tile, the type is at the top left, the rating at the bottom left, and the mark for choosing at the top right | [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | PHOTO-7 | A photo that could not be read shows a sign and words, never an empty area | [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | PHOTO-8 | Stars, pick, reject and colour label stand in this order everywhere | [Controls on photos](components.md#controls-on-photos) | Eye |
-| PHOTO-9 | The same version looks and works the same wherever it is opened. The library identifies the original and leads to each project’s version of that photo | [Photos](patterns.md#photos) | `PhotoViewer.test.tsx`, Eye |
+| PHOTO-9 | The same version looks and works the same wherever it is opened. The library identifies the original and leads to each project’s version. Working views use the same neutral ground | [Photos](patterns.md#photos) | `PhotoViewer.test.tsx`, `CompareDialog.test.tsx`, Eye |
 | PHOTO-10 | In a strip of photos, at least two are in sight on each side of the open one, as far as there is room. The strip moves only as far as that needs, so that a click in it does not take the next photo away from under the pointer | [Photos](patterns.md#photos) | Eye |
 | PHOTO-11 | At 100 %, one pixel of the photo is exactly one pixel of the screen, also on a screen with 1.5 or 2 pixels per point | [Photos](patterns.md#photos) | `photoPixels.test.ts` |
 

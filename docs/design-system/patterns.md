@@ -139,6 +139,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - "Hold to show the original" compares with the photo before the edits.
 - The same version of a photo looks and works the same wherever it is opened (PHOTO-9). A project shows its own edits. The library shows the original without project edits, even when filtered to one project. An imported export already includes the changes made before import.
 - If the photo belongs to a project, say which version is on view beside the controls. Name every project and mark the ones with known edits. Open the same shot in the chosen project, even when several have edits. Never pick one by order or date. Hide the explanation with the controls in "Only the photo".
+- Use the same [neutral ground](foundations.md#on-photos) for working in a project, looking through the library and comparing photos, even in a dialog that fills the window. “Only the photo” and the slideshow use black.
 - In a strip of photos, at least two are in sight on each side of the open one. The strip moves only as far as that needs.
 
 ## Suggestions of the AI

@@ -6,6 +6,7 @@ import { setTexts } from '../../../shared/i18n'
 import { setAgentOpen, usePageContext, useTellAgent } from '../../agent/agentStore'
 import { AI_KEY } from '../../ai/useAi'
 import { CompareDialog } from '../components/CompareDialog'
+import { DetailView } from '../components/Views'
 import { createDefaultQuickFixState } from '../quickFixState'
 import { fetchPhotoPart } from '../../../shared/api/assets'
 import type { Photo } from '../types'
@@ -94,6 +95,41 @@ describe('CompareDialog', () => {
   it('offers neither chat nor setup over the photos when AI is installed but off', () => {
     show([photo('a'), photo('b')])
     expect(screen.queryByRole('button', { name: /assistant/i })).toBeNull()
+  })
+
+  it('uses the working gray in project detail until only the photo is shown', () => {
+    const items = [photo('a')]
+    const detail = (photoOnly: boolean) => (
+      <DetailView
+        items={items}
+        index={0}
+        setIndex={vi.fn()}
+        showFilmstrip={false}
+        photoOnly={photoOnly}
+      />
+    )
+    const { rerender } = render(detail(false))
+    const picture = () => screen.getByRole('img', { name: 'a.jpg' })
+    expect(picture().closest('.bg-photo-ground')).not.toBeNull()
+    rerender(detail(true))
+    expect(picture().closest('.bg-photo-fullscreen')).not.toBeNull()
+    expect(picture().closest('.bg-photo-ground')).toBeNull()
+  })
+
+  it('dims only the rejected picture, leaving the ground and controls unchanged', () => {
+    show([photo('a'), photo('b', { rejected: true })])
+    for (const id of ['a', 'b']) {
+      const area = pane(id).getByTestId('photo-area')
+      expect(area).toHaveClass('bg-photo-ground')
+      expect(area.closest('.opacity-35')).toBeNull()
+      expect(pane(id).getByRole('group', { name: 'Rating' }).closest('.bg-photo-ground')).toBeNull()
+      expect(pane(id).getByRole('button', { name: /out of the comparison/ })).toHaveClass(
+        'icon-button--photo'
+      )
+    }
+    expect(screen.getByRole('dialog')).toHaveClass('bg-photo-backdrop', 'text-on-photo')
+    expect(pane('b').getByAltText('b.jpg').closest('.opacity-35')).not.toBeNull()
+    expect(pane('a').getByAltText('a.jpg').closest('.opacity-35')).toBeNull()
   })
 
   it('magnifies all photos together', () => {

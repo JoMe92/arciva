@@ -4,6 +4,7 @@ import { cancelCodexSignIn, startCodexSignIn, waitingForCodex } from '../../shar
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { useAuth } from '../auth/AuthContext'
 import { AI_KEY, SEARCH_KEY } from './useAi'
+import LoadFailed from '../../components/LoadFailed'
 import HelpLink from '../../components/HelpLink'
 import { rich, t } from '../../shared/i18n'
 
@@ -110,7 +111,7 @@ function DeviceSignIn({ program, command }: Details) {
     gcTime: 0,
   })
   const active = login && waiting.data !== false
-  const failure = start.error ?? cancel.error ?? waiting.error
+  const failure = start.error ?? cancel.error
   return (
     <>
       {active ? (
@@ -142,9 +143,15 @@ function DeviceSignIn({ program, command }: Details) {
               {t('Cancel sign-in')}
             </button>
           </div>
-          <p role="status" className="text-footnote text-text-muted">
-            {t('Waiting for your sign-in…')}
-          </p>
+          {waiting.isError ? (
+            <LoadFailed onRetry={() => waiting.refetch()} busy={waiting.isFetching}>
+              {t('Could not check your sign-in.')}
+            </LoadFailed>
+          ) : (
+            <p role="status" className="text-footnote text-text-muted">
+              {t('Waiting for your sign-in…')}
+            </p>
+          )}
         </>
       ) : (
         <>

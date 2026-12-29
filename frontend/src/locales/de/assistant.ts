@@ -320,6 +320,7 @@ const texts: Texts = {
   'Open the link it shows, sign in, and come back here.':
     'Öffne den Link, der dort erscheint, melde dich an und komm hierher zurück.',
   'Copy command': 'Befehl kopieren',
+  'Could not check your sign-in.': 'Deine Anmeldung konnte nicht geprüft werden.',
   'Waiting for your sign-in…': 'Wartet auf deine Anmeldung…',
   'Is somebody else running this server? Send them the command, and sign in together. Your login stays with {program}. Arciva never sees it. <0>All steps with explanations</0>':
     'Betreibt jemand anderes diesen Server? Dann schick den Befehl dorthin, und meldet euch gemeinsam an. Deine Zugangsdaten bleiben bei {program}. Arciva bekommt sie nie zu sehen. <0>Alle Schritte mit Erklärungen</0>',

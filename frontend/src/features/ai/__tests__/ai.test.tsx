@@ -126,6 +126,30 @@ describe('AI', () => {
     expect(changes).toEqual(['POST'])
   })
 
+  it('retries the status check without requesting another device code', async () => {
+    show(<AiSettings />, CODEX, ['codex-sign-in'])
+    let starts = 0
+    let checks = 0
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        starts++
+        return Response.json({ id: 'attempt', code: 'ABCD-12345' })
+      }
+      if (url.endsWith('/attempt')) {
+        checks++
+        return checks === 1 ? new Response(null, { status: 502 }) : Response.json(true)
+      }
+      return Response.json(CODEX)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with ChatGPT' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not check your sign-in.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Waiting for your sign-in…')
+    expect(screen.getByText('ABCD-12345')).toBeTruthy()
+    expect(starts).toBe(1)
+    expect(checks).toBe(2)
+  })
+
   it('can retry a failed sign-in, cancel just this code and use the command', async () => {
     show(<AiSettings />, CODEX, ['codex-sign-in'])
     const changes: string[] = []

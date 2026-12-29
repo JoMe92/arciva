@@ -79,7 +79,7 @@ CI uses `black` 24.3.0. It runs the backend tests in several processes, and thos
 | `frontend-ci.yml` | For pull requests confined to backend, docs and specifications, run only the frontend tests that read those inputs. The design rules only read the names of Python tests, so editing one in place needs no frontend run. Other matching changes and pushes to develop and main run lint, tests and both builds, including the [Dockerfile](../installation.md#option-a-build-it-yourself). |
 | `interface-texts.yml` | Runs the tests of the backend that read the interface and the app |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
-| `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |
+| `docker-check.yml` | On an amd64 and an arm64 computer, builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |
 | `codeql.yml` | Looks for security holes in our own code: Python, TypeScript, Rust and the workflows |
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |

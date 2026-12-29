@@ -52,6 +52,9 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
      */
     fun refresh(scope: String, account: String?, limitMs: Long = READ_MS): Refreshed = refresh(scope, account, limitMs, emptySet())
 
+    @VisibleForTesting
+    fun look(scope: String, account: String?, wanted: Set<Spot>) = refresh(scope, account, READ_MS, wanted)
+
     /** `wanted` get a row whatever their album is, because the user has asked for them. */
     private fun refresh(scope: String, account: String?, limitMs: Long, wanted: Set<Spot>): Refreshed = synchronized(REFRESHING) {
         val before = GalleryState.of(context)
@@ -61,7 +64,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
             val seen = seenState(scope, account, before, rules)
             val last = store.fact(scope, SEEN)?.split('\n', limit = 2)
             val since = last?.takeIf { before.generation != null && it.getOrNull(1) == seen }?.get(0)?.toLongOrNull()
-            since?.takeIf { wanted.isEmpty() }?.let { refreshChanged(scope, account, rules, before, it, end) } ?: refreshAll(scope, account, rules, before, end, wanted)
+            since?.let { refreshChanged(scope, account, rules, before, it, end, wanted) } ?: refreshAll(scope, account, rules, before, end, wanted)
         } catch (_: SecurityException) {
             Refreshed(0, 0, 0, 0, 0)
         }
@@ -78,23 +81,25 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
 
     /** Null if it needs a look at everything. With 50,000 photos, that takes long. */
     private fun refreshChanged(
-        scope: String, account: String?, rules: List<Rule>, before: GalleryState, since: Long, end: Long,
+        scope: String, account: String?, rules: List<Rule>, before: GalleryState, since: Long, end: Long, wanted: Set<Spot>,
     ): Refreshed? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || before.scanning) return null
         val changed = media.readChanged(since) ?: return null
-        if (changed.size > MANY) return null
+        if (changed.size > MANY || wanted.size > MANY) return null
+        // They can be older than the last look, in an album without a rule.
+        val asked = if (wanted.isEmpty()) emptyList() else media.read(wanted.map(Spot::mediaId)) ?: return null
         val there = media.ids() ?: return null
         val missing = store.mediaIds(scope, before.volumes).filter { it !in there }
         if (missing.size > MANY) return null
         // Another file of any album may be the same photo, but only one of the same size.
         val alike = if (missing.isEmpty()) emptyList() else media.readSizes(store.sizesAt(scope, missing)) ?: return null
-        val news = (changed + alike).distinctBy(PhonePhoto::spot)
+        val news = (changed + asked + alike).distinctBy(PhonePhoto::spot)
         val ids = news.mapTo(HashSet(missing)) { it.spot.mediaId }
         val rows = store.rowsAbout(scope, ids, itemsOf(news, rules, account).mapNotNullTo(HashSet(), GalleryItem::sha256))
         // Other files of the same photos, which are as they were.
         val others = rows.places.map { it.spot.mediaId }.filter { it !in ids && it in there }.distinct()
         val known = if (others.isEmpty()) emptyList() else media.read(others) ?: return null
-        return follow(scope, account, rules, news + known, before, GalleryState.of(context), end, rows)
+        return follow(scope, account, rules, news + known, before, GalleryState.of(context), end, rows, wanted)
     }
 
     private fun refreshAll(scope: String, account: String?, rules: List<Rule>, before: GalleryState, end: Long, wanted: Set<Spot>): Refreshed {
@@ -279,7 +284,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
 
     /** The user has asked for these files of the gallery. Returns their photos, without those that are not there. */
     fun add(scope: String, account: String?, files: Set<Spot>): Map<Spot, String> {
-        refresh(scope, account, READ_MS, files)
+        look(scope, account, files)
         return files.mapNotNull { spot -> store.photoAt(scope, spot)?.let { spot to it } }.toMap()
     }
 

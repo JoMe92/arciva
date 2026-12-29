@@ -295,6 +295,43 @@ it.each([
   expect({ outside, refused }).toEqual({ outside: [], refused: [] })
 })
 
+it('says that it still works while the library looks at the whole gallery', async () => {
+  const saved = idOf('cccc')
+  let found = () => {}
+  let waiting = [{ key: '1', name: 'a.jpg', type: 'image/jpeg' }]
+  phone.withShared((method) => {
+    if (method === 'save') return { volume: 'v', id: 7 }
+    if (method === 'add')
+      return new Promise((resolve) => {
+        found = () => {
+          phone.photo({ id: saved, rule: null })
+          resolve({ photos: [saved] })
+        }
+      })
+    if (method === 'forget') waiting = []
+    return { photos: waiting, failed: 0, hasNew: false }
+  })
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:', revokeObjectURL() {} }))
+  const nowhere = globalThis.fetch
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    String(url).includes('/_phone/shared/') ? new Response('photo') : nowhere(url, init)
+  )
+  await open('/share')
+  fireEvent.click(await screen.findByRole('button', { name: 'Trip' }))
+  const name = 'Adding the photos to your library…'
+  expect(await screen.findByRole('progressbar', { name })).toBeInTheDocument()
+  // Only if it takes longer.
+  expect(screen.queryByText(/^They are saved on this phone/)).toBeNull()
+  await screen.findByText(/^They are saved on this phone/, undefined, { timeout: 5_000 })
+  // Nothing says "1 of 1", as if it were done.
+  expect(screen.queryByText('1 of 1')).toBeNull()
+  expect(waiting).toHaveLength(1)
+  found()
+  await waitFor(() => expect(window.location.pathname).toBe(`/projects/${PROJECT}`))
+  expect(waiting).toEqual([])
+  expect({ outside, refused }).toEqual({ outside: [], refused: [] })
+})
+
 it('begins on the start page, and not with the welcome of a new account', async () => {
   // No photos either, as on a new phone.
   phone.remove()

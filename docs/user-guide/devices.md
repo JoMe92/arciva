@@ -45,6 +45,8 @@ If the computer disappears in the middle, somebody else gets the photo after abo
 
 You need the same version of Arciva on both computers, and both must reach each other: in the same home network, or with Tailscale. Only the owner of the server can connect a computer.
 
+If the desktop application has no address for the other computer, check [Settings → Server → Phone and other devices](../desktop.md#phone-and-other-devices). You decide who can connect. If you run the server yourself and opened Arciva at `localhost`, reopen it at the address the other computer uses.
+
 1. **On the server,** open Arciva and choose **Settings → Devices → Show devices → Connect a computer…**. Enter your password. An address and a code appear.
 2. **On the fast computer,** install the [desktop application](../desktop.md) and open it. Choose **Settings → Devices → Show devices**, and go to **Help another Arciva**.
 3. Enter the address and the code there, and choose **Connect**.

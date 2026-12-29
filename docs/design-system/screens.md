@@ -177,6 +177,7 @@ The way out follows DLG-11: a view that is opened from a grid goes back with an 
 A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer with "Cancel" at the left of the action, or with "Done" alone where it saves by itself (DLG-10). On a phone it is a sheet at the bottom ([Dialog](components.md#dialog)).
 
 - **Settings**, `GeneralSettingsDialog.tsx`: one page with the parts "General", "Account", "AI", "Photos", "Sharing" and "Server", and `SectionNav.tsx` above it, which leads to them. A part consists of sections with a title, one sentence, and the controls. The footer only has "Done", because every change counts at once.
+- **Connect a computer or storage** (P3, P8, DLG-9). Show and copy the address the other device can use. On iPhone and iPad this is the chosen server. In a desktop window on `localhost`, use the address under **Settings → Server → Phone and other devices**. If none is available, show the way there before asking for a password. Only the owner changes access. For a server managed outside the app, explain how to reopen Arciva at its network address.
 - **Settings of a project**, `ProjectSettingsDialog.tsx`: name, description, client, tags, cover and backup. It saves by itself and says so in the footer, beside "Done". Archiving and deleting are at the left of the footer.
 - **Import**, `ImportDialog.tsx`: first where the photos come from, then what was found, then "Import". After that the import has its place in the header (`ImportStatus.tsx`), and `ImportQueueDialog.tsx` has its details.
 

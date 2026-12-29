@@ -49,13 +49,8 @@ const texts: Texts = {
   'Open it there and choose <0>Settings → Devices → Show devices → Help another Arciva</0>.':
     'Öffne sie dort und wähle <0>Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen</0>.',
   'Enter this:': 'Gib das ein:',
-  'Not reachable for other computers yet': 'Für andere Computer noch nicht erreichbar',
   Code: 'Code',
   'Copy both as a link': 'Beides als Link kopieren',
-  'Only this computer can open this Arciva. Choose first in Settings, under “Phone and other devices”, who else can.':
-    'Nur dieser Computer kann dieses Arciva öffnen. Lege zuerst in den Einstellungen unter „Handy und andere Geräte“ fest, wer es noch kann.',
-  'This address works only on this computer. Open Arciva with the address that your other devices use, and connect from there.':
-    'Diese Adresse funktioniert nur auf diesem Computer. Öffne Arciva mit der Adresse, die deine anderen Geräte benutzen, und verbinde den Computer von dort aus.',
   'This address is not encrypted. Others in the same network could read the photos on their way. With Tailscale or https, nobody can.':
     'Diese Adresse ist nicht verschlüsselt. Andere im selben Netzwerk könnten die Fotos unterwegs mitlesen. Mit Tailscale oder https kann das niemand.',
   'Waiting for the other computer… The code works once, for {n} more minute.':
@@ -64,6 +59,13 @@ const texts: Texts = {
     'Wartet auf den anderen Computer… Der Code gilt noch {n} Minuten, für ein einziges Mal.',
   'The code has expired.': 'Der Code ist abgelaufen.',
   'Get a new code': 'Neuen Code holen',
+  // features/devices/useServerAddress.tsx
+  'Could not check network access. {message}':
+    'Die Freigabe konnte nicht geprüft werden. {message}',
+  'Other devices cannot reach Arciva here. Check Settings → Server → Phone and other devices.':
+    'Andere Geräte erreichen Arciva hier nicht. Prüfe die Freigabe unter Einstellungen → Server → Handy und andere Geräte.',
+  'This address works only on this computer. Open Arciva with the address that your other devices use, and connect from there.':
+    'Diese Adresse funktioniert nur auf diesem Computer. Öffne Arciva mit der Adresse, die deine anderen Geräte benutzen, und versuche es dort erneut.',
   // features/devices/ConnectStorageDialog.tsx
   'Replace {name}': '{name} ersetzen',
   'Connect a storage at home': 'Speicher zu Hause verbinden',

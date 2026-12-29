@@ -6,6 +6,7 @@ import { createStorageCode, type StorageAgent } from '../../shared/api/homeStora
 import { useNow } from '../../shared/hooks/useNow'
 import { OwnPassword } from '../auth/AccountForm'
 import CompareWords from './CompareWords'
+import { useServerAddress } from './useServerAddress'
 import { rich, count, t } from '../../shared/i18n'
 
 const LOOK_MS = 10_000
@@ -21,6 +22,7 @@ export default function ConnectStorageDialog({
   replaces?: string
   onClose: () => void
 }) {
+  const { address, notice } = useServerAddress()
   const [copied, setCopied] = useState(false)
   const now = useNow(LOOK_MS)
   /** What the words were before, as a replaced storage has the same number. */
@@ -35,6 +37,14 @@ export default function ConnectStorageDialog({
   const title = old ? t('Replace {name}', { name: old.name }) : t('Connect a storage at home')
 
   if (arrived) return <CompareWords agent={arrived} onClose={onClose} />
+
+  if (!address) {
+    return (
+      <ModalShell title={title} onClose={onClose} done>
+        {notice}
+      </ModalShell>
+    )
+  }
 
   if (!code) {
     return (
@@ -78,7 +88,6 @@ export default function ConnectStorageDialog({
     )
   }
 
-  const address = window.location.origin
   const command = `arciva storage connect --server ${address} --code ${code.code} --folder /photos`
   const minutes = Math.max(
     0,

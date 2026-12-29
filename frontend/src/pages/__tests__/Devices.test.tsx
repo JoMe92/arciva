@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   changeHelper,
   changeHelping,
@@ -28,7 +28,7 @@ import {
   removeStorage,
   type StorageAgent,
 } from '../../shared/api/homeStorage'
-import { fetchNetworkAccess } from '../../shared/api/network'
+import { changeNetworkAccess, fetchNetworkAccess } from '../../shared/api/network'
 import { fetchOriginalsPlace } from '../../shared/api/processing'
 import { ThemeProvider } from '../../shared/theme'
 import Devices from '../Devices'
@@ -65,7 +65,10 @@ vi.mock('../../shared/api/homeStorage', async (original) => ({
   keepOnlyAtHome: vi.fn(),
   removeStorage: vi.fn(),
 }))
-vi.mock('../../shared/api/network', () => ({ fetchNetworkAccess: vi.fn() }))
+vi.mock('../../shared/api/network', () => ({
+  fetchNetworkAccess: vi.fn(),
+  changeNetworkAccess: vi.fn(),
+}))
 vi.mock('../../shared/api/processing', () => ({ fetchOriginalsPlace: vi.fn() }))
 vi.mock('../../shared/api/auth', () => ({
   DEVICES_KEY: ['auth', 'devices'],
@@ -315,7 +318,7 @@ describe('the page of the owner', () => {
       })
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer…' }))
-    const password = screen.getByLabelText('Your own password')
+    const password = await screen.findByLabelText('Your own password')
     fireEvent.change(password, { target: { value: 'secret' } })
     fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
     expect(await screen.findByText('The current password is wrong.')).toBeInTheDocument()
@@ -329,24 +332,128 @@ describe('the page of the owner', () => {
     ).toBeInTheDocument()
   })
 
-  it('says when no other computer can reach the server', async () => {
-    vi.mocked(fetchNetworkAccess).mockResolvedValue({
-      available: true,
-      enabled: false,
-      scope: null,
-      urls: [],
-    })
+  it('asks for the password again when the code has expired', async () => {
     vi.mocked(createHelperCode).mockResolvedValue({
       code: 'ABCD-EFGH',
       expires_at: new Date(Date.now() - 1).toISOString(),
     })
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer…' }))
-    fireEvent.change(screen.getByLabelText('Your own password'), { target: { value: 'secret' } })
+    fireEvent.change(await screen.findByLabelText('Your own password'), {
+      target: { value: 'secret' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
-    expect(await screen.findByText(/Only this computer can open/)).toBeInTheDocument()
+    expect(await screen.findByText('The code has expired.')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Get a new code' }))
     expect(await screen.findByLabelText('Your own password')).toBeInTheDocument()
+  })
+})
+
+describe('the server address for another device', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    [
+      'Connect a computer…',
+      'Copy both as a link',
+      'https://photos.example.org:8443/devices#connect=ABCD-EFGH',
+    ],
+    [
+      'Connect a storage…',
+      'Copy',
+      'arciva storage connect --server https://photos.example.org:8443 --code ABCD-EFGH --folder /photos',
+    ],
+  ])('uses the server of the iPhone app for %s', async (name, copy, expected) => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { userAgent: 'iPhone', clipboard: { writeText } })
+    vi.stubGlobal('Capacitor', {
+      isNativePlatform: () => true,
+      server: 'https://photos.example.org:8443',
+      nativePromise: vi.fn().mockResolvedValue({}),
+    })
+    const code = { code: 'ABCD-EFGH', expires_at: new Date(Date.now() + 600_000).toISOString() }
+    vi.mocked(createHelperCode).mockResolvedValue(code)
+    vi.mocked(createStorageCode).mockResolvedValue(code)
+    show()
+    fireEvent.click(await screen.findByRole('button', { name }))
+    fireEvent.change(await screen.findByLabelText('Your own password'), {
+      target: { value: 'secret' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.click(await dialog.findByRole('button', { name: copy }))
+    expect(writeText).toHaveBeenCalledWith(expected)
+    expect(dialog.getByText(/https:\/\/photos\.example\.org:8443/)).toBeVisible()
+    expect(dialog.queryByText(/not encrypted/)).toBeNull()
+    expect(fetchNetworkAccess).not.toHaveBeenCalled()
+  })
+
+  it.each(['Connect a computer…', 'Connect a storage…'])(
+    'points to the network settings before asking for a code for %s',
+    async (name) => {
+      vi.mocked(fetchNetworkAccess).mockResolvedValue({
+        available: true,
+        enabled: false,
+        scope: null,
+        urls: [],
+      })
+      show()
+      fireEvent.click(await screen.findByRole('button', { name }))
+      const dialog = within(await screen.findByRole('dialog'))
+      expect(dialog.queryByRole('button', { name: 'Show the code' })).toBeNull()
+      expect(await dialog.findByText(/Settings → Server → Phone and other devices/)).toBeVisible()
+      expect(dialog.queryByLabelText('Your own password')).toBeNull()
+      expect(createHelperCode).not.toHaveBeenCalled()
+      expect(createStorageCode).not.toHaveBeenCalled()
+      expect(changeNetworkAccess).not.toHaveBeenCalled()
+    }
+  )
+
+  it('checks again before using an address from a previous network', async () => {
+    show()
+    const open = await screen.findByRole('button', { name: 'Connect a storage…' })
+    fireEvent.click(open)
+    await screen.findByLabelText('Your own password')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    vi.mocked(fetchNetworkAccess).mockResolvedValue({
+      available: true,
+      enabled: true,
+      scope: 'home',
+      urls: [],
+    })
+    fireEvent.click(open)
+    expect(screen.queryByLabelText('Your own password')).toBeNull()
+    expect(await screen.findByText(/Settings → Server → Phone and other devices/)).toBeVisible()
+    expect(changeNetworkAccess).not.toHaveBeenCalled()
+  })
+
+  it('explains how to reconnect when the server is managed outside Arciva', async () => {
+    vi.mocked(fetchNetworkAccess).mockResolvedValue({
+      available: false,
+      enabled: false,
+      scope: null,
+      urls: [],
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a storage…' }))
+    expect(
+      await screen.findByText(/Open Arciva with the address that your other devices use/)
+    ).toBeVisible()
+    expect(screen.queryByText(/Phone and other devices/)).toBeNull()
+    expect(screen.queryByText(/arciva storage connect/)).toBeNull()
+  })
+
+  it('can check network access again after a failed request', async () => {
+    vi.mocked(fetchNetworkAccess).mockRejectedValueOnce(new Error('No connection to Arciva.'))
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer…' }))
+    const alert = await within(screen.getByRole('dialog')).findByRole('alert')
+    expect(alert).toHaveTextContent('No connection to Arciva.')
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByLabelText('Your own password')).toBeVisible()
+    expect(changeNetworkAccess).not.toHaveBeenCalled()
   })
 })
 
@@ -522,7 +629,9 @@ describe('the storage at home', () => {
     fireEvent.change(own, { target: { value: 'secret' } })
     homeHas({ ...NAS, state: 'unconfirmed', words: 'one two three four five six' })
     fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
-    expect(await screen.findByText(/--code ABCD-EFGH/)).toBeVisible()
+    expect(await screen.findByText(/--code ABCD-EFGH/)).toHaveTextContent(
+      'arciva storage connect --server http://192.0.2.1:8000 --code ABCD-EFGH --folder /photos'
+    )
     expect(createStorageCode).toHaveBeenCalledWith('secret', undefined)
     const words = await screen.findByText('one two three four five six', {}, { timeout: 7_000 })
     expect(words).toBeVisible()

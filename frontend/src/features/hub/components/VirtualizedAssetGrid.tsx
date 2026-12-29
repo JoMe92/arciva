@@ -147,7 +147,7 @@ export default function VirtualizedAssetGrid<T>({
     if (event.key === ' ' && onKeySelect && !event.repeat) {
       event.preventDefault()
       const item = at(from)
-      if (item) onKeySelect(item)
+      if (item !== undefined) onKeySelect(item)
       return
     }
     const to = nextIndex(event.key, from, { count, columns })
@@ -164,8 +164,8 @@ export default function VirtualizedAssetGrid<T>({
     const row = Math.max(0, Math.floor(scrollTop / rowStride))
     const index = Math.min(count - 1, row * columns)
     const item = at(index)
-    if (!item && windows) return windows.labelAt(index)
-    return item && dateLabel ? dateLabel(item) : null
+    if (item === undefined && windows) return windows.labelAt(index)
+    return item !== undefined && dateLabel ? dateLabel(item) : null
   }
 
   return (

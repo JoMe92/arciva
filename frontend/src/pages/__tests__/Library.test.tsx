@@ -409,7 +409,7 @@ describe('Library', () => {
     renderLibrary()
     await tile('item1')
     fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
-    expect(await screen.findByText(/Could not load the selection/)).toBeInTheDocument()
+    expect(await screen.findByText(/Could not verify the selection/)).toBeInTheDocument()
     fireEvent.keyDown(document.body, { key: 'Delete' })
     expect(moveToTrash).not.toHaveBeenCalled()
     await tile('item1')

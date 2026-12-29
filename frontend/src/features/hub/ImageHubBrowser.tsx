@@ -782,7 +782,7 @@ export default function ImageHubBrowser({
   )
   const selectionFailed = useSteady(() => {
     setNotice({
-      message: t('Could not load the selection. Please select the photos again.'),
+      message: t('Could not verify the selection. Please select the photos again.'),
       failed: true,
     })
   })

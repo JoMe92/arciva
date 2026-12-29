@@ -256,11 +256,21 @@ A single tap on an open photo SHALL hide all controls, in projects and in the li
 - **THEN** the controls are shown
 
 ### Requirement: Position of the open photo
-On compact screens the header SHALL show which of how many photos is open.
+In the library and a project, the position of the open photo SHALL appear in the header on compact screens and below the photo on a desktop. When several photos are available, buttons for the previous and next photo SHALL follow the position without needing a hover, a gesture or the filmstrip. They SHALL stay outside the photo and disappear in photo-only mode and while a tool is active on the photo.
 
 #### Scenario: Fourth photo
 - **WHEN** a user opens the fourth of 23 photos
 - **THEN** the header shows "4 of 23"
+
+#### Scenario: Phone turned sideways
+- **WHEN** a user turns the phone to 844×390 with the first photo open and taps "Next photo"
+- **THEN** the second photo opens and the position in the header changes with it
+- **AND** at either end of the list only the button leading past that end is disabled
+
+#### Scenario: Tool on the photo
+- **WHEN** a user starts a brush in Edit
+- **THEN** the arrows disappear and the position stays visible
+- **AND** the arrows return when the brush is put away
 
 ### Requirement: The photo stays visible
 On compact screens, "Edit" and "Info" SHALL show the photo that they are about, in the same place, together with its position in the header.

@@ -6,6 +6,7 @@ A project opens as a **grid**. When you come back to it on the same device, it s
 
 ![An open photo with its details](images/photo-info.webp "The detail view with the Info tab")
 
+- Use the arrows beside the photo count to go back and forth. On a phone they are at the top, even when you turn it sideways. You can also swipe. Finish using a tool on the photo to bring the arrows back.
 - Zoom with the mouse wheel or the zoom buttons. A double click, or `Z`, shows every pixel of the photo (100 %), and once more shows all of it again.
 - `F` hides everything except the photo.
 - Hold `B`, or the compare button, to see the photo without edits.

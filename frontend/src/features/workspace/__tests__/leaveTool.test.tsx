@@ -1,4 +1,4 @@
-import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listenForBack } from '../../../shared/back'
 import { openOutbox } from '../../../shared/saving/outbox'
@@ -48,6 +48,39 @@ afterEach(async () => {
   await openOutbox(null)
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('steps through photos after rotation and leaves the active tool alone', async () => {
+  await openSmallProject(PHOTOS, { phone: true })
+  fireEvent.click((await screen.findAllByRole('img', { name: /a\.jpg/ }))[0])
+  await button(ARROW)
+  expect(screen.getAllByRole('button', { name: 'Next photo' })).toHaveLength(1)
+  Object.assign(window, { innerWidth: 844, innerHeight: 390 })
+  fireEvent.resize(window)
+  const header = within(screen.getByRole('banner'))
+  expect(header.getByRole('button', { name: 'Previous photo' })).toBeDisabled()
+  fireEvent.click(header.getByRole('button', { name: 'Next photo' }))
+  expect(await header.findByText('2 of 2')).toBeInTheDocument()
+  expect(header.getByRole('button', { name: 'Next photo' })).toBeDisabled()
+
+  await press('Edit')
+  fireEvent.click(header.getByRole('button', { name: 'Previous photo' }))
+  expect(await header.findByText('1 of 2')).toBeInTheDocument()
+  await startTool()
+  expect(screen.queryByRole('button', { name: 'Next photo' })).toBeNull()
+  await press('Remove')
+  expect(await header.findByRole('button', { name: 'Next photo' })).toBeEnabled()
+})
+
+it('steps through photos beside the count below the photo on a desktop', async () => {
+  await openSmallProject(PHOTOS)
+  fireEvent.keyDown(window, { key: 'd' })
+  const bar = within(screen.getByRole('group', { name: 'Cull' }))
+  fireEvent.click(bar.getByRole('button', { name: 'Next photo' }))
+  expect(await bar.findByText('2 of 2')).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: 'Previous photo' })).toHaveLength(1)
+  fireEvent.keyDown(window, { key: 'f' })
+  expect(screen.queryByRole('button', { name: 'Previous photo' })).toBeNull()
 })
 
 it.each([

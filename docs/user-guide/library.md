@@ -4,6 +4,8 @@ The library shows all photos of your account, whether or not they are in a proje
 
 ![The library with all photos](images/library.webp "The newest photos come first.")
 
+Open a photo and use the arrows beside the photo count to see the previous or next one. On a computer the arrows are below the photo. On a phone they are at the top, and you can also swipe.
+
 ## Find photos
 
 Press `/` to go to the search. Open **Filters** to narrow the results. The button with the number of matches returns to the photos. `Esc` also closes the filters and keeps your choices.

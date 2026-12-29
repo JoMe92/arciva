@@ -277,6 +277,7 @@ export function CullingBar({
   onUseSuggestion,
   position,
   showSelection,
+  photoSteps,
   photoActions,
   onChange,
 }: {
@@ -293,6 +294,7 @@ export function CullingBar({
   position?: string
   /** In the desktop grid the selection is distinct from the current position. */
   showSelection?: boolean
+  photoSteps?: React.ReactNode
   /** The menu for these photos. Phones have it elsewhere. */
   photoActions?: PhotoActions
   onChange: (patch: InteractionPatch) => void
@@ -348,6 +350,7 @@ export function CullingBar({
           {showSelection && photoActions ? (
             <SelectedCount count={photoActions.selectedCount} className="tabular-nums" />
           ) : null}
+          {photoSteps}
           {actions.length ? (
             <OverflowMenu
               label={t('Actions for these photos')}

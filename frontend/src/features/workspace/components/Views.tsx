@@ -35,7 +35,7 @@ import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { usePhotoPlaces, type PhotoPlace } from '../../../shared/photoPlaces'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
+import { CheckIcon, StackIcon } from './icons'
 import { StarIcon, Badge, BadgeConfig } from './Common'
 import { EditsComing } from './EditsComing'
 import { ZoomControls } from './ZoomControls'
@@ -740,7 +740,6 @@ const FilmStrip = memo(function FilmStrip({
   selectedIds,
   onSelect,
   onMenu,
-  paginatorRef,
   compact,
   savedStateOf,
   resting,
@@ -751,7 +750,6 @@ const FilmStrip = memo(function FilmStrip({
   selectedIds?: Set<string>
   onSelect?: (idx: number, options?: GridSelectOptions) => void
   onMenu: (idx: number, event: React.MouseEvent) => void
-  paginatorRef?: React.Ref<HTMLDivElement>
   compact: boolean
   /**
    * The edits that it shows. It follows when a slider is released: while one moves, the open photo
@@ -761,8 +759,6 @@ const FilmStrip = memo(function FilmStrip({
   /** While somebody crops, it only keeps its room, so that the photo does not move. */
   resting: boolean
 }) {
-  const canPrev = index > 0
-  const canNext = index < items.length - 1
   const THUMB = compact ? 56 : 88
   const stripPadding = compact ? 4 : 12
   const stripStride = THUMB + stripPadding
@@ -850,38 +846,8 @@ const FilmStrip = memo(function FilmStrip({
   return (
     <div
       inert={resting}
-      className={`group relative w-full min-w-0 border-t border-border bg-surface ${resting ? 'opacity-40' : ''}`}
+      className={`relative w-full min-w-0 border-t border-border bg-surface ${resting ? 'opacity-40' : ''}`}
     >
-      {items.length > 0 ? (
-        <div
-          ref={paginatorRef}
-          tabIndex={-1}
-          role="group"
-          aria-label={t('Image paginator')}
-          className="pointer-events-none absolute inset-y-0 left-0 right-0 z-10 flex items-center justify-between px-4 opacity-0 transition-opacity duration-150 focus:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
-        >
-          <button
-            type="button"
-            aria-label={t('Previous photo')}
-            title={t('Previous photo')}
-            onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
-            disabled={!canPrev}
-            className="icon-button pointer-events-auto shadow-lg"
-          >
-            <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label={t('Next photo')}
-            title={t('Next photo')}
-            onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
-            disabled={!canNext}
-            className="icon-button pointer-events-auto shadow-lg"
-          >
-            <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      ) : null}
       <div
         ref={setStripRef}
         className={compact ? 'no-scrollbar overflow-x-auto p-1' : 'thumb-strip min-w-0'}
@@ -936,7 +902,6 @@ export function DetailView({
   selectedIds,
   onSelect,
   onMenu,
-  paginatorRef,
   zoom = 1,
   minZoom = 1,
   maxZoom: usualMaxZoom = 4,
@@ -971,7 +936,6 @@ export function DetailView({
   selectedIds?: Set<string>
   onSelect?: (idx: number, options?: GridSelectOptions) => void
   onMenu?: (idx: number, event: React.MouseEvent) => void
-  paginatorRef?: React.Ref<HTMLDivElement>
   zoom?: number
   minZoom?: number
   maxZoom?: number
@@ -1627,8 +1591,6 @@ export function DetailView({
               name={cur.name}
               poster={cur.previewSrc}
               onPhone={cur.onPhone}
-              onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
-              onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
             />
           </div>
         ) : cur ? (
@@ -1892,7 +1854,6 @@ export function DetailView({
           selectedIds={compact ? undefined : selectedIds}
           onSelect={onSelect && selectInStrip}
           onMenu={openMenu}
-          paginatorRef={paginatorRef}
           compact={compact}
           savedStateOf={savedStateOf}
           resting={cropModeActive}

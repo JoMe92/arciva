@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import ActionBar, { type BarAction } from '../../../components/ActionBar'
+import PhotoSteps from '../../../components/PhotoSteps'
 import ContextMenu from '../../../components/ContextMenu'
 import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import type { MenuItem } from '../../../components/MenuEntries'
@@ -18,7 +19,6 @@ import TrashIcon from '../../../shared/icons/TrashIcon'
 import {
   CalendarIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   ExportIcon,
   FolderIcon,
   FolderPlusIcon,
@@ -297,11 +297,12 @@ export default function PhotoViewer({
     value: formatNumber(index + 1),
     value2: formatNumber(total),
   })
-  // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
   // Beside the chat there is no room for words.
   const small = compact || narrow
   const buttonClass = `btn btn--photo ${small ? 'w-control px-0' : ''}`
-  const stepButton = `icon-button icon-button--photo absolute top-1/2 -translate-y-1/2 ${(compact && !isVideo) || photoOnly ? 'hidden' : ''}`
+  const steps = photoOnly ? null : (
+    <PhotoSteps index={index} count={tiles.length} onChange={onIndexChange} onPhoto />
+  )
 
   return createPortal(
     <div
@@ -315,7 +316,7 @@ export default function PhotoViewer({
       className={`beside-assistant fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none ${photoOnly ? '' : 'safe-top safe-bottom safe-x'}`}
     >
       <div
-        className={`h-14 flex-shrink-0 items-center gap-1 px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
+        className={`phone-bar h-14 flex-shrink-0 items-center gap-1 px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
       >
         <button
           type="button"
@@ -329,16 +330,14 @@ export default function PhotoViewer({
         <div className="min-w-0 flex-1 px-1">
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
           <p className="truncate text-[11px] text-on-photo/70 sm:text-xs">
+            {compact ? <span aria-live="polite">{position} · </span> : null}
             {photoDateLabel(photo)}
-            {compact ? ` · ${position}` : ''}
             {!compact && photo.width && photo.height
               ? ` · ${formatSize(photo.width, photo.height)}`
               : ''}
           </p>
         </div>
-        {compact ? null : (
-          <span className="flex-shrink-0 px-2 text-xs tabular-nums text-on-photo/70">{position}</span>
-        )}
+        {compact ? steps : null}
         {inTrash ? null : <AgentButton onPhoto compact={small} />}
         {/* On a phone, they are at the bottom, in reach of the thumb. */}
         {compact
@@ -442,26 +441,6 @@ export default function PhotoViewer({
             onLoaded={(size) => setPictureSize({ id: photo.asset_id, ...size })}
           />
         )}
-        <button
-          type="button"
-          onClick={() => step(-1)}
-          disabled={!hasPrevious}
-          aria-label={t('Previous photo')}
-          title={t('Previous photo (←)')}
-          className={`${stepButton} left-3`}
-        >
-          <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={() => step(1)}
-          disabled={!hasNext}
-          aria-label={t('Next photo')}
-          title={t('Next photo (→)')}
-          className={`${stepButton} right-3`}
-        >
-          <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
-        </button>
       </div>
 
       {!photoOnly && !isVideo && projects.length ? (
@@ -499,40 +478,46 @@ export default function PhotoViewer({
           label={t('Photo')}
           className="viewer-actions"
         />
-      ) : onAdd ? (
-        <div className="viewer-actions flex flex-shrink-0 items-center gap-2 overflow-x-auto p-3">
-          <button
-            type="button"
-            onClick={onAdd}
-            title={t('Add to project (L)')}
-            className="btn btn--photo border-on-photo/40"
-          >
-            <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
-            {t('Add to project')}
-          </button>
-          {isVideo || !onTurn ? null : (
-            <>
+      ) : (
+        <div className="viewer-actions flex shrink-0 items-center gap-2 px-3">
+          <span aria-live="polite" className="shrink-0 py-3 text-xs tabular-nums text-on-photo/70">
+            {position}
+          </span>
+          {steps}
+          {onAdd ? (
+            <div className="flex min-w-0 items-center gap-2 overflow-x-auto p-3">
               <button
                 type="button"
-                onClick={() => onTurn(3)}
-                aria-label={t('Turn left')}
-                title={t('Turn left (Shift + R)')}
-                className="icon-button icon-button--photo border-on-photo/40"
+                onClick={onAdd}
+                title={t('Add to project (L)')}
+                className="btn btn--photo border-on-photo/40"
               >
-                <TurnIcon left className="h-5 w-5" />
+                <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
+                {t('Add to project')}
               </button>
-              <button
-                type="button"
-                onClick={() => onTurn(1)}
-                aria-label={t('Turn right')}
-                title={t('Turn right (R)')}
-                className="icon-button icon-button--photo border-on-photo/40"
-              >
-                <TurnIcon className="h-5 w-5" />
-              </button>
-            </>
-          )}
-          {projects.map(({ key, to, state, title, label, hint }) => (
+              {isVideo || !onTurn ? null : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onTurn(3)}
+                    aria-label={t('Turn left')}
+                    title={t('Turn left (Shift + R)')}
+                    className="icon-button icon-button--photo border-on-photo/40"
+                  >
+                    <TurnIcon left className="h-5 w-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onTurn(1)}
+                    aria-label={t('Turn right')}
+                    title={t('Turn right (R)')}
+                    className="icon-button icon-button--photo border-on-photo/40"
+                  >
+                    <TurnIcon className="h-5 w-5" />
+                  </button>
+                </>
+              )}
+              {projects.map(({ key, to, state, title, label, hint }) => (
             <Link
               key={key}
               to={to}
@@ -545,8 +530,10 @@ export default function PhotoViewer({
               {hint ? <span className="text-footnote text-white/80">{hint}</span> : null}
             </Link>
           ))}
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      )}
     </div>,
     document.body
   )

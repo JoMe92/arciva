@@ -27,6 +27,7 @@ import Section from '../components/Section'
 import SectionNav from '../components/SectionNav'
 import SegmentedChoice from '../components/SegmentedChoice'
 import ViewSegments from '../components/ViewSegments'
+import PhotoSteps from '../components/PhotoSteps'
 import StateSign from '../components/StateSign'
 import { SelectButton } from '../components/SelectMark'
 import { SelectedCount } from '../components/SelectedPhotos'
@@ -74,6 +75,7 @@ import {
   timeLeft,
 } from '../shared/format'
 import { nameDate } from '../shared/dateScale'
+import { t } from '../shared/i18n'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import PhotosIcon from '../shared/icons/PhotosIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
@@ -872,6 +874,7 @@ const SLIDER_EXAMPLES = [
 ].join(' ')
 
 function Photos() {
+  const [index, setIndex] = useState(3)
   const [culling, setCulling] = useState({
     rating: 0 as 0 | 1 | 2 | 3 | 4 | 5,
     picked: false,
@@ -903,6 +906,8 @@ function Photos() {
                 : { rating: 4, pick: true }
             }
             onUseSuggestion={() => setCulling({ ...culling, rating: 4, picked: true })}
+            position={t('{value} of {value2}', { value: index + 1, value2: 23 })}
+            photoSteps={<PhotoSteps index={index} count={23} onChange={setIndex} />}
             onChange={(patch) => setCulling({ ...culling, ...patch } as typeof culling)}
           />
         </div>

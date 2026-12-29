@@ -1,16 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AI_KEY } from '../../../ai/useAi'
 import type { ImageHubAsset } from '../../../../shared/api/hub'
 import PhotoViewer from '../PhotoViewer'
-
-const mocks = vi.hoisted(() => ({ compact: false }))
-vi.mock('../../../../shared/hooks/useCompactLayout', async (original) => ({
-  ...(await original<object>()),
-  useCompactLayout: () => ({ compact: mocks.compact, short: false }),
-}))
 
 const ACTIONS = ['Assistant', 'Info', 'Export', 'Move to trash']
 
@@ -23,8 +17,9 @@ function show(
   onClose = vi.fn(),
   projects: ImageHubAsset['projects'] = [],
   secondary?: ImageHubAsset,
-  exported = false
+  exported = false, count = 1
 ) {
+  const onIndexChange = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(AI_KEY, { installed: true, enabled: true })
   const primary: ImageHubAsset = {
@@ -40,18 +35,10 @@ function show(
       <MemoryRouter>
         <Destination />
         <PhotoViewer
-          tiles={[
-            {
-              id: '1',
-              primary,
-              secondary,
-              assetIds: secondary ? ['1', secondary.asset_id] : ['1'],
-              isPaired: Boolean(secondary),
-            },
-          ]}
+          tiles={Array.from({ length: count }, (_, i) => ({ id: String(i+1), primary: { ...primary, asset_id: String(i+1) }, secondary, assetIds: secondary ? ['1',secondary.asset_id] : [String(i+1)], isPaired: Boolean(secondary) }))}
           index={0}
-          total={1}
-          onIndexChange={vi.fn()}
+          total={count}
+          onIndexChange={onIndexChange}
           onAdd={vi.fn()}
           onTurn={vi.fn()}
           onChangeDate={vi.fn()}
@@ -64,23 +51,50 @@ function show(
       </MemoryRouter>
     </QueryClientProvider>
   )
+  return onIndexChange
 }
 
 beforeEach(() => {
+  vi.stubGlobal('innerWidth', 1440)
+  vi.stubGlobal('innerHeight', 900)
   vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }))
 })
 
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+it.each([
+  [360, 640],
+  [390, 844],
+  [844, 390],
+  [1440, 900],
+])('offers arrows beside the photo count at %i × %i', (width, height) => {
+  vi.stubGlobal('innerWidth', width)
+  vi.stubGlobal('innerHeight', height)
+  const change = show(vi.fn(), [], undefined, false, 2)
+  const arrows = screen.getByRole('group', { name: 'Image paginator' })
+  expect(arrows.parentElement).toHaveTextContent('1 of 2')
+  expect(arrows.parentElement?.contains(screen.getByRole('heading', { name: 'a.jpg' }))).toBe(
+    width < 1024
+  )
+  expect(within(arrows).getByRole('button', { name: 'Previous photo' })).toBeDisabled()
+  fireEvent.click(within(arrows).getByRole('button', { name: 'Next photo' }))
+  expect(change).toHaveBeenCalledWith(1)
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'f' })
+  expect(screen.queryByRole('group', { name: 'Image paginator' })).toBeNull()
+})
+
 it('says with words what can be done with the photo', () => {
-  mocks.compact = false
   show()
   const words = ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)
   expect(words).toEqual(ACTIONS)
   expect(screen.getByText('1 of 1')).toBeInTheDocument()
+  expect(screen.queryByRole('group', { name: 'Image paginator' })).toBeNull()
   expect(screen.queryByText(/without project edits/)).toBeNull()
 })
 
 it('marks dialog entries in the context menu of the open photo (MENU-3)', () => {
-  mocks.compact = false
   show()
   fireEvent.contextMenu(screen.getByRole('img', { name: 'a.jpg' }), { button: 2 })
   for (const name of ['Add to project…', 'Export…'])
@@ -88,7 +102,7 @@ it('marks dialog entries in the context menu of the open photo (MENU-3)', () => 
 })
 
 it('has its actions with words at the bottom of a phone, and the rest in a menu', () => {
-  mocks.compact = true
+  vi.stubGlobal('innerWidth', 390)
   show()
   expect(screen.getByTestId('photo-area')).toHaveClass('bg-photo-ground')
   const bar = within(screen.getByRole('group', { name: 'Photo' }))
@@ -101,7 +115,6 @@ it('has its actions with words at the bottom of a phone, and the rest in a menu'
 })
 
 it('leaves "Only the photo" with the first Escape, and the photo with the second', () => {
-  mocks.compact = false
   const onClose = vi.fn()
   show(onClose)
   const dialog = screen.getByRole('dialog')
@@ -130,7 +143,6 @@ const versions = ['Alps', 'Baltic', 'Coast', 'Dunes'].map((title, index) => ({
 }))
 
 it('takes the library original to the chosen project with the same photo open', () => {
-  mocks.compact = false
   show(vi.fn(), versions)
   fireEvent.click(screen.getByRole('link', { name: 'Alps' }))
   expect(JSON.parse(screen.getByRole('status', { name: 'Destination' }).textContent!)).toEqual({
@@ -140,7 +152,6 @@ it('takes the library original to the chosen project with the same photo open', 
 })
 
 it('distinguishes the original from both edited versions and hides the note with the controls', () => {
-  mocks.compact = false
   show(vi.fn(), versions)
   expect(screen.getByText(/Original without project edits/)).toBeVisible()
   expect(screen.getByRole('link', { name: 'Baltic Edited' })).toBeVisible()
@@ -150,7 +161,7 @@ it('distinguishes the original from both edited versions and hides the note with
 })
 
 it('offers every project under More on a phone and opens the chosen version', () => {
-  mocks.compact = true
+  vi.stubGlobal('innerWidth',390)
   show(vi.fn(), versions)
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect(screen.getByText(/Choose a project under More/)).toBeInTheDocument()
@@ -164,7 +175,6 @@ it('offers every project under More on a phone and opens the chosen version', ()
 })
 
 it('keeps the original even with only one project and does not request the edited picture', () => {
-  mocks.compact = false
   const fetch = vi.fn(async () => new Response('{}', { status: 404 }))
   vi.stubGlobal('fetch', fetch)
   show(vi.fn(), [versions[1]])
@@ -174,14 +184,12 @@ it('keeps the original even with only one project and does not request the edite
 })
 
 it('does not call an imported export an original', () => {
-  mocks.compact = false
   show(vi.fn(), [versions[0]], undefined, true)
   expect(screen.getByText(/Imported export without project edits/)).toBeVisible()
   expect(screen.queryByText(/Original without project edits/)).toBeNull()
 })
 
 it('opens the project version of a pair once and includes projects of either file', () => {
-  mocks.compact = false
   show(vi.fn(), versions.slice(0, 2), {
     asset_id: 'raw',
     original_filename: 'a.cr3',

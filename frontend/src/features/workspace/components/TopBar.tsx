@@ -102,6 +102,7 @@ export function TopBar({
   onSlideshow,
   waiting = false,
   photoPosition,
+  photoSteps,
   actionsInBar = false,
   ...actions
 }: PhotoActions & {
@@ -155,6 +156,7 @@ export function TopBar({
   waiting?: boolean
   /** Which photo is open, on compact screens. */
   photoPosition?: string
+  photoSteps?: React.ReactNode
   /** The bar at the bottom has the actions on photos. */
   actionsInBar?: boolean
 }) {
@@ -487,7 +489,7 @@ export function TopBar({
       ) : null}
     </div>
   ) : (
-    <h1 className={`flex min-w-0 ${compact ? 'flex-1' : ''}`}>
+    <h1 className={`flex ${photoSteps ? 'min-w-1/5' : 'min-w-0'} ${compact ? 'flex-1' : ''}`}>
       <button
         type="button"
         onClick={startEditing}
@@ -498,7 +500,10 @@ export function TopBar({
           <>
             {/* Phones enlarge the text, and lines with a fixed height would cut it off. */}
             <span className="block truncate leading-tight">{projectName}</span>
-            <span className="block text-[0.8em] font-normal leading-tight text-text-muted">
+            <span
+              aria-live="polite"
+              className="block truncate text-[0.8em] font-normal leading-tight text-text-muted"
+            >
               {photoPosition}
             </span>
           </>
@@ -531,7 +536,10 @@ export function TopBar({
     return (
       <header className="safe-top z-40 flex-shrink-0 border-b border-border bg-surface">
         <div className="safe-x">
-          <div className="phone-bar flex h-14 items-center gap-1.5 px-2">
+          {/* An import or a saving problem can need another row on a small phone. */}
+          <div
+            className={`phone-bar flex items-center gap-1.5 px-2 ${photoSteps ? 'min-h-14 flex-wrap' : 'h-14'}`}
+          >
             <button
               type="button"
               onClick={onBack}
@@ -543,6 +551,7 @@ export function TopBar({
             </button>
             {title}
             <ProgressSlot />
+            {photoSteps}
             {/* Filters belong to the list of the photos. */}
             {photoPosition ? null : (
               <button

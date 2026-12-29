@@ -509,6 +509,7 @@ See [People and agents](agents.md#the-assistant-in-arciva) for what the chat kno
 
 ## Controls on photos
 
+- `PhotoSteps.tsx` puts **Previous photo** and **Next photo** together just after the position. In the library and in a project they sit outside the photo, in the header on a phone and below the photo on a desktop. The pair stays in place at the ends of the list, with one button disabled. A single photo needs neither button.
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
 - `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
 - `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead (`.histogram-bar`): curves with the numbers below, and beside them in a window of at most 900 px in height. A line for the data of the camera keeps its room without them.

@@ -114,6 +114,7 @@ import {
   type QuickFixGroupKey,
 } from './quickFixState'
 import { applyLook, onlySetsProfile, setsProfile, type Look } from './lookSteps'
+import PhotoSteps from '../../components/PhotoSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
 import {
   buildMetadataRows,
@@ -4074,7 +4075,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         selectedIds={selectedPhotoIds}
         onSelect={handlePhotoSelect}
         onMenu={openPhotoMenu}
-        paginatorRef={paginatorRef}
         zoom={detailZoom}
         minZoom={DETAIL_MIN_ZOOM}
         maxZoom={DETAIL_MAX_ZOOM}
@@ -4269,6 +4269,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
+  const photoOpen = Boolean(currentPhoto && (photoShown || photoPanel))
+  const usingPhotoTool = Boolean(cropping || localTool || lineTool?.active)
+  const photoSteps = useMemo(
+    () =>
+      photoOpen ? (
+        <PhotoSteps
+          ref={paginatorRef}
+          index={current}
+          count={visible.length}
+          onChange={goTo}
+          resting={usingPhotoTool}
+        />
+      ) : null,
+    [photoOpen, current, visible.length, goTo, usingPhotoTool]
+  )
   const photoPosition = finder.meaning.unanswered || !visible.length
     ? ''
     : [
@@ -4344,7 +4359,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suggested={withSuggestion([currentPhoto]).length}
         suggestsDelete={Boolean(canDiscard) && openDiscard(currentPhoto)}
         onUseSuggestion={() => acceptAiRatings([currentPhoto])}
-        position={photoPosition}
+        position={isMobileLayout ? undefined : photoPosition}
+        photoSteps={isMobileLayout ? undefined : photoSteps}
         photoActions={isMobileLayout ? undefined : photoActions}
         onChange={(patch) => mark(resolveActionTargetIds(currentPhoto.id), patch)}
       />
@@ -4488,11 +4504,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       >
         {photoOnly ? null : (
           <TopBar
-            photoPosition={
-              photoPanel || (isMobileLayout && view === 'detail' && currentPhoto)
-                ? photoPosition
-                : undefined
-            }
+            photoPosition={isMobileLayout && photoOpen ? photoPosition : undefined}
+            photoSteps={isMobileLayout ? photoSteps : undefined}
             projectName={projectName}
             onBack={goBack}
             onRename={handleRename}

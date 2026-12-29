@@ -58,7 +58,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Zoom | On the photo, bottom right | Pinch and double tap | SCREEN-6 |
 | Before and after | On the photo, top right | The same | SCREEN-6 |
 | Histogram | Above the tools while "Edit" is open, else on the photo, bottom left | On the photo, top left, with a switch beside undo | SCREEN-6 |
-| Which photo of how many | Below the photo | In the header, under the title | SCREEN-7 |
+| Which photo of how many, then the arrows for the previous and next photo | Below the photo | In the header, with the position under the title, even on its side | SCREEN-7, INPUT-1, PHOTO-9 |
 | Parts of the edits: Develop, Looks, Light, Color, Crop, Detail, Retouch | Below the layers, above the tools, each with a symbol and a word | First row of the panel. The row below has the tools of the part, and undo at its end | EDIT-7 |
 | Versions of the edits, "Reset all" | Beside each other above the tools | Below the tools of every part | EDIT-8 |
 | Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
@@ -170,13 +170,13 @@ Desktop                                                    Phone
 - Header: "Import", filled.
 - Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the size of the tiles, the view, the order, and the filters. Smart albums stand between them and the photos. On a phone, the view and the smart albums are in sight while the filters are open. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
 - Choosing begins with "Select", and on a desktop also with the circle on a tile, Ctrl or Shift. The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
-- An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in. On a phone, the actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
+- An open photo (`PhotoViewer.tsx`) fills the window. At the top are the way back, the name, the assistant, "Info", "Export" and "Move to trash". Below the photo are the position and arrows, "Add to project", turning and the projects it is in. On a phone, the position and arrows move to the header. The actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
 
 ## Views that fill the window
 
 | View | Way out | Controls |
 | --- | --- | --- |
-| Open photo of the library or the trash, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects, on a phone the actions |
+| Open photo of the library or the trash, `PhotoViewer.tsx` | Back, top left | Name at the top. Position and arrows below the photo beside the projects, on a phone at the top with the actions below the photo |
 | Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. During playback they hide after three seconds unless a control has keyboard focus |
 | Editor of a collage, `CreationEditor.tsx` | Back, top left | The header shows the title, save state (where space allows), import ring, "Export", assistant and menu in that order. On a phone, "Export…" moves into the menu and the ring stays in the header in both orientations. The panel is on the right, or below the page on an upright phone |

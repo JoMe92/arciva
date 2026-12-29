@@ -105,7 +105,7 @@ function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<vo
 
 function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   const { token } = visit
-  const [open, setOpen] = useState<{ number: number; among: number[] } | null>(null)
+  const [open, setOpen] = useState<{ number: number; among: ReadonlySet<number> } | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [sending, setSending] = useState(false)
   const sent = !!gallery.me?.sent
@@ -324,7 +324,10 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                   selecting={isSelecting}
                   onToggle={(range) => toggle(photo, range)}
                   onOpen={() =>
-                    setOpen({ number: photo.number, among: shown.map(({ number }) => number) })
+                    setOpen({
+                      number: photo.number,
+                      among: new Set(shown.map(({ number }) => number)),
+                    })
                   }
                 />
               ))}
@@ -437,7 +440,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         <Viewer
           visit={visit}
           gallery={gallery}
-          photos={photos.filter((photo) => open.among.includes(photo.number))}
+          photos={photos.filter((photo) => open.among.has(photo.number))}
           number={open.number}
           onOpen={(number) => setOpen({ ...open, number })}
           onClose={() => setOpen(null)}

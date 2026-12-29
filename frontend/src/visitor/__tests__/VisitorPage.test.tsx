@@ -211,6 +211,22 @@ it('takes many marks back that the host refuses', async () => {
   await waitFor(() => expect(pressed()).toEqual([false, true, false]))
 })
 
+it('keeps the filtered photos in the viewer when one is deselected', async () => {
+  answers['GET '] = () =>
+    json(named({ photos: [1, 2, 3].map((n) => ({ ...photo(n), chosen: n !== 2 })) }))
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByText('Selected 2'))
+  fireEvent.click(screen.getByRole('button', { name: 'Open photo 1' }))
+  const viewer = screen.getByRole('dialog', { name: 'Photo 1 of 2' })
+  fireEvent.keyDown(viewer, { key: ' ' })
+  await waitFor(() =>
+    expect(calls).toContainEqual(['PUT', '/marks/1', { chosen: false, stars: 0 }])
+  )
+  fireEvent.keyDown(viewer, { key: 'ArrowRight' })
+  expect(viewer).toHaveAccessibleName('Photo 2 of 2')
+  expect(within(viewer).getByRole('button', { name: 'Selected' })).toBeInTheDocument()
+})
+
 it('selects the open photo with the space bar', async () => {
   answers['GET '] = () => json(named())
   render(<VisitorPage token="secret" />)

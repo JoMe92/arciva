@@ -145,6 +145,20 @@ it('waits for the open photo, including when it fails', async () => {
   expect(tile).toHaveAttribute('src', '/wait-for-the-preview')
 })
 
+it('retains the last 1,024 pairs of addresses after visiting 50,000 photos', () => {
+  const history = new RecentImages('first')
+  for (let i = 1; i <= 50_000; i++) history.note(`/thumb/${i}`, `/medium/${i}`)
+  const hits = (prefix: string, count: number) => {
+    let found = 0
+    for (let i = 50_000; i > 50_000 - count; i--)
+      if (history.get(`/${prefix}/${i}`) === `/medium/${i}`) found++
+    return found
+  }
+  expect(hits('thumb', 128)).toBe(128)
+  expect(hits('thumb', 50_000)).toBe(1024)
+  expect(hits('medium', 50_000)).toBe(1024)
+})
+
 it('spends the pixel budget on the selected file and releases it after a failed decode', async () => {
   vi.useFakeTimers()
   vi.stubGlobal('navigator', { deviceMemory: 2 })
@@ -167,7 +181,8 @@ it('spends the pixel budget on the selected file and releases it after a failed 
     Object.defineProperties(img, {
       naturalWidth: { value: 256 },
       naturalHeight: { value: 256 },
-      currentSrc: { value: `/big${i + 1}` },
+      // currentSrc is absolute, even when the API base is a relative path.
+      currentSrc: { value: new URL(`/big${i + 1}`, document.baseURI).href },
     })
     img.decode = vi.fn(
       () =>

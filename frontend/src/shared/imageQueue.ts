@@ -124,8 +124,17 @@ function begin(image: HTMLImageElement, tile: Tile, ahead: boolean) {
 function filePixels(image: HTMLImageElement) {
   const { naturalWidth, naturalHeight, currentSrc } = image
   if (!naturalWidth || !naturalHeight) return 256 * 256
-  const candidate = image.srcset.split(', ').find((entry) => entry.startsWith(currentSrc + ' '))
-  const width = candidate ? parseInt(candidate.slice(currentSrc.length + 1), 10) : naturalWidth
+  let width = naturalWidth
+  for (const entry of image.srcset.split(', ')) {
+    const split = entry.lastIndexOf(' ')
+    if (split < 0 || !entry.endsWith('w')) continue
+    // The API base can be relative. currentSrc always includes the origin.
+    const src = entry.slice(0, split)
+    if (src === currentSrc || new URL(src, image.baseURI).href === currentSrc) {
+      width = parseInt(entry.slice(split + 1), 10) || naturalWidth
+      break
+    }
+  }
   return Math.ceil((width * width * naturalHeight) / naturalWidth)
 }
 

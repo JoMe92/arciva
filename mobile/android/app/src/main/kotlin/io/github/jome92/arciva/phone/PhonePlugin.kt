@@ -190,14 +190,16 @@ class PhonePlugin : Plugin() {
             val ids = call.getArray("photos")?.toList<String>().orEmpty().distinct()
             val store = LibraryStore(LibraryDatabase.of(context))
             val files = ids.associateWith { filesOf(store, it) }.filterValues { it.isNotEmpty() }
-            val answer = JSObject().put("kept", ids.size - files.size)
             fun end(allowed: Boolean) {
+                // Android may have moved only some of them. What is still in the gallery is not gone.
+                val gone = if (allowed) goneOf(files) else emptySet()
                 if (allowed) {
-                    store.markGone(RuleOwners.PHONE, files.keys)
+                    store.markGone(RuleOwners.PHONE, gone)
                     PhoneMedia.forget()
                     LibraryEvents.changed()
                 }
-                call.resolve(answer.put("photos", JSArray(if (allowed) files.keys else emptySet<String>())).put("cancelled", !allowed))
+                val kept = if (allowed) ids.size - gone.size else ids.size - files.size
+                call.resolve(JSObject().put("photos", JSArray(gone)).put("kept", kept).put("cancelled", !allowed))
             }
             if (files.isEmpty()) return@execute end(allowed = true)
             val request = MediaStore.createTrashRequest(context.contentResolver, files.values.flatten().map(PhonePhoto::uri), true)
@@ -206,6 +208,12 @@ class PhonePlugin : Plugin() {
         } catch (error: RuntimeException) {
             call.reject("The photos cannot be deleted from this phone.", error)
         }
+    }
+
+    /** Photos without any file in the gallery now. None if Android does not say it. The next look finds them. */
+    private fun goneOf(files: Map<String, List<PhonePhoto>>): Set<String> {
+        val there = PhoneMedia(context).read(files.values.flatten().map { it.spot.mediaId })?.map(PhonePhoto::spot)?.toSet() ?: return emptySet()
+        return files.filterValues { list -> list.none { it.spot in there } }.keys
     }
 
     /** All files of a photo. None if one of them cannot go, or was changed since the library has seen it. */

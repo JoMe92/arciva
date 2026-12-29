@@ -396,6 +396,25 @@ it('knows screenshots by their album, and no other kind', async () => {
   nothingAsked()
 })
 
+it('deletes a project after its name, and keeps the photos', async () => {
+  await open('/')
+  fireEvent.contextMenu(await screen.findByTestId(`project-card-open-${PROJECT}`), { button: 2 })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete project…' }))
+  const dialog = await screen.findByRole('dialog', { name: /^Delete project/ })
+  expect(dialog).toHaveTextContent('The photos stay in Arciva and in the gallery.')
+  // There is no trash of Arciva.
+  expect(within(dialog).queryByRole('radio')).toBeNull()
+  const remove = within(dialog).getByRole('button', { name: 'Delete project' })
+  expect(remove).toBeDisabled()
+  fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Trip' } })
+  fireEvent.click(remove)
+  await waitFor(() =>
+    expect(phone.rows('SELECT * FROM projects WHERE title = ?', 'Trip')).toEqual([])
+  )
+  expect(stateOf(PHOTO)).toBe('here')
+  nothingAsked()
+})
+
 it('removes a photo from Arciva, and brings it back with its stars', async () => {
   await open('/library')
   phone.db.exec(`UPDATE inProjects SET rating = 4`)

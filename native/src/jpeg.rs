@@ -1,13 +1,104 @@
-//! JPEG encoding on all processor cores.
+//! JPEG encoding on all processor cores and reading parts of large photos.
 
-use image::RgbImage;
+use image::{metadata::Orientation, RgbImage};
 use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
 use rayon::prelude::*;
+use std::io::{BufRead, Seek, SeekFrom};
+use zune_jpeg::zune_core::{colorspace::ColorSpace, options::DecoderOptions};
+use zune_jpeg::{JpegDecoder, SampleRatios, ScanlineReadStatus, ScanlineStatus};
 
 /// Smaller photos are encoded in one piece, with Huffman tables made for them.
 const MIN_PIXELS_PER_BAND: u32 = 1_000_000;
 const START_OF_FRAME: u8 = 0xC0;
 const START_OF_SCAN: u8 = 0xDA;
+
+/// The same decoder as `image`, with just a stripe of decoded pixels in memory.
+pub struct Scanlines<R> {
+    decoder: JpegDecoder<R>,
+    pub size: (u32, u32),
+}
+
+impl<R: BufRead + Seek> Scanlines<R> {
+    pub fn open(mut input: R) -> Option<Self> {
+        // We stop before the last row, so check for a truncated file up front.
+        input.seek(SeekFrom::End(-2)).ok()?;
+        let mut end = [0; 2];
+        input.read_exact(&mut end).ok()?;
+        if end != [0xFF, 0xD9] {
+            return None;
+        }
+        input.rewind().ok()?;
+        // Progressive and separate component scans buffer the whole image. Require
+        // SOF0 and one scan of all three components within the first buffer.
+        let header = input.fill_buf().ok()?;
+        let (_, scan) = find_segments(header)?;
+        // A scan header starts with the marker, length, then component count.
+        if *header.get(scan)?.get(4)? != 3 {
+            return None;
+        }
+        let options = DecoderOptions::default()
+            .set_strict_mode(true)
+            .set_max_width(u16::MAX as usize)
+            .set_max_height(u16::MAX as usize)
+            .jpeg_set_out_colorspace(ColorSpace::RGB);
+        let mut decoder = JpegDecoder::new_with_options(input, options);
+        decoder.decode_headers().ok()?;
+        let info = decoder.info()?;
+        let orientation = decoder
+            .exif()
+            .and_then(|exif| Orientation::from_exif_chunk(exif));
+        if !info.sof.is_sequential_dct()
+            || info.pixel_density != 8
+            || info.components != 3
+            || decoder.input_colorspace()? != ColorSpace::YCbCr
+            || !matches!(
+                info.sample_ratio,
+                SampleRatios::None | SampleRatios::H | SampleRatios::HV
+            )
+            || !info.gain_map_info.is_empty()
+            || info.multi_picture_information.is_some()
+            || decoder.icc_profile().is_some()
+            || orientation.is_some_and(|o| o != Orientation::NoTransforms)
+        {
+            return None;
+        }
+        Some(Self {
+            decoder,
+            size: (info.width.into(), info.height.into()),
+        })
+    }
+
+    pub fn read(mut self, [x, y, width, height]: [u32; 4]) -> Option<RgbImage> {
+        let mut scan = self.decoder.scanline_output();
+        if scan.start().ok()? != ScanlineStatus::Ready {
+            return None;
+        }
+        // Each call can stop at a codec block boundary. Earlier rows still have
+        // to pass through the decoder, but no rows below this part are requested.
+        while scan.output_scanline() < y as usize {
+            let left = y as usize - scan.output_scanline();
+            if !matches!(
+                scan.skip_scanlines(left).ok()?,
+                ScanlineReadStatus::RowsProcessed { rows: 1.. }
+            ) {
+                return None;
+            }
+        }
+        let stride = scan.output_row_bytes()?;
+        let mut row = vec![0; stride];
+        let mut pixels = RgbImage::new(width, height);
+        for dst in pixels.chunks_exact_mut(width as usize * 3) {
+            if scan.read_scanlines(&mut row, stride).ok()?
+                != (ScanlineReadStatus::RowsProcessed { rows: 1 })
+            {
+                return None;
+            }
+            let start = x as usize * 3;
+            dst.copy_from_slice(row.get(start..start + dst.len())?);
+        }
+        Some(pixels)
+    }
+}
 
 /// The JPEG format allows restart markers, after which decoding does not depend on
 /// what came before. So a photo can be cut into bands that are encoded in parallel.
@@ -67,20 +158,20 @@ pub fn encode(
     for (index, band) in bands.iter().enumerate() {
         let (frame, scan) = find_segments(band).ok_or("unexpected JPEG structure")?;
         if index == 0 {
-            jpeg.extend_from_slice(&band[..scan]);
+            jpeg.extend_from_slice(&band[..scan.end]);
             // Marker, length and precision come before the height.
             jpeg[frame + 5..frame + 7].copy_from_slice(&height.to_be_bytes());
         } else {
             jpeg.extend_from_slice(&[0xFF, 0xD0 + ((index - 1) % 8) as u8]);
         }
-        jpeg.extend_from_slice(&band[scan..band.len() - 2]);
+        jpeg.extend_from_slice(&band[scan.end..band.len() - 2]);
     }
     jpeg.extend_from_slice(&[0xFF, 0xD9]);
     Ok(jpeg)
 }
 
-/// Positions of the frame header and of the compressed data.
-fn find_segments(jpeg: &[u8]) -> Option<(usize, usize)> {
+/// Start of the baseline frame and extent of the first scan header.
+fn find_segments(jpeg: &[u8]) -> Option<(usize, std::ops::Range<usize>)> {
     let mut frame = None;
     let mut at = 2;
     loop {
@@ -92,7 +183,7 @@ fn find_segments(jpeg: &[u8]) -> Option<(usize, usize)> {
         }
         let next = at + 2 + u16::from_be_bytes([high, low]) as usize;
         if marker == START_OF_SCAN {
-            return Some((frame?, next));
+            return Some((frame?, at..next));
         }
         at = next;
     }
@@ -101,6 +192,37 @@ fn find_segments(jpeg: &[u8]) -> Option<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn scanlines_require_an_upright_single_scan_jpeg() {
+        let make = |orientation, progressive, separate, profile| {
+            let mut jpeg = Vec::new();
+            let mut encoder = Encoder::new(&mut jpeg, 94);
+            encoder.set_progressive(progressive);
+            encoder.set_optimized_huffman_tables(separate);
+            let mut exif = *b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x01\0\0\0\0\0\0\0";
+            exif[18] = orientation;
+            encoder.add_exif_metadata(&exif).unwrap();
+            if profile {
+                encoder.add_icc_profile(b"profile").unwrap();
+            }
+            encoder
+                .encode(&[80; 48 * 48 * 3], 48, 48, ColorType::Rgb)
+                .unwrap();
+            jpeg
+        };
+        let supported = |bytes: &[u8]| Scanlines::open(Cursor::new(bytes)).is_some();
+        let plain = make(1, false, false, false);
+        assert!(supported(&plain));
+        assert!(!supported(&plain[..plain.len() - 3]));
+        assert!(!supported(b"not a JPEG"));
+        assert!(!supported(&make(6, false, false, false)));
+        assert!(!supported(&make(2, false, false, false)));
+        assert!(!supported(&make(1, true, false, false)));
+        assert!(!supported(&make(1, false, true, false)));
+        assert!(!supported(&make(1, false, false, true)));
+    }
 
     #[test]
     fn bands_show_the_same_photo() {

@@ -28,6 +28,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use std::collections::HashMap;
+use std::io::{BufReader, Cursor};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 
@@ -181,6 +182,35 @@ fn export_photo(
         Ok(size)
     })
     .map_err(|e: String| PyValueError::new_err(e))
+}
+
+/// A 1:1 JPEG detail, or None to use FinishedPhoto. As in FinishedPhoto.region,
+/// rect is fractional and long_edge is the displayed width of the whole photo.
+#[pyfunction]
+#[pyo3(signature = (source, edits, quarters, rect, long_edge))]
+fn try_jpeg_region(
+    py: Python<'_>,
+    source: Source,
+    edits: Option<String>,
+    quarters: u8,
+    rect: [f64; 4],
+    long_edge: u32,
+) -> Option<Py<PyBytes>> {
+    let jpeg = guarded(py, || {
+        let edits = edits.as_deref();
+        Ok::<_, String>(match source {
+            Source::Bytes(bytes) => {
+                photo::jpeg_region(Cursor::new(bytes), edits, quarters, rect, long_edge)
+            }
+            Source::Path(path) => {
+                let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+                let reader = BufReader::with_capacity(128 * 1024, file);
+                photo::jpeg_region(reader, edits, quarters, rect, long_edge)
+            }
+        })
+    })
+    .ok()??;
+    Some(PyBytes::new(py, &jpeg).unbind())
 }
 
 /// A photo with Quick Fix adjustments (JSON) in full size, to cut parts from.
@@ -666,6 +696,7 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<LinearPhoto>()?;
     module.add_function(wrap_pyfunction!(limit_pixels, module)?)?;
     module.add_function(wrap_pyfunction!(process_photo, module)?)?;
+    module.add_function(wrap_pyfunction!(try_jpeg_region, module)?)?;
     module.add_function(wrap_pyfunction!(merge_photos, module)?)?;
     module.add_function(wrap_pyfunction!(export_photo, module)?)?;
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;

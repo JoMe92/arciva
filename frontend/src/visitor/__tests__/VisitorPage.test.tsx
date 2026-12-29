@@ -199,6 +199,33 @@ it('selects by tapping the photos, and many with one request', async () => {
   expect(screen.getByRole('button', { name: 'Open photo 1' })).toBeInTheDocument()
 })
 
+it('uses the latest tap as the start of a backwards range', async () => {
+  answers['GET '] = () => json(named())
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 4' }), { shiftKey: true })
+  await waitFor(() => expect(pressed()).toEqual([false, false, false, true]))
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 2' }), { shiftKey: true })
+  await waitFor(() => expect(pressed()).toEqual([false, true, true, true]))
+  expect(calls.slice(1)).toEqual([
+    ['PUT', '/marks/4', { chosen: true, stars: 0 }],
+    ['PUT', '/marks', { numbers: [2, 3], chosen: true }],
+  ])
+})
+
+it('clears only selected photos visible under the comments filter', async () => {
+  answers['GET '] = () =>
+    json(named({ photos: [1, 2].map((n) => ({ ...photo(n), chosen: true })) }))
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByText('With comments 1'))
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection (1)' }))
+  await waitFor(() =>
+    expect(calls).toContainEqual(['PUT', '/marks', { numbers: [2], chosen: false }])
+  )
+  expect(screen.getByText('Selected 1')).toBeInTheDocument()
+})
+
 it('takes many marks back that the host refuses', async () => {
   answers['GET '] = () =>
     json(named({ photos: [photo(7), { ...photo(1), chosen: true }, photo(2)] }))

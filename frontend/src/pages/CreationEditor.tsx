@@ -12,9 +12,11 @@ import AddPhotosDialog from '../features/creations/AddPhotosDialog'
 import {
   arrange,
   formatOf,
+  itemName,
   MAX_ITEMS,
   MAX_PAGES,
   moved,
+  needsItemPicker,
   newPhoto,
   newText,
   photoIdsOf,
@@ -34,10 +36,12 @@ import { usePictures } from '../features/creations/usePictures'
 import { ProgressSlot } from '../features/hub/progressSlot'
 import { pageSeconds } from '../features/creations/videoLength'
 import MusicDialog, { SOUNDS_KEY } from '../features/creations/MusicDialog'
+import { UndoIcon } from '../features/workspace/components/EditActions'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   CopyIcon,
+  ExportIcon,
   LayoutListIcon,
   PlusIcon,
 } from '../features/workspace/components/icons'
@@ -57,6 +61,7 @@ import TrashIcon from '../shared/icons/TrashIcon'
 import { isTyping, keyLabel } from '../shared/keyboard'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
+import './CreationEditor.css'
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: t('Saved'),
@@ -113,6 +118,9 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const { document: doc, change } = draft
   const { size, pages } = doc
   const [pageShown, setPageShown] = useState(0)
+  const preview = useRef<HTMLDivElement>(null)
+  const settings = useRef<HTMLElement>(null)
+  const [pageWidth, setPageWidth] = useState(0)
   const [chosenItem, setChosenItem] = useState<number | null>(null)
   const [spacing, setSpacing] = useState<Spacing>(() => spacingOf(pages[0], size))
   const [safeShown, setSafeShown] = useState(false)
@@ -131,6 +139,19 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const page = pages[current]
   const chosen = chosenItem !== null && chosenItem < page.items.length ? chosenItem : null
   const covered = formatOf(size)?.covered
+  const picker = needsItemPicker(page.items, size, pageWidth)
+  const position = t('{value} of {length}', { value: current + 1, length: pages.length })
+
+  // A new selection starts with its own tools, even after scrolling down the page settings.
+  useEffect(() => {
+    if (settings.current) settings.current.scrollTop = 0
+  }, [chosen, current])
+
+  const done = () => {
+    setChosenItem(null)
+    preview.current?.focus({ preventScroll: true })
+    preview.current?.scrollIntoView?.({ block: 'nearest' })
+  }
 
   const photosHere = useMemo(() => {
     const ids = new Set(photoIdsOf([page]))
@@ -300,7 +321,16 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const canExport = photoIdsOf(pages).length > 0
   const openExport = () => setExporting(true)
   const pageItems = [
-    ...(compact && canExport ? [{ key: 'export', label: t('Export…'), onSelect: openExport }] : []),
+    ...(compact && canExport
+      ? [
+          {
+            key: 'export',
+            label: t('Export…'),
+            icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
+            onSelect: openExport,
+          },
+        ]
+      : []),
     ...(pages.length > 1
       ? [
           {
@@ -388,6 +418,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     : { to: '/creations', label: t('To all drafts') }
 
   const beside = !compact || short
+  const icons = compact || narrow
   const problem =
     saveState === 'conflict' ? (
       t('This draft was changed on another device. Your changes here are not saved.')
@@ -402,7 +433,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     </button>
   )
   return (
-    <div className="app-screen flex flex-col bg-surface-subtle text-text">
+    <div className="draft-editor app-screen flex min-w-0 flex-col overflow-y-auto bg-surface-subtle text-text">
       <header
         inert={loggingOut}
         className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface"
@@ -502,11 +533,18 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
 
       <main
         inert={loggingOut}
-        className={`safe-x flex min-h-0 flex-1 ${beside ? 'flex-row' : 'flex-col'}`}
+        className={`draft-work safe-x flex min-w-0 flex-1 overflow-y-auto ${beside ? 'flex-row' : 'flex-col'}`}
       >
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          ref={preview}
+          role="group"
+          aria-label={t('Page')}
+          tabIndex={-1}
+          className="draft-page flex min-h-0 min-w-0 flex-1 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+        >
           <div className="min-h-0 flex-1">
             <Stage
+              onWidth={setPageWidth}
               size={size}
               page={page}
               pictures={pictures}
@@ -519,29 +557,31 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
               onRemove={removeItem}
             />
           </div>
-          <div className="flex flex-none items-center justify-between gap-1 border-t border-border bg-surface px-2 py-1">
-            <div className="flex">
+          <div className="draft-actions flex flex-none flex-wrap items-center justify-between gap-1 border-t border-border bg-surface px-2 py-1">
+            <div className="flex gap-1">
               <button
                 type="button"
                 onClick={undo}
                 disabled={!undo}
-                className="btn btn--plain btn--compact"
+                aria-label={t('Undo')}
+                className={icons ? 'icon-button' : 'btn btn--plain btn--compact'}
                 title={keyLabel(t('Undo (Ctrl + Z)'))}
               >
-                {t('Undo')}
+                {icons ? <UndoIcon className="h-5 w-5" /> : t('Undo')}
               </button>
               <button
                 type="button"
                 onClick={redo}
                 disabled={!redo}
-                className="btn btn--plain btn--compact"
+                aria-label={t('Redo')}
+                className={icons ? 'icon-button' : 'btn btn--plain btn--compact'}
                 title={keyLabel(t('Redo (Ctrl + Shift + Z)'))}
               >
-                {t('Redo')}
+                {icons ? <UndoIcon className="h-5 w-5 -scale-x-100" /> : t('Redo')}
               </button>
             </div>
             {pages.length > 1 ? (
-              <div className="flex items-center">
+              <div className="ml-auto flex min-w-0 items-center">
                 <button
                   type="button"
                   aria-label={t('Previous page')}
@@ -554,12 +594,13 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 </button>
                 <button
                   type="button"
+                  aria-label={`${t('All pages')}, ${position}`}
                   title={t('All pages')}
                   onClick={() => setAllShown(true)}
                   className="btn btn--plain btn--compact px-2"
                 >
                   <span aria-live="polite" className="text-footnote tabular-nums">
-                    {t('{value} of {length}', { value: current + 1, length: pages.length })}
+                    {position}
                   </span>
                 </button>
                 <button
@@ -578,9 +619,10 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         </div>
 
         <aside
+          ref={settings}
           aria-label={t('Settings')}
-          className={`flex-none space-y-4 overflow-y-auto border-border bg-surface p-4 ${
-            beside ? 'w-72 border-l lg:w-80' : 'safe-bottom h-[38dvh] border-t'
+          className={`draft-settings min-w-0 flex-none space-y-4 overflow-y-auto border-border bg-surface p-4 ${
+            beside ? 'w-72 max-w-[48%] border-l lg:w-80' : 'safe-bottom h-[42%] border-t'
           }`}
         >
           {missingHere ? (
@@ -606,6 +648,26 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
               </button>
             </div>
           ) : null}
+          {picker ? (
+            <label className="field-label">
+              {t('Edit on this page')}
+              <select
+                className="field"
+                value={chosen ?? ''}
+                onChange={({ target }) => {
+                  if (target.value) setChosenItem(Number(target.value))
+                  else done()
+                }}
+              >
+                <option value="">{t('Page')}</option>
+                {page.items.map((item, index) => (
+                  <option key={index} value={index}>
+                    {index + 1}. {itemName(item, names)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {chosen !== null ? (
             <ItemPanel
               key={`${current} ${chosen}`}
@@ -620,7 +682,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 setChosenItem(to)
               }}
               onRemove={() => removeItem(chosen)}
-              onDone={() => setChosenItem(null)}
+              onDone={done}
             />
           ) : (
             <>

@@ -48,8 +48,13 @@ Walk through tasks, not through pages. A task is what somebody came for:
 - Edit one photo with sliders, a crop and a layer, and take a step back
 - Find a photo from last year in the library
 - Change a setting and come back
+- Open a photo book with at least three pages, go to the last one and back, choose a small photo by name and return to the page
 
 Do each one also with something going wrong: without a connection, with a slow one, with a file that cannot be read, and by leaving in the middle.
+
+In a project, select two photos and tab to each divider. Resize it, collapse it, try the arrow towards the closed side, then reopen it. The focus, photo and selection stay put (SCREEN-9). With a brush active, check the bracket keys on a layout that uses AltGr. Only the brush size should change (LAYER-5).
+
+In the [draft editor](screens.md#draft-editor), leave a page notice open at 360 × 640. Repeat at 200 % with German text. Check that the page has a visible preview and that Undo, Redo and all three page controls fit. Choose a tiny or covered photo and check that **Done** brings the page back into view. Open the page overview and export dialog in both orientations (SCREEN-12).
 
 Repeat the critical step using only [roles, names and states](agents.md#reading-the-screen). Try it in English and German. If the task is available through chat, compare the target, the decision and the result with the direct route. For example, [moving two photos](designing.md#two-photos-in-the-library) requires a question only on the chat route.
 

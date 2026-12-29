@@ -1,9 +1,8 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { CreationItem, CreationPage, CreationSize } from '../../shared/api/creations'
 import { isDeleteKey } from '../../shared/keyboard'
-import { itemAt, moveItem, resizeItem, type Corner, type Guides } from './document'
+import { itemAt, itemName, moveItem, resizeItem, type Corner, type Guides } from './document'
 import PageView, { placeStyle } from './PageView'
-import { t } from '../../shared/i18n'
 
 /** So near, in pixels of the screen, an edge meets a line. */
 const REACH = 6
@@ -46,6 +45,7 @@ export default function Stage({
   names,
   chosen,
   covered,
+  onWidth,
   onChoose,
   onChange,
   onRemove,
@@ -60,6 +60,7 @@ export default function Stage({
   chosen: number | null
   /** What other apps cover, as fractions of the height. */
   covered?: { top: number; bottom: number }
+  onWidth: (width: number) => void
   onChoose: (index: number | null) => void
   /** Changes with the same `step` are undone together. */
   onChange: (index: number, item: CreationItem, step: string) => void
@@ -69,6 +70,14 @@ export default function Stage({
   const gesture = useRef<Gesture | null>(null)
   const count = useRef(0)
   const [guides, setGuides] = useState<Guides>({})
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current
+    if (!frame) return
+    const observer = new ResizeObserver(([entry]) => onWidth(entry.contentRect.width))
+    observer.observe(frame)
+    return () => observer.disconnect()
+  }, [onWidth])
 
   const begin = (event: React.PointerEvent, index: number, corner: Corner | null = null) => {
     if (event.button !== 0 || gesture.current || !frameRef.current) return
@@ -89,7 +98,9 @@ export default function Stage({
       item: page.items[index],
       index,
       corner,
-      tapped: corner || at < 0 ? index : at,
+      // Tapping the extended target still chooses the small item. A second tap can
+      // reach the uppermost item, even though we paint the selection above it.
+      tapped: corner || index !== chosen || at < 0 ? index : at,
       started: false,
       step: `gesture ${count.current}`,
     }
@@ -143,7 +154,7 @@ export default function Stage({
   const item = chosen === null ? undefined : page.items[chosen]
   return (
     <div
-      className="flex h-full w-full items-center justify-center overflow-hidden p-6 select-none"
+      className="flex h-full w-full items-center justify-center overflow-hidden p-[24px] select-none"
       style={{ containerType: 'size' }}
       onPointerDown={() => onChoose(null)}
     >
@@ -174,11 +185,10 @@ export default function Stage({
             key={index}
             type="button"
             aria-pressed={index === chosen}
-            aria-label={
-              entry.type === 'text'
-                ? t('Text: {value}', { value: entry.text.split('\n')[0] || t('empty') })
-                : t('Photo: {value}', { value: names[entry.asset_id] ?? t('missing') })
-            }
+            aria-label={itemName(entry, names)}
+            onClick={(event) => {
+              if (event.detail === 0) onChoose(index)
+            }}
             onFocus={({ currentTarget }) => {
               // Reached with the keyboard. A pointer has chosen it already.
               if (!gesture.current && currentTarget.matches(':focus-visible')) onChoose(index)
@@ -186,15 +196,18 @@ export default function Stage({
             onKeyDown={(event) => press(event, index)}
             onPointerDown={(event) => begin(event, index)}
             {...handlers}
-            className={`absolute cursor-move touch-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-              index === chosen ? 'z-10 outline-2 outline-primary' : ''
+            className={`absolute -translate-x-1/2 -translate-y-1/2 cursor-move touch-none pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+              index === chosen ? 'z-10' : ''
             }`}
-            style={placeStyle(entry, size)}
+            style={placeStyle(
+              { ...entry, x: entry.x + entry.width / 2, y: entry.y + entry.height / 2 },
+              size
+            )}
           />
         ))}
         {item && chosen !== null ? (
           <div
-            className="pointer-events-none absolute z-20"
+            className="draft-handles pointer-events-none absolute z-20 outline-2 outline-primary"
             style={placeStyle(item, size)}
             data-testid="handles"
           >
@@ -206,7 +219,7 @@ export default function Stage({
                 aria-hidden="true"
                 onPointerDown={(event) => begin(event, chosen, corner)}
                 {...handlers}
-                className={`pointer-events-auto absolute flex h-8 w-8 touch-none items-center justify-center pointer-coarse:h-11 pointer-coarse:w-11 ${
+                className={`pointer-events-auto absolute flex h-8 w-8 touch-none items-center justify-center pointer-coarse:h-[44px] pointer-coarse:w-[44px] ${
                   corner.right ? 'right-0 translate-x-1/2' : 'left-0 -translate-x-1/2'
                 } ${corner.bottom ? 'bottom-0 translate-y-1/2' : 'top-0 -translate-y-1/2'}`}
                 style={{ cursor }}

@@ -57,7 +57,7 @@ On phones and wide screens the editor SHALL show unsaved changes immediately, ev
 - **THEN** the editor asks before losing the local version and the user can stay to save it as a copy
 
 ### Requirement: Import progress and export in the draft editor
-The header of a draft SHALL give access to a running import after the title, on both phones and wide screens. On a wide screen, "Export" SHALL come after the import progress and before the assistant. On a phone, the menu at the end of the header SHALL offer "Export…" when the draft contains a photo or video.
+The header of a draft SHALL give access to a running import after the title, on both phones and wide screens. On a wide screen, "Export" SHALL come after the import progress and before the assistant. On a phone, the menu at the end of the header SHALL offer "Export…" first when the draft contains a photo or video. The file formats and action buttons SHALL remain reachable at 200 % text size.
 
 #### Scenario: Edit a collage during an import on a desktop
 - **WHEN** a user opens a collage with the assistant enabled while photos are being prepared
@@ -67,6 +67,24 @@ The header of a draft SHALL give access to a running import after the title, on 
 - **WHEN** a user edits a collage on a phone in portrait or landscape during an import
 - **THEN** the ring in the header opens the import details and closing them returns to the collage
 - **AND** the user can open the export dialog from "More actions" without waiting for the import to finish
+
+### Requirement: Working on a draft with little room
+The editor SHALL keep the preview, Undo, Redo, page navigation and settings reachable with a device notice, in both phone orientations and with browser text at 200 %. It SHALL allow vertical scrolling when needed. A user SHALL be able to select and edit a small or covered item without dragging.
+
+#### Scenario: An upright phone with large text
+- **WHEN** a user opens a draft on a 360×640 phone with a device notice and 200 % text
+- **THEN** the preview and both history buttons have room, and no part of the editor requires horizontal scrolling
+- **AND** the user can reach the settings and open Export from the header menu for a draft with photos
+
+#### Scenario: A draft with several pages
+- **WHEN** a user moves to the next page, opens All pages from the page count and selects the first page
+- **THEN** the preview, position and available actions refer to the first page and focus returns to the page count
+- **AND** changing the page alone does not change the draft
+
+#### Scenario: A small or covered photo
+- **WHEN** less than 44 px of the width or height of an item is on the page, or another item covers its centre
+- **THEN** the user can choose it by name, enter its position and size and return to the page with Done
+- **AND** the resize handles stay separate, with one handle at the bottom right when both dimensions are under 44 px
 
 ### Requirement: Own drafts only
 The drafts of a project SHALL only be given to the account they belong to.

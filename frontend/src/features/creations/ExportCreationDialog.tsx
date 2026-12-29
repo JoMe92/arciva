@@ -180,9 +180,10 @@ export default function ExportCreationDialog({
           if (progress !== null) return
           void deliver()
         }}
-        className="space-y-2"
+        className="draft-export space-y-2"
       >
         <SegmentedChoice
+          wraps
           label={t('File')}
           name="creation-format"
           options={film ? FILM_FORMATS : FORMATS}
@@ -202,6 +203,7 @@ export default function ExportCreationDialog({
         {unit === 'mm' ? (
           <div>
             <SegmentedChoice
+              wraps
               label={t('Extra paper on each side')}
               labelled
               name="creation-bleed"

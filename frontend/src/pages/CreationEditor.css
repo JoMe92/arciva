@@ -1,0 +1,137 @@
+/* A notice or the assistant may use much of the screen. Size the page to what is left. */
+.draft-work {
+  container: draft / size;
+  min-height: 214px;
+}
+
+.draft-editor .phone-bar {
+  min-height: 0;
+  padding-block: 4px;
+}
+
+.draft-editor .phone-bar .field {
+  min-height: 44px;
+  padding-block: 0;
+}
+
+/* Keep the icon targets independent of the text size, like a compact phone header. */
+.draft-actions {
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.draft-editor .phone-bar .icon-button,
+.dialog-panel:has(.draft-export, .draft-overview) header .icon-button,
+.draft-actions .icon-button {
+  width: 44px;
+  height: 44px;
+}
+
+.draft-editor .phone-bar .icon-button svg,
+.dialog-panel:has(.draft-export, .draft-overview) header .icon-button svg,
+.draft-actions .icon-button svg {
+  max-width: 24px;
+  max-height: 24px;
+}
+
+.draft-actions .btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+/* In a low portrait view, scroll the settings with the page instead of shrinking the preview. */
+@container draft (height < 24rem) and (height < 430px) {
+  .draft-work.flex-col .draft-page {
+    flex: none;
+  }
+
+  .draft-work.flex-col .draft-page > :first-child {
+    height: max(160px, 55cqh);
+    flex: none;
+  }
+
+  .draft-work.flex-col .draft-settings {
+    height: auto;
+    overflow: visible;
+  }
+}
+
+.draft-settings {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+@container (width < 15rem) {
+  .draft-settings .btn {
+    min-height: 44px;
+    padding: 4px 12px;
+  }
+
+  .draft-settings .touch-panel div:has(> .slider-values) {
+    height: auto;
+    flex-wrap: wrap;
+  }
+
+  .draft-settings .touch-panel div:has(> .slider-values) > :first-child {
+    white-space: normal;
+  }
+
+  .draft-settings .slider-values {
+    margin-inline-start: auto;
+  }
+}
+
+/* Allow a separate grip only where it has room. Keep the active one through a resize. */
+.draft-handles {
+  container: item / size;
+}
+
+@container item (width < 44px) {
+  [data-corner$="left"]:not(:active) {
+    display: none;
+  }
+}
+
+@container item (height < 44px) {
+  [data-corner^="top"]:not(:active) {
+    display: none;
+  }
+}
+
+@media (max-width: 19rem) {
+  .dialog-panel:has(.draft-export, .draft-overview) > header,
+  .dialog-panel:has(.draft-export, .draft-overview) > header > div {
+    gap: 8px;
+  }
+
+  .dialog-panel:has(.draft-export, .draft-overview) > header {
+    padding: 12px 16px;
+  }
+
+  .draft-settings {
+    padding: 0.5rem;
+  }
+
+  .draft-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .draft-overview > li {
+    grid-column: 1;
+    padding-inline: 0;
+  }
+}
+
+/* At large text sizes the fixed header and buttons alone can fill a small screen. */
+@media (max-width: 17rem), (max-height: 22rem) {
+  .dialog-panel:has(.draft-export, .draft-overview) {
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-panel > :has(> .draft-export, > .draft-overview) {
+    flex: none;
+    overflow: visible;
+  }
+}

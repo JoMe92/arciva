@@ -201,6 +201,14 @@ The way out follows DLG-11: a view that is opened from a grid goes back with an 
 
 In the visitor view, each arrow leads to a neighbour in the current filter (INPUT-1). On a narrow phone the five stars get a row of their own so each keeps at least 44 × 44 px (SPACE-2). A tap, "Only the photo" or F hides the bars, arrows, marks and panel (INPUT-5). Put the focus on the viewer with a visible ring, and keep hidden controls out of reach of taps, Tab and screen readers (KEY-1, KEY-3). Escape brings the controls back before it leaves the photo.
 
+### Draft editor
+
+**SCREEN-12.** A [collage, book or film](../../openspec/specs/drafts/spec.md) keeps the page above its settings on an upright phone and beside them on a wide or low screen. Divide the room left after the notices and header. When there is too little height, allow vertical scrolling before the preview disappears. Keep the two curved arrows for Undo and Redo below the page on a phone. On a wide screen show the words. With more than one page, put Previous page, the page count and Next page together. The count opens **All pages**. Keep the group together if it needs another row.
+
+Keep the outline and corner handles aligned with the actual photo or text at any size. A touch target can extend beyond the item. Where two 44 px grips would overlap, keep one along that edge. An item smaller than 44 px in both directions has one grip at the bottom right. When an item is too small to tap or another item covers its centre, offer **Edit on this page** in the settings. The list uses the names of the photos and the first lines of the texts. **Done** brings back the page settings and returns focus to the preview. Position and size fields are the alternative to dragging (SPACE-2, INPUT-9, KEY-12).
+
+For a draft with photos or videos, **Export…** comes first in the phone menu. On a desktop **Export** follows the import ring (SCREEN-1, FB-5). Check the page overview and export dialog with large text in both orientations. Every page, format and action must remain reachable by touch and keyboard.
+
 ## Dialogs
 
 A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer with "Cancel" at the left of the action, or with "Done" alone where it saves by itself (DLG-10). On a phone it is a sheet at the bottom ([Dialog](components.md#dialog)).

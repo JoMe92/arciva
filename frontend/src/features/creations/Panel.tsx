@@ -48,7 +48,7 @@ function ColorChoice({
   onChange: (color: string, step?: string) => void
 }) {
   return (
-    <fieldset className="flex flex-wrap items-center gap-2.5">
+    <fieldset className="flex min-w-0 flex-wrap items-center gap-2.5">
       <legend className="field-label mb-1.5">{legend}</legend>
       {COLORS.map(({ color, name }) => (
         <button
@@ -147,7 +147,7 @@ function PlaceFields({
     />
   )
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid gap-3 @min-[15rem]:grid-cols-2">
       {field('x', t('From left'))}
       {field('y', t('From top'))}
       {field('width', t('Width'))}
@@ -201,6 +201,7 @@ function PhotoFields({
         </>
       ) : null}
       <SegmentedChoice
+        wraps
         label={video ? t('Video in its place') : t('Photo in its place')}
         name="fill"
         options={video ? FILL_VIDEO : FILL}
@@ -283,6 +284,7 @@ function TextFields({
         onChange={(value) => change({ size: roundTo(value, size.unit) }, 'text size')}
       />
       <SegmentedChoice
+        wraps
         label={t('Alignment')}
         name="align"
         options={ALIGN}
@@ -426,6 +428,7 @@ export function FilmPanel({
         />
       ) : null}
       <SegmentedChoice
+        wraps
         label={t('Transition')}
         name="transition"
         options={TRANSITIONS}
@@ -439,14 +442,14 @@ export function FilmPanel({
       />
       {film.music ? (
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="min-w-0 text-body">
               <span className="field-label block">{t('Music')}</span>
               <span className="block truncate">
                 {music ? music.title : music === null ? t('This music was deleted.') : '…'}
               </span>
             </p>
-            <div className="flex flex-none">
+            <div className="flex flex-wrap">
               <button type="button" onClick={onChooseMusic} className="btn btn--plain btn--compact">
                 {t('Change')}
               </button>
@@ -594,7 +597,7 @@ export function PagePanel({
         </select>
       </label>
       {!format || own ? (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 @min-[15rem]:grid-cols-2">
           <NumberField
             label={t('Width ({unit})', { unit: size.unit })}
             value={size.width}

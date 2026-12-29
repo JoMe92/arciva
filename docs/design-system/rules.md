@@ -79,6 +79,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SCREEN-9 | The panels beside a photo can be collapsed and resized with the mouse or keyboard. This device remembers the choice. A focused divider keeps the arrow keys even at a limit or when collapsed. The photo and selection stay put | [Panels](interactions.md#panels) | `toolKeys.test.tsx`, Eye |
 | SCREEN-10 | What stays in sight at an edge of a panel covers at most a quarter of its height, and is never the only content in sight. If the panel is too low for it, it scrolls with the rest, and a button in the title leads there: `PanelBar.tsx` | [Panel](components.md#panel) | `PanelBar.test.tsx` |
 | SCREEN-11 | On a phone, the social media image preview, all five ratios, background colours and main action fit together in both orientations. With large letters the whole sheet can scroll | [Social media image](screens.md#social-media-image) | `SocialMediaExportModal.test.tsx`, Audit |
+| SCREEN-12 | A draft keeps its page, Undo, Redo and page controls usable when notices, the assistant or large text leave little room. Tiny or covered items can be chosen by name. Export is first in the phone menu for a draft with media | [Draft editor](screens.md#draft-editor) | `CreationEditor.test.tsx`, `BookEditor.test.tsx`, `FilmEditor.test.tsx`, Eye |
 
 ## Frame of a page
 

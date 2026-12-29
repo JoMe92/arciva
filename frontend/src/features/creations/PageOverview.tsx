@@ -45,7 +45,7 @@ export default function PageOverview({
     >
       <ol
         aria-label={t('Pages')}
-        className={`grid gap-y-3 ${
+        className={`draft-overview grid gap-y-3 ${
           book ? 'grid-cols-2 gap-x-0 sm:grid-cols-4' : 'grid-cols-2 gap-x-3 sm:grid-cols-4'
         }`}
       >
@@ -66,7 +66,7 @@ export default function PageOverview({
             >
               <PageView size={size} page={page} pictures={pictures} missing={missing} />
             </button>
-            <div className="flex items-center justify-between">
+            <div className="draft-actions flex items-center justify-between">
               <button
                 type="button"
                 aria-label={t('Move {index} forward', { index: name(index) })}
@@ -77,7 +77,7 @@ export default function PageOverview({
               >
                 <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
               </button>
-              <span className="text-caption text-text-muted">{name(index)}</span>
+              <span className="text-center text-caption text-text-muted">{name(index)}</span>
               <button
                 type="button"
                 aria-label={t('Move {index} back', { index: name(index) })}

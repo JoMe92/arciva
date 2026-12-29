@@ -308,6 +308,7 @@ const texts: Texts = {
   empty: 'leer',
   'Text: {value}': 'Text: {value}',
   'Photo: {value}': 'Foto: {value}',
+  'Edit on this page': 'Auf dieser Seite bearbeiten',
   // features/creations/document.ts
   'Print ¦ printed on paper': 'Druck',
   'Social media': 'Soziale Medien',

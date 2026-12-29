@@ -213,7 +213,11 @@ A collage, a book or a film is a draft: Arciva keeps it, and you change it later
 1. Select photos in a project or in the library.
 2. Choose **New collage, book or film**: in a project under **Share** at the top or in the menu of a photo, in the library under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
-4. Arrange the page and choose **Export** in the header. On a phone, choose **⋮ → Export…**.
+4. Arrange the page and choose **Export** in the header. On a phone, choose **⋮ → Export…**. This is the first entry once the draft contains a photo or video. Choose the file format and press **Export**. If the device supports sharing, press **Share or save** when the files are ready.
+
+On a phone, the curved arrows under the preview undo and redo changes. For several pages, use the arrows beside the page number or tap the number to see **All pages**. With large text or a notice above the editor, scroll vertically to reach the settings.
+
+If a photo or text is tiny or covered, choose its name under **Edit on this page**. You can enter the exact size and position. A very small item has a single handle at the bottom right. Choose **Done** to return to the preview and the page settings.
 
 During an [import](importing.md#from-your-device), press the ring in the header to check how many photos are left without leaving the draft.
 

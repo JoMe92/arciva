@@ -743,11 +743,10 @@ class LibraryTest {
         photo("foreign", scope = "server me", state = PhotoRow.REMOVED)
         for ((number, id) in listOf("removed", "removed", "here", "foreign").withIndex()) place(id, number + 1L)
         assertEquals(setOf(1L, 2L), store.removed("").map { it.mediaId }.toSet())
-        // Now they are in the trash of the phone. The ones of others stay as they are.
-        store.markGone("", listOf("removed", "foreign", "unknown"))
-        assertTrue(store.removed("").isEmpty())
-        assertEquals("gone", one("SELECT state FROM photos WHERE id = 'removed'"))
-        assertEquals("removed", one("SELECT state FROM photos WHERE id = 'foreign'"))
+        // Now they are in the trash of the phone. Only the one that was not removed can come back by itself.
+        store.markGone("", listOf("removed", "here", "foreign", "unknown"))
+        assertEquals(setOf(1L, 2L), store.removed("").map { it.mediaId }.toSet())
+        assertEquals("removed gone removed", listOf("removed", "here", "foreign").joinToString(" ") { one("SELECT state FROM photos WHERE id = '$it'").toString() })
     }
 
     @Test

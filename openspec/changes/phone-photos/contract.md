@@ -133,6 +133,8 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | `checksum({ids})` | Reads the files and stores `sha256`. Answer: `{ids: {id: sha256}}` |
 | `status()` | `{version, scope, photos, waiting, gone, broken}`. `broken`: a file that could not be read was put aside, and the library is new. Photos that the user had removed get their row back as `removed` with the next `refresh`, and the backup does not send them before that either. `gone` leaves out photos that the server has |
 
+- `removedInGallery()` answers `{ids}`: the photos that the user has removed and whose files are in the gallery now.
+- `findLost()` looks at the gallery for the library without a server, if its file broke and the photos that were removed from it are not found yet. Otherwise it does nothing. The interface calls it before it asks an account about that library.
 - `loginMark({email})` answers `{mark}`: always the same text for the same email on this phone, however it was typed. The secret for it stays in the app. The interface keeps it as `login` in `facts`, and compares it.
 - `run` fails with the code `refused` (not one of these statements), `full`, `storage` or `failed`.
 - Rows are objects with the names of the columns. Long lists are read in pages.

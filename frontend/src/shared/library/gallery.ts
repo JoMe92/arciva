@@ -4,7 +4,15 @@ import type { Library } from './library'
 import { ITS_ID, keepCopies, withPhoneProject } from './phoneProject'
 import { MADE_HERE } from './projects'
 import { isDeleted, leftOut } from './leftOut'
-import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
+import {
+  marks as places,
+  NEW_ID,
+  parts,
+  refresh,
+  removedInGallery,
+  type Refreshed,
+  type Step,
+} from './rows'
 import { adopt, DROPPED } from './writes'
 
 /** Brings the rows, the gallery and the rules of the backup together. */
@@ -223,7 +231,10 @@ export type OddPhoto = {
   changed: boolean
 }
 
-/** Photos that are gone from the gallery, or that the server has in its trash or has deleted. */
+/**
+ * Photos that are gone from the gallery, that the server has in its trash or has deleted, or that
+ * the user has removed and that are still in the gallery.
+ */
 export async function photosInState(lib: Library, state: OddState): Promise<OddPhoto[]> {
   const rows = await lib.allRows<Omit<OddPhoto, 'changed'> & { changed: number }>(
     `SELECT id, name, taken, EXISTS (SELECT 1 FROM changes WHERE changes.photo = photos.id
@@ -232,7 +243,11 @@ export async function photosInState(lib: Library, state: OddState): Promise<OddP
     lib.scope,
     state
   )
-  return rows.map((row) => ({ ...row, changed: row.changed > 0 }))
+  // Nobody can bring back a photo whose file is in the trash of the phone.
+  const there = state === 'removed' && rows.length ? new Set(await removedInGallery()) : null
+  return rows
+    .filter(({ id }) => !there || there.has(id))
+    .map((row) => ({ ...row, changed: row.changed > 0 }))
 }
 
 /**

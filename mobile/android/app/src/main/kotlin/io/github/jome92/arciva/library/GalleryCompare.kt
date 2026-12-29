@@ -286,7 +286,8 @@ class GalleryCompare(
             val item = best[photo.id]
             val now = when {
                 item != null -> photo.seenAs(item)
-                (photo.state == PhotoRow.HERE || photo.state == PhotoRow.REMOVED) && mayBeGone(photo) -> photo.copy(state = PhotoRow.GONE)
+                // One that was removed stays so, also if its file is restored from the trash of the phone.
+                photo.state == PhotoRow.HERE && mayBeGone(photo) -> photo.copy(state = PhotoRow.GONE)
                 else -> photo
             }
             if (now.state == PhotoRow.GONE && photo.state != PhotoRow.GONE) gone++

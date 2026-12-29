@@ -323,6 +323,11 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
 - **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again
 
+#### Scenario: Removed from Arciva, then restored in the gallery
+- **WHEN** a photo was removed from Arciva, and its file goes to the trash of the phone and is restored there
+- **THEN** the photo stays removed and is not sent, until the user brings it back in Arciva or shares it with Arciva
+- **AND** while the file is in the trash, "This phone" does not say that it is in the gallery
+
 #### Scenario: The user says no to Android
 - **WHEN** the user does not agree when Android asks
 - **THEN** the photo stays in the gallery and in Arciva
@@ -342,6 +347,7 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 #### Scenario: The library breaks
 - **WHEN** the file of the library is broken and the app begins a new one
 - **THEN** photos that the user had removed stay removed and are not sent, and the backup of everything else goes on, also for other accounts on this phone
+- **AND** an account that logs in for the first time is asked about them before it can send them
 
 #### Scenario: Only some photos allowed
 - **WHEN** a user without a server allows only selected photos

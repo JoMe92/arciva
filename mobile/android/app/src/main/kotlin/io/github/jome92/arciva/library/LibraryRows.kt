@@ -35,8 +35,8 @@ data class PhotoRow(
         const val DELETED = "deleted"
 
         /**
-         * The user has removed it from Arciva without a server. The file stays in the gallery, and
-         * stars and edits stay here in case the photo comes back. No backup sends it.
+         * The user has removed it from Arciva without a server. Whatever happens to the file, only the
+         * user brings the photo back, with its stars and edits. No backup sends it.
          */
         const val REMOVED = "removed"
 

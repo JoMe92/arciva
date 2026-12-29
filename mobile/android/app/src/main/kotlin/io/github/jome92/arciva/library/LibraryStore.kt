@@ -205,9 +205,12 @@ class LibraryStore(private val database: LibraryDatabase) {
     /** Whether a broken database had removed photos that nobody has found in the gallery since then. */
     fun hasLost(scope: String) = database.removed.lost(scope).isNotEmpty()
 
-    private fun removedHere(scope: String): Set<Spot> = all(
-        "SELECT volume, mediaId FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.REMOVED}'", scope,
-    ) { Spot(it.getString(0), it.getLong(1)) }.toSet()
+    private fun removedHere(scope: String): Set<Spot> = removedPlaces(scope).map { it.second }.toSet()
+
+    /** The photos that the user has removed from Arciva, with each of their files. */
+    fun removedPlaces(scope: String): List<Pair<String, Spot>> = all(
+        "SELECT photo, volume, mediaId FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.REMOVED}'", scope,
+    ) { it.getString(0) to Spot(it.getString(1), it.getLong(2)) }
 
     /**
      * Files of photos that the user has taken out of projects without a server, with these projects.
@@ -221,9 +224,9 @@ class LibraryStore(private val database: LibraryDatabase) {
         scope,
     ) { Spot(it.getString(0), it.getLong(1)) to it.getString(2) }.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
 
-    /** Their files have just gone into the trash of the phone. If one comes back, so does its photo. */
+    /** Their files have just gone into the trash of the phone. If one comes back, so does its photo, unless it was removed. */
     fun markGone(scope: String, ids: Collection<String>) = writing.run {
-        changePhotos { ids.forEach { id -> photo(scope, id)?.let { save(it.copy(state = PhotoRow.GONE)) } } }
+        changePhotos { ids.forEach { id -> photo(scope, id)?.takeIf { it.state != PhotoRow.REMOVED }?.let { save(it.copy(state = PhotoRow.GONE)) } } }
     }
 
     fun photoAt(scope: String, spot: Spot): String? = first(

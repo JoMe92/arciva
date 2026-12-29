@@ -339,6 +339,10 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** the backup runs while the app cannot read its library
 - **THEN** it sends nothing, says why, tries again later, and then goes on as usual
 
+#### Scenario: The library breaks
+- **WHEN** the file of the library is broken and the app begins a new one
+- **THEN** photos that the user had removed stay removed and are not sent, and the backup of everything else goes on, also for other accounts on this phone
+
 #### Scenario: Only some photos allowed
 - **WHEN** a user without a server allows only selected photos
 - **THEN** the app shows exactly these, says so, and offers to select more or to allow all

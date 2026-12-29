@@ -245,8 +245,11 @@ async def test_compact_list_has_the_order_of_the_pages(client, library):
 
 @pytest.mark.asyncio
 async def test_compact_list_knows_pairs_and_the_photos_of_a_project(
-    client, library, TestSessionLocal
+    client, library, TestSessionLocal, monkeypatch
 ):
+    from backend.app.services import library_lists
+
+    monkeypatch.setattr(library_lists, "_CHUNK", 3)
     photos, raw = library["photos"], library["raw"]
     async with TestSessionLocal() as db:
         project = models.Project(user_id=USER, title="Trip")
@@ -270,6 +273,11 @@ async def test_compact_list_knows_pairs_and_the_photos_of_a_project(
         listed = {p["asset_id"]: p.get("pair_id") for p in await _all(client)}
         assert dict(pairs) == {id_: pair for id_, pair in listed.items() if pair}
         assert set(listed[str(id_)] for id_ in (photos[3].id, raw.id)) == {str(raw.id)}
+
+        rest = await _compact(client, cursor="7", member_of=str(project.id))
+        assert rest["ids"] == compact["ids"][7:]
+        for key in ("paired", "members"):
+            assert rest[key] == [i - 7 for i in compact[key] if i >= 7]
 
         only = await _compact(client, mode="project", project_id=str(project.id))
         assert set(only["ids"]) == in_project
@@ -433,3 +441,102 @@ async def test_a_large_import_asks_for_statistics(monkeypatch):
     for _ in range(7):
         assert (await worker.ingest_asset({}, "photo"))["ok"]
     assert asked == [("refresh_statistics", True)] * 2
+
+
+@pytest.mark.asyncio
+async def test_window_jumps_match_the_full_order(
+    client, library, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import library_windows
+
+    monkeypatch.setattr(library_windows, "MIN_PHOTOS", 10)
+    monkeypatch.setattr(library_windows, "STRIDE", 8)
+    async with TestSessionLocal() as db:
+        # Same clock tick on both sides of a block, then only microseconds apart.
+        for n in range(20):
+            db.add(_photo(f"many{n}.jpg", datetime(2021, 2, 3, 4, 5, 6, n // 15)))
+        await db.commit()
+    base = "/v1/image-hub/assets"
+    first = await client.get(base, params={"mode": "all", "limit": 4})
+    revision = first.json()["window_revision"]
+    expected = (await _compact(client, revision=revision))["ids"]
+    assert len(expected) == 58
+    assert str(library["foreign"].id) not in expected
+    params = {"mode": "all", "revision": revision, "limit": 5}
+    for start in (0, 7, 8, 17, 24, 50, 56, 57, 58, 555):
+        answer = await client.get(
+            base + "/window", params={**params, "at": start, "overview": True}
+        )
+        assert answer.status_code == 200, answer.text
+        page = answer.json()
+        assert page["start"] == min(start, 58)
+        assert page["total"] == 58 and page["revision"] == revision
+        assert page["stride"] == 8 and len(page["dates"]) == 9
+        assert [p["asset_id"] for p in page["assets"]] == expected[start : start + 5]
+    around = await client.get(
+        base + "/window", params={**params, "around": expected[41]}
+    )
+    assert around.json()["position"] == 41
+    assert around.json()["assets"][2]["asset_id"] == expected[41]
+    for missing in (library["foreign"].id, library["trashed"].id, uuid.uuid4()):
+        answer = await client.get(
+            base + "/window", params={**params, "around": str(missing)}
+        )
+        assert answer.status_code == 404
+    for extra in (
+        {"sort": "oldest"},
+        {"mode": "date"},
+        {"filters": '{"types":["RAW"]}'},
+    ):
+        answer = await client.get(base, params={"mode": "all", "limit": 4, **extra})
+        assert "window_revision" not in answer.json()
+        answer = await client.get(base + "/window", params={**params, **extra})
+        assert answer.status_code == 422
+    for extra in ({"at": -1}, {"limit": 257}):
+        answer = await client.get(base + "/window", params={**params, **extra})
+        assert answer.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_window_revisions_cover_changes_and_pairs(
+    client, library, TestSessionLocal, monkeypatch
+):
+    from backend.app.services import library_windows
+
+    monkeypatch.setattr(library_windows, "MIN_PHOTOS", 10)
+    base = "/v1/image-hub/assets"
+    params = {"mode": "all", "limit": 4}
+
+    async def first() -> dict:
+        return (await client.get(base, params=params)).json()
+
+    revision = (await first())["window_revision"]
+    async with TestSessionLocal() as db:
+        db.add(_photo("other.jpg", None, user=OTHER))
+        await db.commit()
+        other = await library_windows.revision(db, OTHER)
+    assert (await first())["window_revision"] == revision
+    answer = await client.get(base + "/window", params={**params, "revision": other})
+    assert answer.status_code == 409
+    async with TestSessionLocal() as db:
+        await db.execute(
+            delete(models.Asset).where(models.Asset.id == library["raw"].id)
+        )
+        db.add(_photo("new.jpg", None))
+        await db.commit()
+    changed = await first()
+    assert changed["total"] == 38 and changed["window_revision"] != revision
+    for path in ("/window", "/compact"):
+        answer = await client.get(base + path, params={**params, "revision": revision})
+        assert answer.status_code == 409
+    async with TestSessionLocal() as db:
+        await pairing.set_stacks_pairs(db, USER, True)
+        await db.commit()
+    try:
+        assert "window_revision" not in await first()
+        stale = {**params, "revision": changed["window_revision"]}
+        assert (await client.get(base + "/window", params=stale)).status_code == 409
+    finally:
+        async with TestSessionLocal() as db:
+            await pairing.set_stacks_pairs(db, USER, False)
+            await db.commit()

@@ -86,6 +86,13 @@ export type ImageHubAssetsPage = {
   buckets?: ImageHubDateBucket[]
   /** Photos that only the phone has are missing, as it cannot answer one of the filters. */
   phone_left_out?: boolean
+  /** Direct jumps are available for this particular first page. */
+  window_revision?: string
+  /** Position of a window in the list. */
+  start?: number
+  /** Sample dates for the handle while the destination is still loading. */
+  dates?: string[] | null
+  stride?: number
 }
 
 /** In degrees. West is greater than east if the area crosses the date line. */
@@ -237,6 +244,31 @@ export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
   return get<ImageHubAssetsPage>('/v1/image-hub/assets', assetsQuery(params))
 }
 
+export type LibraryWindow = {
+  revision: string
+  start: number
+  assets: ImageHubAsset[]
+  total: number
+  dates?: string[] | null
+  stride: number
+  position?: number | null
+}
+
+export function fetchLibraryWindow(
+  revision: string,
+  target: number | string,
+  overview: boolean,
+  signal: AbortSignal
+) {
+  const search = buildQueryString({
+    mode: 'all',
+    revision,
+    ...(typeof target === 'number' ? { at: target } : { around: target }),
+    overview: overview ? 1 : undefined,
+  })
+  return request<LibraryWindow>(withQuery('/v1/image-hub/assets/window', search), { signal })
+}
+
 /** Rows of numbers in Base64, little-endian, with one entry for each photo. */
 export type CompactPhotoList = {
   /** Photos in the whole list. */
@@ -258,18 +290,26 @@ export type CompactPhotoList = {
 
 /** All photos of a list from the cursor on, in the same order, with hardly any details. */
 export function fetchCompactPhotos(
-  params: Omit<FetchImageHubAssetsParams, 'view' | 'limit'> & { memberOf?: string | null },
+  params: Omit<FetchImageHubAssetsParams, 'view' | 'limit'> & {
+    memberOf?: string | null
+    revision?: string
+  },
   signal?: AbortSignal
 ) {
   return get<CompactPhotoList>(
     '/v1/image-hub/assets/compact',
-    buildQueryString({ ...listQuery(params), member_of: params.memberOf }),
+    buildQueryString({
+      ...listQuery(params),
+      member_of: params.memberOf,
+      revision: params.revision,
+    }),
     signal
   )
 }
 
 /** Also names photos that are deleted by now. */
 export type LibraryChanges = PhotoChanges & {
+  window_revision?: string
   ids: string[]
   import_state: ProcessingState
   /** Only while the assistant looks at photos by itself. */

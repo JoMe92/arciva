@@ -77,6 +77,8 @@ const texts: Texts = {
   'Clear filters': 'Filter zurücksetzen',
   'Show photos': 'Fotos anzeigen',
   'Show {total}': '{total} anzeigen',
+  'Could not load the selection. Please select the photos again.':
+    'Die Auswahl konnte nicht geladen werden. Bitte wähle die Fotos erneut aus.',
   'Could not load the photos. {message}': 'Die Fotos konnten nicht geladen werden. {message}',
   'Loading photos…': 'Fotos werden geladen…',
   'No photos match the search and filters.': 'Keine Fotos passen zur Suche und zu den Filtern.',

@@ -13,6 +13,13 @@ import ScrollTimeline from './ScrollTimeline'
 
 type VirtualizedGridProps<T> = {
   items: T[]
+  windows?: {
+    count: number
+    at: (index: number) => T | undefined
+    load: (start: number, end: number) => void
+    labelAt: (index: number) => DateName
+    selectRange: (from: number, to: number) => void
+  }
   viewMode: HubViewMode
   /** Row height, or a function of the column width. */
   rowHeight: number | ((columnWidth: number) => number)
@@ -42,6 +49,7 @@ const PADDING = 2
 
 export default function VirtualizedAssetGrid<T>({
   items,
+  windows,
   viewMode,
   rowHeight: rowHeightOption,
   columnWidth,
@@ -116,29 +124,47 @@ export default function VirtualizedAssetGrid<T>({
     width: viewportWidth - 2 * PADDING,
     gap,
   })
-  const totalRows = Math.max(1, Math.ceil(items.length / columns))
+  const count = windows?.count ?? items.length
+  const at = (index: number) => (windows ? windows.at(index) : items[index])
+  const totalRows = Math.max(1, Math.ceil(count / columns))
   const { start, end } = useVisibleRange(scroller, { count: totalRows, stride: rowStride })
-  const visible = items.slice(start * columns, end * columns)
-  const focusItem = useGridFocus(scroller, { count: items.length, columns, stride: rowStride })
+  const first = start * columns
+  const after = Math.min(end * columns, count)
+  const load = windows?.load
+  useEffect(() => {
+    if (!load || !viewportWidth) return
+    const show = () => load(first, after)
+    if (!passing.now) return show()
+    passing.waiting.add(show)
+    return () => void passing.waiting.delete(show)
+  }, [first, after, load, passing, viewportWidth])
+  const visible = Array.from({ length: after - first }, (_, index) => at(first + index))
+  const focusItem = useGridFocus(scroller, { count, columns, stride: rowStride })
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return
     const from = cellIndex(event.target)
     if (from < 0) return
     if (event.key === ' ' && onKeySelect && !event.repeat) {
       event.preventDefault()
-      onKeySelect(items[from])
+      const item = at(from)
+      if (item) onKeySelect(item)
       return
     }
-    const to = nextIndex(event.key, from, { count: items.length, columns })
+    const to = nextIndex(event.key, from, { count, columns })
     if (to === null) return
     event.preventDefault()
     if (to === from) return
-    if (event.shiftKey) onKeySelect?.(items[to], items[from])
+    if (event.shiftKey) {
+      if (windows) windows.selectRange(from, to)
+      else onKeySelect?.(items[to], items[from])
+    }
     focusItem(to)
   }
   const labelAt = (scrollTop: number) => {
     const row = Math.max(0, Math.floor(scrollTop / rowStride))
-    const item = items[Math.min(items.length - 1, row * columns)]
+    const index = Math.min(count - 1, row * columns)
+    const item = at(index)
+    if (!item && windows) return windows.labelAt(index)
     return item && dateLabel ? dateLabel(item) : null
   }
 
@@ -171,20 +197,24 @@ export default function VirtualizedAssetGrid<T>({
             }}
           >
             <PassingContext value={passing}>
-              {visible.map((item, index) => (
-                <div
-                  key={itemKey(item)}
-                  data-grid-index={start * columns + index}
-                  className="min-w-0"
-                >
-                  <GridCell
-                    item={item}
-                    index={start * columns + index}
-                    width={actualColumnWidth}
-                    render={renderItem}
-                  />
-                </div>
-              ))}
+              {visible.map((item, index) =>
+                item === undefined ? (
+                  <div key={first + index} aria-hidden className="bg-surface-muted" />
+                ) : (
+                  <div
+                    key={itemKey(item)}
+                    data-grid-index={start * columns + index}
+                    className="min-w-0"
+                  >
+                    <GridCell
+                      item={item}
+                      index={start * columns + index}
+                      width={actualColumnWidth}
+                      render={renderItem}
+                    />
+                  </div>
+                )
+              )}
             </PassingContext>
           </div>
         </div>

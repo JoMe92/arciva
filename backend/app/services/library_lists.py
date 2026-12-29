@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 from uuid import UUID
 
 import numpy as np
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select, union_all
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select, true, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -74,10 +74,30 @@ async def newest_page(
     total = await db.scalar(photos.with_only_columns(func.count())) or 0
     if not limit:
         return Page([], total)
+    return Page(await newest_ids(db, photos, limit, offset), total)
+
+
+async def newest_ids(
+    db: AsyncSession,
+    photos: Select,
+    limit: int,
+    offset: int,
+    anchor: tuple[datetime, UUID] | None = None,
+) -> list[UUID]:
+    """Start at a known date and ID, then skip the remaining rows of this block."""
+
+    def from_anchor(date: Any) -> ColumnElement[bool]:
+        if anchor is None:
+            return true()
+        time, photo = anchor
+        # The explicit upper bound lets the index start there. Within a tie the
+        # direction reverses, so a tuple comparison would skip the smaller IDs.
+        return and_(date <= time, or_(date < time, _ASSET.id >= photo))
+
     parts = [
         select(
             photos.with_only_columns(_ASSET.id.label("id"), date.label("date"))
-            .where(condition)
+            .where(condition, from_anchor(date))
             .order_by(date.desc(), _ASSET.id)
             .limit(offset + limit)
             .subquery()
@@ -90,7 +110,7 @@ async def newest_page(
     both = union_all(*parts).subquery()
     query = select(both.c.id).order_by(both.c.date.desc(), both.c.id)
     ids = await db.scalars(query.limit(limit).offset(offset))
-    return Page(list(ids), total)
+    return list(ids)
 
 
 async def sorted_page(
@@ -124,9 +144,7 @@ def _milliseconds(times: Sequence[Any]) -> np.ndarray:
     return np.array(times, dtype="datetime64[us]").astype(np.int64) // 1000
 
 
-def _packed(values: np.ndarray | bytes) -> str:
-    # The arrays are contiguous. Base64 can read their buffer directly.
-    return base64.b64encode(values).decode()
+_CHUNK = 4096
 
 
 def _hex(id_: Any) -> str:
@@ -140,28 +158,53 @@ def _positions(ids: Sequence[str], selected: Collection[str]) -> list[int]:
     return [place for place, id_ in enumerate(ids) if id_ in selected]
 
 
-def _pack(
-    rows: Sequence[Any],
-    total: int,
-    pairs: dict[str, str],
-    members: set[str],
-) -> schemas.CompactPhotoList:
-    ids = [_hex(row[0]) for row in rows]
-    kinds = [
-        _KINDS.get((row[3] or "").upper(), 0) + (0 if row[1] else _IMPORT_DATE)
-        for row in rows
-    ]
-    paired = _positions(ids, pairs)
-    return schemas.CompactPhotoList(
-        total=total,
-        count=len(ids),
-        ids=_packed(bytes.fromhex("".join(ids))),
-        times=_packed(_milliseconds([row[1] or row[2] for row in rows]).astype("<f8")),
-        kinds=_packed(bytes(kinds)),
-        paired=_packed(np.array(paired, dtype="<u4")),
-        pairs=_packed(bytes.fromhex("".join(pairs[ids[place]] for place in paired))),
-        members=_packed(np.array(_positions(ids, members), dtype="<u4")),
-    )
+class _Packed:
+    """Keep the final bytes, never all rows and their Python objects at once."""
+
+    def __init__(self) -> None:
+        self.count = 0
+        self.ids = bytearray()
+        self.times = bytearray()
+        self.kinds = bytearray()
+        self.paired = bytearray()
+        self.pairs = bytearray()
+        self.members = bytearray()
+
+    def append(
+        self, rows: Sequence[Any], pairs: dict[str, str], members: set[str]
+    ) -> None:
+        ids = [_hex(row[0]) for row in rows]
+        times = _milliseconds([row[1] or row[2] for row in rows])
+        self.ids.extend(bytes.fromhex("".join(ids)))
+        self.times.extend(times.astype("<f8").tobytes())
+        self.kinds.extend(
+            _KINDS.get((row[3] or "").upper(), 0) + (0 if row[1] else _IMPORT_DATE)
+            for row in rows
+        )
+        paired = _positions(ids, pairs)
+        self.paired.extend(self._places(paired))
+        self.pairs.extend(bytes.fromhex("".join(pairs[ids[i]] for i in paired)))
+        self.members.extend(self._places(_positions(ids, members)))
+        self.count += len(ids)
+
+    def _places(self, indices: list[int]) -> bytes:
+        # Positions refer to the answer, even when a pair crosses chunks.
+        return np.array([self.count + i for i in indices], dtype="<u4").tobytes()
+
+    def finish(self, total: int) -> schemas.CompactPhotoList:
+        def encode(values: bytearray) -> str:
+            return base64.b64encode(values).decode()
+
+        return schemas.CompactPhotoList(
+            total=total,
+            count=self.count,
+            ids=encode(self.ids),
+            times=encode(self.times),
+            kinds=encode(self.kinds),
+            paired=encode(self.paired),
+            pairs=encode(self.pairs),
+            members=encode(self.members),
+        )
 
 
 async def _all_pairs(
@@ -199,7 +242,6 @@ async def compact_list(
 ) -> schemas.CompactPhotoList:
     """All photos of a sorted list from `offset`, with only what a grid needs."""
     columns = raw_columns(_ASSET, "id taken_at created_at format")
-    rows = (await db.execute(photos.with_only_columns(*columns))).all()
     members: set[str] = set()
     if member_of:
         link = models.ProjectAsset
@@ -210,4 +252,17 @@ async def compact_list(
         )
         members = {_hex(id_) for id_ in found}
     pairs = await _all_pairs(db, user_id, project_id)
-    return await asyncio.to_thread(_pack, rows[offset:], len(rows), pairs, members)
+    packed = _Packed()
+    total = 0
+    rows = await db.stream(photos.with_only_columns(*columns))
+    try:
+        async for part in rows.partitions(_CHUNK):
+            skip = max(0, offset - total)
+            total += len(part)
+            if skip < len(part):
+                await asyncio.to_thread(
+                    packed.append, part[skip:] if skip else part, pairs, members
+                )
+    finally:
+        await rows.close()
+    return await asyncio.to_thread(packed.finish, total)

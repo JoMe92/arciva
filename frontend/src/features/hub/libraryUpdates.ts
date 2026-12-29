@@ -145,7 +145,11 @@ function allListed(data: Pages, photos: ImageHubAsset[]): boolean {
  * Brings changed photos into the lists of the library that are open. The others are loaded
  * when they are opened again. Resolves to false if a list was being loaded.
  */
-export async function updateLists(queryClient: QueryClient, ids: string[]): Promise<boolean> {
+export async function updateLists(
+  queryClient: QueryClient,
+  ids: string[],
+  revision?: string
+): Promise<boolean> {
   if (!ids.length) return true
   if (ids.length > MAX_IDS) {
     void queryClient.invalidateQueries({ queryKey: LISTS })
@@ -159,6 +163,34 @@ export async function updateLists(queryClient: QueryClient, ids: string[]): Prom
       if (list.state.fetchStatus !== 'idle') return false
       if (!before) return true
       const [, source, filters] = list.queryKey as [string, Source, ImageHubAssetFilters?]
+      const order = before.pages[0]?.window_revision
+      if (order) {
+        if (order === revision) {
+          // A rating or a finished preview cannot move another photo. Only look
+          // up changed IDs that still have a place in a loaded window.
+          const listed = new Set(
+            before.pages.flatMap(({ assets }) => assets.map((p) => p.asset_id))
+          )
+          const wanted = ids.filter((id) => listed.has(id))
+          if (!wanted.length) return true
+          const found = await load(wanted, source)
+          if (list.state.fetchStatus !== 'idle' || list.state.data !== before) return false
+          const byId = new Map(found.map((asset) => [asset.asset_id, asset]))
+          if (byId.size === wanted.length && !found.some((asset) => asset.is_paired)) {
+            queryClient.setQueryData(list.queryKey, {
+              ...before,
+              pages: before.pages.map((page) => ({
+                ...page,
+                assets: page.assets.map((photo) => byId.get(photo.asset_id) ?? photo),
+              })),
+            })
+            return true
+          }
+        }
+        // A changed position outside the loaded rows can move every window.
+        void queryClient.invalidateQueries({ queryKey: list.queryKey, exact: true })
+        return true
+      }
       const only = filters?.ids && new Set(filters.ids)
       const wanted = only ? ids.filter((id) => only.has(id)) : ids
       if (!wanted.length) return true
@@ -216,7 +248,7 @@ export function LibraryUpdates() {
         await refreshLibrary(queryClient)
         return true
       }
-      if (ids.length && !(await updateLists(queryClient, ids))) return false
+      if (ids.length && !(await updateLists(queryClient, ids, answer.window_revision))) return false
       const changed = new Set(ids)
       if (changed.size)
         void queryClient.invalidateQueries({

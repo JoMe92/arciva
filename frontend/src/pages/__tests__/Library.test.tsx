@@ -7,6 +7,7 @@ import Library from '../Library'
 import ImportStatus from '../../features/hub/components/ImportStatus'
 import {
   fetchCompactPhotos,
+  fetchLibraryWindow,
   fetchImageHubAssets,
   fetchImageHubFacets,
   fetchImageHubFolders,
@@ -34,6 +35,7 @@ vi.mock('../../shared/api/hub', () => ({
   libraryStartPath: () => '/v1/image-hub/assets',
   fetchImageHubProjects: vi.fn(),
   fetchCompactPhotos: vi.fn(),
+  fetchLibraryWindow: vi.fn(),
   fetchImageHubAssets: vi.fn(),
   fetchImageHubFacets: vi.fn(),
   fetchLibraryChanges: vi.fn(),
@@ -221,6 +223,112 @@ describe('Library', () => {
     )
     // The first photos, and those of the long list that are shown.
     expect(fetchAssets).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([390, 1440])(
+    'jumps to the last row without downloading the list at %i px',
+    async (width) => {
+      window.innerWidth = width
+      const view = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600)
+      const size = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(width)
+      const total = 300_000
+      const assets = (start: number, count: number) =>
+        Array.from({ length: Math.min(count, total - start) }, (_, n) =>
+          photo('item' + (start + n))
+        )
+      fetchAssets.mockResolvedValue({
+        total,
+        assets: assets(0, 100),
+        next_cursor: '100',
+        window_revision: 'first',
+      })
+      vi.mocked(fetchLibraryWindow).mockImplementation(async (revision, target, overview) => {
+        const start = Number(target)
+        return {
+          revision,
+          start,
+          total,
+          assets: assets(start, 128),
+          stride: 512,
+          dates: overview ? ['2025-01-01', '2020-01-01'] : null,
+        }
+      })
+      try {
+        renderLibrary()
+        const first = await tile('item0')
+        const grid = first.closest('.overflow-y-auto') as HTMLElement
+        fireEvent.keyDown(first, { key: 'End' })
+        fireEvent.scroll(grid)
+        const last = await tile('item299999')
+        expect(last).toHaveFocus()
+        expect(fetchCompactPhotos).not.toHaveBeenCalled()
+        const jumps = vi.mocked(fetchLibraryWindow).mock.calls.map((call) => Number(call[1]))
+        expect(jumps.some((at) => at > total - 256)).toBe(true)
+        expect(jumps.every((at) => at === 100 || at > total - 512)).toBe(true)
+        fireEvent.click(last)
+        expect(await screen.findByText(/300,000 of 300,000/)).toBeInTheDocument()
+        expect(fetchCompactPhotos).not.toHaveBeenCalled()
+      } finally {
+        size.mockRestore()
+        view.mockRestore()
+      }
+    }
+  )
+
+  it('resolves every position on Select all and stops on a stale revision', async () => {
+    const total = 5200
+    const bytes = new Uint8Array(total * 16)
+    const packed = (data: Uint8Array) => {
+      let text = ''
+      for (const byte of data) text += String.fromCharCode(byte)
+      return btoa(text)
+    }
+    const asset = (n: number) => ({
+      ...photo('item' + n),
+      asset_id: '00000000-0000-0000-0000-' + n.toString(16).padStart(12, '0'),
+    })
+    for (let i = 0; i < total; i++) new DataView(bytes.buffer).setUint32(i * 16 + 12, i)
+    fetchAssets.mockResolvedValue({
+      total,
+      assets: [asset(0)],
+      next_cursor: '1',
+      window_revision: 'revision',
+    })
+    vi.mocked(fetchLibraryWindow).mockResolvedValue({
+      revision: 'revision',
+      start: 1,
+      total,
+      assets: [asset(1)],
+      stride: 512,
+      dates: ['2024-01-01'],
+    })
+    vi.mocked(fetchCompactPhotos)
+      .mockRejectedValueOnce({ status: 409 })
+      .mockResolvedValue({
+        total,
+        count: total,
+        ids: packed(bytes),
+        times: packed(new Uint8Array(total * 8)),
+        kinds: packed(new Uint8Array(total)),
+        paired: '',
+        pairs: '',
+        members: '',
+      })
+    renderLibrary()
+    await tile('item1')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(await screen.findByText(/Could not load the selection/)).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    expect(moveToTrash).not.toHaveBeenCalled()
+    await tile('item1')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(await screen.findByText('5,200 selected')).toBeInTheDocument()
+    expect(fetchCompactPhotos).toHaveBeenLastCalledWith({ mode: 'all', revision: 'revision' })
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    await waitFor(() => expect(moveToTrash).toHaveBeenCalled())
+    const selected = vi.mocked(moveToTrash).mock.calls[0][0]
+    expect(selected).toHaveLength(total)
+    expect(selected.at(-1)).toBe(asset(total - 1).asset_id)
   })
 
   it('says how many photos an action can change', async () => {

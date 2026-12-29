@@ -35,7 +35,8 @@ from sqlalchemy.schema import CreateTable
 from ..db import Base
 
 #: Says who works on something right now, which is not true any more after a restore.
-SHORT_LIVED = ("leases", "renderings", "makings")
+# Importing the rows creates fresh library revisions as well.
+SHORT_LIVED = ("leases", "renderings", "makings", "library_revisions")
 _ROWS = 500
 
 Row = dict[str, Any]

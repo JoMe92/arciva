@@ -1,5 +1,6 @@
 import { callNative } from '../native'
 import { sharedSteps } from './bringHere'
+import { copyLeft, forgetDeleted } from './leftOut'
 import type { Library } from './library'
 import { PHONE_PROJECT, settlePhoneProject, UNTOUCHED } from './phoneProject'
 import { FIELDS } from './projects'
@@ -236,6 +237,7 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
             WHERE photo IN (SELECT id FROM photos WHERE scope = ?)`,
       values: [to, from],
     },
+    copyLeft(from, to, mapped),
     ...renameSteps(from, to, since),
     {
       sql: `INSERT OR IGNORE INTO projects (id, scope, title, dataJson, createdAt, updatedAt, confirmed, gone)
@@ -434,6 +436,7 @@ const putAway = (to: string, now: number): Step[] => [
           WHERE scope = '' AND (name LIKE 'copied.%' OR name LIKE 'library.%' OR name = '${PHONE_PROJECT}')`,
     values: [to],
   },
+  forgetDeleted(to),
   ...moveSteps('', putAwayName(to, now)),
   { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
   { sql: 'DELETE FROM facts WHERE scope = ? AND name IN (?, ?)', values: [to, COPIED, OWNER] },

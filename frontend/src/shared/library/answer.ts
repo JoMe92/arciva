@@ -11,6 +11,7 @@ import { NEW_EDITS } from '../api/newEdits'
 import { askServer as fromServer, NO_CONNECTION, type Answer } from '../api/send'
 import { sessionOf } from '../api/session'
 import { t } from '../i18n'
+import { deleteHere, putBack, takeOut } from './leftOut'
 import { EACH_ID, ID, IdChanges, type Library } from './library'
 import { assetsPage, compactPhotos, matches, NO_PAGE, NO_PHOTOS, type Ask } from './lists'
 import { detail, linkOf, photosById, utcTime, type PhotoRow } from './photos'
@@ -324,10 +325,11 @@ const setPairs = (lib: Library, stacked: boolean): Step => ({
   values: [lib.scope, String(stacked)],
 })
 
-async function deletedProject({ lib, ids: [id], ask }: Question): Promise<Response | null> {
+async function deletedProject({ lib, ids: [id], body, ask }: Question): Promise<Response | null> {
+  if (lib.alone) return deleteHere(lib, id, body<{ confirm_title?: string }>().confirm_title)
   const row = await projectOf(lib, id)
   if (!row) return null
-  if (lib.alone || (await madeHere(lib, [id])).length) return cannot(lib.alone)
+  if ((await madeHere(lib, [id])).length) return cannot()
   const answer = await ask()
   if (answer.ok) await lib.write([goneStep(lib, id)])
   return answer
@@ -377,6 +379,18 @@ const ROUTES: [method: string, path: string, answer: Reply][] = [
       )
     },
   ],
+  ...(
+    [
+      ['remove', takeOut],
+      ['restore', putBack],
+    ] as const
+  ).map(([name, change]): [string, string, Reply] => [
+    'POST',
+    `${PROJECT}/assets:${name}`,
+    isAlone(({ lib, ids: [id], body }) =>
+      change(lib, id, body<{ asset_ids?: string[] }>().asset_ids ?? [])
+    ),
+  ]),
   [
     'POST',
     `${PROJECT}/assets/interactions:apply`,

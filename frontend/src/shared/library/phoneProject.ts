@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import type { BackupRule, BackupStatus } from '../backup'
 import { newId } from '../newId'
 import { wasThere } from './bringHere'
+import { isDeleted, leftOut } from './leftOut'
 import type { Library } from './library'
 import { NEW_ID, parts, type Step } from './rows'
 
@@ -30,6 +31,28 @@ const FIRST = 'first'
 type Copies = NonNullable<BackupStatus['copies']>
 
 /**
+ * This project was made here, so the server has to hear all of it, and only once. Whoever has put a
+ * photo there by hand has left a change that says less.
+ */
+const sendWhole = (which: string, values: Step['values'], at: string, atValues: Step['values']) => {
+  const its = `scope = '' AND id = ${which} AND confirmed = 0 AND NOT ${wasThere('project')}`
+  return [
+    {
+      sql: `UPDATE changes SET dataJson = NULL WHERE scope = '' AND kind = 'project'
+            AND project IN (SELECT id FROM projects WHERE ${its})`,
+      values,
+    },
+    {
+      sql: `INSERT INTO changes (id, scope, kind, project, at)
+            SELECT ${NEW_ID}, '', 'project', id, ${at} FROM projects WHERE ${its} AND NOT EXISTS
+              (SELECT 1 FROM changes c WHERE c.scope = '' AND c.kind = 'project'
+               AND c.project = projects.id)`,
+      values: [...(atValues ?? []), ...(values ?? [])],
+    },
+  ] satisfies Step[]
+}
+
+/**
  * The user has asked for the import of a card into a project. So these photos count as put there by
  * hand, and stay in it if the library goes to an account, where no rule leads them there.
  */
@@ -37,14 +60,7 @@ export const keepCopies = (copies: Copies, now = Date.now()): Step[] =>
   copies
     .filter(({ project }) => project)
     .flatMap(({ id, project }) => [
-      {
-        sql: `INSERT INTO changes (id, scope, kind, project, at)
-              SELECT ${NEW_ID}, '', 'project', id, ? FROM projects
-              WHERE scope = '' AND id = ? AND confirmed = 0 AND NOT ${wasThere('project')} AND NOT EXISTS
-                (SELECT 1 FROM changes c WHERE c.scope = '' AND c.kind = 'project'
-                 AND c.project = projects.id AND c.dataJson IS NULL)`,
-        values: [now, project],
-      },
+      ...sendWhole('?', [project], '?', [now]),
       {
         sql: `INSERT INTO changes (id, scope, kind, project, photo, at)
               SELECT ${NEW_ID}, '', 'link', i.project, i.photo, ? FROM inProjects i
@@ -73,6 +89,8 @@ async function choose(lib: Library): Promise<string> {
 export async function putIntoPhoneProject(lib: Library, ids: readonly string[]): Promise<void> {
   if (!lib.alone) return
   const project = (await idOf(lib)) ?? (await choose(lib))
+  if (await isDeleted(lib, project)) return
+  const out = leftOut(lib, project)
   const now = Date.now()
   await lib.write([
     {
@@ -83,8 +101,8 @@ export async function putIntoPhoneProject(lib: Library, ids: readonly string[]):
     ...parts(ids).map((part) => ({
       sql: `INSERT OR IGNORE INTO inProjects (project, photo, addedAt, updatedAt)
             SELECT ?, id, ?, ? FROM photos WHERE scope = '' AND id IN (${part.map(() => '?')})
-            AND id NOT IN (SELECT photo FROM inProjects)`,
-      values: [project, now, now, ...part],
+            AND id NOT IN (SELECT photo FROM inProjects) AND id NOT IN ${out.sql}`,
+      values: [project, now, now, ...part, ...out.values],
     })),
   ])
   lib.held.clear()
@@ -130,11 +148,5 @@ export const settlePhoneProject = (): Step[] => [
     sql: `DELETE FROM facts WHERE scope = '' AND name = '${PHONE_PROJECT}'
           AND value NOT IN (SELECT id FROM projects WHERE scope = '')`,
   },
-  {
-    sql: `INSERT INTO changes (id, scope, kind, project, at)
-          SELECT ${NEW_ID}, '', 'project', id, coalesce(createdAt, 0) FROM projects
-          WHERE scope = '' AND id = ${ITS_ID} AND NOT ${wasThere('project')} AND NOT EXISTS
-            (SELECT 1 FROM changes c WHERE c.scope = '' AND c.kind = 'project' AND c.project = projects.id
-             AND c.dataJson IS NULL)`,
-  },
+  ...sendWhole(ITS_ID, [], 'coalesce(createdAt, 0)', []),
 ]

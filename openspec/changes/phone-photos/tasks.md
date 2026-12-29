@@ -85,7 +85,8 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library. The app makes the project "Phone photos", and one that nobody has touched does not count as own work when a server is connected (`hasNews`), with a test
 - [x] 5.15 Screenshots by their album, without a server
 - [x] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
-- [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
+- [ ] 5.5 Remove from Arciva, and delete from the phone as a second question. Take photos out of a project and delete projects. With tests: the next look at the gallery neither puts a photo back nor makes a project again, also after a login. Deleting from the phone only uses the trash of Android with its own question, and is not offered before Android 11
+- [ ] 5.21 An import of a shared photo waits for the first look at the whole gallery, about half a minute with 53,000 files on a slow phone. The page "Import" says that it is still working. If it is easy, the photo does not wait for that look. Before the button of 5.1
 - [x] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
 - [x] 5.16 Photos that other apps share without a server belong to the phone. They never go by themselves to an account that logs in later, with a test. Before the button of 5.1
 - [x] 5.13 Only selected photos allowed: show these, offer to allow all

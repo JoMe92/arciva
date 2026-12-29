@@ -119,6 +119,7 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | Table | Columns |
 | --- | --- |
 | `facts` | `scope`, `name`, `value`. Primary key: the first two |
+| | Without a server, `left/<project>/<photo>` says that the user has taken the photo out of the project. The value has its marks and changes in JSON, in case it comes back. The interface writes it. The app reads it for the backup, and moves it if the photo gets another ID. `deleted/<project>` says that the project was deleted. It does not go to an account |
 | `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `removed`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1), `fileDate`. If the app has read the date in the file, `taken` is that one, and `fileDate` is what the gallery says. Otherwise `fileDate` is null. Whether two rows are the same photo is only decided by the date of the gallery |
 | `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`. A photo can have several. `taken` is what the gallery says. `dated` is null if Android knows when the photo was taken. Otherwise it is 0 until the app has read the date in the file, and 1 afterwards |
 | `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |

@@ -311,6 +311,14 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** a user without a server removes a photo in the app
 - **THEN** it leaves the library and its projects, stays in the gallery, and can be brought back with its stars and edits
 
+#### Scenario: Taken out of a project
+- **WHEN** a user without a server takes a photo out of a project, and its album belongs to that project
+- **THEN** it stays in the library, and neither the next look at the gallery nor the backup after a login puts it back into the project
+
+#### Scenario: A project deleted without a server
+- **WHEN** a user without a server deletes a project, also the one that the app has made, and confirms it with its name
+- **THEN** its photos stay in the library, and the next look at the gallery does not make the project again
+
 #### Scenario: Deleted from the phone as well
 - **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
 - **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again

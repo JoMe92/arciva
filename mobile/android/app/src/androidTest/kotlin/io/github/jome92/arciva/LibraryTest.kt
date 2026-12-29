@@ -683,6 +683,25 @@ class LibraryTest {
     }
 
     @Test
+    fun knowsWhichPhotosTheUserHasTakenOutOfProjects() {
+        val project = "aaaaaaaa-0000-4000-8000-000000000001"
+        photo("out")
+        photo("old", state = PhotoRow.OLD)
+        run("UPDATE photos SET replacedBy = 'new' WHERE id = 'old'")
+        photo("new")
+        photo("here")
+        photo("foreign", scope = "server me")
+        for ((number, id) in listOf("out", "new", "here", "foreign").withIndex()) place(id, number + 1L)
+        for (id in listOf("out", "old")) store.keepFact("", "left/$project/$id", "{}")
+        store.keepFact("server me", "left/$project/here", "{}")
+        assertEquals(mapOf(1L to setOf(project), 2L to setOf(project)), store.leftOut("").mapKeys { it.key.mediaId })
+        // Another ID from the server, or a second file with the same content.
+        store.follow("", listOf(Said("out", "other", PhotoRow.HERE, true, null)))
+        assertEquals("{}", store.fact("", "left/$project/other"))
+        assertNull(store.fact("", "left/$project/out"))
+    }
+
+    @Test
     fun rowsAboutSomeFilesAreAllThatTheseCanChange() {
         for ((number, id) in listOf("there", "other", "content").withIndex()) {
             photo(id, sha256 = "sum-$id")

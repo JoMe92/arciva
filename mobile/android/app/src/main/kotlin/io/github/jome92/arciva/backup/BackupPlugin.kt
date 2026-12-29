@@ -355,7 +355,7 @@ class BackupPlugin : Plugin() {
                         .put("failed", failures(count.failed)).put("leftOut", queue.leftOut[rule.id] ?: 0)
                         .put("lastAt", count.lastAt)
                         .put("waitsFor", conditions.waitsFor(rule.mobileData, count.waiting, count.smallest) ?: JSONObject.NULL)
-                        .put("projectGone", rule.project?.let(backup::isGone) ?: false)
+                        .put("projectGone", rule.project?.let { backup.isGone(it) || (isAlone && files.isDeletedHere(it)) } ?: false)
                 },
             ),
         )

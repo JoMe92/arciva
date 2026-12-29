@@ -4,6 +4,7 @@ import ModalShell from './ModalShell'
 import OptionCards from '../OptionCards'
 import type { Project } from '../../features/projects/types'
 import { rich, count, t } from '../../shared/i18n'
+import { canDo } from '../../shared/library'
 
 type DeleteModalProps = {
   open: boolean
@@ -36,6 +37,8 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
 }) => {
   const [confirmation, setConfirmation] = useState('')
   const [deleteAssets, setDeleteAssets] = useState(false)
+  // Without a server, there is no trash of Arciva.
+  const canTrash = canDo('trash')
 
   const normalizedTitle = useMemo(
     () => (project?.title ? project.title.trim() : ''),
@@ -58,20 +61,24 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
       primaryDisabled={!confirmationMatches || busy}
       danger
       headerRight={
-        <span className="badge">
-          {count(project.assetCount ?? 0, '{n} photo', '{n} photos')}
-        </span>
+        <span className="badge">{count(project.assetCount ?? 0, '{n} photo', '{n} photos')}</span>
       }
     >
       <div className="space-y-4">
         <div className="message message--danger">
           <p className="font-medium">{t('This action cannot be undone.')}</p>
           <p>
-            {rich(
-              'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.',
-              [<strong />],
-              { title: project.title }
-            )}
+            {canTrash
+              ? rich(
+                  'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.',
+                  [<strong />],
+                  { title: project.title }
+                )
+              : rich(
+                  'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The photos stay in Arciva and in the gallery. New photos of its albums belong to no project then.',
+                  [<strong />],
+                  { title: project.title }
+                )}
           </p>
         </div>
         <Field
@@ -90,14 +97,16 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
             />
           )}
         </Field>
-        <OptionCards
-          legend={t('Photos of this project')}
-          name="delete-assets"
-          options={PHOTOS}
-          value={deleteAssets ? 'delete' : 'keep'}
-          disabled={busy}
-          onChange={(value) => setDeleteAssets(value === 'delete')}
-        />
+        {canTrash ? (
+          <OptionCards
+            legend={t('Photos of this project')}
+            name="delete-assets"
+            options={PHOTOS}
+            value={deleteAssets ? 'delete' : 'keep'}
+            disabled={busy}
+            onChange={(value) => setDeleteAssets(value === 'delete')}
+          />
+        ) : null}
         {error && (
           <p role="alert" className="message message--danger">
             {error}

@@ -337,6 +337,8 @@ const texts: Texts = {
   'This action cannot be undone.': 'Das lässt sich nicht rückgängig machen.',
   'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.':
     'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Originale bleiben, wenn du unten nichts anderes auswählst.',
+  'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The photos stay in Arciva and in the gallery. New photos of its albums belong to no project then.':
+    'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Fotos bleiben in Arciva und in der Galerie. Neue Fotos aus seinen Alben gehören dann zu keinem Projekt.',
   'Type <0>“{normalizedTitle}”</0> to confirm':
     'Gib zur Bestätigung <0>„{normalizedTitle}“</0> ein',
   'Photos of this project': 'Fotos dieses Projekts',

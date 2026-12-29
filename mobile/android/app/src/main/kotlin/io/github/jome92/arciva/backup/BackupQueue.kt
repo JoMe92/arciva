@@ -82,6 +82,8 @@ class BackupQueue(
             imports: List<ImportFolder> = emptyList(),
             importsMobile: Boolean = false,
             picked: List<Queued> = emptyList(),
+            /** Whether the user has taken a photo out of a project. Then no rule puts it back. */
+            isOut: (GalleryFile, String) -> Boolean = { _, _ -> false },
         ): BackupQueue {
             val leftOut = mutableMapOf<String, Int>()
             var uncovered = 0
@@ -105,7 +107,10 @@ class BackupQueue(
                         leftOut.merge(rule.id, 1, Int::plus)
                         null
                     }
-                    else -> Queued(photo, rule.id, rule.project, rule.title, rule.mobileData, asked = false)
+                    else -> {
+                        val project = rule.project?.takeUnless { isOut(photo, it) }
+                        Queued(photo, rule.id, project, rule.title.takeIf { project != null }, rule.mobileData, asked = false)
+                    }
                 }
             }
             return BackupQueue(files + picked, leftOut, uncovered)

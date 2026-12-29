@@ -46,6 +46,15 @@ class BackupQueueTest {
     }
 
     @Test
+    fun `a photo that the user has taken out of a project is sent without it`() {
+        val photos = listOf(GalleryPhoto("in.jpg"), GalleryPhoto("out.jpg"))
+        val queue = BackupQueue.of(photos, listOf(camera)) { file, project -> file.name == "out.jpg" && project == "7" }
+        assertEquals(listOf("7" to "Phone photos", null to null), queue.files.map { it.project to it.title })
+        val other = BackupQueue.of(photos, listOf(camera.copy(project = "8"))) { _, project -> project == "7" }
+        assertEquals(listOf("8", "8"), other.files.map(Queued::project))
+    }
+
+    @Test
     fun `a copy is of a camera only if its import says so`() {
         val rules = listOf(Rule("r", setOf("party"), null, null, false, null))
         fun originOf(folder: String, vararg imports: ImportFolder) =

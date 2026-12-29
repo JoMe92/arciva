@@ -3,6 +3,7 @@ import { wasThere } from './bringHere'
 import type { Library } from './library'
 import { ITS_ID, keepCopies, withPhoneProject } from './phoneProject'
 import { MADE_HERE } from './projects'
+import { isDeleted, leftOut } from './leftOut'
 import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
 import { adopt, DROPPED } from './writes'
 
@@ -106,7 +107,8 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
   const isNew = fact?.value !== present
   const steps: Step[] = []
   for (const { id, project, title, projectGone } of rules) {
-    if (!project) continue
+    if (!project || (await isDeleted(lib, project))) continue
+    const out = leftOut(lib, project)
     if (projectGone) {
       steps.push({
         // The backup cannot find a project that was made here and still has to be sent.
@@ -131,8 +133,9 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
                    OR (? = ${ITS_ID} AND id NOT IN (SELECT photo FROM inProjects)))
               AND (onServer = 0 OR id IN (SELECT changes.photo FROM changes
                    JOIN projects ON projects.id = changes.project AND projects.gone = 1
-                   WHERE changes.scope = ? AND changes.photo IS NOT NULL))`,
-        values: [project, now, now, lib.scope, id, project, lib.scope],
+                   WHERE changes.scope = ? AND changes.photo IS NOT NULL))
+              AND id NOT IN ${out.sql}`,
+        values: [project, now, now, lib.scope, id, project, lib.scope, ...out.values],
       }
     )
   }

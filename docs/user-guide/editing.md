@@ -57,11 +57,11 @@ The tools are in seven parts, in the order in which most photos are edited:
 | Part | Tools |
 | --- | --- |
 | **Develop** | Camera profile and Calibration (for RAW photos), Film development (for scans). For any other photo, there is nothing to do here |
-| **Looks** | Looks, Lookup Table |
 | **Light** | Exposure, Levels, Curves |
 | **Color** | For colour: Color, HSL, Point Color, Color Grading. For black and white: Black & White, Toning |
 | **Crop** | Crop & Align, Geometry |
 | **Detail** | Detail & Denoise, Grain, Vignette |
+| **Looks** | Looks, Lookup Table |
 | **Retouch**, on a phone **Layers** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
 The first time, a RAW photo or a scan with film data or a film development opens at **Develop**, any other photo at **Light**. After that, Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
@@ -255,6 +255,8 @@ A look is a finished style that lies over your own edits. Open **Edit → Looks*
 If the [assistant](suggestions.md#assistant) is switched on, **Look from the assistant…** develops your photo like another picture, or in the style of a photographer.
 
 ## Versions of a photo
+
+Versions always include the whole photo. If you are editing a layer, select the photo again to use **Versions**.
 
 To keep a result and try something else, open **Versions**, enter a name and press **Save**. The button is beside **Reset all**: above the tools on a computer, below them on a phone. Then edit on, for example in black and white, and save that under another name. A tap on a version brings all its edits back, with the crop, the repairs and the layers. Undo returns to what you had before, but edits you want to keep for good should be saved as a version first.
 

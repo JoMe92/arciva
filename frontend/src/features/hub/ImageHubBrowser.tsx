@@ -244,14 +244,6 @@ function dateLabel({ year, month, day }: DateSelection): string {
   return day ? formatDate(date) : formatMonthYear(date)
 }
 
-/** The bar begins with what is used most. The menu has room to keep related actions together. */
-const inMenuOrder = (actions: BarAction[]) => {
-  const shared = actions.filter(({ key }) => key === 'share-gallery')
-  return actions.flatMap((action) =>
-    action.key === 'share-gallery' ? [] : action.key === 'export' ? [action, ...shared] : action
-  )
-}
-
 type ImageHubBrowserProps = {
   /** `page` opens photos in the viewer, `select` picks them for a project. */
   mode: 'page' | 'select'
@@ -1107,6 +1099,15 @@ export default function ImageHubBrowser({
       onSelect: () => askForExport(list),
     },
     {
+      key: 'share-gallery',
+      more: true,
+      label: t('Share gallery…'),
+      buttonLabel: t('Share gallery'),
+      shortLabel: t('Share'),
+      icon: <LinkIcon className="h-5 w-5" />,
+      onSelect: () => setSharing(list.map(({ primary }) => primary.asset_id)),
+    },
+    {
       key: 'left',
       more: true,
       label: t('Turn left'),
@@ -1142,15 +1143,6 @@ export default function ImageHubBrowser({
             video: type === 'VIDEO',
           }))
         ),
-    },
-    {
-      key: 'share-gallery',
-      more: true,
-      label: t('Share gallery…'),
-      buttonLabel: t('Share gallery'),
-      shortLabel: t('Share'),
-      icon: <LinkIcon className="h-5 w-5" />,
-      onSelect: () => setSharing(list.map(({ primary }) => primary.asset_id)),
     },
     {
       key: 'date',
@@ -1347,7 +1339,7 @@ export default function ImageHubBrowser({
               onSelect: () => (picked ? pick(tile, false) : startPicking(tile)),
             },
           ]),
-      ...inMenuOrder(actions).map(({ key, label, icon, onSelect }) => ({
+      ...actions.map(({ key, label, icon, onSelect }) => ({
         key,
         label,
         icon,

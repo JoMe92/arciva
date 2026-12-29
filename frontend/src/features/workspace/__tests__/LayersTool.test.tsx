@@ -83,6 +83,7 @@ function Page({
       selectionCount={1}
       cropping={false}
       local={working ? { ...edits, working } : edits}
+      versions={{ projectId: 'p', photoId: 'a', onApply: vi.fn() }}
       quickFixState={saved}
       onQuickFixChange={setSaved}
       onQuickFixGroupReset={vi.fn()}
@@ -162,6 +163,24 @@ it('asks what to edit, and the tool for it is ready', () => {
   expect(now.local.tool).toBeNull()
 })
 
+it.each([true, false])('reserves versions and reset for the whole photo (compact: %s)', (compact) => {
+  render(<Page compact={compact} layers={[]} />)
+  if (compact) openPart('Layers')
+  const actions = () => screen.queryAllByRole('button', { name: /^(Versions|Reset all)$/ })
+  expect(actions()).toHaveLength(2)
+  newLayer(/^Brush/)
+  if (compact) expect(actions()).toHaveLength(0)
+  else {
+    expect(actions()).toHaveLength(2)
+    for (const button of actions()) {
+      expect(button).toBeDisabled()
+      expect(button).toHaveAttribute('title', 'Only for the whole photo')
+    }
+  }
+  act(() => now.local.selectLayer(null))
+  expect(screen.getByRole('button', { name: 'Versions' })).toBeEnabled()
+})
+
 it('leaves the room below the list to the mask or to the sliders of the layer', () => {
   render(<Page layers={[]} />)
   const parts = () => screen.getAllByRole('tab').map(({ textContent }) => textContent?.trim())
@@ -187,7 +206,7 @@ it('leaves the room below the list to the mask or to the sliders of the layer', 
   newLayer(/^Whole photo/)
   expect(screen.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
   fireEvent.click(photo())
-  expect(parts()).toEqual(['Develop', 'Looks', 'Light', 'Color', 'Crop', 'Detail', 'Retouch'])
+  expect(parts()).toEqual(['Develop', 'Light', 'Color', 'Crop', 'Detail', 'Looks', 'Retouch'])
 })
 
 it('waits for a tap before there is a layer for an object', () => {

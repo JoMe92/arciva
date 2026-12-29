@@ -62,11 +62,11 @@ describe('QuickFixPanel', () => {
     renderPanel(compact, undefined, { onApplyLook: vi.fn(), local: LOCAL })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'Develop',
-      'Looks',
       'Light',
       'Color',
       'Crop',
       'Detail',
+      'Looks',
       compact ? 'Layers' : 'Retouch',
     ])
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()
@@ -184,11 +184,18 @@ describe('QuickFixPanel', () => {
   it.each([true, false])('has the versions beside the reset (compact: %s)', (compact) => {
     const versions = { projectId: 'p', photoId: 'a', onApply: vi.fn() }
     renderPanel(compact, undefined, { photo: photo('JPEG'), versions })
-    for (const part of ['Develop', 'Light']) {
+    for (const part of ['Develop', 'Looks', 'Light']) {
       openTab(part)
-      expect(screen.getByRole('button', { name: 'Versions' })).toBeInTheDocument()
+      const versionButton = screen.getByRole('button', { name: 'Versions' })
+      const reset = screen.getByRole('button', { name: 'Reset all' })
+      expect(versionButton).toAppearBefore(reset)
+      const tab = screen.getByRole('tab', { name: part })
+      if (compact) expect(tab).toAppearBefore(versionButton)
+      else expect(reset).toAppearBefore(tab)
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Versions' }))
+    const button = screen.getByRole('button', { name: 'Versions' })
+    if (compact) expect(screen.getByTestId('quickfix-exposure-slider')).toAppearBefore(button)
+    fireEvent.click(button)
     expect(screen.getByLabelText(/Save the edits as a version/)).toBeInTheDocument()
   })
 

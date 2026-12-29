@@ -62,19 +62,19 @@ export function MobileNav({
       active: activePanel === 'photos',
     },
     {
-      key: 'edit',
-      label: t('Edit'),
-      icon: <SlidersIcon className={iconClass} aria-hidden="true" />,
-      onClick: () => onSelectPanel('edit'),
-      active: activePanel === 'edit',
-      disabled: !hasPhoto,
-    },
-    {
       key: 'details',
       label: t('Info'),
       icon: <InfoIcon className={iconClass} aria-hidden="true" />,
       onClick: () => onSelectPanel('details'),
       active: activePanel === 'details',
+      disabled: !hasPhoto,
+    },
+    {
+      key: 'edit',
+      label: t('Edit'),
+      icon: <SlidersIcon className={iconClass} aria-hidden="true" />,
+      onClick: () => onSelectPanel('edit'),
+      active: activePanel === 'edit',
       disabled: !hasPhoto,
     },
     {

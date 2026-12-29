@@ -59,9 +59,9 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Before and after | On the photo, top right | The same | SCREEN-6 |
 | Histogram | Above the tools while "Edit" is open, else on the photo, bottom left | On the photo, top left, with a switch beside undo | SCREEN-6 |
 | Which photo of how many, then the arrows for the previous and next photo | Below the photo | In the header, with the position under the title, even on its side | SCREEN-7, INPUT-1, PHOTO-9 |
-| Parts of the edits: Develop, Looks, Light, Color, Crop, Detail, Retouch | Below the layers, above the tools, each with a symbol and a word | First row of the panel. The row below has the tools of the part, and undo at its end | EDIT-7 |
-| Versions of the edits, "Reset all" | Beside each other above the tools | Below the tools of every part | EDIT-8 |
-| Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
+| Parts of the edits: Develop, Light, Color, Crop, Detail, Looks, Retouch | Below the layers, above the tools, each with a symbol and a word | First row of the panel. The last part is called "Layers" and includes retouching. The row below has the tools of the part, and undo at its end | EDIT-7 |
+| Versions of the edits, "Reset all" | Beside each other above the tools | In that order below the tools of every part | LAY-9, EDIT-8 |
+| Info and Edit of a photo | Tabs of the panel on the right | In that order after "Photos" in the navigation | LAY-9, SCREEN-8 |
 | What just happened, with "Undo" | Bottom of the content | Above the navigation | FB-6 |
 | What waits for an answer | Above the page | Above the page, one at a time | FB-9 |
 
@@ -139,9 +139,9 @@ Desktop, open photo                           Phone, grid          Phone, open p
 │        │                        │         │ │ ▢ ▢ ▢ ▢          │ │                  │
 │        │ ▥              − Fit + ⛶│         │ │ ▢ ▢ ▢ ▢          │ ├──────────────────┤
 │        ├────────────────────────┤         │ ├──────────────────┤ │ ▫▫▫▪▫▫▫ strip    │
-│        │ ▫▫▫▫▪▫▫▫▫ strip        │         │ │ Photos Edit Info │ │ ★★★☆☆ ✓ ✕ ●      │
+│        │ ▫▫▫▫▪▫▫▫▫ strip        │         │ │ Photos Info Edit │ │ ★★★☆☆ ✓ ✕ ●      │
 │        │ ★★★☆☆ 4 of 23 Actions ✓ ✕ ●│     │ │ Project Export   │ ├──────────────────┤
-└────────┴────────────────────────┴─────────┘ └──────────────────┘ │ Photos Edit Info…│
+└────────┴────────────────────────┴─────────┘ └──────────────────┘ │ Photos Info Edit…│
                                                                    └──────────────────┘
 ```
 
@@ -150,7 +150,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 - **Three menus:** "Share" makes something out of the photos, "Actions" beside the number of chosen photos changes them, and ⋮ has the project and the application (MENU-6).
 - **With a photo open on a phone**, ⋮ shows [tabs by purpose](components.md#menu) for "Actions", "Photo info", "Share" and "Project". The last one includes "Settings". The user guide and logging out stay in ⋮ above the grid.
 - **Comparing** two to four selected photos starts with "Compare" above the grid, left of the order, on a phone in the same row. With an open photo it is in the menu "Actions". It is not in the header, where it moved every other control.
-- **Left panel "Project"** (`Sidebar.tsx`): the days of the project and its data. On a phone it is the part "Project" of the navigation.
+- **Left panel "Project"** (`Sidebar.tsx`) and its rail start with "Date" and "Overview", followed by "Collages, books and films" when present. On a phone, "Project" in the navigation keeps the same order.
 - **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).
 - **Both panels** can be collapsed to a rail and made wider or narrower with the line between them, also with the keyboard. What the user chose is kept (SCREEN-9). Beside the assistant they make room, so that the photo keeps its width.
 - **Below the photos** (`CullingBar` in `MobileComponents.tsx`): stars, pick, reject and colour label, and on a desktop which photo of how many and the menu "Actions".

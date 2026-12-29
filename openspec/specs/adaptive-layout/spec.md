@@ -179,6 +179,10 @@ Beside the assistant, the project SHALL reserve at least half of the width left 
 - **WHEN** a project is opened at 1440×900 for the first time
 - **THEN** the area of the photo is at least 720 px wide
 
+#### Scenario: Collapse the project panel
+- **WHEN** a user collapses the left panel of a project
+- **THEN** the rail starts with "Date" and "Overview", followed by "Collages, books and films" when present and then "Import"
+
 #### Scenario: Chosen width
 - **WHEN** a user has made a panel wider and opens the project again
 - **THEN** the panel has the chosen width
@@ -267,6 +271,10 @@ In a menu, including a context menu and a menu shown as a sheet on a phone, an a
 - **WHEN** a user selects a photo in the library on a phone and opens "More"
 - **THEN** the menu offers "Share gallery…" and the direct buttons keep "Add" and "Export"
 
+#### Scenario: Library actions in a menu
+- **WHEN** the context menu of a photo or the menu for selected photos offers sharing a gallery and turning
+- **THEN** "Share gallery" comes before the turns, directly after "Export" if it is in the same menu
+
 ### Requirement: Entries say how many photos they take
 Printing, sharing a gallery, the slideshow, and adding to another or a new project SHALL name the number of photos they take. Printing and adding to a project take the selected photos. A gallery and a slideshow take the selected ones if there are several, and otherwise all that are shown, as one photo is always selected on a wide screen. While not all photos are loaded, the number SHALL be left out.
 
@@ -280,6 +288,10 @@ Changing a photo SHALL be called "Edit" and its data "Info" on every device.
 #### Scenario: Computer
 - **WHEN** a photo is open on a wide screen
 - **THEN** the tabs beside it are "Info" and "Edit"
+
+#### Scenario: Phone
+- **WHEN** the project navigation is at the bottom or at the side of a phone
+- **THEN** "Info" and "Edit" follow "Photos" in the same order as the tabs on a computer
 
 ### Requirement: Empty pages lead on
 A page without content SHALL say what it is for and offer the first step, if there is one. It SHALL NOT offer to search or filter.

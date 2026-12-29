@@ -467,6 +467,11 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 ### Requirement: Order of the tools
 The tools SHALL be in parts, in the order of the work and the same on every device: develop, light, color, crop, detail, looks and retouch. "Develop" has what makes a photo out of the file: the profile of the camera, the calibration and the development of film (see `camera-profiles` and `film-studio`). Beside a wide photo, the mask of a chosen layer comes before them (see `photo-layers`). In each part, the most frequent tool comes first. Each part SHALL have a symbol and a word. The parts MUST NOT change with the kind of the photo. If they do not fit beside each other, the bar SHALL show that it goes on. On a wide screen, only the first tool of a part SHALL be open at first. Until the user chooses a part, the tools SHALL begin with "develop" for a RAW photo and for scans of film, and with "light" for others. A photo is known as a scan if it was developed as film or has data of its film; that the tools for film are on says nothing about it. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
+#### Scenario: Parts for the whole photo
+- **WHEN** a user edits the photo itself on a computer or a phone
+- **THEN** the first six parts are Develop, Light, Color, Crop, Detail and Looks, in that order
+- **AND** the last part is Retouch on a computer, where layers are above the parts, and Layers on a phone, where it also contains retouching
+
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
 - **THEN** the name of the tool is marked as changed
@@ -488,6 +493,14 @@ A tool with changes SHALL offer in its head to reset it, and to show the photo w
 
 ### Requirement: Actions for all edits
 On a wide screen, undo, redo, copy, paste, the versions and reset all edits SHALL stay in sight above the tools. On a phone, undo and redo SHALL stay in sight, and the versions and reset all edits SHALL be below the tools of every part. Copying and pasting SHALL be confirmed, with the number of photos that changed and with undo.
+
+#### Scenario: Change parts while editing the whole photo
+- **WHEN** a user switches from Light to Looks
+- **THEN** "Versions" stays before "Reset all", above the parts on a wide screen and below the tools on a phone
+
+#### Scenario: Select a layer
+- **WHEN** a user selects a layer instead of the photo
+- **THEN** "Versions" and "Reset all" are disabled in place on a wide screen and omitted on a phone until the photo is selected again (see `photo-layers`)
 
 #### Scenario: Paste to three photos
 - **WHEN** a user copies the edits of a photo, selects three others and presses V

@@ -79,14 +79,16 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 The tools stand in seven parts, in the order of the work and the same on every device (`TOOL_TABS` and `TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
 1. **Develop:** what makes a photo out of the file: the camera profile of a RAW file and its calibration, and the development of film for those who work with it. A finished photo gets one sentence. A photo that may be a scan is never called finished: the sentence asks for it.
-2. **Looks:** looks and the lookup table. A look decides the direction, so it comes before the fine work.
-3. **Light:** exposure, levels, curves.
-4. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there; on a phone it stands in the first tool of each side, so that the wheels have the whole area (LAY-20). For colour: colour, HSL, point colour, colour grading. For black and white: the mix, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`). Where hidden values of an older photo still act, a sentence says so and offers to set them aside (EDIT-16). A look is calculated after all of them: if it takes the colours, a sentence says so and offers to remove it, and the choice stays what the photo itself has.
-5. **Crop:** crop and geometry.
-6. **Detail:** detail and noise, grain, vignette.
+2. **Light:** exposure, levels, curves.
+3. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there; on a phone it stands in the first tool of each side, so that the wheels have the whole area (LAY-20). For colour: colour, HSL, point colour, colour grading. For black and white: the mix, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`). Where hidden values of an older photo still act, a sentence says so and offers to set them aside (EDIT-16). A look is calculated after all of them: if it takes the colours, a sentence says so and offers to remove it, and the choice stays what the photo itself has.
+4. **Crop:** crop and geometry.
+5. **Detail:** detail and noise, grain, vignette.
+6. **Looks:** looks and the lookup table.
 7. **Layers** on a phone: what only changes a part, [layers](#layers-and-masks) and retouching. Beside a photo, the layers are above the parts, and this one is **Retouch**.
 
-The bar has a symbol and a word for each part, and the same parts for every photo, so that nothing moves from one photo to the next. A part begins at its top when it or the photo changes (EDIT-14). "Versions" belong to all parts and stand beside "Reset all".
+The bar has a symbol and a word for each part, and the same parts for every photo, so that nothing moves from one photo to the next. A part begins at its top when it or the photo changes (EDIT-14).
+
+"Versions" and "Reset all" affect the whole photo. They stay in that order in every part, side by side above the tools on a desktop and one below the other after the tools on a phone. While a layer is selected, both are disabled on a desktop and left out on a phone (specification `photo-layers`).
 
 On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). Undo and redo stand at the end of this row. "Develop" is the exception: it is done from top to bottom, so a phone shows its tools below each other as well. A tool that has changed something is marked with a dot.
 

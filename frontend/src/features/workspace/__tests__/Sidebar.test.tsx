@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { Sidebar } from '../components/Sidebar'
 import type { DateTreeYearNode } from '../types'
@@ -36,10 +36,12 @@ function sidebar({
   selectedDateKey = null,
   onSelectDate = vi.fn(),
   collapsed = false,
+  drafts,
 }: {
   selectedDateKey?: string | null
   onSelectDate?: () => void
   collapsed?: boolean
+  drafts?: React.ReactNode
 }) {
   return (
     <Sidebar
@@ -50,6 +52,7 @@ function sidebar({
       onSelectDate={onSelectDate}
       selectedDateKey={selectedDateKey}
       collapsed={collapsed}
+      drafts={drafts}
       onCollapse={vi.fn()}
       onExpand={vi.fn()}
     />
@@ -84,6 +87,20 @@ it('shows what is chosen, and what it consists of', () => {
   // Closing it stays possible.
   fireEvent.click(button('Days of August'))
   expect(screen.queryByRole('button', { name: /^2026-08-02/ })).toBeNull()
+})
+
+it('keeps the order of the project sections when collapsed', () => {
+  const drafts = <span>Draft</span>
+  const { rerender } = render(sidebar({ drafts }))
+  const names = ['Date', 'Overview', 'Collages, books and films', 'Import']
+  const sections = screen.getAllByRole('button', {
+    name: /^(Date|Overview|Collages, books and films|Import)$/,
+  })
+  expect(sections.map((button) => button.textContent)).toEqual(names)
+  rerender(sidebar({ drafts, collapsed: true }))
+  const rail = within(screen.getByRole('toolbar', { name: 'Sidebar rail' }))
+  const [, ...buttons] = rail.getAllByRole('button')
+  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(names)
 })
 
 it('cannot be reached with the Tab key while it is closed', () => {

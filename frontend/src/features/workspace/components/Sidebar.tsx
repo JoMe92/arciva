@@ -326,6 +326,14 @@ export function Sidebar({
               </div>
               <div className="mt-3 flex flex-1 flex-col items-center gap-2">
                 <InspectorRailButton
+                  icon={<CalendarIcon className="h-4 w-4" aria-hidden="true" />}
+                  label={say('Date')}
+                  onClick={() => handleRailSelect('date')}
+                  ariaControls={LEFT_DATE_SECTION_ID}
+                  ariaExpanded={dateSectionOpen}
+                  isActive={hasDateFilter}
+                />
+                <InspectorRailButton
                   icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
                   label={say('Overview')}
                   onClick={() => handleRailSelect('overview')}
@@ -341,14 +349,6 @@ export function Sidebar({
                     ariaExpanded={draftsSectionOpen}
                   />
                 ) : null}
-                <InspectorRailButton
-                  icon={<CalendarIcon className="h-4 w-4" aria-hidden="true" />}
-                  label={say('Date')}
-                  onClick={() => handleRailSelect('date')}
-                  ariaControls={LEFT_DATE_SECTION_ID}
-                  ariaExpanded={dateSectionOpen}
-                  isActive={hasDateFilter}
-                />
               </div>
             </div>
           ) : null}

@@ -28,7 +28,7 @@ For the names in a header, `usePageFrom` and `useNarrowPage` measure the room le
 - **Beside the [assistant](components.md#assistant) (LAY-13)** measure the project after subtracting the chat and both resize handles. Leave the grid or open photo at least half of this width and at least 360 px. Collapse the project panel first, then narrow or collapse the photo panel. A panel the user explicitly opens takes priority. Restore the chosen widths when space returns (SCREEN-9). With the default thumbnail size and the chat at its usual width or at half the screen, check for at least three photos per row at 1440 px and two at 1024 px.
 - **What is compared stands in sight together**, on every size (LAY-20), for example the four wheels of the colour grading. With too little room, it gets smaller or shows less, and a large view of one has the rest. Measure the area in which it scrolls, not the screen, as `useWheelLayout` in `wheelLayout.ts` does it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
-- The same function has the same name, the same icon and the same place in its row, on every device and every page.
+- The same function has the same name, the same icon and the same place in its row, on every device and every page. Keep the relative order when a panel folds into a rail or actions move into a menu (LAY-9). In the library, "Share gallery" follows "Export" and comes before the turns wherever these actions appear together.
 
 ### What stays in place
 

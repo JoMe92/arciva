@@ -197,7 +197,7 @@ Arciva needs a connection to the server then. Without one, it opens, but does no
 
 ## Move around
 
-In a project, the bar at the bottom leads to **Photos**, **Edit**, **Info**, **Project** and **Export**.
+In a project, the bar at the bottom leads to **Photos**, **Info**, **Edit**, **Project** and **Export**. Turn the phone on its side and the bar moves to the left, in the same order.
 
 With a photo open, tap **⋮**. Choose a tab at the top of the menu. Arciva shows only the tabs with commands you can use.
 

@@ -95,6 +95,20 @@ If the server does not answer in the network of the phone, the backup and the im
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
 
+Settings SHALL distinguish failed files and files over the server limit from waiting uploads, explain missing access and lead to **This phone** for the details. Only matching counts for the current account and selection MAY be reported as having no pending uploads. An empty queue MUST NOT be taken as evidence that every file on the phone is on the server.
+
+#### Scenario: No files waiting after a failure
+- **WHEN** one selected file could not be read, another was too large and all other uploads finished
+- **THEN** Settings shows both problems and the link to the details
+
+#### Scenario: Counts unavailable
+- **WHEN** access to photos was revoked, a rule is being counted or the latest status request failed
+- **THEN** Settings says why the status is uncertain and makes no claim that the backup finished
+
+#### Scenario: Older app
+- **WHEN** the app has no rules
+- **THEN** the controls and any known failures remain in Settings, and missing counts do not mean the albums are empty
+
 #### Scenario: On the way
 - **WHEN** a user took photos without Wi-Fi, and the rule does not allow mobile data
 - **THEN** the page and the tiles of these photos say that they wait for Wi-Fi

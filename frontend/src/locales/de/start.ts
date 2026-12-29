@@ -82,7 +82,6 @@ const texts: Texts = {
   'The server does not answer. The backup tries it again later.':
     'Der Server antwortet nicht. Die Sicherung versucht es später noch einmal.',
   'There are no photos in the chosen albums.': 'In den ausgewählten Alben sind keine Fotos.',
-  '{all} backed up.': '{all} gesichert.',
   '{done} of {all} backed up. Backing up now.': '{done} von {all} gesichert. Die Sicherung läuft.',
   '{done} of {all} backed up. {waiting} waiting.':
     '{done} von {all} gesichert. {waiting} in der Warteschlange.',

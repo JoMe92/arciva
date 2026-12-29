@@ -64,6 +64,8 @@ New photos and videos are then sent by themselves, also while the app is closed.
 
 You can also begin at a project: choose **Photos of this phone** in its menu **⋮**, or **Back up photos of this phone into it** when you make a new project.
 
+Under **Settings → Photos → Backup of this phone**, you can see how many files are waiting, failed or too large. “No uploads pending” covers only the files selected for backup. A photo you deleted in Arciva can still be on your phone. Choose **Open “This phone”** to check your rules and see what they leave out.
+
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
 **A Wi-Fi without internet** is enough if your server is in it. If photos wait there, **This phone** says why:

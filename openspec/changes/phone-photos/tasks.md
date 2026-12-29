@@ -94,7 +94,6 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 5.6 Everything that needs a server is hidden or says so. Tests open each page and count every request that wants to leave the phone
 - [x] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow. Settings of the interface move along, with a test for new keys. The app is killed at each step of the change of address. A failed login leads back to the phone alone
 - [x] 5.8 Logout asks what happens with the library of the phone. The app still knows from before the connection that it was used without a server (`alone`), and would open the library of the phone at once after the server is left. That must not get around the answer: with "Keep locked", nothing of the account is shown there, with a test
-- [ ] 5.18 The date of photos for which Android has none: many cameras write no time zone, and a copy from a card or another app then counts as taken at the time of the copy. Read it from the file, before the button of 5.1
 - [ ] 5.17 Try on the phone before the button of 5.1: a logout without a connection, a login that has expired, and "Open on this phone" for an account with very many projects
 - [ ] 5.9 Save the edits as a file and read them again. Offered at the first edit and from time to time
 - [x] 5.14 The interface without an account: the user "this phone", changes and imports without a login

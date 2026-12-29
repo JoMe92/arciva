@@ -200,13 +200,15 @@ it('selects by tapping the photos, and many with one request', async () => {
 })
 
 it('takes many marks back that the host refuses', async () => {
-  answers['GET '] = () => json(named({ photos: [{ ...photo(1), chosen: true }, photo(2)] }))
+  answers['GET '] = () =>
+    json(named({ photos: [photo(7), { ...photo(1), chosen: true }, photo(2)] }))
   answers['PUT /marks'] = () => json({}, 429)
   render(<VisitorPage token="secret" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Select' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Select all (2)' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select all (3)' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('too often')
-  await waitFor(() => expect(pressed()).toEqual([true, false]))
+  expect(calls).toContainEqual(['PUT', '/marks', { numbers: [7, 2], chosen: true }])
+  await waitFor(() => expect(pressed()).toEqual([false, true, false]))
 })
 
 it('selects the open photo with the space bar', async () => {

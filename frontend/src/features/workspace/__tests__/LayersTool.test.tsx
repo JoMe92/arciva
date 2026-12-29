@@ -13,7 +13,12 @@ import { QuickFixPanel } from '../components/QuickFixPanel'
 import { hintOf } from '../layers/hints'
 import { useLayerKeys } from '../layers/useLayerKeys'
 import { useLocalEdits, type LocalEdits } from '../layers/useLocalEdits'
-import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
+import {
+  createDefaultQuickFixState,
+  createLayerLook,
+  showInBlackWhite,
+  type QuickFixState,
+} from '../quickFixState'
 import type { Layer } from '../layers/types'
 
 const api = vi.hoisted(() => ({
@@ -435,6 +440,32 @@ it('changes the whole mask in the menu of a layer', () => {
     })
   )
   expect(now.state.layers[0].mask).toEqual([])
+})
+
+it.each([false, true])('resets only the values of one layer (compact: %s)', (compact) => {
+  const sky = layer('Sky', {
+    enabled: false,
+    opacity: 0.4,
+    mask: [{ type: 'brush', op: 'add', strokes: [stroke] }],
+  })
+  sky.look.exposure.exposure = 1
+  sky.look.color.saturation = 0.6
+  sky.look = showInBlackWhite(sky.look, true)
+  sky.look.blackWhite.red = 0.3
+  const sea = layer('Sea')
+  const photo = createDefaultQuickFixState()
+  photo.exposure.exposure = -1
+  render(<Page compact={compact} layers={[sky, sea]} photo={photo} />)
+  if (compact) openPart(/^Layers/)
+  const reset = within(list()).getByRole('button', { name: 'Reset values of layer “Sky”' })
+  expect(reset).toHaveAttribute('title', 'Reset values of layer “Sky”')
+  fireEvent.click(reset)
+  const look = createLayerLook()
+  look.blackWhite.enabled = true
+  look.blackWhite.aside = sky.look.blackWhite.aside
+  expect(now.state).toEqual({ ...photo, layers: [{ ...sky, opacity: 1, look }, sea] })
+  expect(onDeleted).toHaveBeenCalledWith('Values of layer “Sky” reset.', undefined)
+  expect(within(list()).queryByRole('button', { name: /^Reset values/ })).toBeNull()
 })
 
 it('says that a layer is gone, so that it can come back', () => {

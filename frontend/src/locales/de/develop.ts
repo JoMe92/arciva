@@ -472,6 +472,8 @@ const texts: Texts = {
   'Change mask of “{name}”': 'Maske von „{name}“ ändern',
   'Move layer': 'Ebene verschieben',
   'Copy mask': 'Maske kopieren',
+  'Reset values of layer “{name}”': 'Werte der Ebene „{name}“ zurücksetzen',
+  'Values of layer “{name}” reset.': 'Werte der Ebene „{name}“ zurückgesetzt.',
   'Layer “{name}” deleted.': 'Ebene „{name}“ gelöscht.',
   'No room for more areas in this mask. Delete one under “More”, or add a layer.':
     'In dieser Maske ist kein Platz für weitere Bereiche. Lösche einen unter „Mehr“ oder lege eine Ebene an.',

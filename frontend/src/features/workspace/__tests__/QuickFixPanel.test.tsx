@@ -402,6 +402,29 @@ describe('QuickFixPanel', () => {
     expect(onQuickFixGroupReset).toHaveBeenCalledWith('vignette')
   })
 
+  it.each([false, true])('previews a look and resets it like None (compact: %s)', (compact) => {
+    const state = createDefaultQuickFixState()
+    state.exposure.exposure = 1
+    state.look = {
+      id: 'a',
+      name: 'Evening',
+      strength: 0.5,
+      adjustments: { clarity: { amount: 1 } },
+    }
+    const onApplyLook = vi.fn()
+    const onLiveStateChange = vi.fn()
+    renderPanel(compact, undefined, { quickFixState: state, onApplyLook, onLiveStateChange })
+    openTab('Looks changed')
+    const eye = screen.getByRole('button', { name: 'Hold to show the photo without looks' })
+    fireEvent.keyDown(eye, { key: ' ' })
+    expect(onLiveStateChange).toHaveBeenLastCalledWith({ ...state, look: null })
+    fireEvent.keyUp(eye, { key: ' ' })
+    expect(onLiveStateChange).toHaveBeenLastCalledWith(null)
+    expect(onApplyLook).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset looks' }))
+    expect(onApplyLook).toHaveBeenCalledWith(null)
+  })
+
   it('makes one step of a drag, also with a rest on the way', () => {
     vi.useFakeTimers()
     try {

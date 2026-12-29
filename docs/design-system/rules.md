@@ -271,7 +271,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-5 | One movement of a slider is one step for undo, however long it takes | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-6 | After a slider was moved or a choice was made with the mouse or a finger, the keys belong to the photos again. A slider or a group reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
 | EDIT-7 | The tools stand in seven parts, in the order of the work, the same on every device and for every photo. The first of each part is open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |
-| EDIT-8 | Every tool that sets values can reset them, with a button beside its title | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-8 | A changed tool has a reset beside its title, including Looks, and a layer has one beside its name for its values alone | [A slider](interactions.md#a-slider) | `QuickFixPanel.test.tsx`, `LayersTool.test.tsx` |
 | EDIT-9 | A tool on the photo is started by a button that stays pressed, shows what the pointer will do, leaves the pointer and the keys nothing else to do meanwhile, and ends with Escape or the same button. Only one is on at a time, and its controls are in sight | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
 | EDIT-10 | `Ctrl+Z` takes back the last step, whatever it was, and a notice says what it was | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-11 | Nothing inside an edit asks before it deletes, because every step can be taken back | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
@@ -295,7 +295,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-4 | The mask can be seen on the photo while it is made, and can be shown and hidden at any time with one press and with a key | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-5 | Painting and erasing are two states of one brush, and it never does the opposite of what is chosen. Its size, its soft edge and its strength can be changed without leaving the photo | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-6 | A new layer is chosen at once, its tool is on, and its mask is shown | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-7 | Layers are edits like all others: saved by themselves, taken back with `Ctrl+Z`, reset, and copied to other photos | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-7 | Layers save automatically and allow undo and copying as specified in `photo-layers`, and resetting a layer's values keeps its mask and place in the list | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx`, Eye |
 | LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-9 | The photo is the foundation of the list and not a layer: a real picture in color, a stronger area, always last, without handle, eye and menu | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-10 | A new layer begins with the question what to edit. Each answer has a word and a short explanation | [Layers and masks](interactions.md#layers-and-masks) | Eye |

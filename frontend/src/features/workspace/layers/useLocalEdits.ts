@@ -6,6 +6,7 @@ import {
   MAX_POINT_COLORS,
   NEW_POINT_COLOR,
   renderedPayload,
+  resetLayerValues,
   unfocusLayer,
   type QuickFixState,
 } from '../quickFixState'
@@ -132,7 +133,11 @@ const maskChanged = (layer: Layer | null) =>
     : t('Change mask')
 
 /** Gives back the step of the history, for a notice with "Undo". */
-type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
+type Change = (
+  updater: (prev: QuickFixState) => QuickFixState,
+  description?: string,
+  scope?: 'each'
+) => unknown
 const PREVIEW_EDGE = 1024
 /** Who only looks through photos with an open tool does not prepare each of them. */
 const PREPARE_AFTER_MS = 300
@@ -295,13 +300,14 @@ export function useLocalEdits({
   }
 
   const changeLayer = useCallback(
-    (id: string, change: (layer: Layer) => Layer, description = t('Change layer')) =>
+    (id: string, change: (layer: Layer) => Layer, description = t('Change layer'), scope?: 'each') =>
       onChange(
         (prev) => ({
           ...prev,
           layers: prev.layers.map((entry) => (entry.id === id ? change(entry) : entry)),
         }),
-        description
+        description,
+        scope
       ),
     [onChange]
   )
@@ -627,6 +633,17 @@ export function useLocalEdits({
       setTones,
       changeLayer,
       notify: onNotice,
+      resetLayer: (entry: Layer) => {
+        const name = entry.name || t('Layer')
+        // A copy has the same id. Never replace another photo's stack to reset one layer.
+        const step = changeLayer(
+          entry.id,
+          resetLayerValues,
+          t('Reset values of layer “{name}”', { name }),
+          'each'
+        )
+        onNotice?.(t('Values of layer “{name}” reset.', { name }), step)
+      },
       removeLayer: (id: string) => {
         const name = state?.layers.find((entry) => entry.id === id)?.name || t('Layer')
         const step = onChange(

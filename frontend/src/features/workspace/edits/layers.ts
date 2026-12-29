@@ -1,6 +1,6 @@
-import type { LayerLook } from '../layers/types'
+import type { Layer, LayerLook } from '../layers/types'
 import { areQuickFixStatesEqual } from './compare'
-import { createDefaultQuickFixState } from './defaults'
+import { createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixState } from './types'
 
 /** The edits of a layer, and the same controls for the photo and for a layer. */
@@ -27,8 +27,27 @@ export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixStat
 
 /** Whether a layer changes anything where it applies. */
 export function hasLayerLook({ look }: { look: LayerLook }) {
-  const plain = createDefaultQuickFixState()
-  return !areQuickFixStatesEqual({ ...plain, ...look }, plain)
+  return !areQuickFixStatesEqual({ ...DEFAULT_STATE, ...look }, DEFAULT_STATE)
+}
+
+/** The other colour mode keeps its mix or colours (EDIT-15). */
+function resetLayerLook({ blackWhite }: LayerLook): LayerLook {
+  const look = createLayerLook()
+  if (blackWhite.enabled) {
+    look.blackWhite.enabled = true
+    if (blackWhite.aside) look.blackWhite.aside = blackWhite.aside
+  } else look.blackWhite = blackWhite
+  return look
+}
+
+export function canResetLayer({ look, opacity }: Layer) {
+  if (opacity !== 1) return true
+  const reset = { ...DEFAULT_STATE, ...resetLayerLook(look) }
+  return !areQuickFixStatesEqual({ ...DEFAULT_STATE, ...look }, reset)
+}
+
+export function resetLayerValues(layer: Layer): Layer {
+  return { ...layer, look: resetLayerLook(layer.look), opacity: 1 }
 }
 
 /** The photo as if the adjustments of the layer were its own, for the same controls. */

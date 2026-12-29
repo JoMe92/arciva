@@ -158,6 +158,31 @@ it('offers undo and retry together when Auto could not analyse every photo', asy
   expect(alert).not.toBeInTheDocument()
 })
 
+it('resets copies of a layer without replacing the other layers, with one undo', async () => {
+  const sky = { id: 'sky', name: 'Sky', opacity: 0.5 }
+  await openSmallProject([
+    file('a', { layers: [sky, { id: 'sea', name: 'Sea' }] }),
+    file('b', { layers: [sky, { id: 'hill', name: 'Hill' }] }),
+  ])
+  await key('q')
+  await key('g')
+  await key('a', { ctrlKey: true })
+  expect(await screen.findByRole('switch', { name: 'Edit all 2 selected photos' })).toBeChecked()
+  const reset = 'Reset values of layer “Sky”'
+  fireEvent.click(await screen.findByRole('button', { name: reset }))
+  expect(await screen.findByText('Values of layer “Sky” reset.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: reset })).toBeNull()
+
+  await key('End')
+  expect(await screen.findByRole('button', { name: 'Actions for Hill' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: reset })).toBeNull()
+  await key('z', { ctrlKey: true })
+  expect(await screen.findByRole('button', { name: reset })).toBeEnabled()
+  await key('Home')
+  expect(await screen.findByRole('button', { name: 'Actions for Sea' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: reset })).toBeEnabled()
+})
+
 it('leaves a slider its own keys, and gives the photos all others', async () => {
   await openSmallProject([file('a'), file('b')])
   await key('q')

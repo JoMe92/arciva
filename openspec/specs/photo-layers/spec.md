@@ -73,6 +73,13 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **WHEN** a user clicks on the layer that is already chosen
 - **THEN** it stays chosen, and only the row for the photo leads back to the whole photo
 
+#### Scenario: Reset the values of one layer
+- **WHEN** a user presses the reset beside the name of a layer with changed values
+- **THEN** its active adjustments return to their defaults and its opacity to 100 %, in one undoable step
+- **AND** its mask, visibility, name, position, colour mode and values set aside for the other mode stay
+- **AND** other layers and the adjustments of the whole photo stay as they are
+- **AND** with "Edit all" on, only copies of the same layer on the other photos are reset, without adding or replacing layers
+
 #### Scenario: Deleting
 - **WHEN** a user deletes a layer or a part of its mask
 - **THEN** a message says so and offers to undo it

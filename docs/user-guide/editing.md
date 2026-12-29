@@ -176,6 +176,8 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 
 **Photo**, below all layers, is your photo itself, with how it was developed and how many tools have changed it. It cannot be moved or hidden. A tap on it leads back to the edits of the whole photo, on a phone also **Whole photo** above the tools.
 
+To start again with the same mask, press the reset arrow beside the layer's name in **Layers**. It resets the active adjustments and restores full opacity. The mask, visibility and choice of colour or black and white stay. With **Edit all** on, the reset also applies to copies of this layer on the other photos. **Undo** brings the values back in one step.
+
 ### Templates: ready layers
 
 **New layer** has a second tab, **Templates**. One press makes a layer with a name, its edits and the right tool. The photo changes only when you paint, drag or tap in it. The photo says what to do.
@@ -241,7 +243,7 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 
 ## Looks
 
-A look is a finished style that lies over your own edits. Open **Edit → Looks**: each look is shown on your photo. Tap one to use it, and tap **None** to take it away again. All your sliders stay where they are, and you can go on editing afterwards.
+A look is a finished style that lies over your own edits. Open **Edit → Looks** to see each look on your photo. Tap one to use it. Hold the eye beside **Looks** to see your own edits alone. Press the reset arrow there or tap **None** to remove the look. With **Edit all** on, each photo keeps its own edits. **Undo** brings the looks back in one step.
 
 - **Strength**, below the pictures, makes the look weaker, down to nothing. It is there as soon as you have chosen a look. On a very small screen, it is at the end of the looks: tap the value beside the title, such as **100 %**, to get there.
 - **All**, **Own**, **Color**, **Black & White** and **Film** show only the looks of this group.

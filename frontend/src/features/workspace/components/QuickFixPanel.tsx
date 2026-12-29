@@ -321,6 +321,8 @@ function QuickFixPanelComponent({
       }
     return {
       onReset: () => {
+        // Like "None", remove each photo's own look, including its profile and layers.
+        if (group === 'look' && onApplyLook) return onApplyLook(null)
         if (onLayer)
           change(
             (prev) => withoutTool(prev, group),

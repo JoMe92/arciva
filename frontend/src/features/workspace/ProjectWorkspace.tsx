@@ -2842,7 +2842,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (
       updater: (prev: QuickFixState) => QuickFixState,
       description?: string | ((before: QuickFixState) => string),
-      scope: 'changed' | 'everything' = 'changed'
+      scope: 'changed' | 'each' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
       const before = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
@@ -2853,11 +2853,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       for (const id of editedIds) {
         if (id === currentAssetId || turningRef.current.has(id)) continue
         undoStates[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-        // Only a reset changes everything.
+        // A reset must keep each photo's own film development or masks.
         const next =
-          scope === 'everything'
-            ? { ...cloneQuickFixState(after), film: undoStates[id].film }
-            : withChangeOfOpen(id, before, after)
+          scope === 'each' ? updater(undoStates[id]) : withChangeOfOpen(id, before, after)
         redoStates[id] = possibleEdits(photoById.get(id), undoStates[id], next)
       }
       const changed = Object.keys(redoStates).some(
@@ -2912,7 +2910,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       // Otherwise a negative would be all that is left.
       (prev) => ({ ...createDefaultQuickFixState(), film: prev.film }),
       t('Reset all edits'),
-      'everything'
+      'each'
     )
     if (step)
       setNotice({

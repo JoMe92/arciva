@@ -54,6 +54,8 @@ export {
   LAYER_GROUPS,
   createLayerLook,
   hasLayerLook,
+  canResetLayer,
+  resetLayerValues,
   focusLayer,
   unfocusLayer,
 } from './edits/layers'

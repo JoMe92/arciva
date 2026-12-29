@@ -251,8 +251,10 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **THEN** the look stays marked and as strong as before
 
 #### Scenario: Take it away
-- **WHEN** a photo has own edits and a look, and the user chooses "None"
+- **WHEN** a photo has own edits and a look, and the user chooses "None" or the reset beside "Looks"
 - **THEN** the photo looks as it did with the own edits alone
+- **AND** with "Edit all" on, each photo loses only its own look and the layers that came with it, keeps its own layers and recovers its own underlying profile
+- **AND** one undo restores the looks of all affected photos
 
 #### Scenario: Look with a camera profile
 - **WHEN** a look with a camera profile is applied to a RAW photo

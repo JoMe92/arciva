@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
+import turned from './turned.json'
 import {
+  beforeCall,
   DAY,
   edit,
   GRAIN,
@@ -695,6 +697,171 @@ describe('a logout', () => {
       expect(server.projects.get(project)?.title).toBe('Phone photos')
       expect(server.marks(project, THREE)).toMatchObject({ rating: 4 })
       expect(phone.rows('SELECT kind FROM changes')).toEqual([])
+
+      // From now on, it is a project like the others, also if nothing in it has a star any more.
+      await back.ask(...mark(project, [THREE], { rating: 0 }))
+      await back.sendLibrary()
+      const rows = () => phone.rows('SELECT id, title, confirmed FROM projects ORDER BY id')
+      const before = rows()
+      await back.bringHere()
+      await back.partLibrary('phone')
+      await (await alone()).lookAtGallery()
+      phone.scope = 'server account'
+      server.calls.length = 0
+      const again = await start(phone, server)
+      await again.sendLibrary()
+      expect(server.asked('POST', /projects$/)).toEqual([])
+      expect(rows()).toEqual(before)
+    })
+
+    it('comes back with its IDs, also if the gallery was looked at after a failed attempt', async () => {
+      const page = await go()
+      await page.bringHere()
+      const before = onServer()
+      await page.partLibrary('phone')
+      await (await alone()).ask(...mark(P, [ONE], { rating: 2 }))
+
+      phone.scope = 'server account'
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      let broken = true
+      beforeCall((_, { steps = [] }) => {
+        if (
+          broken &&
+          steps.some(({ sql }: { sql: string }) => /^UPDATE photos SET scope/.test(sql))
+        )
+          throw new Error('No space')
+      })
+      const failed = await start(phone, server)
+      // Nothing begins a second library meanwhile.
+      expect(failed.currentLibrary()).toBeNull()
+      // But another part of the app can have done it.
+      const [again, other, FRESH] = ['6666', '7777', '8888'].map(idOf)
+      phone.photo({ id: again, sha256: `sha-${ONE}`, rule: 'camera' })
+      phone.photo({ id: other, sha256: null, name: '2222.jpg' })
+      phone.photo({ id: FRESH, rule: 'camera' })
+      phone.db.exec(`INSERT INTO places (photo, volume, mediaId) VALUES ('${again}', 'v', 1);
+        INSERT INTO inProjects (project, photo) VALUES ('${P}', '${again}'), ('${P}', '${FRESH}')`)
+
+      broken = false
+      server.calls.length = 0
+      const back = await start(phone, server)
+      await back.sendLibrary()
+      expect(server.asked('POST', /projects$|assets:link/)).toEqual([])
+      expect([...server.projects.values()].map(({ title }) => title)).toEqual(['Trip', 'Wedding'])
+      expect(onServer()).toEqual(before)
+      expect(server.marks(P, ONE)).toMatchObject({ rating: 2 })
+      expect(phone.rows('SELECT photo FROM places')).toEqual([{ photo: ONE }])
+      expect(
+        phone.rows("SELECT id FROM photos WHERE scope = 'server account' AND onServer = 0")
+      ).toEqual([{ id: FRESH }])
+      expect(phone.rows("SELECT * FROM facts WHERE name LIKE 'take.%'")).toEqual([])
+      expect(phone.rows("SELECT * FROM photos WHERE scope = ''")).toEqual([])
+    })
+
+    it.each<[string, () => unknown]>([
+      ['whose last photo was taken out', () => server.projects.get(P)!.photos.clear()],
+      ['that is not in the list any more', () => server.projects.delete(P)],
+      [
+        'that is deleted right now',
+        () => {
+          const real = fetch
+          vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+            url.includes(`/projects/${P}/`) ? new Response(null, { status: 404 }) : real(url, init)
+          )
+        },
+      ],
+    ])('leaves no photo in a project %s', async (_, happens) => {
+      const MINE = idOf('cccc')
+      const page = await go()
+      server.offline = true
+      await page.ask('/v1/projects', 'POST', { id: MINE, title: 'Mine' })
+      server.offline = false
+      phone.db.exec(`INSERT INTO inProjects (project, photo) VALUES ('${MINE}', '${ONE}')`)
+      happens()
+      await page.bringHere()
+      await page.partLibrary('phone')
+      server.offline = true
+      const { ask } = await alone()
+      const { assets } = (await ask('/v1/image-hub/assets?mode=all')).body
+      const { projects } = assets.find(({ asset_id }: { asset_id: string }) => asset_id === ONE)
+      // What was made here and still waits is there.
+      expect(projects.map(({ title }: { title: string }) => title)).toEqual(['Mine'])
+      expect((await ask('/v1/projects')).body.map(({ title }: any) => title)).toContain('Wedding')
+    })
+
+    const wait = (kind: string, photo: string, data: object) =>
+      phone.db
+        .prepare(
+          `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
+           VALUES (?, 'server account', ?, ?, ?, ?, ?)`
+        )
+        .run(`${kind}-${photo}`, kind, P, photo, JSON.stringify(data), Date.now())
+
+    it('shows what waited in the outbox, and a later change counts', async () => {
+      const page = await go()
+      const base = { rating: 4, color_label: 'None', flag: 'none' }
+      wait('marks', ONE, { marks: { rating: 5 }, base })
+      wait('edits', ONE, {
+        adjustments: { exposure: 1 },
+        base: { adjustments: GRAIN, turn: 0 },
+      })
+      // Not in the gallery any more, so it is only the business of the server.
+      wait('marks', FREED, { marks: { rating: 2 } })
+      await page.bringHere()
+      await page.partLibrary('phone')
+      server.offline = true
+      const { ask, photos } = await alone()
+      expect(await photos(P)).toMatchObject([
+        { id: ONE, rating: 5, metadata_state: { edits: { quick_fix: { exposure: 1 } } } },
+      ])
+      await ask(...mark(P, [ONE], { rating: 3 }))
+
+      server.offline = false
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      await back.box.sendNow()
+      await back.sendLibrary()
+      expect(server.marks(P, ONE)).toMatchObject({
+        rating: 3,
+        edits: { quick_fix: { exposure: 1 } },
+      })
+      expect(server.marks(P, FREED)).toMatchObject({ rating: 2 })
+      const sent = server.asked('POST', /device-changes/).flatMap(({ body }) => body.photos as any)
+      expect(sent.find(({ edits }) => edits).edits).toMatchObject({ base: GRAIN })
+      expect(phone.rows('SELECT kind FROM changes')).toEqual([])
+    })
+
+    it('keeps a change that arrives while the server is asked', async () => {
+      const page = await go()
+      wait('marks', ONE, { marks: { rating: 5 }, base: { rating: 4 } })
+      const reading = page.bringHere()
+      await vi.waitFor(() => expect(server.asked('GET', /projects$/).length).toBeGreaterThan(0))
+      await reading
+      phone.db.exec("DELETE FROM changes WHERE kind = 'marks'")
+      await page.partLibrary('phone')
+      expect(await (await alone()).photos(P)).toMatchObject([{ rating: 5 }])
+    })
+
+    it('takes other marks from the server than those that wait here', async () => {
+      const page = await go()
+      phone.db.exec(`UPDATE inProjects SET rating = 5 WHERE photo = '${ONE}'`)
+      wait('phone-marks', ONE, { times: { rating: Date.now() } })
+      server.marks(P, ONE)!.flag = 'picked'
+      await page.bringHere()
+      expect(phone.rows(`SELECT rating, flag FROM inProjects WHERE photo = '${ONE}'`)).toEqual([
+        { rating: 5, flag: 'picked' },
+      ])
+    })
+
+    it('has the edits as they fit to the file, if the server has turned the photo', async () => {
+      const page = await go()
+      server.turns.set(ONE, 1)
+      server.marks(P, ONE)!.edits = { quick_fix: turned.server[0] }
+      await page.bringHere()
+      const [{ editsJson }] = phone.rows<{ editsJson: string }>(
+        `SELECT editsJson FROM inProjects WHERE photo = '${ONE}'`
+      )
+      expect(JSON.parse(editsJson)).toEqual({ quick_fix: turned.phone })
     })
 
     it('changes nothing without an answer', async () => {

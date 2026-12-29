@@ -20,6 +20,8 @@ export class FakeServer {
     { title: string; data: Data; photos: Map<string, Marks>; markedAt: Map<string, number> }
   >()
   readonly photos = new Map<string, Photo>()
+  /** Photos that the server has turned, in quarters. */
+  readonly turns = new Map<string, number>()
   readonly versions: { photo: string; name: string }[] = []
   readonly calls: { method: string; path: string; body: Record<string, unknown> }[] = []
 
@@ -71,6 +73,7 @@ export class FakeServer {
       created_at: new Date(taken).toISOString(),
       ...state,
       metadata_state: edits && { ...state, edits },
+      turn: this.turns.get(id) ?? 0,
     }
   }
 

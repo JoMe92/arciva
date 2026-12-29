@@ -126,6 +126,8 @@ class LibraryStore(private val database: LibraryDatabase) {
         val new = to.substringBeforeLast(' ') + " "
         val length = old.length.toString()
         val tables = listOf("photos", "projects", "changes", "facts")
+        // An account may have left its library to the phone. The interface looks for this at its next login.
+        if (fact("", OWNER)?.startsWith(old) == true) keepFact("", OWNER, new + fact("", OWNER)!!.substring(old.length))
         if (tables.none { count("SELECT EXISTS (SELECT 1 FROM $it WHERE substr(scope, 1, CAST(? AS INTEGER)) = ?)", length, old) > 0 }) return
         writing.run {
             inTransaction {
@@ -513,6 +515,9 @@ class LibraryStore(private val database: LibraryDatabase) {
             "places.photo, places.volume, places.mediaId, places.folder, places.name, places.size, places.taken, places.version"
         private const val WITHOUT_PLACE =
             "state <> '${PhotoRow.OLD}' AND NOT EXISTS (SELECT 1 FROM places WHERE places.photo = photos.id)"
+
+        /** Whose library the phone shows without an account, see `takeOver.ts`. */
+        private const val OWNER = "owner"
 
         /** Older versions of SQLite take 999 values. */
         private const val IDS_AT_ONCE = 500

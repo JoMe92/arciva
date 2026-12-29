@@ -30,16 +30,7 @@ const GONE = 'The photo is no longer in this project.'
 const NO_IMAGE = 'A file of these edits is missing.'
 
 /** Stay if they are not mentioned, see `quick_fixes.py`. */
-const KEPT = [
-  'film',
-  'layers',
-  'retouch',
-  'lut',
-  'ownProfile',
-  'calibration',
-  'neutral',
-  'look',
-]
+const KEPT = ['film', 'layers', 'retouch', 'lut', 'ownProfile', 'calibration', 'neutral', 'look']
 
 /** What the server keeps of adjustments: everything that is set. */
 export function cleaned(adjustments: Adjustments): Adjustments {
@@ -533,7 +524,7 @@ const utcName = (source: string, time: number) =>
   `${source}, ${new Date(time).toISOString().slice(0, 19).replace('T', ' ')} UTC`
 
 /** As `device_changes.py` does it, for a photo whose state is here. */
-async function mergeOne(
+export async function mergeOne(
   lib: Library,
   { project_id: project, asset_id: id, marks, edits }: PhotoChange,
   device = '',

@@ -254,7 +254,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ? null
           : await partLibrary(goodbye).then(
               () => null,
-              ({ message }: Error) => message
+              ({ message }: Error) =>
+                t(
+                  'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}',
+                  { message }
+                )
             )
       // The app for phones can end at any moment, and then it must not start with this account.
       const forgotten = forgetAccount()
@@ -267,7 +271,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null)
       if (problem) return problem
       // The app opens again, with the library of the phone.
-      if (goodbye === 'phone') await disconnectServer(true)
+      if (goodbye === 'phone')
+        return disconnectServer(true).then(
+          () => null,
+          ({ message }: Error) =>
+            t(
+              'The app could not leave the server, so nobody sees the library of this phone for now. Nothing of it is lost: it comes back when you log in to this account again. {message}',
+              { message }
+            )
+        )
       return null
     },
     [queryClient]

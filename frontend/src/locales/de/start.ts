@@ -550,6 +550,8 @@ const texts: Texts = {
   'You are logged out': 'Du bist abgemeldet',
   'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}':
     'Die Bibliothek dieses Handys ließ sich nicht so ändern, wie du wolltest. Was davon noch da ist, ist gesperrt. {message}',
+  'The app could not leave the server, so nobody sees the library of this phone for now. Nothing of it is lost: it comes back when you log in to this account again. {message}':
+    'Die App konnte den Server nicht verlassen, deshalb sieht gerade niemand die Bibliothek dieses Handys. Nichts davon ist verloren: Sie ist wieder da, wenn du dich mit diesem Konto anmeldest. {message}',
   '{n} change has not reached the server and is gone for good.':
     '{n} Änderung ist nicht auf dem Server angekommen und ist dann endgültig weg.',
   '{n} changes have not reached the server and are gone for good.':

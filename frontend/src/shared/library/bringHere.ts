@@ -4,8 +4,10 @@ import type { ProjectApiResponse } from '../api/projects'
 import { askServer } from '../api/send'
 import { t } from '../i18n'
 import type { Library } from './library'
-import { waitingFields } from './projects'
+import { goneStep, waitingFields } from './projects'
 import { marks as places, parts, type Step } from './rows'
+import { asOnPhone } from './turning'
+import { timesOf, type MarkName } from './waiting'
 
 /**
  * The library only has what the user has changed before the server got a photo. Everything later is
@@ -15,23 +17,46 @@ import { marks as places, parts, type Step } from './rows'
 
 const AT_THE_SAME_TIME = 4
 
+/** Null if the server does not have it, for example because somebody has deleted it just now. */
 async function read<T>(path: string): Promise<T | null> {
   const answer = await askServer(requireBase(path), { credentials: 'include' })
-  // Somebody has deleted it just now.
   if (answer.status === 404) return null
-  if (!answer.ok)
-    throw new Error(t('Your server did not send the present stars and edits. Try again.'))
+  if (!answer.ok) throw notNow()
   return (await answer.json()) as T
 }
+const notNow = () =>
+  new Error(t('Your server did not send the present stars and edits. Try again.'))
 
 const time = (value: string | null | undefined) => (value && Date.parse(value)) || Date.now()
 
 /** Nothing where nobody has said anything. Otherwise every photo would count as a changed one. */
-const marksOf = ({ rating, color_label, picked, rejected }: AssetListItem) => [
-  rating || null,
-  color_label && color_label !== 'None' ? color_label : null,
-  rejected ? 'rejected' : picked ? 'picked' : null,
-]
+const marksOf = ({ rating, color_label, picked, rejected }: AssetListItem): Marks => ({
+  rating: rating || null,
+  label: color_label && color_label !== 'None' ? color_label : null,
+  flag: rejected ? 'rejected' : picked ? 'picked' : null,
+})
+type Marks = Record<MarkName, string | number | null>
+
+/** Marks that the server does not have yet, by project and photo. They are newer. */
+async function waitingMarks(lib: Library): Promise<Map<string, Partial<Marks>>> {
+  type Found = Marks & { project: string; photo: string; dataJson: string | null; at: number }
+  const rows = await lib.allRows<Found>(
+    `SELECT c.project, c.photo, c.dataJson, c.at, i.rating, i.label, i.flag FROM changes c
+     JOIN inProjects i ON i.project = c.project AND i.photo = c.photo
+     WHERE c.scope = ? AND c.kind = 'phone-marks' ORDER BY c.at, c.id`,
+    lib.scope
+  )
+  const found = new Map<string, Partial<Marks>>()
+  for (const row of rows) {
+    const key = `${row.project}/${row.photo}`
+    const names = (Object.keys(timesOf(row)) as MarkName[]).filter((name) => row[name] !== null)
+    found.set(key, {
+      ...found.get(key),
+      ...Object.fromEntries(names.map((name) => [name, row[name]])),
+    })
+  }
+  return found
+}
 
 /** Photos with the same values share a statement, as most of them have none. */
 function alike<T>(items: readonly T[], valuesOf: (item: T) => (string | number | null)[]) {
@@ -45,9 +70,8 @@ function alike<T>(items: readonly T[], valuesOf: (item: T) => (string | number |
   return [...found.values()]
 }
 
-const NOT_WAITING = (kind: string) =>
-  `NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = ? AND c.kind = '${kind}'
-     AND c.project = inProjects.project AND c.photo = inProjects.photo)`
+const NO_EDITS_WAIT = `NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = ?
+  AND c.kind = 'phone-edits' AND c.project = inProjects.project AND c.photo = inProjects.photo)`
 
 function projectSteps(
   lib: Library,
@@ -74,17 +98,27 @@ function projectSteps(
   ]
 }
 
-function photoSteps(lib: Library, project: string, items: readonly AssetListItem[]): Step[] {
+function photoSteps(
+  lib: Library,
+  project: string,
+  items: readonly AssetListItem[],
+  waiting: ReadonlyMap<string, Partial<Marks>>
+): Step[] {
   const update = (
-    kind: string,
     names: string[],
-    valuesOf: (item: AssetListItem) => (string | number | null)[]
+    valuesOf: (item: AssetListItem) => (string | number | null)[],
+    unlessItWaits = ''
   ) =>
     alike(items, valuesOf).flatMap((same) =>
       parts(same).map((part) => ({
         sql: `UPDATE inProjects SET ${names.map((name) => `${name} = ?`).join(', ')}
-              WHERE project = ? AND photo IN (${places(part)}) AND ${NOT_WAITING(kind)}`,
-        values: [...valuesOf(part[0]), project, ...part.map(({ id }) => id), lib.scope],
+              WHERE project = ? AND photo IN (${places(part)}) ${unlessItWaits && ` AND ${unlessItWaits}`}`,
+        values: [
+          ...valuesOf(part[0]),
+          project,
+          ...part.map(({ id }) => id),
+          ...(unlessItWaits ? [lib.scope] : []),
+        ],
       }))
     )
   return [
@@ -101,11 +135,18 @@ function photoSteps(lib: Library, project: string, items: readonly AssetListItem
         ],
       }))
     ),
-    ...update('phone-marks', ['rating', 'label', 'flag'], marksOf),
-    ...update('phone-edits', ['editsJson'], ({ metadata_state }) => {
-      const { quick_fix } = metadata_state?.edits ?? {}
-      return [quick_fix ? JSON.stringify({ quick_fix }) : null]
+    ...update(['rating', 'label', 'flag'], (item) => {
+      const { rating, label, flag } = { ...marksOf(item), ...waiting.get(`${project}/${item.id}`) }
+      return [rating, label, flag]
     }),
+    ...update(
+      ['editsJson'],
+      ({ metadata_state, turn }) => {
+        const quick_fix = metadata_state?.edits?.quick_fix as object | null | undefined
+        return [quick_fix ? JSON.stringify({ quick_fix: asOnPhone(quick_fix, turn) }) : null]
+      },
+      NO_EDITS_WAIT
+    ),
   ]
 }
 
@@ -116,32 +157,53 @@ export async function bringHere(lib: Library): Promise<void> {
   )
   if (!rows.length) return
   const mine = new Set(rows.map(({ id }) => id))
-  const projects = ((await read<ProjectApiResponse[]>('/v1/projects')) ?? []).filter(
-    ({ asset_count }) => asset_count
-  )
   const waiting = await waitingFields(lib)
-  const steps: Step[] = []
-  const bring = async (project: ProjectApiResponse) => {
-    const all = await read<AssetListItem[]>(`/v1/projects/${project.id}/assets`)
-    if (!all) return
-    const items = all.filter(({ id }) => mine.has(id))
-    const there = new Set(items.map(({ id }) => id))
+  const marked = await waitingMarks(lib)
+  const projects = await read<ProjectApiResponse[]>('/v1/projects')
+  if (!projects) throw notNow()
+  const listed = new Set(projects.map(({ id }) => id))
+  const before = await lib.allRows<{ id: string; confirmed: number }>(
+    'SELECT id, confirmed FROM projects WHERE scope = ? AND gone = 0 ORDER BY id',
+    lib.scope
+  )
+  const isKnown = new Set(before.map(({ id }) => id))
+  // One that was made here still waits for the server, and that of a rule for the backup.
+  const steps: Step[] = before
+    .filter(({ id, confirmed }) => confirmed && !listed.has(id))
+    .map(({ id }) => goneStep(lib, id))
+  // Taken out of the project, on this phone or elsewhere. Not if something waits to add it.
+  const takeOut = async (project: string, there: ReadonlySet<string> = new Set()) => {
     const known = await lib.allRows<{ id: string }>(
       `SELECT i.photo AS id FROM inProjects i JOIN photos ON photos.id = i.photo
        WHERE photos.scope = ? AND photos.onServer = 1 AND i.project = ? ORDER BY i.photo`,
       lib.scope,
-      project.id
+      project
     )
-    if (items.length) steps.push(...projectSteps(lib, project, waiting.has(project.id)))
-    steps.push(...photoSteps(lib, project.id, items))
-    // Taken out of the project, on this phone or elsewhere. Not if something waits to add it.
     for (const part of parts(known.filter(({ id }) => !there.has(id))))
       steps.push({
         sql: `DELETE FROM inProjects WHERE project = ? AND photo IN (${places(part)})
               AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = ?
                 AND c.project = inProjects.project AND c.photo = inProjects.photo)`,
-        values: [project.id, ...part.map(({ id }) => id), lib.scope],
+        values: [project, ...part.map(({ id }) => id), lib.scope],
       })
+  }
+  for (const { id, confirmed } of before)
+    if (!listed.has(id) && (confirmed || !waiting.has(id))) await takeOut(id)
+  const bring = async (project: ProjectApiResponse) => {
+    if (!project.asset_count && !isKnown.has(project.id)) return
+    const all = project.asset_count
+      ? await read<AssetListItem[]>(`/v1/projects/${project.id}/assets`)
+      : []
+    if (!all) {
+      if (!isKnown.has(project.id)) return
+      steps.push(goneStep(lib, project.id))
+      return takeOut(project.id)
+    }
+    const items = all.filter(({ id }) => mine.has(id))
+    if (items.length || isKnown.has(project.id))
+      steps.push(...projectSteps(lib, project, waiting.has(project.id)))
+    steps.push(...photoSteps(lib, project.id, items, marked))
+    await takeOut(project.id, new Set(items.map(({ id }) => id)))
   }
   const queue = [...projects]
   await Promise.all(
@@ -157,9 +219,10 @@ export async function bringHere(lib: Library): Promise<void> {
 /** Remembers what the server has, while the phone has the library alone. */
 const WAS = 'was.'
 
-/** In a statement about `projects` without an account: the server has it, so nobody makes it again. */
-export const WAS_THERE = `EXISTS (SELECT 1 FROM facts f WHERE f.scope = ''
-  AND f.name = '${WAS}project/' || projects.id)`
+/** In a statement about photos or projects: the server has it, although it counts as of the phone. */
+export const wasThere = (kind: 'photo' | 'project') =>
+  `EXISTS (SELECT 1 FROM facts f WHERE f.scope = ${kind}s.scope
+     AND f.name = '${WAS}${kind}/' || ${kind}s.id)`
 
 /**
  * Without a server, everything is a photo or project of the phone. Files that are only on the

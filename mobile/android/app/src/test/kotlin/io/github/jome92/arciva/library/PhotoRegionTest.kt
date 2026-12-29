@@ -40,6 +40,26 @@ class PhotoRegionTest {
     }
 
     @Test
+    fun keepsOneToOneOnLargePhonesWithoutGrowingTheBudgetForSmallerRequests() {
+        fun plan(width: Int, height: Int, orientation: Int = 1) =
+            PhotoRegion.parse("0.25,0.25,${width / 8192.0},${height / 8192.0},8192")!!.plan(8192, 8192, orientation)
+
+        for ((w, h) in listOf(1440 to 3200, 3202 to 1442, 2048 to 2560)) {
+            val large = plan(w, h)!!
+            assertEquals(1, large.sample)
+            assertEquals(w to h, large.width to large.height)
+            assertFalse(large.needsTransform(w, h))
+            val turned = plan(w, h, 6)!!
+            assertEquals(1, turned.sample)
+            assertTrue(turned.needsTransform(h, w))
+        }
+        assertNull(plan(2049, 2560))
+        assertNull(plan(1584, 3520)) // A 5% margin on all four sides is too much.
+        val small = PhotoRegion.parse("0,0,0.5,0.5,3000")!!.plan(4200, 4200, 1)!!
+        assertEquals(2, small.sample) // 2100 x 2100 would fit the larger budget only.
+    }
+
+    @Test
     fun refusesInvalidCoordinatesAndUnboundedReplies() {
         for (bad in listOf(
             "", "0,0,1,1", "0,0,1,1,0", "NaN,0,1,1,400", "0,0,1,Infinity,400",

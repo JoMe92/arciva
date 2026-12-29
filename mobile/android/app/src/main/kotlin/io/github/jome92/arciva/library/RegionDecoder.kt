@@ -49,18 +49,24 @@ internal object RegionDecoder {
             } finally {
                 decoder.recycle()
             }
-            try {
-                if (!current()) return null
-                val upright = upright(picture, plan)
+            // At 1:1 an ordinary JPEG needs no copy. After a transform, release the decoded
+            // pixels before allocating the JPEG buffer.
+            val upright = if (plan.needsTransform(picture.width, picture.height)) {
                 try {
                     if (!current()) return null
-                    val bytes = Jpeg()
-                    if (upright.compress(Bitmap.CompressFormat.JPEG, 95, bytes)) bytes.stream() else null
+                    upright(picture, plan)
                 } finally {
-                    if (upright !== picture) upright.recycle()
+                    picture.recycle()
                 }
+            } else {
+                picture
+            }
+            try {
+                if (!current()) return null
+                val bytes = Jpeg()
+                if (upright.compress(Bitmap.CompressFormat.JPEG, 95, bytes)) bytes.stream() else null
             } finally {
-                picture.recycle()
+                upright.recycle()
             }
         }
 
@@ -68,9 +74,6 @@ internal object RegionDecoder {
     private fun upright(picture: Bitmap, plan: PhotoRegion.Plan): Bitmap {
         val width = plan.width.toFloat()
         val height = plan.height.toFloat()
-        if (!plan.transpose && !plan.mirrorX && !plan.mirrorY &&
-            picture.width == plan.width && picture.height == plan.height
-        ) return picture
         val result = Bitmap.createBitmap(plan.width, plan.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
         if (plan.mirrorX) canvas.scale(-1f, 1f, width / 2, 0f)

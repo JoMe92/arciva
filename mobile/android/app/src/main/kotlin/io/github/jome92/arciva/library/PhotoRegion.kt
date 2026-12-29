@@ -19,7 +19,10 @@ internal class PhotoRegion private constructor(
         val left: Int, val top: Int, val right: Int, val bottom: Int,
         val sample: Int, val width: Int, val height: Int,
         val transpose: Boolean, val mirrorX: Boolean, val mirrorY: Boolean,
-    )
+    ) {
+        fun needsTransform(decodedWidth: Int, decodedHeight: Int) =
+            transpose || mirrorX || mirrorY || width != decodedWidth || height != decodedHeight
+    }
 
     fun plan(rawWidth: Int, rawHeight: Int, orientation: Int): Plan? {
         if (rawWidth !in 1..65535 || rawHeight !in 1..65535 || orientation !in 1..8) return null
@@ -32,7 +35,7 @@ internal class PhotoRegion private constructor(
         if (photoWidth > across) return null
         val w = (width * photoWidth).roundToInt()
         val h = (height * down * photoWidth / across).roundToInt()
-        if (!fits(w, h)) return null
+        if (!fits(w, h, MAX_PIXELS)) return null
 
         // Fractions that came from integer screen pixels must round back to those same edges.
         val left = floor(x * across + 1e-6).toInt()
@@ -47,15 +50,19 @@ internal class PhotoRegion private constructor(
         // Android samples in powers of two. Bound both bitmaps, including partial last pixels.
         if (x1 <= x0 || y1 <= y0) return null
         var sample = Integer.highestOneBit(across / photoWidth)
-        while (!fits((x1 - x0 + sample - 1) / sample, (y1 - y0 + sample - 1) / sample)) sample *= 2
+        val budget = if (w.toLong() * h > USUAL_PIXELS) MAX_PIXELS else USUAL_PIXELS
+        while (!fits((x1 - x0 + sample - 1) / sample, (y1 - y0 + sample - 1) / sample, budget)) sample *= 2
         return if (transpose) Plan(y0, x0, y1, x1, sample, w, h, true, mirrorX, mirrorY)
         else Plan(x0, y0, x1, y1, sample, w, h, false, mirrorX, mirrorY)
     }
 
     companion object {
-        // At most 16 MiB per ARGB bitmap. The upright copy is only needed for a transform.
-        private fun fits(width: Int, height: Int) =
-            width in 1..8192 && height in 1..8192 && width.toLong() * height <= 4L * 1024 * 1024
+        // 16 MiB per ARGB bitmap normally. A 1440 x 3200 screen alone needs 17.6 MiB at 1:1.
+        // Allow up to 20 MiB only if the requested output needs it. The viewer trims its margin.
+        private const val USUAL_PIXELS = 4L * 1024 * 1024
+        private const val MAX_PIXELS = 5L * 1024 * 1024
+        private fun fits(width: Int, height: Int, pixels: Long) =
+            width in 1..8192 && height in 1..8192 && width.toLong() * height <= pixels
 
         fun parse(value: String): PhotoRegion? {
             if (value.length > 128) return null

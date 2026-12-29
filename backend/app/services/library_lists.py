@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime, timedelta, timezone
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -125,12 +125,19 @@ def _milliseconds(times: Sequence[Any]) -> np.ndarray:
 
 
 def _packed(values: np.ndarray | bytes) -> str:
-    data = values if isinstance(values, bytes) else values.tobytes()
-    return base64.b64encode(data).decode()
+    # The arrays are contiguous. Base64 can read their buffer directly.
+    return base64.b64encode(values).decode()
 
 
 def _hex(id_: Any) -> str:
     return id_ if isinstance(id_, str) else id_.hex
+
+
+def _positions(ids: Sequence[str], selected: Collection[str]) -> list[int]:
+    # Skip a full scan when there are no pairs or project members to mark.
+    if not selected:
+        return []
+    return [place for place, id_ in enumerate(ids) if id_ in selected]
 
 
 def _pack(
@@ -144,7 +151,7 @@ def _pack(
         _KINDS.get((row[3] or "").upper(), 0) + (0 if row[1] else _IMPORT_DATE)
         for row in rows
     ]
-    paired = [place for place, id_ in enumerate(ids) if id_ in pairs]
+    paired = _positions(ids, pairs)
     return schemas.CompactPhotoList(
         total=total,
         count=len(ids),
@@ -153,9 +160,7 @@ def _pack(
         kinds=_packed(bytes(kinds)),
         paired=_packed(np.array(paired, dtype="<u4")),
         pairs=_packed(bytes.fromhex("".join(pairs[ids[place]] for place in paired))),
-        members=_packed(
-            np.array([n for n, id_ in enumerate(ids) if id_ in members], dtype="<u4")
-        ),
+        members=_packed(np.array(_positions(ids, members), dtype="<u4")),
     )
 
 

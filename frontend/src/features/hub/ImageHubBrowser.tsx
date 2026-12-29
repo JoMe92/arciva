@@ -630,7 +630,7 @@ export default function ImageHubBrowser({
   const dateScale = useMemo(() => {
     if (tab === 'date' && dateSelection.year) return scaleBelow(dateSelection)
     if (hasNextPage) return 'monthAndYear'
-    return scaleOf(timeline.map((tile) => photoDate(tile.primary)))
+    return scaleOf(timeline, (tile) => photoDate(tile.primary))
   }, [tab, dateSelection, hasNextPage, timeline])
   // The grid and the background both ask: the second one joins the running request.
   const fetchOlder = useCallback(

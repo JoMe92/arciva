@@ -1726,7 +1726,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // A chosen year or month still has several days.
   const dayChosen = Boolean(selectedDateKey && normalizedDay)
   const dateScale = useMemo(
-    () => (!sortedByDate ? null : dayChosen ? 'time' : scaleOf(visible.map(photoDate))),
+    () => (!sortedByDate ? null : dayChosen ? 'time' : scaleOf(visible, photoDate)),
     [sortedByDate, dayChosen, visible]
   )
 

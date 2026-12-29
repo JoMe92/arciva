@@ -5,9 +5,16 @@ import {
   type CompactPhotoList,
   type ImageHubAsset,
 } from '../../../shared/api/hub'
+import { scaleOf } from '../../../shared/dateScale'
 import { withChanged } from '../libraryUpdates'
 import { isUnknown, knownPhoto, unpackPhotos, useKnownTile, withDetails } from '../lightPhotos'
-import { groupAssetsByPair, photoDateLabel, photosNotInProject, withProject } from '../utils'
+import {
+  groupAssetsByPair,
+  photoDate,
+  photoDateLabel,
+  photosNotInProject,
+  withProject,
+} from '../utils'
 
 vi.mock('../../../shared/api/hub', () => ({
   fetchImageHubAssets: vi.fn(),
@@ -65,6 +72,11 @@ it('reads what the server packed', () => {
   expect(tiles.map((tile) => tile.assetIds)).toEqual([[id(1), id(2)], [id(3)], [id(4)]])
   expect(photosNotInProject(tiles[1], 'project')).toEqual([])
   expect(photosNotInProject(tiles[2], 'project')).toHaveLength(1)
+})
+
+it('counts an import date between two photos of the same day', () => {
+  const photos = unpackPhotos(LIST)
+  expect(scaleOf([photos[0], photos[3], photos[1]], photoDate)).toBe('day')
 })
 
 it('asks once for the details of tiles that are shown', async () => {

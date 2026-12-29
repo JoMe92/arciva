@@ -1,8 +1,8 @@
 # Arciva with 50,000 and 200,000 photos
 
-**Architecture report · 29 December 2026 · Analysis of `develop` · No product changes**
+**Architecture report · 29 December 2026 · Analysis of `develop`**
 
-[16 tasks for separate threads](threads.md) · [Architecture and API design](design.md) · [Measurements and device tests](measurements.md)
+[Original tasks T00–T15](threads.md) · [Stack comparison, refactoring and T16–T21](stack.md) · [Architecture and API design](design.md) · [Measurements and device tests](measurements.md)
 
 ## Recommendation
 
@@ -10,12 +10,12 @@ The first row of photos should be usable immediately. Anyone who then jumps to t
 
 I recommend two steps. First, reduce the work in the existing flow, particularly date calculations on the client, deep SQLite queries on Android and repeated queries for the first page. In parallel, measure how long it takes for a photo to appear on screen. Then, for large unfiltered server libraries, test whether a small overview of positions and loading specific ranges on demand meet the agreed targets. Keep the existing path available for small lists and views that the new path does not yet support.
 
-**Start with these four tasks**
+**First tasks and current status**
 
 | Thread | First deliverable | Why now |
 | --- | --- | --- |
 | [T01](threads.md#t01-build-a-repeatable-baseline) | Measure from input to visible pictures the same way on every device | Separate server wait, transfer, client work and drawing the pictures |
-| [T02](threads.md#t02-determine-the-date-scale-without-a-full-array-of-dates) | Produce dates only until the scale is known | One small change shared by browsers, desktop and phones |
+| [T02](threads.md#t02-determine-the-date-scale-without-a-full-array-of-dates) | [Implemented](stack.md#client-changes). Check on devices in T01 | One small change shared by browsers, desktop and phones |
 | [T03](threads.md#t03-read-the-local-android-list-without-a-growing-offset) | Continue reading local blocks from the last key | Large effect in the isolated SQL test, no new API needed |
 | [T00](threads.md#t00-agree-on-behaviour-and-interfaces) | Specification and sample data for loading by position | Let work on the server, grid and selection proceed independently later |
 
@@ -68,7 +68,7 @@ Medians in milliseconds for the isolated TypeScript functions under Node on the 
 | Date scale with dates produced on demand, experiment | 11.1 | 58.3 |
 | Total with the full array | 440.3 | 1,402.1 |
 
-The total is the median of the sums per run. Adding the individual medians gives a different result. The [scale function](../../../frontend/src/shared/dateScale.ts) can stop as soon as the time span is large enough. Today its caller first produces dates for all tiles. A generator produced the same label. It is worth trying first for collections spanning several years. Even if it works well in the browser, unpacking, grouping and the number of objects still grow in proportion to library size.
+The total is the median of the sums per run. Adding the individual medians gives a different result. The [scale function](../../../frontend/src/shared/dateScale.ts) can stop as soon as the time span is large enough. In this baseline its caller first produced dates for all tiles. A generator produced the same label. The [follow-up](stack.md#client-changes) measures the implementation with a date accessor in a separate experiment. Even if it works well in the browser, unpacking, grouping and the number of objects still grow in proportion to library size.
 
 ### On the phone
 

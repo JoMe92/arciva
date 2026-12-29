@@ -1,6 +1,7 @@
 import type React from 'react'
 import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
+import CoverPicture from './CoverPicture'
 import type { MenuItem } from './MenuEntries'
 import { MoreIcon, OverflowMenu } from './OverflowMenu'
 import PlaceSign, { placeText } from './PlaceSign'
@@ -47,15 +48,12 @@ export default function ProjectTile({
       >
         <span className="relative block aspect-[4/3] overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)]">
           {cover ? (
-            <img
+            <CoverPicture
               src={cover}
               srcSet={project.previewImages?.[0]?.srcSet}
               // Browsers that know "auto" use the real width of the tile.
               sizes="auto, (min-width: 1024px) 300px, (min-width: 768px) 25vw, 50vw"
-              alt=""
-              className="h-full w-full object-cover"
-              loading="lazy"
-              decoding="async"
+              className="h-full w-full"
             />
           ) : (
             <RawPlaceholder

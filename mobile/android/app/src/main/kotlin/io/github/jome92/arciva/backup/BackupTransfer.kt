@@ -46,7 +46,7 @@ class BackupTransfer : JobService() {
             }
             if (stopped.get()) return@Thread
             // What is left, for example after a break of the connection, is for the usual runs.
-            if (end == BackupWork.End.LATER) BackupSchedule.run(applicationContext)
+            if (end == BackupWork.End.LATER || end == BackupWork.End.AWAY) BackupSchedule.run(applicationContext)
             jobFinished(parameters, false)
         }.start()
         return true

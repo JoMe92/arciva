@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import OptionCards from '../../components/OptionCards'
 import { formatBytes, formatClock } from '../../shared/format'
 import { t } from '../../shared/i18n'
-import { changeMobileData, useMobileData } from '../../shared/mobileData'
+import { changeMobileData, lookAtNetwork, useMobileData } from '../../shared/mobileData'
 import { allowMobileData, setMobileData, type MobileDataChoice } from '../../shared/offline'
 
 const MB = 1024 * 1024
+/** The app tells about the network and the settings, but not about each byte. */
+const COUNT_AGAIN_MS = 5_000
 /** A terabyte, which nobody reaches in a month. */
 const MOST_MB = 1024 * 1024
 
@@ -30,6 +32,14 @@ export default function MobileDataCard() {
   const data = useMobileData()
   const [amount, setAmount] = useState<string | null>(null)
   const change = useMutation({ mutationFn: changeMobileData })
+  const isKnown = data !== null
+  useEffect(() => {
+    if (!isKnown) return
+    const look = () => void lookAtNetwork().catch(console.error)
+    look()
+    const timer = setInterval(look, COUNT_AGAIN_MS)
+    return () => clearInterval(timer)
+  }, [isKnown])
   if (!data) return null
   const { used, limitBytes, allowed } = data
   const saveAmount = () => {

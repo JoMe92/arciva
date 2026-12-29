@@ -201,6 +201,8 @@ const texts: Texts = {
   // features/phone/MissingPicture.tsx
   'The picture could not be loaded.': 'Das Bild konnte nicht geladen werden.',
   'This photo is not on this phone.': 'Dieses Foto ist nicht auf diesem Handy.',
+  'The photos load by themselves as soon as the server can be reached.':
+    'Die Fotos laden von selbst, sobald der Server erreichbar ist.',
   'This is a smaller picture. To judge and edit the photo, load the large one.':
     'Das ist ein kleineres Bild. Um das Foto zu beurteilen und zu bearbeiten, lade das große.',
   'This is a smaller picture. The large one is not on this phone.':

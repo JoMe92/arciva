@@ -60,7 +60,7 @@ A rule in `rules`:
 | `failed` | `[{name, reason}]` |
 | `leftOut` | Photos that came to the phone before `from` |
 | `lastAt` | When the last photo arrived, in milliseconds, or `0` |
-| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `not-connected`, `no-internet` (before Android 9, Wi-Fi without internet), `unknown-server` (the same, and the app cannot recognise the server), `wifi-not-used` (Android uses mobile data instead of this Wi-Fi). `month` comes with part 6 |
+| `waitsFor` | Why it waits, or `null`: `wifi`, `server`, `permission`, `other-account`, `signed-out`, `other-server`, `month`, `no-library` (the app cannot read its library, and may not know what the user has removed), `not-connected`, `no-internet` (before Android 9, Wi-Fi without internet), `unknown-server` (the same, and the app cannot recognise the server), `wifi-not-used` (Android uses mobile data instead of this Wi-Fi). `month` comes with part 6 |
 | `projectGone` | The project was deleted. Photos go into the library, and the rule asks for a project |
 
 An unknown value of `waitsFor` is shown as "Waits".

@@ -331,6 +331,14 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** an account takes over a library from which photos were removed, and turns the backup on
 - **THEN** no removed photo is sent or shown, until the user brings it back
 
+#### Scenario: Only removed, and nothing else
+- **WHEN** a user without a server has only removed photos, and an account logs in for the first time
+- **THEN** the app asks whose the library becomes, as with any other work in it
+
+#### Scenario: The library cannot be read
+- **WHEN** the backup runs while the app cannot read its library
+- **THEN** it sends nothing, says why, tries again later, and then goes on as usual
+
 #### Scenario: Only some photos allowed
 - **WHEN** a user without a server allows only selected photos
 - **THEN** the app shows exactly these, says so, and offers to select more or to allow all

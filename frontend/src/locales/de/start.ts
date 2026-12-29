@@ -73,6 +73,8 @@ const texts: Texts = {
     'Du wurdest abgemeldet. Die Sicherung geht weiter, sobald du dich wieder anmeldest.',
   'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.':
     'In diesem Netzwerk hat ein anderes Gerät die Adresse deines Servers. Die Sicherung wartet auf deinen. Wenn er neu eingerichtet wurde, wähle ihn auf der Anmeldeseite noch einmal aus.',
+  'Arciva cannot read its library on this phone. Until then, nothing is sent, as you may have removed some of the photos. The backup tries it again by itself. If this stays, restart the phone.':
+    'Arciva kann seine Bibliothek auf diesem Handy nicht lesen. Bis dahin wird nichts gesendet, denn du hast vielleicht Fotos davon entfernt. Die Sicherung versucht es von selbst wieder. Bleibt das so, starte das Handy neu.',
   'The server does not answer. The backup tries it again later.':
     'Der Server antwortet nicht. Die Sicherung versucht es später noch einmal.',
   'There are no photos in the chosen albums.': 'In den ausgewählten Alben sind keine Fotos.',

@@ -167,6 +167,43 @@ it('deletes the project of a rule, which an account does not get either', async 
   ).toEqual([])
 })
 
+it.each(['first', 'second'])(
+  'offers a library in which photos were only removed, as the %s one of the account',
+  async (which) => {
+    await page.setRemoved([ONE], true)
+    if (which === 'second') phone.photo({ id: THREE, rule: null, scope: 'server account' })
+    const mine = await login()
+    expect(await mine.otherLibraries()).toMatchObject([{ scope: '' }])
+    await mine.takeOverLibrary('')
+    await mine.lookAtGallery()
+    const states = phone.rows(
+      `SELECT name, state FROM photos WHERE scope = 'server account' AND id <> '${THREE}' ORDER BY name`
+    )
+    expect(states).toEqual([
+      { name: '1111.jpg', state: 'removed' },
+      { name: '2222.jpg', state: 'here' },
+    ])
+    expect(await mine.otherLibraries()).toEqual([])
+  }
+)
+
+it('shows a photo again that the server has, if it was removed after a logout', async () => {
+  phone.db.exec('DELETE FROM photos; DELETE FROM projects; DELETE FROM facts')
+  phone.photo({ id: ONE, onServer: true, scope: 'server account' })
+  phone.photo({ id: TWO, scope: 'server account' })
+  const before = await login()
+  await before.partLibrary('phone')
+  phone.scope = ''
+  const alone = await start(phone, server, 'this-phone')
+  await alone.setRemoved([ONE, TWO], true)
+  await login()
+  expect(phone.rows('SELECT id, scope, state, onServer FROM photos ORDER BY id')).toEqual([
+    { id: ONE, scope: 'server account', state: 'here', onServer: 1 },
+    // Only the phone has this one, so it stays removed, and is not sent.
+    { id: TWO, scope: 'server account', state: 'removed', onServer: 0 },
+  ])
+})
+
 it('leaves on the server what it has already', async () => {
   // The phone has gone on with the library of an account, and comes back to it.
   phone.db.exec(

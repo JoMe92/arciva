@@ -9,6 +9,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -60,6 +61,18 @@ class BackupRunTest {
         assertEquals("7", log.project("a.jpg"))
         assertTrue(run())
         assertEquals("nothing is sent twice", 1, arciva.announced.size)
+    }
+
+    /** Such as a database that is locked for a moment. Nobody knows then what the user has removed. */
+    @Test
+    fun sendsNothingWithoutTheLibraryAndGoesOnInTheNextRun() {
+        photos += GalleryPhoto("a.jpg")
+        val run = BackupRun(api, log, { throw LibraryUnreadable(IllegalStateException()) }, false, { false })
+        assertThrows(LibraryUnreadable::class.java) { run.run() }
+        assertTrue(arciva.paths.isEmpty() && arciva.announced.isEmpty())
+        assertTrue(run())
+        assertEquals(1, arciva.announced.size)
+        assertEquals("7", log.project("a.jpg"))
     }
 
     @Test

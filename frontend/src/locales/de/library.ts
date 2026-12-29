@@ -897,6 +897,7 @@ const texts: Texts = {
   'Waits for another account': 'Wartet auf ein anderes Konto',
   'Waits until you log in': 'Wartet, bis du dich anmeldest',
   'Waits for your server': 'Wartet auf deinen Server',
+  'Waits for the library of this phone': 'Wartet auf die Bibliothek dieses Handys',
   'Waits for the next month': 'Wartet auf den nächsten Monat',
   Waits: 'Wartet',
   '{done} of {all} backed up.': '{done} von {all} gesichert.',

@@ -45,7 +45,7 @@ class BackupWork(
     }
 
     private val settings = BackupSettings(context)
-    private val files = BackupFiles(context, settings)
+    private val files = BackupFiles(context, settings, forSending = true)
     private val data = PhoneData.of(context)
 
     /** The caller has the [turn]. */
@@ -62,6 +62,9 @@ class BackupWork(
             later(error.message)
         } catch (_: LoginUnreadable) {
             later(null)
+        } catch (error: LibraryUnreadable) {
+            Log.w("Arciva", "The library cannot be read, so nothing is sent", error)
+            later(Conditions.NO_LIBRARY)
         } catch (_: Server.OtherServer) {
             away(Conditions.OTHER_SERVER)
         } catch (_: Server.UnknownServer) {
@@ -152,7 +155,7 @@ class BackupWork(
         return End.DONE
     }
 
-    /** The local library of this account. The backup also works without it. */
+    /** The local library of this account. If it cannot be read, [BackupFiles] ends the run. */
     private class AccountLibrary(val library: Library, val scope: String) {
         val store = library.store
         val forBackup = BackupLibrary(store, scope)

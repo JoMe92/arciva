@@ -7,8 +7,16 @@ import android.util.Log
 import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryStore
 
+/** Nobody knows which photos the user has removed from Arciva, so none may be sent. */
+class LibraryUnreadable(cause: Throwable) : RuntimeException(cause)
+
 /** The files of this phone that the backup looks after. */
-class BackupFiles(private val context: Context, private val settings: BackupSettings) {
+class BackupFiles(
+    private val context: Context,
+    private val settings: BackupSettings,
+    /** Then a library that cannot be read is a [LibraryUnreadable]. For what is only shown, it is as if it said nothing. */
+    private val forSending: Boolean = false,
+) {
     val media = PhoneMedia(context)
     val picked = PickedFiles(context)
 
@@ -33,6 +41,7 @@ class BackupFiles(private val context: Context, private val settings: BackupSett
         val library = Library(context)
         library.scopeOf(account)?.let { library.store.question(it) }
     } catch (error: SQLiteException) {
+        if (forSending) throw LibraryUnreadable(error)
         Log.w("Arciva", "The library cannot be used", error)
         null
     }

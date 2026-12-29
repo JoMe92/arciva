@@ -17,5 +17,8 @@ export const problems = (): Record<string, string> => ({
   'other-server': t(
     'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.'
   ),
+  'no-library': t(
+    'Arciva cannot read its library on this phone. Until then, nothing is sent, as you may have removed some of the photos. The backup tries it again by itself. If this stays, restart the phone.'
+  ),
   'no-connection': t('The server does not answer. The backup tries it again later.'),
 })

@@ -11,10 +11,18 @@ from collections import Counter, deque
 from collections.abc import AsyncIterator, Callable, Iterator
 from concurrent.futures import Future
 from contextlib import asynccontextmanager, contextmanager
+from time import monotonic
 from typing import NamedTuple, TypeVar
 from uuid import UUID
 
-from ..resources import RENDERED_AT_ONCE, memory_bytes
+from ..deps import Settings
+from ..resources import (
+    RENDERED_AT_ONCE,
+    MemoryMonitor,
+    MemorySample,
+    memory_bytes,
+    render_budget,
+)
 
 AT_ONCE = 4
 #: So that the others need not wait for the long exports of one account.
@@ -23,14 +31,21 @@ AT_ONCE_PER_ACCOUNT = 2
 MAX_PER_ACCOUNT = 10
 
 
-# Reserve half the machine for other processes and a separate share for cached RGB.
-_MEMORY = memory_bytes() or 2 * 1024**3
-CACHE_BYTES = min(630_000_000, _MEMORY // 16)
-WORK_BYTES = _MEMORY // 2 - CACHE_BYTES
+# Use the same queue choice as the server, including .env, without opening its
+# storage or database when a standalone tool only needs the renderer.
+_BUDGET = render_budget(memory_bytes(), separate_worker=bool(Settings().redis_url))
+CACHE_BYTES = min(630_000_000, _BUDGET // 8)
+WORK_BYTES = _BUDGET - CACHE_BYTES
+_monitor = MemoryMonitor()
 # An ordinary photo, including the buffers it needs while being rendered.
 PHOTO_BYTES = 512 * 1024**2
 _BURST = 3
 _T = TypeVar("_T")
+
+
+def has_pressure() -> bool:
+    """Whether idle zoom data should be released and warmups deferred."""
+    return _monitor.read(RENDERED_AT_ONCE)[0].pressure
 
 
 def photo_bytes(pixels: int, *, adjusted: bool, raw: bool) -> int:
@@ -41,6 +56,8 @@ def photo_bytes(pixels: int, *, adjusted: bool, raw: bool) -> int:
 
 class _Turn(NamedTuple):
     size: int
+    estimate: int
+    queued: float
     ready: Future[None]
 
 
@@ -51,16 +68,54 @@ class FairLimit:
     without tying up an executor thread that could be needed to finish another job.
     """
 
-    def __init__(self, places: int, budget: int = WORK_BYTES) -> None:
-        self._free = places
+    def __init__(
+        self,
+        places: int,
+        budget: int = WORK_BYTES,
+        *,
+        monitor: MemoryMonitor | None = None,
+    ) -> None:
+        self._monitor = monitor
+        self._places = self._free = places
+        self._started = self._cancelled = 0
+        self._estimated = self._peak = 0
+        self._wait_seconds = 0.0
         self.budget = self._bytes = budget
         self._waiting: deque[_Turn] = deque()
         self._visible: deque[_Turn] = deque()
         self._ahead = 0
         self._lock = threading.Lock()
 
+    def _capacity(self) -> tuple[MemorySample, int]:
+        if self._monitor is None:
+            return MemorySample(), self._places
+        return self._monitor.read(self._places)
+
+    def snapshot(self) -> dict[str, int | float | None]:
+        """Process-local measurements. No job, photo or account identifiers."""
+        with self._lock:
+            memory, allowed = self._capacity()
+            return {
+                "pressure": memory.pressure,
+                "resident_bytes": memory.resident_bytes,
+                "available_bytes": memory.available_bytes,
+                "budget_bytes": self.budget,
+                "reserved_bytes": self.budget - self._bytes,
+                "estimated_bytes": self._estimated,
+                "peak_estimated_bytes": self._peak,
+                "places": allowed,
+                "running": self._places - self._free,
+                "waiting": len(self._waiting) + len(self._visible),
+                "started": self._started,
+                "cancelled": self._cancelled,
+                "wait_seconds": self._wait_seconds,
+            }
+
     def _next(self) -> None:
-        while self._free and (self._waiting or self._visible):
+        if not (self._waiting or self._visible):
+            return
+        _, allowed = self._capacity()
+        while self._places - self._free < allowed and (self._waiting or self._visible):
             priority = bool(self._visible) and (
                 not self._waiting or self._ahead < _BURST
             )
@@ -71,21 +126,29 @@ class FairLimit:
             turn = queue.popleft()
             self._free -= 1
             self._bytes -= turn.size
+            self._started += 1
+            self._estimated += turn.estimate
+            self._peak = max(self._peak, self._estimated)
+            self._wait_seconds += monotonic() - turn.queued
             self._ahead = self._ahead + 1 if priority and self._waiting else 0
             turn.ready.set_result(None)
 
     def _join(self, size: int, visible: bool) -> _Turn:
         # A single large render still has to make progress on a small computer.
-        turn = _Turn(min(size, self.budget), Future())
+        turn = _Turn(min(size, self.budget), size, monotonic(), Future())
         with self._lock:
             (self._visible if visible else self._waiting).append(turn)
             self._next()
         return turn
 
-    def _leave(self, size: int) -> None:
+    def _release(self, turn: _Turn) -> None:
+        self._free += 1
+        self._bytes += turn.size
+        self._estimated -= turn.estimate
+
+    def _leave(self, turn: _Turn) -> None:
         with self._lock:
-            self._free += 1
-            self._bytes += size
+            self._release(turn)
             self._next()
 
     @contextmanager
@@ -95,12 +158,19 @@ class FairLimit:
         try:
             yield
         finally:
-            self._leave(turn.size)
+            self._leave(turn)
 
     def spare(self, size: int) -> bool:
         """Would preparing a whole photo leave a place for the next request?"""
         with self._lock:
-            return self._free > 1 and self._bytes >= size + PHOTO_BYTES
+            _, allowed = self._capacity()
+            return (
+                allowed == self._places
+                and self._free > 1
+                and self._bytes >= size + PHOTO_BYTES
+                and not self._waiting
+                and not self._visible
+            )
 
     async def run(
         self,
@@ -116,10 +186,10 @@ class FairLimit:
                 await asyncio.shield(asyncio.wrap_future(turn.ready))
             except asyncio.CancelledError:
                 with self._lock:
+                    self._cancelled += 1
                     if turn.ready.done():
                         # The turn was granted just as the caller went away.
-                        self._free += 1
-                        self._bytes += turn.size
+                        self._release(turn)
                     else:
                         (self._visible if visible else self._waiting).remove(turn)
                     self._next()
@@ -130,14 +200,23 @@ class FairLimit:
                 return work()
             finally:
                 # The native call can outlive a disconnected browser.
-                self._leave(turn.size)
+                self._leave(turn)
 
-        if started:
-            started()
-        return await asyncio.shield(asyncio.to_thread(render))
+        try:
+            if started:
+                started()
+        except BaseException:
+            self._leave(turn)
+            raise
+        try:
+            return await asyncio.shield(asyncio.to_thread(render))
+        except asyncio.CancelledError:
+            with self._lock:
+                self._cancelled += 1
+            raise
 
 
-one_photo = FairLimit(RENDERED_AT_ONCE)
+one_photo = FairLimit(RENDERED_AT_ONCE, monitor=_monitor)
 
 _running: Counter[UUID] = Counter()
 _present: Counter[UUID] = Counter()

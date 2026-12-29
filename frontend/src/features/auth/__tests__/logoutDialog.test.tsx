@@ -9,6 +9,7 @@ const app = vi.hoisted(() => ({
   library: null as BeforeLogout | null,
   failure: null as string | null,
   unread: null as string | null,
+  stuck: null as string | null,
   done: [] as string[],
 }))
 vi.mock('../../../shared/native', async (original) => ({
@@ -16,7 +17,10 @@ vi.mock('../../../shared/native', async (original) => ({
   get ALONE_IS_OFFERED() {
     return app.isOffered
   },
-  disconnectServer: async (alone: boolean) => void app.done.push(`disconnect ${alone}`),
+  disconnectServer: async (alone: boolean) => {
+    app.done.push(`disconnect ${alone}`)
+    if (app.stuck) throw new Error(app.stuck)
+  },
 }))
 vi.mock('../../../shared/library', async (original) => ({
   ...(await original<object>()),
@@ -48,7 +52,7 @@ const show = async () => {
 }
 
 beforeEach(() => {
-  Object.assign(app, { isOffered: true, failure: null, unread: null, done: [] })
+  Object.assign(app, { isOffered: true, failure: null, unread: null, stuck: null, done: [] })
   app.library = { photos: 3, unsent: 2, canStay: true }
   vi.stubGlobal('fetch', async (url: string) => {
     if (url.endsWith('/auth/logout')) app.done.push('session')
@@ -134,4 +138,16 @@ it('says that the library is locked if it could not be opened, and does not leav
   expect(dialog).toHaveTextContent('What is left of it is locked. No space')
   expect(screen.getByText('Login')).toBeInTheDocument()
   expect(app.done).toEqual(['bring', 'session', 'phone'])
+})
+
+it('does not say that the logout has failed if only the way out of the server did', async () => {
+  app.stuck = 'No answer'
+  await show()
+  fireEvent.click(await screen.findByRole('radio', { name: /Open on this phone/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+  const dialog = await screen.findByRole('dialog', { name: 'You are logged out' })
+  expect(dialog).toHaveTextContent('could not leave the server')
+  expect(dialog).toHaveTextContent('comes back when you log in to this account again. No answer')
+  expect(dialog).not.toHaveTextContent('Could not log out')
+  expect(screen.getByText('Login')).toBeInTheDocument()
 })

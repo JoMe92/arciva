@@ -343,6 +343,21 @@ A logout SHALL ask what happens with the library of the phone if there is one: k
 - **THEN** the phone shows them as they were on the server right before
 - **AND** the next login of this account sends only what was changed since
 - **AND** if the server does not send them, the user stays logged in and nothing changes
+- **AND** a photo that was taken out of a project on another device, or whose project was deleted, is not in it on the phone either
+
+#### Scenario: A change is still on its way at the logout
+- **WHEN** a user gives 5 stars that the server does not get before the logout, opens the library on this phone, gives 3 stars there and logs in again
+- **THEN** the phone shows 5 stars after the logout
+- **AND** in the end, the phone and the server have 3 stars
+
+#### Scenario: The library does not come back at once
+- **WHEN** the library that was left to the phone cannot be given back at the login
+- **THEN** it stays complete on the phone, and the next start gives it back with the same photos and projects
+- **AND** the server has no project twice
+
+#### Scenario: The app ends during a logout
+- **WHEN** the app ends right after the session, before the library is opened on the phone or removed
+- **THEN** the library is locked, nothing is deleted later by itself, and the same login shows it again
 
 #### Scenario: Removed
 - **WHEN** a user removes the library at the logout

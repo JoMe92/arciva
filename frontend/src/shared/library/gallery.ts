@@ -1,4 +1,5 @@
 import { fetchBackup, type BackupRule, type BackupStatus } from '../backup'
+import { wasThere } from './bringHere'
 import type { Library } from './library'
 import { MADE_HERE } from './projects'
 import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
@@ -121,9 +122,11 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
         values: [project, lib.scope, title ?? '', now, now],
       },
       {
-        // A photo that the server has only counts if its changes still look for a project.
+        // A photo that the server has only counts if its changes still look for a project. Without a
+        // server, its projects are those that it had there.
         sql: `INSERT OR IGNORE INTO inProjects (project, photo, addedAt, updatedAt)
               SELECT ?, id, ?, ? FROM photos WHERE scope = ? AND rule = ? AND state = 'here'
+              AND NOT ${wasThere('photo')}
               AND (onServer = 0 OR id IN (SELECT changes.photo FROM changes
                    JOIN projects ON projects.id = changes.project AND projects.gone = 1
                    WHERE changes.scope = ? AND changes.photo IS NOT NULL))`,

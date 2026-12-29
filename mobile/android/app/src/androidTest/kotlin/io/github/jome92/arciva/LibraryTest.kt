@@ -362,6 +362,16 @@ class LibraryTest {
     }
 
     @Test
+    fun aLibraryLeftToThePhoneFindsItsServerWithTheKey() {
+        photo("a")
+        store.keepFact("", "owner", "https://x me")
+        store.moveScope("https://x:8080 me", "other me")
+        assertEquals("https://x me", store.fact("", "owner"))
+        store.moveScope("https://x me", "key me")
+        assertEquals("key me", store.fact("", "owner"))
+    }
+
+    @Test
     fun marksHaveTheTimeOfTheOldestThatWaits() {
         photo(ONE)
         mark(ONE, "p", 4, "Red", "{\"exposure\":1}", 90)

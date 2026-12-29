@@ -523,24 +523,23 @@ const toSave = (list: Entry[]) =>
       : []
   )
 
+/** With what the change is based on. */
+export function changeOf(entry: Entry): PhotoChange {
+  const photo = { project_id: entry.projectId, asset_id: entry.assetId }
+  const changed_at = new Date(entry.at).toISOString()
+  if (entry.kind === 'edits') {
+    const { adjustments = null, turn = 0 } = entry.base ?? {}
+    return { ...photo, edits: { changed_at, base: adjustments, now: entry.adjustments, turn } }
+  }
+  const base = entry.base ?? {}
+  return { ...photo, marks: { changed_at, base, now: marksNow(entry.marks, base) } }
+}
+
 async function sendLate(list: Entry[]) {
   const photos = new Map<string, PhotoChange>()
   for (const entry of list) {
     const key = `${entry.projectId}/${entry.assetId}`
-    const photo = photos.get(key) ?? { project_id: entry.projectId, asset_id: entry.assetId }
-    photos.set(key, photo)
-    const changed_at = new Date(entry.at).toISOString()
-    if (entry.kind === 'edits')
-      photo.edits = {
-        changed_at,
-        base: entry.base?.adjustments ?? null,
-        now: entry.adjustments,
-        turn: entry.base?.turn ?? 0,
-      }
-    else {
-      const base = entry.base ?? {}
-      photo.marks = { changed_at, base, now: marksNow(entry.marks, base) }
-    }
+    photos.set(key, { ...photos.get(key), ...changeOf(entry) })
   }
   const signal = AbortSignal.timeout(TIMEOUT_MS)
   const device = isNative() ? t('Phone') : t('Browser')

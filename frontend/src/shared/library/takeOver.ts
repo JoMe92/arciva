@@ -297,7 +297,77 @@ export async function takeBack(lib: Library): Promise<void> {
     "SELECT value FROM facts WHERE scope = '' AND name = ?",
     OWNER
   )
-  if (!lib.alone && owner?.value === lib.scope) await bringOver(lib, '')
+  if (lib.alone || owner?.value !== lib.scope) return
+  const now = Date.now()
+  await lib.write([
+    ...sameSteps(lib.scope),
+    ...moveSteps('', lib.scope),
+    ...sharedSteps(lib.scope),
+    ...joinSteps(lib.scope),
+    ...putAway(lib.scope, now),
+  ])
+  lib.held.clear()
+  lib.noteAll()
+}
+
+/**
+ * The account can have rows already, if an earlier attempt has failed and the gallery was looked at
+ * since then. They are about the same files, but nobody has said anything about them. So the
+ * photos of the phone keep their IDs, and the other rows go. This finds both, and `joinSteps`
+ * makes them one. Should the server know a photo by another ID, the backup asks it by the checksum.
+ */
+const sameSteps = (to: string): Step[] => [
+  { sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'", values: [to] },
+  {
+    sql: `INSERT INTO facts (scope, name, value) SELECT ?, 'take.photo/' || id, same FROM
+            (SELECT new.id, coalesce(
+              (SELECT old.id FROM photos old WHERE old.scope = '' AND old.sha256 = new.sha256),
+              (SELECT old.id FROM photos old WHERE old.scope = '' AND old.state = 'here'
+                 AND old.taken = new.taken AND old.name = new.name AND old.size = new.size
+                 AND (new.sha256 IS NULL OR old.sha256 IS NULL))) AS same
+             FROM photos new WHERE new.scope = ?)
+          WHERE same IS NOT NULL`,
+    values: [to, to],
+  },
+  // What the phone knows of its rules and of its gallery is from later.
+  {
+    sql: `DELETE FROM facts WHERE scope = ? AND name IN ('rules', 'app.gallerySeen')
+          AND EXISTS (SELECT 1 FROM facts f WHERE f.scope = '' AND f.name = facts.name)`,
+    values: [to],
+  },
+]
+
+function joinSteps(scope: string): Step[] {
+  const twice = `(SELECT substr(name, ${'take.photo/'.length + 1}) FROM facts
+    WHERE scope = ? AND name LIKE 'take.photo/%')`
+  const kept = mapped('photo', 'photo')
+  return [
+    {
+      sql: `UPDATE places SET photo = ${kept} WHERE photo IN ${twice}`,
+      values: [scope, scope],
+    },
+    {
+      sql: `INSERT OR IGNORE INTO inProjects (project, photo, rating, label, flag, editsJson, addedAt, updatedAt)
+            SELECT project, ${kept}, rating, label, flag, editsJson, addedAt, updatedAt
+            FROM inProjects WHERE photo IN ${twice}`,
+      values: [scope, scope],
+    },
+    { sql: `DELETE FROM inProjects WHERE photo IN ${twice}`, values: [scope] },
+    {
+      // The outbox names photos as the server does, and it does not have all of them by this ID.
+      sql: `UPDATE changes SET photo = ${kept} WHERE scope = ? AND photo IN ${twice}
+            AND (kind NOT IN ('marks', 'edits') OR EXISTS (SELECT 1 FROM photos
+              WHERE photos.id = ${kept} AND photos.onServer = 1))`,
+      values: [scope, scope, scope, scope],
+    },
+    {
+      sql: `UPDATE photos SET replacedBy = ${mapped('photo', 'replacedBy')}
+            WHERE scope = ? AND replacedBy IN ${twice}`,
+      values: [scope, scope, scope],
+    },
+    { sql: `DELETE FROM photos WHERE scope = ? AND id IN ${twice}`, values: [scope, scope] },
+    { sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'", values: [scope] },
+  ]
 }
 
 async function bringOver(lib: Library, from: string): Promise<void> {
@@ -307,9 +377,8 @@ async function bringOver(lib: Library, from: string): Promise<void> {
   )
   const since = (await copiedAt(lib)).get(from) ?? -1
   const now = Date.now()
-  const copied = () => copySteps(from, lib.scope, since, now)
   const steps =
-    !own?.n && from === '' ? [...moveSteps(from, lib.scope), ...sharedSteps(lib.scope)] : copied()
+    !own?.n && from === '' ? moveSteps(from, lib.scope) : copySteps(from, lib.scope, since, now)
   await lib.write(from === '' ? [...steps, ...putAway(lib.scope, now)] : steps)
   lib.held.clear()
   lib.noteAll()

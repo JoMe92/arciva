@@ -114,7 +114,17 @@ export async function openLibrary(account: string, email?: string): Promise<void
     await found
       .noteLogin(lib, email)
       .catch((error) => console.warn('Nobody knows whose library this is', error))
-  await found.takeBack(lib).catch((error) => console.warn('The library waits on the phone', error))
+  try {
+    await found.takeBack(lib)
+  } catch (error) {
+    // It stays complete where it is, for the next start. Until then, the account has no library here:
+    // a look at the gallery would begin a second one.
+    console.warn('The library waits on the phone', error)
+    found.close()
+    setOpen(false)
+    await openOutbox(account)
+    return
+  }
   await openOutbox(account, found.keptChanges(lib))
   await followRules(found, lib)
   void found.look()

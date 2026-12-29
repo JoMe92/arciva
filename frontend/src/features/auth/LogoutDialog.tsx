@@ -14,7 +14,7 @@ export default function LogoutDialog({
 }: {
   email: string
   library: BeforeLogout
-  /** Answers why the library is not as the user wanted, although the login has ended. */
+  /** Answers what is not as the user wanted, although the login has ended. */
   onLogout: (goodbye: Goodbye) => Promise<string | null>
   onClose: () => void
 }) {
@@ -41,10 +41,7 @@ export default function LogoutDialog({
     return createPortal(
       <ModalShell title={t('You are logged out')} onClose={onClose}>
         <p role="alert" className="message message--warning">
-          {t(
-            'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}',
-            { message: problem }
-          )}
+          {problem}
         </p>
       </ModalShell>,
       document.body

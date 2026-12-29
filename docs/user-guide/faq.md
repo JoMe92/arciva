@@ -64,6 +64,9 @@ Not with one library. There is always one server, see [what does not work](devic
 
 ## Account and access
 
+**Why is there no password field yet?**
+Arciva first checks whether the server already has an account. You then see **Log in** or **Create the first account**. If the check fails, check your connection to the server and choose **Try again**. In the phone app you can also choose **Change server**.
+
 **I forgot my password.**
 There is no email for this. The owner of the server can [set a new one](../self-hosting.md#accounts-and-passwords): for others in the settings, and for the own account with a command on the server.
 

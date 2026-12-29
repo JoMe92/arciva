@@ -113,6 +113,12 @@ Desktop                                              Phone
 - A tile opens its project with a tap anywhere. Its menu ⋮ and a right-click have the same entries: open, settings of the project, archive, backup and delete.
 - "New project" also has the key N. An empty page offers "Create project" and "Import photos into the library".
 
+### Draft list
+
+**SCREEN-14.** In **Collages, books and films**, show the first page of each draft and give its name up to two lines across the tile. The details below the name leave room for a separate 44 px menu. The link and the menu keep the full draft name, even if the second line ends in an ellipsis (LIST-2, KEY-10, SPACE-2).
+
+At 360 and 390 px check two columns at the usual text size and one at 200 %. Let the preview use the extra width. On a desktop, fit the columns to the space left by the assistant (LAY-1, LAY-14).
+
 ## Project
 
 `ProjectWorkspace.tsx`. Two views: the grid and one open photo ("Detail").
@@ -226,4 +232,8 @@ Check the whole preview, all five ratios, the four colour buttons, the custom co
 
 ## Logging in
 
-One card on a picture, with the logo at the top left: title, fields, the filled button, and one quiet link below. No header and no navigation.
+**SCREEN-13.** Keep one card on a picture with the logo at the top left and no navigation. In `AuthGate.tsx`, first ask the [chosen server](../../openspec/specs/accounts/spec.md#requirement-closed-sign-up) whether it already has an account. Keep **Change server** or the way back to the phone library available in the app throughout.
+
+- **Checking.** Show **Welcome to Arciva** and one [status line](components.md#progress) in the card (FB-14). Leave out the form entirely, including the fields a password manager could fill. While offline in a browser, say that the check resumes when the connection returns (FB-18).
+- **Failed.** If the server cannot answer, takes too long or gives an incomplete answer, show [what failed](components.md#message) and **Try again** in the card (FB-16). If the phone recognises a different server at the same address, say so and ask the user to check the address. Retry only the check. Ignore late replies from other attempts or servers.
+- **Ready.** Name the action in the heading and use one filled button. **Log in** takes the current password and offers help for a forgotten one. **Create the first account** takes a new password and asks for a setup code only when required. Set the [autocomplete values](components.md#fields) before a password manager sees the form (FORM-3). Focus the email field on a desktop and leave the phone keyboard closed. Reconnecting keeps entries and the second factor step in place.

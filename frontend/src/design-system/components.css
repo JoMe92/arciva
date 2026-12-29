@@ -1029,6 +1029,29 @@
     }
   }
 
+  /* Leave room for a page title beside Back and three actions, even with large letters. */
+  @media (max-width: 24rem) {
+    .phone-bar:has(> h1.phone-title) {
+      padding-inline: 8px !important;
+      gap: 4px !important;
+    }
+
+    .phone-bar > h1.phone-title {
+      padding-inline: 0 !important;
+    }
+
+    .phone-bar > h1.phone-title + div {
+      gap: 4px !important;
+    }
+  }
+
+  /* At 15rem, three lines at 6vw with 1.25 line height still fit in the 3.5rem bar. */
+  @media (max-width: 15rem) {
+    .phone-bar > h1.phone-title {
+      -webkit-line-clamp: 3 !important;
+    }
+  }
+
   /* The title in it. It grows with the letters as far as a word such as "Papierkorb" fits. */
   .phone-title {
     overflow: hidden;
@@ -1049,7 +1072,7 @@
   }
 
   @media (min-width: 17.001rem) {
-    .phone-title {
+    .phone-title--project {
       white-space: nowrap;
     }
   }

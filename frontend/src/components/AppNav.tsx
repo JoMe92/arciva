@@ -184,7 +184,9 @@ export function AppHeader({ title, children }: { title: string; children?: React
           <StoneTrailLogo className="shrink-0" showLabel={!compact && roomy} />
         )}
         {compact ? (
-          <h1 className="phone-title min-w-0 flex-1">{title}</h1>
+          <h1 className="phone-title line-clamp-2 min-w-0 flex-1 wrap-anywhere whitespace-normal">
+            {title}
+          </h1>
         ) : (
           <nav aria-label={t('Main')} className="flex flex-1 gap-1">
             {pages.map(({ to, label, Icon, active, current }) => (

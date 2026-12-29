@@ -41,6 +41,13 @@ The application SHALL use the compact layout when the viewport is narrower than 
 ### Requirement: Page frame and title
 On the projects page, in the archive, in “Where else?” and when importing photos shared from another app, only the content SHALL scroll. Each page SHALL have one level-one heading, in the header on compact screens and at the start of the content on wide screens, including while loading and when empty.
 
+#### Scenario: Page title on a phone
+- **WHEN** a user opens “Collagen, Bücher, Filme”, “Handyfotos aussortieren” or “Auf Arciva umsteigen” in German at 360 or 390 px with the usual text size
+- **THEN** the complete title fits on one or two lines in the same row as the back button and actions
+- **AND** “Collages, books and films” also fits in English with room for New, Assistant and the menu
+- **AND** a short title uses one line and a longer gallery name can end in an ellipsis on the second line while the heading retains the full name
+- **AND** at 200 % text the English and German titles of the draft list both fit in the same header, with up to three lines when the viewport is at most 15 rem wide
+
 #### Scenario: Many projects
 - **WHEN** a user scrolls to the last project on the start page or in the archive
 - **THEN** the header and navigation stay in view and the last tile can be seen in full
@@ -76,6 +83,11 @@ Interactive controls MUST NOT overlap each other or extend beyond the viewport a
 #### Scenario: Large letters on a phone
 - **WHEN** a user has set the letters of the browser to 200 % and opens the page of projects at 360 px
 - **THEN** the search has a row of its own above the filters, the projects stand in one column with their names, the words of the navigation are larger as well, and the buttons of a dialog stay inside of the screen
+
+#### Scenario: Draft names with large text
+- **WHEN** a user opens Collages, books and films at 360 or 390 px and doubles the browser text size
+- **THEN** the two columns become one, with a larger preview and up to two lines for each draft name
+- **AND** the details and menu stay separate, and the link and menu retain the full name
 
 ### Requirement: Stable header actions
 The actions in page, photo and dialog headers SHALL keep their positions while the AI status loads, when it arrives and if the request fails. The header SHALL offer only actions available to the current account. Space reserved for an unavailable action SHALL accept neither focus nor input.
@@ -225,8 +237,9 @@ On screens lower than 500 px, controls above the content SHALL take one row, and
 - **THEN** source, search and filters are in one row
 
 #### Scenario: Login in landscape
-- **WHEN** the login page is opened at 844×390
-- **THEN** both fields, "Log in" and "Create one" are visible without scrolling
+- **WHEN** the server confirms that an account exists and the login page is open at 844×390
+- **THEN** the email and password fields and "Log in" are visible without scrolling
+- **AND** only a server without an account offers to create the first one
 
 #### Scenario: Library on a small phone
 - **WHEN** the library is opened at 360×640

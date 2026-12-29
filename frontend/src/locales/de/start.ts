@@ -539,6 +539,13 @@ const texts: Texts = {
   'Nothing is lost. Arciva goes on by itself as soon as the server answers again.':
     'Es ist nichts verloren. Arciva macht von selbst weiter, sobald der Server wieder antwortet.',
   // features/auth/AuthGate.tsx
+  'Checking for an existing account…': 'Arciva prüft, ob es schon ein Konto gibt…',
+  'Arciva will check for an account when the connection is back.':
+    'Sobald die Verbindung wieder da ist, prüft Arciva, ob es schon ein Konto gibt.',
+  'Arciva could not check for an existing account. Check your connection to the server.':
+    'Arciva konnte nicht prüfen, ob es schon ein Konto gibt. Prüfe die Verbindung zum Server.',
+  'A different server answered at this address. Check the address before choosing the server again.':
+    'Unter dieser Adresse hat ein anderer Server geantwortet. Prüfe die Adresse, bevor du den Server erneut auswählst.',
   'Authentication failed': 'Anmeldung fehlgeschlagen',
   'Log in': 'Anmelden',
   'Create the first account': 'Erstes Konto erstellen',

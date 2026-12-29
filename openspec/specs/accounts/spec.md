@@ -8,6 +8,24 @@ Who may use the server, and how accounts are protected.
 ### Requirement: Closed sign-up
 The login page SHALL offer to create an account only as long as the server has none. The first account SHALL need the setup code, which the server writes to its log or which its operator has set, and SHALL own the server. The window of the desktop application SHALL NOT ask for the code. Each account SHALL see its own photos only.
 
+The page SHALL wait for the selected server to confirm which form to show and whether a setup code is required. Until then it SHALL offer no fields to the user or a password manager and no way to submit credentials.
+
+#### Scenario: Slow answer
+- **WHEN** the server has yet to say whether there is an account
+- **THEN** the page shows what it is checking and keeps the way to change servers available in the phone app
+- **AND** the first form shown asks for the existing password for login or a new password for the first account
+- **AND** only a device with a mouse and keyboard focuses the email field automatically
+
+#### Scenario: Failed or incomplete answer
+- **WHEN** the check fails, times out or returns an unusable answer
+- **THEN** the page explains what failed and offers to try the check again in place
+- **AND** an answer from a previous attempt or another server cannot change the form
+
+#### Scenario: Connection returns
+- **WHEN** the network comes back before the form is ready
+- **THEN** a check that was waiting or failed resumes automatically
+- **AND** reconnecting after the form is ready keeps the password and any second factor step in place
+
 #### Scenario: New server
 - **WHEN** a browser opens a server without accounts
 - **THEN** it offers to create the first account and asks for the setup code
@@ -197,7 +215,7 @@ A logout SHALL count from the tap on, also if the app ends before the server has
 
 #### Scenario: The app ends right after the tap
 - **WHEN** a user taps on "Log out", the app is ended at once, and is opened without a connection
-- **THEN** it shows the login and nothing of the account
+- **THEN** it shows the way back to login and nothing of the account, waiting for the server before asking for a password
 
 #### Scenario: The connection is back
 - **WHEN** the same app has a connection again

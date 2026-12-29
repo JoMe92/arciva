@@ -65,8 +65,18 @@ export const changeMe = (change: { analog_tools: boolean }) =>
 export const logout = () => post<void>('/auth/logout')
 export const changePassword = (payload: { current_password: string; new_password: string }) =>
   post<void>('/auth/password', payload)
-/** Whether the server still waits for its first account. */
-export const signupState = () => request<{ open: boolean; needs_code: boolean }>('/auth/signup')
+
+export type SignupState = { open: boolean; needs_code: boolean }
+
+/** A missing or incomplete answer cannot tell us which password to ask for. */
+export async function signupState(signal: AbortSignal): Promise<SignupState | null> {
+  const state = await request<SignupState>('/auth/signup', { signal })
+  return typeof state?.open === 'boolean' &&
+    typeof state.needs_code === 'boolean' &&
+    (state.open || !state.needs_code)
+    ? state
+    : null
+}
 
 export const DEVICES_KEY = ['auth', 'devices']
 export const fetchDevices = () => request<Device[]>('/auth/devices')

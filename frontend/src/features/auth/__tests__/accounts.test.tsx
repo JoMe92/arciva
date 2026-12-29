@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -109,6 +109,160 @@ afterEach(() => {
 })
 
 describe('log in', () => {
+  const expectNoForm = () => {
+    expect(document.querySelector('form, input, button[type="submit"]')).toBeNull()
+    expect(screen.queryByText('Forgot your password?')).toBeNull()
+    expect(auth.login).not.toHaveBeenCalled()
+    expect(auth.signup).not.toHaveBeenCalled()
+  }
+
+  it.each([
+    [360, true, true],
+    [1440, true, false],
+    [1440, false, false],
+  ] as const)(
+    'waits for the server at %i px before offering a password (new server: %s)',
+    async (width, open, needsCode) => {
+      vi.stubGlobal('innerWidth', width)
+      vi.stubGlobal('matchMedia', () => ({ matches: width === 1440 }))
+      let reply!: (answer: Response) => void
+      vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (reply = resolve)))
+      render(<AuthGate />)
+      expect(screen.getByRole('status')).toHaveTextContent('Checking')
+      expectNoForm()
+      reply(Response.json({ open, needs_code: needsCode }))
+      const email = await screen.findByLabelText('Email')
+      if (width === 1440) expect(email).toHaveFocus()
+      else expect(email).not.toHaveFocus()
+      expect(screen.getByLabelText(/^Password/)).toHaveAttribute(
+        'autocomplete',
+        open ? 'new-password' : 'current-password'
+      )
+      expect(!!screen.queryByLabelText(/Setup code/)).toBe(needsCode)
+    }
+  )
+
+  it.each([
+    () => new Response('<html>Bad gateway</html>', { status: 502 }),
+    () => new Response('<html>Network login</html>'),
+    () => Response.json({ open: true }),
+    () => Response.json({ open: 'false', needs_code: false }),
+    () => Promise.reject(new TypeError('Failed to fetch')),
+  ])('offers a fresh check when the server does not give a usable answer (%#)', async (failure) => {
+    setTexts(de.texts, de.fromServer)
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(failure)
+      .mockResolvedValueOnce(Response.json({ open: true, needs_code: true }))
+    vi.stubGlobal('fetch', fetch)
+    render(<AuthGate />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/Konto/)
+    expect(alert).not.toHaveTextContent(/Failed to fetch|Bad gateway|Network login/)
+    expectNoForm()
+    press('Erneut versuchen')
+    expectNoForm()
+    expect(await screen.findByLabelText(/Einrichtungscode/)).toBeVisible()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(auth.signup).not.toHaveBeenCalled()
+  })
+
+  it('lets the user retry a stalled check and ignores its late answer', async () => {
+    let finish!: (answer: Response) => void
+    const first = new Promise<Response>((resolve) => (finish = resolve))
+    const fetch = vi
+      .fn()
+      .mockReturnValueOnce(first)
+      .mockResolvedValueOnce(Response.json({ open: false, needs_code: false }))
+    vi.stubGlobal('fetch', fetch)
+    vi.useFakeTimers()
+    try {
+      render(<AuthGate />)
+      await act(() => vi.advanceTimersByTimeAsync(15_000))
+      expect(fetch.mock.calls[0][1].signal.aborted).toBe(true)
+      expectNoForm()
+      await act(async () => press('Try again'))
+      expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password')
+      await act(async () => finish(Response.json({ open: true, needs_code: true })))
+      expect(screen.getByLabelText('Password')).toHaveAttribute('autocomplete', 'current-password')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('explains a different server at the same address before showing any fields', async () => {
+    setTexts(de.texts, de.fromServer)
+    serve({
+      'GET /auth/signup': failure(
+        502,
+        'Another server answers at this address. If yours was set up anew, choose it again.'
+      ),
+    })
+    render(<AuthGate />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('ein anderer Server')
+    expectNoForm()
+  })
+
+  it('resumes when online without clearing an existing password or second factor', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ open: false, needs_code: false }))
+    vi.stubGlobal('fetch', fetch)
+    onlineManager.setOnline(false)
+    try {
+      render(<AuthGate />)
+      expect(screen.getByRole('status')).toHaveTextContent('No connection')
+      expectNoForm()
+      expect(fetch).not.toHaveBeenCalled()
+      act(() => onlineManager.setOnline(true))
+      await screen.findByLabelText('Email')
+      type(/Email/, 'me@example.com')
+      type(/^Password/, 'right')
+      auth.login.mockRejectedValueOnce(Object.assign(new Error('Enter the code'), { status: 428 }))
+      press('Log in')
+      const code = await screen.findByLabelText(/Code of your authenticator app/)
+      expect(code).toHaveFocus()
+      act(() => onlineManager.setOnline(false))
+      act(() => onlineManager.setOnline(true))
+      expect(screen.getByLabelText('Password')).toHaveValue('right')
+      expect(code).toHaveFocus()
+      expect(fetch).toHaveBeenCalledTimes(1)
+    } finally {
+      act(() => onlineManager.setOnline(true))
+    }
+  })
+
+  it('keeps Change server available and ignores the earlier iOS server after a switch', async () => {
+    vi.stubGlobal('location', new URL('arciva://server'))
+    const app = {
+      isNativePlatform: () => true,
+      server: 'https://old.example.com',
+      nativePromise: async () => ({ before: false }),
+    }
+    vi.stubGlobal('Capacitor', app)
+    let finish!: (answer: Response) => void
+    const first = new Promise<Response>((resolve) => (finish = resolve))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockReturnValueOnce(first)
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(Response.json({ open: false, needs_code: false }))
+    )
+    const { rerender } = render(<AuthGate />)
+    expect(screen.getByRole('button', { name: /old.example.com.*Change server/ })).toBeVisible()
+    app.server = 'https://new.example.com'
+    rerender(<AuthGate />)
+    await screen.findByRole('alert')
+    expect(screen.getByRole('button', { name: /new.example.com.*Change server/ })).toBeVisible()
+    await act(async () => finish(Response.json({ open: true, needs_code: true })))
+    expectNoForm()
+    fireEvent(window, new Event('online'))
+    expect(await screen.findByLabelText('Password')).toHaveAttribute(
+      'autocomplete',
+      'current-password'
+    )
+  })
+
   describe.each([
     { heading: 'Log in', open: false },
     { heading: 'Create the first account', open: true },
@@ -146,8 +300,7 @@ describe('log in', () => {
     cleanup()
     serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     render(<AuthGate />)
-    await Promise.resolve()
-    expect(screen.getByRole('heading', { name: 'Log in' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /create/i })).toBeNull()
   })
 
@@ -183,10 +336,10 @@ describe('log in', () => {
     expect(document.activeElement).toBe(screen.getByLabelText(/^Password/))
   })
 
-  it('says what to do about a forgotten password', () => {
+  it('says what to do about a forgotten password', async () => {
     serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     render(<AuthGate />)
-    fireEvent.click(screen.getByText('Forgot your password?'))
+    fireEvent.click(await screen.findByText('Forgot your password?'))
     expect(screen.getByText(/Ask the owner of this server/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'set it on the server' })).toBeTruthy()
   })
@@ -195,6 +348,7 @@ describe('log in', () => {
     serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     auth.login.mockRejectedValueOnce(new Error('Wrong email or password.'))
     render(<AuthGate />)
+    await screen.findByLabelText('Email')
     const fill = (label: string, value: string) => {
       ;(screen.getByLabelText(label) as HTMLInputElement).value = value
     }
@@ -212,6 +366,7 @@ describe('log in', () => {
     serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     auth.login.mockRejectedValueOnce(Object.assign(new Error('Enter the code'), { status: 428 }))
     render(<AuthGate />)
+    await screen.findByLabelText('Email')
     type(/Email/, 'me@example.com')
     type(/^Password/, 'right')
     press('Log in')
@@ -285,7 +440,9 @@ describe('own account', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(message)
     expect(alert).toHaveClass('message', 'message--danger')
-    expect(alert.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'Cancel' }))
+    expect(alert.nextElementSibling).toContainElement(
+      screen.getByRole('button', { name: 'Cancel' })
+    )
     expect(screen.getByLabelText('Current password')).not.toHaveAttribute('aria-invalid')
     expect(screen.getByLabelText(/New password/)).toHaveValue('a-new-password')
   })
@@ -427,7 +584,9 @@ describe('own account', () => {
     show(<NewDeviceNotice />, client)
     press('Look at the devices')
     await reveal(screen.getByText('New'))
-    await screen.findByText('Could not load the phones and browsers. Could not refresh the devices.')
+    await screen.findByText(
+      'Could not load the phones and browsers. Could not refresh the devices.'
+    )
     await reveal(screen.getByText('New'))
     press('Done')
     expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')

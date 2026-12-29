@@ -18,12 +18,17 @@ vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { email: 'jo@example.com' }, logout: vi.fn() }),
 }))
 
-function renderHeader(client: QueryClient, path: string, actions?: React.ReactNode) {
+function renderHeader(
+  client: QueryClient,
+  path: string,
+  actions?: React.ReactNode,
+  title = 'A page'
+) {
   return render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={[path]}>
-          <AppHeader title="A page">{actions}</AppHeader>
+          <AppHeader title={title}>{actions}</AppHeader>
           {mocks.compact ? <BottomNav /> : null}
         </MemoryRouter>
       </QueryClientProvider>
@@ -153,6 +158,16 @@ it.each([false, true])('names the place of the page for screen readers (phone: %
     'true'
   )
   expect(within(main).getAllByRole('link', { current: true })).toHaveLength(1)
+})
+
+it('lets the phone heading wrap before shortening it beside the actions (LAY-11)', () => {
+  mocks.compact = true
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+  const title = 'Collagen, Bücher, Filme'
+  renderHeader(client, '/creations', <button type="button">New</button>, title)
+  const heading = screen.getByRole('heading', { level: 1, name: title })
+  expect(heading).toHaveClass('line-clamp-2', 'wrap-anywhere', 'whitespace-normal')
+  expect(heading).not.toHaveClass('truncate')
 })
 
 it('offers the pages below the projects in the menu of a phone', () => {

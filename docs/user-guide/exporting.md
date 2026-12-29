@@ -225,7 +225,7 @@ During an [import](importing.md#from-your-device), press the ring in the header 
 
 **Where your drafts are.** A draft belongs to the project it was started in. Open the project, and find it on the left under **Collages, books and films**, on a phone under **Project**. **New…** there starts one with the selected photos, or with an empty page. From the draft, the arrow at the top leads back to the project.
 
-**Projects → Collages, books and films** lists the drafts of all projects, and those you started in the library.
+**Projects → Collages, books and films** lists the drafts of all projects, and those you started in the library. On a phone with large text, the drafts appear in one column with larger previews. Tap a tile to open the draft or use its **⋮** menu for more actions.
 
 - **Formats:** 4:5, 3:4, 1:1, 1.91:1 and 9:16 for social media, and 10 × 15 cm to A3 for print. **Own size** takes any width and height.
 - **White space:** the two sliders set the space around the photos and between them, and put all photos of the page in rows.

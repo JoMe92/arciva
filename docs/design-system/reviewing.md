@@ -52,6 +52,8 @@ Walk through tasks, not through pages. A task is what somebody came for:
 
 Do each one also with something going wrong: without a connection, with a slow one, with a file that cannot be read, and by leaving in the middle.
 
+On a [first visit](screens.md#logging-in), delay the account check. No password field should appear. Interrupt it, try again and verify the first form on a new server and one with an account. Check the password manager hint and whether the keyboard opens on a phone (SCREEN-13).
+
 In a project, select two photos and tab to each divider. Resize it, collapse it, try the arrow towards the closed side, then reopen it. The focus, photo and selection stay put (SCREEN-9). With a brush active, check the bracket keys on a layout that uses AltGr. Only the brush size should change (LAYER-5).
 
 In the [draft editor](screens.md#draft-editor), leave a page notice open at 360 × 640. Repeat at 200 % with German text. Check that the page has a visible preview and that Undo, Redo and all three page controls fit. Choose a tiny or covered photo and check that **Done** brings the page back into view. Open the page overview and export dialog in both orientations (SCREEN-12).

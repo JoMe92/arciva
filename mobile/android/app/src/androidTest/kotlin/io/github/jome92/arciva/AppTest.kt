@@ -180,6 +180,7 @@ class AppTest {
                 }
                 "/v1/uploads/complete" -> json.setBody("""{"status": "QUEUED"}""")
                 "/auth/me" -> if (signedIn) json.setBody("""{"id": "me", "email": "me@example.com"}""") else json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
+                "/auth/signup" -> json.setBody("""{"open": false, "needs_code": false}""")
                 else -> upload(request)?.let(json::setBody) ?: json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
             }
         }
@@ -425,7 +426,7 @@ class AppTest {
     fun interfaceComesFromTheAppAndDataFromTheServer() {
         Server.save(context, origin)
         open()
-        waitFor("login", "!!document.querySelector('input[type=password]')")
+        waitFor("login", "!!document.querySelector('input[autocomplete=current-password]')")
         assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
         val echo = await("fetch('/v1/echo', {method: 'POST', body: 'hello'}).then(r => r.text())")
         assertEquals("ok:session=secret|hello", echo)
@@ -434,6 +435,7 @@ class AppTest {
 
         val paths = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.map { it.path!!.substringBefore('?') }.toList()
         assertTrue(paths.toString(), "/auth/me" in paths)
+        assertTrue(paths.toString(), "/auth/signup" in paths)
         assertTrue(paths.toString(), paths.all(ServerRequests::isForServer))
     }
 
@@ -1093,7 +1095,8 @@ class AppTest {
         reachable = false
         run("window.isOld = true")
         open()
-        waitFor("login without a connection", "!window.isOld && !!document.querySelector('input[type=password]')")
+        waitFor("retry without a connection", "!window.isOld && !!document.querySelector('[role=alert] button')")
+        assertEquals("false", run("!!document.querySelector('form, input')"))
         assertEquals("ok:true", leaving("{}"))
         for (path in listOf("/auth/me", "/v1/projects")) assertEquals(path, "ok:401", status(path))
         assertNull("The backup has a login", cookies.read())

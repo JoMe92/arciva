@@ -80,6 +80,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SCREEN-10 | What stays in sight at an edge of a panel covers at most a quarter of its height, and is never the only content in sight. If the panel is too low for it, it scrolls with the rest, and a button in the title leads there: `PanelBar.tsx` | [Panel](components.md#panel) | `PanelBar.test.tsx` |
 | SCREEN-11 | On a phone, the social media image preview, all five ratios, background colours and main action fit together in both orientations. With large letters the whole sheet can scroll | [Social media image](screens.md#social-media-image) | `SocialMediaExportModal.test.tsx`, Audit |
 | SCREEN-12 | A draft keeps its page, Undo, Redo and page controls usable when notices, the assistant or large text leave little room. Tiny or covered items can be chosen by name. Export is first in the phone menu for a draft with media | [Draft editor](screens.md#draft-editor) | `CreationEditor.test.tsx`, `BookEditor.test.tsx`, `FilmEditor.test.tsx`, Eye |
+| SCREEN-13 | Wait for the chosen server to confirm login or first account setup before offering any fields. Say what is being checked and offer a retry if it fails | [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
+| SCREEN-14 | Draft tiles follow the space and text size. On a phone with large text use one column, give the name two lines and keep the menu clear of the details | [Draft list](screens.md#draft-list) | `Creations.test.tsx`, Eye |
 
 ## Frame of a page
 
@@ -95,7 +97,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-8 | The most important action on a phone is at the bottom, in reach of the thumb | [Layout](patterns.md#layout) | Eye |
 | LAY-9 | The same function has the same name, the same icon and the same place in its row on every device and every page | [Layout](patterns.md#layout) | Eye |
 | LAY-10 | What is empty or loading stands in the middle of the free room, below the title | [Layout](patterns.md#layout) | Eye |
-| LAY-11 | Keep back or logo, title and actions in one row. Give the project name room before adding words to buttons. A phone title can use two lines. If the chat or a status message leaves too little room, controls wrap before the title disappears | [Header](components.md#header) | `TopBar.test.tsx`, Eye |
+| LAY-11 | Keep back or logo, title and actions in one row. Give the project name room before adding words to buttons. Show the full page title on a phone, using a second line only when needed. At 15 rem or less, use up to three lines within the existing row. Shorten longer names with an ellipsis. If the chat or a status message leaves too little room, controls wrap before the title disappears | [Header](components.md#header) | `AppNav.test.tsx`, `TopBar.test.tsx`, Eye |
 | LAY-12 | On a phone, the header has at most three round action buttons beside the navigation, including the menu. The menu comes last and holds the remaining actions | [Header](components.md#header) | Eye |
 | LAY-13 | With the assistant open, a page fits in half the width at 1024 px or the upper half of a phone, and photos keep at least half the usable width of a desktop project by default | [Layout](patterns.md#layout) | `panelFit.test.ts`, Eye |
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |

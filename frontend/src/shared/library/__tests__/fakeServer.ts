@@ -13,6 +13,8 @@ const NOTHING: Marks = { rating: 0, color_label: 'None', flag: 'none', edits: nu
 
 export class FakeServer {
   offline = false
+  /** The app answers instead, as it does while the server cannot be reached. */
+  away = false
   /** Who is logged in. */
   account = 'account'
   /** What an app that is newer asks for. */
@@ -36,6 +38,8 @@ export class FakeServer {
   constructor() {
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       if (this.offline) throw new TypeError('Failed to fetch')
+      if (this.away)
+        return new Response('{"detail":"The server does not answer."}', { status: 504 })
       const { pathname, searchParams } = new URL(url, 'http://localhost')
       const body = JSON.parse((init?.body as string) ?? '{}')
       const method = init?.method ?? 'GET'

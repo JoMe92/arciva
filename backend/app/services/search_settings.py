@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..deps import get_settings
-from . import text_service
+from . import assistants, text_service
 from .app_settings import get_app_setting, set_app_setting
 from .sealed import seal, unseal
 
@@ -47,6 +47,8 @@ class SearchSettings(NamedTuple):
     sealed_key: str | None = None
     #: The only part of the key that is ever shown.
     key_end: str | None = None
+    # Resolved for this request. Never persist it with the independent search options.
+    program: assistants.Program | None = None
 
     @property
     def key(self) -> str | None:
@@ -65,7 +67,7 @@ class SearchSettings(NamedTuple):
         servers = not self.sealed_key and self.key
         chosen = self.chooser or ("service" if servers else None)
         if chosen is None or (chosen == "service" and not self.key):
-            return get_settings().ai_program
+            return self.program or get_settings().ai_program
         return chosen
 
     @property
@@ -77,11 +79,22 @@ class SearchSettings(NamedTuple):
 
 
 async def load(db: AsyncSession, user_id: UUID) -> SearchSettings:
-    return SearchSettings(**await get_app_setting(db, f"{SETTINGS}:{user_id}", {}))
+    # Both choices are needed for status, cache keys and the service fallback.
+    search, program = f"{SETTINGS}:{user_id}", assistants.program_key(user_id)
+    setting = models.AppSetting
+    rows = await db.execute(
+        select(setting.key, setting.value).where(setting.key.in_((search, program)))
+    )
+    values = dict(rows.all())
+    return SearchSettings(
+        **values.get(search, {}), program=values.get(program, get_settings().ai_program)
+    )
 
 
 async def save(db: AsyncSession, user_id: UUID, settings: SearchSettings) -> None:
-    await set_app_setting(db, f"{SETTINGS}:{user_id}", settings._asdict())
+    options = settings._asdict()
+    del options["program"]
+    await set_app_setting(db, f"{SETTINGS}:{user_id}", options)
 
 
 def with_key(settings: SearchSettings, key: str) -> SearchSettings:

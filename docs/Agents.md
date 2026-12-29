@@ -23,9 +23,16 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 - **Processes:** other instances of Arciva may run on the same machine, among them the one of the user. Remember the PID of each process you start, and end only that one. Never use `pkill -f` or `killall`: the pattern also matches the worker of the user, and new photos then stay in the queue.
 - **Dependencies:** use pnpm 12. Do not commit a lockfile that another version has rewritten.
 
+## When to test
+
+- While editing, run the smallest test that demonstrates the change. For a bug, reproduce it first. Rerun the affected tests after a fix. Keep tests independent of real photos, services and wall-clock delays.
+- Before handoff, use the [check guide](contributing/conventions.md#checks). Start with `python tools/check.py --plan`. Add relevant test files and run the plan once on the final changes. A plan alone tests nothing.
+- Check every affected part. The script cannot infer which behaviour a test covers. Add missing cases, including both sides of a changed contract. Use the full checks for shared or risky changes as described in the guide.
+- On a shared machine, keep heavy suites and builds sequential. If several agents share a task, each runs its focused tests and one runs the combined checks. Reuse passing results only for unchanged inputs and the same environment. Never stop someone else's run.
+
 ## Before you finish
 
-1. Run the [checks](contributing/conventions.md#checks) for all parts you changed.
+1. Check the final diff against the test results. Include commands, failures and checks left to CI in your report.
 2. Update specification and documentation if behaviour, API or settings changed.
 3. Use [Conventional Commits](contributing/conventions.md#commits-and-pull-requests).
 4. Report honestly what you tested and what you did not.

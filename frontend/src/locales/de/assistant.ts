@@ -143,6 +143,14 @@ const texts: Texts = {
     'Eine frühere Version hat keine Begründungen gespeichert. Deine eigenen Sterne bleiben.',
   'Judge {value} again, with reasons': '{value} neu beurteilen, mit Begründung',
   '{done} of {total} analyzed': '{done} von {total} analysiert',
+  'Program for photos and chat': 'Programm für Fotos und Chat',
+  'Photos and requests go to {company}.': 'Fotos und Anfragen gehen an {company}.',
+  'Photos and chat use {program}. Turn off AI to change programs.':
+    'Für Fotos und Chat nutzt du {program}. Schalte die KI aus, um das Programm zu wechseln.',
+  'If you continue an earlier chat, {company} will also receive previous messages from it.':
+    'Wenn du einen früheren Chat fortsetzt, erhält {company} auch bisherige Nachrichten daraus.',
+  'For search, your questions and photo descriptions also go to {company}.':
+    'Für die Suche gehen deine Fragen und Fotobeschreibungen auch an {company}.',
   'Turn off AI': 'KI ausschalten',
   'Turn on AI': 'KI einschalten',
   On: 'An',
@@ -506,8 +514,8 @@ const texts: Texts = {
   'Arciva thinks that this is {name}. Is that right?': 'Arciva meint, das ist {name}. Stimmt das?',
   'This is not {name}': 'Das ist nicht {name}',
   'Tell the assistant the names': 'Dem Assistenten die Namen nennen',
-  'It then finds “Anna by the lake” in the chat. The names go to Claude or ChatGPT with your request, what Arciva knows about faces never does.':
-    'Dann findet er im Chat „Anna am See“. Die Namen gehen mit deiner Anfrage an Claude oder ChatGPT, was Arciva über Gesichter weiß, nie.',
+  'It then finds “Anna by the lake” in the chat. Your chosen AI provider receives the names with your request. Face data stays in Arciva.':
+    'Dann findet er im Chat „Anna am See“. Der gewählte KI-Anbieter erhält die Namen mit deiner Anfrage. Gesichtsdaten bleiben in Arciva.',
   'Runs on the graphics card: {name}': 'Läuft auf der Grafikkarte: {name}',
   'It does not appear in this photo any more. Mark it to get it back.':
     'Erscheint dann nicht mehr auf diesem Foto. Markiere es, um es zurückzuholen.',

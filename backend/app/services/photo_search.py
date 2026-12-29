@@ -262,6 +262,7 @@ class _Search:
         self.timer = timer
         self.user_id = user_id
         self.embedding_key = settings.embedding_key
+        self._program = settings.program
         self._chooser: Chooser = chooser_of(user_id, settings)
         self._refused: str | None = None
         self._service_answered = False
@@ -304,7 +305,7 @@ class _Search:
             return answer
         except text_service.Unavailable as exc:
             self.service_failed(exc)
-        self._chooser = substitute_of(self.user_id)
+        self._chooser = substitute_of(self.user_id, self._program)
         return await self._ask_chooser(purpose, question, described)
 
     async def _ask_chooser(
@@ -312,7 +313,7 @@ class _Search:
     ) -> dict[str, Any]:
         # A search has several steps and takes up to minutes. So does the first of two
         # attempts, and the user may have taken something back meanwhile.
-        await require_switched_on(self.user_id)
+        await require_switched_on(self.user_id, self._program)
         if described:
             may_go = await ai_consent.describable(self.user_id, described)
             if not may_go.issuperset(described):

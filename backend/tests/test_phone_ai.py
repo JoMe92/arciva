@@ -60,7 +60,7 @@ def seen(analysis, monkeypatch):  # noqa: F811
 
     calls = Seen()
 
-    async def look_at(jpeg, *, user_id, of_phone=False):
+    async def look_at(jpeg, *, user_id, of_phone=False, program=None):
         calls.append(of_phone)
         return PhotoOpinion(
             "A thing.",

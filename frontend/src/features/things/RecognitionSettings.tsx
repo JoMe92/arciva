@@ -112,7 +112,7 @@ export default function RecognitionSettings() {
         <SwitchRow
           label={t('Tell the assistant the names')}
           hint={t(
-            'It then finds “Anna by the lake” in the chat. The names go to Claude or ChatGPT with your request, what Arciva knows about faces never does.'
+            'It then finds “Anna by the lake” in the chat. Your chosen AI provider receives the names with your request. Face data stays in Arciva.'
           )}
           checked={state.tell_names}
           disabled={act.isPending}

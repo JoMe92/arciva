@@ -281,13 +281,28 @@ PhoneConsent = Literal["no", "photos", "yes"]
 Needs = Literal["no", "photos", "said", "doubt", "yes"]
 
 
+class AiProgramOption(BaseModel):
+    id: Literal["claude", "codex"]
+    name: str
+    company: str
+    installed: bool
+
+
+class AiProgramChoice(BaseModel):
+    program: Literal["claude", "codex"]
+    account: UUID
+
+
 class AiState(BaseModel):
+    program_id: Literal["claude", "codex"]
+    programs: list[AiProgramOption]
     # "Claude Code" or "Codex", and who receives the photos.
     program: str
     company: str
     installed: bool
     signed_in: bool
     # Receives questions and descriptions for the search, if it is not the company.
+    search_company: Optional[str]
     search_service: Optional[str]
     # The search by meaning works, with descriptions or the look of the photos.
     can_search: bool
@@ -311,6 +326,7 @@ class AiState(BaseModel):
 
 
 class AiSwitch(BaseModel):
+    program: Literal["claude", "codex"] | None = None
     enabled: bool
     # Whom the page belongs to. In another tab, somebody else can have logged in.
     account: Optional[UUID] = None

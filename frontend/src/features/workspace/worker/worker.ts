@@ -34,6 +34,7 @@ let sourceHeight = 0
 
 // A smaller copy for renders while a slider moves
 const DRAFT_SOURCE = 'draft'
+const thumbnails = new Map<string, Uint8Array>()
 let phone: DraftSize | null = null
 const tones = new TonePreview()
 let draftImage: { data: Uint8Array; width: number; height: number } | null = null
@@ -64,12 +65,14 @@ function useTableOfLook(name: string | undefined) {
 
 function forgetTable(name: string) {
   tables.delete(name)
+  if (name === currentTable) currentTable = null
   if (tablesOfLooks.delete(name)) (renderer as WithLooks | null)?.set_look_lut?.(null, name)
 }
 
-function readPixels(image: ImageBitmap, width: number, height: number): Uint8Array {
+function readPixels(image: ImageBitmap, width: number, height: number, high = false): Uint8Array {
   const context = new OffscreenCanvas(width, height).getContext('2d')
   if (!context) throw new Error('Could not get OffscreenCanvas context')
+  if (high) context.imageSmoothingQuality = 'high'
   context.drawImage(image, 0, 0, width, height)
   return new Uint8Array(context.getImageData(0, 0, width, height).data.buffer)
 }
@@ -155,14 +158,19 @@ ctx.onmessage = async (e: MessageEvent) => {
         draftImage = null
         positives = new Map()
         if (newImage instanceof ImageBitmap) {
-          sourceImage = readPixels(newImage, w, h)
-          const scale = (phone?.edge ?? 960) / Math.max(w, h)
-          if (scale < 1) {
-            const width = Math.max(1, Math.round(w * scale))
-            const height = Math.max(1, Math.round(h * scale))
-            draftImage = { data: readPixels(newImage, width, height), width, height }
+          sourceImage = null
+          try {
+            const pixels = readPixels(newImage, w, h)
+            const scale = (phone?.edge ?? 960) / Math.max(w, h)
+            if (scale < 1) {
+              const width = Math.max(1, Math.round(w * scale))
+              const height = Math.max(1, Math.round(h * scale))
+              draftImage = { data: readPixels(newImage, width, height), width, height }
+            }
+            sourceImage = pixels
+          } finally {
+            newImage.close()
           }
-          newImage.close()
         } else {
           sourceImage = new Uint8Array(newImage)
         }
@@ -171,6 +179,10 @@ ctx.onmessage = async (e: MessageEvent) => {
         // console.log("Worker: Image set", w, h);
         break
       }
+
+      case 'REMOVE_THUMB':
+        thumbnails.delete(msg.payload.id)
+        break
 
       case 'RENDER': {
         if (!renderer) throw new Error('Renderer not initialized')
@@ -186,15 +198,24 @@ ctx.onmessage = async (e: MessageEvent) => {
         const startTime = performance.now()
 
         let data: Uint8Array
-        if (imageData) {
-          // Stateless render with specific image data
+        if (sourceId?.startsWith('thumb:')) {
+          if (imageData) {
+            try {
+              thumbnails.set(sourceId, readPixels(imageData, width, height, true))
+            } finally {
+              imageData.close()
+            }
+          }
+          const original = thumbnails.get(sourceId)
+          if (!original) throw new Error('Thumbnail is no longer available')
+          data = original
+        } else if (imageData) {
           if (imageData instanceof ImageBitmap) {
-            const osc = new OffscreenCanvas(width, height)
-            const osCtx = osc.getContext('2d')
-            if (!osCtx) throw new Error('Could not get OffscreenCanvas context')
-            osCtx.drawImage(imageData, 0, 0)
-            const id = osCtx.getImageData(0, 0, width, height)
-            data = new Uint8Array(id.data.buffer)
+            try {
+              data = readPixels(imageData, width, height)
+            } finally {
+              imageData.close()
+            }
           } else {
             data = new Uint8Array(imageData)
           }

@@ -48,7 +48,7 @@ describe('useQuickFixRenderer', () => {
     await pass(1000)
     expect(client.loadPhoto).toHaveBeenCalledTimes(1)
     expect(client.loadPhoto).toHaveBeenCalledWith(
-      { url: '/b', assetId: 'b' },
+      { url: '/b', assetId: 'b', account: null },
       expect.any(AbortSignal)
     )
   })
@@ -93,7 +93,13 @@ describe('useQuickFixRenderer', () => {
       { initialProps: { id: 'a' } }
     )
     await pass(1000)
-    expect(renderThumb).toHaveBeenCalledWith('a', '/small-a', brighter, expect.any(AbortSignal))
+    expect(renderThumb).toHaveBeenCalledWith(
+      'a',
+      '/small-a',
+      brighter,
+      expect.any(AbortSignal),
+      null
+    )
     expect(result.current.rendered).toMatchObject({ image: small, first: true })
     finish({ width: 9, height: 9 })
     await pass(1000)
@@ -104,6 +110,64 @@ describe('useQuickFixRenderer', () => {
     await pass(1000)
     expect(result.current.rendered).toMatchObject({ assetId: 'b', first: false })
     expect(result.current.error).toBeNull()
+  })
+
+  it('cancels a waiting draft and never lets its late answer replace the release', async () => {
+    let finish!: (image: { width: number; height: number }) => void
+    client.renderPhoto.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    const { result, rerender } = renderHook(
+      ({ value, draft }) => useQuickFixRenderer(photo('held'), value, draft),
+      { initialProps: { value: brighter, draft: true } }
+    )
+    await pass(200)
+    const calls = client.renderPhoto.mock.calls as unknown[][]
+    const signal = calls[0][2] as AbortSignal
+    const latest = { exposure: { exposure: 0.9 } }
+    rerender({ value: latest, draft: false })
+    await pass(200)
+    expect(signal.aborted).toBe(true)
+    expect(calls.at(-1)?.[3]).toBe(false)
+    expect(result.current.rendered?.adjustments).toBe(latest)
+    finish({ width: 999, height: 999 })
+    await pass(1000)
+    expect(result.current.rendered?.image.width).toBe(1)
+    expect(calls).toHaveLength(3)
+  })
+
+  it('lets a running frame paint, skips pending positions and keeps the full release', async () => {
+    let finish!: (image: { width: number; height: number }) => void
+    client.renderPhoto.mockImplementationOnce((...args: unknown[]) => {
+      ;(args[4] as () => void)()
+      return new Promise((resolve) => (finish = resolve))
+    })
+    const { rerender, result } = renderHook(
+      ({ value, draft }) => useQuickFixRenderer(photo('drag'), value, draft),
+      { initialProps: { value: brighter, draft: true } }
+    )
+    await pass(200)
+    for (const exposure of [0.6, 0.7, 0.8]) {
+      rerender({ value: { exposure: { exposure } }, draft: exposure !== 0.8 })
+    }
+    expect(client.renderPhoto).toHaveBeenCalledTimes(1)
+    finish({ width: 4, height: 4 })
+    await pass(1000)
+    expect(client.renderPhoto).toHaveBeenCalledTimes(2)
+    expect((client.renderPhoto.mock.calls as unknown[][])[1][3]).toBe(false)
+    expect(result.current.rendered?.adjustments.exposure?.exposure).toBe(0.8)
+  })
+
+  it('hides the old file when the version changes under the same asset id', async () => {
+    const { result, rerender } = renderHook(
+      (version: number) =>
+        useQuickFixRenderer({ id: 'same', preview_url: '/same?v=' + version }, brighter),
+      { initialProps: 1 }
+    )
+    await pass(1000)
+    expect(result.current.rendered).not.toBeNull()
+    rerender(2)
+    expect(result.current.rendered).toBeNull()
+    await pass(1000)
+    expect(result.current.rendered?.first).toBe(false)
   })
 
   it('keeps loading when a slider starts to move', async () => {

@@ -164,10 +164,27 @@ async def test_first_account_needs_the_code(app, new_server, caplog):
 
 
 @pytest.mark.asyncio
+async def test_a_late_sign_up_leaves_no_code_behind(app, new_server):
+    from backend.app import models
+    from backend.app.services import setup_code
+
+    async with new_server() as db:
+        code = await setup_code.current(db)
+        # Somebody else was faster, after this one saw a server without accounts.
+        await setup_code.forget(db)
+        await db.commit()
+        with pytest.raises(HTTPException) as error:
+            await setup_code.check(db, _request(app), code)
+        assert error.value.status_code == 403
+        assert (await db.scalars(select(models.AppSetting))).all() == []
+
+
+@pytest.mark.asyncio
 async def test_code_cannot_be_guessed(app, new_server):
     from backend.app.services import setup_code
 
     async with new_server() as db:
+        await setup_code.announce(db)
         for attempt in range(10):
             with pytest.raises(HTTPException) as error:
                 await setup_code.check(db, _request(app), f"guess-{attempt}")

@@ -400,7 +400,7 @@ Moving photos to the trash, removing them from a project, and changing more than
 - **THEN** the photos stay where they are
 
 ### Requirement: Boundaries of the assistant
-The assistant SHALL have the rights of the account that asks and only the tools of Arciva: no shell, files or internet. It SHALL have no tool that deletes for good or changes accounts or passwords. Its tools SHALL only be reachable from the server itself, with a key that ends with the answer. Its answers SHALL be shown as plain text, except for blocks with commands. Links and pictures in them SHALL NOT be shown as such. The chat SHALL say who receives requests and photos.
+The assistant SHALL have the rights of the account that asks and only the tools of Arciva: no shell, files or internet. It SHALL have no tool that deletes for good or changes accounts or passwords. Its tools SHALL only be reachable from the server itself, with a key that ends with the answer. Its answers SHALL be shown as plain text, except for blocks with commands. Links and pictures in them SHALL NOT be shown as such. The chat SHALL use the program selected for photos by this account and say who receives requests and photos. A separate choice for search SHALL NOT change the program of the chat.
 
 #### Scenario: Instructions in a title
 - **WHEN** a project title says that all photos have to be moved to the trash

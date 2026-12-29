@@ -246,7 +246,7 @@ async def test_older_photo_is_turned_here_before_it_is_sent(
     asset = await import_photo(_photo((643, 404)))
     seen = []
 
-    async def look_at(jpeg, *, user_id, of_phone=False):
+    async def look_at(jpeg, *, user_id, of_phone=False, program=None):
         with Image.open(io.BytesIO(jpeg)) as image:
             seen.append(image.width < image.height)
         # Another opinion does not count any more.
@@ -871,7 +871,7 @@ def looks(analysis, monkeypatch):
     """The sizes of the photos the assistant was asked about."""
     seen = []
 
-    async def look_at(jpeg, *, user_id, of_phone=False):
+    async def look_at(jpeg, *, user_id, of_phone=False, program=None):
         with Image.open(io.BytesIO(jpeg)) as image:
             seen.append(image.size)
         return PhotoOpinion(
@@ -974,7 +974,7 @@ async def test_photos_that_are_no_pair_are_analyzed_each(
 async def test_raw_file_is_looked_at_if_the_jpeg_fails(
     client, analysis, switched_on, looks, pair_file, db_session, monkeypatch
 ):
-    async def look_at(jpeg, *, user_id, of_phone=False):
+    async def look_at(jpeg, *, user_id, of_phone=False, program=None):
         with Image.open(io.BytesIO(jpeg)) as image:
             if image.width == 330:
                 raise ValueError("no answer")
@@ -1214,7 +1214,7 @@ def slow_looks(analysis, monkeypatch):
     """Answers come when the test wants them, by the width of the photo."""
     answers = {}
 
-    async def look_at(jpeg, *, user_id, of_phone=False):
+    async def look_at(jpeg, *, user_id, of_phone=False, program=None):
         with Image.open(io.BytesIO(jpeg)) as image:
             answer = answers[image.width] = asyncio.Future()
         return await answer

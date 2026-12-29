@@ -31,12 +31,25 @@ const SIGNED_OUT: AiState = {
 }
 const ON = { ...SIGNED_OUT, signed_in: true, enabled: true }
 
+const CODEX: AiState = {
+  ...SIGNED_OUT,
+  program_id: 'codex',
+  program: 'Codex',
+  company: 'OpenAI',
+  sign_in_command: 'codex login',
+  programs: [
+    { id: 'claude', name: 'Claude Code', company: 'Anthropic', installed: false },
+    { id: 'codex', name: 'Codex', company: 'OpenAI', installed: true },
+  ],
+}
+
 function show(node: React.ReactNode, state: AiState) {
   const client = new QueryClient()
   client.setQueryData(AI_KEY, state)
   const calls: [string, unknown][] = []
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (init?.method) calls.push([`${init.method} ${url}`, init.body && JSON.parse(`${init.body}`)])
+    if (url.endsWith('/v1/ai/program')) return Response.json(CODEX)
     return Response.json(init?.method === 'POST' ? { ...ON, new: 0, waiting: 3 } : ON)
   })
   render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
@@ -58,6 +71,34 @@ describe('AI', () => {
     // A button, because it takes a sign-in, with the state beside it.
     expect(screen.getByText('Off').className).toContain('state-sign')
     expect(screen.getByText(/sent to Anthropic/)).toBeTruthy()
+  })
+
+  it('can choose Codex even when the default is missing, then waits for sign-in', async () => {
+    const { client, calls } = show(<AiSettings />, {
+      ...SIGNED_OUT,
+      program_id: 'claude',
+      installed: false,
+      programs: CODEX.programs,
+    })
+    expect(screen.getByRole('radio', { name: /Claude Code/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: /Codex.*OpenAI/ }))
+    expect(await screen.findByText('codex login')).toBeTruthy()
+    expect(calls[0][0]).toMatch(/^PUT .*\/v1\/ai\/program$/)
+    expect(calls[0][1]).toEqual({ program: 'codex', account: 'anna' })
+    expect(screen.queryByRole('button', { name: 'Turn on AI' })).toBeNull()
+    client.setQueryData(AI_KEY, { ...CODEX, signed_in: true, search_company: 'Anthropic' })
+    expect(await screen.findByText(/also go to Anthropic/)).toBeTruthy()
+    expect(await screen.findByText(/sent to OpenAI/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on AI' }))
+    await waitFor(() =>
+      expect(calls[1][1]).toEqual({ enabled: true, account: 'anna', program: 'codex' })
+    )
+  })
+
+  it('still allows switching off if the active program disappears', () => {
+    show(<AiSettings />, { ...CODEX, enabled: true, installed: false })
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Turn off AI' })).toBeEnabled()
   })
 
   it('is switched on, and then does older photos too', async () => {

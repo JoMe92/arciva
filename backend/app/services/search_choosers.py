@@ -73,9 +73,11 @@ def chooser_of(user_id: UUID, settings: SearchSettings) -> Chooser:
     if settings.chosen == "service" and settings.key:
         return ServiceChooser(settings.key)
     program = settings.chosen if settings.chosen != "service" else None
-    return ProgramChooser(user_id, program or get_settings().ai_program)
+    return ProgramChooser(
+        user_id, program or settings.program or get_settings().ai_program
+    )
 
 
-def substitute_of(user_id: UUID) -> Chooser:
+def substitute_of(user_id: UUID, program: assistants.Program | None) -> Chooser:
     """Answers if the service fails. Never the other way round, as that costs money."""
-    return ProgramChooser(user_id, get_settings().ai_program)
+    return ProgramChooser(user_id, program or get_settings().ai_program)

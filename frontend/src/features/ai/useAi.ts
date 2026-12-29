@@ -34,7 +34,11 @@ export function useTakeAiState() {
     onMutate: shown,
     onSuccess: (next: AiState, _: unknown, before: ReturnType<typeof shown>) => {
       // A login empties the cache, so what is there now belongs to the new account.
-      if (before && before === shown()) queryClient.setQueryData(AI_KEY, next)
+      if (before && before === shown()) {
+        // A sign-in check for the previous program may still be running.
+        void queryClient.cancelQueries({ queryKey: AI_KEY, exact: true })
+        queryClient.setQueryData(AI_KEY, next)
+      }
     },
   }
 }

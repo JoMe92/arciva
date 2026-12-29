@@ -24,6 +24,7 @@ logger = logging.getLogger("arciva.accounts")
 #: Settings are stored under a name that ends with the account.
 _SETTINGS_OF_ACCOUNTS = (
     "stack_pairs",
+    "ai_program",
     "photo_analysis",
     "photo_analysis_phone",
     "photo_search",

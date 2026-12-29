@@ -291,7 +291,8 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 | Request | Effect |
 | --- | --- |
-| `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
+| `GET`, `PUT /v1/ai` | State of the AI functions, including the selected `program_id` and available `programs` with installation status. To switch on, send `enabled: true`, `account` and the displayed `program` ID so a stale choice can be rejected |
+| `PUT /v1/ai/program` | Choose `program` (`claude` or `codex`) for photos and chat for the displayed `account` while AI is off. Returns the updated AI state. A different signed-in account, a missing program or active AI gives 409 |
 | `PUT /v1/ai/phone` | Whether the AI may see the photos of a phone (`consent`): `no`, `yes`, or `photos` for all but screenshots and documents. `GET /v1/ai` has it as `phone`, and `phone_answered` says whether the user has answered at all. A photo that may not be sent also keeps its description on the server. With `account`, the ID of the account that the page shows, the answer is 409 if somebody else is logged in by now. `PUT /v1/ai` takes it as well |
 | `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
 | `GET /v1/ai/photos/{id}` | The reasons of a suggested rating. For phone photos also `worth`: how much the owner would miss it in a year (`missed`, 0 to 100), why it could go, and whether it is `suggested` for deletion |

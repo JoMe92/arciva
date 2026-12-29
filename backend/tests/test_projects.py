@@ -35,6 +35,51 @@ async def test_create_and_fetch_project(client):
 
 
 @pytest.mark.asyncio
+async def test_projects_created_in_one_second_keep_their_order(
+    client, test_engine, monkeypatch
+):
+    from datetime import datetime, timedelta, timezone
+    from unittest.mock import Mock
+
+    from sqlalchemy import event
+
+    from backend.app.routers import projects
+
+    start = datetime(2026, 6, 10, tzinfo=timezone.utc)
+    times = [start + timedelta(milliseconds=i) for i in (1, 2, 3)]
+    clock = Mock()
+    clock.now.side_effect = times
+    monkeypatch.setattr(projects, "datetime", clock)
+    first, second = [str(uuid.UUID(int=i)) for i in (1, 2)]
+    reads = []
+
+    def note(_conn, _cursor, statement, *_):
+        if statement.startswith("SELECT") and "projects.title" in statement:
+            reads.append(statement)
+
+    event.listen(test_engine.sync_engine, "before_cursor_execute", note)
+    try:
+        for i, project in enumerate((first, second)):
+            response = await client.post(
+                "/v1/projects", json={"id": project, "title": f"Trip {i}"}
+            )
+            assert response.status_code == 201
+            assert datetime.fromisoformat(response.json()["created_at"]) == times[i]
+        changed = await client.patch(f"/v1/projects/{first}", json={"title": "New"})
+        assert datetime.fromisoformat(changed.json()["updated_at"]) == times[2]
+    finally:
+        event.remove(test_engine.sync_engine, "before_cursor_execute", note)
+
+    # Count full rows, excluding the separate ID-only check for the pair setting.
+    # One ID check per create and one lookup for the edit. No reread after writing.
+    assert len(reads) == 3
+    cards = (await client.get("/v1/projects")).json()
+    found = [card for card in cards if card["id"] in (first, second)]
+    assert [card["id"] for card in found] == [second, first]
+    assert found[1]["updated_at"] == changed.json()["updated_at"]
+
+
+@pytest.mark.asyncio
 async def test_update_project_fields(client):
     payload = {"title": "Original", "client": "ACME", "note": "something"}
     r = await client.post("/v1/projects", json=payload)

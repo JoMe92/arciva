@@ -220,7 +220,9 @@ async def create_project(
         if known.user_id != current_user.id:
             raise HTTPException(409, "Choose another id for the project.")
         return _project_out(known, await stacks_pairs(db, current_user.id))
-    # insert
+    # SQLite's default rounds to seconds. Projects created in one burst
+    # should sort newest first, just as on the phone.
+    now = datetime.now(timezone.utc)
     p = models.Project(
         id=body.id or uuid4(),
         user_id=current_user.id,
@@ -228,14 +230,10 @@ async def create_project(
         client=body.client,
         note=body.note,
         tags=body.tags,
+        created_at=now,
+        updated_at=now,
     )
     db.add(p)
-    await db.flush()
-
-    # load server defaults (created_at/updated_at)
-    await db.refresh(p)
-
-    # commit (session uses expire_on_commit=False so `p` remains populated)
     await db.commit()
 
     result = _project_out(p, await stacks_pairs(db, current_user.id))
@@ -343,33 +341,25 @@ async def update_project(
         logger.warning("update_project: id=%s not found", project_id)
         raise HTTPException(status_code=404, detail="Project not found")
 
-    updated = False
     if body.title is not None:
         proj.title = body.title
-        updated = True
     if body.client is not None:
         proj.client = body.client or None
-        updated = True
     if body.note is not None:
         proj.note = body.note or None
-        updated = True
     if body.tags is not None:
         proj.tags = body.tags
-        updated = True
     if body.archived is not None and body.archived != (proj.archived_at is not None):
         proj.archived_at = datetime.now(timezone.utc) if body.archived else None
-        updated = True
+    changed = db.is_modified(proj)
+    if changed:
+        proj.updated_at = datetime.now(timezone.utc)
     if body.stack_pairs_enabled is not None:
         # One setting for the library and all projects.
         await set_stacks_pairs(db, current_user.id, body.stack_pairs_enabled)
-        updated = True
 
-    if updated:
-        await db.flush()
+    if changed or body.stack_pairs_enabled is not None:
         await db.commit()
-        await db.refresh(proj)
-    else:
-        await db.flush()
 
     count = (
         await db.execute(

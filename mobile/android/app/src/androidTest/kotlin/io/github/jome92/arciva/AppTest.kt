@@ -835,7 +835,11 @@ class AppTest {
                     .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(shared, own))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             )
-            waitFor("import", "location.pathname === '/share' && document.body.innerText.includes('Import 1 photo')")
+            waitFor(
+                "import",
+                "location.pathname === '/share' && document.querySelector('h1')?.innerText === 'Import' && " +
+                    "document.querySelector('main h2[aria-label=\"Import 1 photo\"]')?.innerText === '1 photo'",
+            )
             val first = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.length + ' ' + x.photos[0].name)"
             assertEquals("ok:1 ${target.substringAfterLast('/')}", await(first))
             val size = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => fetch('/_phone/shared/' + x.photos[0].key)).then(r => r.blob()).then(b => b.size)"

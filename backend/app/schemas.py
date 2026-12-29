@@ -2599,14 +2599,19 @@ class MaskViewIn(BaseModel):
     size: int = Field(default=768, ge=64, le=1536)
 
 
-class CameraProfileOut(BaseModel):
+class CameraProfileVersionOut(BaseModel):
     id: str
-    name: str
     description: str
-    #: Made from photos of such cameras, not from what the maker says about the look.
+    #: Measured directly from photos of such cameras.
     measured: bool
+
+
+class CameraProfileOut(CameraProfileVersionOut):
+    name: str
     #: Whether the camera of the photo has this look itself.
     in_camera: bool
+    #: To identify saved edits that use the first version of the same look.
+    previous: Optional[CameraProfileVersionOut] = None
 
 
 class PhotoProfilesOut(BaseModel):

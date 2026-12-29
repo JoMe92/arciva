@@ -39,8 +39,8 @@ The editor SHALL show the photo in each profile that it offers, and SHALL name t
 - **WHEN** a user goes on to the next RAW photo
 - **THEN** the profiles stay in place until those of that photo are there, and cannot be chosen meanwhile
 
-#### Scenario: Not measured
-- **WHEN** a profile was made from descriptions
+#### Scenario: Approximate profile
+- **WHEN** a profile was made from descriptions or by transferring differences between film simulations from another camera model
 - **THEN** it is marked as an approximation
 
 #### Scenario: File cannot be developed
@@ -49,6 +49,21 @@ The editor SHALL show the photo in each profile that it offers, and SHALL name t
 
 ### Requirement: The profile is an edit
 The profile SHALL be saved, undone, reset, copied and exported like the other edits.
+
+#### Scenario: A new version of a Fujifilm simulation
+- **WHEN** the user chooses a film simulation by name or imports a camera profile by name
+- **THEN** the current version is offered, and the camera setting refers to that version
+
+#### Scenario: An edit uses an earlier version
+- **WHEN** a saved, copied or restored edit selects an earlier version
+- **THEN** the preview and export keep that version's colours
+- **AND** the editor shows the selected version with its version number alongside the current choice if the camera is from that maker
+- **AND** choosing the current version hides the old one until it is selected again
+
+#### Scenario: An edit was copied from a different maker
+- **WHEN** a RAW photo has a known profile outside the catalogue of its camera
+- **THEN** the editor shows that profile as selected and keeps its version
+- **AND** the other profiles of the source maker stay out of the catalogue
 
 #### Scenario: Export
 - **WHEN** a photo with a profile is exported

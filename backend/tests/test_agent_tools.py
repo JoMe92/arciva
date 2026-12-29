@@ -492,8 +492,12 @@ async def test_camera_profile_is_set_and_survives_other_looks(
     assert await profile(ids[0]) == "fujifilm-velvia"
     await call("apply_style", photos=second, from_photo=first)
     assert await profile(ids[1]) == "fujifilm-velvia"
-    with pytest.raises(Exception, match="There is no profile 'velvia', but: arciva-"):
+    with pytest.raises(
+        Exception, match="There is no profile 'velvia', but: arciva-"
+    ) as error:
         await call("adjust_photos", photos=first, advanced={"profile": "velvia"})
+    assert "fujifilm-velvia-v2" in str(error.value)
+    assert "fujifilm-velvia," not in str(error.value)
 
 
 @pytest.mark.asyncio

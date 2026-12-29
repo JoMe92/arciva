@@ -109,7 +109,7 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | --- | --- |
 | `facts` | `scope`, `name`, `value`. Primary key: the first two |
 | `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1), `fileDate`. If the app has read the date in the file, `taken` is that one, and `fileDate` is what the gallery says. Otherwise `fileDate` is null. Whether two rows are the same photo is only decided by the date of the gallery |
-| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`. A photo can have several. `taken` is what the gallery says. `dated` is 0 if that is only the date of the file, and the app still has to read the one in it. Null: from before version 2 of the tables, until the next look at the gallery |
+| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`, `dated`. Primary key: `volume`, `mediaId`. A photo can have several. `taken` is what the gallery says. `dated` is null if Android knows when the photo was taken. Otherwise it is 0 until the app has read the date in the file, and 1 afterwards |
 | `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |
 | `inProjects` | `project`, `photo`, `rating`, `label`, `flag`, `editsJson`, `addedAt`, `updatedAt`. Primary key: the first two |
 | `changes` | `id` (primary key), `scope`, `kind`, `project`, `photo`, `dataJson`, `at`. All that waits for the server, also for photos of the server |

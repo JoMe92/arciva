@@ -63,7 +63,7 @@ class LibraryDatabase @VisibleForTesting constructor(
 
         @VisibleForTesting
         val UPGRADES = listOf<(SQLiteDatabase) -> Unit>(
-            // 0 if the date in this file still has to be read. Null until the next look at the gallery.
+            // `dated` is 0 if the date in this file still has to be read, and 1 afterwards. Null if Android knows it.
             {
                 it.execSQL("ALTER TABLE places ADD COLUMN dated INTEGER")
                 it.execSQL("ALTER TABLE photos ADD COLUMN fileDate INTEGER")

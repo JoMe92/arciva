@@ -254,7 +254,7 @@ class LibraryStore(private val database: LibraryDatabase) {
                     insert,
                     listOf(
                         place.photo, place.spot.volume, place.spot.mediaId, place.folder, place.name, place.size,
-                        place.taken, place.version, place.isDated,
+                        place.taken, place.version, place.isRead,
                     ),
                 )
                 insert.executeInsert()
@@ -262,9 +262,9 @@ class LibraryStore(private val database: LibraryDatabase) {
         }
     }
 
-    /** Photos whose date in the file nobody has read yet. */
+    /** Photos whose date in the file nobody has read yet, the newest first. */
     fun undated(scope: String): List<PlaceRow> = all(
-        "SELECT $PLACE FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.HERE}' AND dated = 0",
+        "SELECT $PLACE FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.HERE}' AND dated = 0 ORDER BY added DESC",
         scope, make = ::placeOf,
     )
 

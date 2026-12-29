@@ -70,8 +70,8 @@ data class PlaceRow(
     val taken: Long,
     /** Changes with the file. */
     val version: String,
-    /** False if the date in the file still has to be read. Null in rows from before this was known. */
-    val isDated: Boolean? = true,
+    /** Whether the date in the file was read. Null if Android knows it, so nobody has to. */
+    val isRead: Boolean? = null,
 )
 
 /** Stars, label, flag and edits of a photo in a project. */

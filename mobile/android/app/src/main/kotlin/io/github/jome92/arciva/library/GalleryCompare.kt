@@ -284,7 +284,7 @@ class GalleryCompare(
         }
 
         val newPlaces = photoOf.mapNotNull { (item, photo) ->
-            PlaceRow(photo, item.spot, item.folder, item.name, item.size, item.taken, item.version, item.isDated || keepsDate(item))
+            PlaceRow(photo, item.spot, item.folder, item.name, item.size, item.taken, item.version, if (item.isDated) null else keepsDate(item))
                 .takeIf { it != placeAt[item.spot] }
         }
         val dead = if (!view.complete || !view.stable) {
@@ -299,7 +299,7 @@ class GalleryCompare(
 
     /** Android names no date, and the one in this file was read, if there is one. */
     private fun keepsDate(item: GalleryItem) =
-        !item.isDated && placeAt[item.spot]?.run { version == item.version && isDated == true } == true
+        !item.isDated && placeAt[item.spot]?.run { version == item.version && isRead == true } == true
 
     private fun mayBeGone(photo: PhotoRow) =
         view.complete && view.stable && photo.id !in undecided && !isOnAbsentDrive(photo)

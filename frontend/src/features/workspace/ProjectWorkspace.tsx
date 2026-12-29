@@ -68,13 +68,10 @@ import { NoResults } from './components/Common'
 import { LoadingNotice, PhotoGridSkeleton } from './components/LoadingPhotos'
 import { ProjectGone } from './components/ProjectGone'
 import { EditBatch, ProjectEdits } from './edits/projectEdits'
-import { keepProjectList, leftProjectList } from './leftProjects'
+import { keepProjectList, leftProjectList, releasePartialList } from './leftProjects'
 import { computeCols } from './utils'
 import { waitFor } from './passing'
 import {
-  type DateTreeYearNode,
-  type DateTreeMonthNode,
-  type DateTreeDayNode,
   type DateTreeNode,
   type GridSelectOptions,
   type MobileWorkspacePanel,
@@ -269,7 +266,15 @@ import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDia
 import ProjectDrafts from '../creations/ProjectDrafts'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate, scaleOf } from '../../shared/dateScale'
-import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
+import { indexPhotos, replacePhotos } from './projectIndex'
+import {
+  inDate,
+  makeMonthKey,
+  makeDayKey,
+  normalizeDayParam,
+  normalizeMonthParam,
+  normalizeYearParam,
+} from './projectDates'
 import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
 import { needsServer } from '../../shared/native'
@@ -302,276 +307,6 @@ const RIGHT_PANEL_MIN_VIEWPORT = 1180
 /** Compact layout position, kept in the history entry so the back gesture works. */
 type CompactNavState = { panel: MobileWorkspacePanel; photoOpen: boolean }
 const COMPACT_ROOT: CompactNavState = { panel: 'photos', photoOpen: false }
-
-const DATE_KEY_DELIM = '__'
-const UNKNOWN_VALUE = 'unknown'
-
-function localizedMonthLabel(monthValue: string) {
-  if (monthValue === UNKNOWN_VALUE) return t('Unknown month')
-  const monthNumber = Number(monthValue)
-  if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12)
-    return t('Unknown month')
-  return formatMonth(new Date(2000, monthNumber - 1, 1))
-}
-
-type DateParts = {
-  yearValue: string
-  yearLabel: string
-  yearSort: number
-  monthValue: string
-  monthLabel: string
-  monthSort: number
-  dayValue: string
-  dayLabel: string
-  daySort: number
-}
-
-type YearBuilder = {
-  id: string
-  year: string
-  label: string
-  sortValue: number
-  count: number
-  months: Map<string, MonthBuilder>
-}
-
-type MonthBuilder = {
-  id: string
-  year: string
-  month: string
-  label: string
-  sortValue: number
-  count: number
-  parentYearId: string
-  days: Map<string, DayBuilder>
-}
-
-type DayBuilder = {
-  id: string
-  year: string
-  month: string
-  day: string
-  label: string
-  sortValue: number
-  count: number
-  parentYearId: string
-  parentMonthId: string
-}
-
-type DateTreeBuildResult = {
-  years: DateTreeYearNode[]
-  /** What a filter by a year, a month or a day is called, by the key of the date. */
-  dateLabels: Map<string, string>
-  /** The key of the day of each photo. */
-  photoKeyMap: Map<string, string>
-}
-
-/** "August 2026", because the month alone does not say which year is shown. */
-function monthOfYearLabel(year: string, month: string) {
-  const known = year !== UNKNOWN_VALUE && month !== UNKNOWN_VALUE
-  return known
-    ? formatMonthYear(new Date(Number(year), Number(month) - 1, 1))
-    : localizedMonthLabel(month)
-}
-
-/** The key of a year or a month is the start of the keys of its days. */
-const inDate = (dayKey: string | undefined, dateKey: string) =>
-  dayKey === dateKey || Boolean(dayKey?.startsWith(dateKey + DATE_KEY_DELIM))
-
-function makeMonthKey(year: string, month: string) {
-  return `${year}${DATE_KEY_DELIM}${month}`
-}
-
-function makeDayKey(year: string, month: string, day: string) {
-  return `${year}${DATE_KEY_DELIM}${month}${DATE_KEY_DELIM}${day}`
-}
-
-// Each rating builds the tree of dates again, and reading 10,000 dates takes a while.
-const knownDates = new Map<string, DateParts>()
-
-function computeDateParts(photo: Photo): DateParts {
-  const candidate = photo.capturedAt ?? photo.uploadedAt ?? photo.date ?? ''
-  let parts = knownDates.get(candidate)
-  if (!parts) {
-    parts = datePartsOf(candidate)
-    knownDates.set(candidate, parts)
-  }
-  return parts
-}
-
-function datePartsOf(candidate: string): DateParts {
-  const parsed = candidate ? new Date(candidate) : null
-  const valid = parsed instanceof Date && !Number.isNaN(parsed.getTime())
-
-  const yearValue = valid ? String(parsed!.getFullYear()) : UNKNOWN_VALUE
-  const monthValue = valid ? String(parsed!.getMonth() + 1).padStart(2, '0') : UNKNOWN_VALUE
-  const dayValue = valid ? String(parsed!.getDate()).padStart(2, '0') : UNKNOWN_VALUE
-
-  const yearSort = yearValue === UNKNOWN_VALUE ? Number.NEGATIVE_INFINITY : Number(yearValue)
-  const monthSort = monthValue === UNKNOWN_VALUE ? Number.NEGATIVE_INFINITY : Number(monthValue)
-  const daySort =
-    dayValue === UNKNOWN_VALUE ? Number.NEGATIVE_INFINITY : (parsed ?? new Date(0)).getTime()
-
-  const yearLabel = yearValue === UNKNOWN_VALUE ? t('Unknown date') : yearValue
-  const monthLabel = localizedMonthLabel(monthValue)
-  const dayLabel =
-    yearValue === UNKNOWN_VALUE || monthValue === UNKNOWN_VALUE || dayValue === UNKNOWN_VALUE
-      ? t('Unknown day')
-      : formatDate(parsed)
-
-  return {
-    yearValue,
-    yearLabel,
-    yearSort,
-    monthValue,
-    monthLabel,
-    monthSort,
-    dayValue,
-    dayLabel,
-    daySort,
-  }
-}
-
-function buildDateTree(items: Photo[]): DateTreeBuildResult {
-  const yearMap = new Map<string, YearBuilder>()
-  const photoKeyMap = new Map<string, string>()
-
-  items.forEach((photo) => {
-    const parts = computeDateParts(photo)
-    const yearId = parts.yearValue
-    const monthId = makeMonthKey(parts.yearValue, parts.monthValue)
-    const dayId = makeDayKey(parts.yearValue, parts.monthValue, parts.dayValue)
-
-    photoKeyMap.set(photo.id, dayId)
-
-    let yearBuilder = yearMap.get(yearId)
-    if (!yearBuilder) {
-      yearBuilder = {
-        id: yearId,
-        year: parts.yearValue,
-        label: parts.yearLabel,
-        sortValue: parts.yearSort,
-        count: 0,
-        months: new Map(),
-      }
-      yearMap.set(yearId, yearBuilder)
-    }
-    // Its place is in the grid, but the photo is not here yet.
-    const counted = isNotUploaded(photo) ? 0 : 1
-    yearBuilder.count += counted
-
-    let monthBuilder = yearBuilder.months.get(monthId)
-    if (!monthBuilder) {
-      monthBuilder = {
-        id: monthId,
-        year: parts.yearValue,
-        month: parts.monthValue,
-        label: parts.monthLabel,
-        sortValue: parts.monthSort,
-        count: 0,
-        parentYearId: yearBuilder.id,
-        days: new Map(),
-      }
-      yearBuilder.months.set(monthId, monthBuilder)
-    }
-    monthBuilder.count += counted
-
-    let dayBuilder = monthBuilder.days.get(dayId)
-    if (!dayBuilder) {
-      dayBuilder = {
-        id: dayId,
-        year: parts.yearValue,
-        month: parts.monthValue,
-        day: parts.dayValue,
-        label: parts.dayLabel,
-        sortValue: parts.daySort,
-        count: 0,
-        parentYearId: yearBuilder.id,
-        parentMonthId: monthBuilder.id,
-      }
-      monthBuilder.days.set(dayId, dayBuilder)
-    }
-    dayBuilder.count += counted
-  })
-
-  const dateLabels = new Map<string, string>()
-
-  const years: DateTreeYearNode[] = Array.from(yearMap.values())
-    .sort((a, b) => b.sortValue - a.sortValue || a.label.localeCompare(b.label))
-    .map((yearBuilder) => {
-      const months: DateTreeMonthNode[] = Array.from(yearBuilder.months.values())
-        .sort((a, b) => b.sortValue - a.sortValue || a.label.localeCompare(b.label))
-        .map((monthBuilder) => {
-          const days: DateTreeDayNode[] = Array.from(monthBuilder.days.values())
-            .sort((a, b) => b.sortValue - a.sortValue || a.label.localeCompare(b.label))
-            .map((dayBuilder) => {
-              const node: DateTreeDayNode = {
-                id: dayBuilder.id,
-                label: dayBuilder.label,
-                count: dayBuilder.count,
-                year: dayBuilder.year,
-                month: dayBuilder.month,
-                day: dayBuilder.day,
-                parentYearId: dayBuilder.parentYearId,
-                parentMonthId: dayBuilder.parentMonthId,
-              }
-              dateLabels.set(node.id, node.label)
-              return node
-            })
-
-          const monthNode: DateTreeMonthNode = {
-            id: monthBuilder.id,
-            label: monthBuilder.label,
-            count: monthBuilder.count,
-            year: monthBuilder.year,
-            month: monthBuilder.month,
-            parentYearId: monthBuilder.parentYearId,
-            days,
-          }
-          dateLabels.set(monthNode.id, monthOfYearLabel(monthNode.year, monthNode.month))
-
-          return monthNode
-        })
-
-      const yearNode: DateTreeYearNode = {
-        id: yearBuilder.id,
-        label: yearBuilder.label,
-        count: yearBuilder.count,
-        year: yearBuilder.year,
-        months,
-      }
-      dateLabels.set(yearNode.id, yearNode.label)
-
-      return yearNode
-    })
-
-  return { years, dateLabels, photoKeyMap }
-}
-
-function normalizeYearParam(value: string | null): string | null {
-  if (!value) return null
-  if (value.toLowerCase() === UNKNOWN_VALUE) return UNKNOWN_VALUE
-  const year = Number(value)
-  return Number.isFinite(year) ? String(Math.trunc(year)) : null
-}
-
-function normalizeMonthParam(value: string | null): string | null {
-  if (!value) return null
-  if (value.toLowerCase() === UNKNOWN_VALUE) return UNKNOWN_VALUE
-  const month = Number(value)
-  if (!Number.isFinite(month)) return null
-  if (month < 1 || month > 12) return null
-  return String(Math.trunc(month)).padStart(2, '0')
-}
-
-function normalizeDayParam(value: string | null): string | null {
-  if (!value) return null
-  if (value.toLowerCase() === UNKNOWN_VALUE) return UNKNOWN_VALUE
-  const day = Number(value)
-  if (!Number.isFinite(day)) return null
-  if (day < 1 || day > 31) return null
-  return String(Math.trunc(day)).padStart(2, '0')
-}
 
 function detectAspect(
   width?: number | null,
@@ -676,10 +411,9 @@ function mergePhotosFromItems(
 ): Photo[] {
   if (!items.length) return current
   const changed = new Map(items.map((item) => [item.id, item]))
-  return current.map((photo) => {
-    const item = changed.get(photo.id)
-    return item ? withWaitingMarks(projectId, mapAssetToPhoto(item, photo)) : photo
-  })
+  return replacePhotos(current, changed, (photo, item) =>
+    withWaitingMarks(projectId, mapAssetToPhoto(item, photo))
+  )
 }
 
 const marksOf = ({ rating, color_label, picked, rejected }: AssetListItem) =>
@@ -1091,7 +825,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (items: AssetListItem[], requestedAt: number, complete = false) => {
       const current = (item: AssetListItem) =>
         (quickFixSavedAtRef.current.get(item.id) ?? 0) <= requestedAt
-      noteServerPhotos(id ?? '', items.filter(current))
+      noteServerPhotos(id ?? '', items, current, complete)
       const recipes = new Map<string, unknown>()
       const newer: string[] = []
       for (const item of items) {
@@ -1121,8 +855,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const show = (items: AssetListItem[], complete = false) => {
         shownOrderRef.current = order
         const prevPhotos = prevPhotosRef.current
-        const prevIds = new Set(prevPhotos.map((p) => p.id))
-        const prevMap = new Map(prevPhotos.map((p) => [p.id, p]))
+        const prevMap = indexPhotos(prevPhotos)
         const mapped = items.map((item) => {
           const shown = prevMap.get(item.id)
           const photo = mapAssetToPhoto(item, shown)
@@ -1130,13 +863,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           const outdated = shown && (quickFixSavedAtRef.current.get(item.id) ?? 0) > requestedAt
           return withWaitingMarks(id, outdated ? withMarksOf(shown, photo) : photo)
         })
-        const newItems = mapped.filter((p) => !prevIds.has(p.id))
+        const newest = focusNewest && mapped.find((p) => !prevMap.positions.has(p.id))
 
         prevPhotosRef.current = mapped
         setPhotos(mapped)
 
         // The open photo keeps its place, see useOpenPhotoPlace.
-        if (focusNewest && newItems.length) currentPhotoIdRef.current = newItems[0].id
+        if (newest) currentPhotoIdRef.current = newest.id
 
         listAskedAtRef.current = requestedAt
         showEdits(items, requestedAt, complete)
@@ -1194,6 +927,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       order: shownOrderRef,
     })
   }, [id, photosComplete, queryClient])
+  useEffect(() => {
+    if (id) return () => releasePartialList(queryClient, id)
+  }, [id, queryClient])
   const { refresh: refreshAssets, stop: stopLoading } = useListRequests(loadAssets)
 
   const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
@@ -1217,7 +953,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     fetchPhotoOrder(id, photoOrder, stop.signal)
       .then((ids) => {
         if (stop.signal.aborted) return
-        const place = new Map(ids.map((assetId, index) => [assetId, index]))
+        const place = new Map<string, number>()
+        ids.forEach((assetId, index) => place.set(assetId, index))
         const placeOf = (photo: Photo) => place.get(photo.id) ?? ids.length
         shownOrderRef.current = photoOrder
         setPhotos((current) => [...current].sort((a, b) => placeOf(a) - placeOf(b)))
@@ -1233,15 +970,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const autoAdjustRef = useRef<(action: QuickFixAction) => void>(() => {})
 
   const ratedAtRef = useRef(0)
-  const pairLookup = useMemo(() => {
-    const map = new Map<string, string>()
-    photos.forEach((photo) => {
-      if (photo.pairedAssetId) {
-        map.set(photo.id, photo.pairedAssetId)
-      }
-    })
-    return map
-  }, [photos])
+  const photoById = useMemo(() => indexPhotos(photos), [photos])
   const [showJPEG, setShowJPEG] = useState(true)
   const [showRAW, setShowRAW] = useState(true)
   const [showVideos, setShowVideos] = useState(true)
@@ -1259,13 +988,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const writeMarks = useCallback(
     (given: ReadonlyMap<string, InteractionPatch>) => {
       const marks = new Map([...given].map(([assetId, patch]) => [photoIdNow(assetId), patch]))
-      const write = (list: Photo[]) =>
-        list.map((photo) => {
-          const patch = marks.get(photo.id)
-          return patch ? patchPhotoInteractions(photo, patch) : photo
-        })
-      photosRef.current = write(photosRef.current)
-      setPhotos(write)
+      const write = (list: Photo[]) => replacePhotos(list, marks, patchPhotoInteractions)
+      const before = photosRef.current
+      const after = write(before)
+      photosRef.current = after
+      setPhotos((list) => (list === before ? after : write(list)))
       ratedAtRef.current = performance.now()
       if (!id) return
       for (const { ids, patch } of groupMarks(marks)) {
@@ -1278,17 +1005,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyInteraction = useCallback(
     (targetIds: ReadonlySet<string>, patch: InteractionPatch) => {
       if (!targetIds.size) return
+      const list = photosRef.current
+      const { positions, pairs } = indexPhotos(list)
       const expanded = new Set<string>()
       targetIds.forEach((assetId) => {
         expanded.add(assetId)
-        const partner = pairLookup.get(assetId)
+        const partner = pairs.get(assetId)
         if (partner) {
           expanded.add(partner)
         }
       })
-      const before = marksBefore(photosRef.current, expanded, patch)
+      const before = marksBefore(selectedInOrder(list, positions, expanded), expanded, patch)
       if (!before.size) return
-      const changed = photosRef.current.filter((photo) => targetIds.has(photo.id))
+      const changed = selectedInOrder(list, positions, targetIds)
       const after = new Map(Array.from(before.keys(), (assetId) => [assetId, patch]))
       const description = describeMarks(patch, changed)
       const step = {
@@ -1309,7 +1038,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (patch.rejected) setNotice({ message: `${description}.`, step })
       else setNotice((shown) => (shown?.step ? null : shown))
     },
-    [pairLookup, pushStep, writeMarks]
+    [pushStep, writeMarks]
   )
 
   const leftWidthKey = 'workspace:left-width'
@@ -1573,7 +1302,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     years: dateTree,
     dateLabels,
     photoKeyMap,
-  } = useMemo(() => buildDateTree(displayPhotos), [displayPhotos])
+  } = photoById.dates(displayPhotos, stackPairsEnabled)
 
   const rawYear = searchParams.get('year')
   const rawMonth = searchParams.get('month')
@@ -1756,12 +1485,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!selectedPhotos.length) setSelectionEmpty(true)
   }, [selectedPhotos])
 
-  const photoById = useMemo(() => {
-    const map = new Map<string, Photo>()
-    photos.forEach((photo) => map.set(photo.id, photo))
-    return map
-  }, [photos])
-
   // Keys can come faster than the screen is drawn. They belong to the photo that was asked
   // for last, so the handlers read these instead of what was drawn.
   const visibleRef = useRef({ list: visible, positions })
@@ -1824,10 +1547,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const targets = keyTargets()
       if (!targets.length) return
       // Two key presses can arrive before the first change has been drawn.
-      const marked =
-        photosRef.current === photos
-          ? photoById
-          : new Map(photosRef.current.map((photo) => [photo.id, photo]))
+      const marked = photosRef.current === photos ? photoById : indexPhotos(photosRef.current)
       const all = targets.every(({ id }) =>
         (Object.keys(patch) as (keyof InteractionPatch)[]).every(
           (key) => marked.get(id)?.[key] === patch[key]

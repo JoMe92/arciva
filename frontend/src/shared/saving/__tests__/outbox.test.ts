@@ -290,3 +290,28 @@ describe('the outbox in the file of the app', () => {
     expect(box.waitingMarks('p', 'a')).toEqual({ rating: 5 })
   })
 })
+
+it('keeps waiting bases during eviction and takes over the latest confirmation on refresh', async () => {
+  const box = await load()
+  await box.openOutbox('u')
+  const rows = (grain: number) => [{ id: 'a', metadata_state: { edits: { quick_fix: { grain } } } }]
+  box.noteServerPhotos('p', rows(1) as never)
+  box.queueEdits('p', { a: { grain: 2 } })
+  api.saveManyEdits.mockResolvedValueOnce({ items: rows(2), refused: [] })
+  await box.sendNow()
+  box.noteServerPhotos('p', rows(1) as never, () => false, true)
+  box.queueEdits('p', { a: { grain: 3 } })
+  box.forgetServerPhotos('p')
+  box.queueEdits('p', { a: { grain: 4 } })
+  box.noteServerPhotos('q', rows(5) as never)
+  box.forgetServerPhotos('q')
+  box.noteServerPhotos('q', rows(6) as never)
+  box.queueEdits('q', { a: { grain: 7 } })
+  const kept = Object.values(localStorage).flatMap((text) => JSON.parse(text) as Entry[])
+  expect(kept.find((item) => item.projectId === 'p')?.base).toMatchObject({
+    adjustments: { grain: 2 },
+  })
+  expect(kept.find((item) => item.projectId === 'q')?.base).toMatchObject({
+    adjustments: { grain: 6 },
+  })
+})

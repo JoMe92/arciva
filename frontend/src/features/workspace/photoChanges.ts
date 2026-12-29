@@ -1,10 +1,9 @@
 import type { AssetListItem, PhotoOrder } from '../../shared/api/assets'
 import type { Photo } from './types'
 import { t } from '../../shared/i18n'
+import { isWaiting, replacePhotos } from './projectIndex'
 
-/** Its picture is still missing, because the import goes on. */
-export const isWaiting = (photo: Photo) =>
-  !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
+export { isWaiting } from './projectIndex'
 
 /** Photos that can be looked at come first, in a large import the others are hundreds. */
 export function waitingLast(photos: Photo[]): Photo[] {
@@ -50,9 +49,7 @@ export function mergeChanges(
   if (!items.length) return photos
   const news = new Map(items.map((item) => [item.id, item]))
   let moved = false
-  const merged = photos.map((photo) => {
-    const item = news.get(photo.id)
-    if (!item) return photo
+  const merged = replacePhotos(photos, news, (photo, item) => {
     news.delete(photo.id)
     const next = toPhoto(item, photo)
     // The capture date is only known once the photo is processed.

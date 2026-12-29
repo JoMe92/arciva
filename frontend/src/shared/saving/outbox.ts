@@ -149,11 +149,32 @@ const unchanged: Basis = {
   flag: 'none',
 }
 
+/** A change in flight stays in entries until the server answers. */
+export const projectsWithChanges = () =>
+  new Set(Array.from(entries.values(), (entry) => entry.projectId))
+
+/** Only when the project list itself has been discarded. Pending edits own their basis. */
+export function forgetServerPhotos(projectId: string) {
+  known.delete(projectId)
+}
+
 /** Changes from now on are based on these photos. */
-export function noteServerPhotos(projectId: string, items: AssetListItem[]) {
-  let photos = known.get(projectId)
-  if (!photos) known.set(projectId, (photos = new Map()))
+export function noteServerPhotos(
+  projectId: string,
+  items: AssetListItem[],
+  current: (item: AssetListItem) => boolean = () => true,
+  complete = false
+) {
+  const previous = known.get(projectId)
+  const photos = !complete && previous ? previous : new Map<string, Basis>()
+  known.set(projectId, photos)
   for (const item of items) {
+    // A replacement may have been requested before an edit was confirmed.
+    if (!current(item)) {
+      const newer = previous?.get(item.id)
+      if (complete && newer) photos.set(item.id, newer)
+      continue
+    }
     const edits = item.metadata_state?.edits?.quick_fix as Adjustments | null | undefined
     const flag = flagOf(item)
     const color_label = item.color_label ?? 'None'
@@ -638,13 +659,18 @@ async function send({ projectId, list, late }: Bundle) {
     )
     if (entries !== session) return
     settle(list)
+    if (known.has(projectId)) noteServerPhotos(projectId, answer.items)
     tell({ type: 'saved', projectId, items: answer.items })
     return
   }
   const answer = await saveManyEdits(projectId, toSave(list), { signal })
   if (entries !== session) return
   settle(list)
-  if (answer.items.length) tell({ type: 'saved', projectId, items: answer.items })
+  if (answer.items.length) {
+    // The workspace can already be closed by the time the reply arrives.
+    if (known.has(projectId)) noteServerPhotos(projectId, answer.items)
+    tell({ type: 'saved', projectId, items: answer.items })
+  }
   const reasons = new Map<string, string[]>()
   for (const { asset_id, reason } of answer.refused)
     reasons.set(reason, [...(reasons.get(reason) ?? []), asset_id])

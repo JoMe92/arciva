@@ -20,7 +20,10 @@ export function arrangeStacks(
   const members = new Map<PhotoStack, Photo[]>()
   for (const photo of photos) {
     const stack = byPhoto.get(photo.id)
-    if (stack) members.set(stack, [...(members.get(stack) ?? []), photo])
+    if (!stack) continue
+    const group = members.get(stack)
+    if (group) group.push(photo)
+    else members.set(stack, [photo])
   }
   const placed = new Set<PhotoStack>()
   return photos.flatMap((photo) => {

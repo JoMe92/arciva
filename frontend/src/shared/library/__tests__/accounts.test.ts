@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
-import turned from './turned.json'
+import { turned } from './turned'
 import {
   beforeCall,
   DAY,

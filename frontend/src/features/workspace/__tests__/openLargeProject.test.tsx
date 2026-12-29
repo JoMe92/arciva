@@ -201,6 +201,8 @@ it('does not call a project empty that could not be loaded', async () => {
 })
 
 it('says that a project is not on this phone if the connection is gone', async () => {
+  vi.stubGlobal('innerWidth', 390)
+  vi.stubGlobal('innerHeight', 844)
   const connection = (connected: boolean) =>
     window.dispatchEvent(Object.assign(new Event('arciva:connection'), { connected }))
   serve(TOTAL)
@@ -210,6 +212,9 @@ it('says that a project is not on this phone if the connection is gone', async (
     await act(async () => fail())
     expect(await screen.findByText('Not on this phone')).toBeInTheDocument()
     expect(screen.queryByText(/did not answer as expected/)).toBeNull()
+    // Nothing is on its way any more.
+    expect(screen.getByRole('button', { name: 'Select' })).toBeInTheDocument()
+    expect(screen.queryByText('Loading…')).toBeNull()
     expect(screen.queryByText(EMPTY)).toBeNull()
   } finally {
     act(() => void connection(true))

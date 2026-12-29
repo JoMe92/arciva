@@ -58,6 +58,18 @@ it('says that photos come from the phone, and loads everything again afterwards'
   expect(isOld()).toBe(true)
 })
 
+it('loads nothing again if the app only repeats that the connection is there', async () => {
+  const client = new QueryClient()
+  client.setQueryData(['projects'], [])
+  show(client)
+  const send = vi.spyOn(outbox, 'sendNow')
+  connection(true)
+  connection(true)
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
+  expect(send).not.toHaveBeenCalled()
+  expect(client.getQueryState(['projects'])!.isInvalidated).toBe(false)
+})
+
 /** The app answers what the connection is like once the test says so. */
 function appWith(status: object) {
   let answer = () => {}

@@ -4533,7 +4533,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     <>
                       <MobileGridToolbar
                         sort={<SortSelect finder={finder} compact />}
-                        count={finder.meaning.unanswered ? null : visible.length - missingCount}
+                        count={
+                          // Below, the page says why there is none.
+                          finder.meaning.unanswered || (photosMissing && !hasAny)
+                            ? null
+                            : visible.length - missingCount
+                        }
                         missing={missingLabel}
                         complete={photosComplete}
                         hiddenRejects={hiddenRejects}

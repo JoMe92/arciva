@@ -43,7 +43,8 @@ class OfflinePlugin : Plugin() {
     private val events = pageClock()
     private val arrived = ConcurrentHashMap.newKeySet<String>()
     private val isPlanned = AtomicBoolean(false)
-    private val told = AtomicBoolean(true)
+    /** So that an older state never arrives after a newer one. */
+    private val telling = Any()
 
     private val onData: () -> Unit = { tell() }
     private val onPicture: (String) -> Unit = { path ->
@@ -69,12 +70,10 @@ class OfflinePlugin : Plugin() {
 
     /** The connection, a setting or the network has changed. */
     private fun tell() {
-        val status = synchronized(told) {
+        val status = synchronized(telling) {
             status().also {
-                val connected = it.getBoolean("connected")
-                if (told.getAndSet(connected) != connected) {
-                    bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
-                }
+                // Each time: nobody knows here what the page has heard, and it notices what is new.
+                bridge.triggerWindowJSEvent("arciva:connection", "{connected: ${it.getBoolean("connected")}}")
             }
         }
         // The network is back, but only the server can say that it is there.
@@ -102,12 +101,7 @@ class OfflinePlugin : Plugin() {
     private fun store() = Offline.owner?.let { owner -> owner.account?.let(owner::store) }
 
     @PluginMethod
-    fun status(call: PluginCall) {
-        // The page knows it from here, too. Otherwise it would never hear that a connection is back
-        // that was gone before the page was there.
-        val status = synchronized(told) { status().also { told.set(it.getBoolean("connected")) } }
-        call.resolve(status)
-    }
+    fun status(call: PluginCall) = call.resolve(status())
 
     private fun status(): JSObject {
         val store = store()

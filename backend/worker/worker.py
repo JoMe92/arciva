@@ -15,7 +15,7 @@ from uuid import UUID
 import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import Row, bindparam, func, select, update
+from sqlalchemy import Row, bindparam, func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -106,21 +106,41 @@ from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.utils.assets import detect_asset_format
 
-# OpenTelemetry Imports
-from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
-from opentelemetry.instrumentation.logging import LoggingInstrumentor
 
-tracer = trace.get_tracer(__name__)
+def _instrument(ctx: dict[str, Any]) -> None:
+    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return
+    try:
+        from opentelemetry import trace
+        from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
+            OTLPSpanExporter,
+        )
+        from opentelemetry.instrumentation.logging import LoggingInstrumentor
+        from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    except ModuleNotFoundError:
+        logger.warning("OpenTelemetry is unavailable, tracing is disabled")
+        return
+
+    # A local worker shares the API process and its provider.
+    if not isinstance(trace.get_tracer_provider(), TracerProvider):
+        resource = Resource.create(attributes={"service.name": "arciva-worker"})
+        provider = TracerProvider(resource=resource)
+        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+        trace.set_tracer_provider(provider)
+        LoggingInstrumentor().instrument(set_logging_format=True)
+        SQLAlchemyInstrumentor().instrument()
+    ctx["tracer"] = trace.get_tracer(__name__)
 
 
 def trace_job(func):
     @wraps(func)
     async def wrapper(ctx, *args, **kwargs):
+        tracer = ctx.get("tracer")
+        if tracer is None:
+            return await func(ctx, *args, **kwargs)
         asset_id = kwargs.get("asset_id")
         if asset_id is None and args:
             asset_id = args[0]
@@ -186,9 +206,7 @@ async def _process_photo_async(
         turn,
         whole,
     )
-    # An explicit number of imports takes precedence over automatic sizing.
-    if SETTINGS.worker_concurrency:
-        return await asyncio.to_thread(process)
+    # WORKER_CONCURRENCY limits jobs. Decodes still share capacity with the viewer.
     return await render_slots.one_photo.run(process)
 
 
@@ -305,14 +323,20 @@ IMPORTS = _Imports()
 async def ingest_asset(ctx, asset_id: str):
     # The desktop application continues with the photos of others in the same task.
     with IMPORTS.one(), photo_owner.photos_of(None):
-        result = await _ingest_asset(asset_id)
+        if ctx.get("local"):
+            result = await _ingest_asset(asset_id, queued_only=True)
+        else:
+            result = await _ingest_asset(asset_id)
     if IMPORTS.finished % STATISTICS_EVERY == 0:
         # A large import can be over before the hour is.
         await jobs.enqueue("refresh_statistics", first=True)
     return result
 
 
-async def _ingest_asset(asset_id: str):
+_OPEN = (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
+
+
+async def _ingest_asset(asset_id: str, *, queued_only: bool = False):
     storage = PosixStorage.from_env()
     now = datetime.now(timezone.utc)
     asset_uuid = UUID(asset_id)
@@ -328,6 +352,9 @@ async def _ingest_asset(asset_id: str):
         if not asset:
             logger.warning("ingest_asset: asset=%s not found", asset_id)
             return {"error": "asset not found"}
+        # A local recovery page can have seen a job just before it finished.
+        if queued_only and asset.status not in _OPEN:
+            return {"skipped": "already processed"}
         photo_owner.begin(asset.user_id)
 
         logger.info(
@@ -1112,6 +1139,7 @@ def _use_graphics_card() -> Callable[[], str | None]:
 
 
 async def startup(ctx):
+    _instrument(ctx)
     arciva_imaging.limit_pixels(SETTINGS.max_megapixels * 1_000_000)
     # The worker may start before the API after an update.
     await ensure_base_schema()
@@ -1158,29 +1186,39 @@ async def startup(ctx):
     ctx["statistics"] = asyncio.create_task(
         _repeat(STATISTICS_SECONDS, refresh_statistics, ctx)
     )
-    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
-        return
-    resource = Resource.create(attributes={"service.name": "arciva-worker"})
-    tracer_provider = TracerProvider(resource=resource)
-    otlp_exporter = OTLPSpanExporter()
-    span_processor = BatchSpanProcessor(otlp_exporter)
-    tracer_provider.add_span_processor(span_processor)
-    trace.set_tracer_provider(tracer_provider)
-    LoggingInstrumentor().instrument(set_logging_format=True)
-    SQLAlchemyInstrumentor().instrument()
-    logger.info("OpenTelemetry instrumented for worker")
+
+
+WaitingPhoto = tuple[datetime | None, UUID]
+
+
+async def waiting_batch(after: WaitingPhoto | None, limit: int) -> list[WaitingPhoto]:
+    """Resume by the last key. Completed photos disappear between two reads."""
+    asset = models.Asset
+    query = (
+        select(asset.queued_at, asset.id)
+        .where(asset.status.in_(_OPEN))
+        .order_by(asset.queued_at.asc().nulls_first(), asset.id)
+        .limit(limit)
+    )
+    if after is not None:
+        when, photo = after
+        if when is None:
+            later = asset.queued_at.is_not(None)
+        else:
+            later = asset.queued_at > when
+        query = query.where(or_(later, (asset.queued_at == when) & (asset.id > photo)))
+    async with SessionLocal() as db:
+        rows = await db.execute(query, execution_options={"include_deleted": True})
+        return [(when, photo) for when, photo in rows]
 
 
 async def waiting_photos() -> list[UUID]:
-    """Photos that are not processed yet, the oldest first."""
+    """Redis compares all waiting photos with the contents of its queue once."""
+    asset = models.Asset
     query = (
-        select(models.Asset.id)
-        .where(
-            models.Asset.status.in_(
-                [models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING]
-            )
-        )
-        .order_by(models.Asset.queued_at)
+        select(asset.id)
+        .where(asset.status.in_(_OPEN))
+        .order_by(asset.queued_at.asc().nulls_first(), asset.id)
     )
     async with SessionLocal() as db:
         rows = await db.scalars(query, execution_options={"include_deleted": True})

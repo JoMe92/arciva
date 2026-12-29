@@ -22,13 +22,13 @@ import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import asynccontextmanager, contextmanager
-from contextvars import ContextVar
+from contextvars import Context, ContextVar
+from types import ModuleType
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
 import uvicorn
-from mcp.server.mcpserver.exceptions import ToolError
 from sqlalchemy import delete, func, select, update
 
 from .. import db as database
@@ -36,10 +36,10 @@ from .. import models, schemas
 from ..middleware import OWN_REQUEST
 from ..schemas import PhoneConsent
 from ..security import SESSION_COOKIE_NAME
-from . import agent_chats, agent_orders, agent_pictures, agent_tools
+from . import agent_chats, agent_orders, agent_pictures
 from . import ai_consent, assistants
+from .agent_api import Api, Found, Numbers, ToolError, count, done_label
 from .agent_orders import Order, Place, State
-from .agent_tools import Api, Found, Numbers, build_server, count, done_label
 from .photo_analysis import require_switched_on
 
 logger = logging.getLogger(__name__)
@@ -383,7 +383,7 @@ class Turn:
         words, waiting = order.words, order.left
         suggested = len(words["suggested"])
         always = words.get("button")
-        if not always and not suggested and waiting <= agent_tools.MANY:
+        if not always and not suggested and waiting <= (await _tool_adapter()).MANY:
             return await agent_orders.agree(order)
         question = [_said(words["asking"], waiting)]
         button, choices = always or "Continue", {}
@@ -528,7 +528,9 @@ class Turn:
             self.answer.problem = problem or self.answer.problem
             # Before the program has ended, or the tools would begin another batch.
             self._stopped = True
-            self.task.cancel()
+            # A task cancelled before its first step never runs its finally block.
+            if self.limit is not None:
+                self.task.cancel()
 
     async def end_steps(self) -> None:
         """Tools stop before the next photo. So every change they made is known."""
@@ -728,10 +730,49 @@ class _Server(uvicorn.Server):
         yield
 
 
+_adapter: ModuleType | None = None
+_loading: asyncio.Future[ModuleType] | None = None
+
+
+def _import_tools() -> ModuleType:
+    from . import agent_tools
+
+    return agent_tools
+
+
+def _loaded(future: asyncio.Future[ModuleType]) -> None:
+    global _adapter, _loading
+    _loading = None
+    # Observe the error even when every waiting turn has been stopped.
+    if not future.cancelled() and future.exception() is None:
+        _adapter = future.result()
+
+
+async def _tool_adapter() -> ModuleType:
+    """Share only the import. Each turn still builds its own server and key."""
+    global _loading
+    if _adapter is not None:
+        return _adapter
+    if _loading is None:
+        # Keep the first account's request context out of the shared import.
+        loop = asyncio.get_running_loop()
+        _loading = loop.run_in_executor(None, _import_tools)
+        _loading.add_done_callback(_loaded, context=Context())
+    return await asyncio.shield(_loading)
+
+
 @asynccontextmanager
 async def serve_tools(client: httpx.AsyncClient, turn: Turn) -> AsyncIterator[tuple]:
     """The address of the tools and its key, until the end of the block."""
-    tools = build_server(client, turn).streamable_http_app(host="127.0.0.1")
+    try:
+        adapter = await _tool_adapter()
+    except Exception as exc:
+        logger.exception("Could not load the assistant tools")
+        raise assistants.NotReady(
+            "The assistant did not finish. Please try again."
+        ) from exc
+    built = await asyncio.to_thread(adapter.build_server, client, turn)
+    tools = built.streamable_http_app(host="127.0.0.1")
     key = secrets.token_urlsafe(32)
     expected = f"Bearer {key}".encode()
 
@@ -1249,6 +1290,8 @@ async def _work(
 ) -> None:
     shown = turn.answer
     try:
+        if turn._stopped:
+            raise asyncio.CancelledError
         with api_of(app, cookie) as client:
             api = Api(client)
             async with asyncio.timeout(STALL_SECONDS) as turn.limit:

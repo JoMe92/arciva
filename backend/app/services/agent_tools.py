@@ -16,7 +16,6 @@ one call does the work for all of them.
 from __future__ import annotations
 
 import asyncio
-import base64
 import copy
 import inspect
 import io
@@ -25,14 +24,14 @@ import json
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
-from contextvars import ContextVar
+from functools import wraps
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol, get_args
 from uuid import UUID, uuid4
 
 import httpx
 from mcp.server.mcpserver import Context, Image, MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ToolError as MCPToolError
 from mcp_types import TextContent
 from PIL import Image as PILImage
 from pydantic import (
@@ -54,8 +53,21 @@ from . import (
     knowledge,
     layer_templates,
     look_match,
-    quick_fixes,
     series,
+)
+from .agent_api import (
+    Api,
+    Found,
+    NotShown,
+    Numbers,
+    ToolError,
+    _Adjustments,
+    _PAGE,
+    _shown,
+    adjustments_of,
+    batches,
+    count,
+    done_label,
 )
 from .agent_orders import BASIS, SLIDERS, Order, Place, State, put_advanced
 from .contact_sheet import contact_sheet
@@ -70,7 +82,6 @@ SHEET_PHOTOS = 30
 #: How often a tool says that it is still at work. Claude Code gives up a call after five
 #: minutes without a sign, also while the user has not answered a question yet.
 SIGN_SECONDS = 20
-_PAGE = 500
 #: Sliders that a layer has as well.
 _PART_SLIDERS = {name: x for name, x in SLIDERS.items() if name != "vignette"}
 _AREA: TypeAdapter[Any] = TypeAdapter(schemas.MaskPart)
@@ -92,7 +103,6 @@ _Photos = Annotated[
 #: Left, top, right and bottom, as fractions of the photo.
 _Part = tuple[float, float, float, float] | None
 _Color = Literal["None", "Red", "Green", "Blue", "Yellow", "Purple"]
-_Adjustments = dict[str, Any]
 
 
 class ProjectPhotos(BaseModel):
@@ -100,66 +110,8 @@ class ProjectPhotos(BaseModel):
     photos: _Photos
 
 
-class Numbers:
-    """Short numbers for ids, in the order in which the assistant sees them."""
-
-    def __init__(self) -> None:
-        self._ids: list[str] = []
-        self._numbers: dict[str, int] = {}
-
-    def of(self, id_: str) -> int:
-        if id_ not in self._numbers:
-            self._ids.append(id_)
-            self._numbers[id_] = len(self._ids)
-        return self._numbers[id_]
-
-    def id(self, number: int) -> str:
-        if not 1 <= number <= len(self._ids):
-            raise ToolError(f"There is no number {number}. Search first.")
-        return self._ids[number - 1]
-
-    def spans(self, ids: Iterable[str]) -> str:
-        """For example 1-5,9."""
-        parts: list[list[int]] = []
-        for number in map(self.of, ids):
-            if parts and number == parts[-1][-1] + 1:
-                parts[-1] = [parts[-1][0], number]
-            else:
-                parts.append([number])
-        return ",".join("-".join(map(str, part)) for part in parts)
-
-
-class Found:
-    """All results of a search, which are only read when something needs them."""
-
-    def __init__(
-        self, filters: dict[str, Any], place: dict[str, Any], stars: int | None = None
-    ) -> None:
-        self.filters, self.place = filters, place
-        #: The user has not said whether stars that the AI suggested count as well.
-        self.stars = stars
-        self.ids: list[str] | None = None
-
-    def pack(self) -> dict[str, Any]:
-        return {"filters": self.filters, "place": self.place, "stars": self.stars}
-
-    @classmethod
-    def unpack(cls, packed: dict[str, Any]) -> Found:
-        return cls(packed["filters"], packed["place"], packed["stars"])
-
-    async def read(self, api: Api) -> list[str]:
-        if self.ids is None:
-            self.ids = await api.all_ids(self.filters, self.place)
-        return self.ids
-
-
 class Step(Protocol):
     label: str
-
-
-_PHOTO_PATH = re.compile(r"/v1/assets/([0-9a-fA-F-]{32,36})/")
-#: The photos whose pictures the present call of a tool has got.
-_shown: ContextVar[set[UUID] | None] = ContextVar("shown", default=None)
 
 
 class Turn(Protocol):
@@ -214,112 +166,6 @@ NOT_TOLD = (
 )
 
 
-class NotShown(ToolError):
-    """The user has not allowed the AI to see this photo."""
-
-
-class Api:
-    """The API of Arciva with the errors as sentences.
-
-    With ``seen_by``, the assistant sees the pictures, so it only gets those that this
-    user has allowed. Whatever Arciva measures by itself needs no permission.
-    """
-
-    def __init__(self, client: httpx.AsyncClient, seen_by: UUID | None = None) -> None:
-        self._client = client
-        self._seen_by = seen_by
-
-    async def __call__(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
-        response = await self._client.request(method, path, **kwargs)
-        if response.is_error:
-            try:
-                detail = response.json()["detail"]
-            except (ValueError, KeyError, TypeError):
-                detail = response.reason_phrase
-            raise ToolError(f"Arciva refused this: {detail}")
-        # By what the answer is, so that no address for pictures can be forgotten.
-        if self._seen_by and response.headers.get("content-type", "").startswith(
-            ("image/", "video/")
-        ):
-            await self._check_picture(path)
-        return response
-
-    async def _check_picture(self, path: str) -> None:
-        photo = _PHOTO_PATH.match(path)
-        if not photo:
-            raise NotShown("Nobody knows which photo this picture belongs to.")
-        id_ = UUID(photo[1])
-        if not await ai_consent.allows_picture(self._seen_by, id_):
-            raise NotShown(
-                "You may not see this photo of the phone. The user has not allowed it "
-                "for the AI, or it is a screenshot or a document that is left out, or "
-                "nobody knows yet what it shows. It can be changed in the settings, at "
-                "the AI functions. Its name and date are in photo_details."
-            )
-        if (shown := _shown.get()) is not None:
-            shown.add(id_)
-
-    async def json(self, method: str, path: str, **kwargs: Any) -> Any:
-        response = await self(method, path, **kwargs)
-        return response.json() if response.content else None
-
-    def _packed(self, filters: dict[str, Any]) -> str:
-        # What a word finds tells what is written about a photo.
-        reader = {"reader": "assistant"} if self._seen_by else {}
-        return json.dumps({**filters, **reader})
-
-    async def page(self, filters: dict[str, Any], **params: Any) -> dict[str, Any]:
-        params = {"mode": "all", "filters": self._packed(filters), **params}
-        return await self.json("GET", "/v1/image-hub/assets", params=params)
-
-    async def all_ids(
-        self, filters: dict[str, Any], place: dict[str, Any]
-    ) -> list[str]:
-        """Every photo of a list in its order, with as few requests as possible."""
-        if place.get("best_first"):
-            ids: list[str] = []
-            while True:
-                part = await self.page(filters, limit=_PAGE, cursor=len(ids), **place)
-                ids += [photo["asset_id"] for photo in part["assets"]]
-                if not part["next_cursor"]:
-                    return ids
-        params = {"mode": "all", "filters": self._packed(filters), **place}
-        path = "/v1/image-hub/assets/compact"
-        packed = base64.b64decode((await self.json("GET", path, params=params))["ids"])
-        return [str(UUID(bytes=packed[n : n + 16])) for n in range(0, len(packed), 16)]
-
-    async def photos(self, ids: list[str]) -> list[dict[str, Any]]:
-        found = []
-        for batch in batches(ids, _PAGE):
-            page = await self.page({"ids": batch}, limit=_PAGE)
-            found += page["assets"]
-        return found
-
-    async def adjustments(self, photo_id: str, project_id: str) -> _Adjustments:
-        params = {"project_id": project_id}
-        detail = await self.json("GET", f"/v1/assets/{photo_id}", params=params)
-        return adjustments_of(detail)
-
-    async def save_adjustments(
-        self, photo_id: str, project_id: str, adjustments: _Adjustments
-    ) -> _Adjustments:
-        path = f"/v1/projects/{project_id}/assets/{photo_id}/quick-fix"
-        # The API keeps some groups that are not mentioned.
-        exact = {**dict.fromkeys(quick_fixes.KEPT), **adjustments}
-        return adjustments_of(await self.json("PATCH", path, json=exact))
-
-
-def batches(items: list[str], size: int) -> list[list[str]]:
-    return [items[start : start + size] for start in range(0, len(items), size)]
-
-
-def done_label(order: Order) -> str:
-    """What became of the photos of an order, for its step."""
-    changed, same = order.numbers[State.CHANGED], order.numbers[State.SAME]
-    done = order.words["done"].replace("{all}", count(changed + same))
-    return done.replace("{}", count(changed))
-
-
 def _searched(
     said: str, project: dict[str, Any] | None, trash: bool, photos: str
 ) -> str:
@@ -355,11 +201,6 @@ def summary_of(order: Order) -> str:
     return " ".join(parts)
 
 
-def count(photos: int | list[Any], thing: str = "photo") -> str:
-    number = photos if isinstance(photos, int) else len(photos)
-    return f"1 {thing}" if number == 1 else f"{number:,} {thing}s"
-
-
 def _size(size: int) -> str:
     """As on the page, see formatBytes.ts."""
     value, units = float(size), ["B", "KB", "MB", "GB", "TB"]
@@ -367,11 +208,6 @@ def _size(size: int) -> str:
         value /= 1024
         units.pop(0)
     return f"{value:.{0 if value >= 100 else 1 if value >= 10 else 2}f} {units[0]}"
-
-
-def adjustments_of(detail: dict[str, Any]) -> _Adjustments:
-    edits = (detail.get("metadata_state") or {}).get("edits") or {}
-    return edits.get("quick_fix") or {}
 
 
 def _quoted(title: str) -> str:
@@ -471,7 +307,10 @@ class _Server(MCPServer):
             if signs:
                 signs.cancel()
             # The program sends on whatever a tool says, also why it failed.
-            await self._turn.require_switched_on()
+            try:
+                await self._turn.require_switched_on()
+            except ToolError as exc:
+                raise MCPToolError(str(exc)) from exc
 
     async def list_tools(self) -> list[Any]:
         tools = await super().list_tools()
@@ -487,7 +326,18 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     api = Api(client, turn.user_id)
     measuring = Api(client)
     server = _Server(turn)
-    tool = server.tool(structured_output=False)
+    register = server.tool(structured_output=False)
+
+    def tool(function: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+        # MCP hides unexpected exceptions. Only pass on messages meant for the model.
+        @wraps(function)
+        async def checked(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return await function(*args, **kwargs)
+            except ToolError as exc:
+                raise MCPToolError(str(exc)) from exc
+
+        return register(checked)
 
     @asynccontextmanager
     async def change(label: str) -> AsyncIterator[Step]:

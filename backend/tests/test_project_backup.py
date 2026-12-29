@@ -5,11 +5,12 @@ import os
 import uuid
 import zipfile
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from io import BytesIO
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from backend.app import models, security
 from backend.app.services import jobs, project_backup
@@ -297,6 +298,63 @@ async def test_uses_photos_that_are_already_there(
         )
     assert queued == []
     assert not [p for p in storage.uploads.iterdir() if p.suffix == ".backup"]
+
+
+@pytest.mark.asyncio
+async def test_restore_counts_references_in_groups(
+    client,
+    add_photo,  # noqa: F811
+    second_account,
+    TestSessionLocal,
+    test_engine,
+    monkeypatch,
+):
+    for i in range(5):
+        await add_photo(_jpeg(color=(i * 40, 10, 20)), f"{i}.jpg")
+    data = (await _download(client, f"/v1/projects/{add_photo.project_id}")).content
+    counts = []
+
+    def note(conn, cursor, statement, *_):
+        if "count(" in statement and "FROM project_assets" in statement:
+            counts.append(statement)
+
+    async def restore_counting_queries():
+        counts.clear()
+        event.listen(test_engine.sync_engine, "before_cursor_execute", note)
+        try:
+            restored = await _restore(client, data)
+        finally:
+            event.remove(test_engine.sync_engine, "before_cursor_execute", note)
+        assert restored.status_code == 201, restored.text
+        return restored.json()["id"]
+
+    with second_account():
+        first = await restore_counting_queries()
+        assert len(counts) == 1
+        async with TestSessionLocal() as db:
+            photos = await _photos(db, first)
+            assert all(asset.reference_count == 1 for _, asset, _ in photos.values())
+            photos["0.jpg"][0].removed_at = datetime.now(timezone.utc)
+            # Even a stray link in the other account must not count.
+            db.add(
+                models.ProjectAsset(
+                    user_id=USER_ID,
+                    project_id=add_photo.project_id,
+                    asset_id=photos["1.jpg"][1].id,
+                )
+            )
+            await db.commit()
+
+        monkeypatch.setattr(project_backup, "_REFERENCE_BATCH", 2)
+        again = await restore_counting_queries()
+        assert len(counts) == 3
+        async with TestSessionLocal() as db:
+            restored = await _photos(db, again)
+            assert {a.id for _, a, _ in restored.values()} == {
+                a.id for _, a, _ in photos.values()
+            }
+            refs = [restored[f"{i}.jpg"][1].reference_count for i in range(5)]
+            assert refs == [1, 2, 2, 2, 2]
 
 
 def _changed(data, change=None, compression=zipfile.ZIP_STORED, skip=()):

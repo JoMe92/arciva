@@ -1,19 +1,8 @@
-import { useEffect, useState } from 'react'
 import { CloseIcon } from '../features/workspace/components/icons'
 import WarningIcon from '../shared/icons/WarningIcon'
 import { formatPercent } from '../shared/format'
+import { useSeconds } from '../shared/hooks/useSeconds'
 import { t } from '../shared/i18n'
-
-/** How long something has been running, in whole seconds. */
-function useSeconds(since: number | null): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (since === null) return
-    const timer = setInterval(() => setNow(Date.now()), 500)
-    return () => clearInterval(timer)
-  }, [since])
-  return since === null ? 0 : Math.max(0, Math.floor((now - since) / 1000))
-}
 
 const CARD =
   '@container max-w-full rounded-card border border-border bg-surface text-left text-text shadow-popover'

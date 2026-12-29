@@ -20,6 +20,7 @@ import { countLabel } from '../features/hub/utils'
 import { ImportIcon } from '../features/workspace/components/icons'
 import { createProject } from '../shared/api/projects'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { useSeconds } from '../shared/hooks/useSeconds'
 import { needsServer } from '../shared/native'
 import { t, count as countOf } from '../shared/i18n'
 import { formatNumber } from '../shared/format'
@@ -60,6 +61,29 @@ const missingLabel = (count: number) =>
     '{n} photo could not be read. Please share it again.',
     '{n} photos could not be read. Please share them again.'
   )
+
+/** Without a server, after the files are saved. The first look at a large gallery takes a while. */
+function AddingPhotos() {
+  const [since] = useState(() => Date.now())
+  const seconds = useSeconds(since)
+  const title = t('Adding the photos to your library…')
+  return (
+    <div className="space-y-1.5">
+      <div role="status" className="space-y-1.5">
+        <p className="text-body font-semibold">{title}</p>
+        <p className="text-footnote">
+          {t(
+            'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.'
+          )}
+        </p>
+      </div>
+      <div role="progressbar" aria-label={title} className="progress-unknown" />
+      <p className="text-footnote tabular-nums text-text-muted">
+        {t('{value} s', { value: seconds })}
+      </p>
+    </div>
+  )
+}
 
 /** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
@@ -222,7 +246,9 @@ export default function Share() {
                   {error}
                 </p>
               ) : null}
-              {progress ? (
+              {progress && alone && progress.done === progress.total ? (
+                <AddingPhotos />
+              ) : progress ? (
                 <div role="status" className="space-y-1.5">
                   <p className="text-body font-semibold">
                     {halt ? t('The import waits for Wi-Fi') : t('Importing the photos…')}

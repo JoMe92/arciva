@@ -5,6 +5,9 @@ const texts: Texts = {
   // pages/Share.tsx
   'The photos are saved in the gallery of this phone, in the album “Shared”. Those that are there already are not saved again.':
     'Die Fotos werden in der Galerie dieses Handys gespeichert, im Album „Shared“. Was dort schon ist, wird nicht noch einmal gespeichert.',
+  'Adding the photos to your library…': 'Fotos kommen in die Bibliothek…',
+  'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.':
+    'Sie sind auf diesem Handy gespeichert. Beim ersten Mal sieht Arciva alle Fotos des Handys durch, das kann eine Minute dauern.',
   // features/phone/PhoneAccess.tsx
   'Arciva shows only the photos that you have selected. New ones do not come by themselves.':
     'Arciva zeigt nur die Fotos, die du ausgewählt hast. Neue kommen nicht von selbst dazu.',

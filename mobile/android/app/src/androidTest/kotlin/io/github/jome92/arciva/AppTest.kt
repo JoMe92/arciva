@@ -707,13 +707,22 @@ class AppTest {
         assertTrue("What leaves the phone is not counted", sent() > before)
 
         Server.save(context, null)
-        Server.startAlone(context)
         open()
-        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
-        waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
+        val button = { name: String -> "[...document.querySelectorAll('button')].find(b => /$name/.test(b.textContent))" }
+        val (phone, address) = button("Use on this phone|Auf diesem Handy verwenden") to button("Connect with your server|Mit deinem Server verbinden")
+        waitFor("page without a server", "location.origin === '${Server.NONE}' && !!$address")
         // What was on its way before has an end.
         Thread.sleep(5_000)
         val (bytes, count) = sent() to packets()
+        // Nobody has chosen anything yet, and the form for the address is one as well.
+        run("$address.click()")
+        waitFor("form for the address", "!!document.querySelector('input[name=address]')")
+        assertEquals("1", run(addForm))
+        Thread.sleep(4_000)
+        run("window.isBefore = true; location.reload()")
+        waitFor("choose this phone", "!window.isBefore && !!$phone")
+        run("$phone.click()")
+        waitFor("projects of the phone", "!!document.querySelector('main') && !document.querySelector('input[type=password], input[name=address]')")
         // Nobody has looked up the last ones before.
         for (path in listOf("/library", "/this-phone") + List(3) { "/page-${System.nanoTime() + it}" }) {
             run("window.isBefore = true; location.assign('$path')")

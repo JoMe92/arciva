@@ -347,6 +347,14 @@ it('begins on the start page, and not with the welcome of a new account', async 
   nothingAsked()
 })
 
+it('offers no search in the filters of a project, because only a server can search', async () => {
+  await open(`/projects/${PROJECT}`)
+  fireEvent.click((await screen.findAllByRole('button', { name: /^Filters/ }))[0])
+  expect(await screen.findByText('Rating')).toBeInTheDocument()
+  expect(screen.queryByRole('searchbox')).toBeNull()
+  nothingAsked()
+})
+
 it.each(WITH_SERVER)('says that %s needs a server', async (path) => {
   await open(path)
   expect(screen.getByText('This page needs a server')).toBeInTheDocument()

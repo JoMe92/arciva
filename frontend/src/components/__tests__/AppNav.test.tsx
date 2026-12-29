@@ -230,6 +230,22 @@ it('waits for the next account’s AI status and forgets news of the last chat',
   expect(await screen.findByRole('button', { name: /Assistant/ })).toHaveAccessibleName('Assistant')
 })
 
+it('makes room for the actions at 1024 px before dropping their names (LAY-14)', () => {
+  vi.stubGlobal('innerWidth', 1024)
+  show('/')
+  const logo = screen.getByRole('img', { name: 'Arciva logo' })
+  expect(logo).not.toHaveTextContent('Arciva')
+  expect(screen.getByRole('button', { name: 'Set up the assistant' })).toHaveTextContent('Assistant')
+  expect(screen.getByRole('button', { name: 'Settings' })).toHaveTextContent('Settings')
+  expect(screen.getByRole('button', { name: 'More actions' })).toBeVisible()
+  vi.stubGlobal('innerWidth', 1440)
+  act(() => {
+    window.dispatchEvent(new Event('resize'))
+  })
+  expect(logo).toHaveTextContent('Arciva')
+  vi.unstubAllGlobals()
+})
+
 it('has the settings in the menu of a phone', () => {
   mocks.compact = true
   show('/library')

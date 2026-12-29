@@ -24,6 +24,8 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 
 ## Finding your way
 
+If you enlarge the text in your browser, Arciva adjusts the open page straight away. When the main navigation moves to the bottom, look for **Settings** and the other pages of the library in the **⋮** menu at the top right.
+
 | Place | What it is for |
 | --- | --- |
 | **Projects** (start page) | All projects, with a search and filters, and below them all your collages, books and films. |

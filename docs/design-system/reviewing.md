@@ -34,6 +34,8 @@ Every size and theme that [LAY-14](rules.md#frame-of-a-page) names: 360 and 390 
 
 **How to set 200 %:** with the size of letters of the browser itself: in Chrome under **Settings → Appearance → Font size → Customize**, 32 instead of 16. A script with Playwright does it through the DevTools of Chromium, before the page is opened: `Page.setFontSizes` with `{ fontSizes: { standard: 32, fixed: 32 } }`. The headless browser does not read the setting from its profile. A style on the page, such as `html { font-size: 200% }`, is not the same: `@media` with `rem` does not notice it, and you review a layout that nobody ever gets. The zoom of the browser is another thing as well.
 
+Repeat the change with **Projects** and **Library** already open at 1440 px (LAY-1, LAY-14). Check the navigation immediately, then shrink the window to 360 px and widen it again. It stays at the bottom at 200 % and returns to the header at 1440 px when the text returns to 100 %. At 1024 px with normal text, check the last menu button in German with **Assistenten einrichten** available.
+
 **Fonts:** look with a normal font for texts. A small server such as a Raspberry Pi has none and takes a wide one instead, so that words seem to be cut that fit everywhere else. Install Liberation Sans (`fonts-liberation`), and check with `fc-match sans-serif`.
 
 Walk through tasks, not through pages. A task is what somebody came for:

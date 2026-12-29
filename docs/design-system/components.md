@@ -483,7 +483,7 @@ Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, wh
 
 See [People and agents](agents.md#the-assistant-in-arciva) for what the chat knows, when it asks and how a user can take back a change.
 
-`AgentPanel.tsx`, on every page. It shares the screen with the page and never covers it: from 1024 px on it is a column on the right, which `ResizeHandle.tsx` makes up to half of the screen wide and "Half of the screen" sets to exactly that. Below, the page has the upper half and the chat the lower one, and on screens lower than 500 px they are side by side. It never fills the whole screen. Its content is at most 48 rem wide (`.agent-column`).
+`AgentPanel.tsx`, on every page. It shares the screen with the page and never covers it: from 64rem (1024 px at the usual text size) it is a column on the right, which `ResizeHandle.tsx` makes up to half of the screen wide and "Half of the screen" sets to exactly that. Below, the page has the upper half and the chat the lower one, and on screens lower than 500 px they are side by side. It never fills the whole screen. Its content is at most 48 rem wide (`.agent-column`).
 
 - `agentSize.ts` keeps the width and gives it to the styles. `index.css` turns it into `--agent-beside` and `--agent-below`, the room the chat takes at the right and at the bottom.
 - `.app-screen` ends above the chat by itself. A page that scrolls as a whole has `.app-page` instead. What is fixed to the screen but belongs to the page has the class `.beside-agent`, or `.above-agent` if it has the full width, such as a navigation.
@@ -492,7 +492,7 @@ See [People and agents](agents.md#the-assistant-in-arciva) for what the chat kno
 - **Beside a dialog:** `ModalShell` and `OverlayDialog` have its button in the header, move aside for it like the page: to its left, and on a phone above it. They report themselves to `shared/openDialogs.ts`, so that a request says which dialog, part and failure the user sees. A dialog with `danger` is a question: it covers the chat. `trapTab.ts` lets Tab go from one to the other.
 - **After a failure:** `<AskAssistant about={message} />` below a `.message--danger` opens the chat with a question about it. It shows nothing without a message and while the AI is off. Passwords, tokens and keys are taken out.
 - **Commands:** `AnswerText.tsx` shows what stands between lines of ``` as `.command`, with `CopyButton.tsx` below it.
-- A page has to work in half of a screen of 1024 px, and in half of the height of a phone. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names. Below 760 px, `AppHeader` shows the places as icons too.
+- A page has to work in half of a screen of 1024 px, and in half of the height of a phone. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names. Below 760 px at the usual text size, `AppHeader` shows the places as icons too. The [space needed for names](patterns.md#layout) grows with the browser font.
 
 ## Controls on photos
 

@@ -159,6 +159,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
   const { user, logout } = useAuth()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
+  // Give up the wordmark and extra gaps before the names of the actions.
+  const roomy = usePageFrom(1180)
   // Beside a wide chat, the names of the places would push the actions out of the page.
   const named = usePageFrom(760)
   const pages = usePages()
@@ -193,14 +195,14 @@ export function AppHeader({ title, children }: { title: string; children?: React
   return (
     <header className="group/header safe-top safe-x flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
       <div
-        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? 'phone-bar' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
+        className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? 'phone-bar' : 'wide-bar'} ${roomy ? 'lg:gap-6' : ''}`}
       >
         {compact && back ? (
           <Link to={back.to} aria-label={back.label} title={back.label} className="icon-button">
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
         ) : (
-          <StoneTrailLogo className="shrink-0" showLabel={!compact && !narrow} />
+          <StoneTrailLogo className="shrink-0" showLabel={!compact && roomy} />
         )}
         {compact ? (
           <h1 className="phone-title min-w-0 flex-1">{title}</h1>

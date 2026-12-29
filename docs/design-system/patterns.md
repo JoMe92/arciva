@@ -4,7 +4,9 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 
 ## Layout
 
-`useCompactLayout` is the only decision: `compact` below 1024 px width or 500 px height, `short` below 500 px height. Do not invent other widths for it.
+`useCompactLayout` chooses the layout for every page (LAY-1). It sets `compact` below 64rem wide (1024 px at the usual text size) or 500 px high, and `short` below 500 px high. The width follows the browser font size even while the page is open. At 200 % a 1440 px window therefore uses the phone layout (LAY-14).
+
+For the names in a header, `usePageFrom` and `useNarrowPage` measure the room left after the chat takes its share. Their widths are given at the usual text size and grow with it. At 1024 px with the usual text size, `AppHeader` keeps the logo without its wordmark and reduces the gaps so the actions and menu fit in one row.
 
 | | Phone (`compact`) | On its side (`short`) | Desktop |
 | --- | --- | --- | --- |

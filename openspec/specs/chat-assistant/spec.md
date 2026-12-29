@@ -32,7 +32,7 @@ The comparison header SHALL show an Assistant button only while AI is on. A requ
 - **THEN** the comparison offers neither chat nor setup
 
 ### Requirement: Chat beside dialogs
-Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. The dialog SHALL move aside for the chat like the page: beside it on screens from 1024 px width and 500 px height and on screens lower than 500 px, and above it on other ones. Nothing of the dialog SHALL lie under the chat, and all of it SHALL stay in reach by scrolling. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost, and a dialog of the chat itself, such as the one that renames it, SHALL cover the chat until it is answered.
+Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. The dialog SHALL move aside for the chat like the page: beside it on screens from 64rem width (1024 px at the usual text size) and 500 px height and on screens lower than 500 px, and above it on other ones. Nothing of the dialog SHALL lie under the chat, and all of it SHALL stay in reach by scrolling. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost, and a dialog of the chat itself, such as the one that renames it, SHALL cover the chat until it is answered.
 
 A request SHALL include the title of the dialog, its part, and the message about a failure it shows. It SHALL NOT include what is in fields, and passwords, tokens and keys SHALL be taken out of the message. The chat SHALL name the dialog and the part. A failure in the settings for sharing SHALL offer to ask the assistant, which prepares the question and leaves it to the user to send it.
 
@@ -68,7 +68,7 @@ Users SHALL be able to select and copy the text of the chat, also in the window 
 - **THEN** the text is selected, and the chat says that it can be copied from there
 
 ### Requirement: Room for the chat
-While the chat is open, it and the page SHALL share the screen: nothing of the page SHALL lie under the chat, and the chat SHALL NOT fill the whole screen. On screens from 1024 px width and 500 px height, the chat SHALL be beside the page, and users SHALL be able to set its width freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. A button SHALL give the chat and the page half of the screen each, and SHALL give the chat the width from before when it is pressed again. The device SHALL keep the chosen width, and whether each has a half. On smaller screens, the page SHALL be above the chat, each with half of the height, and beside it on screens lower than 500 px. The navigation and the bars of the page SHALL stay in reach there.
+While the chat is open, it and the page SHALL share the screen: nothing of the page SHALL lie under the chat, and the chat SHALL NOT fill the whole screen. On screens from 64rem width (1024 px at the usual text size) and 500 px height, the chat SHALL be beside the page, and users SHALL be able to set its width freely, with the mouse, a finger or the keyboard, from 320 px up to half of the screen. A button SHALL give the chat and the page half of the screen each, and SHALL give the chat the width from before when it is pressed again. The device SHALL keep the chosen width, and whether each has a half. On smaller screens, the page SHALL be above the chat, each with half of the height, and beside it on screens lower than 500 px. The navigation and the bars of the page SHALL stay in reach there.
 
 #### Scenario: Half of the screen
 - **WHEN** a user drags the edge of the chat to the middle of a screen of 1440 px width or further
@@ -91,7 +91,7 @@ While the chat is open, it and the page SHALL share the screen: nothing of the p
 - **THEN** the header of the page shows icons instead of names, or has the actions in its menu, and nothing overlaps or lies under the chat
 
 #### Scenario: Small desktop
-- **WHEN** a user opens the chat on a screen of 1024 px width
+- **WHEN** a user opens the chat on a screen of 1024 px width at the usual text size
 - **THEN** the page is in the room beside the chat, and no part of it lies under the chat
 
 #### Scenario: Phone

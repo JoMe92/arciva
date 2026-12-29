@@ -6,7 +6,13 @@ Define when Arciva uses its compact or desktop layout and make sure every action
 ## Requirements
 
 ### Requirement: Single layout decision
-The application SHALL use the compact layout when the viewport is narrower than 1024 px or lower than 500 px, and the desktop layout otherwise, on every page.
+The application SHALL use the compact layout when the viewport is narrower than 64rem (1024 px at the usual browser font size) or lower than 500 px, and the desktop layout otherwise, on every page. The layout and the space needed for button names SHALL follow changes to the browser font size while the page is open.
+
+#### Scenario: Change the browser font without reloading
+- **WHEN** a user doubles the browser font from 16 to 32 px with Projects or Library open at 1440×900
+- **THEN** the navigation moves to the bottom without waiting for a window resize
+- **AND** after resizing to 360×640 and back to 1440×900 the navigation stays at the bottom and every header action stays inside the page
+- **AND** restoring the usual font brings the navigation back to the header
 
 #### Scenario: Phone in landscape
 - **WHEN** the workspace is opened at 844x390
@@ -27,6 +33,10 @@ Interactive controls MUST NOT overlap each other or extend beyond the viewport a
 - **WHEN** the workspace is opened at 360, 820, 1024, 1280 or 1440 px width
 - **THEN** every header control is fully visible and can be clicked
 
+#### Scenario: German projects header with the assistant available
+- **WHEN** a user opens Projects in German at 1024×768 with the usual font size and the option to set up the assistant
+- **THEN** the names of the main places, the assistant and settings stay visible and the entire menu button fits in the same row
+
 #### Scenario: Large letters on a phone
 - **WHEN** a user has set the letters of the browser to 200 % and opens the page of projects at 360 px
 - **THEN** the search has a row of its own above the filters, the projects stand in one column with their names, the words of the navigation are larger as well, and the buttons of a dialog stay inside of the screen
@@ -46,15 +56,15 @@ The actions in page, photo and dialog headers SHALL keep their positions while t
 On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip. On a phone, the actions of an open photo in the library and the trash SHALL be at the bottom, each with a word, and moving it to the trash or deleting it SHALL be last and set apart.
 
 #### Scenario: Settings on a desktop
-- **WHEN** a user opens the library or the projects at 1024 px width or more
+- **WHEN** a user opens the library or the projects in the desktop layout with the chat closed
 - **THEN** the button for the settings says "Settings", and logging out is an entry with a word in the menu
 
 #### Scenario: Settings inside a project
-- **WHEN** the header of a project has 1180 px or more
+- **WHEN** the header of a project has 1180 px or more at the usual text size
 - **THEN** the settings are a button in it, and below that an entry of its menu
 
 #### Scenario: A project beside the chat
-- **WHEN** the header of a project has less than 1180 px
+- **WHEN** the header of a project has less than 1180 px at the usual text size
 - **THEN** its buttons show their icons, and the name of the project stays readable
 
 ### Requirement: Library on compact screens

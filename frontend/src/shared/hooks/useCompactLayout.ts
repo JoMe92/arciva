@@ -12,38 +12,71 @@ export type LayoutInfo = {
   short: boolean
 }
 
+const readLetters = () =>
+  parseFloat(getComputedStyle(document.documentElement).fontSize) || USUAL_LETTERS
+let letters: number | undefined
+
+/** Compare the room left for words with widths given at the usual font size. */
+export function widthAtDefaultFont(width: number, size = letters ?? readLetters()) {
+  return (width * USUAL_LETTERS) / size
+}
+
 export function computeLayout(width: number, height: number, letters = USUAL_LETTERS): LayoutInfo {
   const short = height < SHORT_MAX_HEIGHT
-  return { compact: (width * USUAL_LETTERS) / letters < COMPACT_MAX_WIDTH || short, short }
+  return { compact: widthAtDefaultFont(width, letters) < COMPACT_MAX_WIDTH || short, short }
 }
 
 const layouts: Record<string, LayoutInfo> = {}
 const SERVER_LAYOUT: LayoutInfo = { compact: false, short: false }
 
-// What the user has set as the size of letters in the browser. Read once, as every page asks for
-// the layout often, and reading it makes the browser calculate the styles.
-let letters = 0
-const sizeOfLetters = () =>
-  (letters ||= parseFloat(getComputedStyle(document.documentElement).fontSize) || USUAL_LETTERS)
-
 /** The layout right now, where there is no component to ask with `useCompactLayout`. */
 export function getLayout(): LayoutInfo {
-  const next = computeLayout(window.innerWidth, window.innerHeight, sizeOfLetters())
+  const next = computeLayout(window.innerWidth, window.innerHeight, letters ?? readLetters())
   const key = `${next.compact}-${next.short}`
   // useSyncExternalStore compares by identity, so equal layouts share one object.
   return (layouts[key] ??= next)
 }
 
-function subscribe(onChange: () => void) {
-  window.addEventListener('resize', onChange)
-  window.addEventListener('orientationchange', onChange)
+const listeners = new Set<() => void>()
+let stop: (() => void) | undefined
+
+function watchLayout() {
+  // A change of the browser font resizes a rem even when the window stays the same.
+  // Share one measurement across the page, including widths beside the chat.
+  const rem = document.createElement('span')
+  rem.style.cssText = 'position:fixed;top:0;left:0;width:1rem;height:0;visibility:hidden'
+  document.body.append(rem)
+  letters = readLetters()
+  const changed = () => {
+    letters = readLetters()
+    listeners.forEach((listener) => listener())
+  }
+  const sizes = new ResizeObserver(changed)
+  sizes.observe(rem)
+  window.addEventListener('resize', changed)
+  window.addEventListener('orientationchange', changed)
   return () => {
-    window.removeEventListener('resize', onChange)
-    window.removeEventListener('orientationchange', onChange)
+    window.removeEventListener('resize', changed)
+    window.removeEventListener('orientationchange', changed)
+    sizes.disconnect()
+    rem.remove()
+    letters = undefined
+  }
+}
+
+export function subscribeLayout(onChange: () => void) {
+  if (!listeners.size) stop = watchLayout()
+  listeners.add(onChange)
+  return () => {
+    listeners.delete(onChange)
+    if (!listeners.size) {
+      stop?.()
+      stop = undefined
+    }
   }
 }
 
 /** The single source of truth for which layout a page should render. */
 export function useCompactLayout(): LayoutInfo {
-  return useSyncExternalStore(subscribe, getLayout, () => SERVER_LAYOUT)
+  return useSyncExternalStore(subscribeLayout, getLayout, () => SERVER_LAYOUT)
 }

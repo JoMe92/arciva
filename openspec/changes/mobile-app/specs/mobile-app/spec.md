@@ -300,6 +300,15 @@ The page in the app SHALL only run scripts of the interface, and SHALL only call
 ### Requirement: Way back
 The button and the gesture "back" of the phone SHALL first close what lies above the page, then end what the page is busy with, and only then go to the page before.
 
+#### Scenario: Back from the server address at first start
+- **WHEN** a user chooses "Connect with your server" at first start and goes back on Android
+- **THEN** the app shows the choice between the phone and a server again, just as with "Back" on the form
+
+#### Scenario: Back while connecting
+- **WHEN** a user goes back on Android while the app is connecting from that form
+- **THEN** the form stays in the foreground and the connection attempt continues
+- **AND** if it fails, going back returns to the choice again
+
 #### Scenario: Open settings
 - **WHEN** the settings are open, and the user goes back
 - **THEN** only the settings close

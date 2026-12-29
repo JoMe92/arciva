@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Field from '../../components/Field'
+import { useBack } from '../../shared/back'
 import { t } from '../../shared/i18n'
 import { connectionError, connectServer, type ConnectionError } from '../../shared/connectServer'
 
@@ -18,6 +19,11 @@ export default function ConnectForm({
   useEffect(() => {
     if (error.address) addressRef.current?.focus()
   }, [error])
+
+  // Keep taking Android Back while the button is disabled so the app stays open.
+  useBack(Boolean(goBack), () => {
+    if (!connecting) goBack?.()
+  })
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

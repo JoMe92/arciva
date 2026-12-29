@@ -44,6 +44,8 @@ The separate [Arciva Local build](../mobile/android.md#build-it) starts here aut
 
 If the address check fails, the cursor returns to **Address**. Read the message below it, correct the address or check the connection, then choose **Connect** again.
 
+When you first open Arciva, you can go back from the address form and choose **Use on this phone** instead. Tap **Back** or use Android’s Back button or gesture. If Arciva is connecting, wait for the result first.
+
 To use another server, log out and choose **Change server** on the login page.
 
 With `http://`, others in the network can read your password and photos on the way. Use [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer) if you can, for example with Tailscale. It also works when you are not at home.

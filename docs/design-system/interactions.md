@@ -14,6 +14,8 @@ Every function can be reached with a mouse, a finger and the keyboard (P3, KEY-1
 
 None of these is ever the only way (INPUT-1). What a hover shows is always there on touch screens. What a right-click offers is also in a bar or a menu (MENU-7). What a swipe or a pinch does also has a button. What a letter does also has a button, whose `title` names the letter (KEY-5).
 
+On Android, the Back button and gesture leave the innermost visible step first (P8, INPUT-6). On first launch, both return from "Connect with your server" to the choice between the phone and a server, just like "Back" on the form. While Arciva connects, the button is disabled and the form stays open even if the user goes back on the phone.
+
 ## A photo in a grid
 
 | | Desktop | Phone |

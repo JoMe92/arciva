@@ -249,11 +249,11 @@ describe('log in', () => {
         .mockResolvedValueOnce(Response.json({ open: false, needs_code: false }))
     )
     const { rerender } = render(<AuthGate />)
-    expect(screen.getByRole('button', { name: /old.example.com.*Change server/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'old.example.com · Change server' })).toBeVisible()
     app.server = 'https://new.example.com'
     rerender(<AuthGate />)
     await screen.findByRole('alert')
-    expect(screen.getByRole('button', { name: /new.example.com.*Change server/ })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'new.example.com · Change server' })).toBeVisible()
     await act(async () => finish(Response.json({ open: true, needs_code: true })))
     expectNoForm()
     fireEvent(window, new Event('online'))

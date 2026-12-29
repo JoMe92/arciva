@@ -170,7 +170,7 @@ Desktop                                                    Phone
 | Open photo of the library or the trash, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects, on a phone the actions |
 | Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. During playback they hide after three seconds unless a control has keyboard focus |
-| Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
+| Editor of a collage, `CreationEditor.tsx` | Back, top left | The header shows the title, save state (where space allows), import ring, "Export", assistant and menu in that order. On a phone, "Export…" moves into the menu and the ring stays in the header in both orientations. The panel is on the right, or below the page on an upright phone |
 | Similar photos, `SimilarViewer.tsx` | Back, top left | Top: name, position, the mark for the trash. Bottom: the shots of the group |
 | Shared gallery for a visitor, `visitor/Viewer.tsx` | Close, top right | Position, sender if entered and "Only the photo" at the top. Arrows at the sides, also on phones. Selection, stars and comments beside the photo, below it on a phone |
 | Preview of a film, `FilmPreview.tsx` | "Close", among the controls | Bottom: "Play", position, "Close" |

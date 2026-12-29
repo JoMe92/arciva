@@ -297,7 +297,10 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   /** For more scenes. */
   const room = MAX_PAGES - pages.length + (page.items.length ? 0 : 1)
   const inProject = Boolean(creation.project_id && creation.project_title)
+  const canExport = photoIdsOf(pages).length > 0
+  const openExport = () => setExporting(true)
   const pageItems = [
+    ...(compact && canExport ? [{ key: 'export', label: t('Export…'), onSelect: openExport }] : []),
     ...(pages.length > 1
       ? [
           {
@@ -429,18 +432,19 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           >
             {SAVE_LABELS[saveState]}
           </span>
-          {/* A phone upright has no room for it beside the title. The other pages show it. */}
-          {beside ? <ProgressSlot /> : null}
+          <ProgressSlot />
+          {!compact ? (
+            <button
+              type="button"
+              onClick={openExport}
+              disabled={!canExport}
+              title={canExport ? undefined : t('Add a photo first')}
+              className="btn btn--primary btn--compact"
+            >
+              {t('Export')}
+            </button>
+          ) : null}
           <AgentButton compact={compact || narrow} />
-          <button
-            type="button"
-            onClick={() => setExporting(true)}
-            disabled={!photoIdsOf(pages).length}
-            title={photoIdsOf(pages).length ? undefined : t('Add a photo first')}
-            className="btn btn--primary btn--compact"
-          >
-            {t('Export')}
-          </button>
           <OverflowMenu items={[...pageItems, ...menu.items]} disabled={!!menu.pending} />
         </div>
       </header>

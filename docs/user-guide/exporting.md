@@ -211,7 +211,9 @@ A collage, a book or a film is a draft: Arciva keeps it, and you change it later
 1. Select photos in a project or in the library.
 2. Choose **New collage, book or film**: in a project under **Share** at the top or in the menu of a photo, in the library under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
-4. Arrange the page, and choose **Export**.
+4. Arrange the page and choose **Export** in the header. On a phone, choose **⋮ → Export…**.
+
+During an [import](importing.md#from-your-device), press the ring in the header to check how many photos are left without leaving the draft.
 
 ![A collage of several photos with its settings](images/collage.webp "A collage")
 
@@ -240,7 +242,7 @@ If a photo of a draft is moved to the trash, its place stays empty until you res
 2. Choose **Photo book** and a format. The title you enter goes on the cover.
 3. Arciva puts your photos on the pages in their order, one to four on each. **Photos per page** sets the same number for all.
 4. Change what you want: a page works as in a collage. Choose the page number to see **all pages**. There you open a page, or move it.
-5. Choose **Export**, then **PDF**.
+5. Choose **Export** (on a phone **⋮ → Export…**), then **PDF**.
 
 ![The pages of a photo book](images/book.webp "A photo book")
 
@@ -258,7 +260,7 @@ A film shows your photos and videos one after another, as a video for phones, te
 2. Choose **Film** and a format: 16:9 for televisions and YouTube, 9:16 for stories and reels.
 3. Every photo and every video becomes a page. On a page you can add text and more photos, as in a collage.
 4. **Play** shows the film in the browser.
-5. Choose **Export**, then **Film (MP4)**.
+5. Choose **Export** (on a phone **⋮ → Export…**), then **Film (MP4)**.
 
 - **Seconds for each page** counts for all pages. **Another time for this page** makes one longer or shorter. A film can have 100 pages and 15 minutes.
 - **Transition** lets the pages fade into each other, or changes them at once.

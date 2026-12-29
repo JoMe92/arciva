@@ -9,7 +9,10 @@ import {
   Routes,
 } from 'react-router-dom'
 import CreationEditor from '../CreationEditor'
+import { AI_KEY } from '../../features/ai/useAi'
+import ImportStatus from '../../features/hub/components/ImportStatus'
 import * as api from '../../shared/api/creations'
+import * as processing from '../../shared/api/processing'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { HELP_URL } from '../../shared/help'
 import * as library from '../../shared/library'
@@ -33,7 +36,6 @@ vi.mock('../../shared/api/creations', async (original) => ({
   exportCreation: vi.fn(),
 }))
 vi.mock('../../shared/downloads', () => ({ triggerBrowserDownload: vi.fn() }))
-vi.mock('../../features/agent/Agent', () => ({ AgentButton: () => null }))
 vi.mock('../../features/creations/usePictures', () => ({ usePictures: () => ({}) }))
 
 const photo = (asset_id: string, x: number): api.CreationPhoto => ({
@@ -79,20 +81,27 @@ const draft = (patch: Partial<api.Creation> = {}): api.Creation => ({
   ...patch,
 })
 
-function open(creation = draft()) {
+function open(creation = draft(), { importing = false } = {}) {
   vi.mocked(api.fetchCreation).mockResolvedValue(creation)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(AI_KEY, { enabled: true })
+  if (importing) {
+    vi.spyOn(processing, 'fetchProcessingState').mockResolvedValue({
+      running: true,
+      waiting: 12,
+      originals: 'connected',
+    })
+  }
   const router = createMemoryRouter(
     [
-      { path: '/creations/:id', element: <CreationEditor /> },
+      { path: '/creations/:id', element: <>{importing ? <ImportStatus /> : null}<CreationEditor /></> },
       { path: '/creations', element: <p>All drafts</p> },
       { path: '/library', element: <p>Library</p> },
     ],
     { initialEntries: ['/library', '/creations/one'] }
   )
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>
   )
@@ -341,6 +350,50 @@ describe('CreationEditor', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
     expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull()
     expect(screen.getByRole('menuitem', { name: 'User guide' })).toBeInTheDocument()
+  })
+
+  it('places Export between import progress and the assistant on a desktop', async () => {
+    vi.stubGlobal('innerWidth', 1024)
+    open(draft(), { importing: true })
+    const header = within(await screen.findByRole('banner'))
+    const progress = await header.findByRole('button', { name: 'Preparing photos, 12 left' })
+    const exportButton = header.getByRole('button', { name: 'Export' })
+    const assistant = header.getByRole('button', { name: 'Assistant' })
+    expect(progress).toAppearBefore(exportButton)
+    expect(exportButton).toAppearBefore(assistant)
+    expect(assistant).toAppearBefore(header.getByRole('button', { name: 'More actions' }))
+  })
+
+  it.each([
+    [360, 800],
+    [844, 390],
+  ])('opens import details and exports from the menu at %s × %s', async (width, height) => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    open(draft(), { importing: true })
+    const header = within(await screen.findByRole('banner'))
+    const progress = await header.findByRole('button', { name: 'Preparing photos, 12 left' })
+    const assistant = header.getByRole('button', { name: 'Assistant' })
+    const menu = header.getByRole('button', { name: 'More actions' })
+    expect(header.getByRole('textbox', { name: 'Title' })).toAppearBefore(progress)
+    expect(progress).toAppearBefore(assistant)
+    expect(assistant).toAppearBefore(menu)
+    fireEvent.click(progress)
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Import' }), { key: 'Escape' })
+    expect(progress).toHaveFocus()
+    expect(header.queryByRole('button', { name: 'Export' })).toBeNull()
+    fireEvent.click(menu)
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Export…' }))
+    expect(screen.getByRole('dialog', { name: 'Export' })).toBeInTheDocument()
+  })
+
+  it('leaves Export out of the phone menu for an empty draft', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    const { document } = draft()
+    open(draft({ document: { ...document, pages: [{ background: '#ffffff', items: [] }] } }))
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+    const menu = within(screen.getByRole('menu'))
+    expect(menu.queryByRole('menuitem', { name: /Export/ })).toBeNull()
   })
 
   it('leads back to the project it was started in, and still to all drafts', async () => {

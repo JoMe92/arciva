@@ -56,6 +56,18 @@ On phones and wide screens the editor SHALL show unsaved changes immediately, ev
 - **WHEN** the server has a different version and the user tries to leave
 - **THEN** the editor asks before losing the local version and the user can stay to save it as a copy
 
+### Requirement: Import progress and export in the draft editor
+The header of a draft SHALL give access to a running import after the title, on both phones and wide screens. On a wide screen, "Export" SHALL come after the import progress and before the assistant. On a phone, the menu at the end of the header SHALL offer "Export…" when the draft contains a photo or video.
+
+#### Scenario: Edit a collage during an import on a desktop
+- **WHEN** a user opens a collage with the assistant enabled while photos are being prepared
+- **THEN** the import ring, "Export", the assistant and the menu appear in that order
+
+#### Scenario: Check an import on a phone
+- **WHEN** a user edits a collage on a phone in portrait or landscape during an import
+- **THEN** the ring in the header opens the import details and closing them returns to the collage
+- **AND** the user can open the export dialog from "More actions" without waiting for the import to finish
+
 ### Requirement: Own drafts only
 The drafts of a project SHALL only be given to the account they belong to.
 

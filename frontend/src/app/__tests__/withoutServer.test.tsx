@@ -320,7 +320,9 @@ it('says that it still works while the library looks at the whole gallery', asyn
   fireEvent.click(await screen.findByRole('button', { name: 'Trip' }))
   const name = 'Adding the photos to your library…'
   expect(await screen.findByRole('progressbar', { name })).toBeInTheDocument()
-  expect(screen.getByText(/^They are saved on this phone/)).toBeInTheDocument()
+  // Only if it takes longer.
+  expect(screen.queryByText(/^They are saved on this phone/)).toBeNull()
+  await screen.findByText(/^They are saved on this phone/, undefined, { timeout: 5_000 })
   // Nothing says "1 of 1", as if it were done.
   expect(screen.queryByText('1 of 1')).toBeNull()
   expect(waiting).toHaveLength(1)

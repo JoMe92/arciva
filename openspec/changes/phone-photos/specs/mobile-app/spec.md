@@ -351,6 +351,10 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 - **WHEN** another app shares a photo with Arciva on a phone without a server, and the user chooses a project
 - **THEN** the photo is in this project, and in the gallery exactly once with the bytes that were shared
 
+#### Scenario: Shared while the library is still being made
+- **WHEN** a photo is shared before the app has looked at the whole gallery
+- **THEN** the page says that the photo is saved and still being added, for how long already, and why it takes longer
+
 #### Scenario: Shared before a login
 - **WHEN** a photo that was shared without a server still waits, and an account logs in
 - **THEN** this account neither sees nor gets it

@@ -71,11 +71,14 @@ function AddingPhotos() {
     <div className="space-y-1.5">
       <div role="status" className="space-y-1.5">
         <p className="text-body font-semibold">{title}</p>
-        <p className="text-footnote">
-          {t(
-            'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.'
-          )}
-        </p>
+        {/* Mostly, it is done at once. */}
+        {seconds >= 2 ? (
+          <p className="text-footnote">
+            {t(
+              'They are saved on this phone. The first time, Arciva looks at all photos of the phone, which can take a minute.'
+            )}
+          </p>
+        ) : null}
       </div>
       <div role="progressbar" aria-label={title} className="progress-unknown" />
       <p className="text-footnote tabular-nums text-text-muted">

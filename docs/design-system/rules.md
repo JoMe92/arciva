@@ -83,7 +83,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it. A width in a style is in `rem`, so that large letters get the layout with more room for them | [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, Eye |
+| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. How many columns, words or controls fit depends on the room in their own grid or bar. A width in a style is in `rem`, so that large letters get the layout with more room for them | [Layout](patterns.md#layout) | `useCompactLayout.test.ts`, `VisitorPage.test.tsx`, `CullingBar.test.tsx`, `TopBar.test.tsx`, Eye |
 | LAY-2 | A page is header, content and navigation. Only the content scrolls | [Layout](patterns.md#layout) | Eye |
 | LAY-3 | Content lies in `.page` and begins with `PageTitle.tsx`. No page sets a width, an edge or the size of its title itself | [Layout](patterns.md#layout) | `rules.test.ts` |
 | LAY-4 | Every page belongs to a place of the navigation, which marks it. The title of a page is its name there, on every device | [Layout](patterns.md#layout) | `AppNav.test.tsx`, `rules.test.ts` |

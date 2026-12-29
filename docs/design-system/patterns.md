@@ -6,7 +6,9 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 
 `useCompactLayout` chooses the layout for every page (LAY-1). It sets `compact` below 64rem wide (1024 px at the usual text size) or 500 px high, and `short` below 500 px high. The width follows the browser font size even while the page is open. At 200 % a 1440 px window therefore uses the phone layout (LAY-14).
 
-For the names in a header, `usePageFrom` and `useNarrowPage` measure the room left after the chat takes its share. Their widths are given at the usual text size and grow with it. At 1024 px with the usual text size, `AppHeader` keeps the logo without its wordmark and reduces the gaps so the actions and menu fit in one row.
+For the names in a header, `usePageFrom` and `useNarrowPage` measure the room left after the chat takes its share. Their widths are given at the usual text size and grow with it. At 1024 px with the usual text size, `AppHeader` keeps the logo without its wordmark and reduces the gaps so the actions and menu fit in one row. A wide, short screen still gets the compact controls. In the shared gallery the visitor's controls stay below the photo. In a project the header already gives the position of the photo, so the rating bar leaves it out.
+
+**Room inside a page.** A row can wrap, a grid can change its columns and a header can drop words while the layout stays the same. Measure the space that part has, including when a panel or the chat is open. Use `@container` for the photos and feedback in a gallery and the suggestion in the rating bar. In a [header](components.md#header), use the width left for the page. A narrow row on a desktop keeps desktop navigation and actions.
 
 | | Phone (`compact`) | On its side (`short`) | Desktop |
 | --- | --- | --- | --- |

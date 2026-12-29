@@ -11,6 +11,7 @@ import { photoItems, type PhotoActions } from './photoActions'
 import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
 import { rich, t } from '../../../shared/i18n'
 import { countPhotos } from '../../../shared/countPhotos'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 
 export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -291,6 +292,7 @@ export function CullingBar({
   photoActions?: PhotoActions
   onChange: (patch: InteractionPatch) => void
 }) {
+  const { compact } = useCompactLayout()
   const actions = photoActions ? photoItems(photoActions) : []
   const photos = countPhotos(suggested)
   return (
@@ -298,10 +300,10 @@ export function CullingBar({
       data-keep-clear
       disabled={disabled}
       aria-label={t('Cull')}
-      className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-y-1 border-0 border-t border-border bg-surface px-[4px] py-1 disabled:opacity-40 sm:gap-x-1 sm:px-2"
+      className="@container flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-y-1 border-0 border-t border-border bg-surface px-[4px] py-1 disabled:opacity-40 @[40rem]:gap-x-1 @[40rem]:px-2"
     >
       {/* On a phone the eight controls fit across 360 px and stay put when the suggestion goes. */}
-      <div className="contents min-w-0 flex-wrap items-center sm:flex">
+      <div className="contents min-w-0 flex-wrap items-center @[40rem]:flex">
         {suggestion || suggested ? (
           <button
             type="button"
@@ -312,13 +314,13 @@ export function CullingBar({
                 : t('Use AI ratings for {photos}', { photos })
             }
             title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
-            className="btn btn--ai btn--compact w-full px-2.5 pointer-coarse:min-h-control sm:order-last sm:ml-1 sm:w-auto"
+            className="btn btn--ai btn--compact w-full px-2.5 pointer-coarse:min-h-control @[40rem]:order-last @[40rem]:ml-1 @[40rem]:w-auto"
           >
             <AiMark className="h-3.5 w-3.5" />
             {suggestion ? (
               <>
                 {t('Use')}
-                {suggestion.pick ? <span className="max-sm:hidden">{t(', with pick')}</span> : null}
+                {suggestion.pick ? <span className="@max-[40rem]:hidden">{t(', with pick')}</span> : null}
               </>
             ) : (
               t('Use AI ratings for {photos}', { photos })
@@ -331,8 +333,8 @@ export function CullingBar({
           onRate={(rating) => onChange({ rating })}
         />
       </div>
-      {position ? (
-        <div className="flex min-w-0 items-center gap-2 max-lg:hidden">
+      {!compact && position ? (
+        <div className="flex min-w-0 items-center gap-2">
           <p
             aria-live={photoActions && !showSelection ? 'polite' : undefined}
             className="truncate text-footnote tabular-nums text-text-muted"
@@ -357,7 +359,7 @@ export function CullingBar({
           ) : null}
         </div>
       ) : null}
-      <div className="flex min-w-[132px] max-w-[19.5rem] flex-1 items-center sm:gap-1.5">
+      <div className="flex min-w-[132px] max-w-[19.5rem] flex-1 items-center @[40rem]:gap-1.5">
         <PhotoFlags
           place="bar"
           value={photo}

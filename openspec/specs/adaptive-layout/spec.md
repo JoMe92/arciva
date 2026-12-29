@@ -6,13 +6,29 @@ Define when Arciva uses its compact or desktop layout and make sure every action
 ## Requirements
 
 ### Requirement: Single layout decision
-The application SHALL use the compact layout when the viewport is narrower than 64rem (1024 px at the usual browser font size) or lower than 500 px, and the desktop layout otherwise, on every page. The layout and the space needed for button names SHALL follow changes to the browser font size while the page is open.
+The application SHALL use the compact layout when the viewport is narrower than 64rem (1024 px at the usual browser font size) or lower than 500 px, and the desktop layout otherwise, on every page. The layout and the space needed for button names SHALL follow changes to the browser font size while the page is open. Within that layout, grids and bars SHALL fit their columns, controls and labels to the space left by panels and chat.
 
 #### Scenario: Change the browser font without reloading
 - **WHEN** a user doubles the browser font from 16 to 32 px with Projects or Library open at 1440×900
 - **THEN** the navigation moves to the bottom without waiting for a window resize
 - **AND** after resizing to 360×640 and back to 1440×900 the navigation stays at the bottom and every header action stays inside the page
 - **AND** restoring the usual font brings the navigation back to the header
+
+#### Scenario: Wide, short screen
+- **WHEN** a visitor opens a shared photo at 1100×430
+- **THEN** the compact controls and the sheet for comments appear below the photo
+
+#### Scenario: Photo position on a short screen
+- **WHEN** a project photo is open at 1100×430
+- **THEN** its position appears once in the header and the rating bar stays available below the photo
+
+#### Scenario: Gallery beside the chat
+- **WHEN** the owner gives the chat half of a 1024 px desktop
+- **THEN** the visitors, photos and feedback share one column and the desktop navigation stays in the header
+
+#### Scenario: Project grid beside the chat
+- **WHEN** a desktop project grid has 1280 px of header space at the usual text size, with or without the chat
+- **THEN** the thumbnail size slider is available, and it disappears when the header gets narrower
 
 #### Scenario: Phone in landscape
 - **WHEN** the workspace is opened at 844x390
@@ -76,6 +92,10 @@ In a project, the buttons above the tools SHALL show "Copy" and "Paste" and the 
 #### Scenario: A project beside the chat
 - **WHEN** the header of a project has less than 1180 px at the usual text size
 - **THEN** its buttons show their icons, and the name of the project stays readable
+
+#### Scenario: Assistant in different headers
+- **WHEN** the chat leaves 1280 px for the page at the usual text size
+- **THEN** a page header shows the word "Assistant" and the project header keeps the icon with the same accessible name to leave room for the project name and tools
 
 ### Requirement: Library on compact screens
 The library SHALL show photos in the full width of a compact screen.

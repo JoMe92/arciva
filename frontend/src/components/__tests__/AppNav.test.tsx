@@ -260,6 +260,28 @@ it('says which account "Log out" ends', () => {
   expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveTextContent('jo@example.com')
 })
 
+it('keeps the name of the assistant when only the icon fits beside chat (LAY-1, BTN-8)', () => {
+  vi.stubGlobal('innerWidth', 1180 + DEFAULT_WIDTH)
+  show('/library', [], true)
+  const assistant = () => screen.getByRole('button', { name: 'Assistant' })
+  try {
+    act(() => {
+      setAgentWidth(DEFAULT_WIDTH)
+      setAgentOpen(true)
+    })
+    expect(assistant()).toHaveTextContent('Assistant')
+    act(() => setAgentWidth(DEFAULT_WIDTH + 1))
+    expect(assistant().textContent).toBe('')
+    expect(assistant()).toHaveAttribute('aria-expanded', 'true')
+  } finally {
+    act(() => {
+      setAgentWidth(DEFAULT_WIDTH)
+      setAgentOpen(false)
+    })
+    vi.unstubAllGlobals()
+  }
+})
+
 it('shows the places as icons beside a wide chat, and still names them (LAY-13)', () => {
   vi.stubGlobal('innerWidth', 1280)
   vi.stubGlobal('innerHeight', 800)

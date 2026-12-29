@@ -85,6 +85,31 @@ it('cannot be used without a selection', () => {
   for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
 })
 
+it('leaves the position to the header on a wide, short screen (LAY-1)', () => {
+  vi.stubGlobal('innerWidth', 1100)
+  vi.stubGlobal('innerHeight', 430)
+  try {
+    render(<CullingBar value={photo({})} position="2 of 12" onChange={vi.fn()} />)
+    expect(screen.queryByText('2 of 12')).toBeNull()
+    vi.stubGlobal('innerHeight', 500)
+    fireEvent(window, new Event('resize'))
+    expect(screen.getByText('2 of 12')).toBeInTheDocument()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('keeps one action for the suggested ratings when the bar wraps (LAY-1)', () => {
+  const use = vi.fn()
+  render(
+    <CullingBar value={photo({})} suggested={2} onUseSuggestion={use} onChange={vi.fn()} />
+  )
+  const action = screen.getByRole('button', { name: 'Use AI ratings for 2 photos' })
+  expect(action.closest('fieldset')).toHaveClass('@container')
+  fireEvent.click(action)
+  expect(use).toHaveBeenCalledOnce()
+})
+
 it('compares from the menu beside the number of selected photos', () => {
   const onCompare = vi.fn()
   render(

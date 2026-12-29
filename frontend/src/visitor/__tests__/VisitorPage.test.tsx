@@ -132,6 +132,24 @@ function markPoint(x = 50) {
   fireEvent.pointerUp(shapes, at)
 }
 
+
+it('keeps the compact controls below the photo on a wide, short screen (LAY-1)', async () => {
+  vi.stubGlobal('innerWidth', 1100)
+  vi.stubGlobal('innerHeight', 430)
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 1' }))
+  const viewer = screen.getByRole('dialog', { name: 'Photo 1 of 2' })
+  expect(viewer).toHaveClass('flex-col')
+  expect(viewer).not.toHaveClass('lg:flex-row')
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Comment on this photo' }))
+  expect(within(viewer).getByRole('button', { name: 'Close comments' })).toBeInTheDocument()
+
+  vi.stubGlobal('innerHeight', 800)
+  fireEvent(window, new Event('resize'))
+  expect(viewer).toHaveClass('flex-row')
+  expect(within(viewer).queryByRole('button', { name: 'Close comments' })).toBeNull()
+})
+
 it('sends a comment with the marked place, and shows text only as text', async () => {
   answers['GET '] = () => json({ ...GALLERY, me: { name: 'Jana', sent: false } })
   answers['POST /comments'] = () =>

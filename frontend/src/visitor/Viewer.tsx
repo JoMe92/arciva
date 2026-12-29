@@ -181,7 +181,7 @@ export function Viewer({
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       onClick={handleClick}
-      className={`fixed inset-0 z-(--layer-popover) flex bg-photo-backdrop text-on-photo focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${compact ? 'flex-col' : ''}`}
+      className={`fixed inset-0 z-(--layer-popover) flex bg-photo-backdrop text-on-photo focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${compact ? 'flex-col' : 'flex-row'}`}
     >
       <div className="relative min-h-0 min-w-0 flex-1">
         <ZoomablePhoto
@@ -353,7 +353,7 @@ export function Viewer({
             </div>
           ) : null}
           {!compact ? <SaveStatus visit={visit} /> : null}
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 max-lg:pt-0">
+          <div className={`min-h-0 flex-1 overflow-y-auto p-4 ${compact ? 'pt-0' : ''}`}>
             {comments.length ? (
               <Comments
                 comments={comments}
@@ -371,7 +371,7 @@ export function Viewer({
             )}
           </div>
           {canTalk ? (
-            <div className="border-t border-border p-4 max-lg:py-3">
+            <div className={`border-t border-border px-4 ${compact ? 'py-3' : 'py-4'}`}>
               <Composer
                 key={photo.number}
                 label={t('Comment on this photo')}

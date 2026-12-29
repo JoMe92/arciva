@@ -2,7 +2,7 @@
 
 ## Grid and detail
 
-A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. On a wide screen, use **Size** beside **Grid** to change the thumbnail size. On a phone, pinch the grid or choose **Settings → Thumbnails**. The library uses the same size on your phone. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
+A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. On a wide screen, use **Size** beside **Grid** to change the thumbnail size. If the slider is hidden, widen the window or narrow the chat. On a phone, pinch the grid or choose **Settings → Thumbnails**. The library uses the same size on your phone. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
 
 ![An open photo with its details](images/photo-info.webp "The detail view with the Info tab")
 

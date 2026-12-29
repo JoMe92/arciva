@@ -124,6 +124,17 @@ const steps = () =>
     .getAllByRole('listitem')
     .map((step) => step.textContent)
 
+it('fits photos and feedback to the space left beside the chat (LAY-1, LAY-13)', async () => {
+  show()
+  const photos = await screen.findByRole('region', { name: 'Shared photos' })
+  expect(photos.closest('main')).toHaveClass('@container')
+  expect(photos).toHaveClass('@5xl:col-start-1')
+  expect(within(photos).getByRole('list')).toHaveClass('@5xl:grid-cols-6')
+  for (const name of ['Visitors', 'About the whole gallery']) {
+    expect(screen.getByRole('region', { name })).toHaveClass('@5xl:col-start-2')
+  }
+})
+
 it('shows how far the gallery is, and leads on with the selection', async () => {
   show()
   await screen.findByRole('region', { name: 'Progress of the gallery' })

@@ -231,7 +231,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             ) : null}
           </div>
         </header>
-        <main className="safe-x">
+        <main className="@container safe-x">
           {guided && purpose ? (
             <div className="px-4">
               <Guide
@@ -320,7 +320,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           ) : null}
           {shown.length ? (
             // Rows of equal height: each photo grows with its shape.
-            <ul className="flex flex-wrap gap-1 px-1 pb-8 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:px-6 lg:[--row:17rem]">
+            <ul className="flex flex-wrap gap-1 px-1 pb-8 [--row:8rem] @min-[40rem]:[--row:13rem] @5xl:gap-2 @5xl:px-6 @5xl:[--row:17rem]">
               {shown.map((photo, index) => (
                 <Tile
                   key={photo.number}
@@ -407,9 +407,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         </div>
       ) : null}
       {!gallery.selection && chosen ? (
-        <div className="safe-x safe-bottom border-t border-border bg-surface">
-          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 max-sm:flex-col max-sm:items-stretch lg:px-6">
-            <p role="status" className="min-w-0 flex-1 text-body max-sm:text-center">
+        <div className="@container safe-x safe-bottom border-t border-border bg-surface">
+          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 @max-[40rem]:flex-col @max-[40rem]:items-stretch @5xl:px-6">
+            <p role="status" className="min-w-0 flex-1 text-body @max-[40rem]:text-center">
               <Chosen chosen={chosen} />
             </p>
             <DownloadLink token={token} photos={lists.chosen} primary />
@@ -417,9 +417,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         </div>
       ) : null}
       {gallery.selection ? (
-        <div className="safe-x safe-bottom border-t border-border bg-surface">
-          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 max-sm:flex-col max-sm:items-stretch lg:px-6">
-            <p role="status" className="min-w-0 flex-1 text-body max-sm:text-center">
+        <div className="@container safe-x safe-bottom border-t border-border bg-surface">
+          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 @max-[40rem]:flex-col @max-[40rem]:items-stretch @5xl:px-6">
+            <p role="status" className="min-w-0 flex-1 text-body @max-[40rem]:text-center">
               {sent ? (
                 <Sent chosen={chosen} at={gallery.me?.sent_at} />
               ) : (
@@ -431,7 +431,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                 type="button"
                 disabled={visit.unsaved || (!chosen && !said)}
                 onClick={() => setSending(true)}
-                className="btn btn--primary min-w-0 sm:max-w-sm"
+                className="btn btn--primary min-w-0 @min-[40rem]:max-w-sm"
               >
                 <span className="truncate">{sendLabel(gallery.sender)}</span>
               </button>

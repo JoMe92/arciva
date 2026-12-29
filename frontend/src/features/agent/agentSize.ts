@@ -67,7 +67,7 @@ export function useNarrowPage(): boolean {
   return useAvailableWidth((room, beside) => beside && widthAtDefaultFont(room) < 1180)
 }
 
-/** Whether the page is that wide, beside the chat or without it. */
+/** Width at the usual text size. Subtract the actual width of the chat before scaling. */
 export function usePageFrom(width: number): boolean {
   return useAvailableWidth((room) => widthAtDefaultFont(room) >= width)
 }

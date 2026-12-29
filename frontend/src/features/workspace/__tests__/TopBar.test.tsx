@@ -4,6 +4,8 @@ import type { ReactElement } from 'react'
 import { vi } from 'vitest'
 import AnalysisStatus from '../../ai/AnalysisStatus'
 import { AI_KEY } from '../../ai/useAi'
+import { DEFAULT_WIDTH, setAgentWidth } from '../../agent/agentSize'
+import { setAgentOpen } from '../../agent/agentStore'
 import { TopBar } from '../components/TopBar'
 import german from '../../../locales/de'
 import { setTexts } from '../../../shared/i18n'
@@ -163,6 +165,30 @@ describe('TopBar layout', () => {
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull()
     fireEvent.keyDown(document.body, { key: '/' })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it.each([false, true])('fits the slider and assistant to the grid header (chat open: %s)', (open) => {
+    vi.stubGlobal('innerWidth', 1279 + (open ? DEFAULT_WIDTH : 0))
+    client.setQueryData(AI_KEY, { installed: true, enabled: true })
+    setAgentWidth(DEFAULT_WIDTH)
+    setAgentOpen(open)
+    const { unmount } = render(bar)
+    const size = () => screen.queryByRole('slider', { name: 'Thumbnail size' })
+    const assistant = () => screen.getByRole('button', { name: 'Assistant' })
+    try {
+      expect(size()).toBeNull()
+      vi.stubGlobal('innerWidth', window.innerWidth + 1)
+      fireEvent(window, new Event('resize'))
+      expect(size()).toBeInTheDocument()
+      expect(assistant().textContent).toBe('')
+      vi.stubGlobal('innerWidth', window.innerWidth + 120)
+      fireEvent(window, new Event('resize'))
+      expect(assistant()).toHaveTextContent('Assistant')
+    } finally {
+      unmount()
+      setAgentOpen(false)
+      client.removeQueries({ queryKey: AI_KEY })
+    }
   })
 
   it('offers the size control only in the grid', () => {

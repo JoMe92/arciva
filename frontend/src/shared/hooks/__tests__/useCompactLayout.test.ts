@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computeLayout, getLayout, useCompactLayout } from '../useCompactLayout'
+import { computeLayout, getLayout, useCompactLayout, widthAtDefaultFont } from '../useCompactLayout'
 
 describe('computeLayout', () => {
   it.each([
@@ -13,6 +13,11 @@ describe('computeLayout', () => {
     ['desktop', 1440, 900, false, false],
   ])('%s', (_name, width, height, compact, short) => {
     expect(computeLayout(width, height)).toEqual({ compact, short })
+  })
+
+  it('measures the remaining space for header controls in the same units as the page (LAY-1)', () => {
+    expect(widthAtDefaultFont(1600, 20)).toBe(1280)
+    expect(widthAtDefaultFont(1600 - 320, 20)).toBe(1024)
   })
 
   it('has less room if the letters are larger, as the styles have it too (LAY-14)', () => {

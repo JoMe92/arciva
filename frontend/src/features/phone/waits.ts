@@ -1,5 +1,6 @@
 import type { BackupRule, WaitsFor } from '../../shared/backup'
 import { t } from '../../shared/i18n'
+import { needsServer } from '../../shared/native'
 
 const TEXTS: Partial<Record<string, string>> = {
   wifi: t('Waits for Wi-Fi'),
@@ -31,6 +32,8 @@ export const waitsText = (reason: WaitsFor) => TEXTS[reason] ?? t('Waits')
 /** What the user can do, if the network is the reason. */
 export const waitsHint = (reason: WaitsFor | null) => (reason ? HINTS[reason] : undefined)
 
-/** What a rule is called: its project, or that it only backs up. */
-export const ruleTitle = ({ title, project }: Pick<BackupRule, 'title' | 'project'>) =>
-  project ? (title ?? t('A project')) : t('Only back up')
+/** What a rule is called: its project, or that it only backs up. Without a server, the app has a project. */
+export const ruleTitle = ({ title, project }: Pick<BackupRule, 'title' | 'project'>) => {
+  if (project) return title ?? t('A project')
+  return needsServer() ? t('Phone photos') : t('Only back up')
+}

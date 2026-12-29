@@ -53,7 +53,7 @@ export class FakePhone {
   /** What the user allows. The app asks for it with `allow`, and then has `allows`. */
   access: 'all' | 'selected' | 'none' = 'all'
   allows: 'all' | 'selected' | 'none' = 'all'
-  albums: { id: string; name: string; photos: number; chosen: boolean }[] = []
+  albums: { id: string; name: string; photos: number; chosen: boolean; rule?: string }[] = []
   /** Folders with copies of cards, without a server. */
   copies: Pick<BackupRule, 'id' | 'project' | 'title'>[] = []
   /** What the plugin for memory cards answers. Without it, the app has none. */

@@ -170,7 +170,8 @@ export async function keepSharedPhotos(
     if (projectId) await linkAssetsToProject(projectId, { assetIds: ids })
     else await putIntoPhoneProject(ids)
   }
-  await lookAtGallery()
+  // They are in the library already. With many photos on the phone, this look takes a minute.
+  void lookAtGallery().catch(console.warn)
   files.forEach(({ key }, index) => {
     if (!found[index]) failed.add(key)
   })

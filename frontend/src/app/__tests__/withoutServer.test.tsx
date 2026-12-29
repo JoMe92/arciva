@@ -155,7 +155,7 @@ it('shows the albums, and which photos Android allows', async () => {
   phone.access = 'none'
   phone.allows = 'selected'
   phone.rules = [{ id: 'first', albums: ['cam'], project: null, title: null }]
-  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true }]
+  phone.albums = [{ id: 'cam', name: 'Camera', photos: 1, chosen: true, rule: 'first' }]
   await open('/this-phone')
   expect(screen.queryByText('Camera')).toBeNull()
   fireEvent.click(await screen.findByRole('button', { name: 'Allow photos…' }))
@@ -167,6 +167,27 @@ it('shows the albums, and which photos Android allows', async () => {
   // Nothing about a backup, which there is not.
   expect(dialog).not.toHaveTextContent(/back|mobile data/i)
   expect(screen.queryByRole('button', { name: 'Remove Camera' })).toBeNull()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add albums' }))
+  expect(await screen.findByText('Now in “Phone photos”')).toBeInTheDocument()
+  nothingAsked()
+})
+
+it('says of no change that it waits, and what was deleted while there was a server', async () => {
+  phone.photo({ id: idOf('2222'), state: 'trashed' })
+  phone.photo({ id: idOf('3333'), state: 'deleted' })
+  await open('/this-phone')
+  const { send } = await import('../../shared/api/send')
+  const body = JSON.stringify({ asset_ids: [PHOTO], rating: 4 })
+  const url = `/v1/projects/${PROJECT}/assets/interactions:apply`
+  expect((await send(url, { method: 'POST', body })).ok).toBe(true)
+  expect(phone.rows('SELECT kind FROM changes WHERE photo = ?', PHOTO)).toContainEqual({
+    kind: 'phone-marks',
+  })
+  expect(await screen.findByText(/^2 photos were deleted in Arciva while/)).toBeInTheDocument()
+  await settled()
+  expect(screen.queryByRole('region', { name: 'Changes that wait' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Open the trash' })).toBeNull()
   nothingAsked()
 })
 

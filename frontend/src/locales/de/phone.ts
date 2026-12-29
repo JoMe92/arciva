@@ -63,6 +63,8 @@ const texts: Texts = {
   'The photos were taken out of the project on the server. Add them again to keep them.':
     'Die Fotos wurden auf dem Server aus dem Projekt entfernt. Füge sie wieder hinzu, um die Änderungen zu behalten.',
   'Your server does not accept them.': 'Dein Server nimmt sie nicht an.',
+  'Your server is too old for these edits. They stay on this phone until Arciva is updated there.':
+    'Dein Server ist zu alt für diese Bearbeitungen. Sie bleiben auf diesem Handy, bis Arciva dort aktualisiert ist.',
   'and {n} more': 'und {n} weitere',
   'Changes that wait': 'Wartende Änderungen',
   'Delete the changes of {n} photo…': 'Änderungen von {n} Foto löschen…',
@@ -94,6 +96,10 @@ const texts: Texts = {
   'Photos that are gone': 'Verschwundene Fotos',
   'Looking…': 'Wird gesucht…',
   'Look again': 'Noch einmal suchen',
+  '{n} photo was deleted in Arciva while this phone was connected with a server, so it is not shown here. It is still in the gallery of this phone.':
+    '{n} Foto wurde in Arciva gelöscht, als dieses Handy mit einem Server verbunden war. Deshalb steht es hier nicht. In der Galerie dieses Handys ist es noch.',
+  '{n} photos were deleted in Arciva while this phone was connected with a server, so they are not shown here. They are still in the gallery of this phone.':
+    '{n} Fotos wurden in Arciva gelöscht, als dieses Handy mit einem Server verbunden war. Deshalb stehen sie hier nicht. In der Galerie dieses Handys sind sie noch.',
   '{n} photo is not in the gallery any more. If it comes back, Arciva still knows its stars and edits.':
     '{n} Foto ist nicht mehr in der Galerie. Wenn es zurückkommt, kennt Arciva seine Sterne und Bearbeitungen noch.',
   '{n} photos are not in the gallery any more. If they come back, Arciva still knows their stars and edits.':

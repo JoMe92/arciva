@@ -319,6 +319,10 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 - **WHEN** the connection breaks while photos and changes are sent
 - **THEN** it goes on later, and no project, photo or version exists twice
 
+#### Scenario: The server is older than the app
+- **WHEN** a photo has edits that the server does not know yet, such as a look as a step
+- **THEN** they are not sent, "This phone" says that the server is too old for them, and they arrive after the update of the server. The stars of the photo arrive at once
+
 #### Scenario: Another account on the phone
 - **WHEN** a user logs out and keeps the library on the phone, and somebody else logs in
 - **THEN** the second account sees nothing of it, and the app offers an empty library

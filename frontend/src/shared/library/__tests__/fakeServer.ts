@@ -13,6 +13,8 @@ export class FakeServer {
   offline = false
   /** Who is logged in. */
   account = 'account'
+  /** What an app that is newer asks for. */
+  features = ['look-steps']
   /** What the next question for changes in the library names. */
   changed: string[] = []
   readonly projects = new Map<
@@ -110,6 +112,7 @@ export class FakeServer {
   ): [number, unknown] | null {
     const ok = (content: unknown): [number, unknown] => [200, content]
     if (path === '/auth/me') return ok({ id: this.account, email: '' })
+    if (path === '/v1/features') return ok({ features: this.features })
     if (path === '/v1/projects') {
       if (method === 'GET') return ok([...this.projects.keys()].map(this.out))
       if (!this.projects.has(body.id)) {
@@ -133,7 +136,12 @@ export class FakeServer {
           const known = this.marks(project_id, asset_id)
           if (!known) return { project_id, asset_id, result: 'gone' }
           if (marks) this.mergeMarks(project_id, asset_id, marks)
-          if (edits) known.edits = edits.now && { quick_fix: edits.now }
+          if (edits) {
+            const { look, ...others } = edits.now ?? {}
+            // An older server says nothing about what it does not know.
+            const kept = look && !this.features.length ? others : edits.now
+            known.edits = kept && { quick_fix: kept }
+          }
           return { project_id, asset_id, result: 'saved', version: null }
         })
       )

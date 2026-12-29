@@ -17,4 +17,6 @@ FEATURES: tuple[str, ...] = (
     "upload-sources",
     # `sort` of `/v1/image-hub/assets` and `/assets/compact`.
     "library-order",
+    # Edits keep a look as a step, the corners of a perspective, and profiles of grain.
+    "look-steps",
 )

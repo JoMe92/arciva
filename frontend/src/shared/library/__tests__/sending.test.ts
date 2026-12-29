@@ -56,6 +56,33 @@ describe('edits', () => {
     expect(body.photos).toMatchObject([{ edits: { base: GRAIN, now: { texture: 7 } } }])
   })
 
+  it('wait for a server that would lose a part of them, while stars and other edits arrive', async () => {
+    const look = { look: { name: 'Bright', strength: 1, adjustments: GRAIN } }
+    server.features = []
+    server.photo(ONE, JUNE, { project: P })
+    server.photo(TWO, JUNE, { project: P })
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.photo({ id: TWO, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+    const { ask, sendLibrary } = await start(phone, server)
+    await ask(...edit(P, ONE, look))
+    await ask(...edit(P, TWO, { texture: 7 }))
+    await ask(...mark(P, [ONE], { rating: 4 }))
+    phone.uploaded(ONE)
+    phone.uploaded(TWO)
+    await sendLibrary()
+    expect(server.marks(P, TWO)?.edits).toEqual({ quick_fix: { texture: 7 } })
+    expect(server.marks(P, ONE)).toMatchObject({ rating: 4, edits: null })
+    expect(changes()).toEqual([{ kind: 'phone-edits', photo: ONE, project: P }])
+
+    // The server was updated, and the app starts again.
+    server.features = ['look-steps']
+    const later = await start(phone, server)
+    await later.sendLibrary()
+    expect(server.marks(P, ONE)?.edits).toEqual({ quick_fix: look })
+    expect(changes()).toEqual([])
+  })
+
   it('do not lose against stars that were set later', async () => {
     phone.photo({ id: ONE, rule: 'camera' })
     phone.rules = [ruleFor(P)]

@@ -30,6 +30,9 @@ const REASONS: Partial<Record<WaitingFor, string>> = {
     'The photos were taken out of the project on the server. Add them again to keep them.'
   ),
   refused: t('Your server does not accept them.'),
+  'server-old': t(
+    'Your server is too old for these edits. They stay on this phone until Arciva is updated there.'
+  ),
 }
 /** Nothing of these happens without the user. */
 const STUCK: WaitingFor[] = ['project-gone', 'not-in-project', 'refused']
@@ -205,10 +208,14 @@ export default function PhoneLeftovers() {
   const replaced = questions?.replaced ?? []
   const libraries = questions?.libraries ?? []
   const waiting = useMemo(() => {
+    // There is nobody to send them to.
+    if (needsServer()) return []
     const asked = new Set(questions?.replaced.map(({ id }) => id))
     return (data?.waiting ?? []).filter(({ photo, reason }) => REASONS[reason] && !asked.has(photo))
   }, [data, questions])
   const { gone = [], trashed = [], deleted = [] } = data ?? {}
+  // From the time with a server. Its trash cannot be reached now.
+  const away = needsServer() ? [...trashed, ...deleted] : []
   const dropButton = (photos: OddPhoto[]) =>
     changedOf(photos).length ? (
       <button
@@ -281,7 +288,19 @@ export default function PhoneLeftovers() {
         <Names names={namesOf(gone)} />
       </Card>
     ) : null,
-    trashed.length ? (
+    away.length ? (
+      <Card key="away" title={t('Deleted in Arciva')}>
+        <p>
+          {count(
+            away.length,
+            '{n} photo was deleted in Arciva while this phone was connected with a server, so it is not shown here. It is still in the gallery of this phone.',
+            '{n} photos were deleted in Arciva while this phone was connected with a server, so they are not shown here. They are still in the gallery of this phone.'
+          )}
+        </p>
+        <Names names={namesOf(away)} />
+      </Card>
+    ) : null,
+    trashed.length && !away.length ? (
       <Card
         key="trashed"
         title={t('In the trash of Arciva')}
@@ -305,7 +324,7 @@ export default function PhoneLeftovers() {
         <Names names={namesOf(trashed)} />
       </Card>
     ) : null,
-    deleted.length ? (
+    deleted.length && !away.length ? (
       <Card key="deleted" title={t('Deleted in Arciva')} actions={dropButton(deleted)}>
         <p>
           {count(

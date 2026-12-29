@@ -311,6 +311,21 @@ def no_orientation_model(monkeypatch):
     monkeypatch.setattr(upright, "is_available", lambda: False)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def fast_passwords():
+    """Slow on purpose, which only protects real passwords. Gives the real one."""
+    from argon2 import PasswordHasher
+    from backend.app import security
+
+    real = security._PASSWORD_HASHER
+    with pytest.MonkeyPatch.context() as patch:
+        fast = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+        patch.setattr(security, "_PASSWORD_HASHER", fast)
+        # Made with the hasher of its first use.
+        security._unknown_hash.cache_clear()
+        yield real
+
+
 @pytest.fixture(autouse=True)
 def no_answers_of_other_tests():
     from backend.app.services import search_answers

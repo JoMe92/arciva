@@ -282,6 +282,14 @@ def test_new_password_in_the_terminal(monkeypatch, capsys, tmp_path):
         main(["password", "--data-dir", str(tmp_path)])
 
 
+def test_real_passwords_are_hashed_slowly(fast_passwords):
+    """The other tests use a fast one."""
+    assert fast_passwords.memory_cost >= 64 * 1024 and fast_passwords.time_cost >= 2
+    hashed = fast_passwords.hash("correct horse")
+    assert hashed.startswith("$argon2id$")
+    assert fast_passwords.verify(hashed, "correct horse")
+
+
 @pytest.mark.asyncio
 async def test_guessing_does_not_lock_the_owner_out(browser, account, monkeypatch):
     from backend.app.services import attempts

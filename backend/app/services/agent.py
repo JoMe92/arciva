@@ -47,6 +47,8 @@ logger = logging.getLogger(__name__)
 #: So long may nothing happen before an answer ends. Work that goes on has no limit,
 #: however many photos there are, and waiting for the user does not count.
 STALL_SECONDS = 15 * 60
+#: How long a stopped answer waits for the photo that a tool is changing.
+END_SECONDS = 20
 QUESTION_SECONDS = 5 * 60
 #: For each time the program is started.
 MAX_STEPS = 80
@@ -535,7 +537,7 @@ class Turn:
         self._stopped = True
         if self._decision and not self._decision.done():
             self._decision.set_result(None)
-        for _ in range(400):
+        for _ in range(int(END_SECONDS / 0.05)):
             if all(step.state != "working" for step in self.answer.steps):
                 return
             await asyncio.sleep(0.05)

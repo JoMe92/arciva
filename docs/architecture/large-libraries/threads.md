@@ -1,138 +1,138 @@
-# Aufträge für die Umsetzung
+# Implementation tasks
 
-[Zum Konzept](README.md) · [Messaufbau](measurements.md) · Stand 29.12.2026 · Messstand `develop`, `6a47146fd`
+[Report](README.md) · [Test setup](measurements.md) · 29 December 2026 · Measured on `develop`, `6a47146fd`
 
-**Für den ersten Durchgang vier Threads starten.** T01 misst, T02 und T03 verkürzen bestehende Arbeit, T00 klärt den Vertrag für den Umbau. T04, T05, die erste Analyse in T12 und T14 sind unabhängig und können freie Plätze übernehmen. Erst danach anhand der Messungen über die größere Änderung entscheiden. Die Nummern sind Arbeitsaufträge, keine bereits angelegten Tickets.
+**Start four threads for the first round.** T01 measures, T02 and T03 reduce existing work, and T00 defines the contract for the redesign. T04, T05, the initial analysis in T12 and T14 are independent and can take available slots. Use the measurements to decide on the larger change afterwards. The numbers identify work assignments. No tickets have been opened for them.
 
-## Einen Auftrag übergeben
+## Hand off a task
 
-Diesen Text kopieren und die ID ersetzen. Wenn die Dokumentation noch nicht in `develop` liegt, im selben Repository den folgenden Zusatz mitgeben.
+Copy the prompt below and replace the ID. If the documentation is still waiting to reach `develop`, include the following extra instruction in the same repository.
 
-> Falls der Bericht lokal noch fehlt, lies die Dateien über `git show origin/docs/large-library-performance:docs/architecture/large-libraries/threads.md` und entsprechend `README.md`, `design.md` und `measurements.md`. Verwende für die Implementierung weiterhin den aktuellen Stand von `origin/develop`.
+> If the report is missing locally, read the files using `git show origin/docs/large-library-performance:docs/architecture/large-libraries/threads.md` and the equivalent for `README.md`, `design.md` and `measurements.md`. Continue to use the current `origin/develop` for implementation.
 
-> Bearbeite **T03** aus `docs/architecture/large-libraries/threads.md` für Arciva. Lies den Auftrag, den gemeinsamen Rahmen, das Konzept und die verlinkten Specs. Starte von aktuellem `origin/develop` auf einem eigenen Branch. Prüfe zuerst, was inzwischen erledigt ist und ob die Voraussetzungen vorliegen. Bearbeite ausschließlich diesen Auftrag. Liefere den dort genannten Nachweis, Tests und die Übergabe. Lege keine weiteren Threads an.
+> Work on **T03** from `docs/architecture/large-libraries/threads.md` for Arciva. Read the task, common requirements, report and linked specifications. Start on a separate branch from the current `origin/develop`. First check what has already been done and whether the prerequisites are in place. Work only on this task. Provide the evidence, tests and handoff it calls for. Do not start further threads.
 
-**Gemeinsamer Rahmen.** `AGENTS.md`, [Regeln](../../Agents.md) und [Konventionen](../../contributing/conventions.md) beachten. Nur synthetische Daten und eigene Prozesse verwenden. Keine produktive Bibliothek öffnen. Bei Datenzugriff Konto B mit überlappenden Daten als Negativtest einbauen. Jede Abfrage, Revision, Warteschlange und jeder Cache gehört zum Konto bzw. zum lokalen Scope. Niemals Originale oder wartende Bearbeitungen verändern, um einen Test zu beschleunigen. UI-Texte übersetzen. Bei UI-Änderungen die passenden Regeln nach [Nummer](../../design-system/rules.md) prüfen und kleine und große Bildschirme testen.
+**Common requirements.** Follow `AGENTS.md`, the [rules](../../Agents.md) and [conventions](../../contributing/conventions.md). Use only synthetic data and processes you start yourself. Never open a production library. For data access, include account B with overlapping data as a negative test. Every query, revision, queue and cache belongs to the account or local scope. Never change originals or pending edits to speed up a test. Translate UI texts. For UI changes, check the relevant rules by [number](../../design-system/rules.md) and test small and large screens.
 
-**Übergabe je Thread.** Branch, Commit, geänderte Dateien, Testbefehle und Ergebnis, Gerät und Datenmenge, vorher/nachher mit identischem Profil, nicht gemessene Fälle, Rücknahme und offene Abhängigkeiten angeben. Geänderte Verträge mit Beispieldaten übergeben. Im Zweifel die vorhandene Verhaltenstestreihe um den konkreten Fall ergänzen. Ein Zeitgewinn mit anderer Trefferliste, geänderter Sortierung oder geringerer Bildqualität gilt nicht.
+**Handoff per thread.** Report the branch, commit, changed files, test commands and results, device and data volume, before and after results for the same profile, unmeasured cases, rollback and outstanding dependencies. Include example data with contract changes. When in doubt, extend the existing behaviour tests with the specific case. A speed gain with different matches, a changed order or lower image quality does not count.
 
-## Abhängigkeiten und Zuständigkeit
+## Dependencies and responsibilities
 
-| Auftrag | Start nach | Ergebnis für andere Threads |
+| Task | Start after | Deliverable for other threads |
 | --- | --- | --- |
-| T00 Vertrag und Spezifikation | sofort | Testszenarien, Beispieldaten und Versionen für alle |
-| T01 Messungen | sofort | Wiederholbare Ausgangswerte, Lastprofile und Auswertung |
-| T02 Zeitleiste | sofort | Schnellere Datumsskala im bestehenden Pfad |
-| T03 Android, lokale Liste | sofort | Fortsetzung nach Schlüssel für die lokale Kompaktliste |
-| T04 Erste Seite | sofort | Zerlegung nach SQL-Kosten, gezielte Korrektur bei Nachweis |
-| T05 Vorschaubilder | sofort | Messung und gezielte Priorisierung im Raster |
-| T06 Datenbank | T00, T01, T04 | Geordnete Fenster, Sprungmarken und konsistenter Versionsstand |
-| T07 Serververtrag | T06 | Getesteter, noch nicht aktivierter API-Pfad |
-| T08 Raster | T00, T02 | Fenster und Navigation zunächst mit Testdaten |
-| T09 Auswahl | T00 | Auswahlvertrag und serverseitige Auflösung zunächst isoliert |
-| T10 Aktualisierung und Integration | T07, T08, T09 | Pilot für die ungefilterte Serverbibliothek |
-| T11 Lokale und gemischte Ansicht | T03, T10 | Android mit und ohne Verbindung |
-| T12 Filter | Analyse sofort, Integration nach T07 und T10 | Messbar häufige Filter einzeln freischalten |
-| T13 Große Projekte | T10 | Eigener Pilot für den Arbeitsbereich |
-| T14 Android, Sicherung | sofort | Weniger Hintergrundlast, eigene Messreihe |
-| T15 Abnahme | T01, T05, T10, danach je Erweiterung | Entscheidung pro Plattform und Pfad |
+| T00 Contract and specification | Now | Test scenarios, example data and versions for everyone |
+| T01 Measurements | Now | Repeatable baselines, load profiles and analysis |
+| T02 Timeline | Now | Faster date scale on the existing path |
+| T03 Android local list | Now | Key-based continuation for the local compact list |
+| T04 First page | Now | Breakdown of SQL costs and a targeted fix if supported by evidence |
+| T05 Thumbnails | Now | Measurement and targeted prioritisation in the grid |
+| T06 Database | T00, T01, T04 | Ordered windows, anchors and a consistent revision |
+| T07 Server contract | T06 | Tested API path, still disabled |
+| T08 Grid | T00, T02 | Windows and navigation, initially with test data |
+| T09 Selection | T00 | Selection contract and server-side resolution, initially isolated |
+| T10 Updates and integration | T07, T08, T09 | Pilot for the unfiltered server library |
+| T11 Local and mixed views | T03, T10 | Android with and without a connection |
+| T12 Filters | Analysis now, integration after T07 and T10 | Enable frequently used filters individually based on measurements |
+| T13 Large projects | T10 | Separate pilot for the workspace |
+| T14 Android backup | Now | Less background load, separate measurements |
+| T15 Acceptance | T01, T05, T10, then for each extension | Decision per platform and path |
 
-Die Abhängigkeiten bezeichnen übernommene Commits. Mit den Beispieldaten aus T00 können T08 und T09 gleichzeitig mit T06 arbeiten. T07 besitzt die neuen Leserouten, T09 die Aktionsrouten. T10 allein verbindet diese Teile in `ImageHubBrowser.tsx` und registriert die Fähigkeit im Server. T11 besitzt anschließend die lokale Vermittlung. T12 und T13 können nach T10 unabhängig arbeiten. Änderungen an gemeinsamem Schema oder API-Index nacheinander integrieren. T04 vor T06 und T02 vor T08 übernehmen. Bei Zeitdruck haben T00 bis T05 und die Entscheidung nach der ersten Messreihe Vorrang.
+Dependencies refer to integrated commits. With the example data from T00, T08 and T09 can work alongside T06. T07 owns the new read routes and T09 the action routes. Only T10 connects these parts in `ImageHubBrowser.tsx` and registers the capability on the server. T11 then owns the local mediation layer. T12 and T13 can work independently after T10. Integrate changes to the shared schema or API index one at a time. Integrate T04 before T06 and T02 before T08. If time is short, prioritise T00 through T05 and the decision after the first measurement series.
 
-## T00 Verhalten und Schnittstelle vereinbaren
+## T00 Agree on behaviour and interfaces
 
-**Auftrag** — Schreibe ein OpenSpec-Proposal `windowed-library` mit Design, Aufgaben, Vertragsbeispielen und Deltas. Kein Produktivcode. Kläre explizit den Wechsel vom vollständigen Nachladen zur positionsgenauen Navigation. Vergleiche mit [photo-library](../../../openspec/specs/photo-library/spec.md), [photo-grid](../../../openspec/specs/photo-grid/spec.md), [project-photo-list](../../../openspec/specs/project-photo-list/spec.md), [app-delivery](../../../openspec/specs/app-delivery/spec.md) und dem [Handy-Vertrag](../../../openspec/changes/phone-photos/contract.md). Eine getroffene Architekturentscheidung gehört anschließend in ein ADR.
+**Task** — Write an OpenSpec proposal called `windowed-library` with design, tasks, contract examples and specification deltas. No production code. Explicitly address the switch from loading the full remainder to navigating by exact position. Compare with [photo-library](../../../openspec/specs/photo-library/spec.md), [photo-grid](../../../openspec/specs/photo-grid/spec.md), [project-photo-list](../../../openspec/specs/project-photo-list/spec.md), [app-delivery](../../../openspec/specs/app-delivery/spec.md) and the [phone contract](../../../openspec/changes/phone-photos/contract.md). Once an architecture decision is made, record it in an ADR.
 
-**Abnahme** — Maschinenlesbare Beispiele für Start, Mitte, Ende, leere Liste, Positionssuche per ID, veraltete Revision und ältere Server. Goldene Testliste mit gleichem Zeitstempel, fehlender Aufnahmezeit, Zeitumstellung, RAW/JPEG über einer Seitengrenze, zwei Projektzuordnungen, Foto ohne Projekt, Papierkorb und Konto B. Für jeden Fall Reihenfolge, sichtbare Kacheln, Dateianzahl und Aktionsmenge angeben. Separater Fall mit 200.000 Fotos an einem Tag. Offene Entscheidungen vor T06 protokollieren.
+**Acceptance** — Machine-readable examples for opening, middle, end, empty list, finding a position by ID, stale revision and older servers. A reference list with equal timestamps, missing capture time, daylight saving time change, RAW/JPEG across a page boundary, two project associations, a photo outside any project, trash and account B. Specify order, visible tiles, file count and action targets for each case. Include a separate case with 200,000 photos on one day. Record outstanding decisions before T06.
 
-## T01 Einen messbaren Referenzlauf bauen
+## T01 Build a repeatable baseline
 
-**Auftrag** — Erweitere `backend/tools/benchmark_library.py` oder ergänze ein eigenständiges Werkzeug daneben. Erzeuge für 50k und 200k **verschiedene leere Verzeichnisse**. Prüfe den tatsächlichen Bestand beim Wiederverwenden. Richte den Test für den leeren lokalen Workerstatus ohne Redis ein. Implementiere die Profile und Messpunkte im [Messplan](measurements.md). Lege die UI-Messung in einem separaten Testwerkzeug ab. Keine produktiven Telemetriedaten versenden.
+**Task** — Extend `backend/tools/benchmark_library.py` or add a standalone tool alongside it. Create **separate empty directories** for 50k and 200k. Verify the actual collection size on reuse. Set up the empty local worker status test without Redis. Implement the profiles and measurement points in the [measurement plan](measurements.md). Put UI measurement in a separate test tool. Send no production telemetry.
 
-**Abnahme** — JSON oder CSV mit Revision, Plattform, Cachezustand, Zeit je Phase, komprimierten und entpackten Bytes, Status, Treffern und Stichprobenzahl. Erster Aufruf mit `limit=100`, Rest ab 100, Ziel bei 90 %, Datum, Suche, Bewertung, Details per IDs, Import und Wiederöffnung. Bei 50k darf der Sprung nicht hinter dem letzten Treffer landen. Bei fehlenden Testbildern die Bildzeit als unbekannt ausgeben. Kleine deterministische Funktionsprüfung in CI und dokumentierter Langlauf separat.
+**Acceptance** — JSON or CSV with revision, platform, cache state, time per stage, compressed and decoded bytes, status, matches and sample count. First call with `limit=100`, remainder from 100, destination at 90%, date, search, rating, details by ID, import and reopening. At 50k the jump must land within the results. Report image time as unknown if test images are missing. Run a small deterministic functional check in CI and document the long run separately.
 
-## T02 Datumsskala ohne vollständiges Datumsarray
+## T02 Determine the date scale without a full array of dates
 
-**Auftrag** — In `frontend/src/features/hub/ImageHubBrowser.tsx` den Aufruf von `scaleOf(timeline.map(…))` durch eine bedarfsgesteuerte Folge von `photoDate(tile.primary)` ersetzen. `frontend/src/shared/dateScale.ts` nimmt bereits ein Iterable entgegen. Zeitlogik, gewählte Perioden und Bildreihenfolge beibehalten. Keine Änderung der API und kein zusätzlicher Worker.
+**Task** — In `frontend/src/features/hub/ImageHubBrowser.tsx` replace the call to `scaleOf(timeline.map(…))` with a sequence that produces `photoDate(tile.primary)` on demand. `frontend/src/shared/dateScale.ts` already accepts an iterable. Preserve time logic, selected periods and photo order. No API change or extra worker.
 
-**Abnahme** — Test mit gezählten Getter-Aufrufen für eine mehrjährige Folge, die früh abbricht. Auch identische Tage, Importdatum mitten in der Liste, ungültige Daten, manuell gewähltes Jahr und Listen mit nur einem Monat prüfen. Gleiche Beschriftung und Screenreader-Ausgabe. Im 200k-Lauf die Stufe einzeln messen. Bei einem einzigen Aufnahmetag ist ein vollständiger Durchlauf erlaubt.
+**Acceptance** — Count getter calls in a test of a multi-year sequence that stops early. Also check dates on the same day, an import date in the middle of the list, invalid dates, a manually selected year and lists covering just one month. Preserve labels and screen reader output. Measure the stage separately in the 200k run. A full pass is acceptable when all photos were taken on one day.
 
-## T03 Lokale Android-Liste ohne wachsenden OFFSET lesen
+## T03 Read the local Android list without a growing offset
 
-**Auftrag** — Nur im nach Datum sortierten lokalen Zweig von `frontend/src/shared/library/lists.ts` die Abfrage in `compactPhotos` durch eine spezialisierte Iteration ersetzen. `library.ts::allRows` bleibt für andere Abfragen verfügbar. Nach `taken DESC, id ASC` fortsetzen. NULL-Zeiten explizit als letzte Gruppe behandeln. Auf Android 8 kompatible SQL-Syntax und Bindungsgrenzen aus `rows.ts` beachten. `LibraryDatabase.kt` erst nach einem zweiten Test mit und ohne zusätzlichen Index ändern.
+**Task** — Only in the local date-ordered branch of `frontend/src/shared/library/lists.ts`, replace the query in `compactPhotos` with a specialised iterator. Keep `library.ts::allRows` available for other queries. Continue in `taken DESC, id ASC` order. Explicitly handle NULL times as the last group. Respect Android 8 SQL syntax and the binding limits in `rows.ts`. Change `LibraryDatabase.kt` only after a second test with and without an extra index.
 
-**Abnahme** — Byteweise oder dekodiert gleiche Reihenfolge, Zeiten, Bits, Mitgliedschaften und Paare für 0, 4.999, 5.000, 5.001, 50k und 200k lokale Fotos. Alle Zeitstempel gleich, NULL, Scopewechsel, Abbruch, Upload mit ID-Wechsel und Änderungen zwischen zwei Blöcken testen. Bei Revisionwechsel neu ansetzen. Anzahl der Brückenaufrufe und Zeit getrennt messen. Der Versuch auf dem Pi ersetzt keinen Android-Lauf. T11 übernimmt später die Begrenzung auf den sichtbaren Bereich.
+**Acceptance** — Verify the same order, times, bits, memberships and pairs byte for byte or after decoding for 0, 4,999, 5,000, 5,001, 50k and 200k local photos. Test all timestamps equal, NULL, scope switch, cancellation, upload with an ID change and changes between two blocks. Restart on a revision change. Measure the number of bridge calls and elapsed time separately. An Android run is still required after the Pi experiment. T11 will later limit loading to the visible area.
 
-## T04 Erste Serverantwort und Details zerlegen
+## T04 Break down the first server response and details
 
-**Auftrag** — Mit SQLAlchemy-Ereignissen nur im Test die Zeit von `newest_page`, `library_json`, `pick_limit`, Verknüpfungen, Paaren und Serialisierung trennen. Einstieg in `backend/app/services/{library_lists,library,photo_suggestions,pairing}.py`. 100 erste Fotos und 100 per ID angeforderte Details vergleichen, jeweils mit und ohne Bewertungen, mit und ohne Stapelung. SQLite-Abfrageplan und PostgreSQL-Plan getrennt erfassen.
+**Task** — Use SQLAlchemy events only in tests to separate the time spent in `newest_page`, `library_json`, `pick_limit`, links, pairs and serialisation. Start in `backend/app/services/{library_lists,library,photo_suggestions,pairing}.py`. Compare the first 100 photos and 100 details requested by ID, with and without ratings and with and without stacking. Collect the SQLite and PostgreSQL query plans separately.
 
-**Abnahme** — Die teuerste wiederholte Arbeit identifizieren. Nur mit Profilnachweis korrigieren, etwa über einen beim Schreiben gepflegten Zähler oder ein Histogramm je Konto. Kein globaler Cache mit Ablaufzeit für Bewertungsgrenzen. Tests nach Import, Statuswechsel, Papierkorb, Wiederherstellung und Bewertung. Fehlt ein messbarer Gewinn, nur Profil und Regressionstest abliefern. Bestehende 5k-/30k-Ziele schützen.
+**Acceptance** — Identify the most expensive repeated work. Only apply a fix supported by profiles, such as a counter or histogram maintained on writes per account. Avoid a global expiring cache for rating thresholds. Test after import, status change, trash, restoration and rating. If there is no measurable gain, deliver only the profile and regression test. Protect existing 5k and 30k targets.
 
-## T05 Zeit bis zum scharfen Raster verkürzen
+## T05 Reduce the time to a sharp grid
 
-**Auftrag** — `frontend/src/shared/imageQueue.ts`, `shared/components/GridPicture.tsx`, `shared/hooks/useFastScroll.ts` und `features/hub/components/AssetTile.tsx` unter `frontend/src/` untersuchen. Netzwartezeit, Serverantwort, Decodierung und Anzeige getrennt erfassen. Vorhandene Größenwahl und private versionierte URLs prüfen. Bei nachgewiesener Konkurrenz sichtbare Bilder vor dem Vorlauf einplanen, veraltete Warteaufträge verwerfen und den geöffneten Viewer zuerst bedienen.
+**Task** — Examine `frontend/src/shared/imageQueue.ts` under load alongside three other files under `frontend/src/`, namely `shared/components/GridPicture.tsx`, `shared/hooks/useFastScroll.ts` and `features/hub/components/AssetTile.tsx`. Record network wait, server response, decoding and display separately. Check existing size selection and private versioned URLs. If contention is demonstrated, schedule visible pictures before prefetches, discard stale pending requests and serve the open viewer first.
 
-**Abnahme** — Identische Schärfe und Farben bei DPR 1/2/3. Schnell zum Ende ziehen, zurückspringen, ein Bild öffnen und Cachetreffer nachweisen. Auf WLAN, gedrosseltem Mobilprofil und Loopback mit gleicher Bildauswahl vergleichen. Keine neuen Requests für überflogene Bereiche. Bei aktiviertem Datensparen gelten die vorhandenen Grenzen. Tests für PHOTO-3, FB-14, FB-16 und FB-18. Die Anzahl paralleler Downloads nur mit A/B-Messung ändern.
+**Acceptance** — Identical sharpness and colours at DPR 1/2/3. Drag quickly to the end, jump back, open a picture and demonstrate cache hits. Compare Wi-Fi, a throttled mobile profile and loopback with the same pictures. No new requests for areas passed over. Existing limits apply when data saving is enabled. Test PHOTO-3, FB-14, FB-16 and FB-18. Change the number of concurrent downloads only with A/B measurements.
 
-## T06 Sortierindex und Sprünge auf dem Server
+## T06 Sort index and server-side jumps
 
-**Auftrag** — Baue nach der Entscheidung aus T00 einen isolierten Dienst in `backend/app/services/`. Vergleiche die vorhandenen zwei Datumszweige mit einer schmalen, aktualisierbaren Projektion. Für die neueste Ansicht je Konto müssen die exakte Anzahl und ein Einstieg nahe einer Position bekannt sein. Teste Monatszählungen mit zusätzlichen Grenzen für große Monate gegen feste Blöcke. Speichere keinen dauerhaften absoluten Rang pro Bild. T06 besitzt dabei `models.py`, `schema_utils.py` und die Aktualisierung der Revision bei Schreibvorgängen.
+**Task** — After the decision in T00, build an isolated service in `backend/app/services/`. Compare the existing two date branches with a narrow, updatable projection. For each account’s newest-first view, the exact count and an entry point near a position must be known. Compare monthly counts with extra boundaries for large months against fixed blocks. Avoid storing a permanent absolute rank per picture. T06 owns `models.py`, `schema_utils.py` and revision updates on writes.
 
-**Abnahme** — Erste, mittlere und letzte 100 Treffer stimmen mit der Referenz überein. Tests mit gleichen Mikrosekunden, fehlendem Datum, allen Bildern in einem Monat, geänderter Zeitzone, Löschung und zweitem Konto. SQL-Pläne zeigen begrenzte Arbeit nach bekannter Sprungmarke. Kosten für Aufbau, Schreibvorgänge, Reparatur, Platz und Import auf SQLite und PostgreSQL angeben. Abbruch und Wiederanlauf während des Aufbaus testen. Bis zur Vollständigkeit den alten Lesepfad nutzen. Bei Paaren das vereinbarte Verhalten oder den expliziten Rückfall nachweisen.
+**Acceptance** — The first, middle and last 100 matches agree with the reference. Test identical microseconds, missing date, all photos in one month, changed time zone, deletion and a second account. SQL plans show bounded work after a known anchor. Report build, write, repair, storage and import costs on SQLite and PostgreSQL. Test interruption and resumption during the build. Use the old read path until the build is complete. For pairs, demonstrate the agreed behaviour or explicit fallback.
 
-## T07 Versionierte Fenster-API
+## T07 Versioned window API
 
-**Auftrag** — Implementiere den Leseteil von T00 über dem Dienst aus T06. Eigene Routen und Antworttypen für Übersicht, Fenster und Positionssuche. In `backend/app/routers/hub.py` die vorhandene Filtersemantik wiederverwenden. Vorhandenes `library_json` nur für angeforderte IDs einsetzen und die Kosten messen. Die bisherigen `/assets`- und `/assets/compact`-Verträge unverändert lassen. Noch keine Werbung über `/v1/features`.
+**Task** — Implement the read side of T00 on top of the service from T06. Provide dedicated routes and response types for the overview, windows and position lookup. Reuse the filter semantics in `backend/app/routers/hub.py`. Use the existing `library_json` only for requested IDs and measure its costs. Preserve the existing `/assets` and `/assets/compact` contracts. Do not advertise support via `/v1/features` yet.
 
-**Abnahme** — Vertragstests für erste/letzte Position, leere Treffer, Rückwärtsblättern, maximal erlaubte Fenstergröße, ungültige Kombinationen, veraltete Revision und fremde Anker. Bei einer Änderung zwischen Positions- und Detailabfrage nie gemischte Generationen zurückgeben. Keine Anfrage im Pilot darf alle IDs eines Kontos im Arbeitsspeicher aufbauen. API-Beispiele und Fehlercodes für T08 und T10 bereitstellen.
+**Acceptance** — Contract tests for first and last position, no matches, paging backwards, maximum window size, invalid combinations, stale revision and anchors belonging to other accounts. Never return mixed generations if data changes between position and detail queries. No pilot request may build all IDs of an account in memory. Provide API examples and error codes for T08 and T10.
 
-## T08 Positionsbasiertes Raster mit begrenztem Speicher
+## T08 Position-based grid with bounded memory
 
-**Auftrag** — In `frontend/src/features/hub/` ein separates Datenmodell und einen Adapter für `components/VirtualizedAssetGrid.tsx` entwickeln. Nutze `useVisibleRange` weiter. Trenne `itemCount` von den vorhandenen Kacheln. Baue Testdaten nach T00 ein. Teile laufende Anfragen pro Fenster, begrenze Vorlauf und Cache, brich überholte Anfragen ab. Neue Netzwerkaufrufe gehören nach `frontend/src/shared/api/`. `ImageHubBrowser.tsx` erst in T10 umschalten.
+**Task** — In `frontend/src/features/hub/` develop a separate data model and adapter for `components/VirtualizedAssetGrid.tsx`. Keep using `useVisibleRange`. Separate `itemCount` from the tiles currently available. Include test data from T00. Share running requests per window, limit prefetching and cache size, and cancel obsolete requests. Put new network calls in `frontend/src/shared/api/`. Wait until T10 to switch `ImageHubBrowser.tsx`.
 
-**Abnahme** — Test mit 200k logischen Einträgen, Sprung zu 90 %, Ende, Tastatur, Zurück aus dem Viewer, Pinch und Drehung. Unbekannte Positionen behalten ihre Größe und erhalten keine falsche ID. Ein Fokus auf eine ungeladene Kachel wird nach dem Laden korrekt gesetzt. Schnelles Ziehen erzeugt nur Anfragen für den Zielbereich nach dem Loslassen. Zehn Hin- und Rücksprünge bleiben im vereinbarten Cachebudget. Fehler rechts und links unabhängig behandeln, sichtbare Daten bei Fehler behalten, kein automatisches Wiederholen durch Scrollen.
+**Acceptance** — Test 200k logical entries, jumps to 90% and the end, keyboard navigation, returning from the viewer, pinch and rotation. Unknown positions retain their size and receive no incorrect ID. Set focus correctly once a requested tile loads. Fast dragging generates requests only for the destination area on release. Ten jumps back and forth remain within the agreed cache budget. Handle errors on either side independently, keep visible data on failure and prevent automatic retries on scroll.
 
-## T09 Vollständige Auswahl trotz unvollständigem Raster
+## T09 Complete selection with a partially loaded grid
 
-**Auftrag** — Definiere in separaten Modulen eine Auswahl aus expliziten IDs, Bereichen oder allen Treffern minus Ausnahmen. Binde sie an Konto, Abfrage und Revision. Implementiere eine serverseitige, begrenzte Auflösung mit exakter Vorschau und einen ersten End-to-End-Fall für das Hinzufügen zu einem Projekt. Den Bestand bei der Ausführung erneut prüfen. Aktionsgrenzen, Paarregeln und Rückgängig-Verhalten dokumentieren. Mit T07 nur Vertragsdaten teilen.
+**Task** — In separate modules define a selection of explicit IDs, ranges or all matches minus exceptions. Bind it to account, query and revision. Implement bounded server-side resolution with an exact preview and a first end-to-end case for adding to a project. Check the collection again on execution. Document action limits, pairing rules and undo behaviour. Share only contract data with T07.
 
-**Abnahme** — Ctrl+A, Shift über Lücken, Auswahl aufheben, bereits verknüpfte Bilder, halbes Paar, geschlossener Stapel und neuer Import nach Bestätigung. Bei geänderten Mengen erneute Vorschau, keine stillen Teilaktionen. Kein Versand von 200k IDs in einer Anfrage. Für noch nicht migrierte Aktionen ausdrücklich den bisherigen vollständigen Ablauf nutzen oder die Ansicht im bisherigen Modus lassen. Keine zusätzliche Lösch- oder Exportfreigabe. Eigener Test für abgelaufenen Kontext und Konto B.
+**Acceptance** — Test Ctrl+A, Shift across gaps, clearing selection, photos already linked, half a pair, a closed stack and a new import after confirmation. Preview again when the set changes. No silent partial actions. Never send 200k IDs in one request. For actions awaiting migration, explicitly use the previous complete flow or leave the view in its existing mode. No additional permission to delete or export. Include a dedicated test for expired context and account B.
 
-## T10 Serverbibliothek einschalten und Änderungen einarbeiten
+## T10 Enable the server library and apply changes
 
-**Auftrag** — Erst hier T07 bis T09 in `frontend/src/features/hub/ImageHubBrowser.tsx`, `libraryUpdates.ts`, `frontend/src/app/pages.ts`, `frontend/src/shared/api/early.ts` und `backend/app/features.py` verbinden. Ersten Pilot auf die vereinbarte Teilmenge begrenzen. Laufende und gespeicherte Anfragen nach Konto, Quelle, Filtern, Sortierung und Revision trennen. `/changes` weiterverwenden. Änderungen am sichtbaren Ausschnitt direkt einarbeiten, bei Positionswechsel anhand der obersten sichtbaren ID neu verankern.
+**Task** — This is where T07 to T09 come together in `frontend/src/features/hub/ImageHubBrowser.tsx`, `libraryUpdates.ts`, `frontend/src/app/pages.ts`, `frontend/src/shared/api/early.ts` and `backend/app/features.py`. Limit the first pilot to the agreed subset. Separate running and stored requests by account, source, filters, order and revision. Continue using `/changes`. Apply changes to the visible range directly. When positions move, anchor again using the top visible ID.
 
-**Abnahme** — Ein Direktlink lädt die ersten Fotos einmal. Auch bei langsamer Anmeldung kein serieller Zusatzaufruf vor der ersten Seite. Tests mit 1, 400, 401 und über 2.000 Änderungen, gleicher Gesamtzahl bei Tausch, verspäteten Antworten, ausgeblendetem Tab und Offline-Rückkehr. Import darf keinen dauernden Neustart auslösen. Nach Abmeldung keine Daten im nächsten Konto. Mit deaktiviertem Pilot, altem Server oder nicht unterstützter Quelle funktioniert der frühere Pfad. T15 prüft diesen Stand vor einer breiteren Freigabe.
+**Acceptance** — A direct link loads the first photos once. Even with slow login, avoid an extra sequential call before the first page. Test 1, 400, 401 and more than 2,000 changes, a swap with an unchanged total, late responses, a hidden tab and returning from offline use. Import must avoid a continuous restart loop. After logout no data appears in the next account. The previous path works with the pilot disabled, an older server or an unsupported source. T15 checks this state before wider rollout.
 
-## T11 Android mit lokalen und entfernten Fotos
+## T11 Android with local and remote photos
 
-**Auftrag** — Hinter `shared/api/send.ts` den neuen Lesepfad in `frontend/src/shared/library/{answer,lists,library,photos}.ts` anbieten. Zuerst lokaler Alleinbetrieb, dann gemischter Betrieb. Lokale und entfernte Fortsetzung nur nach tatsächlich verbrauchten Elementen verschieben. ID-Wechsel, vorgemerkte Bearbeitungen, Scope, lokale Revision und Serverrevision getrennt führen. Für nicht exakt auflösbare Mischungen explizit den bewährten Pfad beibehalten.
+**Task** — Behind `shared/api/send.ts`, offer the new read path in `frontend/src/shared/library/{answer,lists,library,photos}.ts`. Start with local standalone operation, then support mixed operation. Advance local and remote continuation keys only by the items actually consumed. Track ID changes, pending edits, scope, local revision and server revision separately. Explicitly keep the proven path for combinations that cannot be resolved exactly.
 
-**Abnahme** — Geteilte Testfälle mit echter API und lokaler Antwort. Offline, Wiederverbindung, ältere API, Upload und zugewiesene ID, doppelte Datei, Zeitzonendifferenz, gelöschtes Foto, Kontowechsel mitten im Abruf. Bei 20k lokal plus 180k entfernt muss die Referenzreihenfolge stimmen. Keine Übertragung aller lokalen Zeilen beim ersten Bildschirm im aktivierten Fensterpfad. Die Messung nennt Brückenaufrufe, Bytes, Zeit, Speicher und getestete Geräte.
+**Acceptance** — Shared test cases with real API and local responses. Test offline use, reconnection, older API, upload and assigned ID, duplicate file, time zone difference, deleted photo and an account switch during retrieval. With 20k local plus 180k remote photos, match the reference order. With windowed loading enabled, the first screen must avoid transferring all local rows. Report bridge calls, bytes, time, memory and tested devices.
 
-## T12 Sterne, Suche und weitere Filter
+## T12 Stars, search and other filters
 
-**Sofort möglich** — Die drei Teile von `list_hub_facets` einzeln messen. Der Aufruf war im 200k-Lauf mit 1.988 ms Prozess-CPU die teuerste Anfrage. Vergleiche Kamera, Objektiv und `subjects.count_kinds` mit und ohne Erkennungsdaten. Prüfe, ob tatsächlich nur die vorgesehenen Indizes und Spalten gelesen werden. Teste eine gezielte Abfrageänderung vor einem neuen Cache. Dieser Teil kann unabhängig von T07 und T10 als separater PR abgeschlossen werden.
+**Can start now** — Measure the three parts of `list_hub_facets` individually. In the 200k run, this was the most expensive request at 1,988 ms of process CPU time. Compare camera, lens and `subjects.count_kinds` with and without recognition data. Check whether the queries really read only the intended indexes and columns. Try a targeted query change before a new cache. This part can be completed in a separate PR independently of T07 and T10.
 
-**Integration nach T10** — Profile aus T01 je Filter getrennt auswerten. Zuerst die teuerste häufige Kombination in `backend/app/routers/hub.py`, `services/photo_index.py`, `services/photo_suggestions.py` und `services/library_lists.py` unter `backend/app/` bearbeiten. Anzahl und erste Treffer separat messen. Nur für belegte Engpässe eine persistierte Zusammenfassung oder einen Suchindex erproben. Noch nicht unterstützte Filter bleiben beim aktuellen Ablauf.
+**Integration after T10** — Evaluate profiles from T01 per filter. First address the most expensive common combination in `backend/app/routers/hub.py`, `services/photo_index.py`, `services/photo_suggestions.py` and `services/library_lists.py` under `backend/app/`. Measure count and first matches separately. Try a stored summary or search index only for demonstrated bottlenecks. Keep the existing flow for unsupported filters.
 
-**Abnahme** — Automatischer Vergleich aller Treffer-IDs, Reihenfolge und Anzahl gegen den alten Pfad. Vier oder mehr Sterne, manuelle Entscheidungen vor KI, mehrere Projekte, Teilwörter, ein und zwei Zeichen, Umlaute, Monate, Ordner, umbenannte Projekte, Nulltreffer, kombinierte Filter und zwei Konten. Trefferzahlen bleiben exakt. SQLite ohne optionale Erweiterungen und PostgreSQL ohne Zusatzrechte bleiben funktionsfähig. Import- und Speichermehrkosten angeben.
+**Acceptance** — Automatically compare all matching IDs, order and count against the old path. Test four stars or more, manual decisions taking precedence over AI, several projects, partial words, one and two characters, umlauts, months, folders, renamed projects, no matches, combined filters and two accounts. Counts remain exact. SQLite without optional extensions and PostgreSQL without extra privileges must continue to work. Report additional import and storage costs.
 
-## T13 Große Einzelprojekte separat behandeln
+## T13 Treat large individual projects separately
 
-**Auftrag** — `backend/tools/benchmark_project.py` mit korrekt dimensionierter Gesamtbibliothek ausführen. `frontend/src/features/workspace/ProjectWorkspace.tsx`, `frontend/src/shared/api/assets.ts` und `backend/app/services/assets.py` untersuchen. Für große Projekte den geordneten Ausschnitt samt bekannten Bearbeitungen liefern. Die 200 ersten Dateien und das bisherige Verhalten kleiner Projekte schützen. Die Projektlogik für Stapel, Bearbeitungen und Auswahl ausdrücklich modellieren.
+**Task** — Run `backend/tools/benchmark_project.py` with a correctly sized overall library. Examine `frontend/src/features/workspace/ProjectWorkspace.tsx`, `frontend/src/shared/api/assets.ts` and `backend/app/services/assets.py`. For large projects, deliver the ordered range with known edits. Protect the first 200 files and existing behaviour of small projects. Model project logic for stacks, edits and selection explicitly.
 
-**Abnahme** — 5.000, 10.900 und 50.000 Projektdateien mit Paaren und manuellen Stapeln. Erste Ansicht, Sortierwechsel ohne erneute Detailflut, Tastatur, Zeitfilter, Auswahl, Filmstreifen und Export aller Bilder prüfen. Die Anzeige trennt Dateien und sichtbare Fotos. Eine laufende Bearbeitung bleibt nach verspäteter Antwort bestehen. `openLargeProject.test.tsx` erweitern. Ein Projekt mit 200k Dateien ist ein eigener Belastungstest.
+**Acceptance** — Test 5,000, 10,900 and 50,000 project files including pairs and manual stacks. Check the first view, changing order without another flood of detail requests, keyboard, date filters, selection, filmstrip and export of all photos. The display distinguishes files from visible photos. An edit in progress survives a late response. Extend `openLargeProject.test.tsx`. A project with 200k files is a separate load test.
 
-## T14 Android-Sicherung vom Öffnen entkoppeln
+## T14 Decouple Android backup from opening the library
 
-**Auftrag** — Übernimm den bereits offenen Punkt [phone-photos 10.2](../../../openspec/changes/phone-photos/tasks.md). In `mobile/android/app/src/main/kotlin/io/github/jome92/arciva/backup/` die Aufrufe von `PhoneMedia.kt`, `BackupRun.kt` und `BackupQueue.kt` profilieren. Prüfe Wiederverwendung des inkrementellen Galerieabgleichs aus `library/Library.kt`. Keine Änderung des TypeScript-Listenvertrags. Diese Arbeit ist unabhängig vom Fensterprojekt.
+**Task** — Take on the existing open item [phone-photos 10.2](../../../openspec/changes/phone-photos/tasks.md). In `mobile/android/app/src/main/kotlin/io/github/jome92/arciva/backup/`, profile calls from `PhoneMedia.kt`, `BackupRun.kt` and `BackupQueue.kt`. Check whether the incremental gallery comparison in `library/Library.kt` can be reused. Keep the TypeScript list contract unchanged. This work is independent of the window project.
 
-**Abnahme** — Ohne Änderung kein erneutes Lesen aller Metadaten auf unterstützten Geräten. Vergleich mit 50k Fotos und 0, 1, 100 neuen Dateien. Veränderte Berechtigung, entfernte Speicherkarte, MediaStore-Wechsel, geänderte Regel, Abbruch, Löschung und Android ohne Generationen testen. Bei Unsicherheit sicher neu abgleichen. Im Vordergrund Zeit bis zum Raster während der Sicherung messen. Die Sicherung darf keine Datei überspringen oder entfernte Fotos wiederherstellen.
+**Acceptance** — On supported devices, avoid rereading all metadata when nothing has changed. Compare 50k photos with 0, 1 and 100 new files. Test changed permissions, removed memory card, MediaStore change, changed rule, interruption, deletion and Android without generation numbers. Reconcile again safely when uncertain. Measure foreground time to the grid during backup. Backup must never skip a file or restore removed photos.
 
-## T15 Plattformabnahme und Rücknahme
+## T15 Platform acceptance and rollback
 
-**Auftrag** — Spiele die [Testmatrix](measurements.md) für T10 und anschließend je aktiviertem Pfad nach. Nenne Gerät, Browser-Engine, Server, Datenbank, Netz, Corpus und Revision in jedem Ergebnis. Veröffentliche nur aggregierte Werte. Keine persönlichen Bilder oder Protokolle mit Identifikatoren. Halte den alten Pfad während der Erprobung verfügbar.
+**Task** — Run the [test matrix](measurements.md) for T10 and then for each enabled path. Record device, browser engine, server, database, network, dataset and revision in every result. Publish only aggregate figures. No personal pictures or logs with identifiers. Keep the old path available throughout the trial.
 
-**Abnahme** — Eine Freigabeentscheidung pro Profil mit Vorher/Nachher, Streuung und bekannten Ausnahmen. Ungetestete Plattformen als offen markieren. Rücknahme mit laufendem Import und Offline-Änderungen erproben. Bei abweichenden Treffern, fremden Daten, unvollständiger Aktion, Bildqualitätsverlust oder anhaltendem Speicherwachstum den betroffenen Pfad deaktiviert lassen. Erst nach dokumentierter Abnahme die konkrete Änderung in das Benutzerhandbuch aufnehmen.
+**Acceptance** — A release decision for each profile with before and after measurements, variability and known exceptions. Mark untested platforms as open. Practise rollback with a running import and offline changes. Leave the affected path disabled for mismatched results, data from another account, incomplete actions, image quality loss or sustained memory growth. Add the specific change to the user guide only after documented acceptance.

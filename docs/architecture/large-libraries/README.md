@@ -1,131 +1,131 @@
-# Arciva mit 50.000 und 200.000 Bildern
+# Arciva with 50,000 and 200,000 photos
 
-**Architekturbericht · 29. Dezember 2026 · Analyse von `develop` · keine Produktänderung**
+**Architecture report · 29 December 2026 · Analysis of `develop` · No product changes**
 
-[16 Aufträge für einzelne Threads](threads.md) · [Architektur und API-Entwurf](design.md) · [Messprotokoll und Gerätetests](measurements.md)
+[16 tasks for separate threads](threads.md) · [Architecture and API design](design.md) · [Measurements and device tests](measurements.md)
 
-## Empfehlung
+## Recommendation
 
-Die erste Fotoreihe soll sofort benutzbar sein. Wer danach ans Ende einer Bibliothek springt, soll direkt die letzten Bilder bekommen. Das heutige Raster zeichnet bereits nur die Kacheln in Bildschirmnähe. Für die Navigation lädt Arciva jedoch kurz nach dem Öffnen eine Liste sämtlicher übriger Dateien. Diese zweite Phase verursacht bei 200.000 Bildern **6,66 MB allein für Positionen, Zeiten und Typen**, bevor die Vorschaubilder für einen Sprung hinzukommen.
+The first row of photos should be usable immediately. Anyone who then jumps to the end of the library should get the last photos directly. The grid already draws only tiles near the screen. To support navigation, Arciva also loads a list of every remaining file shortly after opening the library. With 200,000 photos, this second phase transfers **6.66 MB for positions, times and types alone**, before the thumbnails at the destination of a jump.
 
-Ich empfehle zwei Schritte. Zuerst die Arbeit im bestehenden Ablauf verringern, insbesondere die Datumsberechnung im Client, tiefe lokale SQLite-Abfragen auf Android und wiederholte Abfragen für die erste Seite. Parallel die Zeit bis zum tatsächlich sichtbaren Foto messen. Danach für große, ungefilterte Serverbibliotheken erproben, ob eine kleine Positionsübersicht und gezielt geladene Ausschnitte die vereinbarten Ziele erreichen. Für kleine Listen sowie noch nicht unterstützte Ansichten bleibt der bestehende Pfad verfügbar.
+I recommend two steps. First, reduce the work in the existing flow, particularly date calculations on the client, deep SQLite queries on Android and repeated queries for the first page. In parallel, measure how long it takes for a photo to appear on screen. Then, for large unfiltered server libraries, test whether a small overview of positions and loading specific ranges on demand meet the agreed targets. Keep the existing path available for small lists and views that the new path does not yet support.
 
-**Mit diesen vier Aufträgen beginnen**
+**Start with these four tasks**
 
-| Thread | Erste Lieferung | Warum jetzt |
+| Thread | First deliverable | Why now |
 | --- | --- | --- |
-| [T01](threads.md#t01-einen-messbaren-referenzlauf-bauen) | Gleiche Messung von der Eingabe bis zu den sichtbaren Bildern auf allen Geräten | Trennt Serverwartezeit, Transport, Clientarbeit und Bildaufbau |
-| [T02](threads.md#t02-datumsskala-ohne-vollständiges-datumsarray) | Datumswerte nur so lange erzeugen, bis die Skala feststeht | Kleine Änderung, für Browser, Desktop und Handy gemeinsam |
-| [T03](threads.md#t03-lokale-android-liste-ohne-wachsenden-offset-lesen) | Lokale Blöcke nach dem letzten Schlüssel weiterlesen | Starker Effekt im isolierten SQL-Test, keine neue API nötig |
-| [T00](threads.md#t00-verhalten-und-schnittstelle-vereinbaren) | Spezifikation und Beispieldaten für positionsgenaues Nachladen | Entkoppelt die spätere Arbeit an Server, Raster und Auswahl |
+| [T01](threads.md#t01-build-a-repeatable-baseline) | Measure from input to visible pictures the same way on every device | Separate server wait, transfer, client work and drawing the pictures |
+| [T02](threads.md#t02-determine-the-date-scale-without-a-full-array-of-dates) | Produce dates only until the scale is known | One small change shared by browsers, desktop and phones |
+| [T03](threads.md#t03-read-the-local-android-list-without-a-growing-offset) | Continue reading local blocks from the last key | Large effect in the isolated SQL test, no new API needed |
+| [T00](threads.md#t00-agree-on-behaviour-and-interfaces) | Specification and sample data for loading by position | Let work on the server, grid and selection proceed independently later |
 
-Bei freien Kapazitäten T04 für die erste Serverantwort und T05 für Vorschaubilder vorziehen. Die Analyse der Filterwerte aus T12 kann ebenfalls sofort beginnen. Die übrigen Aufträge hängen von Messergebnis und Plattform ab.
+If capacity permits, bring forward T04 for the first server response and T05 for thumbnails. The analysis of filter values in T12 can also start immediately. The other tasks depend on the measurements and platform.
 
-## Was die Messungen zeigen
+## What the measurements show
 
-Auf einem Raspberry Pi 5 mit SQLite, synthetischen Fotodaten und einer parallel stark genutzten Maschine. Messstand `6a47146fd`. Die nachfolgende Änderung in `develop` bis `513ca81f5` betrifft auf Android unter anderem die Erkennung von Änderungen an entfernten Fotos. Die hier gemessenen Abfragen und die Server- und Webpfade blieben gleich. Details und Grenzen in der [Methodik](measurements.md).
+We used a Raspberry Pi 5 with SQLite and synthetic photo data while the machine was under heavy concurrent load. We measured `6a47146fd`. The subsequent change on `develop` up to `513ca81f5` affects, among other things, how Android detects changes to removed photos. The queries measured here and the server and web paths stayed the same. See the [method](measurements.md) for details and limitations.
 
-| Übertragung im tatsächlichen Listenformat | 50.000 Dateien | 200.000 Dateien |
+| Transfer in the actual list format | 50,000 files | 200,000 files |
 | --- | ---: | ---: |
-| Erste 100 Einträge, gzip | 8.157 B | 7.985 B |
-| Erste 100 Einträge, entpackt | 54.287 B | 54.014 B |
-| Kompaktliste ab Position 100 | 1.663.436 B | 6.663.438 B |
-| Reine Übertragungsdauer des Rests bei 10 Mbit/s, berechnet | 1,33 s | 5,33 s |
-| Reine Übertragungsdauer des Rests bei 100 Mbit/s, berechnet | 0,13 s | 0,53 s |
+| First 100 entries, gzip | 8,157 B | 7,985 B |
+| First 100 entries, uncompressed | 54,287 B | 54,014 B |
+| Compact list from position 100 | 1,663,436 B | 6,663,438 B |
+| Transfer time alone for the remainder at 10 Mbit/s, calculated | 1.33 s | 5.33 s |
+| Transfer time alone for the remainder at 100 Mbit/s, calculated | 0.13 s | 0.53 s |
 
-Die beiden letzten Zeilen sind `Bytes × 8 / Bitrate`. Sie setzen volle Nutzbandbreite voraus, ohne Protokollaufwand oder weitere Nutzer. 5,33 Sekunden sind **keine gemessene Wartezeit bis zum ersten Foto**. Die ersten Bilder können längst sichtbar sein. Währenddessen konkurriert die zweite Antwort um Bandbreite, Rechenzeit und Speicher. Paare und Projektmitgliedschaften können die Antwort vergrößern. Ein Proxy kann sie zusätzlich komprimieren.
+The last two rows use `bytes × 8 / bit rate`. They assume full usable bandwidth, with no protocol overhead or other users. **The estimate of 5.33 seconds covers only the transfer of the remaining list.** The first pictures may already be visible. Meanwhile the second response competes for bandwidth, CPU time and memory. Pairs and project membership can increase the response size. A proxy may compress it further.
 
-### Auf dem Server
+### On the server
 
-Median in Millisekunden. Die verstrichene Zeit enthält auch Wartezeiten durch gleichzeitig laufende Prozesse. Die Prozess-CPU-Zeit ist für den Vergleich der Rechenarbeit aussagekräftiger. Beide Angaben stammen aus denselben fünf Messungen je Aufruf. [Einzelwerte als CSV](results.csv).
+Medians in milliseconds. Elapsed time includes waits due to other running processes. Process CPU time gives a better comparison of computational work. Both figures come from the same five measurements per request. [Individual values as CSV](results.csv).
 
-| Anfrage | 50k Zeit | 50k CPU | 200k Zeit | 200k CPU |
+| Request | 50k elapsed | 50k CPU | 200k elapsed | 200k CPU |
 | --- | ---: | ---: | ---: | ---: |
-| Erste 100 Einträge | 283,2 | 77,2 | 725,1 | 139,9 |
-| Kompaktliste ab 100 | 902,6 | 341,0 | 2.811,0 | 1.268,9 |
-| Nur Anzahl | 51,2 | 19,2 | 68,8 | 38,4 |
-| 100 Einträge ab 90 % per Offset | 240,5 | 145,1 | 1.383,3 | 461,0 |
-| Mindestens vier Sterne | 754,8 | 338,4 | 3.287,0 | 1.584,3 |
-| Suche „canon“ | 178,4 | 94,5 | 600,8 | 214,8 |
-| Suche „zebra“, kein Treffer | 45,1 | 38,7 | 344,6 | 98,2 |
-| Jahresübersicht | 113,5 | 88,5 | 1.374,3 | 325,2 |
-| Filterwerte (Facetten) | 1.382,7 | 311,9 | 5.102,6 | 1.987,6 |
-| Änderungen ohne neue Fotos | 45,1 | 32,6 | 195,7 | 34,1 |
+| First 100 entries | 283.2 | 77.2 | 725.1 | 139.9 |
+| Compact list from 100 | 902.6 | 341.0 | 2,811.0 | 1,268.9 |
+| Count only | 51.2 | 19.2 | 68.8 | 38.4 |
+| 100 entries from 90% by offset | 240.5 | 145.1 | 1,383.3 | 461.0 |
+| At least four stars | 754.8 | 338.4 | 3,287.0 | 1,584.3 |
+| Search for “canon” | 178.4 | 94.5 | 600.8 | 214.8 |
+| Search for “zebra”, no matches | 45.1 | 38.7 | 344.6 | 98.2 |
+| Overview of years | 113.5 | 88.5 | 1,374.3 | 325.2 |
+| Filter values (facets) | 1,382.7 | 311.9 | 5,102.6 | 1,987.6 |
+| Changes with no new photos | 45.1 | 32.6 | 195.7 | 34.1 |
 
-Bei 200k lag die erste Seite zwischen 509 und 1.312 ms. Die Maschine war so stark ausgelastet, dass sich aus diesen Werten keine Leerlaufgeschwindigkeit ableiten lässt. Die Kompaktliste benötigte bei 200k rund neunmal so viel Prozess-CPU-Zeit wie die erste Seite. **Die Filterwerte waren mit rund zwei CPU-Sekunden die teuerste gemessene Einzelabfrage.** Sie sind bei geschlossenen Filtern normalerweise nicht Teil des Starts. Deshalb kann T12 die Abfragen für Kamera, Objektiv und erkannte Dinge sofort separat profilieren. Die Sterneabfrage ist der nächste Kandidat.
+At 200k, the first page took between 509 and 1,312 ms. The machine was too busy to infer performance at idle. The compact list used about nine times the process CPU time of the first page at 200k. **Filter values were the most expensive single request measured, at around two CPU seconds.** They are normally outside the opening path when the filters are closed. T12 can therefore profile the queries for cameras, lenses and recognised things separately starting now. The star rating query is the next candidate.
 
-Der Abruf ab 90 % per Offset simuliert eine mögliche Alternative. Im aktuellen Ablauf fordert ein Sprung nach dem Laden der Kompaktliste die Details sichtbarer IDs an. Die Zeile beschreibt daher keine gemessene Scrollzeit.
+The offset request at 90% simulates a possible alternative. In the current flow, a jump after the compact list loads requests details for visible IDs. Actual scrolling time remains to be measured separately.
 
-### Im Client
+### On the client
 
-Median in Millisekunden für die isolierten TypeScript-Funktionen unter Node auf demselben Pi. Kein Browser- oder Handytest. Die ersten 100 Fotos waren bereits eingelesen.
+Medians in milliseconds for the isolated TypeScript functions under Node on the same Pi. The test excluded browsers and phones. The first 100 photos had already been read.
 
-| Arbeit nach Erhalt der Kompaktliste | 50k | 200k |
+| Work after receiving the compact list | 50k | 200k |
 | --- | ---: | ---: |
-| Einlesen und Entpacken | 47,2 | 457,1 |
-| Zusammenführen und Gruppieren | 112,4 | 653,6 |
-| Datumsskala mit vollständigem Array | 268,7 | 703,0 |
-| Datumsskala mit bedarfsgesteuerter Folge, Versuch | 11,1 | 58,3 |
-| Gesamt mit vollständigem Array | 440,3 | 1.402,1 |
+| Parse and unpack | 47.2 | 457.1 |
+| Combine and group | 112.4 | 653.6 |
+| Date scale with a full array | 268.7 | 703.0 |
+| Date scale with dates produced on demand, experiment | 11.1 | 58.3 |
+| Total with the full array | 440.3 | 1,402.1 |
 
-Die Gesamtzeit ist der Median der Summen je Durchlauf. Die einzelnen Mediane lassen sich nicht addieren. Die [Skalenfunktion](../../../frontend/src/shared/dateScale.ts) kann abbrechen, sobald der Zeitraum groß genug ist. Heute erzeugt der Aufrufer zuvor für alle Kacheln Datumswerte. Die Variante mit einem Generator ergab dieselbe Beschriftung. Bei mehrjährigen Beständen ist sie ein guter erster Versuch. Auch wenn sie sich im Browser bewährt, bleiben Entpacken, Gruppieren und die Zahl der Objekte proportional zur Bibliotheksgröße.
+The total is the median of the sums per run. Adding the individual medians gives a different result. The [scale function](../../../frontend/src/shared/dateScale.ts) can stop as soon as the time span is large enough. Today its caller first produces dates for all tiles. A generator produced the same label. It is worth trying first for collections spanning several years. Even if it works well in the browser, unpacking, grouping and the number of objects still grow in proportion to library size.
 
-### Auf dem Handy
+### On the phone
 
-Im [lokalen SQLite-Versuch](measurements.md) für 200k Einträge sank die Dauer eines vollständigen Durchlaufs von **3,84 s auf 0,53 s** bei unverändertem Index. Das sind rund 86 % weniger Zeit für diesen Teil. Bei 50k waren es 374 ms und 134 ms. Gemessen wurde die SQL-Abfolge mit Python auf dem Pi, ohne Android und ohne native Schnittstelle. Für den Umbau ist besonders wichtig, dass selbst die schnellere Variante noch 41 Aufrufe für eine vollständige 200k-Liste braucht.
+In the [local SQLite experiment](measurements.md) with 200k entries, the time for a complete pass dropped from **3.84 s to 0.53 s** with the same index. That saves about 86% of the time for this step. At 50k the figures were 374 ms and 134 ms. We measured the SQL sequence with Python on the Pi, without Android or its native bridge. One important point for the redesign is that even the faster variant still needs 41 calls for a complete 200k list.
 
-Ein [früherer Arciva-Gerätetest](../../../openspec/changes/phone-photos/tasks.md) mit 50.000 generierten Fotos auf dem Redmi A3 nennt 17 ms pro Frame im Median, 50 ms am 95. Perzentil und 2,3 bis 2,8 s bis zu allen Bildern nach einem Sprung. Ein anderer dort dokumentierter Lauf brauchte im geschlossenen Zustand 16,5 s für das Einlesen der Galerie und weitere 7,6 s für den Abgleich. Diese Werte betreffen andere Vorgänge als das Öffnen der Bibliothek. T05 behandelt den Sprung, T14 die Sicherung.
+An [earlier Arciva device test](../../../openspec/changes/phone-photos/tasks.md) with 50,000 generated photos on a Redmi A3 reported 17 ms per frame at the median, 50 ms at the 95th percentile and 2.3 to 2.8 s for all pictures to appear after a jump. Another run documented there took 16.5 s to read the gallery and a further 7.6 s to compare it with the library while the app was closed. These operations are separate from opening the library. T05 covers the jump and T14 covers backup.
 
-## Wo die Arbeit heute anfällt
+## Where the work happens today
 
-| Abschnitt | Heutiger Code | Konsequenz für den Umbau |
+| Stage | Current code | Implications for the redesign |
 | --- | --- | --- |
-| Öffnen | [pages.ts](../../../frontend/src/app/pages.ts) startet Login, Seitencode und erste Daten früh. [hub.ts](../../../frontend/src/shared/api/hub.ts) verwendet 100. | Parallelität bewahren und keinen zusätzlichen Pflichtaufruf vor das erste Bild setzen. |
-| Erste Seite | [hub.py](../../../backend/app/routers/hub.py) wählt je nach Filtern unterschiedliche Pfade. [library_lists.py](../../../backend/app/services/library_lists.py) zählt auch für die erste Seite. [library.py](../../../backend/app/services/library.py) lädt Angaben zu Projekten, Paaren und Bewertungen. | Auch ein Limit von 100 begrenzt die Arbeit zur Bestimmung der Gesamtzahl und Bewertungsschwelle nicht. T04 misst die Anteile. |
-| Nachladen | [ImageHubBrowser.tsx](../../../frontend/src/features/hub/ImageHubBrowser.tsx) ruft automatisch die Folgeseite ab. Ab 5.001 verbleibenden Treffern wird die gesamte Restliste kompakt geliefert. | Ein Benutzer, der nur das neueste Foto öffnet, kann bereits die vollständige Liste angefordert haben. |
-| Verpacken | [compact_list](../../../backend/app/services/library_lists.py) liest die sortierten Zeilen vollständig ein und schneidet erst danach ab. UUID, Zeit und Typ belegen 16 + 8 + 1 Bytes vor Base64. [main.py](../../../backend/app/main.py) nimmt `/compact` von gzip aus. | Selbst ein großer `cursor` macht diesen Endpunkt nicht zu einer begrenzten Abfrage. |
-| Raster | [lightPhotos.ts](../../../frontend/src/features/hub/lightPhotos.ts) erzeugt je Eintrag ein Objekt. [utils.ts](../../../frontend/src/features/hub/utils.ts) bildet Kacheln und Paare. Nur [die Zeichnung](../../../frontend/src/features/hub/components/VirtualizedAssetGrid.tsx) ist bereits auf den sichtbaren Bereich und Vorlauf beschränkt. | Datenhaltung und Sortierung zusätzlich begrenzen. Bestehende Detailbündelung mit maximal 100 IDs, zwei gleichzeitigen Anfragen und 30 ms Sammelzeit als Vergleich behalten. |
-| Android | [lists.ts](../../../frontend/src/shared/library/lists.ts) kombiniert lokales und entferntes Material. Die lokale Kompaktliste läuft in Schritten von 5.000 durch [allRows](../../../frontend/src/shared/library/library.ts), schneidet danach ab und packt erneut. | Erst wachsende Offsets vermeiden. Danach die Zahl übertragener Zeilen zwischen SQLite und WebView begrenzen. |
-| Einzelprojekt | [ProjectWorkspace.tsx](../../../frontend/src/features/workspace/ProjectWorkspace.tsx) kann zuerst 200 Dateien anzeigen und fordert anschließend bei voller erster Seite die gesamte Projektliste an. | Eine Bibliothek mit vielen kleinen Projekten und ein Einzelprojekt mit 50k Dateien brauchen getrennte Benchmarks. |
-| Änderungen | [libraryUpdates.ts](../../../frontend/src/features/hub/libraryUpdates.ts) arbeitet kleine Änderungen ein. Über 400 IDs werden Listen invalidiert. | Unter Importlast wiederholtes vollständiges Laden verhindern. Die angezeigte Aufnahme und lokale Änderungen erhalten. |
+| Opening | [pages.ts](../../../frontend/src/app/pages.ts) starts login, page code and initial data early. [hub.ts](../../../frontend/src/shared/api/hub.ts) uses 100. | Preserve concurrency and avoid an extra required request before the first picture. |
+| First page | [hub.py](../../../backend/app/routers/hub.py) chooses different paths by filter. [library_lists.py](../../../backend/app/services/library_lists.py) counts even for the first page. [library.py](../../../backend/app/services/library.py) loads project, pair and rating information. | A limit of 100 still leaves the work of finding the total and the rating threshold. T04 measures each part. |
+| Loading more | [ImageHubBrowser.tsx](../../../frontend/src/features/hub/ImageHubBrowser.tsx) automatically requests the next page. With at least 5,001 matches left, it receives the entire remainder in compact form. | Someone who only opens the newest photo may already have requested the full list. |
+| Packing | [compact_list](../../../backend/app/services/library_lists.py) reads all sorted rows before slicing. UUID, time and type take 16 + 8 + 1 bytes before Base64. [main.py](../../../backend/app/main.py) excludes `/compact` from gzip. | Even a large `cursor` leaves the query unbounded. |
+| Grid | [lightPhotos.ts](../../../frontend/src/features/hub/lightPhotos.ts) creates one object per entry. [utils.ts](../../../frontend/src/features/hub/utils.ts) builds tiles and pairs. Only [drawing](../../../frontend/src/features/hub/components/VirtualizedAssetGrid.tsx) is already limited to the visible area and some rows ahead. | Bound the data held and sorted as well. Keep the current batching of details as a baseline, with up to 100 IDs, two concurrent requests and a 30 ms collection period. |
+| Android | [lists.ts](../../../frontend/src/shared/library/lists.ts) combines local and remote data. The local compact list uses [allRows](../../../frontend/src/shared/library/library.ts) in steps of 5,000, then slices and packs again. | First avoid growing offsets. Then limit how many rows cross from SQLite to the WebView. |
+| Single project | [ProjectWorkspace.tsx](../../../frontend/src/features/workspace/ProjectWorkspace.tsx) can show 200 files first and then requests the entire project list if the first page was full. | Benchmark a library of many small projects and a single project with 50k files separately. |
+| Changes | [libraryUpdates.ts](../../../frontend/src/features/hub/libraryUpdates.ts) applies small changes. With more than 400 IDs it invalidates lists. | Prevent repeated full loads during import. Preserve the displayed photo and local changes. |
 
-## Welcher Teil hilft welchem System?
+## Which work helps each system?
 
-| System | Erste Priorität | Was gesondert geprüft werden muss |
+| System | First priority | What to check separately |
 | --- | --- | --- |
-| Android-App | T03, T05, T11 | Lokale SQLite-Datei, native Schnittstelle, Bilder während der Sicherung, gemischte Zuordnungen und Offline-Änderungen |
-| Handy-Browser, iPhone, iPad | T02, T05, T08, T10 | WebKit bzw. Chrome, wenig Speicher, wechselndes Netz, Drehung und Rückkehr aus dem Hintergrund |
-| Browser am Rechner | T02, T04, T08, T10 | Direkter Einstieg, Netzwerk, Filterwechsel, Speicher nach vielen Sprüngen und Tabs |
-| Windows-Desktop | T01, T02, T04, T05 | WebView2 gegen Edge am selben lokalen Backend. Lokale Datenbank, Datenträger und Fensterstart getrennt betrachten. |
-| Linux-Desktop | T01, T02, T04, T05 | Qt-Fenster gegen normalen Browser, x64 und ARM64, SQLite auf lokalem Datenträger |
-| Linux-Server, Pi, Docker | T04, T06, T07, T12 | SQLite und PostgreSQL, mehrere Clients, Hintergrundjobs und langsame Originalspeicher |
+| Android app | T03, T05, T11 | Local SQLite file, native bridge, pictures during backup, mixed associations and offline changes |
+| Phone browser, iPhone, iPad | T02, T05, T08, T10 | WebKit or Chrome, limited memory, changing networks, rotation and return from the background |
+| Desktop browser | T02, T04, T08, T10 | Direct links, network, filter changes, memory after many jumps and tabs |
+| Windows desktop | T01, T02, T04, T05 | WebView2 against Edge on the same local backend. Separate local database, storage and window startup. |
+| Linux desktop | T01, T02, T04, T05 | Qt window against a regular browser, x64 and ARM64, SQLite on local storage |
+| Linux server, Pi, Docker | T04, T06, T07, T12 | SQLite and PostgreSQL, several clients, background jobs and slow storage for originals |
 
-Das gemeinsame React-Raster ist der größte gemeinsame Ansatzpunkt. Die Android-App hat zusätzlich einen lokalen Datenpfad. Unter Windows und Linux kann derselbe Rechner gleichzeitig Browser, API und Hintergrundverarbeitung tragen. Auf einem Server greifen mehrere Geräte auf dieselbe CPU und Vorschauablage zu. Deshalb sind Gesamtzeit und Kosten pro Gerät für die Entscheidung wichtiger als ein einziger Durchschnittswert.
+The shared React grid offers the broadest opportunity. The Android app also has a local data path. On Windows and Linux the same computer may run the browser, API and background work together. On a server several devices share the same CPU and preview storage. Total time and cost per device matter more for the decision than a single average.
 
-## Ziele für die Abnahme
+## Acceptance targets
 
-**Bereits verbindlich.** Die [Bibliotheksspezifikation](../../../openspec/specs/photo-library/spec.md) nennt 200 ms Serverzeit für die erste Seite bei 5k und 30k auf dem Pi 5. Für 300k sollen nach etwa einer Sekunde erste Bilder zu sehen sein und der Rest mit einer einzigen kompakten Anfrage folgen. Für mindestens vier Sterne bei 60k gelten drei Sekunden pro Zählung bzw. Seite. Die [Projektspezifikation](../../../openspec/specs/project-photo-list/spec.md) verlangt die vollständige Liste von 5.000 Fotos in unter einer halben Sekunde. Die Messläufe mit 50k und 200k beantworten diese Abnahmetests nicht.
+**Existing requirements.** The [library specification](../../../openspec/specs/photo-library/spec.md) sets a server time of 200 ms for the first page at 5k and 30k on the Pi 5. At 300k the first photos should be visible after about one second, with the remainder following in a single compact request. At 60k, counting or listing a page with at least four stars has a three-second limit. The [project specification](../../../openspec/specs/project-photo-list/spec.md) requires the full list of 5,000 photos in under half a second. The 50k and 200k runs leave these acceptance tests open.
 
-**Vorgeschlagene zusätzliche Ziele.** In T01 mit realen Vorschaubildern und einem ruhigen Referenzgerät kalibrieren. Die Werte gelten je Plattform und Größe, bei wiederholter Navigation mit gestarteter Anwendung und vorbereitetem Server. Erste Messreihe mit leerem Bildcache. Programmstart und warme Wiederöffnung getrennt ausweisen.
+**Proposed additional targets.** Calibrate these in T01 with real thumbnails and an otherwise idle reference device. Apply them separately per platform and size for repeated navigation with the application running and server ready. Start the first series with an empty image cache. Report application startup and warm reopening separately.
 
-| Messgröße | 50k | 200k |
+| Metric | 50k | 200k |
 | --- | ---: | ---: |
-| Erste 100 Einträge, Pi 5, SQLite, p95 | ≤ 200 ms | ≤ 300 ms |
-| Erste scharfe Reihe, LAN, p75 | ≤ 0,8 s | ≤ 1,0 s |
-| 90 % der anfangs sichtbaren Kacheln scharf, LAN, p95 | ≤ 1,5 s | ≤ 1,8 s |
-| 90 % nach Zielsprung, LAN, p95 | ≤ 1,2 s | ≤ 1,5 s |
-| Erste Reihe bei 10 Mbit/s und 80 ms RTT, p75 | ≤ 1,5 s | ≤ 1,8 s |
-| Listen- und Orientierungsdaten bis 10 s ohne Eingabe, ohne Bilddateien | ≤ 150 kB | ≤ 150 kB |
-| Gehaltene Kacheln im Pilot pro aktiver Ansicht, ohne explizite Auswahl | ≤ 1.024 | ≤ 1.024 |
-| Bildaufbau beim Scrollen auf dem Android-Referenzgerät, Framezeit p95 | ≤ 33 ms | ≤ 33 ms |
+| First 100 entries, Pi 5, SQLite, p95 | ≤ 200 ms | ≤ 300 ms |
+| First sharp row, LAN, p75 | ≤ 0.8 s | ≤ 1.0 s |
+| 90% of initially visible tiles sharp, LAN, p95 | ≤ 1.5 s | ≤ 1.8 s |
+| 90% after jumping to a destination, LAN, p95 | ≤ 1.2 s | ≤ 1.5 s |
+| First row at 10 Mbit/s and 80 ms RTT, p75 | ≤ 1.5 s | ≤ 1.8 s |
+| List and navigation data in the first 10 s without input, excluding image files | ≤ 150 kB | ≤ 150 kB |
+| Tiles retained per active view in the pilot, excluding explicit selection | ≤ 1,024 | ≤ 1,024 |
+| Rendering while scrolling on the Android reference device, p95 frame time | ≤ 33 ms | ≤ 33 ms |
 
-Ziel des letzten Budgets ist flüssigeres Scrollen auf schwächeren Geräten. Die Grenzwerte für Daten und Kacheln beziehen sich auf den neuen Pilot. Trefferzahl, Bedienung per Tastatur, Datumsanzeige, Auswahl, Bearbeitungen, Kontotrennung und Rückkehr zur richtigen Aufnahme müssen unabhängig davon stimmen. Keine Freigabe mit Datenverlust, falscher Zuordnung, stillen Teilaktionen oder sinkender Bildqualität.
+The last budget aims for smoother scrolling on less powerful devices. The data and tile limits apply to the new pilot. Match counts, keyboard navigation, dates, selection, edits, account isolation and returning to the right photo must remain correct throughout. Block release on data loss, incorrect associations, silent partial actions or reduced image quality.
 
-## Entscheidung und Reihenfolge
+## Decision and sequence
 
-1. **Bestehenden Ablauf verbessern.** T01 bis T05 mit den beschriebenen Vergleichstests. T14 getrennt vom Vordergrund behandeln. T00 legt fest, was bei einer teilweise geladenen Liste als vollständig bekannt gilt.
-2. **Nachmessen.** Wenn auf einer Plattform vor allem die Vorschaubilder warten, zuerst T05 abschließen. Wenn die automatische Restliste Bandbreite, Speicher oder Reaktionszeit überschreitet, den Pilot T06 bis T10 beginnen. Bei langsamer Filteröffnung die Analyse aus T12 parallel vorziehen.
-3. **Serverbibliothek erproben.** Im Pilot erst die einfachste vollständige Ansicht freigeben. Direktsprung, Auswahl und gleichzeitiger Import sind Freigabekriterien. Die bestehende Anforderung zum Nachladen in genau einer Anfrage vor einer Umstellung durch ein OpenSpec-Proposal klären. Der Bericht ändert keine Spezifikation.
-4. **Gezielt erweitern.** T11 für Android, T12 für Filter, T13 für große Projekte. T15 entscheidet je Plattform und Ansicht. Den bisherigen Ablauf zur Rücknahme erhalten, bis Ergebnisgleichheit und stabile Laufzeiten nachgewiesen sind.
+1. **Improve the existing flow.** Run the comparisons in T01 to T05. Treat T14 separately from foreground work. T00 defines when a partially loaded list is sufficiently known to count as complete.
+2. **Measure again.** If the wait on a platform is mainly for thumbnails, finish T05 first. If the automatic remainder exceeds the bandwidth, memory or responsiveness budgets, start the pilot in T06 to T10. If opening filters is slow, bring forward the analysis in T12 in parallel.
+3. **Pilot the server library.** Enable only the simplest complete view first. Direct jumps, selection and concurrent import are release criteria. Address the existing requirement to load the remainder in exactly one request through an OpenSpec proposal before switching. This report changes no specification.
+4. **Extend selectively.** T11 covers Android, T12 filters and T13 large projects. T15 decides per platform and view. Retain the current path for rollback until equivalent results and stable timings have been demonstrated.
 
-Für die erste Übergabe reicht der [kopierbare Starttext mit der jeweiligen ID](threads.md#einen-auftrag-übergeben). Die [technische Ausarbeitung](design.md) beschreibt Alternativen, gemeinsame Verträge, Datenbankvarianten und Rücknahme. Das [Messprotokoll](measurements.md) enthält die Quellen der Zahlen und die noch offenen Geräteprüfungen.
+For the first handoff, use the [copyable prompt with the relevant ID](threads.md#hand-off-a-task). The [technical design](design.md) covers alternatives, shared contracts, database options and rollback. The [measurement record](measurements.md) explains the figures and the device checks still outstanding.

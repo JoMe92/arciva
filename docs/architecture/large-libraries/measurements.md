@@ -1,16 +1,16 @@
-# Messprotokoll und Abnahmeplan
+# Measurement record and acceptance plan
 
-[Zum Konzept](README.md) · [Aufträge](threads.md)
+[Report](README.md) · [Tasks](threads.md)
 
-## Was gemessen wurde
+## What we measured
 
-Am 29.12.2026 auf einem Raspberry Pi 5 Model B, vier Cortex-A76-Kerne, 16 GB RAM, Linux ARM64, lokales NVMe-Laufwerk. `develop` bei `6a47146fd`, Arciva 0.55.1, CPython 3.12.16, SQLite 3.53.1 und Node 22.23.2. Der Rechner wurde parallel genutzt. Die Einzelversuche sind Orientierung für die Priorisierung. Die kleinen Stichproben erlauben keine belastbare Aussage zum 95. Perzentil oder zu einem Produktionsbetrieb.
+We ran the tests on 29 December 2026 using a Raspberry Pi 5 Model B with four Cortex-A76 cores, 16 GB of RAM, Linux ARM64 and local NVMe storage. `develop` at `6a47146fd`, Arciva 0.55.1, CPython 3.12.16, SQLite 3.53.1 and Node 22.23.2. The machine was in concurrent use. The individual experiments guide prioritisation. The small samples cannot reliably establish the 95th percentile or performance in production.
 
-Zwei getrennte SQLite-Datenbanken mit [benchmark_library.py](../../../backend/tools/benchmark_library.py), je ein synthetisches Konto, deterministischer Generator, 14 Jahre, 2 % ohne Aufnahmezeit, rund 20 % ohne Projekt und rund ein Drittel mit Analyse. Hier fehlen insbesondere echte Bilddateien, Netzwerk, viele Paarungen, mehrfach verknüpfte Fotos und die Bedienung durch einen Menschen. Der zweite Scope wurde separat im lokalen SQL-Versuch geprüft. Die kontenübergreifende Abnahme steht aus.
+Two separate SQLite databases generated with [benchmark_library.py](../../../backend/tools/benchmark_library.py), each with one synthetic account, a deterministic generator, 14 years of photos, 2% without a capture time, around 20% without a project and about a third with an analysis. The tests omit real image files, networking, extensive pairing, photos linked to several projects and interaction by a person. We checked a second scope separately in the local SQL experiment. Cross-account acceptance testing is still pending.
 
-### Reproduktion der Datengrundlage
+### Reproduce the datasets
 
-Nach [Einrichtung des Backends](../../backend/dev-guide.md) aus dem Repository-Stamm. Die folgenden Befehle erzeugen die gleiche Art von Daten und prüfen die erste Seite des Standardbenchmarks.
+After [setting up the backend](../../backend/dev-guide.md), run these commands from the repository root. They generate the same kind of data and check the first page of the standard benchmark.
 
 ```bash
 base=$(mktemp -d)
@@ -18,43 +18,43 @@ python -m backend.tools.benchmark_library --photos 50000 --folder "$base/db50000
 python -m backend.tools.benchmark_library --photos 200000 --folder "$base/db200000" --rounds 3 --only "first page"
 ```
 
-**Wichtige Abweichung im Messlauf.** Das vorhandene Werkzeug misst 500 erste Datensätze, die gesamte Kompaktliste und 5.000 Einträge ab Offset 150.000. Das letzte Profil ist bei 50k leer. Die Oberfläche verwendet [100 erste Datensätze](../../../frontend/src/shared/api/hub.ts), bei mehr als 5.000 verbleibenden Treffern folgt die Kompaktliste ab dem ersten Cursor. Die Analyse nutzt dafür einen separaten Treiber mit demselben Generator und derselben ASGI-Anbindung.
+**Important difference in the measured run.** The existing tool measures the first 500 records, the entire compact list and 5,000 entries at offset 150,000. The last profile is empty at 50k. The interface uses [100 initial records](../../../frontend/src/shared/api/hub.ts). If more than 5,000 matches remain, it requests the compact list from the first cursor. The analysis uses a separate driver with the same generator and ASGI connection.
 
-Ein erster Messlauf mit dem Änderungsaufruf des Standardwerkzeugs stieß bei `/changes` mit leerem `REDIS_URL` auf HTTP 500, weil die Worker-Abfrage eine Redis-Adresse erwartete. Im eigenen Treiber wurde für beide Größen `jobs.use_local_queue(LocalJobs(1))` wie im lokalen Betriebsmodell gesetzt, ohne Jobs zu starten. Das misst einen leeren lokalen Warteschlangenstatus. Die Einschränkung oben vermeidet diesen Aufruf. Die temporären Datenbanken wurden jeweils einmal gefüllt. `--photos` ersetzt eine vorhandene gefüllte Datenbank nicht.
+An initial run using the standard tool’s changes request returned HTTP 500 at `/changes` with an empty `REDIS_URL` because the worker check expected a Redis address. For both sizes, the separate driver set `jobs.use_local_queue(LocalJobs(1))` as in local operation, without starting jobs. This measures the status of an empty local queue. The restriction above avoids that request. Each temporary database was filled once. `--photos` leaves an existing populated database in place.
 
-### Versuch A · Server ohne Netzwerk
+### Experiment A · Server without a network
 
-FastAPI direkt über `httpx.ASGITransport`, `get_current_user` mit dem Testkonto überschrieben, SQLite-Statistiken per `statistics.refresh()` vorbereitet. Pro URL sechs serielle Aufrufe in einem Client, erster Aufruf verworfen, Median der übrigen fünf. Uhr von unmittelbar vor `client.get` bis zur vollständig gelesenen Antwort. Keine Anmeldung, kein TCP/TLS, kein Rendern, kein kontrollierter Kaltstart. Prozess-CPU über `time.process_time_ns()` um denselben Aufruf. [Messwerte ohne Aufwärmläufe](results.csv) enthalten die einzelnen Laufzeiten und den CPU-Median. Die Messung schließt die vom Client vorgenommene Dekompression ein. `Content-Length` und `len(response.content)` gesondert lesen. Der zweite Wert allein überschätzt die Netzlast bei komprimierten Antworten.
+FastAPI directly via `httpx.ASGITransport`, `get_current_user` overridden with the test account and SQLite statistics prepared via `statistics.refresh()`. Six sequential calls per URL in one client. Discard the first call and take the median of the remaining five. Time from just before `client.get` to reading the complete response. No login, TCP/TLS, rendering or controlled cold start. Measure process CPU with `time.process_time_ns()` around the same call. The [measurements excluding warm-up runs](results.csv) include individual elapsed times and the CPU median. Timing includes client decompression. Read `Content-Length` and `len(response.content)` separately. The second value alone overstates network traffic for compressed responses.
 
-| Fall | Anfrage unter `/v1/image-hub` |
+| Case | Request under `/v1/image-hub` |
 | --- | --- |
 | Start | `/assets?mode=all&limit=100` |
-| Rest | `/assets/compact?mode=all&cursor=100` |
-| Zahl | `/assets?mode=all&limit=0` |
-| Tiefe Seite zum Vergleich | `/assets?mode=all&limit=100&cursor=45000` bzw. `180000` |
-| Bewertung, Text | Start mit `filters={"ratings":[4]}`, `{"search":"canon"}` bzw. `{"search":"zebra"}` als URL-kodierte Parameter |
-| Jahre | `/assets?mode=date&limit=0` |
-| Filterwerte | `/facets` |
-| Leere Änderungsliste | `/changes?since=2099-01-01T00:00:00Z` |
+| Remainder | `/assets/compact?mode=all&cursor=100` |
+| Count | `/assets?mode=all&limit=0` |
+| Deep page for comparison | `/assets?mode=all&limit=100&cursor=45000` or `180000` |
+| Rating, text | Start with `filters={"ratings":[4]}`, `{"search":"canon"}` or `{"search":"zebra"}` as URL-encoded parameters |
+| Years | `/assets?mode=date&limit=0` |
+| Filter values | `/facets` |
+| Empty list of changes | `/changes?since=2099-01-01T00:00:00Z` |
 
-Der tiefe Offset ist ein Vergleich für eine mögliche Implementierung. Das heutige Raster kennt die Positionen nach Erhalt der Kompaktliste. Ein normaler Sprung löst dann Detailanfragen per ID aus. Darum darf die Zeit des Offset-Tests nicht als heutige Sprungzeit gelesen werden. Der Jahre-Aufruf enthält Arbeit für das Datumsmenü. Die Filterwerte werden erst bei Bedarf abgefragt.
+The deep offset is a comparison for a possible implementation. The current grid knows the positions after receiving the compact list. A normal jump then requests details by ID. The offset test therefore cannot tell us the current time for a jump. The years request includes work for the date menu. Filter values are requested only when needed.
 
-### Versuch B · Clientfunktionen unter Node
+### Experiment B · Client functions under Node
 
-Die beiden Antworten pro Bestand lokal zwischenspeichern. Aus den TypeScript-Quellen des Messstands nur die reinen Funktionen mit ihren Abhängigkeiten über `node:module.stripTypeScriptTypes` im Modus `transform` laden. Node mit `--expose-gc` starten, vor jedem Durchlauf den Garbage Collector anstoßen. Neun Durchläufe, die ersten zwei verwerfen. Median pro Stufe und zusätzlich Median der Summe pro Durchlauf.
+Save the two responses per collection locally. Load only the pure functions and their dependencies from the TypeScript sources at the measured revision using `node:module.stripTypeScriptTypes` in `transform` mode. Start Node with `--expose-gc` and trigger garbage collection before each run. Run nine times and discard the first two. Take the median per stage and also the median of the sums per run.
 
-1. Kompaktantwort mit `JSON.parse` lesen und mit [unpackPhotos](../../../frontend/src/features/hub/lightPhotos.ts) in Objekte umwandeln.
-2. Die bereits gelesenen 100 ersten Einträge und den Rest mit `[initial, photos].flat()` zusammenführen und [groupAssetsByPair](../../../frontend/src/features/hub/utils.ts) anwenden. Das ist eine Annäherung an `pages.flatMap`.
-3. [scaleOf](../../../frontend/src/shared/dateScale.ts) einmal mit `tiles.map(tile => photoDate(tile.primary))` und einmal mit einem Generator ausführen. Die Reihenfolge der beiden Varianten in jedem Durchlauf tauschen. Der Generator liefert im Schleifenrumpf nur `yield photoDate(tile.primary)`. Die bestehende Funktion entscheidet über den Abbruch.
-4. Prüfen, dass 50.000 bzw. 200.000 Kacheln vorliegen und beide Skalen `monthAndYear` lauten. Das Beispiel über viele Jahre begünstigt den frühen Abbruch. Bei Aufnahmen eines einzigen Tages muss die ganze Liste geprüft werden.
+1. Read the compact response with `JSON.parse` and convert it to objects with [unpackPhotos](../../../frontend/src/features/hub/lightPhotos.ts).
+2. Combine the first 100 entries already read and the remainder using `[initial, photos].flat()` and apply [groupAssetsByPair](../../../frontend/src/features/hub/utils.ts). This approximates `pages.flatMap`.
+3. Run [scaleOf](../../../frontend/src/shared/dateScale.ts) once with `tiles.map(tile => photoDate(tile.primary))` and once with a generator. Alternate the order of the variants on each run. The generator only executes `yield photoDate(tile.primary)` in the loop body. The existing function decides when to stop.
+4. Check for 50,000 or 200,000 tiles respectively and verify that both scales return `monthAndYear`. The example spanning many years favours early termination. A collection from a single day requires checking the entire list.
 
-Node misst weder React-Rendering noch den Browser-Hauptthread, WebView, Layout oder Bilddecodierung. Ein Skriptlauf von 100 ms ist deshalb kein gemessener 100-ms-Hänger am Handy. Für die spätere Prüfung eignen sich [User Timing](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/User_timing) und eine Aufzeichnung des Hauptthreads. [web.dev beschreibt die Grenze von 50 ms für lange Aufgaben](https://web.dev/articles/optimize-long-tasks).
+Node excludes React rendering, the browser main thread, WebView, layout and image decoding. A 100 ms script run therefore cannot establish a 100 ms stall on a phone. For later checks use [User Timing](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/User_timing) and a main thread trace. [web.dev describes the 50 ms threshold for long tasks](https://web.dev/articles/optimize-long-tasks).
 
-### Versuch C · Lokale SQL-Abfolge von Android nachgebildet
+### Experiment C · Reproducing the local Android SQL sequence
 
-SQLite im Arbeitsspeicher auf dem Pi. Tabelle `photos` nach [LibraryDatabase.kt](../../../mobile/android/app/src/main/kotlin/io/github/jome92/arciva/library/LibraryDatabase.kt), Index `photosByTime(scope,state,taken)`. Aus der synthetischen Bibliothek ID, Name, MIME-Typ, Zeit in Millisekunden aus `unixepoch(coalesce(taken_at,created_at))*1000` übernommen. 32-stellige Test-IDs, sämtliche Zeilen im lokalen Scope mit `state='here'` und `onServer=0`. Eine neuere Zeile in Scope B darf nicht erscheinen. Gemessen wurden SQL und Python-Abruf einschließlich Sammeln der IDs. Kein MediaStore, Android-Dateisystem, WebView-Transport oder Zusammenführen mit einem Server.
+SQLite in memory on the Pi. The `photos` table follows [LibraryDatabase.kt](../../../mobile/android/app/src/main/kotlin/io/github/jome92/arciva/library/LibraryDatabase.kt) with the index `photosByTime(scope,state,taken)`. We copied the ID, name and MIME type from the synthetic library and calculated the time in milliseconds with `unixepoch(coalesce(taken_at,created_at))*1000`. Test IDs have 32 characters. All rows in the local scope have `state='here'` and `onServer=0`. A newer row in scope B must stay out of the results. We measured SQL and Python retrieval including collection of the IDs. The experiment excluded MediaStore, the Android file system, WebView transport and merging with a server.
 
-[compactPhotos](../../../frontend/src/shared/library/lists.ts) ruft [allRows](../../../frontend/src/shared/library/library.ts) auf. Jede volle Seite führt zum nächsten Abruf. Bei 200.000 Einträgen mit 5.000 pro Seite sind das 40 volle Seiten und ein leerer Schlussabruf. Bei Offset 0, 5.000 bis 200.000 ergeben sich in Summe **4.100.000 zu überspringende Positionen** für 200.000 zurückgegebene Zeilen. Das ist eine Rechnung über die Offsets, keine Messung physischer Plattenzugriffe.
+[compactPhotos](../../../frontend/src/shared/library/lists.ts) calls [allRows](../../../frontend/src/shared/library/library.ts). Each full page triggers the next fetch. With 200,000 entries and 5,000 per page, that makes 40 full pages and one final empty request. Offsets of 0, 5,000 and so on through 200,000 add up to **4,100,000 positions to skip** for 200,000 rows returned. This sum describes the offsets. Physical disk accesses were not measured.
 
 ```sql
 SELECT id, taken, name, type
@@ -66,60 +66,60 @@ ORDER BY taken DESC, id ASC
 LIMIT 5000
 ```
 
-Für die erste Seite beide Zeitbedingungen weglassen. Vergleich mit demselben SELECT ohne Zeitbedingungen und wachsendem `OFFSET`. Dritte Variante mit zusätzlichem Index auf `(scope, state, onServer, taken DESC, id)`. Vier komplette Durchläufe je Variante, ersten verwerfen. Identische ID-Reihenfolge und kein Ergebnis aus B in allen Läufen geprüft.
+Omit both time conditions for the first page. Compare against the same SELECT without the time conditions and with increasing `OFFSET`. The third variant adds an index on `(scope, state, onServer, taken DESC, id)`. Four complete passes per variant, discarding the first. All runs produced identical ID order and no result from B.
 
-| SQL-Abfolge, Median | 50.000 lokal | 200.000 lokal |
+| SQL sequence, median | 50,000 local | 200,000 local |
 | --- | ---: | ---: |
-| 5.000er-Blöcke mit Offset | 373,8 ms | 3.840,6 ms |
-| Fortsetzung nach Schlüssel, vorhandener Index | 134,1 ms | 528,1 ms |
-| Fortsetzung mit zusätzlichem Index | 128,3 ms | 506,2 ms |
+| Blocks of 5,000 with offset | 373.8 ms | 3,840.6 ms |
+| Continue by key, existing index | 134.1 ms | 528.1 ms |
+| Continue with an additional index | 128.3 ms | 506.2 ms |
 
-Der größte gemessene Unterschied ergibt sich beim Wechsel der Abfrage. Die kleine Differenz zwischen beiden Indexvarianten rechtfertigt für sich keine Migration. In diesem Versuch haben alle Zeilen eine Zeit. Für echte Daten fehlen noch der Übergang zu `taken IS NULL`, die Fortsetzung dort nur per ID und Tests für gleichzeitige Änderungen. Die Schlüsselabfrage spart hier keine einzige Überquerung der nativen Schnittstelle. Dafür braucht es kleinere angeforderte Bereiche.
+Changing the query made the largest measured difference. The small difference between index variants alone does not justify a migration. Every row has a time in this experiment. Real data still needs the transition to `taken IS NULL`, continuation there by ID alone and tests for concurrent changes. The key-based query saves no trips across the native bridge here. That requires requesting smaller ranges.
 
-### Versuch D · Sprung nach bekannter Grenze
+### Experiment D · Jump after a known boundary
 
-Isolierter Vergleich auf einer temporären, schmalen SQLite-Tabelle im Speicher. Gleiche Testdaten, Primärschlüssel `(owner, stamp DESC, id ASC)` und Tabellenoption `WITHOUT ROWID`, daneben die Formatspalte. `stamp` ist die Aufnahmezeit oder die auf Server-Ortszeit umgerechnete Importzeit. Der letzte Schlüssel vor der Zielposition wurde **außerhalb** der Zeitmessung bestimmt. Danach 100 Zeilen in derselben Ordnung mit wachsendem Offset oder den Bedingungen aus Versuch C gelesen. 32 Wiederholungen in wechselnder Reihenfolge, erste verworfen, alle Ergebnisfolgen verglichen.
+Isolated comparison on a narrow temporary SQLite table in memory. Same test data, primary key `(owner, stamp DESC, id ASC)` and table option `WITHOUT ROWID`, plus the format column. `stamp` is the capture time or import time converted to server local time. We determined the last key before the target position **outside** the timed section. We then read 100 rows in the same order with an increasing offset or the conditions from experiment C. We ran 32 repetitions in alternating order, discarded the first and compared all result sequences.
 
-| Bestand und Position | Offset | Bekannter Schlüssel |
+| Collection and position | Offset | Known key |
 | --- | ---: | ---: |
-| 50k · 25.000 | 1,914 ms | 0,109 ms |
-| 50k · 45.000 | 3,229 ms | 0,110 ms |
-| 200k · 100.000 | 6,946 ms | 0,112 ms |
-| 200k · 180.000 | 12,536 ms | 0,108 ms |
+| 50k · 25,000 | 1.914 ms | 0.109 ms |
+| 50k · 45,000 | 3.229 ms | 0.110 ms |
+| 200k · 100,000 | 6.946 ms | 0.112 ms |
+| 200k · 180,000 | 12.536 ms | 0.108 ms |
 
-`EXPLAIN QUERY PLAN` zeigte die Suche über `owner` bzw. `owner` und die Zeitgrenze. Die temporären Seiten belegten rund 9,9 und 39,8 MB. Diese Werte betreffen ausschließlich das Versuchsmodell. Sie enthalten weder die Kosten einer dauerhaft gepflegten Projektion noch die Rangsuche, Paare, Filter, Abgleich, Details oder Netzwerk. Auch 12,5 ms sind nur ein kleiner Teil einer Sekunde. Eine zusätzliche Tabelle muss ihren Wert erst im vollständigen Ablauf zeigen.
+`EXPLAIN QUERY PLAN` showed a search by `owner` or by `owner` and the time boundary respectively. The temporary pages took about 9.9 and 39.8 MB. These figures apply only to the experimental model. They exclude the costs of a continuously maintained projection, finding the rank, pairs, filters, reconciliation, details and networking. Even 12.5 ms is only a small fraction of a second. An additional table still needs to demonstrate its value in the complete flow.
 
-## Was die Freigabe noch braucht
+## What remains before release
 
-### Messpunkte für T01 und T15
+### Measurement points for T01 and T15
 
-| Bezeichnung | Start und Ende | Warum getrennt erfassen |
+| Name | Start and end | Why measure separately |
 | --- | --- | --- |
-| Programmstart | Prozessstart bis zur ersten bedienbaren Ansicht | Einmalige Indexmigration separat von jedem weiteren Start ausweisen |
-| Erste Daten | Auslösen der Bibliotheksnavigation bis zum geparsten ersten Fenster | Server, Verbindung und JSON |
-| Erste Reihe | Gleicher Start bis zum ersten Frame nach erfolgreichem Laden und Decodieren der ersten sichtbaren Fotoreihe | Graue Plätze und unscharfe Platzhalter zählen nicht |
-| Raster bereit | Gleicher Start bis mindestens 90 % der anfangs sichtbaren Kacheln in passender Größe dargestellt sind | Auch die Zahl dauerhaft fehlender Bilder und Fehler nennen |
-| Zielsprung | Loslassen des Griffs bzw. End-Taste bis 90 % der Zielkacheln sichtbar sind | Beim Ziehen gestartete und verworfene Aufrufe getrennt zählen |
-| Detail | Öffnen bis zur dargestellten passenden Vorschau des gewählten Fotos | Bereits sichtbare Miniatur und 2048er-Vorschau unterscheiden |
-| Reaktion | Eingabe bis zum nächsten sichtbaren Ergebnis | Bildwechsel, Filtern, Zurück und Auswählen unter Last |
-| Kosten | Bis 10 s nach Navigation, dann nach zehn Sprüngen und nach zehn Minuten | Bytes je Typ, Anfragen, maximale belegte Fenster, JS-Heap soweit verfügbar, Prozessspeicher, lange Aufgaben, verlorene Frames |
+| Application startup | Process start to the first usable view | Report a one-time index migration separately from subsequent starts |
+| First data | Navigation to the library until the first window has been parsed | Server, connection and JSON |
+| First row | Same start to the first frame after the first visible row of photos has successfully loaded and decoded | Exclude grey spaces and blurred placeholders |
+| Grid ready | Same start until at least 90% of the initially visible tiles appear at the right size | Also report the count of permanently missing pictures and errors |
+| Jump | Releasing the handle or pressing End until 90% of destination tiles are visible | Count requests started and discarded during dragging separately |
+| Detail | Opening a photo until the appropriate preview of that photo appears | Distinguish the already visible thumbnail from the 2048 preview |
+| Response | Input to the next visible result | Changing photos, filtering, going back and selecting under load |
+| Cost | Through 10 s after navigation, then after ten jumps and after ten minutes | Bytes by type, requests, peak retained windows, JS heap where available, process memory, long tasks and dropped frames |
 
-`performance.mark` und `performance.measure` mit anonymen Phasennamen einsetzen. Bildbereitschaft über `decode()` und nächsten Frame annähern, mit Filmstreifen im Profiler auf Übereinstimmung prüfen. Fehlgeschlagene Läufe und Zeitüberschreitungen mit Quote aufführen. Vergleiche gelten je Profil mit gleichem Raster, gleicher Bildauswahl, Pixelverhältnis und Bildqualität. Bei einem Positionswechsel den alten Ausschnitt aus der Erfolgszählung ausschließen.
+Use `performance.mark` and `performance.measure` with anonymous stage names. Approximate picture readiness using `decode()` and the next frame, then check against the profiler filmstrip. Report failed runs and timeouts with their rates. Compare each profile with the same grid, photo selection, pixel ratio and image quality. After a position change, exclude the old range from the success count.
 
-### Plattformen
+### Platforms
 
-| Profil | Getrennt messen | Besonderheit |
+| Profile | Measure separately | Particular considerations |
 | --- | --- | --- |
-| Windows 11 x64 | Desktop mit WebView2 und Edge gegen denselben lokalen Dienst | Fensterstart gegen Direktlink, SQLite und Vorschauen auf SSD. [Microsoft empfiehlt Heap- und Prozessmessung](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/performance). |
-| Linux x64 | Desktop mit Qt und Chromium sowie Firefox | Gleiches SQLite-Verzeichnis in getrennten Testkopien, SSD und langsamer Datenträger |
-| Raspberry Pi 5 | Linux ARM64, SQLite lokal, zusätzlich Docker mit PostgreSQL | Backend getrennt vom Browser auf einem zweiten Gerät testen. Leerlauf, Import und drei gleichzeitige Clients vergleichen. |
-| Android | Schwaches Referenzgerät wie Redmi A3 und aktuelles Gerät, jeweils Chrome/PWA und App | Nur Server, nur lokal soweit verfügbar, Mischbetrieb, Energiesparmodus, Datensparen, Offline-Rückkehr, Sicherung |
-| iPhone und iPad | Safari und vom Home-Bildschirm gestartete Web-App | Speicher nach Hintergrundwechsel und Rotation. Die native iOS-App ist ein eigener Entwicklungsstand, siehe [Handy-Handbuch](../../user-guide/phone.md). |
+| Windows 11 x64 | Desktop with WebView2 and Edge against the same local service | Window startup against a direct link, SQLite and previews on SSD. [Microsoft recommends heap and process measurements](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/performance). |
+| Linux x64 | Desktop with Qt, plus Chromium and Firefox | Identical SQLite directory in separate test copies, SSD and slower storage |
+| Raspberry Pi 5 | Linux ARM64 with local SQLite, plus Docker with PostgreSQL | Test the backend separately from a browser on a second device. Compare idle, import and three concurrent clients. |
+| Android | A low-end reference device such as the Redmi A3 and a current device, each with Chrome/PWA and app | Server only, local only where available, mixed operation, power saving, data saving, return from offline use, backup |
+| iPhone and iPad | Safari and the web app launched from the Home Screen | Memory after backgrounding and rotation. The native iOS app is at a separate stage of development, see the [phone guide](../../user-guide/phone.md). |
 
-**Testdaten und Netz.** 5k und 30k als Regression, 50k und 200k als Hauptläufe, 300k als Spezifikationsprüfung. Neben gleichmäßig verteilten Jahren einen dichten Monat und eine Serie mit identischen Aufnahmezeiten vorsehen. Einen festen Satz unterschiedlich großer synthetischer Vorschaubilder verwenden, mit und ohne Bearbeitung, Hochformat, Video und RAW/JPEG. Auch fehlende Vorschaubilder und ein langsames NAS für Originale einbeziehen. Lokale Verbindung, Test-LAN mit 100 Mbit/s und 10 ms RTT sowie gedrosselt mit 10 Mbit/s und 80 ms RTT. Durchsatz und Laufzeit wirklich messen. Heimnetz, Mobilfunk und Loopback nicht zusammenmitteln.
+**Test data and network.** Use 5k and 30k for regression, 50k and 200k for the main runs and 300k for the specification check. Alongside evenly distributed years, include a dense month and a series with identical capture times. Use a fixed set of synthetic thumbnails of different sizes, with and without edits, portrait orientation, video and RAW/JPEG. Include missing previews and slow NAS storage for originals. Test a local connection, a test LAN at 100 Mbit/s and 10 ms RTT and a throttled profile at 10 Mbit/s and 80 ms RTT. Measure actual throughput and latency. Report home network, mobile data and loopback separately.
 
-**Versuchsablauf.** Je Profil je fünf Aufwärm- und mindestens 30 Messläufe für erste Vergleiche. Für eine belastbarere Freigabe mindestens 100 Läufe pro kritischem Warmprofil und eine separate Serie frischer Starts mit ausgewiesener Stichprobe. Reihenfolge alt/neu abwechseln. p50, p95 und Fehlerrate angeben. Prozessneustart, leerer Bildcache und kalter Datenträger sind unterschiedliche Zustände. Nur die eigene Testkopie kontrollieren. Kein systemweites Leeren von Caches. SQLite mit `EXPLAIN QUERY PLAN` und PostgreSQL mit [EXPLAIN (ANALYZE, BUFFERS)](https://www.postgresql.org/docs/current/using-explain.html) auf lesenden Testabfragen untersuchen. Ohne und mit aktuellen Statistiken wiederholen.
+**Procedure.** Per profile, start with five warm-up runs and at least 30 measured runs for initial comparisons. For a more reliable release decision, use at least 100 runs per critical warm profile and a separate series of fresh starts with sample size reported. Alternate old and new implementations. Give p50, p95 and error rate. A process restart, an empty image cache and cold storage are different conditions. Control only the test copy. Never clear caches system-wide. Examine read-only test queries with `EXPLAIN QUERY PLAN` on SQLite and [EXPLAIN (ANALYZE, BUFFERS)](https://www.postgresql.org/docs/current/using-explain.html) on PostgreSQL. Repeat with and without current statistics.
 
-**Sonderfälle.** Parallel 1.000 Bilder importieren, während drei Clients springen und ein vierter filtert. Je einen Test nach 1, 400, 401 und 2.001 Änderungen fahren. Danach Abmeldung, Konto B, erneute Anmeldung, Rückkehr zur vorherigen Ansicht, Gerät drehen, Suche löschen, Papierkorb leeren nur im Testbestand. Alte Antwort absichtlich verspätet eintreffen lassen. Bei Fehler erhaltene Bilder beibehalten, Wiederholung anbieten und keine leere Bibliothek vortäuschen.
+**Special cases.** Import 1,000 pictures while three clients jump and a fourth filters. Test after 1, 400, 401 and 2,001 changes. Then log out, switch to account B, log back in, return to the previous view, turn the device, clear the search and empty the trash only in the test collection. Deliberately delay an old response. On error, keep pictures already received, offer a retry and never imply the library is empty.
 
-**Ergänzende Werkzeuge.** [benchmark_project.py](../../../backend/tools/benchmark_project.py) legt den Testblock ab Datei 20.000 an. Für 50k Projektdateien daher zum Beispiel `--photos 100000 --files 50000` verwenden und die tatsächliche Projektgröße prüfen. [benchmark_search.py](../../../backend/tools/benchmark_search.py) behandelt die Suche nach Bedeutung. [benchmark_load.py](../../../backend/tools/benchmark_load.py) prüft konkurrierende Vorschaubilder mit simuliertem KI-Warten. Beide ergänzen den Test der normalen Textsuche.
+**Additional tools.** [benchmark_project.py](../../../backend/tools/benchmark_project.py) places the test block starting at file 20,000. For 50k project files, use for example `--photos 100000 --files 50000` and verify actual project size. [benchmark_search.py](../../../backend/tools/benchmark_search.py) covers search by meaning. [benchmark_load.py](../../../backend/tools/benchmark_load.py) tests concurrent previews with simulated AI waits. Both complement the test of regular text search.

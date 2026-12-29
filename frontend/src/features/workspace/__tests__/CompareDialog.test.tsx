@@ -1,5 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import de from '../../../locales/de'
+import { setTexts } from '../../../shared/i18n'
+import { setAgentOpen, usePageContext, useTellAgent } from '../../agent/agentStore'
+import { AI_KEY } from '../../ai/useAi'
 import { CompareDialog } from '../components/CompareDialog'
 import { createDefaultQuickFixState } from '../quickFixState'
 import { fetchPhotoPart } from '../../../shared/api/assets'
@@ -27,6 +32,10 @@ const photo = (id: string, values: Partial<Photo> = {}) =>
 const onChange = vi.fn()
 const onRemove = vi.fn()
 const onClose = vi.fn()
+const client = new QueryClient()
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+)
 
 function show(photos: Photo[]) {
   return render(
@@ -36,7 +45,8 @@ function show(photos: Photo[]) {
       onChange={onChange}
       onRemove={onRemove}
       onClose={onClose}
-    />
+    />,
+    { wrapper }
   )
 }
 const pane = (id: string) => within(screen.getByRole('region', { name: `${id}.jpg` }))
@@ -46,8 +56,44 @@ const zoomOf = (id: string) =>
 describe('CompareDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    client.setQueryData(AI_KEY, { installed: true, enabled: false })
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+  })
+
+  afterEach(() => {
+    act(() => setAgentOpen(false))
+    setTexts({})
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    { width: 390, language: 'de', name: 'Assistent', label: '3 verglichene Fotos' },
+    { width: 1440, language: 'en', name: 'Assistant', label: '3 compared photos' },
+  ])('opens the assistant for the comparison at $width px', ({ width, language, name, label }) => {
+    vi.stubGlobal('innerWidth', width)
+    if (language === 'de') setTexts(de.texts)
+    client.setQueryData(AI_KEY, { installed: true, enabled: true })
+    const { result } = renderHook(() => {
+      useTellAgent({ project_id: 'p', photo_id: 'behind', selected: ['behind'] })
+      return usePageContext()
+    })
+    const comparison = show([photo('a'), photo('local', { onPhone: true }), photo('b')])
+    const dialog = screen.getByRole('dialog')
+    const button = within(dialog).getByRole('button', { name, expanded: false })
+    expect(button).toBeVisible()
+    if (width === 1440) expect(button).toHaveTextContent(name)
+    fireEvent.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(dialog).toHaveAttribute('aria-modal', 'false')
+    expect(result.current).toEqual({ project_id: 'p', selected: ['a', 'b'], label })
+    comparison.unmount()
+    expect(result.current.photo_id).toBe('behind')
+  })
+
+  it('offers neither chat nor setup over the photos when AI is installed but off', () => {
+    show([photo('a'), photo('b')])
+    expect(screen.queryByRole('button', { name: /assistant/i })).toBeNull()
   })
 
   it('magnifies all photos together', () => {
@@ -109,7 +155,8 @@ describe('CompareDialog', () => {
         onChange={onChange}
         onRemove={onRemove}
         onClose={onClose}
-      />
+      />,
+      { wrapper }
     )
     const preview = pane('a').getByAltText('a.jpg')
     Object.defineProperties(preview, {
@@ -125,6 +172,5 @@ describe('CompareDialog', () => {
       width: '200px',
       height: '400px',
     })
-    vi.unstubAllGlobals()
   })
 })

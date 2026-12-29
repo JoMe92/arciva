@@ -6,7 +6,9 @@ How an assistant operates Arciva for a user, and what it must not do.
 ## Requirements
 
 ### Requirement: Chat beside every page
-Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, also beside a dialog, except while the user types, a menu is open, or a question before something is lost waits for its answer. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place.
+Users who have switched on the AI functions SHALL be able to open a chat on every page, and over photos that fill the screen, a slideshow and a comparison, and operate Arciva with it, in any language: find and look at photos, develop, rate, turn and date them, arrange projects, use the trash, export, open pages, and switch between light and dark. A request SHALL include the open project, the open photo and the selected photos, and the chat SHALL name them. A finished answer MAY open a project it created. The key A SHALL open and close the chat, also beside a dialog, except while the user types, a menu is open, or a question before something is lost waits for its answer. The photo SHALL stay visible beside or above the chat, and a slideshow SHALL wait while the chat is open. An account whose server has the program, but has not switched it on, SHALL find the way to the settings at the same place except in a comparison.
+
+The comparison header SHALL show an Assistant button only while AI is on. A request from the comparison SHALL keep the open project and use the compared photos available on the server as the selection.
 
 #### Scenario: Project with all photos
 - **WHEN** a user asks for a new project with all photos
@@ -19,6 +21,15 @@ Users who have switched on the AI functions SHALL be able to open a chat on ever
 #### Scenario: Question about a photo that fills the screen
 - **WHEN** a user opens the chat in the full screen view of a photo and asks what does not work in it
 - **THEN** the chat names this photo, the answer is about it, and it stays visible
+
+#### Scenario: Ask about a comparison on a phone
+- **WHEN** a user with AI on compares two photos on the server and one stored only on the phone and taps "Assistant"
+- **THEN** the comparison stays visible and the chat says "3 compared photos"
+- **AND** the request includes the project and the two server photos and omits the photo open behind the comparison
+
+#### Scenario: Compare with AI off
+- **WHEN** a user compares photos with AI installed but switched off
+- **THEN** the comparison offers neither chat nor setup
 
 ### Requirement: Chat beside dialogs
 Users who have switched on the AI functions SHALL be able to open the chat from the header of a dialog, such as the settings or the one for sharing, and to use both at the same time. The dialog SHALL move aside for the chat like the page: beside it on screens from 1024 px width and 500 px height and on screens lower than 500 px, and above it on other ones. Nothing of the dialog SHALL lie under the chat, and all of it SHALL stay in reach by scrolling. What was entered in the dialog SHALL stay while the chat opens, works and closes. The assistant SHALL NOT leave the page while a dialog is open: it says which dialog has to be closed first. It MAY open the settings over another dialog, and SHALL lead to a part of settings that are open already instead of opening them twice. A question before something is lost, and a dialog of the chat itself, such as the one that renames it, SHALL cover the chat until it is answered.

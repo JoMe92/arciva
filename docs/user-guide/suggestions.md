@@ -204,6 +204,8 @@ The other buttons stay in place while Arciva checks whether you can use the assi
 
 **Assistant** or the key `A` opens a chat beside every page. Its sign is the frame a camera shows around what it has found, and it marks everything that comes from the AI. The button is also there when a photo fills the screen, in a slideshow, and when you compare photos. It knows which photo is open and which are selected, understands any language, and uses the same tools as you.
 
+When you [compare photos](choosing.md#compare), tap **Assistant** next to the zoom controls. The assistant sees which photos are still in the comparison. Photos stored only on your phone stay out of the request.
+
 ![The assistant beside an open photo](images/ai-assistant.webp "The assistant suggests what you could ask.")
 
 | You want to… | For example |

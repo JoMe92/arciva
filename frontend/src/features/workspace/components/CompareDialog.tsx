@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
 import type { QuickFixState } from '../quickFixState'
@@ -41,6 +42,7 @@ export function CompareDialog({
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
   const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
   const [view, setView] = useState(WHOLE)
   const shownZoom = view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')
   const asking = useAgentOpen()
@@ -133,6 +135,7 @@ export function CompareDialog({
             <PlusIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
+        <AgentButton onPhoto compact={compact || narrow} />
       </div>
 
       <div className={`grid min-h-0 flex-1 gap-1 ${layout}`}>

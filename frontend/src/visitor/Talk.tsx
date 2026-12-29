@@ -5,6 +5,7 @@ import { formatDateTime } from '../shared/format'
 import { createShared, useShared, type Shared } from '../shared/hooks/useShared'
 import { t } from '../shared/i18n'
 import type { Comment, Shape, ShapeKind } from './api'
+import { CommentActions } from './CommentActions'
 
 const TOOLS = [
   { kind: 'point', name: t('Point'), Icon: PointIcon },
@@ -30,7 +31,6 @@ export function Comments({
   /** What the photographer can do with a comment. */
   actions?: (comment: Comment) => ReactNode
 }) {
-  const [failed, setFailed] = useState<string | null>(null)
   const activeRef = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (active != null) activeRef.current?.scrollIntoView?.({ block: 'nearest' })
@@ -81,28 +81,16 @@ export function Comments({
               <p className="mt-2 whitespace-pre-wrap break-words text-body">{comment.text}</p>
               {actions?.(comment)}
               {onTakeBack && comment.mine && !comment.done ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    onTakeBack(comment).then(
-                      () => setFailed(null),
-                      (reason: Error) => setFailed(reason.message)
-                    )
-                  }
-                  className="btn btn--plain btn--compact -mb-1 -ml-3"
-                >
-                  {t('Take back')}
-                </button>
+                <CommentActions
+                  comment={comment}
+                  label={t('Take back…')}
+                  onDelete={() => onTakeBack(comment)}
+                />
               ) : null}
             </li>
           )
         })}
       </ul>
-      {failed ? (
-        <p role="alert" className="field-error">
-          {failed}
-        </p>
-      ) : null}
     </>
   )
 }

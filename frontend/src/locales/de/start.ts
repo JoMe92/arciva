@@ -125,7 +125,6 @@ const texts: Texts = {
     '{value} bleiben, weil sie noch im Papierkorb von Arciva sind.',
   '1 photo or video': '1 Foto oder Video',
   '{count} photos and videos': '{count} Fotos und Videos',
-  'Deleting…': 'Wird gelöscht…',
   'Delete from this phone': 'Von diesem Handy löschen',
   'Photos that were backed up are deleted from this phone, and stay in Arciva. Right before, Arciva checks that the server still has each file.':
     'Gesicherte Fotos werden von diesem Handy gelöscht und bleiben in Arciva. Unmittelbar davor prüft Arciva, ob der Server jede Datei noch hat.',

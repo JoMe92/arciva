@@ -325,6 +325,11 @@ The visitor page SHALL keep unfinished comments and their marks in memory for ea
 - **WHEN** sending fails while a different photo is open
 - **THEN** the original photo shows the error, text and mark when the visitor returns and can send again
 
+#### Scenario: Delete a comment or reply
+- **WHEN** the owner chooses to delete a comment or reply about a photo or the whole gallery, or a visitor takes back their own open comment
+- **THEN** the gallery SHALL ask at that item before deleting it, say what will be lost for good, including any mark, and focus "Keep"
+- **AND** "Keep" sends no request. Only confirmation deletes the chosen item. If the request fails, the item stays and the person can try again.
+
 ### Requirement: Client comments while editing
 The owner SHALL be able to read a photo's comments in a project, answer in the corresponding gallery, and close or reopen a visitor's comment. This SHALL work for local and hosted galleries, including earlier comments kept after a move. Answers SHALL belong to the current link. Neither loading the comments nor showing marks SHALL change any edits, ratings or picks.
 

@@ -308,7 +308,6 @@ const texts: Texts = {
   'Show {original_filename}': '{original_filename} anzeigen',
   // features/hub/components/SmartAlbums.tsx
   'Delete “{name}”': '„{name}“ löschen',
-  Keep: 'Behalten',
   'The photos stay': 'Die Fotos bleiben',
   'Delete album': 'Album löschen',
   'The album “{name}” will be deleted for good. Its photos stay.':

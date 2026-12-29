@@ -289,6 +289,43 @@ it('keeps the selection message on closing and protects it during a slow send', 
   expect(message).toHaveProperty('readOnly', false)
 })
 
+
+it('asks before taking back an open comment of this visitor and allows a retry', async () => {
+  const other = GALLERY.comments[0]
+  const mine = { ...other, id: 2, name: 'Jana', text: 'Here', mine: true }
+  answers['GET '] = () =>
+    json(named({ comments: [other, mine, { ...mine, id: 3, text: 'Finished', done: true }] }))
+  answers['DELETE /comments/2'] = () => json({}, 429)
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 2' }))
+  const viewer = within(screen.getByRole('dialog'))
+  const ask = () => fireEvent.click(viewer.getByRole('button', { name: /^Take back/ }))
+  ask()
+  expect(calls.filter(([method]) => method === 'DELETE')).toEqual([])
+  const keep = viewer.getByRole('button', { name: 'Keep' })
+  expect(keep).toHaveFocus()
+  fireEvent.click(keep)
+  expect(viewer.queryByRole('alert')).toBeNull()
+  ask()
+  expect(viewer.getByRole('alert')).toHaveTextContent(
+    'This comment and its mark will be deleted for good.'
+  )
+  const remove = viewer.getByRole('button', { name: 'Delete comment' })
+  fireEvent.click(remove)
+  expect(remove).toBeDisabled()
+  expect(await viewer.findByText(/That was too often/)).toBeInTheDocument()
+  expect(viewer.getByText('Here')).toBeInTheDocument()
+  answers['DELETE /comments/2'] = done
+  fireEvent.click(viewer.getByRole('button', { name: 'Delete comment' }))
+  await waitFor(() => expect(viewer.queryByText('Here')).toBeNull())
+  expect(viewer.getByText('Finished')).toBeInTheDocument()
+  expect(viewer.queryByRole('alert')).toBeNull()
+  expect(calls.slice(1)).toEqual([
+    ['DELETE', '/comments/2', undefined],
+    ['DELETE', '/comments/2', undefined],
+  ])
+})
+
 it('shows nothing before the password', async () => {
   answers['GET '] = () => json({}, 403)
   answers['POST /visit'] = () => json({}, 400)
@@ -661,6 +698,7 @@ it('offers no download while photos are added', async () => {
 
 it('has all its texts in the one file that visitors load', () => {
   const shared = [
+    'components/DeleteQuestion.tsx',
     'components/modals/ModalShell.tsx',
     'components/DialogHeader.tsx',
     'features/hub/components/ZoomablePhoto.tsx',

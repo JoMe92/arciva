@@ -16,6 +16,21 @@ A user SHALL be able to share up to 500 photos of a project or of the library as
 - **WHEN** a request names a photo that belongs to another account
 - **THEN** no gallery is created
 
+### Requirement: Add photos to the chosen gallery
+Adding photos SHALL use only the selected gallery ID. A missing gallery SHALL NOT cause a new link to be created. The dialog SHALL distinguish a failed list request from an empty list and offer a retry. While sending, it SHALL keep the destination fixed and prevent closing or sending again.
+
+#### Scenario: The chosen gallery disappears
+- **WHEN** a refresh no longer lists the selected gallery, even if a different gallery has the same title
+- **THEN** the dialog identifies the unavailable choice, blocks adding and lets the user choose another gallery or explicitly choose a new one
+
+#### Scenario: The list cannot be refreshed
+- **WHEN** loading the galleries fails after the user chose one
+- **THEN** the dialog keeps the choice, explains the failure and offers to reload the list without sharing any photos
+
+#### Scenario: Submit again while waiting
+- **WHEN** the user submits a second time before the server answers
+- **THEN** only the original request is sent, and a failure leaves the dialog open to try again
+
 ### Requirement: Purpose first
 Before a gallery is made, the user SHALL be asked what it is for: a client selects photos, finished photos are delivered, or photos are only shown. The answer SHALL set what visitors may do, and every option SHALL stay changeable. Without an answer, the photos are only shown.
 

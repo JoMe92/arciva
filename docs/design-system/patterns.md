@@ -76,6 +76,7 @@ Keep a draft with the item it belongs to (DLG-4, SAVE-3). In a [shared gallery](
 - The word is "selected", and the number is "12 selected". It is always visible and is read out (`aria-live="polite"`).
 - **Similar photos** has the same mark. That it means the trash there, the bar with "Move to trash" says. Its button "Mark the others" keeps the name that the [specification](../../openspec/specs/photo-library/spec.md) gives it.
 - Actions say what they work on, for example "Export 12 photos". Without a choice, actions that need one are absent or disabled. [Check the target](agents.md#check-the-target) when a command can also take all shown photos.
+- Keep the chosen destination through a refresh (SEL-9, KEY-12). If the list fails, offer **Try again** in place (FB-16). If the destination disappears, keep its name, explain the loss and disable the action until the user chooses again. **Add to the gallery** must never turn into **Create link** on its own.
 
 ## Deleting and undoing
 

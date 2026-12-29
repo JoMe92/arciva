@@ -141,7 +141,7 @@ In **Change gallery**, **Password for visitors** starts on **Keep** if the galle
 
 Tap a photo to see it as visitors do, with everything they said. There you can answer, mark a comment as done, choose **Use as cover**, or remove the photo from the gallery. It stays in your library.
 
-To add photos, select them in the project or the library, choose **Share gallery**, and then this gallery instead of a new one.
+To add photos, select them in the project or the library, choose **Share gallery**, select the gallery under **Gallery** and choose **Add to the gallery**. Visitors use the same link. If the list fails to load, choose **Try again**. If the gallery is gone, choose another one. To make a separate link, choose **New gallery** and then **Create link**.
 
 ### What visitors can say
 

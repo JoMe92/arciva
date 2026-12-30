@@ -21,7 +21,9 @@ const photos = (count: number) =>
       ({ id: `p${index}`, name: `hill-${index}.jpg`, previewSrc: `/p${index}` }) as Photo
   )
 const open = (count: number) =>
-  render(<SocialMediaExportModal photos={photos(count)} adjustments={{}} onClose={vi.fn()} />)
+  render(
+    <SocialMediaExportModal photos={photos(count)} adjustments={new Map()} onClose={vi.fn()} />
+  )
 const button = async (name: string) => {
   const found = await screen.findByRole('button', { name })
   await waitFor(() => expect(found).toBeEnabled())

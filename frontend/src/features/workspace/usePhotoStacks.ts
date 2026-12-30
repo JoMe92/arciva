@@ -62,8 +62,13 @@ export function usePhotoStacks(
       action: () => Promise<PhotoStack[]>,
       onSuccess?: () => void
     ) => {
-      // Every stack that loses a photo, as it was.
-      const before = data.filter((stack) => stack.asset_ids.some((id) => photoIds.includes(id)))
+      // Look up each selected photo once. Restore affected stacks in their original order.
+      const touched = new Set<PhotoStack>()
+      for (const id of photoIds) {
+        const stack = byPhoto.get(id)
+        if (stack) touched.add(stack)
+      }
+      const before = touched.size ? data.filter((stack) => touched.has(stack)) : []
       const restore = async () => {
         let stacks = await dissolveStacks(projectId!, photoIds)
         for (const stack of before) stacks = await makeStack(projectId!, stack)
@@ -76,7 +81,7 @@ export function usePhotoStacks(
         },
       })
     },
-    [data, mutate, projectId, pushStep]
+    [byPhoto, data, mutate, projectId, pushStep]
   )
   const stack = useCallback(
     (photoIds: string[], coverId: string, isOpen = false) =>

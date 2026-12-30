@@ -348,7 +348,7 @@ export function useLocalEdits({
       })
     }
 
-    /** Adds all layers of a template. They change nothing until the user goes on in the photo. */
+    /** Add the entire template as one undo step. Only a mask that needs a gesture starts a tool. */
     const addTemplate = (template: LayerTemplate) => {
       if (!state) return
       const { layers } = state

@@ -81,8 +81,15 @@ const contentOf = (layer: QuickFixState['layers'][number]) =>
 function withoutValuesOf(look: Look, own: QuickFixState, isRaw: boolean): QuickFixState | null {
   const plain = createDefaultQuickFixState()
   const wanted = quickFixStateFromApi(look.own ?? look.adjustments) ?? plain
+  // Only the sliders are compared here. Layers are matched separately below.
   const portable = ({ detail, grain, ...state }: QuickFixState) =>
-    asSaved({ ...state, detail: { ...detail, ...NOISE }, grain: withoutSeed(grain) })
+    asSaved({
+      ...state,
+      detail: { ...detail, ...NOISE },
+      grain: withoutSeed(grain),
+      layers: [],
+      retouch: [],
+    })
   const [theirs, mine] = [portable(wanted), portable(own)]
   const covered = GROUPS.filter(
     (group) => (isRaw || group !== 'profile') && !isQuickFixGroupDefault(theirs, group)
@@ -97,7 +104,8 @@ function withoutValuesOf(look: Look, own: QuickFixState, isRaw: boolean): QuickF
   if (!areQuickFixStatesEqual(only(theirs), only(mine))) return null
   const layers = [...withoutLayersOfLook(own.layers)]
   for (const layer of added) {
-    const at = layers.findIndex((other) => contentOf(other) === contentOf(layer))
+    const content = contentOf(layer)
+    const at = layers.findIndex((other) => !isDrawn(other) && contentOf(other) === content)
     if (at < 0) return null
     layers.splice(at, 1)
   }
@@ -267,11 +275,16 @@ export function lookTints(state: QuickFixState): boolean {
 /** What the small picture of a look shows: the photo after a tap, with the look at full strength. */
 export function previewOf(own: QuickFixState, look: Look | null, isRaw = false): QuickFixState {
   const next = applyLook(own, look, isRaw)
-  if (!next.look) return next
+  // Painted and found masks still count towards the layer limit when applying the look.
+  // Only omit them afterwards. A new id on every tap would defeat the thumbnail cache.
+  const layers = next.layers
+    .filter((layer) => layer.enabled && layer.opacity > 0 && !isDrawn(layer))
+    .map((layer, at) => (layer.preset === LAYER_OF_LOOK ? { ...layer, id: `look-${at}` } : layer))
+  if (!next.look) return { ...next, layers }
   const { grain } = next.look.adjustments
   // Always the same pattern, so that the picture is not rendered again for it.
   const adjustments = grain
     ? { ...next.look.adjustments, grain: { ...grain, seed: 0 } }
     : next.look.adjustments
-  return { ...next, look: { ...next.look, strength: 1, adjustments } }
+  return { ...next, layers, look: { ...next.look, strength: 1, adjustments } }
 }

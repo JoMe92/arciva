@@ -8,6 +8,7 @@ import type { Photo } from './types'
  */
 export function useOpenPhotoPlace(
   visible: Photo[],
+  positions: ReadonlyMap<string, number>,
   current: number,
   setCurrent: (index: number) => void,
   openIdRef: RefObject<string | null>
@@ -18,7 +19,7 @@ export function useOpenPhotoPlace(
     if (locatedInRef.current !== visible) {
       locatedInRef.current = visible
       const openId = openIdRef.current
-      let idx = visible.findIndex((photo) => photo.id === openId)
+      let idx = openId ? (positions.get(openId) ?? -1) : -1
       // The RAW file took the place of its JPEG.
       if (idx < 0 && openId)
         idx = visible.findIndex((photo) => photo.isStacked && photo.pairedAssetId === openId)
@@ -35,5 +36,5 @@ export function useOpenPhotoPlace(
     }
     // Before the first picture of an import, nobody has chosen this photo.
     openIdRef.current = current === 0 && isWaiting(visible[0]) ? null : visible[current].id
-  }, [visible, current, setCurrent, openIdRef])
+  }, [visible, positions, current, setCurrent, openIdRef])
 }

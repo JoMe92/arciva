@@ -113,3 +113,48 @@ describe('ZoomablePhoto', () => {
     expect(onSwipe).not.toHaveBeenCalled()
   })
 })
+
+it('loads only one copy of a shared neighbour after the open photo, until the last viewer leaves', () => {
+  const started: HTMLImageElement[] = []
+  vi.stubGlobal(
+    'Image',
+    class {
+      constructor() {
+        const img = document.createElement('img')
+        started.push(img)
+        return img
+      }
+    }
+  )
+  try {
+    const viewer = (id: string) =>
+      render(
+        <ZoomablePhoto
+          assetId={id}
+          name={id}
+          preview={`/${id}.jpg`}
+          next={{ id: 'next', src: '/next.jpg' }}
+        />
+      )
+    const a = viewer('first')
+    const b = viewer('second')
+    expect(started).toHaveLength(0)
+    for (const id of ['first', 'second']) {
+      const img = screen.getByAltText(id)
+      expect(img).toHaveAttribute('fetchpriority', 'high')
+      Object.defineProperties(img, {
+        naturalWidth: { value: 2048 },
+        naturalHeight: { value: 1024 },
+      })
+      fireEvent.load(img)
+    }
+    expect(started).toHaveLength(1)
+    expect(started[0].fetchPriority).toBe('low')
+    a.unmount()
+    expect(started[0]).toHaveAttribute('src', '/next.jpg')
+    b.unmount()
+    expect(started[0]).not.toHaveAttribute('src')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

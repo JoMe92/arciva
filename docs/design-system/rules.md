@@ -5,7 +5,7 @@ Every rule of the design system in one sentence, with a number. Use the number w
 > The header of the trash has two filled buttons. Breaks BTN-1.
 
 - The pages behind **More** explain a rule and show how it is built. If a page and this list say different things, that is a [finding](findings.md).
-- **Check** says what notices a breach. A name such as `rules.test.ts` is a test that fails. *Audit* is the walk of [tools/ux-audit](../../tools/ux-audit/README.md), which checks the app and public gallery at several screen sizes. *Eye* means that only a person can see it: these are the rules a [review](reviewing.md) has to look at.
+- **Check** names a test, a step in the [layout audit](../../tools/ux-audit/README.md) (*Audit*) or a check a reviewer must make (*Eye*). A test or audit covers only the cases it actually exercises. Record the evidence for each [review](reviewing.md).
 - A number is never used again. A rule that is given up moves to [the end](#given-up). A new rule gets the next free number of its letters.
 - The [specifications](../../openspec/specs) come before these rules. A rule that repeats a specification names it.
 
@@ -13,6 +13,7 @@ Every rule of the design system in one sentence, with a number. Use the number w
 | --- | --- | --- |
 | P | [Principles](#principles) | [README](README.md#principles) |
 | BUILD | [Building an element](#building-an-element) | [README](README.md#building-an-element) |
+| REVIEW | [UX and UI reviews](#ux-and-ui-reviews) | [Reviewing](reviewing.md) |
 | SCREEN | [Screens](#screens): what is where | [Screens](screens.md) |
 | LAY | [Frame of a page](#frame-of-a-page) | [Patterns](patterns.md#layout) |
 | NAV | [Navigation](#navigation) | [Components](components.md#navigation) |
@@ -306,7 +307,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-13 | At 1440 × 900, at least 45 % of the panel for editing is left to the mask or to the sliders of the chosen layer, while the list stays in sight | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-14 | Trying a tool changes nothing. What was not used is gone when the tool ends | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
 | LAYER-15 | What belongs to the layer and what belongs to the tool stand apart, and the names say which is which | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-16 | A template for a layer stands where a new layer begins, changes nothing before the first movement on the photo, and says in one line what to do next | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-16 | Templates are under New layer. Local tools wait for the first gesture and say what to do. Optional photo effects start hidden and apply at once with the layer opacity in sight | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
 
 ## Suggestions of the AI
 
@@ -448,6 +449,23 @@ AI-9 to AI-13 follow the [chat-assistant specification](../../openspec/specs/cha
 | ICON-2 | One icon has one meaning everywhere. The focus frame only marks the AI | [Icons](foundations.md#icons) | Eye |
 | ICON-3 | An icon is 20 px in round buttons and navigation, 16 px beside text | [Icons](foundations.md#icons) | Eye |
 | ICON-4 | Beside a text, an icon is hidden from screen readers | [Icons](foundations.md#icons) | Eye |
+
+## UX and UI reviews
+
+These rules cover the review itself. Use the interface rule or principle that describes each problem in the [findings](findings.md).
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| REVIEW-1 | Before testing, name the scope and revision and map every entry point, role, view and conditional control in scope to a case | [Plan the review](reviewing.md#plan-the-review) | Eye |
+| REVIEW-2 | Follow each task from entry to the actual result and back, including choices that affect one another | [Plan the cases](reviewing.md#plan-the-cases) | Eye |
+| REVIEW-3 | Run the planned cases in the application and record evidence for each required device, size, language, theme and input method | [Where to look](reviewing.md#where-to-look) | Eye |
+| REVIEW-4 | Exercise every dynamic control in both directions and compare position, focus and state during the change, after it and after late responses | [Measure changes](reviewing.md#measure-changes) | Eye |
+| REVIEW-5 | Check visual hierarchy and clarity separately in the default, common and fullest valid states | [Check visual order](reviewing.md#check-visual-order) | Eye |
+| REVIEW-6 | Compare what the interface promises with what it sends, saves and lets each affected person do | [Verify the effect](reviewing.md#verify-the-effect) | Eye |
+| REVIEW-7 | Interrupt each task and check failure, retry, cancellation and recovery with the original inputs and target | [Try recovery](reviewing.md#try-recovery) | Eye |
+| REVIEW-8 | Account for every planned case and profile, preserve gaps and give every confirmed finding a permanent number | [Report coverage](reviewing.md#report-coverage) | Eye |
+| REVIEW-9 | Assign, fix and guard every confirmed finding at every affected use, whatever its weight | [After the review](reviewing.md#after-the-review) | Eye |
+| REVIEW-10 | Decide report completeness and acceptance of the fixes separately, with independent verification on the integrated revision | [Two decisions](reviewing.md#two-decisions) | Eye |
 
 ## Given up
 

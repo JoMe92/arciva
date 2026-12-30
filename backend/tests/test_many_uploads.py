@@ -282,7 +282,8 @@ async def _counted(client, project: str) -> set[int]:
 async def _numbers(client, project: str) -> set[int]:
     """Also in the list, which has the same number if all photos were uploaded."""
     photos = (await client.get(f"/v1/projects/{project}/assets")).json()
-    return {len(photos), *await _counted(client, project)}
+    changes = (await client.get(f"/v1/projects/{project}/assets/changes")).json()
+    return {len(photos), changes["total"], *await _counted(client, project)}
 
 
 @pytest.mark.asyncio

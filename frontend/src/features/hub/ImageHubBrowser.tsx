@@ -76,6 +76,7 @@ import { selectedInOrder } from '../../shared/selectedInOrder'
 import { usePhotoPlace } from '../../shared/photoPlaces'
 import { useDebouncedValue } from './hooks'
 import { refreshLibrary } from './libraryUpdates'
+import { useLibraryWindows, windowTiles } from './libraryWindows'
 import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import FolderTree from './components/FolderTree'
@@ -102,7 +103,7 @@ import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
 import PhonePhotoDialog from './components/PhonePhotoDialog'
-import { needsServer } from '../../shared/native'
+import { isNative, needsServer } from '../../shared/native'
 import { NoPhotosYet } from '../phone/PhoneAccess'
 import SavingRow from '../phone/SavingRow'
 import { usePhotosHere } from '../phone/usePhotosHere'
@@ -501,6 +502,22 @@ export default function ImageHubBrowser({
   const activeAlbum = albumFilters
     ? albums.find((album) => sameFilters(album.filters, albumFilters))
     : undefined
+  const holdsBack = useHoldsBack()
+  const [onlyHere, setOnlyHere] = useState(false)
+  const phonePhotos = usePhonePhotos()
+  const libraryOpen = useLibraryOpen()
+  const canJump =
+    mode === 'page' &&
+    tab === 'all' &&
+    order === 'newest' &&
+    !filtersPayload &&
+    !meaning.active &&
+    !currentProjectId &&
+    !isNative() &&
+    !libraryOpen &&
+    !holdsBack &&
+    !onlyHere &&
+    !phonePhotos.length
   const assetQueryKey = [
     'imagehub-assets',
     source,
@@ -508,6 +525,7 @@ export default function ImageHubBrowser({
     unanswered ? 'unanswered' : filtersPayload,
     // The answer for a long list says which photos are in this project.
     ...(currentProjectId ? [currentProjectId] : []),
+    ...(canJump ? ['windows'] : []),
   ]
   const listKey = JSON.stringify(assetQueryKey)
 
@@ -517,13 +535,15 @@ export default function ImageHubBrowser({
     enabled: !unanswered && (tab !== 'project' || !!activeProjectId),
     queryFn: async (context): Promise<ImageHubAssetsPage> => {
       const { pageParam } = context
-      if (!pageParam?.startsWith(COMPACT))
-        return fetchImageHubAssets({
+      if (!pageParam?.startsWith(COMPACT)) {
+        const page = await fetchImageHubAssets({
           ...source,
           limit: pageParam ? NEXT_PAGE_SIZE : FIRST_LIBRARY_PHOTOS,
           cursor: pageParam,
           filters: filtersPayload,
         })
+        return canJump && !pageParam ? page : { ...page, window_revision: undefined }
+      }
       const list = await fetchCompactPhotos(
         {
           ...source,
@@ -536,22 +556,30 @@ export default function ImageHubBrowser({
       const assets = await unpackPhotos(list, currentProjectId, context.signal)
       return { assets, total: list.total, server_missing: list.server_missing }
     },
-    getNextPageParam: ({ next_cursor, total }) =>
-      next_cursor && total - Number(next_cursor) > NEXT_PAGE_SIZE
-        ? COMPACT + next_cursor
-        : (next_cursor ?? undefined),
+    getNextPageParam: ({ next_cursor, total, window_revision }) =>
+      window_revision
+        ? undefined
+        : next_cursor && total - Number(next_cursor) > NEXT_PAGE_SIZE
+          ? COMPACT + next_cursor
+          : (next_cursor ?? undefined),
     // Changes of the server come in through `LibraryUpdates`, so nothing is a reason to
     // load thousands of photos again.
     staleTime: Infinity,
   })
+  const firstPage = assetQuery.data?.pages[0]
+  const loaded = useMemo(
+    () =>
+      firstPage?.window_revision && assetQuery.data
+        ? windowTiles(assetQuery.data.pages)
+        : undefined,
+    [assetQuery.data, firstPage]
+  )
   const library = useMemo(
-    () => groupLibraryPages(assetQuery.data?.pages ?? [], serverOnly),
-    [assetQuery.data, serverOnly]
+    () => loaded ?? groupLibraryPages(assetQuery.data?.pages ?? [], serverOnly),
+    [assetQuery.data, loaded, serverOnly]
   )
   const allTiles = library.tiles
   // Which photos have a picture on this phone, while no others may be loaded.
-  const holdsBack = useHoldsBack()
-  const [onlyHere, setOnlyHere] = useState(false)
   const photosHere = usePhotosHere(holdsBack || onlyHere)
   const [tilesHere, onlyOnServer] = useMemo(() => {
     if (!photosHere) return [allTiles, undefined]
@@ -582,7 +610,6 @@ export default function ImageHubBrowser({
     [firstShown, holdsBack, tiles]
   )
   // Photos of the phone have none of what can be filtered, and only a date to be sorted by.
-  const phonePhotos = usePhonePhotos()
   const onlyFromPhone =
     filtersPayload?.source === 'phone' && Object.keys(filtersPayload).length === 1
   const mixed =
@@ -611,7 +638,6 @@ export default function ImageHubBrowser({
     : meaning.pending
       ? t('Searching…')
       : t('No answer')
-  const libraryOpen = useLibraryOpen()
   const phoneLeftOut =
     !unanswered &&
     Boolean(assetQuery.data?.pages[0]?.phone_left_out || (libraryOpen && meaning.active))
@@ -633,9 +659,10 @@ export default function ImageHubBrowser({
   const dateScale = useMemo(() => {
     if (order !== 'newest' && order !== 'oldest') return 'monthAndYear'
     if (tab === 'date' && dateSelection.year) return scaleBelow(dateSelection)
+    if (loaded) return scaleOf(firstPage?.dates ?? [], (date) => date)
     if (hasNextPage) return 'monthAndYear'
     return scaleOf(timeline, (tile) => photoDate(tile.primary))
-  }, [order, tab, dateSelection, hasNextPage, timeline])
+  }, [order, tab, dateSelection, hasNextPage, timeline, loaded, firstPage])
   // The grid and the background both ask: the second one joins the running request.
   const fetchOlder = useCallback(
     () => void fetchNextPage({ cancelRefetch: false }),
@@ -674,7 +701,10 @@ export default function ImageHubBrowser({
   const openPhotoId =
     mode === 'page' ? (location.state as { photo?: string } | null)?.photo : undefined
   const openIndex = openPhotoId ? (positions.get(openPhotoId) ?? -1) : -1
-  const shownTile = openIndex >= 0 ? tiles[openIndex] : undefined
+  const [picked, setPicked] = useState<Set<string> | null>(null)
+  const windows = useLibraryWindows(listKey, firstPage, loaded, openPhotoId, place, picked)
+  const tileAt = (index: number) => (loaded ? loaded.at(index) : tiles[index])
+  const shownTile = openIndex >= 0 ? tileAt(openIndex) : undefined
   // Waiting phone photos can shift the grid independently of the viewer.
   const gridIndex = useMemo(
     () => (shownTile && timeline !== tiles ? timeline.indexOf(shownTile) : openIndex),
@@ -689,7 +719,6 @@ export default function ImageHubBrowser({
   useNewerAnswer(startPath(), () => {
     void queryClient.invalidateQueries({ queryKey: ['imagehub-assets'] })
   })
-  const [picked, setPicked] = useState<Set<string> | null>(null)
   const lastPickedRef = useRef<string | null>(null)
   const [notice, setNotice] = useState<{
     message: string
@@ -723,10 +752,13 @@ export default function ImageHubBrowser({
   })
   useEffect(() => onPhotoId(({ from, to }) => followRef.current?.(from, to)), [])
   const closeNotice = useCallback(() => setNotice(null), [])
-  const pickedTiles = useMemo(
-    () => (picked?.size ? selectedInOrder(tiles, positions, picked).map(knownTile) : []),
-    [picked, tiles, positions]
-  )
+  const pickedTiles = useMemo(() => {
+    if (!picked?.size) return []
+    if (!loaded) return selectedInOrder(tiles, positions, picked).map(knownTile)
+    const selected = tiles.filter((tile) => picked.has(tile.id))
+    // After a refresh, never offer an action on just the loaded part.
+    return selected.length === picked.size ? selected : []
+  }, [picked, tiles, positions, loaded])
   const picking = picked !== null
   const openTile = useKnownTile(shownTile)
   const pickedIds = useMemo(() => pickedTiles.flatMap((tile) => tile.assetIds), [pickedTiles])
@@ -750,9 +782,39 @@ export default function ImageHubBrowser({
         : tiles,
     [currentProjectId, mode, tiles]
   )
+  const selectionFailed = useSteady(() => {
+    setNotice({
+      message: t('Could not verify the selection. Please select the photos again.'),
+      failed: true,
+    })
+  })
+  const clearMissingSelection = useSteady(() => {
+    setPicked(null)
+    selectionFailed()
+  })
+  useEffect(() => {
+    if (windows.missingSelection) clearMissingSelection()
+  }, [clearMissingSelection, windows.missingSelection])
+  const selectRange = useSteady((from: number, to: number, all = false) => {
+    const apply = (ids: string[]) => {
+      lastPickedRef.current = ids[from < to ? ids.length - 1 : 0]
+      setPicked((prev) => new Set(all ? ids : [...(prev ?? []), ...ids]))
+    }
+    if (!all && loaded && Math.abs(to - from) < tiles.length) {
+      const ids = []
+      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+        const tile = loaded.at(i)
+        if (!tile) break
+        ids.push(tile.id)
+      }
+      if (ids.length === Math.abs(to - from) + 1) return apply(ids)
+    }
+    void windows.select(from, to, apply, selectionFailed)
+  })
   const pickAll =
     selectable.length && !single
       ? () => {
+          if (loaded) return selectRange(0, total - 1, true)
           // Those that are still loading would be missing, and nobody would know.
           if (hasNextPage)
             setNotice({
@@ -777,6 +839,7 @@ export default function ImageHubBrowser({
     const anchor = lastPickedRef.current
     const from = range && anchor ? positions.get(anchor) : undefined
     const to = positions.get(tile.id)
+    if (loaded && from !== undefined && to !== undefined) return selectRange(from, to)
     lastPickedRef.current = tile.id
     const between =
       from !== undefined && to !== undefined && tiles[from].id === anchor
@@ -901,7 +964,7 @@ export default function ImageHubBrowser({
   }
 
   const leaveOpenPhoto = () => {
-    const neighbour = tiles[openIndex + 1] ?? tiles[openIndex - 1]
+    const neighbour = tileAt(openIndex + 1) ?? tileAt(openIndex - 1)
     if (neighbour) showPhoto(neighbour, true)
     else navigate(-1)
   }
@@ -910,9 +973,9 @@ export default function ImageHubBrowser({
   const [removing, setRemoving] = useState<HubTile[] | null>(null)
   const removeTiles = (list: HubTile[]) => (alone ? setRemoving(list) : void trashTiles(list))
   const trashOpenPhoto = () => {
-    if (alone) return setRemoving([tiles[openIndex]])
+    if (alone) return setRemoving([shownTile!])
     leaveOpenPhoto()
-    void trashTiles([tiles[openIndex]])
+    void trashTiles([shownTile!])
   }
   const bringBack = async (ids: string[]) => {
     try {
@@ -927,7 +990,7 @@ export default function ImageHubBrowser({
     refreshAll(ids)
   }
   const hasRemoved = ({ ids, fromPhone, message }: Removal) => {
-    if (openIndex >= 0 && tiles[openIndex].assetIds.some((id) => ids.includes(id))) leaveOpenPhoto()
+    if (shownTile && shownTile.assetIds.some((id) => ids.includes(id))) leaveOpenPhoto()
     setRemoving(null)
     setPicked(null)
     // Only the gallery app can take them out of the trash of the phone.
@@ -1013,7 +1076,7 @@ export default function ImageHubBrowser({
     )
   }
   const keepOpenPhoto = () => {
-    const kept = tiles[openIndex]
+    const kept = shownTile!
     // Only then it leaves the list, and with it the large view.
     if (filters.aiDiscards) leaveOpenPhoto()
     keepTiles([kept])
@@ -1583,7 +1646,7 @@ export default function ImageHubBrowser({
         <button
           type="button"
           onClick={pickAll}
-          disabled={!pickAll || pickedTiles.length === tiles.length}
+          disabled={!pickAll || pickedTiles.length === (loaded ? total : tiles.length)}
           className="btn btn--plain btn--compact whitespace-nowrap px-3 max-lg:min-h-control"
         >
           {t('Select all')}
@@ -1611,7 +1674,7 @@ export default function ImageHubBrowser({
                       key: 'select-all',
                       label: t('Select all'),
                       icon: <CheckIcon className="h-5 w-5" />,
-                      disabled: !pickAll || pickedTiles.length === tiles.length,
+                      disabled: !pickAll || pickedTiles.length === (loaded ? total : tiles.length),
                       onSelect: () => pickAll?.(),
                     },
                   ]
@@ -2188,8 +2251,21 @@ export default function ImageHubBrowser({
               ) : timeline.length ? (
                 <VirtualizedAssetGrid
                   // A new source starts at the top.
-                  key={listKey}
+                  key={listKey + windows.restoreKey}
                   items={timeline}
+                  windows={
+                    loaded && {
+                      count: total,
+                      at: loaded.at,
+                      load: windows.load,
+                      selectRange,
+                      labelAt: (index) =>
+                        nameDate(
+                          firstPage?.dates?.[Math.floor(index / (firstPage.stride ?? 1))],
+                          dateScale
+                        ),
+                    }
+                  }
                   viewMode={viewMode}
                   rowHeight={
                     viewMode === 'list' ? 68 : (width) => (compact ? width : (width * 2) / 3 + 56)
@@ -2208,7 +2284,7 @@ export default function ImageHubBrowser({
                       notAtHome={notAtHome}
                       viewMode={viewMode}
                       compact={compact}
-                      width={compact ? Math.round(width) : undefined}
+                      width={width}
                       selected={
                         tile.phone
                           ? undefined
@@ -2260,8 +2336,12 @@ export default function ImageHubBrowser({
                 message(t('No photos.'))
               )}
             </div>
-            {loadingStopped && tiles.length ? (
-              <LoadFailed onRetry={fetchOlder} busy={isFetching} className="mx-3">
+            {(loadingStopped || windows.stopped) && tiles.length ? (
+              <LoadFailed
+                onRetry={windows.stopped ? windows.retry : fetchOlder}
+                busy={isFetching}
+                className="mx-3"
+              >
                 {t('Older photos could not be loaded.')}
               </LoadFailed>
             ) : null}
@@ -2271,11 +2351,13 @@ export default function ImageHubBrowser({
         {openTile ? (
           <PhotoViewer
             tiles={tiles}
+            tileAt={loaded?.at}
             index={openIndex}
-            total={hasNextPage ? total : tiles.length}
+            total={hasNextPage || loaded ? total : tiles.length}
             onIndexChange={(index) => {
-              showPhoto(tiles[index], true)
-              if (index >= tiles.length - LOAD_AHEAD) loadMore()
+              const next = tileAt(index)
+              if (next) showPhoto(next, true)
+              if (!loaded && index >= tiles.length - LOAD_AHEAD) loadMore()
             }}
             onAdd={() => setAdding([openTile])}
             onTurn={(quarters) => turnTiles([openTile], quarters)}

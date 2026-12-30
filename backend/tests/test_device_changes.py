@@ -7,10 +7,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from backend.app import models
-from backend.tests.test_image_pipeline import _jpeg, add_photo  # noqa: F401  fixture
+from backend.tests.test_image_pipeline import USER_ID, _jpeg, add_photo  # noqa: F401
 from backend.tests.test_layers import _layer
 
 BRIGHT = {"exposure": {"exposure": 0.5}}
@@ -271,3 +271,115 @@ async def test_project_that_a_device_has_made(client, TestSessionLocal):
         await db.commit()
     answer = await client.post("/v1/projects", json={**body, "id": str(project.id)})
     assert answer.status_code == 409 and "Secret" not in answer.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("conflicts", [False, True])
+async def test_batch_reads_only_requested_links_and_groups_conflicts(
+    db_session, client, test_engine, conflicts
+):
+    # Each photo belongs to all projects but only one link per photo is changing.
+    count = 12
+    projects = [models.Project(user_id=USER_ID, title="Event") for _ in range(count)]
+    assets = [
+        models.Asset(
+            user_id=USER_ID,
+            original_filename=f"{i}.jpg",
+            mime="image/jpeg",
+            size_bytes=1,
+            status=models.AssetStatus.READY,
+        )
+        for i in range(count)
+    ]
+    db_session.add_all([*assets, *projects])
+    await db_session.flush()
+    links = [
+        models.ProjectAsset(user_id=USER_ID, project_id=project.id, asset_id=asset.id)
+        for project in projects
+        for asset in assets
+    ]
+    db_session.add_all(links)
+    await db_session.flush()
+    wanted = [links[i * count + i] for i in range(count)]
+    if conflicts:
+        db_session.add_all(
+            models.MetadataState(link_id=link.id, edits={"quick_fix": DARK})
+            for link in wanted
+        )
+    await db_session.commit()
+    change = (
+        {"edits": {"base": None, "now": BRIGHT, "changed_at": _time(-5)}}
+        if conflicts
+        else {"marks": {"base": NO_MARKS, "now": {"rating": 4}, "changed_at": _time()}}
+    )
+    # The name can contain SQL wildcard and escape characters.
+    device = "Camera/100%_A"
+    body = {
+        "device": device,
+        "sent_at": _time(),
+        "photos": [
+            {
+                "project_id": str(link.project_id),
+                "asset_id": str(link.asset_id),
+                **change,
+            }
+            for link in wanted
+        ],
+    }
+    reads = []
+
+    def note(conn, cursor, statement, *_):
+        if statement.startswith("SELECT"):
+            reads.append(statement)
+
+    event.listen(test_engine.sync_engine, "before_cursor_execute", note)
+    try:
+        answer = await client.post("/v1/device-changes", json=body)
+    finally:
+        event.remove(test_engine.sync_engine, "before_cursor_execute", note)
+
+    assert answer.status_code == 200, answer.text
+    results = answer.json()
+    assert [row["asset_id"] for row in results] == [
+        str(link.asset_id) for link in wanted
+    ]
+    assert all(row["result"] == "saved" for row in results)
+    states = list(
+        await db_session.scalars(
+            select(models.MetadataState).where(
+                models.MetadataState.link_id.in_([link.id for link in links])
+            )
+        )
+    )
+    assert {s.link_id for s in states} == {link.id for link in wanted}
+    if conflicts:
+        assert all(row["version"].startswith(f"{device}, ") for row in results)
+        assert all(s.edits == {"quick_fix": DARK} for s in states)
+        assert (await client.post("/v1/device-changes", json=body)).json() == results
+        assert sum("FROM edit_versions" in q for q in reads) == 1
+    else:
+        assert all(s.rating == 4 for s in states)
+        assert not any("asset_metadata_states.edits" in q for q in reads)
+    assert sum("FROM asset_metadata_states" in q for q in reads) == 1
+    assert not any("assets.metadata_json" in q for q in reads)
+
+
+@pytest.mark.asyncio
+async def test_marks_never_reach_a_partner_of_another_account(
+    photo, add_photo, TestSessionLocal  # noqa: F811
+):
+    raw = await add_photo(_jpeg(color=(9, 20, 30)), "photo.raf")
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        (await db.get_one(models.Asset, raw.id)).user_id = other.id
+        await db.commit()
+    assert (await photo.mark({"rating": 5}))["result"] == "saved"
+    async with TestSessionLocal() as db:
+        ratings = await db.execute(
+            select(models.ProjectAsset.asset_id, models.MetadataState.rating)
+            .join(models.MetadataState)
+            .where(models.ProjectAsset.project_id == photo.project_id)
+        )
+        assert dict(ratings.all()) == {photo.id: 5, raw.id: 0}

@@ -248,7 +248,7 @@ def render_image(
         str(rendered),
         "TIFF" if avif else settings.output_format.value,
         settings.jpeg_quality or 90,
-        # Without any adjustments, the TIFF could have 16 bits, which Pillow cannot read.
+        # An unadjusted TIFF could have 16 bits, which Pillow cannot read.
         adjustments or ("{}" if avif else None),
         (
             settings.long_edge
@@ -520,7 +520,10 @@ async def _process(job_id: UUID) -> None:
             return asyncio.get_running_loop().run_in_executor(
                 pool,
                 photo_owner.for_thread(_render_if_room),
-                *(photo.source, target, *photo[2:]),
+                render_bytes(asset_map[photo.asset_id], photo.edits),
+                photo.source,
+                target,
+                *photo[2:],
             )
 
         renderer = Renderer(job.id, render_here, RENDERED_AT_ONCE)
@@ -741,8 +744,16 @@ async def _process(job_id: UUID) -> None:
             await _stop(pool)
 
 
-def _render_if_room(source: Path, target: Path, *args: Any) -> bool:
-    with render_slots.one_photo:
+def render_bytes(asset: models.Asset, edits: dict[str, Any] | None) -> int:
+    return render_slots.photo_bytes(
+        (asset.width or 0) * (asset.height or 0),
+        adjusted=bool(edits),
+        raw=asset.format == "RAW",
+    )
+
+
+def _render_if_room(size: int, source: Path, target: Path, *args: Any) -> bool:
+    with render_slots.one_photo.reserve(size):
         check_room(target.parent)
         return render_image(source, target, *args)
 

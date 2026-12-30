@@ -62,3 +62,15 @@ it('shows the photos of the filmstrip with their saved edits', () => {
   const tile = screen.getByRole('button', { name: /View bright/ })
   expect(within(tile).getByRole('img')).toHaveAttribute('src', '/v1/assets/bright/thumb')
 })
+
+it('uses the available preview only for the open photo in the strip', () => {
+  const items = [photo('left', { type: 'RAW' }), photo('right', { type: 'RAW' })]
+  const edits = state((value) => (value.profile = { ...value.profile, id: 'fujifilm-acros' }))
+  const props = { items, setIndex: vi.fn(), savedStateOf: () => edits }
+  const reduced = { ...items[0], previewSrc: '/cached/left', reduced: true }
+  const view = render(<DetailView {...props} index={0} currentPhoto={reduced} />)
+  expect(asked().left.url).toBe('/cached/left')
+  expect(asked().right.url).toContain('/v1/assets/right/developed/fujifilm-acros/thumb')
+  view.rerender(<DetailView {...props} index={1} />)
+  expect(asked().left.url).toContain('/v1/assets/left/developed/fujifilm-acros/thumb')
+})

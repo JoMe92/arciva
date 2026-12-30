@@ -36,9 +36,11 @@ export const DEFAULT_STATE: QuickFixState = {
   layers: [],
 }
 
+// Reading a photo creates one independent state per layer from the same defaults.
+const defaultJson = JSON.stringify(DEFAULT_STATE)
+
 export function createDefaultQuickFixState(): QuickFixState {
-  // Deep clone defaults
-  return JSON.parse(JSON.stringify(DEFAULT_STATE))
+  return JSON.parse(defaultJson)
 }
 
 export function cloneQuickFixState(state: QuickFixState): QuickFixState {

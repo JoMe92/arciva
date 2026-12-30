@@ -4,6 +4,8 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProjectWorkspace from '../ProjectWorkspace'
 import { ThemeProvider } from '../../../shared/theme'
+import { openOutbox, queueEdits } from '../../../shared/saving/outbox'
+import { leftProjectList } from '../leftProjects'
 import { file } from './smallProject'
 
 vi.mock('../../auth/AuthContext', () => ({
@@ -129,4 +131,33 @@ it('does not show photos that the server refuses', async () => {
   comeBack()
   expect(await screen.findByText(/The photos could not be loaded/)).toBeInTheDocument()
   expect(screen.queryByText(LEFT)).toBeNull()
+})
+
+it('resumes with waiting edits ahead of the kept list and drops both on account change', async () => {
+  const bright = { exposure: { exposure: 1 } }
+  photos = [file('a', bright), file('b', bright)]
+  await openOutbox('user')
+  try {
+    await openAndLeave()
+    goOffline()
+    queueEdits('p', { a: {}, b: { exposure: { exposure: -1 } } })
+    comeBack()
+    await screen.findByText(LEFT)
+    const resumed = leftProjectList(client, 'p')!.edits
+    expect(resumed.hasEdits('a')).toBe(false)
+    expect(resumed.get('b').exposure.exposure).toBe(-1)
+    fireEvent.click(screen.getByText('Leave'))
+    act(() => client.clear())
+    await act(() => openOutbox('another-account'))
+    expect(leftProjectList(client, 'p')).toBeNull()
+    status = 200
+    act(() => onlineManager.setOnline(true))
+    comeBack()
+    await screen.findAllByText(/^2 photos/)
+    const other = leftProjectList(client, 'p')!.edits
+    expect(other.get('a').exposure.exposure).toBe(1)
+    expect(other.get('b').exposure.exposure).toBe(1)
+  } finally {
+    await act(() => openOutbox(null))
+  }
 })

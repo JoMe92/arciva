@@ -1,7 +1,8 @@
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { DetailView } from '../components/Views'
-import { noteLoaded, pauseFor, waitFor } from '../passing'
+import { ImageHistory, RecentImages } from '../../../shared/recentImages'
+import { pauseFor, waitFor } from '../passing'
 import type { Photo } from '../types'
 
 const PHOTOS = ['one', 'two', 'three', 'four'].map(
@@ -16,7 +17,12 @@ const PHOTOS = ['one', 'two', 'three', 'four'].map(
       previewSrc: `/${id}.jpg`,
     }) as Photo
 )
-const view = (index: number) => <DetailView items={PHOTOS} index={index} setIndex={() => {}} />
+const history = new RecentImages('a')
+const view = (index: number) => (
+  <ImageHistory value={history}>
+    <DetailView items={PHOTOS} index={index} setIndex={() => {}} />
+  </ImageHistory>
+)
 const large = () =>
   PHOTOS.filter(({ previewSrc }) => document.querySelector(`img[src="${previewSrc}"]`)).map(
     ({ id }) => id
@@ -59,7 +65,7 @@ it('loads the large file at once for one key, and only the last one of several',
 it('does not wait for a file that is here already', async () => {
   const { rerender } = render(view(0))
   await pass(1000)
-  noteLoaded('/three.jpg')
+  history.note('/three.jpg')
   rerender(view(1))
   await pass(80)
   rerender(view(2))

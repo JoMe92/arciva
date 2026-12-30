@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from functools import wraps
+from functools import partial, wraps
 import asyncio
 import logging
 import os
@@ -15,7 +15,7 @@ from uuid import UUID
 import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import Row, bindparam, func, select, update
+from sqlalchemy import Row, bindparam, func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -64,6 +64,7 @@ from backend.app.services import (
     shared_work,
     similar,
     project_backup,
+    render_slots,
     security_events,
     statistics,
     videos,
@@ -105,21 +106,41 @@ from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.utils.assets import detect_asset_format
 
-# OpenTelemetry Imports
-from opentelemetry import trace
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
-from opentelemetry.instrumentation.logging import LoggingInstrumentor
 
-tracer = trace.get_tracer(__name__)
+def _instrument(ctx: dict[str, Any]) -> None:
+    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
+        return
+    try:
+        from opentelemetry import trace
+        from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
+            OTLPSpanExporter,
+        )
+        from opentelemetry.instrumentation.logging import LoggingInstrumentor
+        from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    except ModuleNotFoundError:
+        logger.warning("OpenTelemetry is unavailable, tracing is disabled")
+        return
+
+    # A local worker shares the API process and its provider.
+    if not isinstance(trace.get_tracer_provider(), TracerProvider):
+        resource = Resource.create(attributes={"service.name": "arciva-worker"})
+        provider = TracerProvider(resource=resource)
+        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+        trace.set_tracer_provider(provider)
+        LoggingInstrumentor().instrument(set_logging_format=True)
+        SQLAlchemyInstrumentor().instrument()
+    ctx["tracer"] = trace.get_tracer(__name__)
 
 
 def trace_job(func):
     @wraps(func)
     async def wrapper(ctx, *args, **kwargs):
+        tracer = ctx.get("tracer")
+        if tracer is None:
+            return await func(ctx, *args, **kwargs)
         asset_id = kwargs.get("asset_id")
         if asset_id is None and args:
             asset_id = args[0]
@@ -143,7 +164,7 @@ PREVIEW_BACKFILL_BATCH = 25
 IMPORT_PAUSE_SECONDS = 60
 INDEX_BATCH = 500
 DATES_BATCH = 200
-#: Dates that are written at once, and the time for others before the next ones. SQLite looks
+#: Dates per write and the pause for other jobs between writes. SQLite checks
 #: every 0.1 s whether it is its turn.
 DATES_STEP = 50
 TURN_OF_OTHERS_SECONDS = 0.15
@@ -178,13 +199,15 @@ async def _process_photo_async(
     source: Path | bytes, turn: int = 0, whole: int | None = None
 ):
     """Return (width, height, fingerprint, derivatives) from a single decode."""
-    return await asyncio.to_thread(
+    process = partial(
         arciva_imaging.process_photo,
         source if isinstance(source, bytes) else str(source),
         list(DERIVATIVE_SIZES.values()),
         turn,
         whole,
     )
+    # WORKER_CONCURRENCY limits jobs. Decodes still share capacity with the viewer.
+    return await render_slots.one_photo.run(process)
 
 
 def _reason(exc: Exception) -> str:
@@ -300,14 +323,20 @@ IMPORTS = _Imports()
 async def ingest_asset(ctx, asset_id: str):
     # The desktop application continues with the photos of others in the same task.
     with IMPORTS.one(), photo_owner.photos_of(None):
-        result = await _ingest_asset(asset_id)
+        if ctx.get("local"):
+            result = await _ingest_asset(asset_id, queued_only=True)
+        else:
+            result = await _ingest_asset(asset_id)
     if IMPORTS.finished % STATISTICS_EVERY == 0:
         # A large import can be over before the hour is.
         await jobs.enqueue("refresh_statistics", first=True)
     return result
 
 
-async def _ingest_asset(asset_id: str):
+_OPEN = (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
+
+
+async def _ingest_asset(asset_id: str, *, queued_only: bool = False):
     storage = PosixStorage.from_env()
     now = datetime.now(timezone.utc)
     asset_uuid = UUID(asset_id)
@@ -323,6 +352,9 @@ async def _ingest_asset(asset_id: str):
         if not asset:
             logger.warning("ingest_asset: asset=%s not found", asset_id)
             return {"error": "asset not found"}
+        # A local recovery page can have seen a job just before it finished.
+        if queued_only and asset.status not in _OPEN:
+            return {"skipped": "already processed"}
         photo_owner.begin(asset.user_id)
 
         logger.info(
@@ -465,7 +497,7 @@ async def _ingest_asset(asset_id: str):
             if is_video:
                 # Players turn videos on their own.
                 asset.turn = 0
-            # Developing takes seconds. A new photo appears with the picture of the camera
+            # Developing takes seconds. A new photo shows the camera preview first
             # and is developed once all others are there, see `raw_development`.
             develop_later = bool(
                 temp_exists
@@ -557,7 +589,7 @@ async def _ingest_asset(asset_id: str):
             asset.developed = False if processed and develop_later else None
             if processed:
                 pixel_width, pixel_height, pixel_hash, derivatives = processed
-                # What other programs find in RAW files is often the size of a thumbnail.
+                # Other programs often report the thumbnail size for RAW files.
                 if width is None or height is None or is_raw_candidate:
                     width, height = pixel_width, pixel_height
                     size = raw_result.photo_size if develop_later else None
@@ -568,7 +600,7 @@ async def _ingest_asset(asset_id: str):
                     # A photo that is processed again stays the way it was turned.
                     width, height = height, width
                 if is_raw_candidate and not is_developed:
-                    # Only of a picture in the file. Another photo can have the same one, and
+                    # Another photo can have the same embedded preview, and
                     # a merge deletes an original.
                     pixel_hash = None
             else:
@@ -697,7 +729,7 @@ async def _ingest_asset(asset_id: str):
                 warnings,
             )
             rated = await changed_states(db, [asset.id]) if temp_exists else []
-            # Only photos that are new. Those processed again have what the user gave them.
+            # Keep the user's edits when processing a photo again.
             await bring_over(db, asset, storage, is_new=temp_exists)
             # Also in the projects that another app had the photo in.
             await pair_photos(db, [asset.id])
@@ -736,8 +768,8 @@ async def _ingest_asset(asset_id: str):
 async def give_up_lost(ctx) -> None:
     """Photos whose job ended without a word, because it reached its time limit.
 
-    They would be shown as in work until the next start. A job that is interrupted by the
-    end of the worker is still in the queue.
+    They would look busy until the next start. A job interrupted by a worker
+    shutdown is still in the queue.
     """
     limit = timedelta(seconds=WorkerSettings.job_timeout) + LOST_MARGIN
     asset = models.Asset
@@ -831,7 +863,7 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", after)
 
 
-#: Photos between two looks at whether an import has begun. Each takes some milliseconds.
+#: Photos between checks for a new import. Each takes a few milliseconds.
 PLACEHOLDER_BATCH = 100
 #: After so many photos, whatever else waits has its turn. It takes some seconds.
 PLACEHOLDERS_AT_ONCE = 2_000
@@ -954,7 +986,7 @@ def _corrected_date(row: Row) -> dict[str, Any] | None:
 
 async def _store_dates(db: AsyncSession, dates: list[dict[str, Any]]) -> None:
     table = models.Asset.__table__
-    # All at once, as each trip to the database takes long on a busy server. The user may
+    # Batch writes save round trips on a busy server. The user may
     # have chosen a date in the meantime.
     await (await db.connection()).execute(
         update(table)
@@ -1107,6 +1139,7 @@ def _use_graphics_card() -> Callable[[], str | None]:
 
 
 async def startup(ctx):
+    _instrument(ctx)
     arciva_imaging.limit_pixels(SETTINGS.max_megapixels * 1_000_000)
     # The worker may start before the API after an update.
     await ensure_base_schema()
@@ -1153,29 +1186,39 @@ async def startup(ctx):
     ctx["statistics"] = asyncio.create_task(
         _repeat(STATISTICS_SECONDS, refresh_statistics, ctx)
     )
-    if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
-        return
-    resource = Resource.create(attributes={"service.name": "arciva-worker"})
-    tracer_provider = TracerProvider(resource=resource)
-    otlp_exporter = OTLPSpanExporter()
-    span_processor = BatchSpanProcessor(otlp_exporter)
-    tracer_provider.add_span_processor(span_processor)
-    trace.set_tracer_provider(tracer_provider)
-    LoggingInstrumentor().instrument(set_logging_format=True)
-    SQLAlchemyInstrumentor().instrument()
-    logger.info("OpenTelemetry instrumented for worker")
+
+
+WaitingPhoto = tuple[datetime | None, UUID]
+
+
+async def waiting_batch(after: WaitingPhoto | None, limit: int) -> list[WaitingPhoto]:
+    """Resume by the last key. Completed photos disappear between two reads."""
+    asset = models.Asset
+    query = (
+        select(asset.queued_at, asset.id)
+        .where(asset.status.in_(_OPEN))
+        .order_by(asset.queued_at.asc().nulls_first(), asset.id)
+        .limit(limit)
+    )
+    if after is not None:
+        when, photo = after
+        if when is None:
+            later = asset.queued_at.is_not(None)
+        else:
+            later = asset.queued_at > when
+        query = query.where(or_(later, (asset.queued_at == when) & (asset.id > photo)))
+    async with SessionLocal() as db:
+        rows = await db.execute(query, execution_options={"include_deleted": True})
+        return [(when, photo) for when, photo in rows]
 
 
 async def waiting_photos() -> list[UUID]:
-    """Photos that are not processed yet, the oldest first."""
+    """Redis compares all waiting photos with the contents of its queue once."""
+    asset = models.Asset
     query = (
-        select(models.Asset.id)
-        .where(
-            models.Asset.status.in_(
-                [models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING]
-            )
-        )
-        .order_by(models.Asset.queued_at)
+        select(asset.id)
+        .where(asset.status.in_(_OPEN))
+        .order_by(asset.queued_at.asc().nulls_first(), asset.id)
     )
     async with SessionLocal() as db:
         rows = await db.scalars(query, execution_options={"include_deleted": True})
@@ -1240,7 +1283,7 @@ class WorkerSettings:
     max_jobs = SETTINGS.worker_concurrency or RENDERED_AT_ONCE
     # A panorama of many large photos takes minutes on a small computer.
     job_timeout = 1800
-    # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
+    # Photos arrive one by one. With the usual 0.5 s, most wait longer than their
     # processing takes.
     poll_delay = 0.1
     cron_jobs = [

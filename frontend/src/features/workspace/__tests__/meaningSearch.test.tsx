@@ -30,11 +30,13 @@ const PHOTOS = ['one', 'two', 'three'].map((id) => ({
   is_preview: false,
 }))
 
+let photos: typeof PHOTOS
 /** Requests for photos of the project or the library. */
 let lists: string[]
 let answers: ((response: Response) => void)[]
 
 beforeEach(() => {
+  photos = PHOTOS
   lists = []
   answers = []
   localStorage.clear()
@@ -58,16 +60,16 @@ beforeEach(() => {
           complete: true,
           processing: 0,
           developing: 0,
-          total: PHOTOS.length,
+          total: photos.length,
           items: [],
         })
       if (/\/projects\/p\/assets$|\/image-hub\/assets/.test(url.pathname)) {
         lists.push(url.pathname)
-        return Response.json(url.pathname.includes('image-hub') ? { ids: [] } : PHOTOS)
+        return Response.json(url.pathname.includes('image-hub') ? { ids: [] } : photos)
       }
       if (url.pathname.endsWith('/creations')) return Response.json([])
       if (url.pathname.endsWith('/projects/p'))
-        return Response.json({ id: 'p', title: 'Norway', asset_count: PHOTOS.length })
+        return Response.json({ id: 'p', title: 'Norway', asset_count: photos.length })
       return new Response('{}', { status: 404 })
     })
   )
@@ -134,4 +136,52 @@ it.each([
   answers[1](Response.json({ photos: ['two'], searched: 3 }))
   await waitFor(() => expect(shown()).toHaveLength(1))
   expect(shown()[0]).toHaveAccessibleName('Open two.jpg')
+})
+
+it('restores project order after a ranked search that matched every photo', async () => {
+  await ask(1280)
+  answers[0](Response.json({ photos: ['three', 'one', 'two'], searched: 3 }))
+  await waitFor(() => expect(shown()[0]).toHaveAccessibleName('Open three.jpg'))
+  fireEvent.click(screen.getByRole('button', { name: /Remove filter: .*Women on a cliff/ }))
+  await waitFor(() => expect(shown()[0]).toHaveAccessibleName('Open one.jpg'))
+  expect(shown()[1]).toHaveAccessibleName('Open two.jpg')
+  expect(shown()[2]).toHaveAccessibleName('Open three.jpg')
+})
+
+it.each([390, 1280])(
+  'keeps ranked matches in order and excludes rejects at %s px',
+  async (width) => {
+    photos = [
+      ...PHOTOS,
+      ...Array.from({ length: 50 }, (_, i) => ({
+        ...PHOTOS[0],
+        id: 'later-' + i,
+        original_filename: 'later-' + i + '.jpg',
+        rejected: i === 12,
+      })),
+    ]
+    await ask(width)
+    answers[0](
+      Response.json({ photos: ['later-49', 'missing', 'later-12', 'one'], searched: photos.length })
+    )
+    await waitFor(() => expect(shown()).toHaveLength(2))
+    expect(shown()[0]).toHaveAccessibleName('Open later-49.jpg')
+    expect(shown()[1]).toHaveAccessibleName('Open one.jpg')
+  }
+)
+
+it('finds the right photo when a waiting upload moves to the end of the grid', async () => {
+  photos = [
+    { ...PHOTOS[0], id: 'waiting', original_filename: 'waiting.jpg', status: 'QUEUED' },
+    ...PHOTOS,
+    ...Array.from({ length: 10 }, (_, i) => ({
+      ...PHOTOS[0],
+      id: 'extra-' + i,
+      original_filename: 'extra-' + i + '.jpg',
+    })),
+  ]
+  await ask(1280)
+  answers[0](Response.json({ photos: ['one'], searched: photos.length }))
+  await waitFor(() => expect(shown()).toHaveLength(1))
+  expect(shown()[0]).toHaveAccessibleName('Open one.jpg')
 })

@@ -1,6 +1,6 @@
 import { changeOf, together, type Entry, type KeptChanges } from '../saving/outbox'
 import type { Library } from './library'
-import { NEW_ID, parts, type Step } from './rows'
+import { NEW_ID, marks, parts, type Step } from './rows'
 import { asOnPhone } from './turning'
 import { dataOf } from './waiting'
 import { mergeOne } from './writes'
@@ -23,33 +23,85 @@ type EntryRow = {
 
 const keyOf = ({ kind, projectId, assetId }: Entry) => `${kind}/${projectId}/${assetId}`
 
-const removal = (lib: Library, { kind, projectId, assetId }: Entry): Step => ({
-  sql: 'DELETE FROM changes WHERE scope = ? AND kind = ? AND project = ? AND photo = ?',
-  values: [lib.scope, kind, projectId, assetId],
+const removal = (lib: Library, { kind, projectId, assetId }: Entry, ids = [assetId]): Step => ({
+  // With IN, SQLite can otherwise scan every waiting change in the account.
+  sql: `DELETE FROM changes INDEXED BY changesOfPhoto
+        WHERE scope = ? AND kind = ? AND project = ? AND photo IN (${marks(ids)})`,
+  values: [lib.scope, kind, projectId, ...ids],
 })
 
-function steps(lib: Library, entry: Entry): Step[] {
-  const { kind, projectId, assetId, at, restored: _, ...data } = entry
-  return [
-    removal(lib, entry),
-    {
-      // If the app has just changed the ID of a photo, the event about it brings the entry again.
+type RowToWrite = { entry: Entry; data: string }
+
+/** The outbox holds one revision per project, kind and photo. Replace it in one transaction. */
+function steps(lib: Library, rows: RowToWrite[], removing: boolean): Step[] {
+  const first = rows[0].entry
+  const ids = rows.map(({ entry }) => entry.assetId)
+  const result = [removal(lib, first, ids)]
+  if (removing) return result
+
+  // Four values per row and four shared ones, below SQLite's limit of 999 on Android 8.
+  for (const part of parts(rows, 150)) {
+    result.push({
+      // A photo already seen on this phone may have changed ID during the upload.
+      // In that case the event for the new ID brings the change again.
       sql: `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
-            SELECT ${NEW_ID}, ?, ?, ?, ?, ?, ?
-            WHERE ? OR EXISTS (SELECT 1 FROM photos WHERE scope = ? AND id = ?)`,
+            WITH incoming (photo, data, at, unseen) AS (VALUES ${part.map(() => '(?,?,?,?)').join(',')})
+            SELECT ${NEW_ID}, ?, ?, ?, photo, data, at FROM incoming
+            WHERE unseen OR EXISTS (SELECT 1 FROM photos WHERE scope = ? AND id = incoming.photo)`,
       values: [
+        ...part.flatMap(({ entry, data }) => [
+          entry.assetId,
+          data,
+          entry.at,
+          !lib.seen.has(entry.assetId),
+        ]),
         lib.scope,
-        kind,
-        projectId,
-        assetId,
-        JSON.stringify(data),
-        at,
-        !lib.seen.has(assetId),
+        first.kind,
+        first.projectId,
         lib.scope,
-        assetId,
       ],
-    },
-  ]
+    })
+  }
+  return result
+}
+
+// Bound the recipe text in flight as well as the number of rows. A single larger mask travels alone.
+const DATA_CHARS = 256 * 1024
+
+function dataJson({
+  kind: _kind,
+  projectId: _project,
+  assetId: _id,
+  at: _at,
+  restored: _restored,
+  ...data
+}: Entry) {
+  return JSON.stringify(data)
+}
+
+function* batches(lib: Library, entries: Entry[], removing = false) {
+  const groups = new Map<string, RowToWrite[]>()
+  let count = 0
+  let chars = 0
+  const flush = () => {
+    const batch = Array.from(groups.values()).flatMap((rows) => steps(lib, rows, removing))
+    groups.clear()
+    count = 0
+    chars = 0
+    return batch
+  }
+  for (const entry of entries) {
+    const data = removing ? '' : dataJson(entry)
+    if (count && chars + data.length > DATA_CHARS) yield flush()
+    const key = `${entry.kind}/${entry.projectId}`
+    const rows = groups.get(key)
+    if (rows) rows.push({ entry, data })
+    else groups.set(key, [{ entry, data }])
+    count++
+    chars += data.length
+    if (count === ENTRIES_AT_ONCE || chars >= DATA_CHARS) yield flush()
+  }
+  if (count) yield flush()
 }
 
 const entryOf = ({ kind, project, photo, dataJson, at }: EntryRow) =>
@@ -138,13 +190,13 @@ export const keptChanges = (lib: Library): KeptChanges => ({
     // Two photos that became one can have two rows.
     for (const row of rows) add(entryOf(row), false)
     for (const entry of fromBrowser) add({ ...entry, assetId: lib.idOf(entry.assetId) }, true)
-    await lib.write([...different].flatMap((key) => steps(lib, kept.get(key)!)))
+    // Take over the entire browser copy atomically, including duplicate rows from merged photos.
+    const replacements = Array.from(different, (key) => kept.get(key)!)
+    await lib.write([...batches(lib, replacements)].flat())
     return [...kept.values()]
   },
   async save(changed, removed) {
-    for (const part of parts(removed, ENTRIES_AT_ONCE))
-      await lib.write(part.map((entry) => removal(lib, entry)))
-    for (const part of parts(changed, ENTRIES_AT_ONCE))
-      await lib.write(part.flatMap((entry) => steps(lib, entry)))
+    for (const batch of batches(lib, removed, true)) await lib.write(batch)
+    for (const batch of batches(lib, changed)) await lib.write(batch)
   },
 })

@@ -91,6 +91,20 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 
 The list of a project is read from two indexes that have all its columns, `ix_assets_row_source` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
 
+The project API sets UTC timestamps on creation and changes so two projects created within one second can still be sorted newest first on SQLite. The phone and server use the ID to break exact ties. The session keeps the written values after commit, so creating or editing a project needs no second read of that row.
+
+The library [pages projects](../../backend/app/services/project_counts.py) by the latest live addition in `ix_project_assets_shown`, with the project ID to break ties. Select the page before counting photos. The overview and details count links in the index and subtract the few uploads that are duplicates or have stopped. An upload with an active writer still counts. The open list keeps a place for a stopped upload.
+
+The [automatic covers](../../backend/app/services/project_covers.py) share one query across all cards. The database ranks only picked photos, then uses `ix_project_assets_shown` to find the newest usable photo for each project without a pick. When a project needs several previews, look up sparse picks by link ID. If the ID list would grow past four times the preview limit, read picks in order of addition. Keep the tests for the query count in `test_projects.py` and the SQLite query plans in `test_photo_date.py` when changing the order.
+
+An open page asks for changes every few seconds. [Find changed IDs](../../backend/app/services/library.py) by timestamp before checking whether a photo belongs to the project. Removed links still signal a change. Apply the limit to distinct IDs, since one photo can change in more than one project. On SQLite, stream the branches with `UNION ALL` into `DISTINCT` so the limit can stop the scan. Use `UNION` on PostgreSQL to let the planner merge sorted rows from indexes. The project total counts live links in the index and subtracts temporary duplicates from uploads. This count still grows with project size. The library reuses the processing count for the worker status.
+
+When a [device sends changes](../../backend/app/services/device_changes.py), look up exact project and photo pairs. Independent lists of projects and photos can match thousands of unrelated links. Lock the metadata in a consistent order, skip the edits for a batch of ratings, and read versions for conflicts together. The [app queue](../../frontend/src/shared/saving/outbox.ts) tracks the rows touched since the last successful write. Acknowledging an older write must leave a newer edit in the queue.
+
+After restoring a project, [recount live links](../../backend/app/services/project_backup.py) for up to 500 photos per query. Scope the count to the account that owns the new project. A photo that is already in the library can belong to several projects.
+
+On worker recovery, [read the queue IDs together](../../backend/app/services/jobs.py). Paging by position can skip jobs as a worker takes them. Fetch at most 256 job bodies at a time. The list of IDs still needs memory proportional to the queue size.
+
 The SQL files in `backend/migrations/` are history and are not run.
 
 ### Measure with many photos
@@ -100,6 +114,8 @@ A query that is fast with your photos can take minutes with 300,000. This tool f
 ```bash
 python -m backend.tools.benchmark_library --folder /tmp/arciva-bench --photos 300000
 ```
+
+Add `--only jumps --rounds 30` to measure direct jumps with at least 5,101 photos. After the first 100 photos, it times the first window including the directory build, then 30 windows at 90% of the list and one compact request for the rest. It checks both windows against the IDs of the compact list and reports response sizes with gzip. These are local API calls without network latency or picture files. Use a fresh folder to change the number of photos.
 
 This one does the same for the pages of one large project, with RAW and JPEG pairs. It also counts how much of the database is read, which decides about the time on a hard disk, and measures with an empty cache:
 

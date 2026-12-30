@@ -7,6 +7,7 @@ import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import type { MenuItem } from '../../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
 import { isDeleteKey } from '../../../shared/keyboard'
+import { ImageHistory } from '../../../shared/recentImages'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
 import { AgentButton } from '../../agent/Agent'
@@ -48,6 +49,7 @@ const neighbour = (tile: HubTile | undefined) => {
 
 type PhotoViewerProps = {
   tiles: HubTile[]
+  tileAt?: (index: number) => HubTile | undefined
   index: number
   /** Photos in the source, including those that are not loaded yet. */
   total: number
@@ -74,6 +76,7 @@ type ViewerAction = BarAction & { shortcut?: string; separated?: boolean }
 /** Shows one photo of the library or the trash on the whole screen, with its projects. */
 export default function PhotoViewer({
   tiles,
+  tileAt,
   index,
   total,
   onIndexChange,
@@ -95,9 +98,10 @@ export default function PhotoViewer({
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const asking = useAgentOpen()
-  const { primary: photo } = useKnownTile(tiles[index])
-  const previous = useKnownTile(tiles[index - 1] as HubTile | undefined)
-  const next = useKnownTile(tiles[index + 1] as HubTile | undefined)
+  const at = (position: number) => (tileAt ? tileAt(position) : tiles[position])
+  const { primary: photo } = useKnownTile(at(index)!)
+  const previous = useKnownTile(at(index - 1))
+  const next = useKnownTile(at(index + 1))
   const inTrash = Boolean(onRestore)
   const isVideo = photo.type === 'VIDEO'
   // Some things need the server, which does not have a photo of the phone yet.
@@ -110,8 +114,9 @@ export default function PhotoViewer({
     placeholder: photo.placeholder,
   }
   const preview = useBestPicture(pictureSizes) ?? null
+  const cached = React.useContext(ImageHistory).get(pictureSizes.thumb)
   const placeholder =
-    preview === pictureSizes.preview ? (pictureSizes.grid ?? pictureSizes.thumb) : preview
+    preview === pictureSizes.preview ? (cached ?? pictureSizes.grid ?? pictureSizes.thumb) : preview
   const onExport = canDo('server-export', photo) ? given.onExport : undefined
   const onTurn = canDo('turn', photo) ? given.onTurn : undefined
   const changes = canDo('details', photo) ? given : {}
@@ -123,8 +128,8 @@ export default function PhotoViewer({
   } | null>(null)
   // A video has controls of its own.
   const photoOnly = photoOnlyWanted && !isVideo
-  const hasPrevious = index > 0
-  const hasNext = index < tiles.length - 1
+  const hasPrevious = Boolean(previous)
+  const hasNext = Boolean(next)
 
   const step = (delta: number) => {
     if (delta < 0 ? hasPrevious : hasNext) onIndexChange(index + delta)
@@ -136,14 +141,6 @@ export default function PhotoViewer({
     dialogRef.current?.focus()
     return () => previous?.focus({ preventScroll: true })
   }, [])
-
-  // The neighbours are loaded ahead, so stepping shows them at once.
-  useEffect(() => {
-    for (const tile of [next, previous]) {
-      const url = withBase(tile?.primary.preview_url)
-      if (url) new Image().src = url
-    }
-  }, [next, previous])
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {

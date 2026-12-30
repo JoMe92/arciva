@@ -212,3 +212,50 @@ The project SHALL mark photos with the number of open visitor comments and offer
 #### Scenario: Other account
 - **WHEN** another account asks for a project's gallery feedback
 - **THEN** the project is not found
+
+### Requirement: Load slider values on demand
+
+The workspace SHALL keep the compact edits of the complete project and expand them
+for the open photo, the photos being drawn and their neighbours, or when an action
+needs them. Reuse of expanded values SHALL be bounded independently of list length.
+Eviction MUST NOT discard an edit, its conflict base or an undo step.
+
+#### Scenario: An edited photo at the end of the project
+
+- **WHEN** a project of 50,000 files opens and a user jumps to the last photo
+- **THEN** the grid and the open photo have the right crop and edits without expanding
+  the slider values of all intervening photos
+
+#### Scenario: Apply a change beyond the visible window
+
+- **WHEN** a selection larger than the cache gets a new exposure
+- **THEN** each photo keeps its own framing, repairs and layers, and one undo restores
+  the whole selection
+
+#### Scenario: Resume with a change waiting for the server
+
+- **WHEN** the workspace opens a kept project with changes still waiting for this account
+- **THEN** these edits take precedence over the kept recipes, including a reset, and
+  the server can still resolve a conflict against the original base
+
+### Requirement: Reuse the project calendar across ratings
+The workspace SHALL reuse the calendar when only marks change. The calendar
+SHALL count the photos represented by the grid before filtering, including a
+pair only once when shown together.
+
+#### Scenario: Rating confirmed
+- **WHEN** a star is added and the server confirms the same photo and date
+- **THEN** the dates are reused and filters reflect the new rating
+
+#### Scenario: An upload finishes
+- **WHEN** a RAW file becomes the visible member of a pair
+- **THEN** the calendar counts the visible photo on its own date
+
+### Requirement: Bound recent project lists
+The workspace SHALL discard older lists and their conflict data together when
+the recent lists exceed the budget. The current list, the immediately preceding
+list and projects with waiting changes SHALL be protected.
+
+#### Scenario: A large project is left with waiting edits
+- **WHEN** the user opens several other large projects
+- **THEN** the waiting changes and the values they were based on remain available

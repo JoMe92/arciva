@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { isTyping } from '../keyboard'
+import { coversPhotos, isTyping } from '../keyboard'
 
 /**
  * Shortcuts without Ctrl or Alt, by their lower case key, such as `n`, `?` or `shift+l`.
@@ -13,13 +13,12 @@ export function useShortcuts(shortcuts: Record<string, (() => void) | undefined>
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
-      if (event.defaultPrevented || isTyping(event.target)) return
-      if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      if (event.defaultPrevented) return
       const key = event.key.toLowerCase()
       // Signs such as "?" need Shift on some keyboards and not on others.
       const letter = /^[a-z]$/.test(key)
       const action = latest.current[letter && event.shiftKey ? `shift+${key}` : key]
-      if (!action) return
+      if (!action || isTyping(event.target) || coversPhotos()) return
       event.preventDefault()
       action()
     }

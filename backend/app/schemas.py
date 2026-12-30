@@ -2318,6 +2318,17 @@ class ImageHubAssetsPage(BaseModel):
     total: int
     next_cursor: Optional[str] = None
     buckets: Optional[List[ImageHubDateBucket]] = None
+    window_revision: str | None = Field(None, exclude_if=lambda value: value is None)
+
+
+class LibraryWindow(BaseModel):
+    assets: list[HubAsset]
+    start: int
+    total: int
+    revision: str
+    stride: int
+    dates: list[str] | None = None
+    position: int | None = None
 
 
 class CompactPhotoList(BaseModel):
@@ -2357,6 +2368,7 @@ class PhotoChanges(BaseModel):
 
 
 class ImageHubChanges(PhotoChanges):
+    window_revision: str | None = Field(None, exclude_if=lambda value: value is None)
     ids: List[UUID] = Field(..., description="Also those of deleted photos")
     import_state: ProcessingState = Field(..., description="Like `GET /v1/processing`")
     ai: Optional[AiState] = Field(

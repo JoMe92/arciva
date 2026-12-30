@@ -9,7 +9,6 @@ import { SliderControl, type SliderEvents } from './QuickFixSlider'
 import { t, count as countOf } from '../../../shared/i18n'
 
 const BUTTON = 'btn btn--secondary btn--compact min-w-0 shrink px-3'
-const CHOSEN = 'border-text bg-surface-muted'
 
 const KINDS: { type: RetouchKind; label: string; hint: string }[] = [
   {
@@ -81,7 +80,7 @@ export function RetouchTool({
             disabled={disabled}
             aria-pressed={kind?.type === type}
             onClick={() => local.selectTool(kind?.type === type ? null : { type })}
-            className={`flex-auto ${BUTTON} ${kind?.type === type ? CHOSEN : ''}`}
+            className={`flex-auto ${BUTTON}`}
           >
             {label}
           </button>

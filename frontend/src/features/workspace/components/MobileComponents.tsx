@@ -371,8 +371,7 @@ export function CullingBar({
               disabled={disabled}
               trigger={{
                 content: t('Actions'),
-                className:
-                  'inline-flex h-9 flex-shrink-0 items-center rounded-full border border-border bg-surface px-3 text-[13px] font-semibold hover:border-text-muted pointer-coarse:h-11',
+                className: 'btn btn--secondary btn--compact',
               }}
             />
           ) : null}

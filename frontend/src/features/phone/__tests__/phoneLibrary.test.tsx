@@ -85,6 +85,7 @@ it('says how many changes wait, and why', async () => {
   const card = await screen.findByRole('region', { name: 'Changes that wait' })
   expect(card).toHaveTextContent('stars or edits of 2 photos')
   expect(card).toHaveTextContent('2 photos: Sent as soon as the photos are backed up.')
+  expect(within(card).getByText('Which photos').closest('details')).not.toHaveClass('border')
   // They are on their way, so there is no reason to delete them.
   expect(within(card).queryByRole('button')).not.toBeInTheDocument()
 })
@@ -171,7 +172,13 @@ it('asks once what happens with the edits of a photo that was changed', async ()
   // It is asked, not counted as waiting for the backup.
   expect(screen.queryByRole('region', { name: 'Changes that wait' })).not.toBeInTheDocument()
   fireEvent.click(screen.getAllByRole('button', { name: 'Decide…' })[0])
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take over' }))
+  const dialog = screen.getByRole('dialog', { name: 'Changed by another app' })
+  expect(dialog.querySelectorAll('.btn--primary, .btn--danger')).toHaveLength(1)
+  expect(within(dialog).getByRole('button', { name: 'Delete edits' })).toHaveClass('btn--danger')
+  expect(dialog.closest('[data-assistant]')).toHaveAttribute('data-assistant', 'covered')
+  const take = within(dialog).getByRole('button', { name: 'Take over' })
+  expect(take).toHaveClass('btn--secondary')
+  fireEvent.click(take)
   await waitFor(() => expect(count('inProjects', `photo = '${THREE}' AND rating = 4`)).toBe(1))
   await waitFor(() =>
     expect(screen.queryByText('Another app has changed a photo')).not.toBeInTheDocument()

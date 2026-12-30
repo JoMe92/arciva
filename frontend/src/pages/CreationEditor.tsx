@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Loading from '../components/Loading'
+import TrashIcon from '../shared/icons/TrashIcon'
 import { OverflowMenu } from '../components/OverflowMenu'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
@@ -288,7 +289,9 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       ? [
           {
             key: 'remove-page',
+            danger: true,
             label: t('Remove page'),
+            icon: <TrashIcon className="h-5 w-5" />,
             onSelect: () => {
               setPages(pages.filter((_, index) => index !== current))
               showPage(Math.max(0, current - 1))
@@ -307,7 +310,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     ...(inProject
       ? [
           {
-            key: 'all',
+            key: 'all-drafts',
             separated: true,
             label: t('All collages, books and films'),
             icon: <CollageIcon className="h-5 w-5" />,

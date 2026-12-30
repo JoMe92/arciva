@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { exampleRules, findRules, readRules } from '../ruleIndex'
 
 /* A number in a review is only worth something if it leads to exactly one rule. */
 
@@ -65,6 +66,40 @@ const anchors = Object.fromEntries(
 )
 
 describe('numbers of the rules', () => {
+  it('makes every active rule and its checks available to the gallery and coding agents', () => {
+    const index = readRules(RULES)
+    expect(index).toEqual(
+      rules.map(([id, rule, link, checks]) => ({
+        id,
+        rule,
+        guide: link.split('](')[1].slice(0, -1),
+        checks: checks.replaceAll('`', '').split(', '),
+      }))
+    )
+    expect(findRules(index, 'menu-1, LIST-3').map(({ id }) => id)).toEqual(['MENU-1', 'LIST-3'])
+    expect(findRules(index, 'MENU-999')).toEqual([])
+    expect(findRules(index, 'menu OverflowMenu.test.tsx').some(({ id }) => id === 'MENU-10')).toBe(
+      true
+    )
+    expect(
+      readRules(RULES + '\n## Given up\n| MENU-999 | Retired | [Old](rules.md) | Eye |')
+    ).toEqual(index)
+  })
+
+  it('shows the active rules beside every example, including both ends of a range', () => {
+    const index = readRules(RULES)
+    const sections = [...GALLERY.matchAll(/<Part title="[^"]+" rules="([^"]+)"/g)]
+    expect(sections).toHaveLength(GALLERY.match(/<Part\b/g)!.length)
+    for (const [, references] of sections)
+      expect(exampleRules(index, references).length, references).toBeGreaterThan(0)
+    expect(exampleRules(index, 'BTN-9, MENU-1 to MENU-3').map(({ id }) => id)).toEqual([
+      'BTN-9',
+      'MENU-1',
+      'MENU-2',
+      'MENU-3',
+    ])
+  })
+
   it('give every rule one number, in rising order', () => {
     expect(rules.length).toBeGreaterThan(150)
     expect(numbers.filter((number, index) => numbers.indexOf(number) !== index)).toEqual([])

@@ -44,14 +44,7 @@ import { countLabel } from '../../hub/utils'
 import { ClearFiltersButton } from '../../../components/ActiveFilters'
 import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
-import {
-  apart,
-  photoItems,
-  shareItems,
-  slideshowLabel,
-  usable,
-  type PhotoActions,
-} from './photoActions'
+import { apart, photoItems, shareItems, slideshowLabel, type PhotoActions } from './photoActions'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
@@ -265,7 +258,7 @@ export function TopBar({
   /** A phone shows what belongs to the open photo, and the rest over all photos. */
   const photoOpen = compact && photoPosition !== undefined
 
-  const allItems: OverflowMenuItem[] = [
+  const menuItems: OverflowMenuItem[] = [
     ...(compact && onUndo
       ? [
           {
@@ -418,7 +411,6 @@ export function TopBar({
         ]
       : []),
   ]
-  const menuItems = usable(allItems)
 
   const toggleFilters = () => {
     if (filtersOpen) {

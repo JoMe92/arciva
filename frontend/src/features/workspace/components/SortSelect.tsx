@@ -35,8 +35,8 @@ export default function SortSelect({
       className={`relative inline-flex flex-shrink-0 items-center justify-center font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-focus hover:bg-surface-hover ${
         compact
           ? // As wide for every order, so that nothing beside it moves.
-            'min-h-control w-14 flex-col gap-0.5 rounded-item py-1 text-[0.6875rem] leading-none'
-          : 'h-control gap-1.5 rounded-full px-3 text-[13px] lg:h-8'
+            'min-h-control w-14 flex-col gap-0.5 rounded-item py-1 text-caption2 leading-none'
+          : 'btn btn--plain btn--compact gap-1.5'
       }`}
     >
       <SortIcon className="h-4 w-4" />

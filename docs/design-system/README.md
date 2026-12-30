@@ -13,6 +13,8 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | Add a destination or a page | [Choose a place](designing.md#choose-a-place) | [Frame](screens.md#the-frame) | NAV-2, LAY-3, LAY-5, SCREEN-1 |
 | Arrange a screen for a phone and a desktop | [Make room](designing.md#make-room) | [Layout](patterns.md#layout) | LAY-1, LAY-13, LAY-14, SPACE-2 |
 | Set visual priorities | [Guide the eye](designing.md#guide-the-eye) | [Foundations](foundations.md) | BTN-1, COL-1, PHOTO-1, TEXT-1 |
+| Choose a button, menu, value or disclosure | [Decide from the result](controls.md#decide-from-the-result) | [Menu](components.md#menu) | BTN-2, BTN-9, MENU-5, MENU-12, FORM-20 |
+| Group controls without a second frame | [One frame per group](controls.md#one-frame-per-group) | [Lists and data](components.md#lists-and-data) | LIST-3, LIST-6, LAY-16, KEY-3 |
 | Find and open photos | [Library](screens.md#library) | [Grid](interactions.md#a-photo-in-a-grid) | FORM-10, INPUT-2, NAV-8 |
 | Act on a selection | [Two photos in the library](designing.md#two-photos-in-the-library) | [Selection](components.md#selection) | SEL-5, SEL-6, SEL-9, UNDO-1 |
 | Edit a photo | [Exposure in a project](designing.md#exposure-in-a-project) | [Editing](interactions.md#editing) | SCREEN-8, EDIT-2, EDIT-5, EDIT-20, SAVE-9 |
@@ -29,6 +31,7 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | [Screens](screens.md) | What is where on every screen, on a phone and on a desktop? |
 | [Interactions](interactions.md) | What do a click, a tap, a drag and a key do, on a photo, a slider, a layer? |
 | [Patterns](patterns.md) | How do elements work together: layout, dialogs, selection, undo, photos, AI, wording? |
+| [Choosing a control](controls.md) | When should I use a button, menu, select or disclosure, and which edge belongs to it? |
 | [Components](components.md) | Which element for which purpose, and how is it built? |
 | [Foundations](foundations.md) | Which colour, text style, distance, shape, shadow, motion or icon? |
 | [Reviewing](reviewing.md) | How is the interface checked, and how is a finding written? |
@@ -45,6 +48,8 @@ To see every element with the real code, in both themes, start the development s
 ```bash
 pnpm --filter ./frontend dev
 ```
+
+Under **Choose a control**, change the example preset with the keyboard or a pointer. Expand **Rules** beside any section to read its guidance and checks in place. Use **Find a design rule** to search the local rules by number, words or test name. A link like <http://localhost:5173/design-system.html?rule=MENU-5,LIST-3> opens just those results. The [command line](agents.md#look-up-rules) returns the same rows as JSON.
 
 ## Where it comes from
 
@@ -82,6 +87,7 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 ### Checklist
 
 - [ ] The starting point, affected photos, result and way back are clear, also from the names and states of the controls
+- [ ] One frame per group. Focus and selection are still visible. Each menu entry has one target. Values and details follow the [control guide](controls.md)
 - [ ] Uses tokens only, and works in the light and the dark theme
 - [ ] Has all states: normal, hover, pressed, focus, chosen, disabled, busy, error, empty
 - [ ] Can be used with the keyboard, and the focus is visible

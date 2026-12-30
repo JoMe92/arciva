@@ -25,6 +25,7 @@ from test_image_pipeline import _jpeg, add_photo  # noqa: F401
 class FakeRedis:
     def __init__(self) -> None:
         self.queue: list[bytes] = []
+        self.reads: list[int] = []
         self.values: dict[str, bytes] = {}
         self.added: list[tuple[str, ...]] = []
 
@@ -40,8 +41,9 @@ class FakeRedis:
         assert name == default_queue_name
         return self.queue
 
-    async def get(self, key):
-        return self.values.get(key)
+    async def mget(self, keys: list[bytes]) -> list[bytes | None]:
+        self.reads.append(len(keys))
+        return [self.values.get(key.decode()) for key in keys]
 
     async def exists(self, key):
         return int(key in self.values)
@@ -98,6 +100,31 @@ async def test_only_photos_without_a_job_are_queued_again():
     del redis.values[job_key_prefix + redis.store("ingest_asset", str(expired))]
     assert await jobs.enqueue_lost(redis, [queued, expired, lost]) == 2
     assert redis.added == [("ingest_asset", str(expired)), ("ingest_asset", str(lost))]
+
+
+@pytest.mark.asyncio
+async def test_pending_jobs_are_read_in_bounded_batches() -> None:
+    redis = FakeRedis()
+    photos = [uuid.uuid4() for _ in range(1025)]
+    for photo in photos:
+        redis.store("ingest_asset", str(photo))
+
+    # These two jobs expired or became unreadable on either side of a batch.
+    del redis.values[job_key_prefix + redis.queue[255].decode()]
+    redis.values[job_key_prefix + redis.queue[256].decode()] = b"corrupt"
+    assert await jobs.without_job(redis, []) == []
+    assert redis.reads == []
+    assert await jobs.without_job(redis, photos) == photos[255:257]
+    assert redis.reads == [256, 256, 256, 256, 1]
+
+
+@pytest.mark.asyncio
+async def test_ingest_job_without_an_id_does_not_hide_later_jobs() -> None:
+    redis = FakeRedis()
+    redis.store("ingest_asset")
+    queued, lost = uuid.uuid4(), uuid.uuid4()
+    redis.store("ingest_asset", str(queued))
+    assert await jobs.without_job(redis, [queued, lost]) == [lost]
 
 
 @pytest.mark.asyncio
@@ -205,14 +232,17 @@ async def test_error_of_the_database_is_noted(
 @pytest.mark.asyncio
 async def test_api_tells_whether_the_worker_runs(client, monkeypatch):
     redis = FakeRedis()
+    connections = []
 
-    async def connect(_settings, **_serializers):
+    async def connect(settings, **_serializers):
+        connections.append(settings.conn_retries)
         return redis
 
     monkeypatch.setattr(jobs, "create_pool", connect)
     assert (await client.get("/v1/processing")).json()["running"] is False
     redis.values[jobs.WORKER_SIGN_KEY] = b"here"
     assert (await client.get("/v1/processing")).json()["running"] is True
+    assert connections == [0]
 
 
 @pytest.mark.asyncio
@@ -298,6 +328,11 @@ async def test_photos_are_queued_although_redis_was_started_again(monkeypatch):
             if self.broken:
                 raise RedisConnectionError("Connection refused")
 
+        async def exists(self, key: str) -> int:
+            if self.broken:
+                raise RedisConnectionError("Connection refused")
+            return 1
+
         async def close(self):
             self.closed = True
 
@@ -310,10 +345,13 @@ async def test_photos_are_queued_although_redis_was_started_again(monkeypatch):
     monkeypatch.setattr(jobs, "connect", connect)
     await jobs.enqueue("ingest_asset", "1")
     connections[0].broken = True
+    assert not await jobs.worker_is_running()
+    assert not connections[0].closed
     await asyncio.gather(
         jobs.enqueue("ingest_asset", "2"), jobs.enqueue("ingest_asset", "3")
     )
     assert connections[0].closed
+    assert await jobs.worker_is_running()
     # The same job, so that it does not run twice if only the answer got lost.
     queued = [job for redis in connections[1:] for job in redis.jobs]
     assert len(queued) == 2
@@ -321,6 +359,47 @@ async def test_photos_are_queued_although_redis_was_started_again(monkeypatch):
     # Those that were opened at the same time are closed again.
     assert sum(not redis.closed for redis in connections) == 1
     await jobs.close()
+
+
+@pytest.mark.asyncio
+async def test_worker_check_timeout_leaves_an_upload_in_progress(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sending, finish = asyncio.Event(), asyncio.Event()
+
+    class Redis:
+        closed = False
+
+        async def enqueue_job(self, *args, **kwargs) -> None:
+            sending.set()
+            await finish.wait()
+            assert not self.closed
+
+        async def exists(self, key: str) -> int:
+            await asyncio.sleep(0)
+            return 1
+
+        async def close(self) -> None:
+            self.closed = True
+
+    redis = Redis()
+
+    async def connect() -> Redis:
+        return redis
+
+    monkeypatch.setattr(jobs, "connect", connect)
+    upload = asyncio.create_task(jobs.enqueue("ingest_asset", "1"))
+    await sending.wait()
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(jobs, "_WORKER_CHECK_SECONDS", 0)
+            assert not await jobs.worker_is_running()
+        assert await jobs.worker_is_running()
+    finally:
+        finish.set()
+        await upload
+        await jobs.close()
+    assert redis.closed
 
 
 @pytest.mark.asyncio

@@ -4,6 +4,8 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
 import ProjectWorkspace from '../ProjectWorkspace'
+import * as changes from '../photoChanges'
+import * as payload from '../edits/payload'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { openOutbox, outboxState } from '../../../shared/saving/outbox'
 import { listenForBack } from '../../../shared/back'
@@ -59,6 +61,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 
 function serve(
   assetCount: number,
+  onSave: Partial<AssetListItem> = {},
   gallery?: (url: URL, init?: RequestInit) => Response | undefined
 ) {
   const later = () => {
@@ -89,7 +92,7 @@ function serve(
       if (url.pathname.endsWith('/interactions:apply')) {
         const { asset_ids, ...marks } = JSON.parse(String(init?.body))
         const saved = files(assetCount).filter(({ id }) => asset_ids.includes(id))
-        return json({ items: saved.map((item) => ({ ...item, ...marks })) })
+        return json({ items: saved.map((item) => ({ ...item, ...marks, ...onSave })) })
       }
       if (url.pathname.endsWith('/projects/p/assets'))
         return (url.searchParams.has('limit') ? start : rest).promise.then((r) => r.clone())
@@ -178,6 +181,35 @@ for (const phone of [false, true]) {
     expect(screen.getByText(phone ? '300 photos' : /of 300/)).toBeInTheDocument()
   })
 }
+
+it('expands edits for the grid window and a distant photo only when opened', async () => {
+  const count = 50_000
+  const items = files(count)
+  for (let index = 4; index < count; index += 5) {
+    items[index].metadata_state = {
+      edits: { quick_fix: { exposure: { exposure: index === count - 1 ? -1 : 1 } } },
+    }
+  }
+  const convert = vi.spyOn(payload, 'quickFixStateFromApi')
+  const conversions = () => convert.mock.calls.filter(([edits]) => edits != null).length
+  serve(count)
+  open()
+  await act(async () => first(items.slice(0, FIRST_PHOTOS)))
+  await screen.findByText(/of 100 so far/)
+  const firstPage = conversions()
+  await act(async () => complete(items))
+  await waitFor(() => expect(screen.queryByText(/files loaded/)).toBeNull())
+  expect(screen.getAllByText(/of 25,?000/).length).toBeGreaterThan(0)
+  expect(firstPage).toBeGreaterThan(0)
+  expect(conversions()).toBe(firstPage)
+  expect(conversions()).toBeLessThan(128)
+  const last = { exposure: { exposure: -1 } }
+  expect(convert).not.toHaveBeenCalledWith(last)
+  fireEvent.keyDown(window, { key: 'End' })
+  expect((await screen.findAllByText(/25,?000 of 25,?000/)).length).toBeGreaterThan(0)
+  expect(convert).toHaveBeenCalledWith(last)
+  expect(conversions()).toBeLessThan(256)
+})
 
 it.each([true, false])(
   'says that it counts only the photos of this phone, phone: %s',
@@ -307,15 +339,36 @@ it('keeps a rating that was saved while the complete list was on its way', async
   await act(async () => first(files(FIRST_PHOTOS)))
   await screen.findByText(/of 100 so far/)
   fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+  const group = vi.spyOn(changes, 'stackPairs')
   fireEvent.keyDown(window, { key: '4' })
   await screen.findAllByLabelText('4 stars')
   await waitFor(() => expect(outboxState()).toMatchObject({ waiting: 0, sending: false }))
+
+  // The local rating changes the grid once. Its confirmation adds nothing.
+  expect(group).toHaveBeenCalledTimes(1)
 
   // The server wrote this list before it got the rating.
   await act(async () => complete(files(600)))
   await screen.findByText(/of 300/)
   expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
   openOutbox(null)
+})
+
+it('updates the calendar when a rating confirmation also changes the capture date', async () => {
+  await openOutbox('user')
+  try {
+    serve(600, { taken_at: '2023-01-02T10:00:00' })
+    open()
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText(/of 100 so far/)
+    expect(screen.queryByText('2023')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+    fireEvent.keyDown(window, { key: '4' })
+    expect(await screen.findByText('2023')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
+  } finally {
+    await act(() => openOutbox(null))
+  }
 })
 
 it('keeps the chosen day until its photos have come', async () => {
@@ -472,7 +525,7 @@ it.each([false, true])(
     let done = false
     let offline = false
     const visitor = { id: 11, name: 'Lea', earlier: false }
-    serve(2, (url, init) => {
+    serve(2, {}, (url, init) => {
       const review = {
         gallery: 'studio',
         visitor: 11,

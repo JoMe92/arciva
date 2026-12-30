@@ -67,6 +67,10 @@ class LibraryPlugin : Plugin() {
         LibraryEvents.listeners += listener
     }
 
+    override fun handleOnStop() {
+        LibraryPictures.cancelRegions()
+    }
+
     override fun handleOnDestroy() {
         LibraryEvents.listeners -= listener
         later.removeCallbacksAndMessages(null)

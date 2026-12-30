@@ -23,12 +23,13 @@ from ..services import (
     client_feedback,
     library,
     library_lists,
+    library_windows,
     originals_archive,
     similar,
     subjects,
     upright,
 )
-from ..services.assets import PhotoOrder, by_bytes, only_uploaded
+from ..services.assets import PhotoOrder, by_bytes
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -50,6 +51,7 @@ from ..services.photo_suggestions import (
     pick_condition,
     stars_condition,
 )
+from ..services.project_counts import project_page
 from ..services.turning import turn_photos
 from ..sql import one_of
 from ..storage import PosixStorage
@@ -76,59 +78,17 @@ async def list_hub_projects(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubProjectListResponse:
-    # Query Projects that have at least one asset linked by this user
-    # We join ProjectAsset to check user ownership of the link
-    # Group by Project to count assets
-
-    # Base query for aggregation
-    # We want: project_id, title, max(added_at), count(asset_id)
-    # Filter by user_id in ProjectAsset
-
-    q = (
-        select(
-            models.Project.id,
-            models.Project.title,
-            func.max(models.ProjectAsset.added_at).label("last_linked"),
-            func.count(models.ProjectAsset.asset_id)
-            .filter(await only_uploaded(db, current_user.id))
-            .label("asset_count"),
-        )
-        .join(
-            models.ProjectAsset,
-            models.ProjectAsset.project_id == models.Project.id,
-        )
-        .where(
-            models.ProjectAsset.user_id == current_user.id,
-        )
-        .group_by(models.Project.id)
-    )
-
-    if query:
-        term = f"%{query}%"
-        q = q.where(models.Project.title.ilike(term))
-
-    # Apply sorting
-    # Default is recently updated (linked) first
-    q = q.order_by(func.max(models.ProjectAsset.added_at).desc())
-
-    # Pagination relies on offset here since cursor logic for grouped agg
-    # is complex
-    paged_q = q.limit(limit + 1).offset(cursor)
-    result = await db.execute(paged_q)
-    rows = result.all()
+    page = project_page(current_user.id, query, cursor, limit)
+    rows = (await db.execute(page)).all()
 
     projects = []
-    has_more = False
-
-    if len(rows) > limit:
-        has_more = True
-        rows = rows[:limit]
+    has_more = bool(rows) and rows[0].has_more
 
     # The same cover as on the project card.
     covers = await load_preview_map(
         db, [row.id for row in rows], user_id=current_user.id, count=1
     )
-    for pid, title, last_linked, count in rows:
+    for pid, title, last_linked, count, _ in rows:
         previews = covers.get(pid)
         projects.append(
             schemas.ImageHubProject(
@@ -574,14 +534,20 @@ async def list_hub_changes(
 ) -> schemas.ImageHubChanges:
     """Photos that are new, changed or deleted, for lists that are loaded already."""
     changes = await library.find_changes(db, user_id=current_user.id, since=since)
+    revision = None
     if changes.ids and await stacks_pairs(db, current_user.id):
         # A photo looks different as well once its other file has arrived.
         partners = await library_pairs(db, current_user.id, changes.ids)
         changes = changes._replace(ids=list({*changes.ids, *partners}))
+    elif changes.ids:
+        revision = await library_windows.revision(db, current_user.id)
     # Open pages need all of this every few seconds. Together it is one request.
     return schemas.ImageHubChanges(
         **changes._asdict(),
-        import_state=await processing_state(db, current_user),
+        window_revision=revision,
+        import_state=await processing_state(
+            db, current_user, waiting=changes.processing
+        ),
         ai=await working_state(db, current_user),
     )
 
@@ -641,6 +607,15 @@ class _Source:
         narrowed = self.with_links or self.folder or others or dated
         return self.order == "newest" and not narrowed
 
+    @property
+    def can_jump(self) -> bool:
+        return (
+            self.mode == "all"
+            and self.is_read_by_date
+            and not self.filters
+            and not self.offset
+        )
+
     def _order(self) -> tuple[ColumnElement, bool]:
         """What the photos are sorted by, and whether the highest value comes first."""
         if self.order == "name":
@@ -665,8 +640,36 @@ class _Source:
         return photos.order_by(*first, order, models.Asset.id)
 
 
+@router.get("/assets/window", response_model=schemas.LibraryWindow)
+async def jump_to_photos(
+    revision: str = Query(..., min_length=32, max_length=32),
+    at: int = Query(0, ge=0, le=schemas.MAX_ROWS),
+    limit: int = Query(128, ge=1, le=256),
+    overview: bool = Query(False),
+    around: UUID | None = Query(None),
+    source: _Source = Depends(),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> Response:
+    """A range starting at a zero-based position, or centred on a photo."""
+    if not source.can_jump or (at and around):
+        raise HTTPException(422, "Choose one position in the unfiltered library.")
+    body = await library_windows.window(
+        db,
+        await source.photos(db, current_user.id),
+        user_id=current_user.id,
+        expected=revision,
+        at=at,
+        limit=limit,
+        overview=overview,
+        around=around,
+    )
+    return Response(body, media_type="application/json")
+
+
 @router.get("/assets/compact", response_model=schemas.CompactPhotoList)
 async def list_compact_assets(
+    revision: str | None = Query(None),
     source: _Source = Depends(),
     member_of: UUID | None = Query(
         None, description="A project. The answer says which photos are in it"
@@ -677,6 +680,10 @@ async def list_compact_assets(
     """All photos of a list from `cursor` on, in the order of `/assets`. For lists that
     are too long to load every detail; `/assets` with ids has those."""
     photos = await source.photos(db, current_user.id)
+    if revision is not None:
+        if not source.can_jump or member_of:
+            raise HTTPException(422, "Choose the whole unfiltered library.")
+        await library_windows.check(db, current_user.id, revision)
     compact = await library_lists.compact_list(
         db,
         source.sorted(photos),
@@ -685,6 +692,8 @@ async def list_compact_assets(
         project_id=source.display_project,
         member_of=member_of,
     )
+    if revision is not None:
+        await library_windows.check(db, current_user.id, revision)
     # Checking megabytes of text again would take longer than everything else.
     return Response(compact.model_dump_json(), media_type="application/json")
 
@@ -701,6 +710,11 @@ async def list_hub_assets(
     photos = await source.photos(db, current_user.id)
     listed_ids = _listed_ids(data)
     page = {"limit": limit, "offset": source.offset}
+    revision = (
+        await library_windows.revision(db, current_user.id)
+        if source.can_jump and limit and not best_first
+        else None
+    )
     if source.is_read_by_date and not best_first:
         found = await library_lists.newest_page(db, photos, **page)
     else:
@@ -734,6 +748,14 @@ async def list_hub_assets(
     listed = await library.library_json(
         db, asset_ids, user_id=current_user.id, first=source.display_project
     )
+    if (
+        revision
+        and total >= library_windows.MIN_PHOTOS
+        and end < total
+        and not await stacks_pairs(db, current_user.id)
+        and revision == await library_windows.revision(db, current_user.id)
+    ):
+        rest["window_revision"] = revision
     page_start = schemas.ImageHubAssetsPage(assets=[], **rest).model_dump_json()
     body = page_start.encode().replace(b"[]", listed, 1)
     return Response(body, media_type="application/json")

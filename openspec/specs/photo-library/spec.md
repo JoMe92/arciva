@@ -219,7 +219,17 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 
 #### Scenario: Library with 300,000 photos
 - **WHEN** a user opens a library with 300,000 photos on a Raspberry Pi 5
-- **THEN** the first photos are shown within about a second, and all others follow with one request that only has what a grid needs to lay them out
+- **THEN** the first photos are shown within about a second
+- **AND** when both sides support direct jumps, the unfiltered server library with newest photos first and pairs shown separately loads only windows near the destination
+- **AND** otherwise the remaining positions follow in one compact request
+
+#### Scenario: Positions change
+- **WHEN** a photo is imported, deleted or moved in the order between two requests
+- **THEN** the client never combines positions from different revisions or accounts
+
+#### Scenario: Select over a gap
+- **WHEN** a range or all photos are selected with windows missing
+- **THEN** the selection includes every matching photo or stops if its scope cannot be verified
 
 #### Scenario: Covers and trash
 - **WHEN** a user opens the overview of projects or the trash

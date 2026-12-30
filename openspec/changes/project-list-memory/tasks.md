@@ -1,0 +1,4 @@
+- [x] Reuse positions and calendar data across local marks and server confirmations.
+- [x] Test changes to dates, counts and pair membership.
+- [x] Group series without repeatedly copying their members.
+- [x] Release conflict data together with evicted lists and preserve queued changes.

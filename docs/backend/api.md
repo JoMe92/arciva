@@ -167,9 +167,14 @@ The filter `source` is `phone` for photos that the backup of a phone sent, or `n
 
 With `aiDiscards`, the lists only show phone photos that the AI suggests to delete.
 
+For `mode=all` with at least 5,101 files, newest first, no filters and pairs shown separately, the first page can include `window_revision`. Continue with `next_cursor` as before or use this revision for direct jumps. The revision belongs to this account and order. The server checks it before and after each window. On 409 discard old positions and ask again for the first page. A changed order needs new positions even when the total stayed the same.
+
+For a selection across missing rows the browser can resolve up to 256 photos with one window covering the range. For a longer range or Select all it requests the complete compact list with the same `revision` and no cursor. In both cases it checks the IDs at overlapping positions. A conflict stops the selection. Existing actions take the resolved IDs and keep their limits.
+
 | Request | Purpose |
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request. `sort`: `newest`, `oldest`, `added` or `name` |
+| `GET /v1/image-hub/assets/window` | With `mode=all`, `revision` and zero-based `at` or a photo ID in `around`. Returns `start`, `total`, `revision`, up to `limit` photos (128 by default, at most 256) and the position of the named photo. With `overview=true`, also the date every `stride` photos and the last date for the handle |
 | `GET /v1/image-hub/assets/compact` | All photos of the same list from `cursor` on, with only ID, time, kind and pair as packed numbers. For lists of more than 5000 photos; `assets` with the filter `ids` has the details |
 | `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, how many are still being processed or developed, and the answers of `/v1/processing` and `/v1/ai`. Open pages only ask for this regularly |
 | `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |

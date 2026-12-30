@@ -31,13 +31,23 @@ export function filmToPayload(state: FilmState | null) {
   return { film: { ...film, ...(profile && { profile }), ...(paper && { paper }) } }
 }
 
+/** The roll and the list of undeveloped scans only need the kind. */
+export function filmKindFromPayload(payload: any): FilmKind | null {
+  const kind = payload?.kind
+  return (kind === 'color' || kind === 'bw' || kind === 'slide') &&
+    isRgb(payload.black) &&
+    isRgb(payload.white)
+    ? kind
+    : null
+}
+
 export function filmFromPayload(payload: any): FilmState | null {
-  const kinds: FilmKind[] = ['color', 'bw', 'slide']
-  if (!kinds.includes(payload?.kind) || !isRgb(payload.black) || !isRgb(payload.white)) return null
+  const kind = filmKindFromPayload(payload)
+  if (!kind) return null
   const paper = payload.paper ?? null
   const plain = { contrast: 0, saturation: 1 }
   return {
-    kind: payload.kind,
+    kind,
     black: payload.black,
     white: payload.white,
     ...withNumbers(payload, {

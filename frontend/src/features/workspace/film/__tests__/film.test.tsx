@@ -89,7 +89,7 @@ describe('useFilmDeveloper', () => {
     const { result } = renderHook(() =>
       useFilmDeveloper({
         analyze,
-        statesRef: { current: states },
+        statesRef: { current: new Map(Object.entries(states)) },
         apply,
         inOrder: (task) => void task(),
         notify,
@@ -108,13 +108,13 @@ describe('useFilmDeveloper', () => {
     await act(async () => result.current.develop(ids))
     expect(analyze.mock.calls.length).toBeGreaterThan(1)
     expect(apply).toHaveBeenCalledTimes(1)
-    expect(Object.keys(apply.mock.calls[0][0])).toHaveLength(29)
+    expect(Object.keys(apply.mock.calls[0][0].recipes)).toHaveLength(29)
     expect(notify.mock.calls[0][0].message).toContain('1 photo could not be analysed')
     expect(result.current.progress).toBeNull()
 
     expect(pushStep).toHaveBeenCalledTimes(1)
     pushStep.mock.calls[0][0].undo()
-    expect(apply.mock.calls[1][0]['0'].film).toBeNull()
+    expect(apply.mock.calls[1][0].first.state.film).toBeNull()
   })
 
   it('tells a crop that fits from a scan without an edge', async () => {
@@ -134,7 +134,7 @@ describe('useFilmDeveloper', () => {
     const { message, step } = cropped.notify.mock.calls[0][0]
     expect(message).toBe('Cropped to the picture, in place of your crop.')
     step.undo()
-    expect(cropped.apply.mock.lastCall![0].a).toEqual(own)
+    expect(cropped.apply.mock.lastCall![0].first.state).toEqual(own)
   })
 
   it('says when nothing could be reached', async () => {
@@ -154,13 +154,13 @@ const toolProps = (changes: Partial<FilmToolProps> = {}): FilmToolProps => ({
   forSelection: true,
   busy: false,
   onDevelop: vi.fn(),
-  undeveloped: 1,
+  countUndeveloped: () => 1,
   onDevelopAll: vi.fn(),
   onChange: vi.fn(),
   onLive: vi.fn(),
   local: { tool: null, working: false, selectTool: vi.fn() } as unknown as LocalEdits,
   cropping: false,
-  others: 0,
+  countOthers: () => 0,
   onUseForOthers: vi.fn(),
   asked: 0,
   ...changes,
@@ -183,13 +183,15 @@ describe('FilmTool', () => {
   beforeEach(() => localStorage.clear())
 
   it('takes one line for photos that are not film, and remembers who opens it', () => {
-    const props = toolProps({ selectionCount: 3 })
+    const countUndeveloped = vi.fn(() => 36)
+    const props = toolProps({ selectionCount: 3, countUndeveloped })
     const { unmount } = render(tool(props))
     expect(group()).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('button', { name: 'Auto' })).toBeNull()
 
     fireEvent.click(group())
     fireEvent.click(screen.getByRole('radio', { name: 'B&W' }))
+    expect(countUndeveloped).not.toHaveBeenCalled()
     fireEvent.click(button('Develop 3 photos'))
     expect(props.onDevelop).toHaveBeenCalledWith('bw')
 
@@ -217,7 +219,7 @@ describe('FilmTool', () => {
 
   it('develops all shown scans', () => {
     openFilmTool(null)
-    const props = toolProps({ undeveloped: 36 })
+    const props = toolProps({ countUndeveloped: () => 36 })
     render(tool(props))
     fireEvent.click(button('Develop all 36 photos shown'))
     expect(props.onDevelopAll).toHaveBeenCalled()
@@ -295,7 +297,7 @@ describe('FilmTool', () => {
   })
 
   it('says whether a roll or the chosen photos get the development', () => {
-    const props = toolProps({ state: developed(), others: 5, forSelection: false })
+    const props = toolProps({ state: developed(), countOthers: () => 5, forSelection: false })
     const { rerender } = render(tool(props))
     fireEvent.click(button('Use for the whole roll (5 others)'))
     expect(props.onUseForOthers).toHaveBeenCalled()

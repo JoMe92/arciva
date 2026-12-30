@@ -47,13 +47,17 @@ def write(text):
         say(type="stream_event", event={{"type": "content_block_delta", "delta": delta}})
 
 async def main():
+    calls = json.loads((here / "plan.json").read_text())
+    if not calls:
+        # Loading the client takes longer than most tests.
+        return write("All done.")
     from mcp import Client
     from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
     key = os.environ["ARCIVA_AGENT_KEY"]
     headers = {{n: v.replace("${{ARCIVA_AGENT_KEY}}", key) for n, v in tools["headers"].items()}}
     http = create_mcp_http_client(headers=headers)
     async with Client(streamable_http_client(tools["url"], http_client=http)) as client:
-        for name, arguments in json.loads((here / "plan.json").read_text()):
+        for name, arguments in calls:
             if name == "wait":
                 time.sleep(60)
             write("One moment.")

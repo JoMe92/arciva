@@ -3,7 +3,10 @@ export class PixelCache<T> {
   private entries = new Map<string, { value: T; bytes: number }>()
   private used = 0
 
-  constructor(private readonly limit: number) {}
+  constructor(
+    private readonly limit: number,
+    private readonly release?: (value: T) => void
+  ) {}
 
   get(key: string) {
     const known = this.entries.get(key)
@@ -17,16 +20,22 @@ export class PixelCache<T> {
     return this.entries.has(key)
   }
 
-  put(key: string, value: T, bytes: number) {
-    this.used -= this.entries.get(key)?.bytes ?? 0
+  delete(key: string) {
+    const entry = this.entries.get(key)
+    if (!entry) return
+    this.used -= entry.bytes
     this.entries.delete(key)
+    this.release?.(entry.value)
+  }
+
+  put(key: string, value: T, bytes: number) {
+    this.delete(key)
     this.used += bytes
     this.entries.set(key, { value, bytes })
-    for (const [oldest, kept] of this.entries) {
+    for (const oldest of this.entries.keys()) {
       // A single large picture must still reach the next render.
       if (this.used <= this.limit || oldest === key) break
-      this.entries.delete(oldest)
-      this.used -= kept.bytes
+      this.delete(oldest)
     }
   }
 }
@@ -60,4 +69,25 @@ export class DraftSize {
       this.slow = this.fast = 0
     }
   }
+}
+
+type OpenPhoto = { assetId: string; url: string; account: string | null }
+const openPhotos = new Set<OpenPhoto>()
+
+/** Mask and guide tools receive the photo address without the view's account. */
+export function registerOpenPhoto(photo: OpenPhoto) {
+  openPhotos.add(photo)
+  return () => {
+    openPhotos.delete(photo)
+  }
+}
+
+export function accountOfOpenPhoto(assetId: string, url: string) {
+  let owner: string | null | undefined
+  for (const view of openPhotos) {
+    if (view.assetId !== assetId || view.url !== url) continue
+    if (owner !== undefined && owner !== view.account) return
+    owner = view.account
+  }
+  return owner
 }

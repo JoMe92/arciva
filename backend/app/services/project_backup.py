@@ -19,6 +19,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from io import BytesIO, FileIO
+from itertools import batched
 from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import UUID, uuid4
@@ -37,6 +38,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..db import belongs_to
 from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
@@ -66,6 +68,8 @@ MAX_PHOTOS = 100_000
 #: with ten times as much memory.
 MAX_DIRECTORY_BYTES = 48 * 1024 * 1024
 _COPY_BYTES = 1024 * 1024
+#: Leave room for other parameters even with the older SQLite limit of 999.
+_REFERENCE_BATCH = 500
 #: Files of a backup without a time of their own. It has to stay the same, or an
 #: interrupted download could not continue.
 _NO_TIME = datetime(2000, 1, 1)
@@ -527,8 +531,8 @@ def _keep_images(storage: PosixStorage, asset_id: UUID, images: dict[str, bytes]
         part.replace(path)
 
 
-#: A file of its shot could have stayed behind, which shows a document. If the user has said
-#: that it is not from a phone, that counts.
+#: A file of its shot could have stayed behind, which shows a document. If the user
+#: has said that it is not from a phone, that counts.
 _NEEDS_OF_OLD: dict[str, schemas.Needs] = {PHONE: "yes", UNKNOWN: ai_consent.DOUBT}
 
 
@@ -537,7 +541,8 @@ async def _asset_for(
 ) -> tuple[models.Asset, bool]:
     """The photo, and whether the worker has to process it.
 
-    A photo that the account already has keeps its date, texts, orientation, source and kind.
+    A photo that the account already has keeps its date, texts, orientation,
+    source and kind.
     """
     photo = item.photo
     # Archives of earlier versions do not say whether a photo is from a phone, or not
@@ -599,6 +604,26 @@ async def _remember_folders(
         if entry and entry.path not in known:
             known.add(entry.path)
             db.add(entry)
+
+
+async def _count_references(
+    db: AsyncSession, user_id: UUID, assets: Iterable[models.Asset]
+) -> None:
+    """An existing photo may already belong to several projects."""
+    link = models.ProjectAsset
+    for group in batched(assets, _REFERENCE_BATCH):
+        rows = await db.execute(
+            select(link.asset_id, func.count())
+            .where(
+                belongs_to(link.user_id, user_id),
+                link.asset_id.in_([asset.id for asset in group]),
+            )
+            .group_by(link.asset_id)
+        )
+        counts = dict(rows.all())
+        for asset in group:
+            # At least the link in the new project has just been flushed.
+            asset.reference_count = counts[asset.id]
 
 
 async def restore(
@@ -686,12 +711,7 @@ async def restore(
         await _list_tables(db, storage, user_id, manifest.photos)
         _restack(arrived, assets, links)
         await db.flush()
-        for asset in assets.values():
-            asset.reference_count = await db.scalar(
-                select(func.count())
-                .select_from(models.ProjectAsset)
-                .where(models.ProjectAsset.asset_id == asset.id)
-            )
+        await _count_references(db, user_id, assets.values())
         await db.commit()
     except BaseException:
         await db.rollback()

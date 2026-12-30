@@ -8,7 +8,7 @@ from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.schema import CreateIndex
 
-from . import photo_date_triggers, photo_word_triggers
+from . import library_triggers, photo_date_triggers, photo_word_triggers
 from .db import engine as async_engine, Base
 
 logger = logging.getLogger("arciva.schema")
@@ -202,8 +202,8 @@ def _seal_gallery_links(conn: Connection) -> None:
     for gallery_id, token in rows:
         conn.execute(
             text(
-                "UPDATE galleries SET token = :found, sealed_token = :box "
-                "WHERE id = :id"
+                "UPDATE galleries SET token = :found, sealed_token = :box"
+                " WHERE id = :id"
             ),
             {
                 "found": sealed.fingerprint(token),
@@ -393,6 +393,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         if await conn.run_sync(photo_date_triggers.create_missing):
             await conn.run_sync(photo_date_triggers.fill)
         await conn.run_sync(photo_word_triggers.create_missing)
+        await conn.run_sync(library_triggers.create_missing)
         measured = await conn.run_sync(_measure_new_indexes)
         await conn.run_sync(_repair_references)
     if measured:

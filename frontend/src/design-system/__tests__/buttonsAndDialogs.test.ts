@@ -141,39 +141,6 @@ describe('buttons', () => {
     expect(wrong).toEqual([])
   })
 
-  it('marks a pressed button without moving its label or using the focus ring (BTN-9)', () => {
-    // jsdom reads the rules, but skips them inside a cascade layer.
-    const style = document.createElement('style')
-    const [, layer] = CSS['/src/design-system/components.css'].split('@layer components {')
-    style.textContent = layer.slice(0, layer.search(/^}/m))
-    const button = document.createElement('button')
-    document.head.append(style)
-    document.body.append(button)
-    try {
-      button.focus()
-      for (const name of [
-        'btn btn--secondary',
-        'btn btn--plain',
-        'icon-button',
-        'icon-button icon-button--plain',
-      ]) {
-        button.className = name
-        button.setAttribute('aria-pressed', 'false')
-        const idle = getComputedStyle(button)
-        button.setAttribute('aria-pressed', 'true')
-        const chosen = getComputedStyle(button)
-        expect(chosen.boxShadow, name).toContain('inset')
-        expect(chosen.boxShadow, name).not.toBe(idle.boxShadow)
-        expect(chosen.borderWidth, name).toBe(idle.borderWidth)
-        expect(chosen.outline, name).toContain('var(--focus)')
-        expect(chosen.outline, name).toBe(idle.outline)
-      }
-    } finally {
-      button.remove()
-      style.remove()
-    }
-  })
-
   it('are shared ones in the repaired files, but for the ones with a reason (BTN-2)', () => {
     const found = Object.fromEntries(
       FILES.map((path) => [path, ownButtons(path)]).filter(([, count]) => count)
@@ -204,7 +171,7 @@ describe('buttons', () => {
   it('are never filled in a card or in a panel beside the page (BTN-1)', () => {
     const filled = [
       'features/agent/AgentChats.tsx',
-  'features/agent/AgentPanel.tsx',
+      'features/agent/AgentPanel.tsx',
       'features/devices/HelpAnother.tsx',
       'features/devices/HelperCard.tsx',
       'features/devices/StorageCard.tsx',

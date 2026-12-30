@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, timezone
+from itertools import batched
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
@@ -26,6 +27,8 @@ logger = logging.getLogger("arciva.jobs")
 WORKER_SIGN_KEY = default_queue_name + health_check_key_suffix
 # The sign outlives the interval by a second.
 WORKER_SIGN_SECONDS = 20
+_WORKER_CHECK_SECONDS = 2
+_JOB_BATCH = 256
 # arq starts the job with the earliest time. A job of this time overtakes all others.
 FIRST = datetime(2000, 1, 1, tzinfo=timezone.utc)
 KEEP_JOB = timedelta(days=1)
@@ -66,22 +69,30 @@ def use_local_queue(queue: JobQueue | None) -> None:
     _local = queue
 
 
-# Opening a connection takes longer than handing over a job, and an import has thousands.
+# Opening a connection takes longer than sending a job. Imports send thousands.
 _pool: tuple[asyncio.AbstractEventLoop, ArqRedis] | None = None
 
 
-async def _shared_pool() -> ArqRedis:
+async def _shared_pool(*, probe: bool = False) -> ArqRedis:
     global _pool
     loop = asyncio.get_running_loop()
     # A connection belongs to the loop in which it was opened.
-    if _pool is None or _pool[0] is not loop:
+    if _pool is not None and _pool[0] is loop:
+        return _pool[1]
+    if probe:
+        # Only the initial ping uses this setting. Sending jobs can still retry.
+        settings = RedisSettings.from_dsn(get_settings().redis_url)
+        settings.conn_retries = 0
+        redis = await connect(settings)
+    else:
         redis = await connect()
-        if _pool is not None and _pool[0] is loop:
-            # Another request was faster.
-            await redis.close()
-        else:
-            _pool = (loop, redis)
-    return _pool[1]
+    if _pool is not None and _pool[0] is loop:
+        # Another request was faster.
+        other = _pool[1]
+        await redis.close()
+        return other
+    _pool = (loop, redis)
+    return redis
 
 
 async def close() -> None:
@@ -119,34 +130,37 @@ async def worker_is_running() -> bool:
     """Whether somebody does the work. Jobs are accepted without a worker, too."""
     if _local is not None:
         return True
-    settings = RedisSettings.from_dsn(get_settings().redis_url)
-    settings.conn_retries = 0
     try:
-        redis = await connect(settings)
+        async with asyncio.timeout(_WORKER_CHECK_SECONDS):
+            redis = await _shared_pool(probe=True)
+            return bool(await redis.exists(WORKER_SIGN_KEY))
     except (RedisError, OSError, TimeoutError):
+        # The pool reconnects. Closing it here could interrupt an upload.
         logger.warning("Redis does not answer, photos are not processed")
         return False
-    try:
-        return bool(await redis.exists(WORKER_SIGN_KEY))
-    except (RedisError, OSError, TimeoutError):
-        return False
-    finally:
-        await redis.close()
 
 
 async def _queued_photos(redis: ArqRedis) -> set[str]:
-    # queued_jobs() of arq fails if one of the jobs has expired.
+    # Read the IDs together. As workers finish, jobs would move between pages.
+    ids = await redis.zrange(default_queue_name, 0, -1)
     photos = set()
-    for job_id in await redis.zrange(default_queue_name, 0, -1):
-        stored = await redis.get(job_key_prefix + job_id.decode())
-        if stored is None:
-            continue
-        try:
-            job = deserialize_job(stored, deserializer=unpack)
-        except DeserializationError:
-            continue
-        if job.function == "ingest_asset":
-            photos.add(str(job.args[0]))
+    prefix = job_key_prefix.encode()
+    for batch in batched(ids, _JOB_BATCH):
+        # Bound the reply size. arq's queued_jobs() fails on a single expired job.
+        for stored in await redis.mget([prefix + job_id for job_id in batch]):
+            if stored is None:
+                continue
+            try:
+                job = deserialize_job(stored, deserializer=unpack)
+            except DeserializationError:
+                continue
+            if (
+                job.function == "ingest_asset"
+                and isinstance(job.args, (tuple, list))
+                and len(job.args) == 1
+                and isinstance(job.args[0], str)
+            ):
+                photos.add(job.args[0])
     return photos
 
 

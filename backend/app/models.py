@@ -127,6 +127,38 @@ class User(Base):
     analog_tools: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
+class LibraryRevision(Base):
+    """The order of one account. A fresh value invalidates all earlier anchors."""
+
+    __tablename__ = "library_revisions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+
+
+class ScoreRevision(Base):
+    """AI scores can change while the order of the library remains the same."""
+
+    __tablename__ = "score_revisions"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+
+
+@event.listens_for(Base.metadata, "after_create")
+def _library_triggers(metadata: Any, conn: Any, tables: list[Any], **_: Any) -> None:
+    # Tools and tests build fresh databases from the models alone. On an upgrade
+    # schema_utils first has to add the columns that the triggers read.
+    if Asset.__table__ in tables and LibraryRevision.__table__ in tables:
+        from .library_triggers import create_missing
+
+        create_missing(conn)
+
+
 class UserSession(Base):
     __tablename__ = "user_sessions"
 
@@ -473,10 +505,10 @@ class Asset(Base):
     kind_by: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     # The user wants to keep it, so that no analysis suggests to delete it.
     keep: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
-    # The AI needs at least this answer, "photos" or "yes", because another file
-    # of the shot or a source of the merged photo is gone. "said" was "yes"
-    # before the user said what this photo shows. "doubt" is "yes" until the
-    # user says it is not from a phone. See `ai_consent`.
+    # The AI needs at least this answer, "photos" or "yes", because of another file
+    # of the shot or a source of the merged photo that is gone by now. "said" was
+    # "yes" before the user said what this photo shows, and "doubt" is "yes" until
+    # the user says that it is not from a phone. See `ai_consent`.
     needs_consent: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     # True until the edits that the phone has announced with the upload are here.
     edits_pending: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
@@ -682,8 +714,8 @@ class ProjectAsset(Base):
             sqlite_where=text(CHOSEN),
             postgresql_where=text(CHOSEN),
         ),
-        # Match the order of `ix_assets_row_source` so that a hard disk can
-        # read both indexes from start to end.
+        # All photos of a project in the order of `ix_assets_row_source`, so that
+        # a hard disk reads both from the start to the end.
         Index(
             LISTED_LINKS,
             "project_id",
@@ -1267,7 +1299,7 @@ class AgentTurn(Base):
 
 
 class AgentOrder(Base):
-    """A batch change begun by the assistant. See services/agent_orders."""
+    """Changes the assistant began on many photos. See services/agent_orders."""
 
     __tablename__ = "agent_orders"
     __table_args__ = (

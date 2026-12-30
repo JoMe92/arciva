@@ -27,7 +27,7 @@ export const photoDate = (photo: Photo) => photo.capturedAt ?? photo.uploadedAt 
 const NOTHING: ReadonlySet<string> = new Set()
 
 /** Order, search, camera and lens of the photos in a project. The server knows them best. */
-export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
+export function usePhotoFinder(projectId: string | undefined, readyCount: number) {
   const [order, setOrderState] = useState(storedPhotoOrder)
   const [orderFailed, setOrderFailed] = useState(false)
   const [search, setSearch] = useState('')
@@ -46,10 +46,6 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
   const active = Object.keys(filters).length > 0
   const query = active ? JSON.stringify(filters) : ''
 
-  const readyCount = useMemo(
-    () => photos.filter((photo) => photo.status === 'READY').length,
-    [photos]
-  )
   const { data, isError, isPlaceholderData } = useQuery({
     // The server finds photos once they are processed.
     queryKey: ['project-matches', projectId, query, readyCount],

@@ -24,6 +24,7 @@
     "GET /v1/creations/font.ttf",
     "GET /v1/image-hub/assets",
     "GET /v1/image-hub/assets/compact",
+    "GET /v1/image-hub/assets/window",
     "GET /v1/image-hub/projects",
     "GET /v1/lookup-tables/content/{content}",
     "GET /v1/projects/{project_id}/assets",

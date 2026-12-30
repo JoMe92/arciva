@@ -4,12 +4,29 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 
 - **Weight:** *high* – somebody cannot go on, loses something, or is misled. *Medium* – costs time or trust. *Low* – looks untidy.
 - **Guard:** the test that fails when it comes back. "Eye" means that only a person can see it.
-- An entry stays when it is repaired, and moves to the second table. Its number is never used again.
+- A finding moves to [Repaired](#repaired) and keeps its number. No number is used again.
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
 - D186 to D201 and D205 to D209 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 and D210 to D218 come from the reviews after it.
 
 ## Open
+
+### Sharing a gallery
+
+**Partial review** of the German sharing form on 30 December 2026 at `a6df1c6be`, in Chromium at 1440 × 900 in the light theme. The isolated test captured the options sent by the form to a simulated service. Saved permissions and visitor access remain unverified.
+
+All six findings are open. The linked [cases](review-sharing.md#required-cases) give the acceptance criteria. Assignment, target dates or versions, fixes and independent verification are pending.
+
+| No. | Weight | What | Rule |
+| --- | --- | --- | --- |
+| D293 | High | After enabling full-size downloads, the selected “Only show photos” preset still promises no download button. The form submits full-size downloads. | FORM-17 · [T05](review-sharing.md#required-cases) |
+| D294 | High | Starting with comments off, turning photo selection on and off leaves comments and marking places enabled in the submitted options. | P5, FORM-17 · [T06](review-sharing.md#required-cases) |
+| D295 | Medium | At 1440 × 900, enabling downloads moves the next permission by 108 px. Turning selection off at the bottom moves the checkbox just pressed by 98 px. | LAY-17 · [T03 and T04](review-sharing.md#measuring-movement) |
+| D296 | Medium | When the list of existing galleries arrives, the gallery selector moves the first question by 82 px. | FB-4, LAY-17 · [T08a](review-sharing.md#required-cases) |
+| D297 | Medium | When the storage estimate arrives, it moves the photo selection row by 28 px. | FB-4, LAY-17 · [T08b](review-sharing.md#required-cases) |
+| D298 | Medium | From Title onwards the message, access settings, permissions and storage information run together at the same spacing without section headings. Reviewing the visitor permissions requires scanning unrelated fields. | LAY-15 · [T09](review-sharing.md#required-cases) |
+
+### Earlier reviews
 
 | No. | Weight | What | Rule |
 | --- | --- | --- | --- |
@@ -222,11 +239,13 @@ Four more are not about the interface, and so have no number:
 | D217 | Low | A project that was left was empty when somebody came back to it without a connection | FB-16 · [Message](components.md#message) | `leftProject.test.tsx` |
 | D218 | Low | With text at 200 % on a phone, the badge "Suggested" of similar photos was cut off and lay under the circle for selecting | LAY-14, PHOTO-6 · [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | D219 | High | A click on a segment, such as a colour filter, pushed the whole workspace up by 69 to 110 px on low screens, and it stayed so: the hidden radio button was not held by its label | FORM-19 · [Segments](components.md#segments) | `choices.test.ts` |
+| D220 | Medium | On a phone a whole-photo template left the list open with its sliders out of sight | LAYER-3, LAYER-6 · [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
+| D221 | Medium | The picture of a saved stack showed only its last layer at full strength. Returning to a previous look while a preview was running could leave its tile blank | EDIT-17 · [Editing](interactions.md#editing) | `effects.test.ts`, `useThumbRender.test.tsx` |
 | D267 | Low | Forgot password, failed backups and phone photo names had a framed disclosure inside a card. The storage form added an edge around its own groups | LIST-3, LAY-16 · [One frame per group](controls.md#one-frame-per-group) | `formBlocks.test.tsx`, `structure.test.ts`, `accounts.test.tsx`, `ThisPhone.test.tsx`, `phoneLibrary.test.tsx`, `GalleryHostSettings.test.tsx` |
 | D268 | Medium | A right-click or menu key in an overflow menu could open another menu on the tile or page beneath it | MENU-5, MENU-9 · [A flat menu](controls.md#a-flat-menu) | `AppMenu.test.tsx` |
 | D269 | Medium | Unavailable commands still appeared in menus. When the focused entry disappeared the keyboard could lose its place | MENU-2, MENU-10, KEY-2 · [A flat menu](controls.md#a-flat-menu) | `OverflowMenu.test.tsx`, `ContextMenu.test.tsx` |
 | D270 | Low | Rows, devices, layers and tiles gave their menu buttons different edges. Menu items had their own colours and no focus outline. Removing could appear above settings | MENU-1, MENU-12, BTN-2, KEY-3 · [One action per target](controls.md#one-action-per-target) | `menus.test.tsx`, `TopBar.test.tsx`, Eye |
-| D271 | Medium | The assistant width button could look idle while pressed. Editing tools drew the chosen state themselves. The assistant used a smaller button on a wide touch screen | BTN-2, BTN-7, BTN-9 · [Button](components.md#button) | `buttonsAndDialogs.test.ts`, `agent.test.tsx` |
+| D271 | Medium | The assistant width button could look idle while pressed. Editing tools drew the chosen state themselves. The assistant used a smaller button on a wide touch screen | BTN-2, BTN-7, BTN-9 · [Button](components.md#button) | `together.test.tsx`, `agent.test.tsx` |
 | D272 | Medium | After another app changed a photo, both answers were filled and the assistant remained available beside a question about permanent loss | BTN-1, BTN-3, DLG-12 · [Dialog](components.md#dialog) | `phoneLibrary.test.tsx` |
 | D273 | Low | The gallery put a second frame around cards, repeated Export in a menu and used a select for three short fixed values | LIST-3, LAY-19, FORM-5, FORM-20 · [Choosing a control](controls.md) | `controlExample.test.tsx`, Eye |
 | D274 | Medium | On load or resize the tab strip moved the gallery down to Choices. Examples overflowed the page on a narrow phone and at large text sizes | FORM-6, LAY-14 · [Tabs](components.md#tabs) | `Tabs.test.tsx`, Eye |

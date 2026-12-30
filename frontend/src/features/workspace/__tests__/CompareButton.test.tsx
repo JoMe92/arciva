@@ -72,6 +72,24 @@ it('turns and selects all photos with keys', () => {
   expect(actions.onSelectAll).toHaveBeenCalledOnce()
 })
 
+it('lets only the active dialog handle editing and stack shortcuts', () => {
+  const actions = { onStack: vi.fn(), onUnstack: vi.fn(), onTurn: vi.fn() }
+  const { rerender } = renderHook((inDialog) => useEditShortcuts({ ...actions, inDialog }), {
+    initialProps: false,
+  })
+  render(<div role="dialog" />)
+  fireEvent.keyDown(document.body, { key: 'r' })
+  expect(fireEvent.keyDown(document.body, { key: 'g', ctrlKey: true })).toBe(true)
+  expect(actions.onTurn).not.toHaveBeenCalled()
+  expect(actions.onStack).not.toHaveBeenCalled()
+
+  rerender(true)
+  fireEvent.keyDown(document.body, { key: 'r' })
+  expect(fireEvent.keyDown(document.body, { key: 'g', ctrlKey: true })).toBe(false)
+  expect(fireEvent.keyDown(document.body, { key: 'G', metaKey: true, shiftKey: true })).toBe(false)
+  for (const action of Object.values(actions)) expect(action).toHaveBeenCalledOnce()
+})
+
 it('exports, shows the info and opens the edits with keys', () => {
   const actions = { onExport: vi.fn(), onInfo: vi.fn(), onEdit: vi.fn() }
   renderHook(() => useEditShortcuts(actions))

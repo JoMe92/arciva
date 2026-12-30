@@ -85,6 +85,14 @@ import { colorName } from '../../../shared/colorName'
 const SELECTED_FRAME =
   'after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
 
+type GridEvents = {
+  onOpen: (idx: number) => void
+  onSelect?: (idx: number, options?: GridSelectOptions) => void
+  /** A right-click on a photo, or a long press. */
+  onMenu?: (idx: number, event: React.MouseEvent) => void
+  onToggleStack?: (photo: Photo) => void
+}
+
 export function GridView({
   items,
   size,
@@ -102,15 +110,10 @@ export function GridView({
   adjustmentsOf,
   developmentOfPhoto,
   handle,
-}: {
+}: GridEvents & {
   items: Photo[]
   size: number
   gap?: number
-  onOpen: (idx: number) => void
-  onSelect?: (idx: number, options?: GridSelectOptions) => void
-  /** A right-click on a photo, or a long press. */
-  onMenu?: (idx: number, event: React.MouseEvent) => void
-  onToggleStack?: (photo: Photo) => void
   selectedIds?: Set<string>
   /** Touch layout: a tap opens the photo unless `selecting` is on. */
   compact?: boolean
@@ -140,186 +143,198 @@ export function GridView({
     [developmentOfPhoto]
   )
   const placeOf = usePhotoPlaces(items, fileOf)
-  if (compact) {
-    return (
-      <PhotoGridLayout
-        items={items}
-        minTileWidth={thumbSize}
-        minColumns={MIN_COLUMNS}
-        gap={4}
-        padding={4}
-        dateLabel={dateLabel}
-        place={place}
-        handle={handle}
-        listKey={listKey}
-        itemKey={(photo) => photo.id}
-        pinch
-      >
-        {(p, idx, tileWidth) => {
-          const selected = selecting && Boolean(selectedIds?.has(p.id))
-          const tile = (
-            <button
-              data-grid-index={idx}
-              type="button"
-              onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
-              onContextMenu={(event) => onMenu?.(idx, event)}
-              aria-label={[
-                selecting
-                  ? t('Select {name}', { name: p.name || t('photo') })
-                  : t('Open {title}', { title: p.name || t('photo') }),
-                requestLabel(p),
-                p.onPhone && t('only on this phone'),
-                problemOf(p),
-                placeText(placeOf(p)),
-              ]
-                .filter(Boolean)
-                .join(', ')}
-              aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
-            >
-              <GridImage
-                photo={p}
-                state={adjustmentsOf?.(p.id)}
-                size={tileWidth}
-                alt=""
-                fit="object-cover"
-              />
-              {problemOf(p) ? (
-                <BrokenBadge photo={p} />
-              ) : p.type === 'VIDEO' || p.exported || p.onPhone ? (
-                <span className="pointer-events-none absolute left-1 top-1 flex flex-col items-start gap-1">
-                  {p.type === 'VIDEO' || p.exported ? (
-                    <span className="badge badge--photo">{typeLabel(p)}</span>
-                  ) : null}
-                  {p.onPhone ? (
-                    <span
-                      // Below the circle for selecting, which would cover its end.
-                      className={`badge badge--photo ${selecting && p.type !== 'VIDEO' && !p.exported ? 'mt-7' : ''}`}
-                    >
-                      {t('On phone')}
-                    </span>
-                  ) : null}
-                </span>
-              ) : null}
-              <CompactThumbBadges photo={p} place={placeOf(p)} />
-              <RequestBadge photo={p} compact />
-              {selecting ? (
-                <span className="absolute right-1.5 top-1.5">
-                  <SelectMark selected={selected} />
-                </span>
-              ) : null}
-            </button>
-          )
-          return p.stack ? (
-            <div className="relative grid">
-              {tile}
-              <StackButton
-                photo={p}
-                onToggle={onToggleStack}
-                className="left-0 top-0 items-start"
-              />
-            </div>
-          ) : (
-            tile
-          )
-        }}
-      </PhotoGridLayout>
-    )
-  }
+  // Event handlers change with the selection. Only pass each tile its own selection state.
+  const open = useSteady(onOpen)
+  const select = useSteady((index: number, options?: GridSelectOptions) =>
+    onSelect?.(index, options)
+  )
+  const menu = useSteady((index: number, event: React.MouseEvent) => onMenu?.(index, event))
+  const toggle = useSteady((photo: Photo) => onToggleStack?.(photo))
   return (
     <PhotoGridLayout
       items={items}
-      minTileWidth={size}
-      gap={gap}
-      padding={12}
-      captionHeight={30}
+      minTileWidth={compact ? thumbSize : size}
+      minColumns={compact ? MIN_COLUMNS : 1}
+      gap={compact ? 4 : gap}
+      padding={compact ? 4 : 12}
+      captionHeight={compact ? 0 : 30}
       dateLabel={dateLabel}
       place={place}
       handle={handle}
       listKey={listKey}
       itemKey={(photo) => photo.id}
+      pinch={compact}
     >
-      {(p, idx, tileWidth) => (
-        <div
-          onContextMenu={(event) => onMenu?.(idx, event)}
-          className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
-            selectedIds?.has(p.id)
-              ? 'border-primary shadow-[0_0_0_1px_var(--primary)]'
-              : 'border-border'
-          }`}
-        >
-          <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
-            <button
-              className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-focus"
-              type="button"
-              data-grid-index={idx}
-              onKeyDown={(event) => {
-                // Like a double click. The space bar selects, like a click.
-                if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey)
-                  return
-                event.preventDefault()
-                onOpen(idx)
-              }}
-              onClick={(event) =>
-                onSelect?.(idx, {
-                  shiftKey: event.shiftKey,
-                  metaKey: event.metaKey,
-                  ctrlKey: event.ctrlKey,
-                })
-              }
-              onDoubleClick={() => onOpen(idx)}
-              aria-label={[
-                t('Open {value}', { value: p.name || t('photo') }),
-                requestLabel(p),
-                placeText(placeOf(p)),
-              ]
-                .filter(Boolean)
-                .join(', ')}
-            >
-              <GridImage
-                photo={p}
-                state={adjustmentsOf?.(p.id)}
-                size={tileWidth}
-                alt={p.name}
-                fit="object-contain"
-              />
-            </button>
-            <ThumbContent p={p} place={placeOf(p)} />
-            <RequestBadge photo={p} />
-            <StackButton
-              photo={p}
-              onToggle={onToggleStack}
-              className="bottom-0 right-0 items-end justify-end"
-            />
-            {onSelect ? (
-              <SelectButton
-                name={p.name || t('photo')}
-                selected={Boolean(selectedIds?.has(p.id))}
-                onClick={(event) =>
-                  onSelect(idx, { shiftKey: event.shiftKey, ctrlKey: !event.shiftKey })
-                }
-              />
-            ) : null}
-          </div>
-          {/* The name belongs to the tile. The button above serves the keyboard. */}
-          <div
-            className="cursor-pointer"
-            onClick={(event) =>
-              onSelect?.(idx, {
-                shiftKey: event.shiftKey,
-                metaKey: event.metaKey,
-                ctrlKey: event.ctrlKey,
-              })
-            }
-            onDoubleClick={() => onOpen(idx)}
-          >
-            <ThumbCaption p={p} />
-          </div>
-        </div>
+      {(photo, index, width) => (
+        <GridTile
+          photo={photo}
+          index={index}
+          width={width}
+          state={adjustmentsOf?.(photo.id)}
+          place={placeOf(photo)}
+          selected={(!compact || selecting) && Boolean(selectedIds?.has(photo.id))}
+          compact={compact}
+          selecting={selecting}
+          onOpen={open}
+          onSelect={onSelect && select}
+          onMenu={onMenu && menu}
+          onToggleStack={onToggleStack && toggle}
+        />
       )}
     </PhotoGridLayout>
   )
 }
+
+const GridTile = memo(function GridTile({
+  photo: p,
+  index: idx,
+  width: tileWidth,
+  state,
+  place,
+  selected,
+  compact,
+  selecting,
+  onOpen,
+  onSelect,
+  onMenu,
+  onToggleStack,
+}: GridEvents & {
+  photo: Photo
+  index: number
+  width: number
+  state?: QuickFixState | null
+  place?: PhotoPlace
+  selected: boolean
+  compact: boolean
+  selecting: boolean
+}) {
+  if (compact) {
+    const tile = (
+      <button
+        data-grid-index={idx}
+        type="button"
+        onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
+        onContextMenu={(event) => onMenu?.(idx, event)}
+        aria-label={[
+          selecting
+            ? t('Select {name}', { name: p.name || t('photo') })
+            : t('Open {title}', { title: p.name || t('photo') }),
+          requestLabel(p),
+          p.onPhone && t('only on this phone'),
+          problemOf(p),
+          placeText(place),
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        aria-pressed={selecting ? selected : undefined}
+        className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
+      >
+        <GridImage photo={p} state={state} size={tileWidth} alt="" fit="object-cover" />
+        {problemOf(p) ? (
+          <BrokenBadge photo={p} />
+        ) : p.type === 'VIDEO' || p.exported || p.onPhone ? (
+          <span className="pointer-events-none absolute left-1 top-1 flex flex-col items-start gap-1">
+            {p.type === 'VIDEO' || p.exported ? (
+              <span className="badge badge--photo">{typeLabel(p)}</span>
+            ) : null}
+            {p.onPhone ? (
+              <span
+                // Below the circle for selecting, which would cover its end.
+                className={`badge badge--photo ${selecting && p.type !== 'VIDEO' && !p.exported ? 'mt-7' : ''}`}
+              >
+                {t('On phone')}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+        <CompactThumbBadges photo={p} place={place} />
+        <RequestBadge photo={p} compact />
+        {selecting ? (
+          <span className="absolute right-1.5 top-1.5">
+            <SelectMark selected={selected} />
+          </span>
+        ) : null}
+      </button>
+    )
+    return p.stack ? (
+      <div className="relative grid">
+        {tile}
+        <StackButton photo={p} onToggle={onToggleStack} className="left-0 top-0 items-start" />
+      </div>
+    ) : (
+      tile
+    )
+  }
+  return (
+    <div
+      onContextMenu={(event) => onMenu?.(idx, event)}
+      className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
+        selected ? 'border-primary shadow-[0_0_0_1px_var(--primary)]' : 'border-border'
+      }`}
+    >
+      <div className="relative aspect-square w-full overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)] flex items-center justify-center">
+        <button
+          className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-focus"
+          type="button"
+          data-grid-index={idx}
+          onKeyDown={(event) => {
+            // Like a double click. The space bar selects, like a click.
+            if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.shiftKey) return
+            event.preventDefault()
+            onOpen(idx)
+          }}
+          onClick={(event) =>
+            onSelect?.(idx, {
+              shiftKey: event.shiftKey,
+              metaKey: event.metaKey,
+              ctrlKey: event.ctrlKey,
+            })
+          }
+          onDoubleClick={() => onOpen(idx)}
+          aria-label={[
+            t('Open {value}', { value: p.name || t('photo') }),
+            requestLabel(p),
+            placeText(place),
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        >
+          <GridImage photo={p} state={state} size={tileWidth} alt={p.name} fit="object-contain" />
+        </button>
+        <ThumbContent p={p} place={place} />
+        <RequestBadge photo={p} />
+        <StackButton
+          photo={p}
+          onToggle={onToggleStack}
+          className="bottom-0 right-0 items-end justify-end"
+        />
+        {onSelect ? (
+          <SelectButton
+            name={p.name || t('photo')}
+            selected={selected}
+            onClick={(event) =>
+              onSelect(idx, { shiftKey: event.shiftKey, ctrlKey: !event.shiftKey })
+            }
+          />
+        ) : null}
+      </div>
+      {/* The name belongs to the tile. The button above serves the keyboard. */}
+      <div
+        className="cursor-pointer"
+        onClick={(event) =>
+          onSelect?.(idx, {
+            shiftKey: event.shiftKey,
+            metaKey: event.metaKey,
+            ctrlKey: event.ctrlKey,
+          })
+        }
+        onDoubleClick={() => onOpen(idx)}
+      >
+        <ThumbCaption p={p} />
+      </div>
+    </div>
+  )
+})
 
 const requestLabel = (photo: Photo) =>
   photo.feedback?.open_comments

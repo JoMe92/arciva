@@ -37,6 +37,66 @@ it('adds a photo of a project to the selection with its circle', () => {
   expect(onOpen).not.toHaveBeenCalled()
 })
 
+it.each([false, true])(
+  'reuses unchanged project tiles with current actions (compact %s)',
+  (compact) => {
+    const client = new QueryClient()
+    const readName = vi.fn(() => 'c.jpg')
+    const items = [
+      ...PHOTOS,
+      {
+        ...PHOTOS[1],
+        id: 'c',
+        get name() {
+          return readName()
+        },
+      },
+    ]
+    const actions = () => ({ onOpen: vi.fn(), onSelect: vi.fn(), onMenu: vi.fn() })
+    const grid = (selected: string, handlers: ReturnType<typeof actions>, photos = items) => (
+      <QueryClientProvider client={client}>
+        <GridView
+          items={photos}
+          size={100}
+          compact={compact}
+          selecting={compact}
+          selectedIds={new Set([selected])}
+          {...handlers}
+        />
+      </QueryClientProvider>
+    )
+
+    const { rerender } = render(grid('a', actions()))
+    expect(readName).toHaveBeenCalled()
+    readName.mockClear()
+    const current = actions()
+    rerender(grid('b', current))
+    expect(readName).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Select a.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    )
+    expect(screen.getByRole('button', { name: 'Select b.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+
+    const circle = screen.getByRole('button', { name: 'Select c.jpg' })
+    fireEvent.click(circle)
+    expect(current.onSelect).toHaveBeenCalledWith(2, expect.objectContaining({ ctrlKey: true }))
+    const tile = compact ? circle : screen.getByRole('button', { name: 'Open c.jpg' })
+    fireEvent.contextMenu(tile)
+    expect(current.onMenu).toHaveBeenCalledWith(2, expect.anything())
+    if (!compact) {
+      fireEvent.doubleClick(tile)
+      expect(current.onOpen).toHaveBeenCalledWith(2)
+    }
+
+    rerender(grid('b', current, [...PHOTOS, { ...items[2], name: 'renamed.jpg' }]))
+    expect(screen.getByRole('button', { name: 'Select renamed.jpg' })).toBeInTheDocument()
+  }
+)
+
 it('selects a photo of the library with its circle, while a click opens it', () => {
   const onClick = vi.fn()
   const onSelect = vi.fn()

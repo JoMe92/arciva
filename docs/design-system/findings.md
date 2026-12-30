@@ -15,6 +15,14 @@ All 37 findings left open by earlier reviews have moved to [Repaired](#repaired)
 
 ## Repaired
 
+### Platform and trust review on 30 December 2026
+
+| No. | Weight | What changed | Rule | Guard |
+| --- | --- | --- | --- | --- |
+| D277 | Medium | Five paths forced smooth scrolling when revealing a control, opened group or selected thumbnail. They now read the motion preference on every jump, including after a change while editing. | KEY-9 · [Motion](foundations.md#motion) | `Sidebar.test.tsx`, `filmstrip.test.tsx`, Eye |
+| D278 | High | People and things described recognition as server-only. The empty state now mentions computers connected by the owner as helpers in both languages. | TRUST-1 · [AI and data](trust.md#ai-and-data) | `things.test.tsx` |
+| D279 | Medium | Guidance excluded all automatic analysis, consent prompts on update and translated messages. The rules now distinguish enabled analysis, separate phone consent and both interface languages. | AI-3, DLG-3, WORD-2 · [Trust](trust.md#ai-and-data) | `phoneConsent.test.tsx`, Eye |
+
 ### 30 December 2026
 
 [Finding missing content](recovery.md) brings the cases together. The same count of zero had led to different advice for similar tasks and to identical advice for different problems.

@@ -28,6 +28,7 @@ Every rule of the design system in one sentence, with a number. Use the number w
 | EDIT | [Editing a photo](#editing-a-photo) | [Interactions](interactions.md#editing) |
 | LAYER | [Layers and masks](#layers-and-masks) | [Interactions](interactions.md#layers-and-masks) |
 | AI | [Suggestions of the AI](#suggestions-of-the-ai) and the assistant | [Patterns](patterns.md#suggestions-of-the-ai), [Agents](agents.md#the-assistant-in-arciva) |
+| TRUST | [Trust and control](#trust-and-control) | [Trust](trust.md) |
 | KEY | [Keyboard and screen readers](#keyboard-and-screen-readers) | [Patterns](patterns.md#keyboard-and-screen-readers) |
 | WORD | [Wording](#wording) | [Patterns](patterns.md#wording) |
 | FORM | [Fields and choices](#fields-and-choices) | [Components](components.md#fields) |
@@ -64,6 +65,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BUILD-4 | An element has all its states: normal, hover, pressed, focus, chosen, disabled, busy, error, empty | [Checklist](README.md#checklist) | Eye |
 | BUILD-5 | These pages only name tokens, classes and components that exist | [Changing the design system](README.md#changing-the-design-system) | `designSystem.test.ts` |
 | BUILD-6 | A gallery example of recovery shows the result of the action, can be repeated and needs no real account or data | [Try both sides of the action](recovery.md#try-both-sides-of-the-action) | `recoveryExample.test.tsx`, Audit |
+| BUILD-7 | Developers and coding agents tie a change to the task, rule, state owner, acceptance cases and evidence. Record untested paths | [Change brief](development.md#change-brief) | `ruleNumbers.test.ts`, Eye |
+| BUILD-8 | Define the target, what survives an interruption and how to resume. Verify the resulting state in the right context | [Interruptions and return](platforms.md#interruptions-and-return) | Eye |
 
 ## Screens
 
@@ -177,7 +180,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | --- | --- | --- | --- |
 | DLG-1 | A dialog is only used where nothing quieter fits: a value is changed in place, what happened is a notice, an error stands where it happened, a long task is a page | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-2 | Use one dialog at a time. The assistant may open Settings over a dialog or go to a part of Settings already open, as specified in `chat-assistant` | [Dialogs](patterns.md#dialogs) | `besideDialogs.test.tsx`, Eye |
-| DLG-3 | Nothing opens by itself, and nothing when the app starts | [Dialogs](patterns.md#dialogs) | Eye |
+| DLG-3 | Avoid unsolicited dialogs at launch. Ask for phone analysis once at the eligible decision point, including an unanswered migration | [Dialogs](patterns.md#dialogs) | `phoneConsent.test.tsx`, Eye |
 | DLG-4 | If closing a dialog or the application window would lose work, keep it or ask before closing | [Dialogs](patterns.md#dialogs) | `test_window_close.py`, `ImportStatus.test.tsx`, `outbox.test.ts`, Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
 | DLG-6 | The header has the title and "×", which `DialogHeader.tsx` brings for every dialog. The footer has "Cancel" on the left and the action on its right. The word for not doing it is "Cancel" | [Dialog](components.md#dialog) | Eye, `buttonsAndDialogs.test.ts` |
@@ -321,10 +324,10 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | --- | --- | --- | --- |
 | AI-1 | AI suggestions have the colour `--ai`, the focus frame of `AiMark.tsx` and a dashed border. User decisions use solid shapes | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-2 | A suggestion never looks like a rating of the user, and disappears once the user has decided | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
-| AI-3 | The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-3 | Applying a suggestion needs a decision and a way to undo. Distinguish an explicit instruction and an enabled automation with a defined scope | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `ai.test.tsx`, `phoneConsent.test.tsx`, Eye |
 | AI-4 | A suggestion says why. The reasons are closed at first and open with one press | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
-| AI-5 | The assistant is in reach on every page, and the photo stays visible beside it | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
-| AI-6 | Without AI, nothing of it is visible, and nothing is missing | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-5 | When enabled, keep chat in reach beside the work, except during confirmation of a loss. Preserve the active photo and dialog | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `besideDialogs.test.tsx`, Eye |
+| AI-6 | Photo work remains usable without AI. Hide unavailable actions and offer setup only where it can be used | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-7 | Before the AI works on photos, say where they go, how many are involved if known, how long it takes and what it uses up, indicating when estimates are unavailable | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `ai.test.tsx`, Eye |
 | AI-8 | Settings of the AI first show what works already, and with what. What costs extra comes after that and says that it is optional, what it changes, who bills it and what is sent | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 | AI-9 | The chat names the current context and sends the project, open photo and selection that apply to the request, giving the visible viewer precedence | [Context and guidance](agents.md#context-and-guidance) | `agent.test.tsx` |
@@ -332,6 +335,14 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | AI-11 | Help uses the full control names in the language of the interface, gives the same shortcuts as `?` for that context (KEY-5) and highlights the steps in order, leaving each press to the user | [Context and guidance](agents.md#context-and-guidance) | `test_agent_tools.py`, `controlNames.test.ts`, `agent.test.tsx` |
 | AI-12 | For trash, removal from a project or changes to more than 50 photos, Arciva shows the affected photos and waits for the user to decide before the assistant acts | [Decisions](agents.md#decisions) | `test_agent_tools.py`, `test_agent_orders.py`, `agent.test.tsx` |
 | AI-13 | The chat shows progress and Stop, reports what changed and what remains after interruption, and distinguishes Try again, Continue and Undo | [Results and recovery](agents.md#results-and-recovery) | `agent.test.tsx`, `test_agent_orders.py` |
+
+## Trust and control
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| TRUST-1 | Explain access at the point of choice. Distinguish backup, recognition on the server and connected helpers, and transfer to an AI provider | [AI and data](trust.md#ai-and-data) | `things.test.tsx`, `phoneConsent.test.tsx`, Eye |
+| TRUST-2 | Before sharing, identify the audience, version, rights and expiry. Explain how to stop access and what cannot be recalled | [Sharing and revocation](trust.md#sharing-and-revocation) | `ShareGalleryDialog.test.tsx`, `test_galleries.py`, Eye |
+| TRUST-3 | Interrupt only when useful. Minimise private information in notifications and recheck access on return | [Notifications](trust.md#notifications) | Eye |
 
 ## Keyboard and screen readers
 
@@ -343,13 +354,14 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | KEY-4 | The elements of HTML come before `role`. A `div` with `onClick` is not a button | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-5 | A shortcut is one letter, does nothing while the user writes and appears in its button’s `title`, in `?` and in the guide for the same page, tool and focused control | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `shortcuts.test.ts`, `AppMenu.test.tsx`, `analogTools.test.tsx`, Eye |
 | KEY-6 | One letter means the same on every page | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
-| KEY-7 | Every page has exactly one `h1` in every state. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `NotFound.test.tsx`, `Share.test.tsx`, Eye |
+| KEY-7 | Every page has exactly one `h1` in every state. Give images a text alternative, empty only for decoration or fully redundant information | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `NotFound.test.tsx`, `Share.test.tsx`, Eye |
 | KEY-8 | Text has a contrast of at least 4.5 to 1 and icons, marks, field outlines, slider tracks and the focus ring at least 3 to 1 against their surroundings | [Colours](foundations.md#colours) | `designSystem.test.ts` |
-| KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
+| KEY-9 | Respect reduced motion even when it changes during use. Reveal controls and selected photos without smooth scrolling and keep the result clear | [Motion](foundations.md#motion) | `Sidebar.test.tsx`, `filmstrip.test.tsx`, Eye |
 | KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |
 | KEY-11 | A heading is at most one level below the one before it | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, `NotFound.test.tsx`, `Share.test.tsx`, Eye |
 | KEY-12 | Within the active view, a control can be identified by its role, name and group. Its state and the result of using it are available without seeing its colour or position | [Reading the screen](agents.md#reading-the-screen) | `Library.test.tsx`, Eye |
 | KEY-13 | Removing a filter puts focus on the next filter or the preceding one at the end. Clearing the last or all returns to the filter button. Typing keeps focus in the search | [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx`, `TopBar.test.tsx`, `openLargeProject.test.tsx` |
+| KEY-14 | Provide the information needed for a decision beyond the picture, including status, units and an equivalent way to inspect data | [Meaning beyond the picture](inclusion.md#meaning-beyond-the-picture) | Eye |
 
 ## Wording
 
@@ -362,16 +374,17 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | WORD-5 | "…" at the end means: something is still asked, or it is still working | [Wording](patterns.md#wording) | Eye |
 | WORD-6 | Numbers have the right form: "1 photo", "2 photos". `count` chooses it, never a comparison with 1 | [Wording](patterns.md#wording) | Eye |
 | WORD-7 | One word for one thing, as the list of words says: photo, project, library, edit, info, pick | [Wording](patterns.md#wording) | `words.test.ts`, `rules.test.ts` |
-| WORD-8 | Names are cut, with the full name in the `title`. Messages and buttons are never cut | [Text](foundations.md#text) | Eye |
+| WORD-8 | If a name must be shortened, keep it distinguishable and make the full name available by touch and keyboard. Never cut messages or buttons | [Text](foundations.md#text) | Eye |
 | WORD-9 | Dates and numbers are in the language of the interface, not of the browser: decimal comma, sign for thousands and the space before "%" as that language writes them | [Dates and numbers](patterns.md#dates-and-numbers) | `rules.test.ts`, `format.test.ts` |
 | WORD-10 | The label of a switch names what is on, not the state: "Reachable in this network" | [Checkbox and switch](components.md#checkbox-and-switch) | Eye |
 | WORD-11 | A date, a number, a size, a share and a duration have one form each, and only `shared/format.ts` writes them: "26 Dec 2026", "1,234", "5.25 MB", "42%", "about 5 minutes left", "6000 × 4000" | [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts`, `format.test.ts` |
+| WORD-12 | Isolate names with mixed writing directions from neighbouring counts, punctuation and actions. Preserve the original value | [Language and direction](inclusion.md#language-and-direction) | Eye |
 
 ## Fields and choices
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| FORM-1 | Every field has a visible label above it. The placeholder is only an example | [Fields](components.md#fields) | Eye |
+| FORM-1 | Give every field a visible label above it. A search can use an accessible name alone. A placeholder never supplies the name | [Fields](components.md#fields) | Eye |
 | FORM-2 | An error is below its field and says what to do. After submitting, the field gets the focus. An error of the whole form is a `.message--danger` above the buttons | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 | FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
 | FORM-4 | Choose one of five or more short values with the browser’s `select`, except for the five photo ratios in FORM-5. The control has `.field`, in a bar or a panel for the mouse with `.field--compact` | [Fields](components.md#fields) | `choices.test.ts` |

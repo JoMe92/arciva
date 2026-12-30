@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { designBrief, listTasks } from '../taskBrief'
 
 /* A number in a review is only worth something if it leads to exactly one rule. */
 
@@ -135,5 +136,83 @@ describe('numbers of the rules', () => {
     expect(
       findings.filter((row) => !named(cells(row)[3]).length).map((row) => cells(row)[0])
     ).toEqual([])
+  })
+})
+
+describe('task briefs for developers and coding agents', () => {
+  it('prepares each task from the current rules and leaves evidence blank', () => {
+    const tasks = listTasks(PAGES)
+    expect(tasks.length).toBeGreaterThan(0)
+    expect(new Set(tasks.map(({ id }) => id)).size).toBe(tasks.length)
+    for (const { id, task } of tasks) {
+      const brief = designBrief(PAGES, id)
+      expect(brief.task).toBe(task)
+      expect(brief.start).toMatch(new RegExp(`^docs/design-system/[^/]+\\.md#${id}$`))
+      expect(brief.build).toMatch(/^docs\/design-system\//)
+      expect(brief.rules.length).toBeGreaterThan(0)
+      for (const rule of brief.rules) {
+        const original = rules.find(([number]) => number === rule.id)
+        expect(original?.[1]).toBe(rule.rule)
+        expect(original?.[2]).toContain(rule.guide.replace('docs/design-system/', ''))
+        expect(rule.checks.join(', ')).toBe(original?.[3].replaceAll('`', ''))
+      }
+      expect(Object.keys(brief.prompts)).toEqual([
+        'goal',
+        'context',
+        'decision',
+        'interaction',
+        'transitions',
+        'data',
+        'implementation',
+        'acceptance',
+        'evidence',
+      ])
+      expect(Object.keys(brief.record)).toEqual(Object.keys(brief.prompts))
+      expect(Object.values(brief.record).every((value) => value === null)).toBe(true)
+    }
+  })
+
+  it('keeps the documented agent assignment usable with the generated record', () => {
+    const guide = PAGES['development.md']
+    const example = JSON.parse(guide.split('```json')[1].split('```')[0])
+    const brief = designBrief(PAGES, 'ai-and-data')
+    expect(Object.keys(example)).toEqual(Object.keys(brief.record))
+    expect(example.evidence).toBeNull()
+    expect(brief.rules.map(({ id }) => id)).toContain('TRUST-1')
+    for (const [, key] of guide.matchAll(/node tools\/design-brief\.mjs ([\w-]+)/g)) {
+      if (key !== '--list') expect(designBrief(PAGES, key).id).toBe(key)
+    }
+  })
+
+  it('produces the same brief from a Windows checkout', () => {
+    const windows = Object.fromEntries(
+      Object.entries(PAGES).map(([name, text]) => [name, text.replace(/\r?\n/g, '\r\n')])
+    )
+    expect(designBrief(windows, 'start-from-a-task')).toEqual(
+      designBrief(PAGES, 'start-from-a-task')
+    )
+  })
+
+  it('rejects partial keys and rules that are no longer active', () => {
+    expect(() => designBrief(PAGES, 'decide-what')).toThrow('Unknown task')
+    const outdated = { ...PAGES, 'rules.md': RULES.replace('| FB-19 |', '| old |') }
+    expect(() => designBrief(outdated, 'decide-what-to-show')).toThrow('FB-19')
+  })
+
+  it('connects each Apple topic to an Arciva guide and active rules', () => {
+    const topics = PAGES['apple-hig.md']
+      .split('## Foundations and platforms')[1]
+      .split('\n')
+      .filter((line) => line.startsWith('| '))
+      .map(cells)
+      .filter(([first]) => first !== 'Apple topic' && first !== '---')
+    expect(topics.length).toBeGreaterThan(0)
+    for (const [sources, decision, guide] of topics) {
+      expect(sources).toContain('https://developer.apple.com/design/human-interface-guidelines/')
+      expect(decision).toMatch(/^\*\*(Keep|Adapt|Extend)/)
+      expect(guide).toMatch(/\]\([\w-]+\.md/)
+      expect(named(guide).length, sources).toBeGreaterThan(0)
+      for (const number of named(guide)) expect(rules.some(([id]) => id === number)).toBe(true)
+    }
   })
 })

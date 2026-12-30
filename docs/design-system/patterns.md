@@ -66,7 +66,7 @@ A dialog interrupts. Ask first whether it is needed:
 - For a task with several steps or much content: a page.
 - For many settings: parts with a row that leads to them, `SectionNav.tsx`, and every part built from `Section.tsx`. As each setting saves itself, the footer has only "Done", as `.btn--secondary`. A button that is about one of them opens the dialog there. What is for the whole server is a part of its own, which only its owner sees.
 
-Use one dialog at a time. It does not open by itself, and never when the app starts. If closing would lose something that took effort, it is kept or the dialog asks. The [assistant](agents.md#context-and-guidance) may open Settings above a dialog while keeping the work underneath. If Settings is already open, go to the requested part in that dialog (DLG-2).
+Use one dialog at a time. Avoid unsolicited prompts at startup. The [phone analysis question](../../openspec/changes/phone-photos/specs/ai-photos/spec.md#requirement-consent-for-phone-photos) is tied to an eligible backup rule with AI enabled. Ask once, including after an update when consent is unanswered. Closing means no. Keep the question until the decision is saved. If closing would lose something that took effort, it is kept or the dialog asks. The [assistant](agents.md#context-and-guidance) may open Settings above a dialog while keeping the work underneath. If Settings is already open, go to the requested part in that dialog (DLG-2).
 
 Keep a draft with the item it belongs to (DLG-4, SAVE-3). In a [shared gallery](../../openspec/specs/shared-galleries/spec.md#requirement-drafts-in-the-open-gallery), visitors can close the comments sheet or the photo and come back to the same text and mark. Keep the message with the selection separately. A late reply clears only the unchanged draft that was sent. Show a failure with that draft, even if another photo was open when the reply came.
 
@@ -151,13 +151,13 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 
 - A suggestion has the colour `--ai`, the focus frame of `AiMark.tsx`, and a **dashed** border. A user choice has solid shapes and `--primary`.
 - A suggestion never looks like a rating of the user, and disappears once the user has decided.
-- The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone. An explicit [request in chat](agents.md#the-assistant-in-arciva) can also lead to a change.
+- Applying a suggestion takes a choice such as “Use” and can be undone. An explicit [request in chat](agents.md#the-assistant-in-arciva) has its own confirmation rules. When enabled, [analysis of eligible new imports](../../openspec/specs/ai-photos/spec.md#requirement-analyze-imported-photos) can add descriptions and turn photos the server left unchanged. Explain that continuing effect when enabling it. Check [permission and destination](trust.md#ai-and-data) separately for phone photos and for earlier imports.
 - An X with a dashed border and the focus frame (`DiscardBadge` in `discard.tsx`) suggests to delete a photo. That of the user has neither. "Keep" ends it (`DiscardNote`).
 - A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
 - Before the AI works on photos, say where they go, how long it takes and what it uses up. For **Analyze … from before**, put the count on the button and a visible explanation just above it, linked by `aria-describedby`. Name the program and company for photos, explain that the analysis counts towards the plan and say what happens at the limit. If there is no reliable estimate for time or usage, say so.
-- The assistant is in reach on every page. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.
+- Keep the enabled assistant in reach during photo work. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.
 - Beside a dialog, the assistant is in reach as well, except for a question before something is lost. It never closes the dialog, because what was entered there would be lost.
-- Without AI, nothing of it is visible, and nothing is missing. If the program is installed on the server, the place of the assistant leads to the settings.
+- Keep ordinary photo tasks usable without AI. When the program is installed but switched off, the main assistant entry leads to setup. Omit setup over photos and dialogs. Hide actions that are unavailable.
 - Settings of the AI first show what works already, and with what: each part has its state (`StateSign.tsx`), as in `SearchSettings.tsx`. What costs extra comes after that and says that it is optional, what it changes, who bills it, and what is sent. Steps that follow each other have a number, and something that does two jobs is named at each of them with that job.
 
 ## Keyboard and screen readers
@@ -172,13 +172,13 @@ Use the [names and states](agents.md#reading-the-screen) of controls to follow a
 - Give each page and tool its own section in both lists (KEY-5). Name what needs the focus when the same key does different things. With a line end focused, Delete removes the line. On a mask handle the arrow keys move the handle. Only list an optional tool's key when the tool is available for this photo. In the archive, leave out N for a new project.
 - One letter means the same on every page: E exports, I is the info, R turns, L adds to a project, A opens the assistant. With Shift, P, L and A go to the pages Projects, Library and Archive. Browsers keep many keys with Ctrl and Alt for themselves.
 - Keep exactly one `h1` while a page loads, when it is empty and when something goes wrong (KEY-7). On compact screens `AppHeader` supplies it. On wide screens put `PageTitle.tsx` before the content that changes. For example, “Import” stays the page title and the `h2` shows “No shared photos” or the number left to import. The visible “2 photos” has the accessible name “Import 2 photos” (KEY-11).
-- Pictures have an `alt`, which is empty if the name is beside them.
+- Every image has an `alt`. Leave it empty for decoration or if the same information is already available in context. A filename can identify a file without conveying the reason to choose it. See [meaning beyond the picture](inclusion.md#meaning-beyond-the-picture).
 - If a button has an `aria-label`, it contains the words that are on the button, one after the other: "Auto exposure" for "Auto". Who controls the page by voice says what they see. This counts for the translation as well: "Auto: Belichtung", not "Belichtung automatisch".
 - A heading is at most one level below the one before it. The name of a part that opens and closes is a heading with the button in it.
 
 ## Wording
 
-- The interface is in English: short, friendly, no jargon. "Could not save the photo.", not "Asset persistence failed".
+- Write short, friendly English source messages such as “Could not save the photo.” Supply German through the same translation system, including accessible names and errors. Translate whole messages, preserve user text and check [language and direction](inclusion.md#language-and-direction).
 - Capitals only at the beginning: "Move to trash".
 - Buttons are verbs, titles are nouns or the same words as the button that opened them.
 - "…" at the end means: something is still asked, or it is still working.

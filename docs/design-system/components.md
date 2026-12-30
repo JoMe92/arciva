@@ -115,7 +115,7 @@ The assistant uses `.icon-button--send` and `.icon-button--stop` on the same `.i
 </Field>
 ```
 
-- Every field has a visible label above it. The placeholder is only an example.
+- Put a visible label above each field, with the search exception below. A placeholder can give an example. It cannot replace the accessible name.
 - In dialogs and sheets, spread `{...field}` on the input, text area or selection list. Its corners come from `.field` and [`--radius-card`](foundations.md#shapes) (SHAPE-1). Leave the radius alone when adding classes for layout.
 - An error below a field says what to correct. This includes an answer from the server that identifies one field, such as a wrong current password. Focus that field once the message is connected, keep all entries and clear the error when that value changes (FORM-2, FORM-15, SAVE-3). Translate known replies where they reach the interface (WORD-2). When no Arciva answers, for example, keep the server address and focus its field.
 - If the error concerns the whole form or cannot be tied to a field in it, show it once in a `.message--danger` with `role="alert"`, just above the buttons.

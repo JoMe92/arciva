@@ -6,7 +6,7 @@ Arciva is a workspace for photos. A person should be able to find a photo, work 
 
 ## Start with a task
 
-Designing a screen? Start with [the task and its layout](designing.md). Using Arciva through an agent? Start with [reading the screen](agents.md#reading-the-screen). Changing the code? Use the [handoff for a change](agents.md#building-and-reviewing).
+Designing a screen? Start with [the task and its layout](designing.md). Using Arciva through an agent? Start with [reading the screen](agents.md#reading-the-screen). Changing the code? Use the [development workflow](development.md#start-from-a-task).
 
 | Task | Start here | Build with | Rules to check first |
 | --- | --- | --- | --- |
@@ -21,11 +21,24 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | Find work that seems to be missing | [Decide what to show](recovery.md#decide-what-to-show) | [Empty page](components.md#empty-page) | FB-16, FB-19, FB-20, KEY-13, LAY-10 |
 | Name a control or expose its state | [Reading the screen](agents.md#reading-the-screen) | [Wording](patterns.md#wording) | KEY-4, KEY-10, KEY-12, WORD-2 |
 | Guide someone or act through chat | [The assistant](agents.md#the-assistant-in-arciva) | [Chat panel](components.md#assistant) | AI-9, AI-10, AI-11, AI-12, AI-13 |
+| Compare a platform convention | [Apple decisions](apple-hig.md#foundations-and-platforms) | [Space and input](platforms.md#space-and-input) | P1, P3, LAY-1, INPUT-1 |
+| Build with a coding agent | [Start from a task](development.md#start-from-a-task) | [Change brief](development.md#change-brief) | BUILD-1, BUILD-7, BUILD-8 |
+| Choose a presentation | [Choose a surface](platforms.md#choose-a-surface) | [Dialogs](patterns.md#dialogs) | DLG-1, DLG-3, DLG-4, KEY-4 |
+| Continue after an interruption | [Interruptions and return](platforms.md#interruptions-and-return) | [Saving](patterns.md#sending-and-saving) | BUILD-8, SAVE-9, NAV-8 |
+| Support different ways to perceive and act | [Ways to act](inclusion.md#ways-to-act) | [Platform checks](inclusion.md#evidence-by-platform) | INPUT-1, KEY-9, KEY-14, WORD-12 |
+| Ask for access or introduce a feature | [First use](trust.md#first-use-and-accounts) | [Photo access](trust.md#access-to-photos) | TRUST-1, TRUST-3, DLG-3, FORM-1 |
+| Explain an automatic analysis | [AI and data](trust.md#ai-and-data) | [Suggestions](patterns.md#suggestions-of-the-ai) | TRUST-1, AI-3, AI-7 |
+| Export, print or share | [Media and output](platforms.md#media-and-output) | [Sharing and revocation](trust.md#sharing-and-revocation) | P4, KEY-14, TRUST-2 |
 
 ## Reference
 
 | Page | Answers |
 | --- | --- |
+| [Apple guidance and Arciva decisions](apple-hig.md) | Where do we follow Apple, adapt a pattern or add a rule? |
+| [Developing an interface change](development.md) | How does a developer or coding agent turn a task into a verified patch? |
+| [One task across devices](platforms.md) | Which surface suits the space, input, interruptions and output? |
+| [Inclusive interaction](inclusion.md) | How do different users perceive, operate and verify the same task? |
+| [Trust and control](trust.md) | Who can see or change a photo, when and with whose permission? |
 | [Rules](rules.md) | Which rule is meant? Every rule in one sentence, with a number to cite |
 | [Screens](screens.md) | What is where on every screen, on a phone and on a desktop? |
 | [Interactions](interactions.md) | What do a click, a tap, a drag and a key do, on a photo, a slider, a layer? |
@@ -55,18 +68,9 @@ The gallery follows LAY-14 and SPACE-2. At 360 and 390 px and with [text at 200 
 
 ## Where it comes from
 
-1. **The interface of Arciva** gives the look: the warm colours called Stone Trail, pills, rounded cards, fine lines instead of shadows.
-2. **The [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) of Apple** give the behaviour: hierarchy, text styles, sizes, roles of buttons, sheets, menus. They were compared in December 2026.
-3. **WCAG 2.2 AA** and the [ARIA patterns](https://www.w3.org/WAI/ARIA/apg/patterns/) decide about contrast, keyboard and screen readers.
+Arciva’s [specifications](../../openspec/specs) define product behaviour. This system defines how to deliver it consistently in the browser, desktop app and phone app. We target [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/) and use [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) for interaction examples. Passing the automated checks alone cannot establish accessibility. If a requirement creates a barrier, document the conflict, agree on the accessible behaviour and correct both the requirement and its implementation.
 
-If they contradict each other, accessibility comes first, then the [specifications](../../openspec/specs), then this design system, then Apple.
-
-Arciva is a web app on every system, not a copy of an Apple app. Therefore these are left out on purpose:
-
-- **SF Pro and SF Symbols.** Their licences do not cover a website. Arciva uses the font of the device and [its own icons](foundations.md#icons).
-- **Liquid Glass.** It is made for controls that float above moving content, and is expensive to draw on small devices. Bars in Arciva are opaque. Only controls on photos are translucent.
-- **Title Case.** Arciva writes "Move to trash", not "Move to Trash".
-- **Swipe to close as the only way.** Every gesture also has a button.
+Apple’s [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) inform the design. The [comparison](apple-hig.md) links each relevant topic to an Arciva decision and a check. Our Stone Trail palette, quiet surfaces, system fonts, own icons, sentence case and visible alternatives to gestures carry across platforms. Adapt the presentation to the space and input available.
 
 ## Principles
 
@@ -118,6 +122,6 @@ Values are in [index.css](../../frontend/src/index.css) (colours), [tokens.css](
 
 A rule is changed in [Rules](rules.md) and on the page that explains it, in the same pull request. Its number stays. A rule that is given up moves to the end of the list with the reason, and its number is never used again: old reviews and findings still name it.
 
-Keep the [task index](#start-with-a-task) small. Each row has a task, two links and a comma-separated list of active rule numbers. People can follow the links and agents can look up just those rows in Rules. Keep the rule text and its checks there.
+Keep the [task index](#start-with-a-task) small. Each row has a task, two links and a comma-separated list of active rule numbers. People can follow the links and agents can look up just those rows in Rules. Keep the rule text and its checks there. The first link needs a unique heading fragment. It is the task key for [the brief generator](development.md#generate-a-starting-brief). Preserve that key when renaming a task.
 
 Tests guard it, in `frontend/src/design-system/__tests__/`. The most important ones: `rules.test.ts` counts what is [not allowed any more](findings.md#limits). `designSystem.test.ts` fails when a pair of colours in [colors.ts](../../frontend/src/design-system/colors.ts) is too pale in one of the themes, or when these pages name a token, class or component that does not exist. `ruleNumbers.test.ts` fails when a number is used twice, when a page or a finding names a rule that does not exist, when a link leads to a title that is gone, or when a finding has no rule.

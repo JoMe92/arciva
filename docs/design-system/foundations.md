@@ -49,7 +49,7 @@ All approved pairs are in [colors.ts](../../frontend/src/design-system/colors.ts
 
 The font is that of the device. One style is size, line height and weight together.
 
-| Class | Size / line | Weight | For | Apple |
+| Class | Size / line | Weight | For | Related Apple role |
 | --- | --- | --- | --- | --- |
 | `text-title` | 24 / 30 | 600 | Title of a page on a desktop | Title 2 |
 | `text-title2` | 18 / 24 | 600 | Title of a page on a phone, section of a page | Title 3 |
@@ -60,13 +60,13 @@ The font is that of the device. One style is size, line height and weight togeth
 | `text-caption` | 12 / 16 | 400 | Second line of a tile, sliders | Caption 1 |
 | `text-caption2` | 11 / 14 | 600 | Navigation at the bottom, badges | Caption 2 |
 
-The column "Apple" names the style with the same role. Apple uses 17 for text on a phone and 13 on a computer; Arciva uses 14 on both, because the photos need the room.
+Compare typographic roles across systems. Apple point sizes do not prescribe CSS pixels. Arciva’s `text-body` uses 0.875rem, giving 14 CSS px at a 16 px root and 28 at 32 px. Keep browser zoom and larger default text usable. Check [text and contrast](inclusion.md#text-and-contrast) on the actual background.
 
 - Only these eight sizes. Nothing is smaller than 11 px.
 - Two weights are enough: 400 for reading, 600 for titles and actions. 500 is for labels of fields and chips.
 - No capitals for emphasis, no italics, no other fonts. `font-mono` is only for commands, addresses and keys.
 - Numbers that change use `tabular-nums`, so that nothing jumps.
-- Names are cut with `truncate`, and the full name is in the `title`. Messages and buttons are never cut.
+- Let names wrap where possible. If `truncate` is necessary, keep the distinguishing part visible and expose the full name in the accessible name and a details view reachable before a decision. A hover `title` alone excludes touch and keyboard users. Messages and buttons are never cut.
 - On touch screens the text in fields is 16 px, or iOS zooms in. `index.css` does this.
 
 ## What browsers draw
@@ -150,7 +150,7 @@ Motion shows where something comes from or that something works. It is never dec
 | `--duration-medium` | 180 ms | Sheet, menu, section that opens |
 | `--duration-slow` | 300 ms | Progress |
 
-Write `duration-(--duration-fast)`, with `--ease-standard` (`ease-standard`) for what moves. With reduced motion these times are 0. Animations with other times need their own `prefers-reduced-motion` rule. While a finger drags, the element follows it without delay.
+Write `duration-(--duration-fast)`, with `--ease-standard` (`ease-standard`) for what moves. With reduced motion these times are 0. Animations with other times need their own `prefers-reduced-motion` rule. While a finger drags, the element follows it without delay. For a scripted reveal, use [showOpened or scrollBehavior](../../frontend/src/shared/showOpened.ts) at the time of the jump. CSS durations cannot change JavaScript scroll options. Check [motion and time](inclusion.md#motion-and-time) again after changing the preference without reloading.
 
 ## Icons
 

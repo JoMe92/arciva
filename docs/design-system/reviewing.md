@@ -4,6 +4,8 @@ How to check the interface against the design system, and how to write down what
 
 A review compares what is on the screen with the [rules](rules.md). It does not collect opinions: every finding names the rule it breaks, by its number. If something feels wrong and no rule fits, the design system has a gap, and the review says so.
 
+Use the [change brief](development.md#change-brief) to identify what must remain unchanged. For each affected platform, report [what you actually tried](inclusion.md#evidence-by-platform), including any [interruption](platforms.md#interruptions-and-return) or [change of account](trust.md#review-with-two-accounts) that could change the result.
+
 ## Two kinds
 
 | | Short review | Full review |

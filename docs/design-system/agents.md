@@ -69,6 +69,8 @@ A direct **Move to trash** in the library offers Undo immediately after success.
 
 ## Building and reviewing
 
+A coding agent changes the product. A UI agent follows an existing path and the built-in assistant uses account tools. When editing the product, [generate a task brief](development.md#generate-a-starting-brief) and follow the [implementation and evidence workflow](development.md#implement-one-behaviour-at-a-time).
+
 For designers and coding agents, use the [task index](README.md#start-with-a-task) to narrow the reading. Read the relevant [specification](../../openspec/specs) and inspect the existing screen. Look up the numbered rows in [Rules](rules.md). Each row links to the detail and names a check. From the repository root, for the example above, a small lookup is enough.
 
 ```bash

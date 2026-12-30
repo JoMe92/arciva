@@ -2,7 +2,7 @@
 
 Start with the change someone came for. For example, “I want to take two photos out of this project and keep them in my library.” That last part decides the action. **Remove from project** keeps the photos in the library. **Move to trash** takes them out of every project. A bin icon alone would leave the most important question open.
 
-Before drawing a screen, walk the path in both directions.
+Before drawing a screen, walk the path in both directions. [Choose a surface](platforms.md#choose-a-surface) for the action, check [who can access the result](trust.md) and describe the [nonvisual path](inclusion.md#meaning-beyond-the-picture).
 
 | Step | What someone needs to know | What the interface supplies |
 | --- | --- | --- |

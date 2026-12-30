@@ -1,3 +1,5 @@
+import { version as appVersion } from '../../../package.json'
+import { windowKey } from '../windowKey'
 import { withBase } from './base'
 import { errorFrom, request } from './request'
 import { send } from './send'
@@ -33,11 +35,17 @@ export type UpdateCheck = {
   /** Only if it is newer than this server. */
   version: string | null
   url: string | null
+  target?: 'windows' | 'linux' | 'desktop' | 'server'
+  size?: number | null
+  failed?: boolean
+  pending?: boolean
 }
 
 export const UPDATE_CHECK_KEY = ['update-check']
 
 export const fetchUpdateCheck = () => request<UpdateCheck>('/v1/settings/updates')
+
+export const checkNow = () => request<UpdateCheck>('/v1/settings/updates/check', { method: 'POST' })
 
 export const changeUpdateCheck = (enabled: boolean) =>
   request<UpdateCheck>('/v1/settings/updates', {
@@ -56,3 +64,35 @@ export type OwnerQuestions = {
 export const OWNER_QUESTIONS_KEY = ['owner-questions']
 
 export const fetchOwnerQuestions = () => request<OwnerQuestions>('/v1/settings/questions')
+
+export const ANDROID_UPDATE_KEY = ['android-update']
+
+/** The app brings its own interface, which can be older than the server. */
+export async function fetchAndroidUpdate() {
+  const available = await request<{ version: string } | null>('/v1/settings/updates/android')
+  if (!available || !/^[0-9]{1,6}(\.[0-9]{1,6}){2}$/.test(available.version)) return null
+  const installed = appVersion.split('.').map(Number)
+  const next = available.version.split('.').map(Number)
+  const difference = next.findIndex((part, index) => part !== installed[index])
+  return difference !== -1 && next[difference] > installed[difference] ? available.version : null
+}
+
+const windowHeaders = () => ({ 'X-Arciva-Window': windowKey() })
+
+export const downloadUpdate = (version: string, signal: AbortSignal) =>
+  request<void>('/v1/settings/updates/download', {
+    method: 'POST',
+    headers: windowHeaders(),
+    body: JSON.stringify({ version }),
+    signal,
+  })
+
+export const downloadProgress = () =>
+  request<number>('/v1/settings/updates/progress', { headers: windowHeaders() })
+
+export const installUpdate = (version: string) =>
+  request<void>('/v1/settings/updates/install', {
+    method: 'POST',
+    headers: windowHeaders(),
+    body: JSON.stringify({ version }),
+  })

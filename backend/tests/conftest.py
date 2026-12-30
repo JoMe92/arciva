@@ -23,6 +23,11 @@ _REPO_ROOT = str(_P(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+# Where `packaging/fetch_tools.py` and `tools/setup_worktree.py` put it.
+_EXIFTOOL = Path(_REPO_ROOT, "packaging", "tools", "exiftool")
+if _EXIFTOOL.is_dir():
+    os.environ["PATH"] = os.pathsep.join([str(_EXIFTOOL), os.environ.get("PATH", "")])
+
 # A folder for each run, so that two checkouts can be tested at the same time.
 _OWN_FOLDER = tempfile.TemporaryDirectory(prefix="arciva-tests-")
 _DEFAULT_DB_PATH = Path(_OWN_FOLDER.name) / "app.db"
@@ -309,6 +314,21 @@ def no_orientation_model(monkeypatch):
     from backend.app.services import upright
 
     monkeypatch.setattr(upright, "is_available", lambda: False)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def fast_passwords():
+    """Slow on purpose, which only protects real passwords. Gives the real one."""
+    from argon2 import PasswordHasher
+    from backend.app import security
+
+    real = security._PASSWORD_HASHER
+    with pytest.MonkeyPatch.context() as patch:
+        fast = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+        patch.setattr(security, "_PASSWORD_HASHER", fast)
+        # Made with the hasher of its first use.
+        security._unknown_hash.cache_clear()
+        yield real
 
 
 @pytest.fixture(autouse=True)

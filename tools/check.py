@@ -19,6 +19,15 @@ TRANSLATIONS = "TestTranslations"
 PNPM = ["pnpm", "--filter", "./frontend"]
 
 
+def python() -> str:
+    """The active environment, or else the one of this checkout."""
+    if sys.prefix != sys.base_prefix or "CONDA_PREFIX" in os.environ:
+        return sys.executable
+    own = Path(__file__).resolve().parents[1] / ".venv"
+    candidates = [own / "bin" / "python", own / "Scripts" / "python.exe"]
+    return next((str(p) for p in candidates if p.exists()), sys.executable)
+
+
 def git(*args: str) -> str:
     return subprocess.check_output(["git", *args], text=True)
 
@@ -99,19 +108,24 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
     backend = {p for p in tests if backend_test(p)}
     frontend = {p.removeprefix("frontend/") for p in tests if frontend_test(p)}
     commands: list[list[str]] = []
-    python = {p for p in paths if p.startswith("backend/") and p.endswith(".py")}
+    sources = {p for p in paths if p.startswith("backend/") and p.endswith(".py")}
     scripts = {
         p
         for p in paths
         if p.startswith("frontend/src/") and p.endswith((".ts", ".tsx"))
     }
-    if python and not backend:
+    if sources and not backend:
         raise ValueError("Add a relevant backend test file or run the full checks.")
     if scripts and not frontend:
         raise ValueError("Add a relevant frontend test file or run the full checks.")
 
-    if files := sorted(python & existing):
-        commands.extend([["black", "--check", *files], ["flake8", *files]])
+    if files := sorted(sources & existing):
+        commands.extend(
+            [
+                [python(), "-m", "black", "--check", *files],
+                [python(), "-m", "flake8", "--config=backend/.flake8", *files],
+            ]
+        )
     if files := sorted(scripts & existing):
         commands.append(
             [*PNPM, "exec", "eslint", *(p.removeprefix("frontend/") for p in files)]
@@ -140,7 +154,7 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
             cases = [f"backend.tests.test_translations.{case}" for case in texts]
             commands.append([sys.executable, "-m", "unittest", *cases])
     if backend:
-        commands.append([sys.executable, "-m", "pytest", "-q", *sorted(backend)])
+        commands.append([python(), "-m", "pytest", "-q", *sorted(backend)])
     frontend.update(external_tests(paths, modified))
     if frontend:
         commands.append([*PNPM, "test", "--run", "--maxWorkers=2", *sorted(frontend)])
@@ -151,7 +165,7 @@ def plan(paths: set[str], modified: set[str], selected: set[str]) -> list[list[s
     ):
         commands.append(["npm", "--prefix", "website", "test"])
     if paths & {"tools/check.py", "tools/test_check.py"}:
-        commands.append([sys.executable, "-m", "unittest", "tools.test_check"])
+        commands.append([python(), "-m", "unittest", "tools.test_check"])
     return commands
 
 

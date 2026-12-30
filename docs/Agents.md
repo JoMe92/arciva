@@ -6,6 +6,7 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 
 - Read the specification of the topic in `openspec/specs`. It describes the current behaviour and is binding.
 - Read the code around the change and follow its style.
+- In a new worktree, run `python3 tools/setup_worktree.py`. It takes seconds, because all worktrees share the built native module and the packages. Do not use the environment of another checkout, and do not run `cargo build` or `pip install ./native` only to test Python.
 - The reference machine is a Raspberry Pi 5. Phone and desktop are equally important.
 
 ## Rules

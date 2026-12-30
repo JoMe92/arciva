@@ -1,11 +1,74 @@
 import { expect, it } from 'vitest'
-import { indexPhotos, matchingPositions, replacePhotos } from '../projectIndex'
+import { indexPhotos, matchingPositions, orderPhotos, replacePhotos } from '../projectIndex'
 import { mergeChanges, stackPairs } from '../photoChanges'
 import type { Photo } from '../types'
 import type { AssetListItem } from '../../../shared/api/assets'
 
 const photo = (id: string, capturedAt?: string) =>
   ({ id, capturedAt, type: 'JPEG', status: 'READY', rating: 0 }) as Photo
+
+it('uses the current photos and keeps new imports after the IDs in the answer', () => {
+  const photos = [photo('first'), photo('new'), photo('last'), photo('newer')]
+  const original = indexPhotos(photos)
+  const rated = replacePhotos(photos, new Map([['last', 4 as const]]), (old, rating) => ({
+    ...old,
+    rating,
+  }))
+  const ids = ['gone', 'last', 'first']
+  const result = orderPhotos(rated, ids)
+  expect(result).toEqual([rated[2], rated[0], rated[1], rated[3]])
+  expect(result[0]).toBe(rated[2])
+  expect(result[0].rating).toBe(4)
+  expect(original.positions.get('last')).toBe(2)
+  expect(indexPhotos(result).positions.get('last')).toBe(0)
+  expect(ids).toEqual(['gone', 'last', 'first'])
+})
+
+it('changes only the positions when reordering the same files, including a late import', () => {
+  const jpeg = { ...photo('jpg', '2024-01-01'), pairId: 'p', pairedAssetId: 'raw' }
+  const raw = {
+    ...photo('raw', '2025-02-02'),
+    type: 'RAW' as const,
+    pairId: 'p',
+    pairedAssetId: 'jpg',
+  }
+  const pending = { ...photo('new'), status: 'UPLOADING' as const, source: 'phone' as const }
+  const files = [jpeg, pending, raw]
+  const before = indexPhotos(files)
+  const tree = before.dates(stackPairs(files), true)
+
+  const ordered = orderPhotos(files, ['gone', 'raw', 'jpg'])
+  const after = indexPhotos(ordered)
+  expect([...after.positions.keys()]).toEqual(['raw', 'jpg', 'new'])
+  expect(after.get('new')).toBe(pending)
+  expect(before.get('jpg')).toBe(jpeg)
+  expect(after).toMatchObject({ readyCount: 2, phoneCount: 1, hasWaiting: true, photosWait: true })
+  expect(after.pairs).toBe(before.pairs)
+  expect(after.dates(stackPairs(ordered), true)).toBe(tree)
+
+  const moved = replacePhotos(ordered, new Map([['raw', '2026-03-03']]), (old, capturedAt) => ({
+    ...old,
+    capturedAt,
+  }))
+  expect(indexPhotos(moved).dates(stackPairs(moved), true).years[0].year).toBe('2026')
+  expect(tree.years[0].year).toBe('2025')
+  expect(after.dates(ordered, false).photoKeyMap.has('jpg')).toBe(true)
+})
+
+it('preserves the published list when the requested order is already shown', () => {
+  const photos = [photo('a'), photo('b')]
+  expect(orderPhotos(photos, ['a', 'b'])).toBe(photos)
+  expect(orderPhotos(photos, [])).toBe(photos)
+})
+
+it('uses the last rank of each ID without losing or duplicating files', () => {
+  const a = photo('a')
+  const b = photo('b')
+  const copy = { ...a, rating: 5 as const }
+  const ids = ['a', 'b', 'a']
+  expect(orderPhotos([a, b], ids)).toEqual([b, a])
+  expect(orderPhotos([a, b, copy], ids)).toEqual([b, a, copy])
+})
 
 it('reuses the date tree through 100 ratings and their confirmations', () => {
   const first = Array.from({ length: 5000 }, (_, i) => photo(String(i), '2024-01-03T11:00'))

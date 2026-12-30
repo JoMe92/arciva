@@ -77,12 +77,17 @@ describe('pictures with mobile data', () => {
     expect(result.current.tiles).toEqual(['load', 'load'])
   })
 
-  it('never asks for pictures of the phone itself', () => {
-    noteMobileData(saving)
-    const { result } = renderHook(() => usePicture('/_phone/library/1?size=256'))
-    expect(result.current).toBe('load')
-    expect(callNative).not.toHaveBeenCalled()
-  })
+  // With a server, the address is a whole one.
+  it.each(['', 'https://photos.example'])(
+    'never asks for pictures of the phone itself, at %j',
+    (base) => {
+      noteMobileData({ ...saving, state: 'none' })
+      const url = `${base}/_phone/library/1?size=2048`
+      const { result } = renderHook(() => ({ tile: usePicture(url), missing: useMissing([url]) }))
+      expect(result.current).toEqual({ tile: 'load', missing: 0 })
+      expect(callNative).not.toHaveBeenCalled()
+    }
+  )
 
   it('loads only what is missing', async () => {
     noteMobileData(saving)

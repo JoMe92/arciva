@@ -67,6 +67,8 @@ export const OFFLINE_KEY = ['offline']
 export const fetchOffline = () => call<OfflineStatus>('status')
 /** As the app keeps it, without the address of the server. */
 export const pathOf = (url: string) => url.slice(Math.max(0, url.indexOf('/v1/')))
+/** Pictures that the app makes from the photos of the phone. With a server, its address is before the path. */
+export const isOfPhone = (url: string) => url.includes('/_phone/')
 /** Those of these paths that the phone can answer without the server. */
 export const keptOf = async (paths: string[]) =>
   (await call<{ here: string[] }>('has', { paths })).here

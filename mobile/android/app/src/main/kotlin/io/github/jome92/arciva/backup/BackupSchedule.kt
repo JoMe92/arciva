@@ -17,6 +17,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.card.CardWorker
+import io.github.jome92.arciva.forLog
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -104,7 +105,7 @@ object BackupSchedule {
                 endPauses(context)
             } catch (error: Exception) {
                 // The backup begins after its pause.
-                Log.w("BackupSchedule", "Could not end the pause of the backup", error)
+                Log.w("BackupSchedule", "Could not end the pause of the backup", error.forLog())
             }
         }
     }
@@ -158,7 +159,7 @@ object BackupSchedule {
         giveNetwork(context)
     } catch (error: Exception) {
         // The next start of the app does it.
-        Log.w("BackupSchedule", "Could not change the network of the backup", error)
+        Log.w("BackupSchedule", "Could not change the network of the backup", error.forLog())
         Unit
     }
 
@@ -184,7 +185,7 @@ object BackupSchedule {
             ).afterStart()
         } catch (error: Exception) {
             // Otherwise the app could not be opened any more. Opening it starts a run as well.
-            Log.w("BackupSchedule", "Could not look for new photos", error)
+            Log.w("BackupSchedule", "Could not look for new photos", error.forLog())
         }
     }
 

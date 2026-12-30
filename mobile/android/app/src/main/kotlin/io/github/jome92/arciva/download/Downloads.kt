@@ -20,6 +20,7 @@ import io.github.jome92.arciva.FilesPlugin
 import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.backup.ProgressNotification
+import io.github.jome92.arciva.forLog
 import io.github.jome92.arciva.offline.Offline
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -82,7 +83,7 @@ object Downloads {
     fun deletePart(context: Context, download: Download) = try {
         PartFile.find(context, download)?.delete()
     } catch (error: RuntimeException) {
-        Log.w("ArcivaDownload", "A part could not be deleted", error)
+        Log.w("ArcivaDownload", "A part could not be deleted", error.forLog())
     }
 
     /** Says how it has ended. With a file, a tap opens it. Without the permission, Android just does not show it. */
@@ -136,7 +137,7 @@ object Downloads {
             }
         } catch (error: RuntimeException) {
             // Some phones have switched that part of the system off.
-            Log.w("ArcivaDownload", "Could not look for older downloads", error)
+            Log.w("ArcivaDownload", "Could not look for older downloads", error.forLog())
         }
     }
 }

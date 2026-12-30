@@ -148,9 +148,44 @@ function idsOf(bytes: Uint8Array): (position: number) => string {
   return (position) => text.slice(position * ID_LENGTH, (position + 1) * ID_LENGTH)
 }
 
-/** Give scrolling and a change of filters a turn while decoding a long list. */
-const PHOTOS_PER_BLOCK = 8192
+// Blocks start on a three-byte boundary in every column, so their Base64
+// can be decoded independently. Only the final block can contain padding.
+const PHOTOS_PER_BLOCK = 4095
 const WORK_MS = 8
+
+function block(text: string, first: number, width: number) {
+  const start = (first / 3) * 4 * width
+  return bytesOf(text.slice(start, start + (PHOTOS_PER_BLOCK / 3) * 4 * width))
+}
+
+/**
+ * Server and phone emit positions in ascending order. Read once per photo,
+ * in order, to avoid expanding a sparse column into a full index.
+ */
+function offsets(text: string) {
+  if (!text) return
+  const positions = new Uint32Array(bytesOf(text).buffer)
+  for (let i = 1; i < positions.length; i++) {
+    if (positions[i] > positions[i - 1]) continue
+    // For unordered positions, preserve the original last-entry-wins semantics.
+    const indices = new Map<number, number>()
+    positions.forEach((position, index) => indices.set(position, index))
+    return (position: number) => indices.get(position)
+  }
+  let next = 0
+  return (position: number) => (positions[next] === position ? next++ : undefined)
+}
+
+/** Pair IDs occupy their own blocks because not every photo has a pair. */
+function pairIds(text: string) {
+  const blocks: ReturnType<typeof idsOf>[] = []
+  return (index: number) => {
+    const blockIndex = Math.floor(index / PHOTOS_PER_BLOCK)
+    const first = blockIndex * PHOTOS_PER_BLOCK
+    const idAt = (blocks[blockIndex] ??= idsOf(block(text, first, 16)))
+    return idAt(index - first)
+  }
+}
 
 export async function unpackPhotos(
   list: CompactPhotoList,
@@ -159,33 +194,32 @@ export async function unpackPhotos(
 ): Promise<LightPhoto[]> {
   signal?.throwIfAborted()
   let started = performance.now()
-  const ids = bytesOf(list.ids)
-  const times = new Float64Array(bytesOf(list.times).buffer)
-  const kinds = bytesOf(list.kinds)
-  const pairIdAt = idsOf(bytesOf(list.pairs))
-  const pairs = new Map<number, string>()
-  new Uint32Array(bytesOf(list.paired).buffer).forEach((position, index) =>
-    pairs.set(position, pairIdAt(index))
-  )
-  const members = new Set(new Uint32Array(bytesOf(list.members).buffer))
+  const paired = offsets(list.paired)
+  const pairIdAt = pairIds(list.pairs)
+  const members = memberOf ? offsets(list.members) : undefined
   const membership = memberOf ? [{ project_id: memberOf, title: '', linked_at: '' }] : undefined
   const photos = new Array<LightPhoto>(list.count)
   for (let first = 0; first < list.count; first += PHOTOS_PER_BLOCK) {
-    if (first && performance.now() - started >= WORK_MS) {
+    if (performance.now() - started >= WORK_MS) {
       await new Promise<void>((resume) => setTimeout(resume, 0))
       signal?.throwIfAborted()
       started = performance.now()
     }
     const end = Math.min(first + PHOTOS_PER_BLOCK, list.count)
-    const idAt = idsOf(ids.subarray(first * 16, end * 16))
-    for (let position = first; position < end; position++)
+    const idAt = idsOf(block(list.ids, first, 16))
+    const times = new Float64Array(block(list.times, first, 8).buffer)
+    const kinds = block(list.kinds, first, 1)
+    for (let position = first; position < end; position++) {
+      const index = position - first
+      const pair = paired?.(position)
       photos[position] = new LightPhoto(
-        idAt(position - first),
-        times[position],
-        kinds[position],
-        pairs.size ? (pairs.get(position) ?? null) : null,
-        membership && members.has(position) ? membership : undefined
+        idAt(index),
+        times[index],
+        kinds[index],
+        pair === undefined ? null : pairIdAt(pair),
+        members?.(position) === undefined ? undefined : membership
       )
+    }
   }
   return photos
 }

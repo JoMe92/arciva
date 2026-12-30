@@ -53,12 +53,12 @@ export function boxOfPart(
   }
 }
 
-/** Where an element begins on the screen, which can be between two pixels. */
-export function useOrigin(ref: RefObject<HTMLElement | null>): Point {
+/** Pass null while the photo needs no pixel alignment, to avoid measuring layout. */
+export function useOrigin(ref: RefObject<HTMLElement | null> | null): Point {
   const [origin, setOrigin] = useState<Point>({ x: 0, y: 0 })
   // After each render, because other elements move it without changing its size.
   useLayoutEffect(() => {
-    const box = ref.current?.getBoundingClientRect()
+    const box = ref?.current?.getBoundingClientRect()
     if (!box) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- before the screen shows it
     setOrigin((prev) =>

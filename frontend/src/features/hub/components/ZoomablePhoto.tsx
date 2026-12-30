@@ -177,7 +177,8 @@ export default function ZoomablePhoto({
   const limited = inside(view)
   const { zoom, ...wanted } = inside({ ...limited, zoom: snappedZoom(limited.zoom, realZoom) })
   const zoomed = zoom > 1.001
-  const origin = useOrigin(areaRef)
+  // A partial preview can need an overlay even when the photo fits.
+  const origin = useOrigin(zoomed || !previewComplete ? areaRef : null)
   /** A magnified photo begins at a whole pixel of the screen, or it would be blurred. */
   const shownAt = (value: number, space: number, size: number, start: number) => {
     const edge = (space - size * zoom) / 2

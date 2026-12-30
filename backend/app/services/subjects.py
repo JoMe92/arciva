@@ -36,8 +36,8 @@ from .recognition_settings import hold_settings
 from .thing_kinds import PERSON
 
 # All limits are for the cosine of two vectors, and only for the models named above.
-#: A face joins a person from here on. In 380 pictures of LFW, no two people are as close,
-#: and all 70 people with several pictures become a group.
+#: A face joins a person from here on. In 380 pictures of LFW, no two people
+#: are as close, and all 70 people with several pictures become a group.
 JOIN_FACE = 0.45
 #: Several faces nobody has named become a group from here on.
 FORM_GROUP = 0.50
@@ -45,8 +45,8 @@ FORM_GROUP = 0.50
 GROUP_SIZE = 3
 #: Less than one in a thousand pairs of different people is above it.
 SIMILAR_FACE = 0.363
-#: Of 30 things in public pictures, 88 % of the pairs of one thing are above it, and 2 of
-#: 961 pairs of different things of one kind.
+#: Of 30 things in public pictures, 88 % of the pairs of one thing are above
+#: it, and 2 of 961 pairs of different things of one kind.
 SAME_THING = 0.86
 #: Finds 98 % of them, but one in ten others too.
 SIMILAR_THING = 0.78
@@ -56,7 +56,7 @@ SAME_CLOTHES = 0.80
 SAME_EVENT = timedelta(hours=6)
 
 #: A face is compared with this many faces of a person. With all of them, a large group
-#: takes in strangers: of 2,000 mixed faces, three happen to be close to one in 32 people.
+#: takes in strangers. Of 2,000 mixed faces, three are close to one in 32 people.
 #: Ten already find 94 % of the other photos of somebody.
 EXAMPLES = 30
 
@@ -69,7 +69,7 @@ MAX_EXAMPLES = 60
 _CHUNK = 4000
 #: SQLite limits the number of values in one statement.
 _BATCH = 500
-#: Photos of the same person can be stored by the worker and for several helpers at once.
+#: The worker and several helpers can store one person's photos at once.
 _ATTEMPTS = 5
 
 Thing = models.PhotoThing
@@ -143,6 +143,8 @@ class _Faces(NamedTuple):
     vectors: np.ndarray
     #: The user said whose face it is. None if nobody has said anything.
     confirmed: list[bool] | None = None
+    #: A refused face missed on a later scan is only a negative example.
+    missing: frozenset[int] = frozenset()
 
 
 async def _load_faces(
@@ -157,12 +159,20 @@ async def _load_faces(
             Thing.face_clear,
             vector.vector,
             Thing.confirmed,
+            Thing.hidden,
         )
         .join(vector, vector.thing_id == Thing.id)
         .where(
             Thing.user_id == user_id,
             Thing.kind == PERSON,
-            Thing.hidden.is_(False),
+            or_(
+                Thing.hidden.is_(False),
+                and_(
+                    Thing.label.is_(None),
+                    Thing.marked.is_(False),
+                    Thing.subject_id.is_(None),
+                ),
+            ),
             vector.model == FACE_MODEL,
             *conditions,
         )
@@ -175,8 +185,34 @@ async def _load_faces(
         rows += part
     if not rows:
         return None
-    ids, photos, owners, clear, vectors, confirmed = map(list, zip(*rows))
-    return _Faces(ids, photos, owners, clear, as_rows(vectors), confirmed)
+    ids, photos, owners, clear, vectors, confirmed, hidden = map(list, zip(*rows))
+    missing = frozenset(i for i, invisible in enumerate(hidden) if invisible)
+    return _Faces(ids, photos, owners, clear, as_rows(vectors), confirmed, missing)
+
+
+def _different_views(
+    vectors: np.ndarray, confirmed: list[int], limit: int
+) -> list[int]:
+    """Make room for other views among many nearly identical shots."""
+    if len(confirmed) <= limit:
+        return confirmed
+    left = np.asarray(confirmed)
+    chosen: list[int] = []
+    # The three closest examples vote together. Keep three per view where
+    # possible. Bound the work even when every shot looks different.
+    for _ in range(limit // GROUP_SIZE):
+        if len(left) < GROUP_SIZE:
+            break
+        own = vectors[left]
+        middle = np.argmax(own @ own.mean(0))
+        scores = own @ own[middle]
+        same = scores >= FORM_GROUP
+        if np.count_nonzero(same) >= GROUP_SIZE:
+            best = np.argpartition(-scores, GROUP_SIZE - 1)[:GROUP_SIZE]
+            chosen.extend(left[best].tolist())
+        left = left[~same]
+    taken = set(chosen)
+    return chosen + [i for i in confirmed if i not in taken][: limit - len(chosen)]
 
 
 def _pick_examples(faces: _Faces, members: Sequence[int]) -> list[int]:
@@ -187,8 +223,12 @@ def _pick_examples(faces: _Faces, members: Sequence[int]) -> list[int]:
     """
     vectors, confirmed = faces.vectors, faces.confirmed or [False] * len(faces.ids)
     said = [index for index in members if confirmed[index]]
-    said.sort(key=lambda index: not faces.clear[index])
-    said = said[:MAX_EXAMPLES]
+    if len(said) > MAX_EXAMPLES:
+        clear = [i for i in said if faces.clear[i]]
+        if len(clear) >= MAX_EXAMPLES:
+            return _different_views(vectors, clear, MAX_EXAMPLES)
+        unclear = [i for i in said if not faces.clear[i]]
+        return clear + _different_views(vectors, unclear, MAX_EXAMPLES - len(clear))
     others = [i for i in members if faces.clear[i] and not confirmed[i]]
     if said:
         room = EXAMPLES - len(said)
@@ -257,22 +297,28 @@ def _find_owners(
         members[owner].append(index)
         joined[UUID(owner)].append(UUID(ids[index]))
 
-    waiting = deque(place[id_.hex] for id_ in new if id_.hex in place)
+    waiting = deque(
+        place[id_.hex]
+        for id_ in new
+        if id_.hex in place and place[id_.hex] not in faces.missing
+    )
     queued = set(waiting)
+    held_out: set[int] = set()
 
     def look_again(scores: np.ndarray) -> None:
         """Whoever was close to nobody may be close to a face that joined just now."""
         for other in np.flatnonzero(scores >= JOIN_FACE).tolist():
-            if owners[other] is None and other not in queued:
+            if (
+                owners[other] is None
+                and other not in queued
+                and other not in faces.missing
+            ):
                 queued.add(other)
                 waiting.append(other)
 
-    while waiting:
-        index = waiting.popleft()
-        queued.discard(index)
-        if owners[index]:
-            continue
-        scores = vectors @ vectors[index]
+    def try_known(index: int, scores: np.ndarray) -> bool:
+        """A match or a tie excludes this face from starting a new group."""
+        held_out.discard(index)
         # Nobody is in a photo twice.
         others_in_photo = {owners[i] for i in in_photo[photos[index]]}
         # Whoever has no single face that is close enough is not close enough either.
@@ -284,24 +330,66 @@ def _find_owners(
             if owner and UUID(ids[index]) not in refused.get(UUID(owner), ())
         ]
         closest, owner = max(close, default=(0.0, None))
-        if owner and closest >= JOIN_FACE:
+        if not owner or closest < JOIN_FACE:
+            return False
+        # A face still in the queue should choose when its turn comes. An
+        # apparent tie within the precision of the stored vectors stays open.
+        if index in queued or any(
+            other != owner and closest - score <= np.finfo(np.float16).eps
+            for score, other in close
+        ):
+            held_out.add(index)
+        else:
             join(index, owner)
             look_again(scores)
+        return True
+
+    while waiting:
+        index = waiting.popleft()
+        queued.discard(index)
+        if owners[index]:
             continue
-        if not clear[index]:
+        scores = vectors @ vectors[index]
+        if try_known(index, scores) or not clear[index]:
             continue
         same: dict[str, int] = {}
         alike = np.flatnonzero(scores >= FORM_GROUP)
         for other in alike[np.argsort(-scores[alike], kind="stable")].tolist():
+            if other in held_out or other in faces.missing:
+                continue
             if owners[other] or not clear[other] or photos[other] == photos[index]:
                 continue
             same.setdefault(photos[other], other)
+            if len(same) == MAX_EXAMPLES:
+                break
         if len(same) + 1 < GROUP_SIZE:
             continue
+        # Maximise the lowest similarity in the trio. Otherwise a pair of
+        # identical shots can win even if both barely resemble the new face.
+        candidates = list(same.values())
+        own = vectors[candidates]
+        limits = np.minimum.outer(scores[candidates], scores[candidates])
+        pairs = np.triu(np.minimum(own @ own.T, limits), k=1)
+        first, second = np.unravel_index(pairs.argmax(), pairs.shape)
+        if pairs[first, second] < FORM_GROUP:
+            continue
+        # The other two may have been stored together with this face, or may
+        # have waited since before the person they belong to was known.
+        trio = [(index, scores)]
+        for other in (candidates[first], candidates[second]):
+            compared = vectors @ vectors[other]
+            if not try_known(other, compared):
+                trio.append((other, compared))
+        if len(trio) < GROUP_SIZE:
+            # There may still be a trio among the remaining candidates.
+            if index not in queued and len(alike) > GROUP_SIZE:
+                queued.add(index)
+                waiting.append(index)
+            continue
         group = uuid4().hex
-        for member in (index, *same.values()):
+        for member, values in trio:
             join(member, group)
-            look_again(vectors @ vectors[member])
+            look_again(values)
     return joined
 
 
@@ -389,7 +477,12 @@ def _find_missing(faces: _Faces, refused: set[UUID], owner: UUID) -> list[UUID]:
         if closest[index] < JOIN_FACE:
             break
         face, photo = UUID(faces.ids[index]), faces.photos[index]
-        if faces.owners[index] or face in refused or photo in taken:
+        if (
+            index in faces.missing
+            or faces.owners[index]
+            or face in refused
+            or photo in taken
+        ):
             continue
         taken.add(photo)
         joining.append(face)
@@ -444,7 +537,7 @@ async def gather_faces(db: AsyncSession, subject: models.Subject) -> None:
 
 
 async def _release(db: AsyncSession, faces: Iterable[UUID]) -> int:
-    """These belong to nobody any more, except where the user said something meanwhile."""
+    """Release faces unless the user said something meanwhile."""
     count = 0
     for batch in _batches(faces):
         result = await db.execute(
@@ -514,7 +607,9 @@ async def rebuild_groups(db: AsyncSession, user_id: UUID) -> bool:
         return False
     said = exists().where(Thing.subject_id == Subject.id, Thing.confirmed.is_(True))
     own = (Subject.user_id == user_id, Subject.kind == PERSON)
-    kept = or_(Subject.name.is_not(None), Subject.hidden.is_(True), said)
+    # A "no" between two unnamed groups belongs to the group it was given for.
+    refused = exists().where(models.ThingRefusal.subject_id == Subject.id)
+    kept = or_(Subject.name.is_not(None), Subject.hidden.is_(True), said, refused)
     dissolved = list(await db.scalars(select(Subject.id).where(*own, ~kept)))
     for batch in _batches(dissolved):
         await db.execute(
@@ -658,12 +753,11 @@ def _find_questions(
         for other in order[place + 1 :]:
             if known in named and other in named:
                 continue
+            if not photos[known].isdisjoint(photos[other]):
+                continue
             scores = faces.vectors[examples[known]] @ faces.vectors[examples[other]].T
             close = float(np.sort(scores, axis=None)[-3:].mean())
             if close < SIMILAR_FACE:
-                continue
-            # Both are in one photo, or the user has said no.
-            if len(photos[known] & photos[other]) > len(photos[other]) * 0.05:
                 continue
             if (
                 refused.get(UUID(known), set()) & ids[other]
@@ -711,12 +805,17 @@ class Match(NamedTuple):
 class _Examples(NamedTuple):
     wanted: np.ndarray
     refused: np.ndarray
-    #: When the photos of the wanted ones were taken, in the same order.
+    #: When each example was taken, in the same order as its vector.
     times: list[datetime | None]
+    refused_times: list[datetime | None]
 
 
 async def _load_examples(
-    db: AsyncSession, model: str, wanted: Sequence[UUID], refused: Sequence[UUID]
+    db: AsyncSession,
+    user_id: UUID,
+    model: str,
+    wanted: Sequence[UUID],
+    refused: Sequence[UUID],
 ) -> _Examples | None:
     vector = models.ThingVector
     found: dict[UUID, tuple[bytes, datetime | None]] = {}
@@ -725,26 +824,63 @@ async def _load_examples(
             select(vector.thing_id, vector.vector, models.Asset.taken_at)
             .join(Thing, Thing.id == vector.thing_id)
             .join(models.Asset, models.Asset.id == Thing.asset_id)
-            .where(vector.model == model, vector.thing_id.in_(batch))
+            .where(
+                Thing.user_id == user_id,
+                models.Asset.user_id == user_id,
+                vector.model == model,
+                vector.thing_id.in_(batch),
+            )
         )
         found.update((id_, (data, taken_at)) for id_, data, taken_at in rows)
     known = [found[id_] for id_ in wanted if id_ in found]
     if not known:
         return None
-    others = [found[id_][0] for id_ in refused if id_ in found]
+    others = [found[id_] for id_ in refused if id_ in found]
     rows = as_rows([data for data, _ in known])
     return _Examples(
         rows,
-        as_rows(others) if others else rows[:0],
+        as_rows([data for data, _ in others]) if others else rows[:0],
         [taken_at for _, taken_at in known],
+        [taken_at for _, taken_at in others],
     )
 
 
-def _compared(vectors: np.ndarray, examples: _Examples) -> np.ndarray:
+def _capture_times(times: Sequence[datetime | None]) -> np.ndarray:
+    # PostgreSQL returns UTC, SQLite the same clock reading without a zone.
+    return np.array(
+        [
+            t.astimezone(timezone.utc).replace(tzinfo=None) if t and t.tzinfo else t
+            for t in times
+        ],
+        dtype="datetime64[us]",
+    )
+
+
+def _compared(
+    vectors: np.ndarray,
+    examples: _Examples,
+    taken: Sequence[datetime | None] | None = None,
+) -> np.ndarray:
     """The closest example counts, as the same car looks different from behind."""
-    scores = (vectors @ examples.wanted.T).max(1)
+    times = _capture_times(taken) if taken is not None else None
+
+    def best(known: np.ndarray, dates: Sequence[datetime | None]) -> np.ndarray:
+        # A person can have any number of refused examples.
+        closest = np.full(len(vectors), -1, np.float32)
+        for start in range(0, len(known), MAX_EXAMPLES):
+            part = slice(start, start + MAX_EXAMPLES)
+            scores = vectors @ known[part].T
+            if times is not None:
+                # The query found a photo near *some* example. Only clothes
+                # from this event count. Missing dates match no event.
+                gap = np.abs(times[:, None] - _capture_times(dates[part]))
+                scores[~(gap <= np.timedelta64(SAME_EVENT))] = -1
+            np.maximum(closest, scores.max(1), out=closest)
+        return closest
+
+    scores = best(examples.wanted, examples.times)
     if len(examples.refused):
-        scores[(vectors @ examples.refused.T).max(1) > scores] = -1
+        scores[best(examples.refused, examples.refused_times) > scores] = -1
     return scores
 
 
@@ -780,6 +916,7 @@ def _candidates(
         .where(
             Thing.user_id == user_id,
             Thing.hidden.is_(False),
+            models.Asset.user_id == user_id,
             models.Asset.trashed_at.is_(None),
             models.ThingVector.model == model,
             comparable,
@@ -803,6 +940,7 @@ async def find_matches(
         confirmed = await db.scalars(
             select(Thing.id)
             .where(
+                Thing.user_id == user_id,
                 Thing.subject_id == subject_id,
                 Thing.confirmed.is_(True),
                 Thing.id != thing.id,
@@ -837,6 +975,8 @@ async def find_matches(
             select(Thing.id, Thing.asset_id, Thing.confirmed)
             .join(models.Asset, models.Asset.id == Thing.asset_id)
             .where(
+                Thing.user_id == user_id,
+                models.Asset.user_id == user_id,
                 Thing.subject_id == subject_id,
                 Thing.hidden.is_(False),
                 models.Asset.trashed_at.is_(None),
@@ -853,7 +993,7 @@ async def find_matches(
             LOOK_MODEL: (SAME_CLOTHES, 2.0),
         }
     for model, (similar, probable) in limits.items():
-        examples = await _load_examples(db, model, wanted, refused)
+        examples = await _load_examples(db, user_id, model, wanted, refused)
         if examples is None:
             continue
         query = _candidates(user_id, model, _comparable(thing, everything))
@@ -874,7 +1014,8 @@ async def find_matches(
             )
         result = await db.stream(query.execution_options(yield_per=_CHUNK))
         async for rows in result.partitions():
-            scores = _compared(as_rows([row.vector for row in rows]), examples)
+            taken = [row.taken_at for row in rows] if by_clothes else None
+            scores = _compared(as_rows([row.vector for row in rows]), examples, taken)
             for index in np.flatnonzero(scores >= similar):
                 row, score = rows[index], float(scores[index])
                 if row.id in refused or row.id == thing.id or row.subject_id in named:

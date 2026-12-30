@@ -25,7 +25,9 @@ afterEach(() => {
 it('reads each thumbnail once, releases it and never falls back to the main photo', async () => {
   const postMessage = vi.fn()
   const port = { postMessage, onmessage: async (_event: unknown) => {} }
-  const receive = (type: string, payload: object) => port.onmessage({ data: { type, payload } })
+  const owner = { origin: '', source: null, isTrusted: true }
+  const receive = (type: string, payload: object) =>
+    port.onmessage({ ...owner, data: { type, payload } })
   class Bitmap {
     close = vi.fn()
   }
@@ -43,6 +45,8 @@ it('reads each thumbnail once, releases it and never falls back to the main phot
     }
   )
   await import('../worker')
+  await port.onmessage({ ...owner, isTrusted: false, data: { type: 'INIT', payload: {} } })
+  expect(postMessage).not.toHaveBeenCalled()
   await receive('INIT', {})
   await receive('SET_IMAGE', {
     width: 1,

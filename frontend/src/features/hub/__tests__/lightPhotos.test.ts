@@ -5,6 +5,7 @@ import {
   type CompactPhotoList,
   type ImageHubAsset,
 } from '../../../shared/api/hub'
+import * as base64 from '../../../shared/base64'
 import { scaleOf } from '../../../shared/dateScale'
 import { withChanged } from '../libraryUpdates'
 import { isUnknown, knownPhoto, unpackPhotos, useKnownTile, withDetails } from '../lightPhotos'
@@ -74,6 +75,61 @@ it('reads what the server packed', async () => {
   expect(photosNotInProject(tiles[2], 'project')).toHaveLength(1)
 })
 
+it('keeps photo and pair columns aligned across blocks and a partial last block', async () => {
+  const count = 10_001
+  const ids = new Uint8Array(count * 16)
+  const pairs = new Uint8Array((count - 1) * 16)
+  const times = new Float64Array(count)
+  const kinds = new Uint8Array(count)
+  for (let i = 0; i < count; i++) {
+    ids.set(bytesOf(id(i)), i * 16)
+    times[i] = Date.UTC(2025, 0, 1) + i
+    kinds[i] = i % 2
+    if (i) pairs.set(bytesOf(id(count + Math.floor((i - 1) / 2))), (i - 1) * 16)
+  }
+  const photos = await unpackPhotos(
+    {
+      count,
+      total: count,
+      ids: base64.textOf(ids),
+      times: base64.textOf(times),
+      kinds: base64.textOf(kinds),
+      paired: base64.textOf(Uint32Array.from({ length: count - 1 }, (_, i) => i + 1)),
+      pairs: base64.textOf(pairs),
+      members: base64.textOf(new Uint32Array([0, count - 1])),
+    },
+    'project'
+  )
+  expect(photos).toHaveLength(count)
+  expect(
+    photos.every(
+      (photo, i) =>
+        photo.asset_id === id(i) &&
+        photo.taken_at === new Date(times[i]).toISOString() &&
+        photo.type === (i % 2 ? 'RAW' : 'JPEG') &&
+        photo.pair_id === (i ? id(count + Math.floor((i - 1) / 2)) : null)
+    )
+  ).toBe(true)
+  expect(photos.filter((photo) => photo.projects).map((photo) => photo.asset_id)).toEqual([
+    id(0),
+    id(count - 1),
+  ])
+})
+
+it('accepts unordered positions and uses the last pair for a repeated position', async () => {
+  const photos = await unpackPhotos(
+    {
+      ...LIST,
+      paired: packed(new Uint32Array([3, 0, 3])),
+      pairs: packed([90, 91, 92].flatMap((number) => bytesOf(id(number)))),
+      members: packed(new Uint32Array([2, 0, 2])),
+    },
+    'project'
+  )
+  expect(photos.map((photo) => photo.pair_id)).toEqual([id(91), null, null, id(92)])
+  expect(photos.map((photo) => Boolean(photo.projects))).toEqual([true, false, true, false])
+})
+
 it('counts an import date between two photos of the same day', async () => {
   const photos = await unpackPhotos(LIST)
   expect(scaleOf([photos[0], photos[3], photos[1]], photoDate)).toBe('day')
@@ -125,7 +181,12 @@ it('puts a new photo between photos without details', async () => {
 
 it('drops an obsolete compact list at the next break in decoding', async () => {
   const controller = new AbortController()
-  const clock = vi.spyOn(performance, 'now').mockReturnValueOnce(0).mockReturnValue(100)
+  const decoded = vi.spyOn(base64, 'bytesOf')
+  const clock = vi
+    .spyOn(performance, 'now')
+    .mockReturnValueOnce(0)
+    .mockReturnValueOnce(0)
+    .mockReturnValue(100)
   try {
     // At least two blocks, with enough time spent on the first to let a filter change run.
     const count = 20_000
@@ -140,7 +201,11 @@ it('drops an obsolete compact list at the next break in decoding', async () => {
     const decoding = unpackPhotos(list, null, controller.signal)
     controller.abort()
     await expect(decoding).rejects.toMatchObject({ name: 'AbortError' })
+    // A cancelled request should never have decoded the entire ID column.
+    expect(decoded).toHaveBeenCalled()
+    expect(decoded.mock.calls.every(([text]) => text.length < list.ids.length)).toBe(true)
   } finally {
+    decoded.mockRestore()
     clock.mockRestore()
   }
 })

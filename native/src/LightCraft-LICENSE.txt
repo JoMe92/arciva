@@ -1,0 +1,40 @@
+LightCraft contributions to Arciva's Fujifilm profiles
+
+https://github.com/storytold/lightcraft
+Commit 30f5707c8f7067c697d347fcc22b85cd462fee09
+https://github.com/storytold/lightcraft/blob/30f5707c8f7067c697d347fcc22b85cd462fee09/assets/ATTRIBUTION.md#L36-L37
+
+Arciva derives colour differences between film simulations from LightCraft's
+assets/camera-looks/X-T4.json. @JackalCOB measured the nine colour simulations
+by having a Fujifilm X-T4 convert synthetic colour charts over USB. The charts
+used a CC0 file from raw.pixls.us (3913) with the sensor data replaced.
+https://github.com/JackalCOB/fuji-look-charts
+
+Paul Pound fitted assets/camera-looks/X-T5.json to conversions of 62 RAW files
+by a Fujifilm X-T5. Arciva uses these profiles only for verification.
+
+LightCraft offers these data under MIT OR Apache-2.0. Arciva uses the MIT
+license reproduced below.
+https://github.com/storytold/lightcraft/blob/30f5707c8f7067c697d347fcc22b85cd462fee09/LICENSE-MIT
+
+MIT License
+
+Copyright (c) 2026 ArtCraft Team and the LightCraft contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

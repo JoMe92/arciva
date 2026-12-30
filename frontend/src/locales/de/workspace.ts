@@ -487,8 +487,9 @@ const texts: Texts = {
     'Arciva kennt diese Kamera noch nicht. Die Farben stammen von einer ähnlichen Kamera und können etwas abweichen.',
   'From other cameras of this maker': 'Von anderen Kameras dieses Herstellers',
   'Show {length} from other cameras': '{length} von anderen Kameras anzeigen',
-  '≈ is an approximation from the description of the maker, the others were measured from photos.':
-    '≈ ist eine Annäherung nach der Beschreibung des Herstellers, die anderen wurden anhand von Fotos gemessen.',
+  'v1 · {name}': 'v1 · {name}',
+  '≈ marks an approximation. The other profiles were measured from photos.':
+    '≈ kennzeichnet eine Annäherung. Die anderen Profile wurden anhand von Fotos gemessen.',
   // features/workspace/components/ProjectGone.tsx
   'Project not found': 'Projekt nicht gefunden',
   'This project does not exist': 'Dieses Projekt gibt es nicht',

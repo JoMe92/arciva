@@ -84,6 +84,7 @@ ADD --chmod=644 --checksum=sha256:cffe911c1dff47fbfbbd90110aaab9c07134645c460d35
     ./models/orientation.onnx
 
 COPY backend ./backend
+COPY native/src/LightCraft-LICENSE.txt ./licenses/
 COPY --from=frontend-builder /workspace/frontend/dist /app/frontend_dist
 COPY docker/entrypoint.sh /usr/local/bin/arciva-entrypoint.sh
 RUN chmod +x /usr/local/bin/arciva-entrypoint.sh \

@@ -153,7 +153,7 @@ export default function LogoutDialog({
                   title: t('Open on this phone'),
                   text: canStay
                     ? t(
-                        'Arciva goes on without a server. Whoever has this phone sees them. With your next login, they belong to this account again.'
+                        'Arciva goes on without a server, and whoever has this phone sees them. Only projects with photos in the gallery of this phone appear, the others stay on the server. With your next login, all of them belong to this account again.'
                       )
                     : t(
                         'Not possible, because this phone already has projects without an account.'

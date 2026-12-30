@@ -3,6 +3,7 @@ import { t } from './i18n'
 import { hasPlugin, needsServer } from './native'
 import {
   endPermit,
+  isOfPhone,
   loadPictures,
   lookAtConnection,
   mayLoad,
@@ -96,9 +97,8 @@ async function askForWanted() {
 
 /** Whether the picture is on this phone. Undefined until the app has said it. */
 export function isHere(url: string): boolean | undefined {
+  if (isOfPhone(url)) return true
   const path = pathOf(url)
-  // The gallery of the phone itself.
-  if (path.startsWith('/_phone/')) return true
   const known = here.get(path)
   if (known === undefined && !here.has(path)) {
     here.set(path, undefined)

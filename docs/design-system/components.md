@@ -116,7 +116,7 @@ The icon in a button never shrinks: with large text, the word gets less room and
 - Every field has a visible label above it. The placeholder is only an example.
 - The error of one field is below it and says what to do. After submitting, the field gets the focus.
 - What is wrong with the whole form, such as an answer of the server, is a `.message--danger` with `role="alert"`, the last thing above the buttons.
-- **Searching** is `.field field--search`, a pill. It may have an `aria-label` instead of a label.
+- **Searching** is `.field field--search`, a pill. It may have an `aria-label` instead of a label. Its placeholder fits into the field at the usual text size, with a shorter one on a phone if needed. What still does not fit ends with an ellipsis.
 - Set `type`, `autocomplete` and `enterkeyhint`, so that the phone shows the right keyboard.
 - For 5 or more short values, use the `select` of the browser. On a phone it is better than anything of our own. Fewer are [segments](#segments), which show all of them without a click.
 - In a bar or a panel for the mouse, such as the filters of a project, a field has `.field--compact`: 36 px high, and 44 px on a touch screen. In dialogs and settings, fields keep their full height.

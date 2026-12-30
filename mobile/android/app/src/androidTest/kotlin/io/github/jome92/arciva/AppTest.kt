@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.CookieManager
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
@@ -25,6 +26,8 @@ import androidx.webkit.ProxyConfig
 import androidx.webkit.ProxyController
 import androidx.webkit.WebViewFeature
 import androidx.work.ExistingWorkPolicy
+import com.getcapacitor.CapConfig
+import com.getcapacitor.Logger
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
@@ -663,6 +666,59 @@ class AppTest {
         val forms = "CONNECT content-autofill.googleapis.com:443 "
         assertEquals(emptyList<String>(), outside.asked.filterNot { it.startsWith(forms) })
         assertEquals(emptyList<String>(), paths.toList())
+    }
+
+    /**
+     * What the page asks the app, and what the page itself writes. `quiet-log.sh` looks at the same
+     * for an app as users get it. Then once more with the log of Capacitor on: only a test that
+     * finds the contents there can say that they are missing.
+     */
+    @Test
+    fun writesNoContentsIntoTheLogOfThePhone() {
+        val before = shell("getprop log.tag").trim()
+        try {
+            openSignedIn()
+            val quiet = logOf("quiet")
+            assertEquals(quiet, emptyList<String>(), CONTENTS.filter { "$it-quiet" in quiet })
+            assertFalse(quiet, "methodData" in quiet || "Capacitor/Console" in quiet)
+
+            Logger.init(CapConfig.Builder(context).setLoggingEnabled(true).create())
+            try {
+                logOf("loud") { log -> CONTENTS.all { "$it-loud" in log } }
+            } finally {
+                Logger.init(CapConfig.Builder(context).setLoggingEnabled(false).create())
+            }
+        } finally {
+            shell("setprop log.tag ${before.ifEmpty { "V" }}")
+        }
+    }
+
+    /**
+     * The log of this app, after the page has asked and written something with this name. The
+     * questions have the lowest level. Some phones leave it out, and set `log.tag` back by themselves
+     * after some seconds. So the page does it again until the log has the own lines of that level
+     * from before and after it.
+     */
+    private fun logOf(name: String, isEnough: (String) -> Boolean = { true }): String {
+        val end = System.currentTimeMillis() + 60_000
+        var log = ""
+        while (System.currentTimeMillis() < end) {
+            shell("setprop log.tag V")
+            val round = System.nanoTime()
+            Log.v("ArcivaTest", "before-$round")
+            assertEquals(
+                "ok:true",
+                await("Capacitor.nativePromise('ArcivaLibrary', 'loginMark', {email: 'asked-$name@example.com'}).then(x => !!x.mark)"),
+            )
+            run("console.log('said-$name'); console.error('failed-$name', new Error('picture.jpg')); 1")
+            // The page hands over its lines by itself, a little later than the script ends.
+            Thread.sleep(1_000)
+            Log.v("ArcivaTest", "after-$round")
+            Thread.sleep(500)
+            log = shell("logcat -d --pid=${Process.myPid()}")
+            if ("before-$round" in log && "after-$round" in log && isEnough(log)) return log
+        }
+        throw AssertionError("The log of $name does not show enough: ${log.takeLast(2_000)}")
     }
 
     /** `safeBrowsingEnabled` is off there, because the WebView only shows files of the app. */
@@ -1987,6 +2043,9 @@ class AppTest {
 
     private companion object {
         const val DNG_ORIENTATION = 126
+
+        /** What the page of `logOf` asks the app, says and complains about. */
+        val CONTENTS = listOf("asked", "said", "failed")
         val UPLOAD = Regex("/v1/uploads/([0-9]+)")
     }
 }

@@ -49,7 +49,7 @@ object OldCookies {
             cookies()
         } catch (error: RuntimeException) {
             // There is no WebView, such as while Android updates it. The app has to start anyway.
-            Log.w("ArcivaCookies", "The cookies could not be cleaned", error)
+            Log.w("ArcivaCookies", "The cookies could not be cleaned", error.forLog())
             return false
         }
         val kept = own { path -> manager.getCookie(origin + path) }

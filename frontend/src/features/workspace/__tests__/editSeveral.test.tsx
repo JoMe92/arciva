@@ -2,6 +2,8 @@ import { act, configure, fireEvent, renderHook, screen, waitFor } from '@testing
 import { afterEach, expect, it, vi } from 'vitest'
 import { MAX_CACHED_EDITS, ProjectEdits } from '../edits/projectEdits'
 import { usePageContext } from '../../agent/agentStore'
+import * as drafts from '../../creations/ProjectDrafts'
+import * as creation from '../../creations/NewCreationDialog'
 import * as picture from '../../phone/MissingPicture'
 import * as live from '../components/LiveViews'
 import { useShortcuts } from '../../../shared/hooks/useShortcuts'
@@ -98,6 +100,31 @@ it('checks for overlays once per photo step and honours a menu opened between st
   }
   await key('ArrowRight')
   expect(result.current.photo_id).toBe('c')
+})
+
+it('leaves project drafts in place when browsing and starts one with the latest selection', async () => {
+  const panel = vi.spyOn(drafts, 'default')
+  const dialog = vi.spyOn(creation, 'default')
+  await openSmallProject(
+    ['a', 'b', 'c', 'd'].map((name) => file(name)),
+    {
+      answer: (path) => (path.endsWith('/creations') ? [] : undefined),
+    }
+  )
+  await screen.findByText(/of this project appear here/)
+  await key('d')
+  panel.mockClear()
+  await key('ArrowRight')
+  expect(panel).not.toHaveBeenCalled()
+
+  await key('g')
+  await key('Home')
+  await key('ArrowRight', { shiftKey: true })
+  expect(screen.getByText('Starts with the 2 photos you selected.')).toBeInTheDocument()
+  await key('End')
+  await key('ArrowLeft', { shiftKey: true })
+  fireEvent.click(screen.getByRole('button', { name: 'New…' }))
+  expect(dialog.mock.lastCall?.[0].photos.map(({ id }) => id)).toEqual(['c', 'd'])
 })
 
 it('keeps the end of the grid as the anchor while extending and shrinking a selection', async () => {

@@ -3956,15 +3956,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       video: type === 'VIDEO',
       ratio: aspectRatio ?? undefined,
     }))
-  // In the panel of the project, where no photo is meant unless several are selected.
-  const drafts =
-    projectId && canDo('creations') ? (
-      <ProjectDrafts
-        projectId={projectId}
-        selectedCount={actionCount > 1 ? actionCount : 0}
-        onNew={() => setComposing(actionCount > 1 ? forDraft(selectedPhotos) : [])}
-      />
-    ) : null
+  // The sidebar only shows the count. Keep the current photos for the click
+  // without redrawing the previews of every draft on each photo step.
+  const draftProject = canDo('creations') ? projectId : undefined
+  const draftCount = actionCount > 1 ? actionCount : 0
+  const startDraft = useSteady(() => setComposing(draftCount ? forDraft(selectedPhotos) : []))
+  const drafts = useMemo(
+    () =>
+      draftProject ? (
+        <ProjectDrafts projectId={draftProject} selectedCount={draftCount} onNew={startDraft} />
+      ) : null,
+    [draftProject, draftCount, startDraft]
+  )
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
     shownCount: photosComplete ? visible.length : undefined,

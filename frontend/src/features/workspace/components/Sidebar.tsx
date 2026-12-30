@@ -7,12 +7,19 @@ import {
   ChevronLeftIcon,
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
-import { DateTreeMonthNode, DateTreeYearNode, DateTreeNode, ProjectOverviewData } from '../types'
+import {
+  DateTreeDayNode,
+  DateTreeMonthNode,
+  DateTreeYearNode,
+  DateTreeNode,
+  ProjectOverviewData,
+} from '../types'
 import { PanelSection } from './PanelSection'
 import Field from '../../../components/Field'
 import Loading from '../../../components/Loading'
 import { formatDate, formatNumber } from '../../../shared/format'
 import { t as say } from '../../../shared/i18n'
+import { useSteady } from '../../../shared/hooks/useSteady'
 import { useRailFocus } from '../../../shared/hooks/useRailFocus'
 import CollageIcon from '../../../shared/icons/CollageIcon'
 import LoadFailed from '../../../components/LoadFailed'
@@ -72,8 +79,7 @@ export function Sidebar({
   onExpand: () => void
   mode?: 'sidebar' | 'mobile'
 }) {
-  const [expandedYears, setExpandedYears] = useState<Set<string>>(() => new Set())
-  const [expandedMonths, setExpandedMonths] = useState<Set<string>>(() => new Set())
+  const selectDate = useSteady(onSelectDate)
   const [overviewSectionOpen, setOverviewSectionOpen] = useState(true)
   const [importSectionOpen, setImportSectionOpen] = useState(true)
   const [dateSectionOpen, setDateSectionOpen] = useState(true)
@@ -83,20 +89,6 @@ export function Sidebar({
   const importSectionRef = useRef<HTMLDivElement | null>(null)
   const dateSectionRef = useRef<HTMLDivElement | null>(null)
   const draftsSectionRef = useRef<HTMLDivElement | null>(null)
-
-  const toggleYear = (id: string) => {
-    const next = new Set(expandedYears)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setExpandedYears(next)
-  }
-
-  const toggleMonth = (id: string) => {
-    const next = new Set(expandedMonths)
-    if (next.has(id)) next.delete(id)
-    else next.add(id)
-    setExpandedMonths(next)
-  }
 
   const ensureSectionOpen = useCallback((target: LeftPanelTarget) => {
     if (target === 'overview') setOverviewSectionOpen(true)
@@ -155,21 +147,6 @@ export function Sidebar({
 
   const hasDateFilter = !!selectedDateKey
 
-  // The chosen date is visible once, also after loading the page. Closing it stays possible.
-  const [shownDate, setShownDate] = useState<string | null>(null)
-  if (shownDate !== selectedDateKey) {
-    const year = dateTree.find(
-      ({ id, months }) =>
-        id === selectedDateKey || months.some((month) => holdsDate(month, selectedDateKey))
-    )
-    const month = year?.months.find((month) => holdsDate(month, selectedDateKey))
-    // Its photos may still be on their way, and then it is shown when they are there.
-    if (year || !selectedDateKey) setShownDate(selectedDateKey)
-    if (year && !expandedYears.has(year.id)) setExpandedYears(new Set(expandedYears).add(year.id))
-    if (month && !expandedMonths.has(month.id))
-      setExpandedMonths(new Set(expandedMonths).add(month.id))
-  }
-
   return (
     <aside
       ref={panelRef}
@@ -219,59 +196,16 @@ export function Sidebar({
                   {dateTree.length ? say('Only the photos loaded so far') : say('Loading dates…')}
                 </p>
               ) : null}
-              {dateTree.length ? (
-                <ul className="space-y-1">
-                  {dateTree.map((yearNode) => (
-                    <li key={yearNode.id}>
-                      <DateRow
-                        label={yearNode.label}
-                        count={yearNode.count}
-                        level="year"
-                        selected={selectedDateKey === yearNode.id}
-                        expanded={expandedYears.has(yearNode.id)}
-                        onToggle={() => toggleYear(yearNode.id)}
-                        onSelect={() => onSelectDate(yearNode)}
-                      />
-                      {expandedYears.has(yearNode.id) ? (
-                        <ul className="ml-4 mt-1 space-y-1 border-l border-[var(--border,#EDE1C6)] pl-2">
-                          {yearNode.months.map((monthNode) => (
-                            <li key={monthNode.id}>
-                              <DateRow
-                                label={monthNode.label}
-                                count={monthNode.count}
-                                level="month"
-                                selected={selectedDateKey === monthNode.id}
-                                expanded={expandedMonths.has(monthNode.id)}
-                                onToggle={() => toggleMonth(monthNode.id)}
-                                onSelect={() => onSelectDate(monthNode)}
-                              />
-                              {expandedMonths.has(monthNode.id) ? (
-                                <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--border,#EDE1C6)] pl-2">
-                                  {monthNode.days.map((dayNode) => (
-                                    <li key={dayNode.id}>
-                                      <DateRow
-                                        label={dayNode.label}
-                                        count={dayNode.count}
-                                        level="day"
-                                        selected={selectedDateKey === dayNode.id}
-                                        onSelect={() => onSelectDate(dayNode)}
-                                      />
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : photosLoading ? null : (
+              <ProjectDates
+                dateTree={dateTree}
+                selectedDateKey={selectedDateKey}
+                onSelect={selectDate}
+              />
+              {!dateTree.length && !photosLoading ? (
                 <p className="text-xs text-[var(--text-muted,#6B645B)]">
                   {say('No dates available.')}
                 </p>
-              )}
+              ) : null}
             </PanelSection>
 
             <PanelSection
@@ -408,27 +342,111 @@ export function Sidebar({
 const holdsDate = ({ id, days }: DateTreeMonthNode, date: string | null) =>
   id === date || days.some((day) => day.id === date)
 
+// Stepping through photos does not change the calendar, even with many months open.
+const ProjectDates = React.memo(function ProjectDates({
+  dateTree,
+  selectedDateKey,
+  onSelect,
+}: {
+  dateTree: DateTreeYearNode[]
+  selectedDateKey: string | null
+  onSelect: (date: DateTreeNode) => void
+}) {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const toggle = useCallback((id: string) => {
+    setExpanded((previous) => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  // Reveal the chosen date once, even if it arrives late. Closing it stays possible.
+  const [shownDate, setShownDate] = useState<string | null>(null)
+  if (shownDate !== selectedDateKey) {
+    const year = dateTree.find(
+      ({ id, months }) =>
+        id === selectedDateKey || months.some((month) => holdsDate(month, selectedDateKey))
+    )
+    if (year || !selectedDateKey) setShownDate(selectedDateKey)
+    if (year) {
+      const month = year.months.find((month) => holdsDate(month, selectedDateKey))
+      const next = new Set(expanded).add(year.id)
+      if (month) next.add(month.id)
+      setExpanded(next)
+    }
+  }
+
+  if (!dateTree.length) return null
+  return (
+    <ul className="space-y-1">
+      {dateTree.map((yearNode) => (
+        <li key={yearNode.id}>
+          <DateRow
+            node={yearNode}
+            level="year"
+            selected={selectedDateKey === yearNode.id}
+            expanded={expanded.has(yearNode.id)}
+            onToggle={toggle}
+            onSelect={onSelect}
+          />
+          {expanded.has(yearNode.id) ? (
+            <ul className="ml-4 mt-1 space-y-1 border-l border-[var(--border,#EDE1C6)] pl-2">
+              {yearNode.months.map((monthNode) => (
+                <li key={monthNode.id}>
+                  <DateRow
+                    node={monthNode}
+                    level="month"
+                    selected={selectedDateKey === monthNode.id}
+                    expanded={expanded.has(monthNode.id)}
+                    onToggle={toggle}
+                    onSelect={onSelect}
+                  />
+                  {expanded.has(monthNode.id) ? (
+                    <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--border,#EDE1C6)] pl-2">
+                      {monthNode.days.map((dayNode) => (
+                        <li key={dayNode.id}>
+                          <DateRow
+                            node={dayNode}
+                            level="day"
+                            selected={selectedDateKey === dayNode.id}
+                            onSelect={onSelect}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  )
+})
+
 const DATE_ROW_TEXT = { year: 'text-sm', month: 'text-xs', day: 'text-xs' }
 
 /** The name shows the photos of this time, the arrow what it consists of. */
-function DateRow({
-  label,
-  count,
+const DateRow = React.memo(function DateRow({
+  node,
   level,
   selected,
   expanded = false,
   onToggle,
   onSelect,
 }: {
-  label: string
-  count: number
+  node: DateTreeYearNode | DateTreeMonthNode | DateTreeDayNode
   level: 'year' | 'month' | 'day'
   selected: boolean
   expanded?: boolean
   /** Not for a day, which has nothing below it. */
-  onToggle?: () => void
-  onSelect: () => void
+  onToggle?: (id: string) => void
+  onSelect: (date: DateTreeNode) => void
 }) {
+  const { label, count } = node
   const toggleLabel =
     level === 'year' ? say('Months of {label}', { label }) : say('Days of {label}', { label })
   return (
@@ -442,7 +460,7 @@ function DateRow({
       {onToggle ? (
         <button
           type="button"
-          onClick={onToggle}
+          onClick={() => onToggle(node.id)}
           aria-expanded={expanded}
           aria-label={toggleLabel}
           title={toggleLabel}
@@ -456,7 +474,7 @@ function DateRow({
       ) : null}
       <button
         type="button"
-        onClick={onSelect}
+        onClick={() => onSelect(node)}
         aria-current={selected ? 'date' : undefined}
         className={`flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pr-2 text-left pointer-coarse:min-h-11 ${onToggle ? '' : 'pl-2'}`}
       >
@@ -465,7 +483,7 @@ function DateRow({
       </button>
     </div>
   )
-}
+})
 
 type ProjectOverviewDetailsProps = {
   data: ProjectOverviewData

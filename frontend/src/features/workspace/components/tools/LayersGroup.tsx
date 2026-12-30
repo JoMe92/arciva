@@ -1,7 +1,7 @@
 import { t } from '../../../../shared/i18n'
 import { useEditPanel, useWholeEdits } from '../editContext'
 import { LayersTool } from '../LayersTool'
-import { LayerMask } from '../MaskTools'
+import { LayerMask, LayerOpacity } from '../MaskTools'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 /** The layers without a group around them, as they are above the tools on a wide screen. */
@@ -17,6 +17,26 @@ export function LayersOfPhoto(props: { onWholePhoto?: () => void; onMask?: () =>
       disabled={disabled || cropping}
       {...props}
     />
+  )
+}
+
+/** Whole-photo layers open Light. Their strength should be as easy to find as on Mask. */
+export function WholeLayerOpacity() {
+  const { compact, disabled, layerId, sliderEvents, slideWhole } = useEditPanel()
+  const layer = useWholeEdits((state) => state.layers.find(({ id }) => id === layerId))
+  if (!layer || layer.mask.length) return null
+  return (
+    <div className={compact ? 'px-1' : 'px-4 pt-2'}>
+      <LayerOpacity
+        {...{ layer, disabled, sliderEvents }}
+        onSlide={(change) =>
+          slideWhole((prev) => ({
+            ...prev,
+            layers: prev.layers.map((entry) => (entry.id === layerId ? change(entry) : entry)),
+          }))
+        }
+      />
+    </div>
   )
 }
 

@@ -46,7 +46,7 @@ import type { VersionsOf } from './VersionsTool'
 import { withoutGroup } from '../perspective/framing'
 import type { LineTool } from '../perspective/useLineTool'
 import type { ProfilePhoto } from './ProfileTool'
-import { LayersOfPhoto, MaskOfLayer } from './tools/LayersGroup'
+import { LayersOfPhoto, MaskOfLayer, WholeLayerOpacity } from './tools/LayersGroup'
 import { VersionsButton, VersionsGroup } from './tools/VersionsGroup'
 import { DevelopPart } from './parts/DevelopPart'
 import { LightPart } from './parts/LightPart'
@@ -282,6 +282,10 @@ function QuickFixPanelComponent({
     else if (compact && panel.parentElement) panel.parentElement.scrollTop = 0
     shownTab.current = shown
   }, [compact, tab, tool, photoId, showsMask, showToolRow])
+  const openLayerSliders = () => {
+    changeTab('light')
+    if (panelRef.current) panelRef.current.scrollTop = 0
+  }
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
@@ -480,8 +484,10 @@ function QuickFixPanelComponent({
       ) : null}
 
       {compact && onLayer && (showsMask || tool !== t('Layers')) ? (
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border,#EDE1C6)] bg-[var(--sand-100,#F3EBDD)] px-4 py-1 text-xs text-[var(--text,#1F1E1B)]">
-          <span className="min-w-0 truncate">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-muted px-4 py-1 text-xs text-text ${barInside ? '' : 'sticky top-0 z-10'}`}
+        >
+          <span className="min-w-0 flex-1 basis-32 truncate">
             {t('Editing')} <strong>{local?.layer?.name}</strong>
           </span>
           <button
@@ -497,20 +503,14 @@ function QuickFixPanelComponent({
       {/* All of them stay here, and those that are not chosen show nothing: so they keep what was
           chosen in them. */}
       {showsMask ? <MaskOfLayer /> : null}
+      {onLayer && !showsMask && tab === 'light' ? <WholeLayerOpacity /> : null}
       <DevelopPart />
       <LightPart />
       <ColorPart />
       <CropPart />
       <DetailPart />
       <LooksPart />
-      <LocalPart
-        onMask={() => setMaskWanted(true)}
-        onWholePhoto={() => {
-          // It has no mask to change, and the list has no sliders.
-          setMaskWanted(false)
-          setTab('light')
-        }}
-      />
+      <LocalPart onMask={() => setMaskWanted(true)} onWholePhoto={openLayerSliders} />
 
       {barInside ? bar : null}
       {compact && !onLayer ? <VersionsGroup /> : null}
@@ -603,7 +603,7 @@ function QuickFixPanelComponent({
         {local && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
           <div className="max-h-[65%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-1.5">
-            <LayersOfPhoto onWholePhoto={() => setMaskWanted(false)} />
+            <LayersOfPhoto onWholePhoto={openLayerSliders} />
           </div>
         ) : null}
         <div className="flex-shrink-0 px-2 py-1.5">{tabBar}</div>

@@ -305,7 +305,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-13 | At 1440 × 900, at least 45 % of the panel for editing is left to the mask or to the sliders of the chosen layer, while the list stays in sight | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-14 | Trying a tool changes nothing. What was not used is gone when the tool ends | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
 | LAYER-15 | What belongs to the layer and what belongs to the tool stand apart, and the names say which is which | [Layers and masks](interactions.md#layers-and-masks) | Eye |
-| LAYER-16 | A template for a layer stands where a new layer begins, changes nothing before the first movement on the photo, and says in one line what to do next | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-16 | Templates are under New layer. Local tools wait for the first gesture and say what to do. Optional photo effects start hidden and apply at once with the layer opacity in sight | [Layers and masks](interactions.md#layers-and-masks) | `LayersTool.test.tsx` |
 
 ## Suggestions of the AI
 

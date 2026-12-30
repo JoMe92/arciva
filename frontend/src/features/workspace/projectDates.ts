@@ -1,3 +1,4 @@
+import type { DateScale } from '../../shared/dateScale'
 import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { isNotUploaded } from './photoFacts'
@@ -19,8 +20,7 @@ type YearBuilder = {
   year: string
   label: string
   sortValue: number
-  count: number
-  months: Map<string, MonthBuilder>
+  months: Map<number, MonthBuilder>
 }
 
 type MonthBuilder = {
@@ -29,9 +29,8 @@ type MonthBuilder = {
   month: string
   label: string
   sortValue: number
-  count: number
   parentYearId: string
-  days: Map<string, DayBuilder>
+  days: Map<number, DayBuilder>
 }
 
 type DayBuilder = {
@@ -75,68 +74,64 @@ export function makeDayKey(year: string, month: string, day: string) {
 }
 
 export function buildDateTree(items: Photo[]): DateTreeBuildResult {
-  const yearMap = new Map<string, YearBuilder>()
+  const yearMap = new Map<number, YearBuilder>()
   const photoKeyMap = new Map<string, string>()
 
   // Remember repeated timestamps within this build only. A long shoot may have
   // thousands of distinct times but only a handful of local calendar days.
-  const recent = new Map<string, [YearBuilder, MonthBuilder, DayBuilder]>()
+  const recent = new Map<string, DayBuilder>()
   items.forEach((photo) => {
     const candidate = photo.capturedAt ?? photo.uploadedAt ?? photo.date ?? ''
     const counted = isNotUploaded(photo) ? 0 : 1
     const cached = recent.get(candidate)
     if (cached) {
-      const [year, month, day] = cached
-      photoKeyMap.set(photo.id, day.id)
-      year.count += counted
-      month.count += counted
-      day.count += counted
+      photoKeyMap.set(photo.id, cached.id)
+      cached.count += counted
       return
     }
     const parsed = new Date(candidate)
-    const valid = !Number.isNaN(parsed.getTime())
-    const yearId = valid ? String(parsed.getFullYear()) : UNKNOWN_VALUE
-    const month = valid ? String(parsed.getMonth() + 1).padStart(2, '0') : UNKNOWN_VALUE
-    const day = valid ? String(parsed.getDate()).padStart(2, '0') : UNKNOWN_VALUE
-    const monthId = makeMonthKey(yearId, month)
-    const dayId = makeDayKey(yearId, month, day)
+    // Group by local calendar parts. Map also groups the NaN values of invalid
+    // dates together. Only create URL keys and labels when a node is new.
+    const yearNumber = parsed.getFullYear()
+    const monthNumber = parsed.getMonth() + 1
+    const dayNumber = parsed.getDate()
+    const valid = !Number.isNaN(yearNumber)
 
-    let yearBuilder = yearMap.get(yearId)
+    let yearBuilder = yearMap.get(yearNumber)
     if (!yearBuilder) {
+      const year = valid ? String(yearNumber) : UNKNOWN_VALUE
       yearBuilder = {
-        id: yearId,
-        year: yearId,
-        label: valid ? yearId : t('Unknown date'),
-        sortValue: valid ? Number(yearId) : Number.NEGATIVE_INFINITY,
-        count: 0,
+        id: year,
+        year,
+        label: valid ? year : t('Unknown date'),
+        sortValue: valid ? yearNumber : Number.NEGATIVE_INFINITY,
         months: new Map(),
       }
-      yearMap.set(yearId, yearBuilder)
+      yearMap.set(yearNumber, yearBuilder)
     }
-    yearBuilder.count += counted
 
-    let monthBuilder = yearBuilder.months.get(monthId)
+    let monthBuilder = yearBuilder.months.get(monthNumber)
     if (!monthBuilder) {
+      const month = valid ? String(monthNumber).padStart(2, '0') : UNKNOWN_VALUE
       monthBuilder = {
-        id: monthId,
-        year: yearId,
+        id: makeMonthKey(yearBuilder.year, month),
+        year: yearBuilder.year,
         month,
         label: localizedMonthLabel(month),
-        sortValue: valid ? Number(month) : Number.NEGATIVE_INFINITY,
-        count: 0,
+        sortValue: valid ? monthNumber : Number.NEGATIVE_INFINITY,
         parentYearId: yearBuilder.id,
         days: new Map(),
       }
-      yearBuilder.months.set(monthId, monthBuilder)
+      yearBuilder.months.set(monthNumber, monthBuilder)
     }
-    monthBuilder.count += counted
 
-    let dayBuilder = monthBuilder.days.get(dayId)
+    let dayBuilder = monthBuilder.days.get(dayNumber)
     if (!dayBuilder) {
+      const day = valid ? String(dayNumber).padStart(2, '0') : UNKNOWN_VALUE
       dayBuilder = {
-        id: dayId,
-        year: yearId,
-        month,
+        id: makeDayKey(yearBuilder.year, monthBuilder.month, day),
+        year: yearBuilder.year,
+        month: monthBuilder.month,
         day,
         label: valid ? formatDate(parsed) : t('Unknown day'),
         sortValue: valid ? parsed.getTime() : Number.NEGATIVE_INFINITY,
@@ -144,16 +139,17 @@ export function buildDateTree(items: Photo[]): DateTreeBuildResult {
         parentYearId: yearBuilder.id,
         parentMonthId: monthBuilder.id,
       }
-      monthBuilder.days.set(dayId, dayBuilder)
+      monthBuilder.days.set(dayNumber, dayBuilder)
     }
     dayBuilder.count += counted
     photoKeyMap.set(photo.id, dayBuilder.id)
     if (recent.size === 256) recent.clear()
-    recent.set(candidate, [yearBuilder, monthBuilder, dayBuilder])
+    recent.set(candidate, dayBuilder)
   })
 
   const dateLabels = new Map<string, string>()
 
+  // Roll up counts once per day and month instead of updating three counters per photo.
   const years: DateTreeYearNode[] = Array.from(yearMap.values())
     .sort((a, b) => b.sortValue - a.sortValue || a.label.localeCompare(b.label))
     .map((yearBuilder) => {
@@ -180,7 +176,7 @@ export function buildDateTree(items: Photo[]): DateTreeBuildResult {
           const monthNode: DateTreeMonthNode = {
             id: monthBuilder.id,
             label: monthBuilder.label,
-            count: monthBuilder.count,
+            count: days.reduce((total, day) => total + day.count, 0),
             year: monthBuilder.year,
             month: monthBuilder.month,
             parentYearId: monthBuilder.parentYearId,
@@ -194,7 +190,7 @@ export function buildDateTree(items: Photo[]): DateTreeBuildResult {
       const yearNode: DateTreeYearNode = {
         id: yearBuilder.id,
         label: yearBuilder.label,
-        count: yearBuilder.count,
+        count: months.reduce((total, month) => total + month.count, 0),
         year: yearBuilder.year,
         months,
       }
@@ -204,6 +200,16 @@ export function buildDateTree(items: Photo[]): DateTreeBuildResult {
     })
 
   return { years, dateLabels, photoKeyMap }
+}
+
+/** The handle names the first unit that differs. Unknown dates sort last and
+ * do not affect the scale, just as when reading the individual timestamps. */
+export function calendarScale(years: DateTreeYearNode[]): DateScale {
+  const [first, second] = years
+  if (!first || first.year === UNKNOWN_VALUE || (second && second.year !== UNKNOWN_VALUE))
+    return 'monthAndYear'
+  if (first.months.length > 1) return 'month'
+  return first.months[0].days.length > 1 ? 'day' : 'time'
 }
 
 export function normalizeYearParam(value: string | null): string | null {

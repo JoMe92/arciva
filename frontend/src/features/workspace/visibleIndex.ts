@@ -1,9 +1,9 @@
-import { scaleOf } from '../../shared/dateScale'
+import { scaleOf, type DateScale } from '../../shared/dateScale'
 import { isNotUploaded } from './photoFacts'
 import { photoDate } from './photoFinder'
 import type { Photo } from './types'
 
-type Scale = 'auto' | 'time' | null
+type Scale = 'auto' | DateScale | null
 
 function build(photos: Photo[], scale: Scale) {
   const positions = new Map<string, number>()

@@ -194,8 +194,7 @@ export function useThumbRender(
   const source =
     url && adjustments ? sourceOf(account, url, needsPlainValues(adjustments.film), edge) : null
   const [thumb, setThumb] = useState(() => (source ? finished(assetId, source) : null))
-  const tileRef = useRef({})
-  const stopRef = useRef<AbortController | null>(null)
+  const tileRef = useRef<{ controller?: AbortController }>({})
   const inSightRef = useRef(inSight)
   useEffect(() => {
     inSightRef.current = inSight
@@ -205,9 +204,8 @@ export function useThumbRender(
 
   useEffect(() => {
     const tile = tileRef.current
-    stopRef.current = new AbortController()
     return () => {
-      stopRef.current?.abort()
+      tile.controller?.abort()
       waiting.delete(tile)
       schedule()
     }
@@ -216,20 +214,19 @@ export function useThumbRender(
   const key = adjustments && source ? JSON.stringify(adjustments) : null
   useEffect(() => {
     const tile = tileRef.current
-    const signal = stopRef.current?.signal
     const known = source ? finished(assetId, source) : null
     const ready = known?.key === key ? known : null
-    if (!source || !key || !adjustments || !signal || ready || !mayRender) {
+    if (!source || !key || !adjustments || ready || !mayRender) {
       // Undo can return to a cache hit before a different edit finishes rendering.
-      if (ready) {
-        stopRef.current?.abort()
-        stopRef.current = new AbortController()
-      }
+      tile.controller?.abort()
       if (waiting.delete(tile)) schedule()
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the render was kept outside of React
       if (ready || !source) setThumb(ready)
       return
     }
+    // The grid follows intermediate positions of a slider. A look only shows its final values.
+    if (exact) tile.controller?.abort()
+    if (!tile.controller || tile.controller.signal.aborted) tile.controller = new AbortController()
     waiting.set(tile, {
       assetId,
       account,
@@ -237,11 +234,11 @@ export function useThumbRender(
       key,
       adjustments,
       inSight: inSightRef.current,
-      signal,
+      signal: tile.controller.signal,
       done: setThumb,
     })
     schedule()
-  }, [assetId, source, key, mayRender])
+  }, [assetId, source, exact, key, mayRender])
 
   if (
     !key ||

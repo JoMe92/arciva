@@ -190,7 +190,7 @@ Your Arciva server downloads about 22 MB of models on first use and works on its
 
 ### Templates: ready layers
 
-**New layer** has a second tab, **Templates**. One press makes a layer with a name, its edits and the right tool. The photo changes only when you paint, drag or tap in it. The photo says what to do.
+**New layer** has a second tab, **Templates**. One press makes a layer with a name, its edits and the right tool. The following templates wait for you to paint, drag or tap in the photo. The photo says what to do.
 
 | Template | What to do |
 | --- | --- |
@@ -206,7 +206,22 @@ Your Arciva server downloads about 22 MB of models on first use and works on its
 
 They are layers like all others, so you can change everything about them. Their values are weak, so that one sees the photo and not the template: for more, move the sliders. Arciva remembers the brush of each template on this device. **Remove** has a strength of its own, at first 100. With a pen that feels pressure, a stroke is weaker if you press lightly.
 
-**Your own templates:** open the menu **⋮** of a layer and choose **Save as a template…**. You can save this layer or all layers of the photo together. The edits, the opacity, the kind of the mask and the brush are saved. What you painted and found objects belong to the photo and stay there. Your templates are then the first ones under **New layer → Templates**, on all your devices. Their menu **⋮** renames, moves and deletes them. Layers that you made with them stay.
+#### Photo effects
+
+Turn on **New layer → Templates → Photo effects** to see effects for the whole photo. **Choose visible effects** lets you keep just the ones you use. This device remembers the choice. Hiding an effect here leaves your photos and saved templates alone.
+
+| Effect | What it does |
+| --- | --- |
+| **Orton glow** | Blends a bright, blurred layer over the sharp photo at 30% opacity |
+| **Golden hour** | Warms the highlights and softens shadows |
+| **Matte film** | Lifts the darkest tones and softens colours |
+| **Bleach bypass** | Increases contrast and takes out some colour |
+
+Choose an effect to see it straight away. It adds a layer on top and opens **Light**. Move **Opacity of the layer** to adjust the strength. Use the eye beside the layer to compare, or **Undo** to remove it. You can also add a mask to limit the effect to part of the photo.
+
+#### Save your own variation
+
+Open the menu **⋮** of a layer and choose **Save as a template…**. You can save this layer or all layers of the photo together. The edits, the opacity, the kind of the mask and the brush are saved. What you painted and found objects belong to the photo and stay there. Your templates are then the first ones under **New layer → Templates**, on all your devices. Their menu **⋮** renames, moves and deletes them. Layers that you made with them stay.
 
 ### Change the mask
 

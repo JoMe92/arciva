@@ -430,8 +430,9 @@ export async function keepBeforeSwitch() {
   await opening
   await finishing
   store()
-  await writing
-  if (!stored && entries.size) throw new Error(t('Could not save your changes on this phone.'))
+  await pending?.writing
+  if ((!stored && entries.size) || hasUnsaved())
+    throw new Error(t('Could not save your changes on this phone.'))
 }
 
 /** Before a library of this account opens: whatever belongs to another one stops first. */

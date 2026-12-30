@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import ActionList from '../../../components/ActionList'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import { canResetLayer, hasLayerLook, type QuickFixState } from '../quickFixState'
@@ -98,6 +98,7 @@ export function LayersTool(props: LayersToolProps) {
           onTemplate={(template) => {
             openList()
             local.addTemplate(template)
+            if (template.layers.at(-1)?.start === 'whole') onWholePhoto?.()
           }}
           onChoose={(start) => {
             openList()
@@ -118,7 +119,9 @@ export function LayersTool(props: LayersToolProps) {
               chosen={layer ?? null}
               onChoose={(id) => {
                 local.selectLayer(id)
-                onMask?.()
+                const chosen = state.layers.find((entry) => entry.id === id)
+                if (chosen?.preset && !chosen.mask.length) onWholePhoto?.()
+                else onMask?.()
               }}
               onCopyMask={setCopyTo}
               onSaveTemplate={setSaving}
@@ -186,7 +189,7 @@ function Stack({
   const startRef = useRef(0)
   const scrolledRef = useRef(0)
   const listRef = useRef<HTMLUListElement>(null)
-  const chosenId = chosen?.id
+  const chosenIndex = state.layers.findIndex(({ id }) => id === chosen?.id)
   // The list shows only a few of them, and a new layer lies on top.
   useEffect(() => {
     const list = listRef.current
@@ -196,8 +199,13 @@ function Stack({
     if (top < list.scrollTop) list.scrollTop = top
     else if (top + entry.offsetHeight > list.scrollTop + list.clientHeight)
       list.scrollTop = top + entry.offsetHeight - list.clientHeight
-  }, [chosenId, state.layers.length])
+  }, [chosenIndex, state.layers.length])
   const { layers } = state
+  const indices = useMemo(
+    () => new Map(local.saved?.layers.map(({ id }, at) => [id, at])),
+    [local.saved]
+  )
+  const changed = useMemo(() => new Set(layers.filter(hasLayerLook)), [layers])
   const rows = [...layers].reverse()
   const from = rows.findIndex(({ id }) => id === drag?.id)
   const to = drag
@@ -269,6 +277,7 @@ function Stack({
         const isChosen = entry.id === chosen?.id
         const name = entry.name || t('Layer')
         const reset = t('Reset values of layer “{name}”', { name })
+        const index = indices.get(entry.id)
         return (
           <li
             key={entry.id}
@@ -297,12 +306,8 @@ function Stack({
               />
               <EyeIcon closed={!entry.enabled} />
             </label>
-            {local.saved?.layers.some(({ id }) => id === entry.id) ? (
-              <LayerThumb
-                source={local.source}
-                state={local.saved}
-                index={local.saved.layers.findIndex(({ id }) => id === entry.id)}
-              />
+            {local.saved && index !== undefined ? (
+              <LayerThumb source={local.source} state={local.saved} index={index} />
             ) : null}
             {renaming === entry.id ? (
               <NameField
@@ -328,7 +333,7 @@ function Stack({
                 className={`flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-xs font-semibold ${entry.enabled ? '' : 'opacity-50'}`}
               >
                 <span className="truncate">{name}</span>
-                {hasLayerLook(entry) ? (
+                {changed.has(entry) ? (
                   <span
                     role="img"
                     aria-label={t('changed')}

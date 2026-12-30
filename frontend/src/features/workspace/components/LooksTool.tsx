@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import LoadFailed from '../../../components/LoadFailed'
@@ -23,6 +23,24 @@ import { SliderControl, type SliderEvents } from './QuickFixSlider'
 const LOOKS_KEY = ['looks']
 /** Kept while the application runs, so that the next photo offers the same looks. */
 let lastGroup = 'all'
+
+/** Only a tile in sight needs to work out the edits after a tap. */
+function LookPicture({
+  photo,
+  below,
+  look,
+}: {
+  photo: PreviewPhoto
+  below: QuickFixState | null
+  look: Look | null
+}) {
+  const isRaw = photo.type === 'RAW'
+  const preview = useCallback(
+    () => previewOf(below ?? createDefaultQuickFixState(), look, isRaw),
+    [below, look, isRaw]
+  )
+  return <LookPreview photo={photo} name={look?.id ?? ''} state={preview} includeLayers />
+}
 
 /** Gives the photo a look over its own edits, and saves these as a look. */
 export function LooksTool({
@@ -83,14 +101,17 @@ export function LooksTool({
     if (!used || known.some(({ id }) => id === used.id)) return known
     const { id, name, adjustments } = used
     return [{ id, name: name || t('Look'), category: '', adjustments }, ...known]
-  }, [own, used])
-  const others = [
-    ...new Set(
-      own.flatMap(({ category }) =>
-        category && !LOOK_CATEGORIES.some(({ value }) => value === category) ? [category] : []
-      )
-    ),
-  ]
+  }, [own, used?.id, used?.name, used?.adjustments])
+  const others = useMemo(
+    () => [
+      ...new Set(
+        own.flatMap(({ category }) =>
+          category && !LOOK_CATEGORIES.some(({ value }) => value === category) ? [category] : []
+        )
+      ),
+    ],
+    [own]
+  )
   const groups = [
     { value: 'all', label: t('All', undefined, 'looks') },
     { value: 'own', label: t('Own', undefined, 'looks') },
@@ -98,14 +119,16 @@ export function LooksTool({
     ...others.map((value) => ({ value: `own:${value}`, label: value })),
   ]
   const chosen = groups.some(({ value }) => value === group) ? group : 'all'
-  const isOwn = (look: Look) => own.includes(look as SavedLook)
+  const ownLooks = useMemo(() => new Set<Look>(own), [own])
+  const isOwn = (look: Look) => ownLooks.has(look)
   /** The photo keeps its values, but no other photo can get it. */
   const isGone = (look: Look) => Boolean(data) && !isOwn(look) && !BUILT_IN_LOOKS.includes(look)
-  const shown = looks.filter((look) => {
-    if (chosen === 'all') return true
-    if (chosen === 'own') return isOwn(look)
-    return categoryOf(look) === chosen.replace(/^own:/, '')
-  })
+  const shown = useMemo(() => {
+    if (chosen === 'all') return looks
+    if (chosen === 'own') return own
+    const category = chosen.replace(/^own:/, '')
+    return looks.filter((look) => categoryOf(look) === category)
+  }, [chosen, looks, own])
 
   useEffect(() => {
     if (focused === null || deleting) return
@@ -116,15 +139,8 @@ export function LooksTool({
   }, [deleting, focused])
 
   // They show the photo with its own edits below the look, and do not follow its strength.
-  const below = (saved === undefined ? state : saved) ?? createDefaultQuickFixState()
-  // As text, so that an equal state does not calculate all of them again.
-  const ownEdits = JSON.stringify(below)
-  const isRaw = photo?.type === 'RAW'
-  const tiles = useMemo(() => {
-    const photoState = JSON.parse(ownEdits) as QuickFixState
-    const all: (Look | null)[] = [null, ...looks]
-    return new Map(all.map((look) => [look?.id ?? '', previewOf(photoState, look, isRaw)]))
-  }, [isRaw, looks, ownEdits])
+  const below = saved === undefined ? state : saved
+  const canSave = useMemo(() => partsOf(state).length > 0, [state])
 
   const tile = (look: Look | null) => {
     const active = (used?.id ?? null) === (look?.id ?? null)
@@ -145,13 +161,7 @@ export function LooksTool({
               : 'border-border bg-surface'
           }`}
         >
-          {photo?.thumbSrc ? (
-            <LookPreview
-              photo={photo}
-              name={id}
-              state={tiles.get(id) ?? createDefaultQuickFixState()}
-            />
-          ) : null}
+          {photo?.thumbSrc ? <LookPicture photo={photo} below={below} look={look} /> : null}
           <span className="flex min-h-8 w-full flex-1 flex-col justify-center px-2 py-px leading-tight pointer-coarse:min-h-control">
             <span className="line-clamp-2 break-words hyphens-auto">{name}</span>{' '}
             {look && isGone(look) ? (
@@ -178,7 +188,7 @@ export function LooksTool({
                 label: t('Change name and group…'),
                 onSelect: () => setTask({ kind: 'rename', look: look as SavedLook }),
               },
-              ...(partsOf(state).length
+              ...(canSave
                 ? [
                     {
                       key: 'update',
@@ -203,7 +213,6 @@ export function LooksTool({
     )
   }
 
-  const canSave = partsOf(state).length > 0
   return (
     <div ref={rootRef} className="space-y-2 text-text">
       <div className="@container flex flex-wrap items-center justify-end gap-2">

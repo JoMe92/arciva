@@ -1,5 +1,5 @@
 import type { Layer, LayerLook } from '../layers/types'
-import { areQuickFixStatesEqual } from './compare'
+import { areQuickFixStatesEqual, isQuickFixGroupDefault } from './compare'
 import { createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixState } from './types'
 
@@ -27,7 +27,8 @@ export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixStat
 
 /** Whether a layer changes anything where it applies. */
 export function hasLayerLook({ look }: { look: LayerLook }) {
-  return !areQuickFixStatesEqual({ ...DEFAULT_STATE, ...look }, DEFAULT_STATE)
+  const state = { ...DEFAULT_STATE, ...look }
+  return LAYER_GROUPS.some((group) => !isQuickFixGroupDefault(state, group))
 }
 
 /** The other colour mode keeps its mix or colours (EDIT-15). */

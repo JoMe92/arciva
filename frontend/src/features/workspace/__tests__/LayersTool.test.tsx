@@ -20,6 +20,7 @@ import {
   type QuickFixState,
 } from '../quickFixState'
 import type { Layer } from '../layers/types'
+import { NEW_EDITS } from '../../../shared/api/newEdits'
 import { askLibraryFirst, type Answer } from '../../../shared/api/send'
 
 const api = vi.hoisted(() => ({
@@ -767,8 +768,8 @@ it('finds portrait areas only on request and keeps the selected areas as editabl
   onTestFinished,
 }) => {
   const sendRequest = vi.fn<Answer>()
-  const server: Answer = (url, init) =>
-    url.endsWith('/features') ? Promise.resolve(Response.json({})) : sendRequest(url, init)
+  const server: Answer = async (url, init) =>
+    url.endsWith('/features') ? Response.json({ features: [NEW_EDITS] }) : sendRequest(url, init)
   askLibraryFirst(Promise.resolve(server))
   onTestFinished(() => askLibraryFirst(null))
   sendRequest.mockResolvedValueOnce(
@@ -844,4 +845,80 @@ it('paints on a phone photo without asking for server templates or external mask
   expect(repairs.getByRole('button', { name: 'Clone' })).toBeInTheDocument()
   expect(repairs.queryByRole('button', { name: 'Remove' })).toBeNull()
   expect(repairs.queryByRole('button', { name: 'Dust' })).toBeNull()
+})
+
+it('waits for New layer before loading templates and shares one request across visits', async () => {
+  render(<Page layers={[]} />)
+  expect(api.fetchLayerPresets).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  await waitFor(() => expect(api.fetchLayerPresets).toHaveBeenCalledOnce())
+  openPart('Templates')
+  openPart('Tools')
+  openPart('Templates')
+  expect(api.fetchLayerPresets).toHaveBeenCalledOnce()
+})
+
+it.each([true, false])(
+  'opens the sliders of a whole-photo template (compact: %s)',
+  async (compact) => {
+    api.fetchLayerPresets.mockResolvedValue([{ ...preset('1', 'Haze'), start: 'whole' }])
+    render(<Page compact={compact} layers={[]} />)
+    if (compact) openPart('Layers')
+    fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+    openPart('Templates')
+    fireEvent.click(await screen.findByRole('button', { name: /^Haze/ }))
+    expect(screen.getByRole('tab', { name: /^Light/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('slider', { name: 'Opacity of the layer' })).toHaveValue('50')
+  }
+)
+
+it('keeps photo effects optional, adjustable and separate from the layers already on the photo', () => {
+  render(<Page layers={[layer('Sky')]} />)
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+    openPart('Templates')
+  }
+  const enabled = () => screen.getByRole('switch', { name: 'Photo effects' })
+  const orton = () =>
+    within(screen.getByRole('dialog')).queryByRole('button', { name: /^Orton glow/ })
+  open()
+  expect(enabled()).not.toBeChecked()
+  expect(orton()).toBeNull()
+  fireEvent.click(enabled())
+  fireEvent.click(screen.getByText('Choose visible effects'))
+  fireEvent.click(screen.getByRole('switch', { name: 'Golden hour' }))
+  fireEvent.click(screen.getByText('Choose visible effects'))
+  expect(screen.queryByRole('button', { name: /^Golden hour/ })).toBeNull()
+  expect(names()).toEqual(['Sky'])
+  fireEvent.click(orton()!)
+  expect(names()).toEqual(['Sky', 'Orton glow'])
+  expect(now.local.layer).toMatchObject({ preset: 'orton', mask: [], enabled: true, opacity: 0.3 })
+  expect(now.local.showMask).toBe(false)
+  expect(now.local.tool).toBeNull()
+  const opacity = screen.getByRole('slider', { name: 'Opacity of the layer' })
+  fireEvent.change(opacity, { target: { value: '47' } })
+  fireEvent.blur(opacity)
+  expect(now.local.layer?.opacity).toBe(0.47)
+  expect(now.state.layers[0]).toEqual(layer('Sky'))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Show Orton glow' }))
+  expect(now.local.layer?.enabled).toBe(false)
+  open()
+  expect(enabled()).toBeChecked()
+  expect(orton()).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Golden hour/ })).toBeNull()
+  fireEvent.click(enabled())
+  expect(orton()).toBeNull()
+  expect(now.local.layer).toMatchObject({ enabled: false, opacity: 0.47 })
+})
+
+it('applies an effect on a phone photo without a request for account templates', () => {
+  render(<Page compact onPhone layers={[]} />)
+  openPart('Layers')
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  openPart('Templates')
+  fireEvent.click(screen.getByRole('switch', { name: 'Photo effects' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Matte film/ }))
+  expect(now.local.layer?.name).toBe('Matte film')
+  expect(screen.getByRole('slider', { name: 'Opacity of the layer' })).toHaveValue('65')
+  expect(api.fetchLayerPresets).not.toHaveBeenCalled()
 })

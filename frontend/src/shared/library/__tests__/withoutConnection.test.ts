@@ -103,6 +103,34 @@ it.each(['first', 'between'])(
   }
 )
 
+it.each([3, 5, 20])('has short pages without a connection, with %i kept photos', async (kept) => {
+  for (let n = 0; n < kept; n++) onServer(100 + 2 * n)
+  await shown(await start(phone, server))
+  server.cut = true
+  // Every second one is in the kept list as well, and some were sent since then.
+  for (let n = 0; n < 40; n++) onPhone(100 + n, { onServer: n % 3 === 0 || n % 2 === 0 })
+  const page = await start(phone, server)
+  const { body } = await page.ask(LIST)
+  expect(body.assets).toHaveLength(5)
+  const { ids, total, missing } = await shown(page)
+  const all = [...range(100, 140), ...range(140, 100 + 2 * kept)]
+  expect(ids).toEqual(all.filter((one, place) => place < 40 || !(place % 2)))
+  expect(missing).toBe(false)
+  // Of a longer list, nobody knows which sent photos the later pages have.
+  if (kept <= 5) expect(total).toBe(ids.length)
+  // Once more, page by page.
+  const found: string[] = []
+  for (let cursor: string | null = '0'; cursor !== null && found.length < 200;) {
+    const { body: next } = await page.ask(cursor === '0' ? LIST : `${LIST}&cursor=${cursor}`)
+    found.push(...next.assets.map((asset: { asset_id: string }) => asset.asset_id))
+    cursor = next.next_cursor
+  }
+  expect(found.length).toBeLessThan(200)
+  // Of 20, the app has kept only the short list after the first page.
+  const known = kept <= 5 ? ids : range(100, 140)
+  expect([...new Set(found)].sort()).toEqual([...known].sort())
+})
+
 it('knows in the short list what the first page had no room for', async () => {
   server.project(Q)
   for (let n = 10; n < 20; n++) onServer(n, n === 12 ? Q : P)

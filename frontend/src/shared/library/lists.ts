@@ -125,7 +125,14 @@ function isOutdated(lib: Library, query: URLSearchParams, total: number): boolea
  */
 function nextOf(lib: Library, query: URLSearchParams, offset: number, place: number) {
   const rest = offset ? lib.rest.get(keyOf(query)) : undefined
-  return rest?.place === place ? rest : { cursor: place, before: [] }
+  return rest?.place === place ? rest : { cursor: place, before: [], total: null }
+}
+
+/** After a first page with `place` photos of the server: the others wait for the next page. */
+function keepRest(lib: Library, query: URLSearchParams, page: ImageHubAssetsPage, place: number) {
+  const { assets, total } = page
+  const before = assets.slice(place)
+  lib.rest.set(keyOf(query), { place, cursor: assets.length, before, total })
 }
 
 /** How many of the first `offset` photos of the merged list are of the phone. */
@@ -265,11 +272,16 @@ async function keptPage(
   ask: Ask
 ): Promise<{ answer: Response; place: number; before: ImageHubAsset[] }> {
   const place = Math.max(0, offset - (lib.ends.get(`${offset} ${keyOf(query)}`) ?? phones))
-  const { cursor, before } = nextOf(lib, query, offset, place)
+  const { cursor, before, total } = nextOf(lib, query, offset, place)
   const answer = await ask(fromPlace(query, cursor))
+  // The first page had everything of a short list, so nothing is missing after it.
+  if (isMissing(answer) && total === cursor)
+    return { answer: reply({ ...NO_PAGE, ...NO_PHOTOS, total }, 200, answer), place, before }
   if (!cursor || !isMissing(answer)) return { answer, place, before }
   const whole = await ask(fromPlace(query, 0))
-  return isMissing(whole) ? { answer, place, before } : { answer: whole, place: 0, before: [] }
+  // With more to follow, it is only a first page, and comes again and again.
+  const isWhole = whole.ok && !((await whole.clone().json()) as ImageHubAssetsPage).next_cursor
+  return isWhole ? { answer: whole, place: 0, before: [] } : { answer, place, before }
 }
 
 /** A list that begins without the server consists of what the phone has, page by page. */
@@ -329,25 +341,35 @@ async function offlinePage(
   }
   const total = await count(lib, wanted)
   if (missing && !total) return null
+  // All of thousands of new photos would take too long for the first page.
+  const isFirst = !missing && !ids && !offset && limit > 0
   const found = await photoPage(
     lib,
     { ...wanted, order, values: [...wanted.values, ...more] },
-    alone ? limit : limit && PAGE,
+    alone ? limit : isFirst ? limit + listed.size : limit && PAGE,
     alone ? offset : 0
   )
   const rows = found.filter(({ id }) => !listed.has(id))
   let shown: (ImageHubAsset | PhotoRow)[]
+  let place = kept ? kept.place + page.assets.length : 0
   if (ids) {
     const places = new Map(ids.map((id, index) => [id, index]))
     const placeOf = (item: ImageHubAsset | PhotoRow) =>
       places.get('asset_id' in item ? item.asset_id : item.id)!
     shown = [...page.assets, ...rows].sort((a, b) => placeOf(a) - placeOf(b))
-  } else
-    shown = merged(
+  } else {
+    const both = merged(
       page.assets,
       rows,
-      (phone, other) => isByAdding(query) || isBefore(rowSpot(phone), spotOf(other))
-    ).items
+      (phone, other) => isByAdding(query) || isBefore(rowSpot(phone), spotOf(other)),
+      isFirst ? limit : Infinity
+    )
+    shown = both.items
+    if (isFirst) {
+      place = shown.length - both.phones
+      keepRest(lib, query, page, place)
+    }
+  }
   const phones = await hubItems(
     lib,
     shown.filter((item): item is PhotoRow => !('asset_id' in item)),
@@ -360,18 +382,32 @@ async function offlinePage(
     project
   )
   const end = offset + assets.length
-  if (goesOn && !ids) keepEnd(lib, keyOf(query), end, end - kept!.place - page.assets.length)
+  let sent = rows.filter(({ onServer }) => onServer).length
+  let hasMore = goesOn
+  if (isFirst) {
+    const both = await lib.rowsOf<Pick<PhotoRow, 'onServer'>>(
+      [...listed],
+      `SELECT photos.onServer FROM photos WHERE ${wanted.where} AND photos.id IN (IN)`,
+      ...wanted.values
+    )
+    const allSent = await count(lib, {
+      ...wanted,
+      where: `${wanted.where} AND photos.onServer = 1`,
+    })
+    sent = allSent - both.filter(({ onServer }) => onServer).length
+    hasMore ||= assets.length < page.assets.length + total - both.length
+  }
+  if (hasMore && !ids) keepEnd(lib, keyOf(query), end, end - place)
   const [year, month] = ['year', 'month'].map((name) => Number(query.get(name)) || 0)
   const buckets =
     query.get('mode') === 'date' && !query.get('day')
       ? await bucketsOf(lib, missing ? choice : unsent, year, month)
       : []
-  const sent = rows.filter(({ onServer }) => onServer).length
   return reply(
     {
       assets,
       total: missing ? total : page.total + (await count(lib, unsent)) + sent,
-      next_cursor: (alone ? assets.length && end < total : goesOn) ? String(end) : null,
+      next_cursor: (alone ? assets.length && end < total : hasMore) ? String(end) : null,
       buckets: withBuckets(page.buckets ?? [], buckets),
       ...(missing && { server_missing: true }),
     } satisfies ImageHubAssetsPage,
@@ -402,6 +438,10 @@ export async function assetsPage(
     noteStart(lib, query, offset, answer)
     if (!answer.ok) return answer
     const page = (await answer.json()) as ImageHubAssetsPage
+    if (choice && !offset) {
+      lib.rest.delete(keyOf(query))
+      lib.ends.set(`${page.assets.length} ${keyOf(query)}`, 0)
+    }
     const assets = await withWaiting(lib, page.assets, project)
     return reply({ ...page, assets, ...(!choice && { phone_left_out: true }) }, 200, answer)
   }
@@ -461,12 +501,7 @@ export async function assetsPage(
       (phone, other) => byAdding || isBefore(rowSpot(phone), spotOf(other)),
       limit
     )
-    const place = both.items.length - both.phones
-    if (!lib.alone && !offset) {
-      const before = server.assets.slice(place)
-      if (before.length) lib.rest.set(keyOf(query), { place, cursor: server.assets.length, before })
-      else lib.rest.delete(keyOf(query))
-    }
+    if (!lib.alone && !offset) keepRest(lib, query, server, both.items.length - both.phones)
     shown = both.items.filter((item) => 'asset_id' in item || !listed.has(item.id))
     if (!byAdding && !lib.alone)
       keepEnd(lib, keyOf(query), offset + both.items.length, start + both.phones)

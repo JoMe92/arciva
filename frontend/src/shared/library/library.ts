@@ -43,7 +43,10 @@ export class Library {
    * Photos of the server that came with the first page of a list, and had no room on it because of
    * those of the phone. They follow after `place` photos of the server, and then those at `cursor`.
    */
-  readonly rest = new Map<string, { place: number; cursor: number; before: ImageHubAsset[] }>()
+  readonly rest = new Map<
+    string,
+    { place: number; cursor: number; before: ImageHubAsset[]; total: number }
+  >()
   /** Projects on the pages of a list so far, see `hubProjects`. */
   readonly listed = new Map<string, Set<string>>()
   /** Photos and projects that cannot get their changes at the moment. */

@@ -68,6 +68,7 @@ export default function StorageCard({
           </p>
         </div>
         <OverflowMenu
+          trigger="plain"
           label={t('Actions for {name}', { name: agent.name })}
           items={[
             { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
@@ -77,6 +78,7 @@ export default function StorageCard({
             { key: 'replace', label: t('Replace…'), onSelect: onReplace },
             {
               key: 'remove',
+              danger: true,
               label: t('Remove…'),
               separated: true,
               icon: <TrashIcon className="h-5 w-5" />,

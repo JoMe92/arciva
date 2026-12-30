@@ -1,13 +1,11 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* In the settings, every section has the same structure and every action one
  * form. These are the findings D82 to D91 of docs/design-system/findings.md. */
 
-const SOURCES = import.meta.glob<string>('/src/**/*.tsx', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(import.meta.glob('/src/**/*.tsx', { query: '?raw' }))
 
 /** Every section of the settings by its title, and the file that builds it. */
 const SECTIONS: [string, string][] = [

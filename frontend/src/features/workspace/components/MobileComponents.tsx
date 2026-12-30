@@ -157,6 +157,7 @@ export function MobileGridToolbar({
   count,
   missing,
   complete = true,
+  soFar = complete ? '' : ` ${t('so far')}`,
   hiddenRejects = 0,
   onShowRejects,
   selecting,
@@ -173,6 +174,8 @@ export function MobileGridToolbar({
   missing: string
   /** False while more photos may come. */
   complete?: boolean
+  /** Follows the number if it is not that of all photos. */
+  soFar?: string
   /** Shown while nothing is being selected. */
   sort?: React.ReactNode
   hiddenRejects?: number
@@ -193,7 +196,7 @@ export function MobileGridToolbar({
       ? null
       : !count && !missing && !complete
         ? t('Loading…')
-        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}${missing}`
+        : countPhotos(count) + soFar + missing
   return (
     // With large letters, the buttons go to a line of their own.
     <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
@@ -352,8 +355,7 @@ export function CullingBar({
               disabled={disabled}
               trigger={{
                 content: t('Actions'),
-                className:
-                  'inline-flex h-9 flex-shrink-0 items-center rounded-full border border-border bg-surface px-3 text-[13px] font-semibold hover:border-text-muted pointer-coarse:h-11',
+                className: 'btn btn--secondary btn--compact',
               }}
             />
           ) : null}

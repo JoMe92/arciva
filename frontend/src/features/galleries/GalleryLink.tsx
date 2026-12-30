@@ -49,7 +49,7 @@ export function LinkReach({ gallery }: { gallery: Pick<Gallery, 'on_host'> }) {
 
 /** What is not needed every day. */
 export const GalleryMenu = ({ gallery, items }: { gallery: Gallery; items: MenuItem[] }) => (
-  <OverflowMenu label={t('Actions for {title}', { title: gallery.title })} items={items} />
+  <OverflowMenu trigger="plain" label={t('Actions for {title}', { title: gallery.title })} items={items} />
 )
 
 /**

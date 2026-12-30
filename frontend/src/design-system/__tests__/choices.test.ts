@@ -1,14 +1,14 @@
+// @vitest-environment node
 import { parse } from 'postcss'
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D107 to D113 of docs/design-system/findings.md from coming back:
    one form for a choice, for turning something on, and for a value on a scale. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const CSS = Object.values(
   import.meta.glob<string>('/src/design-system/components.css', {
     query: '?raw',

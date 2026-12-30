@@ -61,11 +61,11 @@ it('says how many are missing, and loads them when asked', async () => {
   noteMobileData(saving)
   const onOnlyHere = vi.fn()
   show(row(onOnlyHere))
-  expect(await screen.findByText(/1 photo here is only on the server/)).toBeInTheDocument()
+  expect(await screen.findByText(/1 photo here has no picture on this phone/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /Load these 1/ }))
   expect(await screen.findByText(/1 picture could not be loaded/)).toBeInTheDocument()
   expect(callNative).toHaveBeenCalledWith('ArcivaOffline', 'load', { paths: ['/b'] })
-  fireEvent.click(screen.getByRole('button', { name: 'Only on this phone' }))
+  fireEvent.click(screen.getByRole('button', { name: 'With a picture on this phone' }))
   expect(onOnlyHere).toHaveBeenCalledWith(true)
 })
 
@@ -86,7 +86,7 @@ it('takes the permission for a project back when somebody leaves it', async () =
 it('offers no loading without a connection', async () => {
   noteMobileData({ ...saving, state: 'none', reason: 'no-connection' })
   show(row())
-  expect(await screen.findByText(/2 photos here are only on the server/)).toBeInTheDocument()
+  expect(await screen.findByText(/2 photos here have no picture on this phone/)).toBeInTheDocument()
   expect(screen.getAllByRole('button')).toHaveLength(1)
 })
 

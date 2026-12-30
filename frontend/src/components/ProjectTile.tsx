@@ -3,12 +3,12 @@ import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
 import CoverPicture from './CoverPicture'
 import type { MenuItem } from './MenuEntries'
-import { MoreIcon, OverflowMenu } from './OverflowMenu'
+import { OverflowMenu } from './OverflowMenu'
 import PlaceSign, { placeText } from './PlaceSign'
 import { RawPlaceholder } from './RawPlaceholder'
 import { count as countOf, t } from '../shared/i18n'
 import type { PhotoPlace } from '../shared/photoPlaces'
-import { countPhotos } from '../shared/countPhotos'
+import { knownCountLabel } from '../shared/countPhotos'
 
 /** A project on the start page and in the archive. All tiles have the same height. */
 export default function ProjectTile({
@@ -69,10 +69,15 @@ export default function ProjectTile({
         </span>
         <span className="block py-2.5 pl-3 pr-11">
           <span className="block truncate text-sm font-semibold">{project.title}</span>
-          <span className="block truncate text-xs text-text-muted">
+          <span
+            // Cut off, a number of only some photos would look like that of all.
+            className={`block text-xs text-text-muted ${project.serverMissing ? '' : 'truncate'}`}
+          >
             {[
-              countPhotos(count),
-              here === undefined ? null : t('{n} on this phone', { n: here }),
+              knownCountLabel(count, project.serverMissing),
+              here === undefined || project.serverMissing
+                ? null
+                : t('{n} on this phone', { n: here }),
               client,
             ]
               .filter(Boolean)
@@ -84,11 +89,7 @@ export default function ProjectTile({
         <OverflowMenu
           label={t('Actions for {title}', { title: project.title })}
           items={menuItems}
-          // Without a border: it would touch the one of the tile.
-          trigger={{
-            className: 'icon-button icon-button--plain',
-            content: <MoreIcon className="h-5 w-5" aria-hidden="true" />,
-          }}
+          trigger="plain"
         />
       </div>
     </article>

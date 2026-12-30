@@ -15,7 +15,7 @@ from backend.app.services.camera_profiles import STANDARD
 from raw_files import dng, jpeg
 from test_image_pipeline import _export, add_photo  # noqa: F401
 
-VIVID, GRAY = "fujifilm-velvia", "fujifilm-acros"
+ORIGINAL, VIVID, GRAY = "fujifilm-velvia", "fujifilm-velvia-v2", "fujifilm-acros"
 #: A photo that was already imported would not be imported again.
 _numbers = count(1)
 
@@ -72,7 +72,7 @@ def test_profiles_keep_the_brightness(tmp_path):
     path.write_bytes(dng(_scene()))
     means = [
         _pixels(RawPyAdapter().develop(path, profile=profile))[20:180].mean()
-        for profile in (STANDARD, VIVID, GRAY, "sony-standard")
+        for profile in (STANDARD, ORIGINAL, VIVID, GRAY, "sony-standard")
     ]
     assert np.ptp(means) < 20
 
@@ -84,7 +84,11 @@ async def test_profiles_of_a_photo(client, raw_photo):
     assert found["used"] == VIVID
     assert found["profiles"][0]["id"] == STANDARD
     in_camera = {p["id"]: p["in_camera"] for p in found["profiles"]}
-    assert in_camera["fujifilm-acros"] and not in_camera["fujifilm-eterna"]
+    assert in_camera["fujifilm-acros"] and not in_camera["fujifilm-eterna-v2"]
+    assert in_camera[VIVID] and ORIGINAL not in in_camera
+    vivid = next(p for p in found["profiles"] if p["id"] == VIVID)
+    assert vivid["previous"]["id"] == ORIGINAL
+    assert vivid["previous"]["measured"] and not vivid["measured"]
     assert not any(name.startswith("sony") for name in in_camera)
 
 
@@ -100,6 +104,11 @@ async def test_names_of_profiles_do_not_wait_for_the_file(
 
     monkeypatch.setattr("backend.app.routers.assets.developer.read", read)
     assert (await client.get(url, params={"check": "false"})).json() == complete
+    params = {"check": "false", "selected": "sony-neutral"}
+    copied = (await client.get(url, params=params)).json()
+    extra = [p for p in copied["profiles"] if p not in complete["profiles"]]
+    assert [p["id"] for p in extra] == ["sony-neutral"]
+    assert not extra[0]["in_camera"]
 
 
 @pytest.mark.asyncio
@@ -122,7 +131,9 @@ async def test_preview_zoom_and_export_show_the_profile(
     )
     assert np.abs(standard - plain).mean() < 2
 
+    old = await client.get(f"{base}/developed/{ORIGINAL}/preview")
     response = await client.get(f"{base}/developed/{VIVID}/preview")
+    assert old.is_success and old.content != response.content
     vivid = _pixels(response.content)
     assert vivid.shape == (400, 600, 3)
     assert _colorfulness(vivid) > _colorfulness(plain) + 5

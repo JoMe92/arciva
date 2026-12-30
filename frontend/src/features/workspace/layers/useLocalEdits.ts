@@ -19,6 +19,7 @@ import {
   type FoundDust,
   type FoundObject,
   type ObjectPoint,
+  type PortraitPart,
 } from '../../../shared/api/editTools'
 import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
 import { findObject, prepareFilling, prepareFinding } from '../models/objectModels'
@@ -61,10 +62,12 @@ import {
   type Tones,
 } from './templates'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
+import { portraitName } from './portrait'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 import { useBrushes } from './useBrushes'
 import { NothingFound, useEditWork, type Job } from './useEditWork'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
 
 export type RetouchKind = 'heal' | 'clone' | 'remove' | 'dust'
 /** What a finger or the mouse does on the photo. */
@@ -166,9 +169,9 @@ async function covers(
 }
 
 /** A layer on top of the others that changes nothing yet. */
-const newLayer = (start: LayerStart, mask: MaskPart[], { layers }: QuickFixState): Layer => ({
+const newLayer = (name: string, mask: MaskPart[], { layers }: QuickFixState): Layer => ({
   id: newId(),
-  name: freeName(START_NAMES[start], layers),
+  name: freeName(name, layers),
   enabled: true,
   opacity: 1,
   look: createLayerLook(),
@@ -334,7 +337,11 @@ export function useLocalEdits({
           step: null,
           hideMask: false,
         })
-      const created = newLayer(start, start === 'whole' ? [] : [createMaskPart(start)], state)
+      const created = newLayer(
+        START_NAMES[start],
+        start === 'whole' ? [] : [createMaskPart(start)],
+        state
+      )
       onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), added(created.name))
       update({
         layerId: created.id,
@@ -626,6 +633,47 @@ export function useLocalEdits({
       endTool,
       selectStep: (step: number | null) => update({ step }),
       addLayer,
+      /** Keep the selection together in history, even if an upload needs another try. */
+      addPortrait: (parts: PortraitPart[], person: number | null) => {
+        if (!source || source.onPhone || !state || working || !parts.length) return
+        if (state.layers.length + parts.length > MAX_LAYERS) return
+        work(
+          async ({ signal }) => {
+            const masks: ImageMask[] = []
+            for (const { png } of parts) {
+              signal.throwIfAborted()
+              const pixels = Uint8Array.from(atob(png), (char) => char.charCodeAt(0))
+              const file = new Blob([pixels], { type: 'image/png' })
+              const image = await storeEditImage(source.assetId, file, signal)
+              masks.push({ type: 'image', image, quarters: 0, feather: 0 })
+            }
+            signal.throwIfAborted()
+            const current = latest.current.state
+            if (!current || current.layers.length + masks.length > MAX_LAYERS)
+              throw new NothingFound(t('No room for more layers'))
+            const made = parts.map(({ kind }, at) => {
+              const area = portraitName(kind)
+              const name =
+                person === null
+                  ? area
+                  : t('Person {number} · {area}', { area, number: formatNumber(person) })
+              return newLayer(name, [masks[at]], current)
+            })
+            setErase(false)
+            update({
+              layerId: made.at(-1)!.id,
+              tool: { type: 'mask', part: 0 },
+              step: null,
+              showMask: true,
+              hideMask: false,
+              askMask: false,
+            })
+            return (prev) => ({ ...prev, layers: [...prev.layers, ...made] })
+          },
+          t('Adding portrait layers'),
+          { title: t('Adding portrait layers…'), place: 'photo' }
+        )
+      },
       addTemplate,
       swapTone,
       setTones,
@@ -880,7 +928,7 @@ export function useLocalEdits({
             show({ tool: { type: 'mask', part: at } })
             return withPart(at, { ...part, op })
           }
-          const created = newLayer(background ? 'background' : 'object', [part], state)
+          const created = newLayer(START_NAMES[background ? 'background' : 'object'], [part], state)
           show({ layerId: created.id, tool: { type: 'mask', part: 0 } })
           return (prev) => ({ ...prev, layers: [...prev.layers, created] })
         }

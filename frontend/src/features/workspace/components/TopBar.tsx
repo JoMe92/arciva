@@ -54,7 +54,6 @@ import {
   photoItems,
   shareItems,
   slideshowLabel,
-  usable,
   type PhotoActions,
 } from './photoActions'
 import PhotoFinderFields from './PhotoFinderFields'
@@ -410,30 +409,30 @@ export function TopBar({
         {
           value: 'photo-actions',
           label: t('Actions'),
-          items: usable([...corrections, ...apart(edits), ...remove]),
+          items: [...corrections, ...apart(edits), ...remove],
         },
         { value: 'photo-info', label: t('Photo info'), items: info },
         {
           value: 'photo-share',
           label: t('Share'),
-          items: usable([...shares, ...apart([slideshow])]),
+          items: [...shares, ...apart([slideshow])],
         },
         {
           value: 'photo-project',
           label: t('Project'),
-          items: usable([...organize, ...apart(phoneItems), ...settings]),
+          items: [...organize, ...apart(phoneItems), ...settings],
         },
       ]
-      return <OverflowMenu tabs={tabs.filter((tab) => tab.items.length)} />
+      return <OverflowMenu tabs={tabs} />
     }
-    const items = usable([
+    const items = [
       ...corrections,
       ...phoneItems,
       slideshow,
       ...(compact ? apart(shares) : []),
       ...(compact && !actionsInBar ? apart(photoItems(actions)) : []),
       ...settings,
-    ])
+    ]
     return <OverflowMenu items={items} />
   }
 

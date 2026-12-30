@@ -184,6 +184,30 @@ The editor SHALL find the object at a clicked place and use it as a mask. The mo
 - **WHEN** a photo with such a mask is exported
 - **THEN** the stored mask is used, and no model runs
 
+### Requirement: Portrait masks
+For photos on the server, **New layer** SHALL offer **Portrait** alongside Tools and Templates. Only opening Portrait SHALL start the search. It SHALL use the preview of the current user's photo on the Arciva server, without identification, library indexing or sending photos to another service.
+
+#### Scenario: Choose a person and areas
+- **WHEN** the server finds faces
+- **THEN** the photographer can choose among up to six of the largest faces from left to right, see the areas on the photo and inspect the face up close
+- **AND** they can select the available facial skin, eyes, eyebrows, lips, hair and clothing of one person, up to the remaining layer limit
+- **AND** changing the person clears the selection
+
+#### Scenario: Keep a selection
+- **WHEN** the photographer confirms the selection
+- **THEN** each chosen area becomes a named layer with a neutral look and an editable image mask in the upright photo
+- **AND** the top layer is selected, all new layers can be undone in one step and export uses their saved masks
+- **AND** adding or editing a portrait layer leaves the layers of other selected photos unchanged, even with Edit all
+
+#### Scenario: No change
+- **WHEN** the dialog is dismissed, the photo changes or an upload fails
+- **THEN** no partial selection is added to the photo or to another photo
+- **AND** the search alone saves no mask
+
+#### Scenario: No result
+- **WHEN** a photo has no detected face or a model cannot be loaded
+- **THEN** the editor explains the empty result or offers a retry and the manual tools remain available
+
 ### Requirement: Layers are edits
 Layers SHALL be saved, undone, reset, turned and exported like the other edits.
 

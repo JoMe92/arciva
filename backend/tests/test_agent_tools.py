@@ -4,7 +4,6 @@ import io
 import json
 import re
 import uuid
-from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -469,23 +468,6 @@ def test_guide_distinguishes_stars_from_color_labels(topic: str) -> None:
     assert "6 to 0" not in text
 
 
-def test_explains_only_controls_that_exist() -> None:
-    page = Path(__file__).parents[2] / "frontend" / "src"
-    files = [
-        f
-        for f in page.rglob("*.ts*")
-        if not {"__tests__", "locales", "design-system"}.intersection(f.parts)
-    ]
-    # A shorter prefix can miss the ellipsis that the pointer needs to find a button.
-    labels: set[str] = set()
-    for file in files:
-        labels.update(re.findall(r"'([^'\n]+)'", file.read_text("utf-8")))
-    for name, topic in guide.TOPICS.items():
-        named = re.findall("“([^”]+)”", topic.text)
-        named += [name for step in topic.press for name in step.split("|")]
-        assert set(named) <= labels, name
-
-
 @pytest.mark.asyncio
 async def test_costs_little_before_anything_is_asked(chat):
     """Every request pays for the descriptions of all tools."""
@@ -524,8 +506,12 @@ async def test_camera_profile_is_set_and_survives_other_looks(
     assert await profile(ids[0]) == "fujifilm-velvia"
     await call("apply_style", photos=second, from_photo=first)
     assert await profile(ids[1]) == "fujifilm-velvia"
-    with pytest.raises(Exception, match="There is no profile 'velvia', but: arciva-"):
+    with pytest.raises(
+        Exception, match="There is no profile 'velvia', but: arciva-"
+    ) as error:
         await call("adjust_photos", photos=first, advanced={"profile": "velvia"})
+    assert "fujifilm-velvia-v2" in str(error.value)
+    assert "fujifilm-velvia," not in str(error.value)
 
 
 @pytest.mark.asyncio

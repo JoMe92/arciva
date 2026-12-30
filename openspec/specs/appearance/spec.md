@@ -154,3 +154,25 @@ The last step of deleting something that cannot be brought back SHALL use the bu
 #### Scenario: Delete a project
 - **WHEN** a user is asked before a project is deleted
 - **THEN** the dialog says that its ratings, edits and versions are lost, and that the original photos stay
+
+### Requirement: Controls distinguish commands, values and details
+The interface SHALL distinguish a command button from a choice that shows the selected value and a disclosure that reveals details in place. A group SHALL have at most one enclosing frame. A focus outline and the indication of selection SHALL remain distinct. A pressed button SHALL keep its name and size and expose its state.
+
+#### Scenario: Details in a card
+- **WHEN** a user opens the list of failed backups in a backup card
+- **THEN** the summary changes its expanded state and the list appears within the existing frame
+
+#### Scenario: Choose a value
+- **WHEN** a user chooses an option from a file format field and closes its containing disclosure
+- **THEN** opening the disclosure again shows the chosen value without running an export
+
+#### Scenario: A tool keeps its state
+- **WHEN** a user activates a toggle button and moves keyboard focus elsewhere
+- **THEN** the button still shows and reports that it is pressed
+
+### Requirement: Design rules for development
+The development gallery and the command line SHALL look up the same active rules by number or words and return the explanation, guide reference and checks. The command line SHALL return machine-readable JSON.
+
+#### Scenario: Look up a numbered rule
+- **WHEN** a developer or coding agent looks up MENU-1
+- **THEN** the result is that active rule alone, excluding MENU-10 and retired rules

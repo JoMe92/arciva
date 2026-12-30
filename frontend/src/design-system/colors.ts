@@ -37,6 +37,8 @@ export const COLOR_PAIRS: ColorPair[] = [
   ...onSurfaces('--ai', 'Suggestions of the AI'),
   { on: '--on-photo', below: '--photo-backdrop', min: 4.5, use: 'Text in the photo viewer' },
   ...onSurfaces('--focus', 'Focus ring', 3),
+  { on: '--focus', below: '--surface-hover', min: 3, use: 'Focus in a menu' },
+  { on: '--focus', below: '--danger-surface', min: 3, use: 'Focus on a destructive command' },
 ]
 
 const luminance = (hex: string) => {

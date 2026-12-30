@@ -379,6 +379,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
       ? [
           {
             key: 'remove-page',
+            danger: true,
             label: t('Remove page'),
             icon: <TrashIcon className="h-5 w-5" />,
             onSelect: () => {
@@ -400,7 +401,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     ...(inProject
       ? [
           {
-            key: 'all',
+            key: 'all-drafts',
             separated: true,
             label: t('All collages, books and films'),
             icon: <CollageIcon className="h-5 w-5" />,

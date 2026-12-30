@@ -1,3 +1,5 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 import { COLOR_PAIRS, contrast } from '../colors'
 
@@ -11,11 +13,9 @@ const DOCS = import.meta.glob<string>('../../../../docs/design-system/*.md', {
   import: 'default',
   eager: true,
 })
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const COMPONENTS = Object.keys(import.meta.glob('/src/**/*.tsx'))
 const css = Object.values(CSS).join('\n')
 

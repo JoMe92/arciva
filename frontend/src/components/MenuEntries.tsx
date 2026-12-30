@@ -7,6 +7,8 @@ export type MenuItem = {
   icon?: React.ReactNode
   onSelect: () => void
   disabled?: boolean
+  /** Remove or delete. These commands form the last group in every menu. */
+  danger?: boolean
   /** Starts a new group, set apart by a line. */
   separated?: boolean
   /** Renders the item as a toggle. */
@@ -17,7 +19,26 @@ export type MenuItem = {
   hint?: string
 }
 
-const ENTRIES = 'button:not(:disabled)'
+/** If the first command in a group is unavailable, the next one starts the group. */
+export function usableMenuItems(items: MenuItem[]): MenuItem[] {
+  const usable: MenuItem[] = []
+  const last: MenuItem[] = []
+  let separated = false
+  for (const item of items) {
+    if (item.separated) separated = true
+    if (item.disabled) continue
+    if (item.danger) {
+      last.push({ ...item, separated: !last.length })
+      continue
+    }
+    usable.push(separated && !item.separated ? { ...item, separated: true } : item)
+    separated = false
+  }
+  return [...usable, ...last]
+}
+
+const ENTRIES =
+  'button:is([role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]):not(:disabled)'
 
 /** Entries of a menu, and the entries of `[data-menu-row]`, which lie side by side. */
 export const menuEntries = (menu: HTMLElement | null) =>
@@ -30,6 +51,10 @@ export function handleMenuKey(
   close: () => void
 ) {
   event.stopPropagation()
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.preventDefault()
+    return
+  }
   if (event.key === 'Escape' || event.key === 'Tab') {
     // The browser would go on from the entry, which is about to disappear.
     event.preventDefault()
@@ -65,7 +90,9 @@ export function handleMenuKey(
     const from = all.indexOf(current) + 1
     const letter = event.key.toLowerCase()
     const next = [...all.slice(from), ...all.slice(0, from)].find((entry) =>
-      entry.dataset.menuLabel?.toLowerCase().startsWith(letter)
+      (entry.dataset.menuLabel ?? entry.getAttribute('aria-label'))
+        ?.toLowerCase()
+        .startsWith(letter)
     )
     if (next) focus(next)
   }
@@ -96,28 +123,21 @@ export default function MenuEntries({
         aria-keyshortcuts={item.shortcut && ariaKeys(item.shortcut)}
         aria-description={item.hint}
         data-menu-label={item.label}
-        disabled={item.disabled}
         onClick={() => {
           onChosen()
           item.onSelect()
         }}
-        className={`flex w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none disabled:opacity-45 ${dense ? 'min-h-8 pointer-coarse:min-h-11' : 'min-h-11'}`}
+        className={`menu-item ${dense ? 'menu-item--dense' : ''} ${item.danger ? 'menu-item--danger' : ''}`}
       >
         {icons ? (
-          <span
-            className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center text-text-muted"
-            aria-hidden="true"
-          >
+          <span className="menu-item__icon" aria-hidden="true">
             {item.icon}
           </span>
         ) : null}
-        <span className="min-w-0 flex-1 break-words">
+        <span className="min-w-0 flex-1 wrap-anywhere">
           {item.label}
           {item.hint ? (
-            <span
-              aria-hidden="true"
-              className="block truncate text-caption font-normal text-text-muted"
-            >
+            <span aria-hidden="true" className="block text-caption font-normal text-text-muted">
               {item.hint}
             </span>
           ) : null}
@@ -125,7 +145,7 @@ export default function MenuEntries({
         {item.shortcut ? (
           <span
             aria-hidden="true"
-            className="flex-shrink-0 text-xs font-normal text-text-muted pointer-coarse:hidden"
+            className="shrink-0 text-caption font-normal text-text-muted pointer-coarse:hidden"
           >
             {keyLabel(item.shortcut)}
           </span>

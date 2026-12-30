@@ -102,7 +102,7 @@ it('explains the cloud as soon as there is one', async () => {
 
 it('gives a project the phone only if all of its photos are there', async () => {
   const list = (id: string) => `/v1/projects/${id}/assets?sort=newest&limit=200`
-  const Project = ({ id }: { id: string }) => <p>{useProjectPlace(id) ?? 'none'}</p>
+  const Project = ({ id }: { id: string }) => <p>{useProjectPlace(id, id === 'own') ?? 'none'}</p>
   here = ['all', 'some', 'seen'].map(list)
   projects = [
     { id: 'all', pictures: 4, here: 4, running: false },
@@ -110,13 +110,13 @@ it('gives a project the phone only if all of its photos are there', async () => 
   ]
   const { container } = render(
     <QueryClientProvider client={new QueryClient()}>
-      {['all', 'some', 'seen', 'never'].map((id) => (
+      {['all', 'some', 'seen', 'never', 'own'].map((id) => (
         <Project key={id} id={id} />
       ))}
     </QueryClientProvider>
   )
   await connection(false)
-  expect(places(container)).toEqual(['phone', 'none', 'none', 'server'])
+  expect(places(container)).toEqual(['phone', 'none', 'none', 'server', 'none'])
 })
 
 const photo = (id: string, extra: Partial<Photo>) =>

@@ -1,3 +1,4 @@
+import type { ImageHubAsset } from '../api/hub'
 import { expectChanges } from '../hooks/useChanges'
 import { AT_ONCE, marks, parts, run, type Row, type Step, type Value } from './rows'
 
@@ -29,8 +30,23 @@ export class Library {
   readonly seen = new Set<string>()
   /** Where the pages of merged lists begin, see `lists.ts`. */
   readonly places = new Map<string, Map<number, number>>()
+  /**
+   * Where the part of the server ended on a page, by the list and the cursor after it. Without a
+   * connection, nobody can look for it again after `places` were forgotten.
+   */
+  readonly ends = new Map<string, number>()
+  /** Lists that began without the server, so that all of their pages come from the phone. */
+  readonly without = new Set<string>()
   /** How many photos of the server a merged list had, by the same key. */
   readonly totals = new Map<string, number>()
+  /**
+   * Photos of the server that came with the first page of a list, and had no room on it because of
+   * those of the phone. They follow after `place` photos of the server, and then those at `cursor`.
+   */
+  readonly rest = new Map<
+    string,
+    { place: number; cursor: number; before: ImageHubAsset[]; total: number }
+  >()
   /** Projects on the pages of a list so far, see `hubProjects`. */
   readonly listed = new Map<string, Set<string>>()
   /** Photos and projects that cannot get their changes at the moment. */

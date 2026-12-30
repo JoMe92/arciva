@@ -5,7 +5,7 @@ import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
 import NoticeBar from '../components/NoticeBar'
-import { MoreIcon, OverflowMenu } from '../components/OverflowMenu'
+import { OverflowMenu } from '../components/OverflowMenu'
 import PageTitle from '../components/PageTitle'
 import { useNarrowPage } from '../features/agent/agentSize'
 import { sizeLabel } from '../features/creations/document'
@@ -147,7 +147,7 @@ export default function Creations() {
                       <span className="line-clamp-2 wrap-anywhere pr-3 text-body font-semibold">
                         {creation.title}
                       </span>
-                      <span className="block min-h-[44px] wrap-anywhere pr-[44px]">
+                      <span className="block min-h-11 wrap-anywhere pr-11">
                         <span className="field-hint block">{describe(creation)}</span>
                         {creation.project_title ? (
                           <span className="field-hint line-clamp-2">
@@ -168,6 +168,7 @@ export default function Creations() {
                         },
                         {
                           key: 'delete',
+                          danger: true,
                           separated: true,
                           // Without "…": it can be undone, so there is no question.
                           label: t('Delete'),
@@ -175,11 +176,7 @@ export default function Creations() {
                           onSelect: () => remove.mutate(creation),
                         },
                       ]}
-                      // Without a border: it would touch the one of the tile.
-                      trigger={{
-                        className: 'icon-button icon-button--plain size-[44px]',
-                        content: <MoreIcon className="size-5 max-h-[24px] max-w-[24px]" aria-hidden="true" />,
-                      }}
+                      trigger="plain"
                     />
                   </div>
                 </li>

@@ -2,6 +2,14 @@
 
 Press `?` on a page to see its shortcuts. Leave text fields and close menus and dialogs first. On a Mac, use `Cmd` instead of `Ctrl` and the key above Return for `Delete`.
 
+## Menus and choices
+
+The three dots **⋮** beside a name open the actions for that item. On a phone the menu opens at the bottom. With the keyboard, focus the button and press ↓ for the first command or ↑ for the last. Use the arrow keys or the first letter to move, Enter to choose and Esc to return to the button. Right-clicking in the menu leaves this menu open.
+
+Choose a row with a switch anywhere along the row. The setting changes and the menu closes. Commands that remove or delete are grouped at the end. An entry ending in “…” asks for more information or a decision.
+
+A field that lists options shows its current value. An arrow before a heading shows or hides details in place. Closing the details keeps the values you entered.
+
 ## Right-click
 
 A right-click shows what you can do, with the shortcut beside it:

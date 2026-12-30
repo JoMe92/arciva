@@ -15,6 +15,7 @@ import { useOutbox } from '../shared/saving/useOutbox'
 import { CloudIcon } from '../shared/icons/CloudIcon'
 import { t } from '../shared/i18n'
 import { useMobileData } from '../shared/mobileData'
+import { useAnyServerGap } from '../shared/serverGaps'
 
 const ASK_AGAIN_MS = 15_000
 const REFRESH_AFTER_MS = 10_000
@@ -40,6 +41,7 @@ export default function OfflineNotice() {
   const connected = useSyncExternalStore(subscribeConnection, isConnected)
   const { waiting } = useOutbox()
   const someNeedServer = useSomeNeedServer()
+  const someMissing = useAnyServerGap()
   // The connection is there, but the user does not want to pay for it.
   const isChoice = useMobileData()?.reason === 'choice'
 
@@ -86,6 +88,11 @@ export default function OfflineNotice() {
         : waiting
           ? t('No connection. Your changes are sent later.')
           : t('No connection. You see what is on this phone.')}
+      {someMissing ? (
+        <span className="block text-text-muted">
+          {t('Photos and projects of your server are missing until it can be reached.')}
+        </span>
+      ) : null}
       {someNeedServer ? (
         <span className="flex items-center justify-center gap-1 text-text-muted">
           <CloudIcon className="h-4 w-4" />

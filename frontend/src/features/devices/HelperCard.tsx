@@ -60,11 +60,13 @@ export default function HelperCard({
           </p>
         </div>
         <OverflowMenu
+          trigger="plain"
           label={t('Actions for {name}', { name: helper.name })}
           items={[
             { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
             {
               key: 'remove',
+              danger: true,
               label: t('Remove…'),
               separated: true,
               icon: <TrashIcon className="h-5 w-5" />,

@@ -23,11 +23,9 @@ export default function OpenAgentButton({
 }) {
   const open = useAgentOpen()
   const news = useAgentNews()
-  const size = onPhoto
-    ? `btn btn--photo ${compact ? 'w-control px-0' : ''}`
-    : compact
-      ? 'icon-button'
-      : 'btn btn--secondary btn--compact gap-1.5 px-3 font-medium'
+  const normal = compact ? 'icon-button' : 'btn btn--secondary btn--compact px-3'
+  const photo = compact ? 'icon-button icon-button--photo' : 'btn btn--photo'
+  const size = onPhoto ? photo : normal
   const content = (
     <>
       <AiMark className={compact ? 'h-5 w-5' : 'h-4 w-4'} />

@@ -106,7 +106,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-13 | With the assistant open, a page fits in half the width at 1024 px or the upper half of a phone, and photos keep at least half the usable width of a desktop project by default | [Layout](patterns.md#layout) | `panelFit.test.ts`, Eye |
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
-| LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
+| LAY-16 | Use `PanelSection.tsx` beside a photo, `QuickFixGroup.tsx` for editing tools and `Disclosure.tsx` elsewhere. The arrow is on the left of a summary at least 44 px high. Within a frame use `bare` (LIST-3) | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-17 | An area keeps its height and its place when something in it is chosen, switched or finished. What comes and goes has its room reserved, floats, or stands at the end, and the button that was pressed stays under the pointer. News above the page (FB-9) comes with the next page, except when it changes what the user may do now or is about the safety of the account | [What stays in place](patterns.md#what-stays-in-place) | Eye |
 | LAY-18 | Between a page and a control are at most three levels: a part, a section, and "More". The tab "Edit" is the place of the tools and no level: what somebody opens inside it counts. What needs a fourth is a view or a dialog of its own | [Levels of a view](patterns.md#levels-of-a-view) | Eye |
 | LAY-19 | A function has one button in a view. Its key and the menu of a right-click are shortcuts to it, and a second button for the same thing is left out. Three exceptions: "Clear filters" in an empty result (FB-12) beside "Clear all" (FORM-10), "Undo" in the notice (UNDO-1) beside the button for undo, and "×" beside "Cancel" in a dialog (DLG-6) | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
@@ -130,7 +130,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| BTN-1 | A view has at most one filled button, for its main action | [Button](components.md#button) | Eye |
+| BTN-1 | A view has at most one filled button, for its main action | [Button](components.md#button) | `phoneLibrary.test.tsx`, Eye |
 | BTN-2 | Every button is one of the shared ones, with exactly one role. None is put together from single classes, and a button without words is `.icon-button` | [Button](components.md#button) | `rules.test.ts`, `buttonsAndDialogs.test.ts` |
 | BTN-3 | Something destructive is never the filled main button, and moving to the trash is never filled. The filled red button is only the last step of deleting for good, in the footer of a dialog | [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
 | BTN-4 | The label is a verb with its object, and keeps the verb when there is little room: "Create project", "Turn left". Not "OK", "Yes" or "Left" | [Button](components.md#button) | Eye |
@@ -138,7 +138,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-6 | A button that cannot be used says why, in its `title` or in a line beside it | [Button](components.md#button) | Eye |
 | BTN-7 | Buttons side by side are equally high: 44 px for fingers and in dialogs, 36 px in bars for a mouse | [Button](components.md#button) | Audit |
 | BTN-8 | Show the word on the button. Familiar icons for back, close, more, turn and zoom can stand alone. Only the header (LAY-11, LAY-12), filters (BTN-10) and the project pairs Copy and Paste or Pick and Reject may drop words to fit. Keep the name in `aria-label` and `title`, including the shortcut in the title (KEY-5) or the reason when disabled (BTN-6) | [Icons](foundations.md#icons) | `iconButtons.test.ts`, `QuickFixPanel.test.tsx`, `CullingBar.test.tsx`, `CompareDialog.test.tsx`, `PhotoMenu.test.tsx`, Eye |
-| BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
+| BTN-9 | A toggle button keeps its name and size. Its `aria-pressed` state drives the visible mark independently of keyboard focus | [One action per target](controls.md#one-action-per-target) | `buttonsAndDialogs.test.ts`, Eye |
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
 | BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
 | BTN-12 | A button in news above the page is never filled: the answer is outlined, a second choice is plain, and none does what "×" does | [News above the page](components.md#news-above-the-page) | `buttonsAndDialogs.test.ts` |
@@ -148,17 +148,18 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| MENU-1 | The most frequent entries come first, related ones form a group, and deleting is in the last group, with the bin as its icon | [Menu](components.md#menu) | Eye |
-| MENU-2 | An entry that cannot be used now is left out. The specification `adaptive-layout` demands this | [Menu](components.md#menu) | Eye |
+| MENU-1 | Related commands form groups with frequent actions first. Mark removals and deletions with `danger` for the last group, with the bin for deletion | [A flat menu](controls.md#a-flat-menu) | `menus.test.tsx`, `TopBar.test.tsx`, Eye |
+| MENU-2 | Omit unusable menu entries and empty groups. If the last command disappears, close the menu | [A flat menu](controls.md#a-flat-menu) | `OverflowMenu.test.tsx`, `ContextMenu.test.tsx` |
 | MENU-3 | A menu entry that asks for more in a dialog or form ends with "…" in both its text and accessible name, even in **More** on a phone. A short action button can omit it | [Menu](components.md#menu) | `Library.test.tsx`, `PhotoViewer.test.tsx`, `TopBar.test.tsx` |
 | MENU-4 | An entry names its key, but only if the key works at this moment | [Menu](components.md#menu) | Eye |
-| MENU-5 | There are no menus in menus. A menu with more than about 12 entries looks for a better place | [Menu](components.md#menu) | Eye |
+| MENU-5 | A menu never opens another menu. Above about 12 entries, regroup by task and look for a better place | [A flat menu](controls.md#a-flat-menu) | `AppMenu.test.tsx`, Eye |
 | MENU-6 | A project has three menus, and every entry is in the one it belongs to: **Share** makes something out of the photos, **Actions** changes the chosen photos, **⋮** has the project and the application | [Menu](components.md#menu) | Eye |
 | MENU-7 | The menu of a right-click is never the only way: whatever is in it is also in a bar, a menu or a dialog that can be seen | [Menu](components.md#menu) | Eye |
 | MENU-8 | The menu of a right-click is for the whole selection if the photo is part of it, and its title says so | [Menu](components.md#menu) | Eye |
 | MENU-9 | The browser keeps its own menu in fields, on selected text, and with Shift | [Menu](components.md#menu) | Eye |
-| MENU-10 | Every menu is `OverflowMenu.tsx` or `ContextMenu.tsx`, which bring the arrow keys, Escape and the return of the focus | [Menu](components.md#menu) | Eye |
+| MENU-10 | Use `OverflowMenu.tsx` or `ContextMenu.tsx`. Arrow keys move among commands and Escape returns focus. Down and Up on the menu button open at the first and last command | [Check the path](controls.md#check-the-path) | `menus.test.tsx`, `OverflowMenu.test.tsx`, `ContextMenu.test.tsx` |
 | MENU-11 | The three dots always open a menu. Their button is called "More actions" on a page, and "Actions for {name}" at a row or a tile | [Menu](components.md#menu) | `buttonsAndDialogs.test.ts` |
+| MENU-12 | One command has one target across the row. A hint, icon, shortcut or checked indicator adds no second button or focus stop. Fields belong in a form | [A flat menu](controls.md#a-flat-menu) | `menus.test.tsx`, `controlExample.test.tsx` |
 
 ## Choosing photos
 
@@ -332,7 +333,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | AI-8 | Settings of the AI first show what works already, and with what. What costs extra comes after that and says that it is optional, what it changes, who bills it and what is sent | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 | AI-9 | The chat names the current context and sends the project, open photo and selection that apply to the request, giving the visible viewer precedence | [Context and guidance](agents.md#context-and-guidance) | `agent.test.tsx` |
 | AI-10 | A dialog shares its title, current part and failure with the assistant, keeping field values and secrets out of the request | [Context and guidance](agents.md#context-and-guidance) | `besideDialogs.test.tsx` |
-| AI-11 | Help uses the full control names in the language of the interface, gives the same shortcuts as `?` for that context (KEY-5) and highlights the steps in order, leaving each press to the user | [Context and guidance](agents.md#context-and-guidance) | `test_agent_tools.py`, `controlNames.test.ts`, `agent.test.tsx` |
+| AI-11 | Help uses the full control names in the language of the interface, gives the same shortcuts as `?` for that context (KEY-5) and highlights the steps in order, leaving each press to the user | [Context and guidance](agents.md#context-and-guidance) | `test_agent_tools.py`, `test_translations.py`, `controlNames.test.ts`, `agent.test.tsx` |
 | AI-12 | For trash, removal from a project or changes to more than 50 photos, Arciva shows the affected photos and waits for the user to decide before the assistant acts | [Decisions](agents.md#decisions) | `test_agent_tools.py`, `test_agent_orders.py`, `agent.test.tsx` |
 | AI-13 | The chat shows progress and Stop, reports what changed and what remains after interruption, and distinguishes Try again, Continue and Undo | [Results and recovery](agents.md#results-and-recovery) | `agent.test.tsx`, `test_agent_orders.py` |
 
@@ -389,7 +390,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
 | FORM-4 | Choose one of five or more short values with the browser’s `select`, except for the five photo ratios in FORM-5. The control has `.field`, in a bar or a panel for the mouse with `.field--compact` | [Fields](components.md#fields) | `choices.test.ts` |
 | FORM-5 | Use `SegmentedChoice.tsx` for 2 to 4 short choices and the five aspect ratios of a social media image on a phone. One is always chosen. The same choice has the same names in the same order everywhere, and the mark of the chosen segment is the same in forms and bars | [Segments](components.md#segments) | `choices.test.ts`, `SegmentedChoice.test.tsx`, `SocialMediaExportModal.test.tsx`, Audit |
-| FORM-6 | Tabs change what a panel shows, segments change how it is shown: `ViewSegments.tsx`. Tabs stay at the same place when another one is chosen | [Tabs](components.md#tabs) | `together.test.tsx`, Eye |
+| FORM-6 | Tabs change what a panel shows, segments change how it is shown: `ViewSegments.tsx`. Tabs stay in place when another one is chosen. Reveal it within its strip without scrolling the page | [Tabs](components.md#tabs) | `together.test.tsx`, `Tabs.test.tsx`, Eye |
 | FORM-7 | A chip turns a tag or a filter on and off, and has `aria-pressed`. It never starts an action | [Chip](components.md#chip) | `choices.test.ts` |
 | FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `choices.test.ts` |
 | FORM-9 | A choice that needs a second line, or names too long for segments, is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx`, `choices.test.ts` |
@@ -403,6 +404,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | FORM-17 | A value is set in one place, under one name. Two controls that seem to do the same are one, or their names and a sentence say how they differ | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
 | FORM-18 | The choice that decides what follows comes first, and among choices the most frequent one. What cannot work after it is not shown, and its values are kept | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
 | FORM-19 | An input that nobody sees, because its label shows the state, is the first thing in an element with `relative`. Otherwise the browser scrolls to a wrong place when it gets the focus, and a click moves the whole page | [Segments](components.md#segments) | `choices.test.ts` |
+| FORM-20 | Use a menu for commands, a labelled choice for a value and a disclosure for optional details. A native select keeps the selected value visible, including when the set of options grows | [A value or details](controls.md#a-value-or-details) | `controlExample.test.tsx`, `photoFinder.test.tsx`, Eye |
 
 ## Lists, cards and tiles
 
@@ -410,7 +412,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | --- | --- | --- | --- |
 | LIST-1 | A row is at least 44 px high, and the whole row can be tapped | [Lists and data](components.md#lists-and-data) | Audit |
 | LIST-2 | A tap anywhere on a tile opens it. Its menu is a button of its own | [Cards and tiles](components.md#cards-and-tiles) | Eye |
-| LIST-3 | A card has a line and no shadow. There is no card in a card | [Cards and tiles](components.md#cards-and-tiles) | Eye |
+| LIST-3 | One group has one frame and no shadow. Inside it, use dividers and `bare` lists and disclosures. Preserve field boundaries, selection and focus | [One frame per group](controls.md#one-frame-per-group) | `formBlocks.test.tsx`, `structure.test.ts`, Eye |
 | LIST-4 | A table is only for wide screens. On a phone its rows become a list | [Lists and data](components.md#lists-and-data) | Eye |
 | LIST-5 | How a list is sorted is visible beside it, not hidden in the filters | [Lists and data](components.md#lists-and-data) | `photoFinder.test.tsx` |
 | LIST-6 | A list of things is `List.tsx`: one box with a line between the rows, the title of a row bold and its second line muted. One action of a row is a quiet button at its right end; more than one are a menu ⋮ there. A row that leads on is tapped as a whole and has an arrow. An empty list is a sentence in the same box | [Lists and data](components.md#lists-and-data) | `formBlocks.test.tsx`, `accounts.test.tsx`, `structure.test.ts` |

@@ -2,13 +2,15 @@ import Loading from '../../../components/Loading'
 import React from 'react'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
-import { countLabel } from '../utils'
+import { knownCountLabel } from '../utils'
 import { t } from '../../../shared/i18n'
 import { formatDate } from '../../../shared/format'
 import LoadFailed from '../../../components/LoadFailed'
 
 type ProjectListProps = {
   projects: ImageHubProject[]
+  /** Without a connection: these are only the ones that the phone has itself. */
+  serverMissing?: boolean
   isLoading: boolean
   error: Error | null
   onRetry: () => void
@@ -21,6 +23,7 @@ type ProjectListProps = {
 
 export default function ProjectList({
   projects,
+  serverMissing,
   isLoading,
   error,
   onRetry,
@@ -71,7 +74,7 @@ export default function ProjectList({
                   <div className="truncate">{project.name}</div>
                   <div className="text-xs text-text-muted">
                     {t('{value} • Updated {word}', {
-                      value: countLabel(project.asset_count),
+                      value: knownCountLabel(project.asset_count, serverMissing),
                       word: formatDate(project.updated_at),
                     })}
                   </div>

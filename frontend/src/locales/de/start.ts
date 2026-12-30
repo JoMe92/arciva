@@ -206,6 +206,8 @@ const texts: Texts = {
     'Mobile Daten sind für Arciva aus. Deine Änderungen warten auf WLAN.',
   'Mobile data is off for Arciva. You see what is on this phone.':
     'Mobile Daten sind für Arciva aus. Du siehst, was auf diesem Handy ist.',
+  'Photos and projects of your server are missing until it can be reached.':
+    'Fotos und Projekte deines Servers fehlen, bis er wieder erreichbar ist.',
   'Opens only with the server': 'Öffnet sich nur mit dem Server',
   // components/PlaceSign.tsx
   'opens only with the server': 'öffnet sich nur mit dem Server',

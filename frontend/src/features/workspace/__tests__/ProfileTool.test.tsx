@@ -33,6 +33,17 @@ const FUJI: PhotoProfiles = {
     profile('fujifilm-reala-ace', 'REALA ACE', false, false),
   ],
 }
+const VELVIA: PhotoProfiles = {
+  ...FUJI,
+  used: 'fujifilm-velvia-v2',
+  profiles: [
+    ...FUJI.profiles,
+    {
+      ...profile('fujifilm-velvia-v2', 'Velvia / Vivid', true, false),
+      previous: { id: 'fujifilm-velvia', description: 'Original colors', measured: true },
+    },
+  ],
+}
 
 function show(value: string | null, answer: () => Promise<PhotoProfiles>, disabled = false) {
   vi.mocked(fetchPhotoProfiles).mockImplementation(answer)
@@ -67,6 +78,29 @@ describe('ProfileTool', () => {
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
     expect(screen.queryByRole('note')).toBeNull()
     expect(screen.getByRole('radio', { name: 'In camera, Classic Chrome' })).not.toBeChecked()
+  })
+
+  it('only offers the latest version for new edits', async () => {
+    show(null, () => Promise.resolve(VELVIA))
+    expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
+    const choices = screen.getAllByRole('radio', { name: /Velvia/ })
+    expect(choices).toHaveLength(1)
+    expect(choices[0]).toHaveAccessibleName('In camera, Velvia / Vivid, approximated')
+    expect(choices[0].querySelector('img')?.src).toContain('/developed/fujifilm-velvia-v2/')
+  })
+
+  it('keeps the previous version selected until the user chooses the new one', async () => {
+    const onChange = show('fujifilm-velvia', () => Promise.resolve(VELVIA))
+    const old = await screen.findByRole('radio', { name: 'v1 · Velvia / Vivid' })
+    expect(old).toBeChecked()
+    expect(old.tabIndex).toBe(0)
+    expect(old.querySelector('img')?.src).toContain('/developed/fujifilm-velvia/')
+    expect(old).toHaveAttribute('title', 'v1 · Velvia / Vivid: Original colors')
+    expect(fetchProfileNames).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('radio', { name: 'Arciva Standard' })).not.toBeChecked()
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('radio', { name: 'In camera, Velvia / Vivid, approximated' }))
+    expect(onChange).toHaveBeenCalledWith('fujifilm-velvia-v2')
   })
 
   it('shows the profiles before the file is read, and what is wrong with it afterwards', async () => {
@@ -133,9 +167,40 @@ describe('ProfileTool', () => {
     expect(await screen.findByRole('radio', { name: /REALA/ })).toBeChecked()
   })
 
+  it.each([
+    ['fujifilm-velvia', 'v1 · Velvia / Vivid'],
+    ['fujifilm-velvia-v2', 'Velvia / Vivid, approximated'],
+  ])('shows only the copied version %s from another maker', async (value, label) => {
+    const sony = {
+      ...FUJI,
+      camera: 'ILCE-6400',
+      used: 'sony-neutral',
+      profiles: [
+        FUJI.profiles[0],
+        profile('sony-neutral', 'Neutral'),
+        profile('sony-film', 'Film', false),
+      ],
+    }
+    vi.mocked(fetchProfileNames).mockImplementation(async (_, __, selected) =>
+      selected ? VELVIA : sony
+    )
+    show(value, () => Promise.resolve(sony))
+    const chosen = await screen.findByRole('radio', { name: label, checked: true })
+    expect(chosen.querySelector('img')?.src).toContain(`/developed/${value}/`)
+    expect(screen.getAllByRole('radio', { name: /Velvia/ })).toHaveLength(1)
+    expect(screen.queryByRole('radio', { name: /PROVIA/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: 'Arciva Standard' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'In camera, Neutral' })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Show 1 from other cameras' })).toBeEnabled()
+    expect(fetchProfileNames).toHaveBeenLastCalledWith('a1', expect.anything(), value)
+    expect(fetchPhotoProfiles).toHaveBeenCalledTimes(1)
+  })
+
   it('counts an unknown profile as the standard', async () => {
+    vi.mocked(fetchProfileNames).mockResolvedValue(FUJI)
     show('gone', () => Promise.resolve(FUJI))
-    expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
+    expect(await screen.findByRole('radio', { name: 'Arciva Standard', checked: true })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Show 1 from other cameras' })).toBeEnabled()
   })
 
   it('is one stop for Tab, and the arrow keys choose', async () => {

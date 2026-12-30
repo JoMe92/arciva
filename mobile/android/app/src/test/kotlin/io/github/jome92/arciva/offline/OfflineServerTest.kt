@@ -151,6 +151,31 @@ class OfflineServerTest {
         assertEquals(listOf(false, true), changes)
     }
 
+    /** The interface then shows what the phone has itself, so nothing else may look like this. */
+    @Test
+    fun `says that it has not kept something only without a connection, and only to an account`() {
+        val says = { path: String -> offline.answer(path)!!.let { it.status to it.headers["X-Arciva-Not-Kept"] } }
+        there = false
+        assertEquals("nobody is logged in", 503 to null, says("/v1/projects"))
+
+        there = true
+        now += 11_000
+        get("/auth/me")
+        for (refused in listOf(401, 403, 404, 500, 503)) {
+            owner.account = "me"
+            status = refused
+            assertEquals(refused to null, says("/v1/projects"))
+        }
+        owner.account = "me"
+        status = 200
+        get("/v1/projects")
+        there = false
+        assertEquals("what was kept is no gap", 200 to null, says("/v1/projects"))
+        assertEquals(503 to "1", says("/v1/image-hub/assets?mode=all"))
+        crosses = State.NONE
+        assertEquals(503 to "1", says("/v1/image-hub/projects"))
+    }
+
     @Test
     fun `shows the last answer at once if the interface asks for it`() {
         val list = "/v1/image-hub/assets/compact?mode=all&cursor=100"

@@ -1,6 +1,6 @@
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import type { MergeKind } from '../../../shared/api/photoMerges'
-import type { MenuItem } from '../../../components/MenuEntries'
+import { usableMenuItems, type MenuItem } from '../../../components/MenuEntries'
 import TurnIcon from '../../../components/TurnIcon'
 import UprightIcon from '../../../components/UprightIcon'
 import CollageIcon from '../../../shared/icons/CollageIcon'
@@ -82,10 +82,6 @@ export const addToProjectLabel = (photos: number) =>
 export const newProjectLabel = (photos: number) =>
   count(photos, 'New project from this photo…', 'New project from {n} photos…')
 
-/** What cannot be done at the moment would only hide the rest. */
-export const usable = (items: MenuItem[]) =>
-  items.filter((item) => item.checked !== undefined || !item.disabled)
-
 /** A group of its own in a longer menu. */
 export const apart = (items: MenuItem[]) =>
   items.map((item, index) => (index ? item : { ...item, separated: true }))
@@ -115,7 +111,7 @@ export function shareItems({
 }: PhotoActions): MenuItem[] {
   const printed = selectedCount || shownCount
   const shared = severalCount({ selectedCount, shownCount })
-  return usable([
+  return usableMenuItems([
     ...(onOpenSocialExport
       ? [
           {
@@ -159,7 +155,7 @@ export function shareItems({
 /** Changes the photos themselves. */
 export function photoItems(actions: PhotoActions): MenuItem[] {
   const { edits, info, organize, remove } = photoItemGroups(actions)
-  return [...edits, ...info, ...organize, ...remove]
+  return usableMenuItems([...edits, ...info, ...organize, ...remove])
 }
 
 /** The open photo on a phone shows these groups on separate tabs. */
@@ -185,7 +181,7 @@ export function photoItemGroups({
   onToProject,
   onRemove,
 }: PhotoActions) {
-  const edits = usable([
+  const edits: MenuItem[] = [
     {
       key: 'copy-edits',
       shortcut: 'C',
@@ -229,8 +225,8 @@ export function photoItemGroups({
       onSelect: () => onUpright?.(),
       disabled: !onUpright,
     },
-  ])
-  const info = usable([
+  ]
+  const info: MenuItem[] = [
     {
       key: 'date',
       label: t('Change capture date…'),
@@ -289,8 +285,8 @@ export function photoItemGroups({
       onSelect: () => onChangeFilmData?.(),
       disabled: !onChangeFilmData,
     },
-  ])
-  const organize = usable([
+  ]
+  const organize: MenuItem[] = [
     {
       key: 'compare',
       shortcut: t('Shift + C'),
@@ -302,7 +298,6 @@ export function photoItemGroups({
     },
     {
       key: 'merge-hdr',
-      separated: !onCompare,
       label: t('Merge to HDR…'),
       icon: <MergeIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('hdr'),
@@ -327,7 +322,6 @@ export function photoItemGroups({
     {
       key: 'open-stack',
       shortcut: t('Shift + S'),
-      separated: !stack?.onStack,
       label: stack?.open ? t('Close stack') : t('Open stack'),
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onToggle?.(),
@@ -363,10 +357,11 @@ export function photoItemGroups({
       onSelect: () => onToProject?.(true),
       disabled: !onToProject,
     },
-  ])
-  const remove = usable([
+  ]
+  const remove: MenuItem[] = [
     {
       key: 'remove',
+      danger: true,
       shortcut: 'Delete',
       separated: true,
       label: t('Remove from project'),
@@ -379,6 +374,7 @@ export function photoItemGroups({
       ? [
           {
             key: 'trash',
+            danger: true,
             label: t('Move to trash'),
             icon: <TrashIcon className="h-5 w-5" />,
             onSelect: () => onRemove?.('trash'),
@@ -386,6 +382,6 @@ export function photoItemGroups({
           },
         ]
       : []),
-  ])
+  ]
   return { edits, info, organize, remove }
 }

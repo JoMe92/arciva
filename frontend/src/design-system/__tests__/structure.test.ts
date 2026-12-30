@@ -1,13 +1,13 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D40 and D114 to D120 of docs/design-system/findings.md from coming back: sections,
    lists, fields, what opens and closes, links to the guide, and one name for a radius. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const source = (path: string) => {
   const text = SOURCES[`/src/${path}`]
   if (text === undefined) throw new Error(`${path} is gone: take it out of this test`)
@@ -27,7 +27,7 @@ const found = (pattern: RegExp) => counted((text) => [...text.matchAll(pattern)]
 const expectNoMoreThan = (now: Record<string, number>, before: Record<string, number>) =>
   expect(Object.entries(now).filter(([path, count]) => count > (before[path] ?? 0))).toEqual([])
 
-/** Every opening tag, also when an arrow function in it has a ">". */
+/** Every matching tag, also when an arrow function in it has a ">". */
 function tags(text: string, name: RegExp): string[] {
   return [...text.matchAll(name)].map(({ index }) => {
     let depth = 0
@@ -125,6 +125,32 @@ describe('what opens and closes (LAY-16)', () => {
       'components/Disclosure.tsx': 1,
       // Others change these files.
     })
+  })
+})
+
+describe('one frame per group (LIST-3)', () => {
+  it('uses bare lists and disclosures inside a card, list or disclosure', () => {
+    const doubled = counted((text) => {
+      if (!/<(List|Disclosure)\b/.test(text)) return 0
+      const parents: boolean[] = []
+      let violations = 0
+      for (const tag of tags(text, /<\/?(List|Disclosure|Card|div|section|form|li)\b/g)) {
+        if (tag.startsWith('</')) {
+          parents.pop()
+          continue
+        }
+        const group = /^<(List|Disclosure)\b/.test(tag)
+        const bare = /\sbare(?:=\{true\})?(?=\s|\/|$)/.test(tag)
+        if (group && parents.includes(true) && !bare) violations++
+        // The login form still uses the larger radius.
+        const card =
+          /^<Card\b/.test(tag) ||
+          (/\brounded-(card|3xl)\b/.test(tag) && /["'`\s]border["'`\s]/.test(tag))
+        if (!tag.endsWith('/')) parents.push(group || card)
+      }
+      return violations
+    })
+    expect(doubled).toEqual({})
   })
 })
 

@@ -6,6 +6,7 @@ on:
     paths:
       - 'backend/**'
       - 'native/**'
+      - 'tools/camera_profiles/**'
       - 'mobile/android/app/src/main/kotlin/io/github/jome92/arciva/ServerRequests.kt'
       - '.github/actions/native-module/**'
       - '.github/workflows/backend-ci.yml'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'backend/**'
       - 'native/**'
+      - 'tools/camera_profiles/**'
       - 'mobile/android/app/src/main/kotlin/io/github/jome92/arciva/ServerRequests.kt'
       - '.github/actions/native-module/**'
       - '.github/workflows/backend-ci.yml'
@@ -87,6 +89,11 @@ jobs:
             ~/.cargo/git
             native/target
           key: native-${{ runner.os }}-${{ hashFiles('native/Cargo.lock') }}
+
+      - name: Check Fujifilm profile tables offline
+        if: matrix.database == 'SQLite'
+        working-directory: .
+        run: python -m unittest tools.camera_profiles.test_lightcraft
 
       - name: Check native module
         if: matrix.database == 'SQLite'

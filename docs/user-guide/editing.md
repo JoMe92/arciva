@@ -178,6 +178,16 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 
 To start again with the same mask, press the reset arrow beside the layer's name in **Layers**. It resets the active adjustments and restores full opacity. The mask, visibility and choice of colour or black and white stay. With **Edit all** on, the reset also applies to copies of this layer on the other photos. **Undo** brings the values back in one step.
 
+### Portrait
+
+1. Choose **New layer → Portrait**. Arciva looks for faces in the open photo. For a group, choose **Person 1**, **Person 2** and so on. The preview highlights that person's areas. Arciva shows up to six of the largest faces, numbered from left to right.
+2. Select one or more areas. **Facial skin** leaves out the eyes, eyebrows and mouth. **Eyes**, **Eyebrows**, **Lips**, **Hair** and **Clothing** each have their own mask when found. Use **+** on the preview to check the face up close and **−** to see the whole photo again.
+3. Confirm the number of layers. For example, with **Eyes** and **Lips** selected, choose **Create 2 layers**. You can now change the saturation of the **Lips** layer under **Color** without changing the eyes. **Undo** takes back the creation of all the layers together.
+
+Check the edges, especially with overlapping people, glasses or loose hair. Use **Mask → Brush** to add or remove a little by hand. If no face is found, **New layer → Tools → Object** lets you tap what you want to edit.
+
+Your Arciva server downloads about 22 MB of models on first use and works on its own preview. The photo stays on your server and devices. Arciva does not identify anyone or add anyone to the library's list of people. For photos stored only on a phone, Portrait becomes available once the server has the photo.
+
 ### Templates: ready layers
 
 **New layer** has a second tab, **Templates**. One press makes a layer with a name, its edits and the right tool. The photo changes only when you paint, drag or tap in it. The photo says what to do.

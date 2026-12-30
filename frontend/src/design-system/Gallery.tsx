@@ -79,10 +79,11 @@ import { t } from '../shared/i18n'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import LinkIcon from '../shared/icons/LinkIcon'
 import PhotosIcon from '../shared/icons/PhotosIcon'
-import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
 import { COLOR_PAIRS, contrast } from './colors'
+import ControlExample from './ControlExample'
+import RuleFinder, { ExampleRules } from './RuleFinder'
 
 const TEXT_STYLES = [
   ['text-title', 'Title', 'Page on a desktop'],
@@ -139,10 +140,13 @@ const watchTheme = (changed: () => void) => {
 /** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
 function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-card border border-border bg-surface p-4 large-letters:px-2 lg:p-6">
+    <section
+      id={title.toLowerCase().replaceAll(' ', '-')}
+      className="space-y-4 border-t border-border pt-6"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h2 className="text-title2">{title}</h2>
-        <p className="text-caption text-text-muted">Rules {rules}</p>
+        <ExampleRules references={rules} />
       </div>
       {children}
     </section>
@@ -168,7 +172,7 @@ function Colors() {
   const style = getComputedStyle(document.documentElement)
   const colorOf = (name: string) => style.getPropertyValue(name).trim()
   return (
-    <ul key={mode} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <ul key={mode} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {COLOR_PAIRS.map(({ on, below, min, use }) => (
         <li
           key={on + below}
@@ -198,66 +202,60 @@ function Colors() {
 function Buttons() {
   return (
     <>
-      <Row>
-        <button type="button" className="btn btn--primary">
-          Create project
-        </button>
-        <button type="button" className="btn btn--secondary">
-          <ImportIcon className="h-4 w-4" aria-hidden="true" />
-          Import photos into the library
-        </button>
-        <button type="button" className="btn btn--plain">
-          Select all
-        </button>
+      <Case when="On a page, fill the main action. Keep the others outlined or plain.">
+        <Row>
+          <button type="button" className="btn btn--primary">
+            Create project
+          </button>
+          <button type="button" className="btn btn--secondary">
+            <ImportIcon className="h-4 w-4" aria-hidden="true" />
+            Import photos into the library
+          </button>
+          <button type="button" className="btn btn--plain">
+            Select all
+          </button>
+        </Row>
+      </Case>
+      <Case when="While the same action is in progress">
         <button type="button" className="btn btn--primary" disabled>
           Creating…
         </button>
-      </Row>
-      <Row>
-        <button type="button" className="btn btn--danger">
-          Delete for good
-        </button>
-        <button type="button" className="btn btn--danger-plain">
-          Move to trash
-        </button>
-        <button type="button" className="btn btn--ai">
-          <AiMark className="h-3.5 w-3.5" />
-          Use AI ratings
-        </button>
-      </Row>
-      <Row>
-        <button type="button" className="btn btn--secondary btn--compact">
-          <FilterIcon className="h-4 w-4" aria-hidden="true" />
-          Filters
-          <span className="badge">2</span>
-        </button>
-        <button type="button" className="btn btn--secondary btn--compact">
-          <ExportIcon className="h-4 w-4" aria-hidden="true" />
-          Export
-        </button>
-        <button type="button" className="icon-button" aria-label="Info" title="Info">
-          <InfoIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
-        <OverflowMenu
-          items={[
-            {
-              key: 'export',
-              label: 'Export…',
-              icon: <ExportIcon />,
-              shortcut: 'E',
-              onSelect: nothing,
-            },
-            { key: 'stack', label: 'Stack RAW and JPEG pairs', checked: true, onSelect: nothing },
-            {
-              key: 'settings',
-              label: 'Settings',
-              icon: <SettingsIcon />,
-              separated: true,
-              onSelect: nothing,
-            },
-          ]}
-        />
-      </Row>
+      </Case>
+      <Case when="In a dialog footer, reserve the filled red button for the final confirmation.">
+        <Row>
+          <button type="button" className="btn btn--secondary">
+            Cancel
+          </button>
+          <button type="button" className="btn btn--danger">
+            Delete for good
+          </button>
+        </Row>
+      </Case>
+      <Case when="In a bar, keep the same height for actions and the menu.">
+        <div className="wide-bar flex flex-wrap items-center gap-2">
+          <button type="button" className="btn btn--secondary btn--compact">
+            <FilterIcon className="h-4 w-4" aria-hidden="true" />
+            Filters
+            <span className="badge">2</span>
+          </button>
+          <button type="button" className="btn btn--ai btn--compact">
+            <AiMark className="h-3.5 w-3.5" />
+            Use AI ratings
+          </button>
+          <OverflowMenu
+            items={[
+              { key: 'info', label: 'Info', icon: <InfoIcon />, shortcut: 'I', onSelect: nothing },
+              {
+                key: 'trash',
+                label: 'Move to trash',
+                icon: <TrashIcon />,
+                danger: true,
+                onSelect: nothing,
+              },
+            ]}
+          />
+        </div>
+      </Case>
       <Case when="On the dark viewer bar, back at the top left. A presentation ends with “Close”">
         <div className="flex w-fit max-w-full flex-wrap items-center gap-3 rounded-card bg-photo-backdrop p-3">
           <button
@@ -361,12 +359,8 @@ function Fields() {
 
 function Choices() {
   const [size, setSize] = useState('medium')
-  const [part, setPart] = useState('color')
-  const parts = [
-    { value: 'light', label: 'Light', example: 'Exposure' },
-    { value: 'color', label: 'Color', example: 'White balance', changed: true },
-    { value: 'crop', label: 'Crop', example: 'Aspect ratio' },
-  ]
+  const panels = { light: 'Exposure', color: 'White balance', crop: 'Aspect ratio' }
+  const [part, setPart] = useState<keyof typeof panels>('color')
   const [width, setWidth] = useState(220)
   const firstTag = useRef<HTMLButtonElement>(null)
   const [tags, setTags] = useState(['Family'])
@@ -386,10 +380,20 @@ function Choices() {
         onChange={setSize}
       />
       <ThumbnailSize value={width} min={220} max={380} initial={220} onChange={setWidth} />
-      <Tabs label="Parts" panelId="gallery-tabs" tabs={parts} value={part} onChange={setPart} />
-      <div id="gallery-tabs" role="tabpanel" aria-labelledby={`tab-${part}`}>
-        {parts.find(({ value }) => value === part)?.example}
-      </div>
+      <Tabs
+        label="Parts"
+        panelId="gallery-tabs"
+        tabs={[
+          { value: 'light', label: 'Light' },
+          { value: 'color', label: 'Color', changed: true },
+          { value: 'crop', label: 'Crop' },
+        ]}
+        value={part}
+        onChange={setPart}
+      />
+      <p role="tabpanel" id="gallery-tabs" aria-labelledby={`tab-${part}`} className="text-body">
+        {panels[part]}
+      </p>
       <div role="group" aria-label="Tags" className="flex flex-wrap gap-2">
         {['Family', 'Travel', 'Black and white'].map((tag) => (
           <button
@@ -510,11 +514,6 @@ function OneOfSeveral() {
     <div className="grid grid-cols-1 gap-6 large-letters:[&_fieldset>div]:grid-cols-1 lg:grid-cols-3">
       <Case when="Another view of the same, in a bar">
         <ViewSegments label="View" options={views} value={view} onChange={setView} />
-        <div className="flex gap-6">
-          <span aria-hidden="true" className="switch" />
-          <span aria-hidden="true" className="switch switch--on" />
-        </div>
-        <p className="text-meta">Off and on in a menu, where the whole entry is pressed.</p>
       </Case>
       <Case when="2 to 4 with short names: segments">
         <SegmentedChoice
@@ -590,6 +589,8 @@ function OneOfSeveral() {
               <option>All cameras</option>
               <option>X-E3</option>
               <option>X-T5</option>
+              <option>X100V</option>
+              <option>X-Pro3</option>
             </select>
           )}
         </Field>
@@ -710,7 +711,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
   const [since] = useState(() => Date.now() - 4000)
   return (
     <>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <p className="message">Only this computer can open Arciva.</p>
         <p className="message message--success">All photos are in your library.</p>
         <p className="message message--warning">The disk is almost full.</p>
@@ -867,6 +868,8 @@ function Photos() {
     tag: 'Green' as ColorTag,
   })
   const [exposure, setExposure] = useState(0.8)
+  const [tool, setTool] = useState<keyof typeof MASK_PATHS>('brush')
+  const [info, setInfo] = useState(true)
   const [open, setOpen] = useState(true)
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -911,7 +914,7 @@ function Photos() {
           </button>
         </div>
       </div>
-      <div className="touch-panel self-start overflow-hidden rounded-card border border-border large-letters:[&_dt]:w-auto">
+      <div className="touch-panel @container self-start overflow-hidden rounded-card border border-border large-letters:[&_dt]:w-auto">
         <PanelSection
           id="gallery-exposure"
           icon={<FilterIcon className="h-4 w-4" />}
@@ -938,12 +941,13 @@ function Photos() {
               onChange={setExposure}
             />
           </div>
-          <div className="grid grid-cols-4 gap-0.5 large-letters:grid-cols-2">
+          <div className="grid grid-cols-2 gap-0.5 @min-[16rem]:grid-cols-4">
             {(['brush', 'linear', 'radial', 'color'] as const).map((type) => (
               <button
                 key={type}
                 type="button"
-                aria-pressed={type === 'brush'}
+                aria-pressed={type === tool}
+                onClick={() => setTool(type)}
                 className="tool-button"
               >
                 <LineIcon path={MASK_PATHS[type]} />
@@ -956,8 +960,8 @@ function Photos() {
           id="gallery-info"
           icon={<InfoIcon className="h-4 w-4" />}
           label="Info"
-          open
-          onToggle={nothing}
+          open={info}
+          onToggle={() => setInfo(!info)}
         >
           <KeyDataGrid
             rows={[
@@ -1007,14 +1011,39 @@ export default function Gallery() {
           </div>
         </div>
       </header>
-      <main className="touch-panel mx-auto max-w-6xl space-y-4 p-3 wrap-anywhere large-letters:px-1 lg:space-y-6 lg:p-6">
-        <h1 className="text-title">Design system</h1>
-        <p className="max-w-3xl text-body text-text-muted">
-          Every element, drawn by the code of the application. The numbers lead to the rules in
-          docs/design-system/rules.md: name them in a review.
-        </p>
+      <main className="touch-panel mx-auto max-w-6xl space-y-6 px-4 py-6 wrap-anywhere large-letters:px-1 lg:space-y-8 lg:p-6">
+        <div className="space-y-3">
+          <h1 className="text-title">Design system</h1>
+          <RuleFinder />
+          <nav aria-label="Examples" className="flex flex-wrap gap-x-4">
+            {[
+              'Choose a control',
+              'Finding missing content',
+              'Buttons',
+              'Fields',
+              'One of several',
+              'Sections and lists',
+              'Dialogs and bars',
+              'Colors',
+            ].map((title) => (
+              <a
+                key={title}
+                className="inline-flex min-h-control items-center text-body font-semibold underline underline-offset-4 focus-visible:outline-focus"
+                href={`#${title.toLowerCase().replaceAll(' ', '-')}`}
+              >
+                {title}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <Part title="Choose a control" rules="BTN-9, MENU-5, MENU-12, LIST-3, FORM-20">
+          <ControlExample />
+        </Part>
         <div id="recovery">
-          <Part title="Finding missing content" rules="FB-12, FB-16, FB-18 to FB-20, KEY-13">
+          <Part
+            title="Finding missing content"
+            rules="BUILD-6, FB-12, FB-16, FB-18 to FB-20, KEY-13"
+          >
             <RecoveryExample />
           </Part>
         </div>
@@ -1031,7 +1060,7 @@ export default function Gallery() {
           </ul>
         </Part>
         <Part title="Dates and numbers" rules="WORD-6, WORD-9, WORD-11">
-          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
             {FORMATS.map(([name, value]) => (
               <div key={name} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <dt className="text-caption text-text-muted">{name}</dt>
@@ -1040,7 +1069,7 @@ export default function Gallery() {
             ))}
           </dl>
         </Part>
-        <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-11">
+        <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-12">
           <Buttons />
         </Part>
         <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16, SHAPE-1, KEY-8, COL-4">
@@ -1049,7 +1078,7 @@ export default function Gallery() {
         <Part title="One of several" rules="FORM-4 to FORM-6, FORM-9, SPACE-2">
           <OneOfSeveral />
         </Part>
-        <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13, SPACE-2">
+        <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13, SPACE-2, KEY-13">
           <Choices />
         </Part>
         <Part title="Ways to go on" rules="BUILD-1">

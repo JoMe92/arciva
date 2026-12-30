@@ -54,7 +54,7 @@ function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
   const [hidden, setHidden] = useState(false)
   if (!onReset && !onHide) return null
   const name = inSentence(title)
-  const button = 'icon-button border-transparent bg-transparent disabled:invisible'
+  const button = 'icon-button icon-button--plain disabled:invisible'
   return (
     // Without changes they are hidden, but keep their place: nothing moves while a slider does.
     <>

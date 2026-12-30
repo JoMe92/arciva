@@ -263,7 +263,7 @@ function ServerEntry() {
             : actionLabel}
         </button>
         {mode === 'login' ? (
-          <Disclosure title={t('Forgot your password?')}>
+          <Disclosure bare title={t('Forgot your password?')}>
             <p>
               {rich(
                 'Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this server, the owner can set a new password for you. If you are the owner, <0>set it on the server</0>.',

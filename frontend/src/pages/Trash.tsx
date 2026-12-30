@@ -331,6 +331,7 @@ export default function Trash() {
             },
             {
               key: 'delete',
+              danger: true,
               separated: true,
               label: t('Delete for good…'),
               icon: <TrashIcon className="h-5 w-5" />,

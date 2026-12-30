@@ -1,6 +1,7 @@
 """Which looks a camera has, and which one it used for a photo.
 
-The looks themselves are in native/src/profiles.json.
+The looks are in native/src/profiles.json and the Fujifilm corrections in
+native/src/fuji.bin.
 """
 
 from __future__ import annotations
@@ -22,13 +23,20 @@ class CameraProfile(NamedTuple):
     #: Of the cameras it is for, in lower case. Empty for all cameras.
     maker: str
     description: str
-    #: Whether it was made from photos of such cameras, not from descriptions.
+    #: Whether it was measured directly from photos of such cameras.
     measured: bool
 
 
 PROFILES = {
     profile.id: profile
     for profile in (CameraProfile(*row) for row in arciva_imaging.camera_profiles())
+}
+# A camera setting has one entry in the catalog, in its original place. Saved
+# edits use PROFILES directly, so their colors never change with a new edition.
+CURRENT = {
+    key: PROFILES.get(f"{key}-v2", profile)
+    for key, profile in PROFILES.items()
+    if not key.endswith("-v2")
 }
 
 # Looks of Fujifilm by generation, each with those of the line above.
@@ -287,8 +295,8 @@ def used_look(metadata: Mapping[str, Any] | None) -> str | None:
             metadata, "MakerNotes:PictureControlBase", "MakerNotes:PictureControlName"
         )
         look = _matching(name, _NIKON_USED)
-    profile = f"{maker}-{look}"
-    return profile if look and profile in PROFILES else None
+    profile = CURRENT.get(f"{maker}-{look}")
+    return profile.id if profile else None
 
 
 def chose_itself(metadata: Mapping[str, Any] | None) -> bool:
@@ -308,23 +316,33 @@ class OfferedProfile(NamedTuple):
     profile: CameraProfile
     #: Whether the camera itself has this look.
     in_camera: bool
+    #: For the editor to show only when this version is already selected.
+    previous: CameraProfile | None = None
 
 
-def offered(metadata: Mapping[str, Any] | None) -> list[OfferedProfile]:
-    """The standard, then the looks of the camera, then newer ones of its maker."""
+def offered(
+    metadata: Mapping[str, Any] | None, selected: str | None = None
+) -> list[OfferedProfile]:
+    """The standard, the camera's looks, then those of the maker's other cameras.
+
+    On request, also identify one profile copied from a different maker.
+    """
     maker = _maker(metadata)
     offers = [OfferedProfile(PROFILES[STANDARD], True)]
-    if maker is None:
-        return offers
-    # Without the name of the company, which some put in front.
-    model = re.sub(
-        r"^(canon|fujifilm|sony) ", "", _tag(metadata, "EXIF:Model"), flags=re.I
-    )
-    own = {f"{maker}-{look}" for look in _looks(maker, model).split()}
-    of_maker = [profile for profile in PROFILES.values() if profile.maker == maker]
-    offers += [OfferedProfile(p, True) for p in of_maker if p.id in own]
-    offers += [OfferedProfile(p, False) for p in of_maker if p.id not in own]
-    return offers
+    own: set[str] = set()
+    if maker:
+        # Without the name of the company, which some put in front.
+        model = re.sub(
+            r"^(canon|fujifilm|sony) ", "", _tag(metadata, "EXIF:Model"), flags=re.I
+        )
+        own = {f"{maker}-{look}" for look in _looks(maker, model).split()}
+    for key, profile in CURRENT.items():
+        if key == STANDARD:
+            continue
+        if profile.maker == maker or selected in (key, profile.id):
+            previous = PROFILES[key] if key != profile.id else None
+            offers.append(OfferedProfile(profile, key in own, previous))
+    return sorted(offers, key=lambda offer: not offer.in_camera)
 
 
 def known(profile: str | None) -> str | None:

@@ -75,6 +75,8 @@ The rules with **Eye** as their check need a person. These questions lead throug
 | What is the one main thing I can do here? | P2, BTN-1, BTN-3, LAY-8 |
 | Does every button say what it does, and what it works on? | BTN-4, BTN-6, BTN-8, SEL-6, WORD-4 |
 | Can I identify the control and check the same targets before a change, after an error and on retry, without relying on position? | KEY-10, KEY-12, SEL-5, SEL-9 |
+| Does one edge group the content, with distinct focus and selection? | LIST-3, LAY-16, BTN-9, KEY-3 |
+| Does one click have one result? Try a menu row, a native choice and a disclosure using [the example](controls.md#check-the-path) | MENU-5, MENU-10, MENU-12, FORM-20 |
 | Is every entry of a menu in the menu where I look for it? | MENU-1, MENU-5, MENU-6, MENU-7 |
 | Can I do the same with mouse, finger and keys? | P3, INPUT-1 to INPUT-9, KEY-1, KEY-5, KEY-6 |
 | Does the photo stay the most important thing? | P1, PHOTO-1, PHOTO-2, PHOTO-3 |

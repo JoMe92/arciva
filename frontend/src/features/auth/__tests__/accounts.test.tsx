@@ -339,7 +339,9 @@ describe('log in', () => {
   it('says what to do about a forgotten password', async () => {
     serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     render(<AuthGate />)
-    fireEvent.click(await screen.findByText('Forgot your password?'))
+    const help = await screen.findByText('Forgot your password?')
+    expect(help.closest('details')).not.toHaveClass('border')
+    fireEvent.click(help)
     expect(screen.getByText(/Ask the owner of this server/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'set it on the server' })).toBeTruthy()
   })

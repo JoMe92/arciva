@@ -29,20 +29,20 @@ All 37 findings left open by earlier reviews have moved to [Repaired](#repaired)
 
 | No. | Weight | What changed | Rule | Guard |
 | --- | --- | --- | --- | --- |
-| D267 | High | People and things could invite someone to start recognition or name a person when all entries were hidden. The temporary switch explains the scope and the names of revealed links include their hidden state. | FB-19, KEY-12 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx` |
-| D268 | Medium | With every project archived, the page suggested creating a project. It now leads to the archive and explains how to bring one back. | FB-19 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `ProjectIndex.test.tsx` |
-| D269 | High | At 360 × 640 with 200 % text the library hid the way out of a search behind navigation. The column can scroll past the controls and the result uses the space available. | LAY-10, FB-12 · [Keep the way back in reach](recovery.md#keep-the-way-back-in-reach) | Eye |
-| D270 | Medium | The German clear action ran past the right edge and squeezed the individual filters out of sight. A narrow strip keeps a named clear button and lets each filter scroll into reach. | FORM-10, LAY-14 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, Eye |
-| D271 | Medium | Removing filters could leave keyboard focus on the document. The next filter, its neighbour at the end or the filter button now receives it, including after clearing an empty view. | KEY-13 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx`, `TopBar.test.tsx`, `openLargeProject.test.tsx` |
-| D272 | Medium | Projects repeated "Clear all" and photos gave no status when the last photos arrived. Both now use a single result pattern with a heading, a scoped action and a status for the message. | FB-20, LAY-19 · [Empty page](components.md#empty-page) | `NoResults.test.tsx`, `ProjectIndex.test.tsx` |
-| D273 | Medium | A retry could start a second request while the first was pending. The shared button shows progress and blocks duplicates until the request settles. | FB-16, BTN-5 · [Message](components.md#message) | `loadFailed.test.tsx` |
-| D274 | Medium | The gallery offered actions for missing content that did nothing. It now lets readers try the outcome, repeat it and compare six causes. The touch check also exercises the tab and the thumbnail choice individually. | BUILD-6 · [Try both sides of the action](recovery.md#try-both-sides-of-the-action) | `recoveryExample.test.tsx`, Audit |
-| D275 | Medium | A failed refresh replaced the people already on screen with an error. The last successful list and its visibility switch now remain usable during a retry. | FB-16, FB-18 · [Decide what to show](recovery.md#decide-what-to-show) | `things.test.tsx` |
-| D276 | Low | At 844 × 390 the final letter of “Farbprofile” stood alone below the rest. The landscape rail and the page inset share a width that fits the word. The audit reports words split inside a navigation label. | NAV-3, LAY-14 · [Navigation](components.md#navigation) | Audit, Eye |
+| D283 | High | People and things could invite someone to start recognition or name a person when all entries were hidden. The temporary switch explains the scope and the names of revealed links include their hidden state. | FB-19, KEY-12 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx` |
+| D284 | Medium | With every project archived, the page suggested creating a project. It now leads to the archive and explains how to bring one back. | FB-19 · [Hidden and archived items](screens.md#hidden-and-archived-items) | `ProjectIndex.test.tsx` |
+| D285 | High | At 360 × 640 with 200 % text the library hid the way out of a search behind navigation. The column can scroll past the controls and the result uses the space available. | LAY-10, FB-12 · [Keep the way back in reach](recovery.md#keep-the-way-back-in-reach) | Eye |
+| D286 | Medium | The German clear action ran past the right edge and squeezed the individual filters out of sight. A narrow strip keeps a named clear button and lets each filter scroll into reach. | FORM-10, LAY-14 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, Eye |
+| D287 | Medium | Removing filters could leave keyboard focus on the document. The next filter, its neighbour at the end or the filter button now receives it, including after clearing an empty view. | KEY-13 · [Active filters](components.md#active-filters) | `ActiveFilters.test.tsx`, `Library.test.tsx`, `ProjectIndex.test.tsx`, `TopBar.test.tsx`, `openLargeProject.test.tsx` |
+| D288 | Medium | Projects repeated "Clear all" and photos gave no status when the last photos arrived. Both now use a single result pattern with a heading, a scoped action and a status for the message. | FB-20, LAY-19 · [Empty page](components.md#empty-page) | `NoResults.test.tsx`, `ProjectIndex.test.tsx` |
+| D289 | Medium | A retry could start a second request while the first was pending. The shared button shows progress and blocks duplicates until the request settles. | FB-16, BTN-5 · [Message](components.md#message) | `loadFailed.test.tsx` |
+| D290 | Medium | The gallery offered actions for missing content that did nothing. It now lets readers try the outcome, repeat it and compare six causes. The touch check also exercises the tab and the thumbnail choice individually. | BUILD-6 · [Try both sides of the action](recovery.md#try-both-sides-of-the-action) | `recoveryExample.test.tsx`, Audit |
+| D291 | Medium | A failed refresh replaced the people already on screen with an error. The last successful list and its visibility switch now remain usable during a retry. | FB-16, FB-18 · [Decide what to show](recovery.md#decide-what-to-show) | `things.test.tsx` |
+| D292 | Low | At 844 × 390 the final letter of “Farbprofile” stood alone below the rest. The landscape rail and the page inset share a width that fits the word. The audit reports words split inside a navigation label. | NAV-3, LAY-14 · [Navigation](components.md#navigation) | Audit, Eye |
 
 ### 29 December 2026
 
-The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findings and identified the new ones starting at D220.
+The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findings and identified 47 more (D222 to D262, D264 to D266 and D280 to D282).
 
 | No. | Weight | What changed | Rule | Guard |
 | --- | --- | --- | --- | --- |
@@ -83,8 +83,6 @@ The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findi
 | D210 | Low | The library showed a photo without its project edits and gave no reason. It now identifies the original and opens the same photo in the project the user chooses. | PHOTO-9 · [Photos](patterns.md#photos) | `PhotoViewer.test.tsx`, `openLargeProject.test.tsx` |
 | D211 | Low | Offline, missing looks and albums had no explanation. Both now say what is waiting, keep available entries usable and offer a retry after a load failure. | FB-16, FB-18 · [Progress](components.md#progress) | `LooksTool.test.tsx`, `Library.test.tsx` |
 | D212 | Low | The menu entries for exporting, adding to a project and sharing a gallery gave no sign of a further step. Entries that ask for input now end in "…" in both their text and accessible name. | MENU-3 · [Menu](components.md#menu) | `PhotoViewer.test.tsx`, `TopBar.test.tsx`, `Library.test.tsx` |
-| D220 | High | Closing Settings while turning on a second factor could dismiss the recovery codes before the user kept a copy. The dialog now waits for activation and stays open until the user chooses "I have kept them". | DLG-4, DLG-7, SAVE-3 · [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
-| D221 | High | In a shared gallery, changing photos or closing the comments could erase an unfinished comment and its mark on the photo. The open gallery now keeps each draft with its photo, even if a reply arrives late. | DLG-4, SAVE-3 · [Dialogs](patterns.md#dialogs) | `VisitorPage.test.tsx` |
 | D222 | High | Sending a gallery selection just after choosing another photo could send the earlier selection to the photographer. "Send selection" now waits for all choices and stars to be saved and lets visitors retry failed changes. | SEL-9, SAVE-4, SAVE-8, FB-7, FB-8 · [Sending and saving](patterns.md#sending-and-saving) | `VisitorPage.test.tsx` |
 | D223 | High | While the trash was being emptied, "Cancel" still closed the dialog and deletion continued. Busy dialogs now disable the standard ways to close them. A separate stop action still works where available. | DLG-6, DLG-7, FB-13 · [Dialog](components.md#dialog) | `ModalShell.test.tsx` |
 | D224 | High | A phone exporting a JPEG offered settings it ignored, including PNG and watermarks. It now offers only settings and presets it can apply and restores the server choices on reconnection. | FORM-18, KEY-12, P5 · [One place for one thing](patterns.md#one-place-for-one-thing) | `ExportDialog.test.tsx` |
@@ -126,10 +124,12 @@ The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findi
 | D260 | Medium | On keyboards that use AltGr for square brackets, changing the brush size could hide the project overview. The mask and repair brushes now accept either form of AltGr. Alt with a bracket still controls the panel. | LAYER-5, INPUT-7 · [Layers and masks](interactions.md#layers-and-masks) | `toolKeys.test.tsx`, Eye |
 | D261 | High | In the draft editor at 360 px, Next page ran off the right edge. With 200% text and a notice, the preview disappeared and Redo was cut off even in a one-page collage. The controls now wrap and the preview shares a scroll area with settings when space runs out. | SCREEN-12, LAY-14 · [Draft editor](screens.md#draft-editor) | `CreationEditor.test.tsx`, `BookEditor.test.tsx`, Eye |
 | D262 | Medium | A photo on a page of a book had only 5 × 3 px to tap. Another item could cover it completely. Small and covered items can now be chosen by name. A tiny item has a single resize handle. Done returns focus to the page. | SCREEN-12, SPACE-2, INPUT-9 · [Draft editor](screens.md#draft-editor) | `CreationEditor.test.tsx`, Eye |
-| D263 | Medium | On a new server, a slow reply briefly showed "Log in" and asked password managers for the current password. The card now says what it is checking and waits for the server before showing any fields. | SCREEN-13, FB-14, FORM-3 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
 | D264 | High | A failed check left the login form in place indefinitely, blocking the first account. Arciva now explains the failure and offers a retry. The check resumes when the connection returns. | SCREEN-13, FB-16, FB-18 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
 | D265 | Low | At 360 px the phone cut off German page titles, including "Collagen, Bü…", even though a second line could fit. Page titles now wrap only when needed. A long gallery name can still end in an ellipsis. | LAY-4, LAY-11 · [Header](components.md#header) | `AppNav.test.tsx`, Eye |
 | D266 | Medium | On a phone with text at 200%, a draft name shrank to one letter and the details occupied ten lines. The list now switches to one column. The name can use two lines and the menu has its own space beside the details. | SCREEN-14, LAY-14, SPACE-2 · [Draft list](screens.md#draft-list) | `Creations.test.tsx`, Eye |
+| D280 | High | Closing Settings while turning on a second factor could dismiss the recovery codes before the user kept a copy. The dialog now waits for activation and stays open until the user chooses "I have kept them". | DLG-4, DLG-7, SAVE-3 · [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
+| D281 | High | In a shared gallery, changing photos or closing the comments could erase an unfinished comment and its mark on the photo. The open gallery now keeps each draft with its photo, even if a reply arrives late. | DLG-4, SAVE-3 · [Dialogs](patterns.md#dialogs) | `VisitorPage.test.tsx` |
+| D282 | Medium | On a new server, a slow reply briefly showed "Log in" and asked password managers for the current password. The card now says what it is checking and waits for the server before showing any fields. | SCREEN-13, FB-14, FORM-3 · [Logging in](screens.md#logging-in) | `accounts.test.tsx`, Eye |
 
 ### Earlier reviews
 
@@ -284,8 +284,17 @@ The [review of 29 December 2026](review-2026-12-29.md) covered the earlier findi
 | D217 | Low | A project that was left was empty when somebody came back to it without a connection | FB-16 · [Message](components.md#message) | `leftProject.test.tsx` |
 | D218 | Low | With text at 200 % on a phone, the badge "Suggested" of similar photos was cut off and lay under the circle for selecting | LAY-14, PHOTO-6 · [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | D219 | High | A click on a segment, such as a colour filter, pushed the whole workspace up by 69 to 110 px on low screens, and it stayed so: the hidden radio button was not held by its label | FORM-19 · [Segments](components.md#segments) | `choices.test.ts` |
+| D267 | Low | Forgot password, failed backups and phone photo names had a framed disclosure inside a card. The storage form added an edge around its own groups | LIST-3, LAY-16 · [One frame per group](controls.md#one-frame-per-group) | `formBlocks.test.tsx`, `structure.test.ts`, `accounts.test.tsx`, `ThisPhone.test.tsx`, `phoneLibrary.test.tsx`, `GalleryHostSettings.test.tsx` |
+| D268 | Medium | A right-click or menu key in an overflow menu could open another menu on the tile or page beneath it | MENU-5, MENU-9 · [A flat menu](controls.md#a-flat-menu) | `AppMenu.test.tsx` |
+| D269 | Medium | Unavailable commands still appeared in menus. When the focused entry disappeared the keyboard could lose its place | MENU-2, MENU-10, KEY-2 · [A flat menu](controls.md#a-flat-menu) | `OverflowMenu.test.tsx`, `ContextMenu.test.tsx` |
+| D270 | Low | Rows, devices, layers and tiles gave their menu buttons different edges. Menu items had their own colours and no focus outline. Removing could appear above settings | MENU-1, MENU-12, BTN-2, KEY-3 · [One action per target](controls.md#one-action-per-target) | `menus.test.tsx`, `TopBar.test.tsx`, Eye |
+| D271 | Medium | The assistant width button could look idle while pressed. Editing tools drew the chosen state themselves. The assistant used a smaller button on a wide touch screen | BTN-2, BTN-7, BTN-9 · [Button](components.md#button) | `buttonsAndDialogs.test.ts`, `agent.test.tsx` |
+| D272 | Medium | After another app changed a photo, both answers were filled and the assistant remained available beside a question about permanent loss | BTN-1, BTN-3, DLG-12 · [Dialog](components.md#dialog) | `phoneLibrary.test.tsx` |
+| D273 | Low | The gallery put a second frame around cards, repeated Export in a menu and used a select for three short fixed values | LIST-3, LAY-19, FORM-5, FORM-20 · [Choosing a control](controls.md) | `controlExample.test.tsx`, Eye |
+| D274 | Medium | On load or resize the tab strip moved the gallery down to Choices. Examples overflowed the page on a narrow phone and at large text sizes | FORM-6, LAY-14 · [Tabs](components.md#tabs) | `Tabs.test.tsx`, Eye |
 | D68 | Medium | One thing had several names: "Clear all filters", "Previous image", "Change date", "Move back to the projects", "Stack RAW pairs" beside "Clear all", "Previous photo", "Change capture date", "Unarchive", "Stack RAW and JPEG pairs" | WORD-7 · [Wording](patterns.md#wording) | `words.test.ts` |
 | D71 | Low | A collage had a button for deleting below its tile, while every other tile and row has a menu | LIST-2, MENU-1 · [Menu](components.md#menu) | `Creations.test.tsx` |
+| D263 | High | With Edit all, changing only a painted or detected mask could replace gradients on other photos | EDIT-20, SEL-9 · [Layers and masks](interactions.md#layers-and-masks) | `layerState.test.ts` |
 
 ## Outside the interface
 
@@ -298,7 +307,7 @@ Four observations have no finding number because they concern processing and sto
 
 ## Which pull request repaired what
 
-The earlier work on D186 to D219 spanned several pull requests. The review of 29 December combines the remaining repairs and new findings in one pull request.
+The earlier work on D186 to D219 spanned several pull requests. The review of 29 December combines the remaining repairs and new findings in one pull request. To keep the numbers used in other reviews, the draft findings D220, D221 and D263 from #677 now appear as D280, D281 and D282 respectively. Its follow-up on missing content moved from D267–D276 to D283–D292.
 
 | Pull request | Findings |
 | --- | --- |
@@ -328,7 +337,9 @@ The earlier work on D186 to D219 spanned several pull requests. The review of 29
 | [#624](https://github.com/JoMe92/arciva/pull/624) | D217 |
 | [#625](https://github.com/JoMe92/arciva/pull/625) | D216 |
 | [#626](https://github.com/JoMe92/arciva/pull/626) | D218 |
-| [#677](https://github.com/JoMe92/arciva/pull/677) | [Review of 29 December 2026](#29-december-2026) and [finding missing content](#30-december-2026) |
+| [#677](https://github.com/JoMe92/arciva/pull/677) | [Review of 29 December 2026](#29-december-2026), [finding missing content](#30-december-2026) and [platform and trust](#platform-and-trust-review-on-30-december-2026) |
+| [#681](https://github.com/JoMe92/arciva/pull/681) | D263 |
+| [#684](https://github.com/JoMe92/arciva/pull/684) | D267 to D274 |
 
 ## Limits
 

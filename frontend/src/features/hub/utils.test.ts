@@ -118,3 +118,17 @@ it('counts local files even on the back of a pair and omits them in server-only 
   expect(positions.has('local')).toBe(false)
   expect(positions.get('jpeg')).toBe(0)
 })
+
+it('counts distinct files after backup catches up, keeping the estimate until the last page', () => {
+  const files = Array.from({ length: 2654 }, (_, n) => ({
+    ...photo(String(n), 'JPEG', []),
+    is_paired: false,
+  }))
+  const first = { assets: files.slice(0, 100), total: 3275, next_cursor: '100' }
+  const rest = { assets: files.slice(90), total: 2654 }
+  expect(groupLibraryPages([first]).total).toBe(3275)
+  expect(groupLibraryPages([first, rest]).total).toBe(2654)
+  expect(
+    groupLibraryPages([{ assets: [photo('a', 'RAW', []), photo('b', 'JPEG', [])] }]).total
+  ).toBe(2)
+})

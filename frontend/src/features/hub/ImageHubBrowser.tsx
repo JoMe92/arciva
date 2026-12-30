@@ -602,7 +602,7 @@ export default function ImageHubBrowser({
   useEffect(() => {
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
-  const total = onlyHere ? tiles.length : (assetQuery.data?.pages[0]?.total ?? 0) - library.leftOut
+  const total = onlyHere ? tiles.length : library.total
   const totalLabel = !unanswered
     ? // Nobody knows yet how many there are.
       assetQuery.isPending && !onlyHere

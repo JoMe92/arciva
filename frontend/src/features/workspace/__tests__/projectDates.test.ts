@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { scaleOf } from '../../../shared/dateScale'
 import { buildDateTree, calendarScale } from '../projectDates'
 import type { Photo } from '../types'
@@ -43,6 +43,37 @@ it('groups timestamps by local time even across midnight and a change of offset'
   const tree = buildDateTree([photo('first', first), photo('second', second)])
   expect(tree.photoKeyMap.get('first')).toBe(tree.photoKeyMap.get('second'))
   expect(tree.years[0].months[0].days[0].count).toBe(2)
+})
+
+it('reuses a local shooting day without folding invalid or zoned times into it', () => {
+  const series = [
+    photo('start', '2026-01-15T00:01'),
+    photo('missing', '2026-01-15T07:15:00', { metadataWarnings: ['NOT_UPLOADED'] }),
+    photo('end', '2026-01-15T23:59:59.999'),
+  ]
+  const tree = buildDateTree(series)
+  expect(tree.years[0].months[0].days[0]).toMatchObject({ id: '2026__01__15', count: 2 })
+  expect([...tree.photoKeyMap.values()]).toEqual(Array(3).fill('2026__01__15'))
+
+  for (const time of ['24:00', '12:61', '00:01:00+14:00', '23:59:59-12:00', '23:59:59Z']) {
+    const extra = photo('extra', '2026-01-15T' + time)
+    const mixed = buildDateTree([...series, extra])
+    expect(mixed.photoKeyMap.get('extra')).toBe(buildDateTree([extra]).photoKeyMap.get('extra'))
+  }
+})
+
+it('reads the local year once per shooting day for interleaved camera times', () => {
+  const photos = Array.from({ length: 120 }, (_, i) =>
+    photo(String(i), `2026-01-${15 + (i % 2)}T12:${String(Math.floor(i / 2)).padStart(2, '0')}:00`)
+  )
+  const readYear = vi.spyOn(Date.prototype, 'getFullYear')
+  try {
+    const tree = buildDateTree(photos)
+    expect(readYear).toHaveBeenCalledTimes(2)
+    expect(tree.years[0].months[0].days.map((day) => day.count)).toEqual([60, 60])
+  } finally {
+    readYear.mockRestore()
+  }
 })
 
 it.each([

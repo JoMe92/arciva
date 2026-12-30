@@ -56,6 +56,11 @@ function layoutFor(photos: Photo[]) {
   return layout
 }
 
+/** Only an already indexed list has known positions. A filtered grid needs its own. */
+export function cachedFilePositions(photos: Photo[]): ReadonlyMap<string, number> | undefined {
+  return layouts.get(photos)?.positions
+}
+
 export function indexPhotos(photos: Photo[]) {
   const layout = layoutFor(photos)
   const { positions } = layout

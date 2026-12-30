@@ -37,6 +37,7 @@ const stacked = new WeakMap<Photo, Photo>()
 
 /** One photo for each pair of JPEG and RAW. */
 export function stackPairs(photos: Photo[], index = indexPhotos(photos)): Photo[] {
+  if (!index.pairs.size) return photos
   const displayType = t('JPEG + RAW')
   const shown: Photo[] = []
   for (const photo of photos) {

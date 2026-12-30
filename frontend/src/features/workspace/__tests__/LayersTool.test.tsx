@@ -15,6 +15,7 @@ import { useLayerKeys } from '../layers/useLayerKeys'
 import { useLocalEdits, type LocalEdits } from '../layers/useLocalEdits'
 import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
 import type { Layer } from '../layers/types'
+import { NEW_EDITS } from '../../../shared/api/newEdits'
 import { askLibraryFirst, type Answer } from '../../../shared/api/send'
 
 const api = vi.hoisted(() => ({
@@ -660,8 +661,8 @@ it('finds portrait areas only on request and keeps the selected areas as editabl
   onTestFinished,
 }) => {
   const sendRequest = vi.fn<Answer>()
-  const server: Answer = (url, init) =>
-    url.endsWith('/features') ? Promise.resolve(Response.json({})) : sendRequest(url, init)
+  const server: Answer = async (url, init) =>
+    url.endsWith('/features') ? Response.json({ features: [NEW_EDITS] }) : sendRequest(url, init)
   askLibraryFirst(Promise.resolve(server))
   onTestFinished(() => askLibraryFirst(null))
   sendRequest.mockResolvedValueOnce(

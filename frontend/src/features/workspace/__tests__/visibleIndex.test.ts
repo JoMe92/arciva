@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { stackPairs } from '../photoChanges'
+import { indexPhotos, orderPhotos } from '../projectIndex'
 import { createVisibleIndex } from '../visibleIndex'
 import type { Photo } from '../types'
 
@@ -18,6 +20,44 @@ const photo = (id: string): Photo => ({
   thumbSrc: '/' + id,
   picked: false,
   metadataWarnings: [],
+})
+
+it('shares project positions when all files are visible, including after clearing a filter', () => {
+  const files = [photo('a'), photo('b'), photo('c')]
+  const project = indexPhotos(files)
+  const index = createVisibleIndex()
+  const all = index(stackPairs(files, project), null)
+  expect(all.positions).toBe(project.positions)
+
+  const filtered = index([files[2], files[0]], null)
+  expect([...filtered.positions]).toEqual([
+    ['c', 0],
+    ['a', 1],
+  ])
+  expect(index(files, null).positions).toBe(project.positions)
+
+  const ordered = orderPhotos(files, ['c', 'b', 'a'])
+  const sorted = index(ordered, null)
+  expect(sorted.positions).toBe(indexPhotos(ordered).positions)
+  expect(sorted.positions.get('c')).toBe(0)
+  expect(all.positions.get('c')).toBe(2)
+  expect(all.positions.get('b')).toBe(1)
+})
+
+it('indexes collapsed pairs in display order without moving the project files', () => {
+  const jpeg = { ...photo('jpg'), pairId: 'p', pairedAssetId: 'raw' }
+  const raw = { ...photo('raw'), type: 'RAW' as const, pairId: 'p', pairedAssetId: 'jpg' }
+  const files = [jpeg, photo('single'), raw]
+  const project = indexPhotos(files)
+  const index = createVisibleIndex()
+  const grouped = index(stackPairs(files, project), null)
+  expect([...grouped.positions]).toEqual([
+    ['single', 0],
+    ['raw', 1],
+  ])
+  expect(grouped.smallPictures).toEqual(['/single', '/raw'])
+  expect(index(files, null).positions).toBe(project.positions)
+  expect(project.positions.get('raw')).toBe(2)
 })
 
 it('keeps positions and thumbnail paths across marks and counts each new pick once', () => {

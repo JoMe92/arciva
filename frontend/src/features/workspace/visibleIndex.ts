@@ -1,18 +1,20 @@
 import { scaleOf, type DateScale } from '../../shared/dateScale'
 import { isNotUploaded } from './photoFacts'
 import { photoDate } from './photoFinder'
+import { cachedFilePositions } from './projectIndex'
 import type { Photo } from './types'
 
 type Scale = 'auto' | DateScale | null
 
 function build(photos: Photo[], scale: Scale) {
+  const shared = cachedFilePositions(photos)
   const positions = new Map<string, number>()
   const smallPictures: string[] = []
   let missingCount = 0
   let picked = 0
   let hasServerPhotos = false
   photos.forEach((photo, index) => {
-    positions.set(photo.id, index)
+    if (!shared) positions.set(photo.id, index)
     if (photo.thumbSrc) smallPictures.push(photo.thumbSrc)
     if (isNotUploaded(photo)) missingCount++
     if (photo.picked) picked++
@@ -22,7 +24,7 @@ function build(photos: Photo[], scale: Scale) {
   return {
     photos,
     scale,
-    positions,
+    positions: shared ?? positions,
     smallPictures,
     missingCount,
     picked,

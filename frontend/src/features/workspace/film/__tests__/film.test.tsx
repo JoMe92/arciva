@@ -154,7 +154,7 @@ const toolProps = (changes: Partial<FilmToolProps> = {}): FilmToolProps => ({
   forSelection: true,
   busy: false,
   onDevelop: vi.fn(),
-  undeveloped: 1,
+  countUndeveloped: () => 1,
   onDevelopAll: vi.fn(),
   onChange: vi.fn(),
   onLive: vi.fn(),
@@ -183,13 +183,15 @@ describe('FilmTool', () => {
   beforeEach(() => localStorage.clear())
 
   it('takes one line for photos that are not film, and remembers who opens it', () => {
-    const props = toolProps({ selectionCount: 3 })
+    const countUndeveloped = vi.fn(() => 36)
+    const props = toolProps({ selectionCount: 3, countUndeveloped })
     const { unmount } = render(tool(props))
     expect(group()).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('button', { name: 'Auto' })).toBeNull()
 
     fireEvent.click(group())
     fireEvent.click(screen.getByRole('radio', { name: 'B&W' }))
+    expect(countUndeveloped).not.toHaveBeenCalled()
     fireEvent.click(button('Develop 3 photos'))
     expect(props.onDevelop).toHaveBeenCalledWith('bw')
 
@@ -217,7 +219,7 @@ describe('FilmTool', () => {
 
   it('develops all shown scans', () => {
     openFilmTool(null)
-    const props = toolProps({ undeveloped: 36 })
+    const props = toolProps({ countUndeveloped: () => 36 })
     render(tool(props))
     fireEvent.click(button('Develop all 36 photos shown'))
     expect(props.onDevelopAll).toHaveBeenCalled()

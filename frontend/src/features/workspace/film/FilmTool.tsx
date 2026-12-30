@@ -68,7 +68,7 @@ export type FilmToolProps = {
   busy: boolean
   onDevelop: (kind: FilmKind | null, part?: FilmPart) => void
   /** How many of the shown photos are not developed. */
-  undeveloped: number
+  countUndeveloped: () => number
   onDevelopAll: () => void
   onChange: (updater: (prev: QuickFixState) => QuickFixState, description?: string) => void
   /** Shows a state that is not saved yet, or the saved one again. */
@@ -140,9 +140,10 @@ export function useFindFrame(): (() => void) | undefined {
 }
 
 function Undeveloped(props: FilmToolProps) {
-  const { busy, onDevelop, selectionCount, forSelection, undeveloped } = props
+  const { busy, onDevelop, selectionCount, forSelection } = props
   const [kind, setKind] = useState<FilmKind | 'auto'>('auto')
   const several = forSelection && selectionCount > 1
+  const undeveloped = several ? 0 : props.countUndeveloped()
   return (
     <div className="space-y-3">
       <p className="text-xs text-text-muted">
@@ -170,7 +171,7 @@ function Undeveloped(props: FilmToolProps) {
             ? t('Develop {selectionCount}', { selectionCount: countLabel(selectionCount) })
             : t('Develop photo')}
       </button>
-      {!several && undeveloped > 1 ? (
+      {undeveloped > 1 ? (
         <button
           type="button"
           disabled={busy}

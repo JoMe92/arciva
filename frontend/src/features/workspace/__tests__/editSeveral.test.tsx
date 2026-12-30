@@ -273,3 +273,20 @@ it('keeps positions across ratings and moves the next photo up after rejection',
     await act(() => openOutbox(null))
   }
 })
+
+it('checks the film of other photos only when the development tool needs them', async () => {
+  const film = vi.spyOn(ProjectEdits.prototype, 'filmKind')
+  await openSmallProject(
+    [file('scan'), file('second'), file('clip'), file('local')].map((p) => ({
+      ...p,
+      original_filename: p.id === 'clip' ? 'clip.mp4' : p.original_filename,
+      on_phone: p.id === 'local',
+    }))
+  )
+  await key('d')
+  expect(film).not.toHaveBeenCalled()
+  await key('n')
+  expect(
+    await screen.findByRole('button', { name: 'Develop all 2 photos shown' })
+  ).toBeInTheDocument()
+})

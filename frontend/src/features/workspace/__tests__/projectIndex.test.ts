@@ -78,3 +78,53 @@ it('counts a stacked pair once and moves the entry when its RAW file arrives', (
       .years.map(({ year }) => year)
   ).toEqual(['2025'])
 })
+
+it('counts files before grouping and keeps processing separate from missing uploads', () => {
+  const missing = {
+    ...photo('a'),
+    status: 'UPLOADING' as const,
+    metadataWarnings: ['NOT_UPLOADED'],
+  }
+  const local = { ...photo('b'), onPhone: true, source: 'not-phone' as const }
+  const files = [missing, local]
+  const first = indexPhotos(files)
+  expect(first).toMatchObject({
+    uploaded: 1,
+    readyCount: 1,
+    phoneCount: 0,
+    hasWaiting: true,
+    photosWait: false,
+  })
+  const uploading = replacePhotos(files, new Map([['a', []]]), (old, metadataWarnings) => ({
+    ...old,
+    metadataWarnings,
+  }))
+  expect(indexPhotos(uploading)).toMatchObject({ uploaded: 2, photosWait: true })
+  const preview = replacePhotos(uploading, new Map([['a', '/a']]), (old, thumbSrc) => ({
+    ...old,
+    thumbSrc,
+  }))
+  expect(indexPhotos(preview)).toMatchObject({
+    readyCount: 1,
+    hasWaiting: false,
+    photosWait: false,
+  })
+  const processed = replacePhotos(
+    preview,
+    new Map([
+      ['a', true],
+      ['b', true],
+    ]),
+    (old) => ({ ...old, status: 'READY', source: 'phone' })
+  )
+  expect(indexPhotos(processed)).toMatchObject({ readyCount: 2, phoneCount: 2 })
+  expect(indexPhotos(processed).positions).toBe(indexPhotos(preview).positions)
+  const changed = replacePhotos(processed, new Map([['a', true]]), (old) => ({
+    ...old,
+    status: 'PROCESSING',
+    source: null,
+  }))
+  expect(indexPhotos(changed)).toMatchObject({ readyCount: 1, phoneCount: 1, hasWaiting: false })
+  expect(indexPhotos(processed)).toMatchObject({ readyCount: 2, phoneCount: 2 })
+  expect(first).toMatchObject({ uploaded: 1, readyCount: 1, phoneCount: 0 })
+})

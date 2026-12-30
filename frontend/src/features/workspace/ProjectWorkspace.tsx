@@ -116,13 +116,7 @@ import {
 } from './quickFixState'
 import { applyLook, onlySetsProfile, setsProfile, type Look } from './lookSteps'
 import PhotoWarnings from '../../components/PhotoWarnings'
-import {
-  buildMetadataRows,
-  buildPhotoFacts,
-  formatBytes,
-  isInWork,
-  isNotUploaded,
-} from './photoFacts'
+import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 import { createShared } from '../../shared/hooks/useShared'
 import { useSteady } from '../../shared/hooks/useSteady'
@@ -138,7 +132,7 @@ import ModalShell from '../../components/modals/ModalShell'
 import { isExpected, startImport, useImporting, useImportingInto } from '../hub/importPhotos'
 import { useChanges } from '../../shared/hooks/useChanges'
 import { useListRequests } from './useListRequests'
-import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges'
+import { mergeChanges, stackPairs, waitingLast } from './photoChanges'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
@@ -813,7 +807,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsavedInfo])
 
-  const finder = usePhotoFinder(id, photos)
+  const photoById = useMemo(() => indexPhotos(photos), [photos])
+  const { photosWait, uploaded, readyCount, phoneCount } = photoById
+  const finder = usePhotoFinder(id, readyCount)
   const photoOrder = finder.order
   const photoOrderRef = useRef(photoOrder)
   useLayoutEffect(() => {
@@ -981,7 +977,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const autoAdjustRef = useRef<(action: QuickFixAction) => void>(() => {})
 
   const ratedAtRef = useRef(0)
-  const photoById = useMemo(() => indexPhotos(photos), [photos])
   const [showJPEG, setShowJPEG] = useState(true)
   const [showRAW, setShowRAW] = useState(true)
   const [showVideos, setShowVideos] = useState(true)
@@ -1311,8 +1306,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           suggestions[photo.id]?.discard ? { ...photo, aiDiscard: true } : photo
         )
       : photos
-    return withFeedback(waitingLast(stackPairsEnabled ? stackPairs(marked) : marked), feedback.data)
-  }, [photos, stackPairsEnabled, suggestions, hasDiscards, feedback.data])
+    const grouped = stackPairsEnabled ? stackPairs(marked, photoById) : marked
+    return withFeedback(photoById.hasWaiting ? waitingLast(grouped) : grouped, feedback.data)
+  }, [photos, photoById, stackPairsEnabled, suggestions, hasDiscards, feedback.data])
 
   // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
@@ -1679,7 +1675,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** Follows every number of photos until all of them are known. */
   const soFar = photosComplete ? '' : ` ${t('so far')}`
-  const hasPhonePhotos = useMemo(() => photos.some((p) => p.source === 'phone'), [photos])
+  const hasPhonePhotos = phoneCount > 0
   const filterControls: WorkspaceFilterControls = {
     clientError: feedback.error && !isGone(feedback.error) ? feedback.error.message : undefined,
     clients:
@@ -1888,11 +1884,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown])
-
-  const photosWait = useMemo(
-    () => photos.some((photo) => isWaiting(photo) && !isNotUploaded(photo)),
-    [photos]
-  )
 
   // Custom events vom Grid
   useEffect(() => {
@@ -2672,22 +2663,28 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
   const filmOffered = analogTools || Boolean(currentFilm)
-  const undeveloped = useMemo(
-    () =>
-      filmOffered
-        ? visible.filter(
-            ({ id: photoId, type, onPhone }) =>
-              type !== 'VIDEO' && !onPhone && !projectEdits.filmKind(photoId)
-          )
-        : [],
-    [filmOffered, visible, projectEdits]
+  const undevelopedIds = useCallback(
+    (list: Photo[]) => {
+      const ids: string[] = []
+      for (const photo of list) {
+        if (photo.type !== 'VIDEO' && !photo.onPhone && !projectEdits.filmKind(photo.id))
+          ids.push(photo.id)
+      }
+      return ids
+    },
+    [projectEdits]
   )
+  // A closed tool needs no list. The count and the button use the same snapshot.
+  const undeveloped = useMemo(() => {
+    let ids: string[] | undefined
+    return () => (ids ??= undevelopedIds(visible))
+  }, [undevelopedIds, visible])
   const developAll = () => {
-    if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
+    if (allLoaded()) develop(undeveloped())
   }
   const developSelection = () => {
-    const chosen = undeveloped.filter(({ id: photoId }) => selectedPhotoIds.has(photoId))
-    if (chosen.length) develop(chosen.map((photo) => photo.id))
+    const chosen = undevelopedIds(selectedPhotos)
+    if (chosen.length) develop(chosen)
     else setNotice({ message: t('The selected photos are developed already.') })
   }
   const filmEdits = projectEdits.get
@@ -3362,7 +3359,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const projectOverview = useMemo(() => {
     if (!projectDetail) return null
     const info = { ...projectDetail, ...unsavedInfo }
-    const uploaded = photos.filter((photo) => !isNotUploaded(photo)).length
     return {
       title: projectName,
       description: info.note ?? '',
@@ -3372,7 +3368,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       assetCount: photosComplete ? uploaded : (projectDetail.asset_count ?? uploaded),
       createdAt: projectDetail.created_at ?? null,
     }
-  }, [projectDetail, unsavedInfo, projectName, photos, photosComplete])
+  }, [projectDetail, unsavedInfo, projectName, uploaded, photosComplete])
   const metadataLoading = Boolean(currentAssetId) && assetDetailFetching && !currentAssetDetail
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null
@@ -3859,7 +3855,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           forSelection: applyToSelection,
           busy: Boolean(developing),
           onDevelop: developOpenPhoto,
-          undeveloped: undeveloped.length,
+          countUndeveloped: () => undeveloped().length,
           onDevelopAll: developAll,
           onChange: applyQuickFixChange,
           onLive: handleLiveQuickFixChange,

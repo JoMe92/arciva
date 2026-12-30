@@ -6,11 +6,25 @@ import type { Photo } from './types'
 export const isWaiting = (photo: Photo) =>
   !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
 
-/** Only positions and grouping are shared across ratings. Values come from the caller's list. */
+/** Count files before pairing and filtering. A rating changes none of these totals. */
 function layoutOf(photos: Photo[]) {
   const positions = new Map<string, number>()
   const pairs = new Map<string, string>()
+  let readyCount = 0
+  let phoneCount = 0
+  let uploaded = 0
+  let hasWaiting = false
+  let photosWait = false
   photos.forEach((photo, i) => {
+    const missing = isNotUploaded(photo)
+    if (!missing) uploaded++
+    if (photo.status === 'READY') readyCount++
+    if (photo.source === 'phone') phoneCount++
+    if (isWaiting(photo)) {
+      // Missing uploads still go last, but no processing is in progress for them.
+      hasWaiting = true
+      if (!missing) photosWait = true
+    }
     positions.set(photo.id, i)
     if (photo.pairedAssetId) pairs.set(photo.id, photo.pairedAssetId)
   })
@@ -18,6 +32,11 @@ function layoutOf(photos: Photo[]) {
   return {
     positions,
     pairs,
+    readyCount,
+    phoneCount,
+    uploaded,
+    hasWaiting,
+    photosWait,
     /** All displayed files before the filters. RAWs and JPEGs may count as one. */
     dates(displayed: Photo[], paired: boolean) {
       if (!last || last.paired !== paired) last = { paired, tree: buildDateTree(displayed) }
@@ -28,12 +47,17 @@ function layoutOf(photos: Photo[]) {
 
 const layouts = new WeakMap<Photo[], ReturnType<typeof layoutOf>>()
 
-export function indexPhotos(photos: Photo[]) {
+function layoutFor(photos: Photo[]) {
   let layout = layouts.get(photos)
   if (!layout) {
     layout = layoutOf(photos)
     layouts.set(photos, layout)
   }
+  return layout
+}
+
+export function indexPhotos(photos: Photo[]) {
+  const layout = layoutFor(photos)
   const { positions } = layout
   return {
     ...layout,
@@ -66,7 +90,9 @@ export function replacePhotos<T>(
   apply: (photo: Photo, change: T) => Photo
 ): Photo[] {
   if (!changes.size) return photos
-  const { positions } = indexPhotos(photos)
+  const layout = layoutFor(photos)
+  const { positions } = layout
+  let { readyCount, phoneCount } = layout
   let result = photos
   let reuse = true
   for (const [id, change] of changes) {
@@ -78,7 +104,15 @@ export function replacePhotos<T>(
     if (result === photos) result = photos.slice()
     result[index] = after
     reuse &&= samePlace(before, after)
+    // Processing can finish after the thumbnail arrives, without moving the photo.
+    if (before.status !== after.status)
+      readyCount += Number(after.status === 'READY') - Number(before.status === 'READY')
+    if (before.source !== after.source)
+      phoneCount += Number(after.source === 'phone') - Number(before.source === 'phone')
   }
-  if (reuse && result !== photos) layouts.set(result, layouts.get(photos)!)
+  if (reuse && result !== photos) {
+    const unchanged = readyCount === layout.readyCount && phoneCount === layout.phoneCount
+    layouts.set(result, unchanged ? layout : { ...layout, readyCount, phoneCount })
+  }
   return result
 }

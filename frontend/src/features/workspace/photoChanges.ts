@@ -1,7 +1,7 @@
 import type { AssetListItem, PhotoOrder } from '../../shared/api/assets'
 import type { Photo } from './types'
 import { t } from '../../shared/i18n'
-import { isWaiting, replacePhotos } from './projectIndex'
+import { indexPhotos, isWaiting, replacePhotos } from './projectIndex'
 
 export { isWaiting } from './projectIndex'
 
@@ -16,8 +16,7 @@ export function waitingLast(photos: Photo[]): Photo[] {
 const stacked = new WeakMap<Photo, Photo>()
 
 /** One photo for each pair of JPEG and RAW. */
-export function stackPairs(photos: Photo[]): Photo[] {
-  const waiting = new Set(photos.filter(isWaiting).map((photo) => photo.id))
+export function stackPairs(photos: Photo[], index = indexPhotos(photos)): Photo[] {
   const displayType = t('JPEG + RAW')
   const shown: Photo[] = []
   for (const photo of photos) {
@@ -26,8 +25,9 @@ export function stackPairs(photos: Photo[]): Photo[] {
       shown.push(photo)
     } else if (photo.type === 'JPEG') {
       // The JPEG is ready long before its RAW file, and is shown until then.
-      if (waiting.has(partner)) shown.push({ ...photo, isStacked: false })
-    } else if (!waiting.has(photo.id)) {
+      const raw = index.hasWaiting && index.get(partner)
+      if (raw && isWaiting(raw)) shown.push({ ...photo, isStacked: false })
+    } else if (!isWaiting(photo)) {
       let pair = stacked.get(photo)
       if (!pair || pair.displayType !== displayType) {
         pair = { ...photo, displayType, isStacked: true }

@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
-import ProjectWorkspace from '../ProjectWorkspace'
+import ProjectWorkspace, { mapAssetToPhoto } from '../ProjectWorkspace'
+import * as grid from '../../../shared/api/gridImages'
 import * as changes from '../photoChanges'
 import * as payload from '../edits/payload'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
@@ -164,7 +165,35 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('keeps the previous grid choices for a partial update and replaces them together', () => {
+  const [file] = files(1)
+  const first = mapAssetToPhoto({ ...file, thumb_url: '/s', grid_url: '/l' })
+  const partial = mapAssetToPhoto({ ...file, thumb_url: '/new' }, first)
+  expect(partial.gridImages).toBe(first.gridImages)
+  const next = mapAssetToPhoto({ ...file, medium_url: '/m', grid_url: '/new-l' }, partial)
+  expect(grid.gridSrcSet(next.gridImages!)).toMatch(/\/m 512w, .*\/new-l 1024w$/)
+})
+
 for (const phone of [false, true]) {
+  it(`formats preview choices only for mounted tiles, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    const format = vi.spyOn(grid, 'gridSrcSet')
+    const items = files(4000).map((file) => ({
+      ...file,
+      thumb_url: `/${file.id}/small`,
+      grid_url: `/${file.id}/large`,
+    }))
+    serve(items.length)
+    open()
+    await act(async () => first(items.slice(0, FIRST_PHOTOS)))
+    await screen.findByText(phone ? '100 photos so far' : /of 100 so far/)
+    await act(async () => complete(items))
+    await waitFor(() => expect(screen.queryByText(/so far/)).toBeNull())
+    expect(format).toHaveBeenCalled()
+    expect(format.mock.calls.length).toBeLessThan(items.length / 2)
+    expect(format.mock.results.some(({ value }) => value?.includes('/large 1024w'))).toBe(true)
+  })
+
   it(`opens the exact shot from the library after it loads, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)
     serve(TOTAL)

@@ -73,7 +73,7 @@ import { isBroken, isNotUploaded, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import { useMayDrawEdits } from '../../../shared/hooks/useFastScroll'
-import { gridSizes } from '../../../shared/api/gridImages'
+import { gridSizes, gridSrcSet } from '../../../shared/api/gridImages'
 import { GridPicture, PhotoArea } from '../../../shared/components/GridPicture'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
@@ -576,6 +576,11 @@ const GridImage = memo(function GridImage({
   fit: 'object-cover' | 'object-contain'
 }) {
   const history = useContext(ImageHistory)
+  // The list can outlive the grid. Keep the formatted URLs only on mounted tiles.
+  const srcSet = useMemo(
+    () => (photo.gridImages ? gridSrcSet(photo.gridImages) : undefined),
+    [photo.gridImages]
+  )
   // Eviction of an old address must not remove edits from a tile still in view.
   const [loaded, setLoaded] = useState<{
     thumb: Photo['thumbSrc']
@@ -601,7 +606,7 @@ const GridImage = memo(function GridImage({
           setLoaded({ thumb: photo.thumbSrc, src, history })
         }}
         src={photo.thumbSrc ?? undefined}
-        srcSet={photo.gridSrcSet ?? undefined}
+        srcSet={srcSet}
         sizes={gridSizes(
           side,
           side,

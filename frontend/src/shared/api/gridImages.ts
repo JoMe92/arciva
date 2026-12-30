@@ -1,31 +1,42 @@
 import { connection } from '../imageConnection'
 import { withBase } from './base'
 
-/** Grid files are limited by their long edge. Width descriptors are always horizontal. */
-export function gridSrcSet(item: {
+export type GridImages = {
   thumb_url?: string | null
   medium_url?: string | null
   grid_url?: string | null
   width?: number | null
   height?: number | null
-}): string | undefined {
-  const { width, height } = item
-  const sizes = [
-    [item.thumb_url, 256],
-    [item.medium_url, 512],
-    [item.grid_url, 1024],
-  ] as const
-  const entries = new Map<number, string>()
-  for (const [url, edge] of sizes) {
-    if (!url) continue
-    // Same rounding as photo::fit. Small originals are never enlarged.
-    const pixels =
-      width && height
-        ? Math.max(1, Math.round(width * Math.min(1, edge / Math.max(width, height))))
-        : edge
-    if (!entries.has(pixels)) entries.set(pixels, `${withBase(url)} ${pixels}w`)
-  }
-  return entries.size > 1 ? [...entries.values()].join(', ') : undefined
+}
+
+/** Grid files are limited by their long edge. Width descriptors are always horizontal. */
+function pixels({ width, height }: GridImages, edge: number) {
+  // Same rounding as photo::fit. Small originals are never enlarged.
+  return width && height
+    ? Math.max(1, Math.round(width * Math.min(1, edge / Math.max(width, height))))
+    : edge
+}
+
+/** Keep only the inputs for a tile, never the asset with all its edits. */
+export function gridImages(item: GridImages): GridImages | null {
+  const { thumb_url, medium_url, grid_url, width, height } = item
+  const first = thumb_url ? 256 : medium_url ? 512 : 1024
+  const last = grid_url ? 1024 : medium_url ? 512 : 256
+  // Widths grow monotonically. If the extremes coincide there is no choice.
+  if (first >= last || pixels(item, first) === pixels(item, last)) return null
+  return { thumb_url, medium_url, grid_url, width, height }
+}
+
+export function gridSrcSet(item: GridImages): string | undefined {
+  const small = item.thumb_url ? pixels(item, 256) : 0
+  const medium = item.medium_url ? pixels(item, 512) : 0
+  const large = item.grid_url ? pixels(item, 1024) : 0
+  const entries: string[] = []
+  if (small) entries.push(`${withBase(item.thumb_url)} ${small}w`)
+  if (medium && medium !== small) entries.push(`${withBase(item.medium_url)} ${medium}w`)
+  if (large && large !== medium && large !== small)
+    entries.push(`${withBase(item.grid_url)} ${large}w`)
+  return entries.length > 1 ? entries.join(', ') : undefined
 }
 
 /** How wide the picture itself is, including the part cropped off by object-cover. */

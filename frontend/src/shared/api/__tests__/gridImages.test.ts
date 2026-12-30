@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gridSizes, gridSrcSet } from '../gridImages'
+import { gridImages, gridSizes, gridSrcSet } from '../gridImages'
 
 describe('gridSrcSet', () => {
   it('offers every size that exists', () => {
@@ -24,6 +24,15 @@ it('uses the rounded width of upright derivatives and never enlarges a small pho
   )
   expect(gridSrcSet({ ...files, width: 400, height: 300 })).toMatch(/\/s 256w, .*\/m 400w$/)
   expect(gridSrcSet({ ...files, width: 150, height: 200 })).toBeUndefined()
+})
+
+it('keeps only the image inputs and only when two distinct widths are available', () => {
+  const item = { ...files, width: 4000, height: 6000, metadata_state: { edits: {} } }
+  expect(gridImages(item)).toEqual({ ...files, width: 4000, height: 6000 })
+  expect(gridImages({ ...files, width: 2, height: 12000 })).toBeNull()
+  expect(gridImages({ ...files, thumb_url: null, width: 400, height: 300 })).toBeNull()
+  expect(gridImages({ grid_url: '/l' })).toBeNull()
+  expect(gridImages({})).toBeNull()
 })
 
 describe('gridSizes', () => {

@@ -40,7 +40,7 @@ RUN case "$TARGETARCH" in \
 
 # Not Debian: it leaves many known vulnerabilities open until its next version. Wolfi has
 # the current version of each package, for the C library that Python packages expect.
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:0832f44406b8c9adac5783a829e2cae1daa7a7f32f56e61135f13151995385fc AS base
+FROM cgr.dev/chainguard/wolfi-base:latest@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22 AS base
 # Only what runs. The database needs time zones, the entrypoint gives up its rights, and
 # a graphics card is found with Vulkan. Its driver comes from outside.
 RUN apk upgrade --no-cache \

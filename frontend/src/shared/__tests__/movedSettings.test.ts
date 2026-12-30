@@ -70,10 +70,14 @@ afterEach(() => window.localStorage.clear())
 
 it('takes the settings along, and nothing of an account', () => {
   window.localStorage.setItem('arciva-theme-mode', 'dark')
+  window.localStorage.setItem('workspace-layer-effects', 'on')
+  window.localStorage.setItem('workspace-hidden-effects', '["orton"]')
   window.localStorage.setItem('stoneTrail:archive', '["p1"]')
   window.localStorage.setItem('arciva:unsaved:u1:page', '[]')
   const moved = settingsToMove()
   expect(moved['arciva-theme-mode']).toBe('dark')
+  expect(moved['workspace-layer-effects']).toBe('on')
+  expect(moved['workspace-hidden-effects']).toBe('["orton"]')
   // The next page has to forget an older choice.
   expect(moved['arciva-language']).toBeNull()
   expect(Object.keys(moved).filter((key) => !MOVES.includes(key))).toEqual([])

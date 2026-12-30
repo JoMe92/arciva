@@ -67,7 +67,7 @@ export default function GalleryPage() {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={gallery?.title ?? t('Gallery')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="page flex min-h-full flex-col gap-4">
+        <div className="page @container/gallery flex min-h-full flex-col gap-4">
           {compact ? null : (
             <Link to="/galleries" className="btn btn--plain -ml-3 self-start">
               <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
@@ -267,12 +267,15 @@ function Open({ gallery, received }: { gallery: GalleryDetail; received: boolean
       <div
         className={
           gallery.visitors.length || talks
-            ? 'grid grid-cols-1 items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]'
+            ? 'grid grid-cols-1 items-start gap-x-6 gap-y-4 @4xl/gallery:grid-cols-[minmax(0,1fr)_22rem] @4xl/gallery:grid-rows-[auto_1fr]'
             : ''
         }
       >
         {gallery.visitors.length ? (
-          <section aria-labelledby="gallery-visitors" className="space-y-2 lg:col-start-2">
+          <section
+            aria-labelledby="gallery-visitors"
+            className="space-y-2 @4xl/gallery:col-start-2"
+          >
             <h2 id="gallery-visitors" className="text-title2">
               {t('Visitors')}
             </h2>
@@ -320,7 +323,7 @@ function Open({ gallery, received }: { gallery: GalleryDetail; received: boolean
 
         <section
           aria-labelledby="gallery-photos"
-          className="min-w-0 space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+          className="@container/photos min-w-0 space-y-3 @4xl/gallery:col-start-1 @4xl/gallery:row-span-2 @4xl/gallery:row-start-1"
         >
           <h2 id="gallery-photos" className="text-title2">
             {t('Shared photos')}
@@ -378,7 +381,7 @@ function Open({ gallery, received }: { gallery: GalleryDetail; received: boolean
             </div>
           ) : null}
           {shown.length ? (
-            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
+            <ul className="grid grid-cols-3 gap-1.5 @sm/photos:grid-cols-4 @xl/photos:grid-cols-6">
               {shown.map((photo) => (
                 <li key={photo.number}>
                   <Tile
@@ -410,7 +413,7 @@ function Open({ gallery, received }: { gallery: GalleryDetail; received: boolean
         </section>
 
         {talks ? (
-          <section aria-labelledby="gallery-talk" className="space-y-3 lg:col-start-2">
+          <section aria-labelledby="gallery-talk" className="space-y-3 @4xl/gallery:col-start-2">
             <h2 id="gallery-talk" className="text-title2">
               {t('About the whole gallery')}
             </h2>

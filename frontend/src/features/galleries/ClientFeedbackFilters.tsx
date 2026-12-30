@@ -119,9 +119,9 @@ export function ClientFeedbackFilters({
   const set = (patch: ClientFilter) => onChange({ ...value, ...patch })
   const numberOf = (text: string) => (text === '' ? undefined : Number(text))
   return (
-    <fieldset className="min-w-0 space-y-3">
+    <fieldset className="@container min-w-0 space-y-3">
       <legend className={hideLegend ? 'sr-only' : 'field-label'}>{t('Client feedback')}</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 @md:grid-cols-2">
         {!fixedGallery && (galleries.length > 0 || value.gallery) ? (
           <Field label={t('Gallery')}>
             {(field) => (

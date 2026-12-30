@@ -358,21 +358,21 @@ function RequestBadge({ photo, compact }: { photo: Photo; compact?: boolean }) {
     <span
       title={label}
       aria-hidden="true"
-      className={`badge badge--photo pointer-events-none absolute ${compact ? 'left-1/2 top-1 -translate-x-1/2' : 'bottom-1 left-1'}`}
+      className={`badge badge--photo pointer-events-none absolute max-w-full flex-wrap justify-center gap-0.5 px-1 ${compact ? 'left-1/2 top-1 -translate-x-1/2' : 'bottom-1 left-1'}`}
     >
       {type}
       {ratings.length ? (
-        <>
+        <span className="inline-flex items-center gap-0.5">
           <PeopleIcon className="h-4 w-4" />
           {stars || ratings.length}
           {stars ? <StarIcon filled className="h-3 w-3" /> : null}
-        </>
+        </span>
       ) : null}
       {open ? (
-        <>
+        <span className="inline-flex items-center gap-0.5">
           <CommentIcon className="h-4 w-4" />
           {open}
-        </>
+        </span>
       ) : null}
     </span>
   )

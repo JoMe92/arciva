@@ -36,22 +36,22 @@ export default function ActiveFilters({
     <div
       role="group"
       aria-label={t('Active filters')}
-      className={`flex items-center gap-2 text-footnote text-text ${
+      className={`@container/filters flex items-center gap-2 text-footnote text-text ${
         inRow
           ? 'min-w-40 flex-1 basis-0 rounded-full bg-surface-muted pl-3'
           : 'shrink-0 rounded-card border border-primary bg-surface-muted py-1 pl-3 pr-1'
       } ${className}`}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 sm:contents">
-        <FilterIcon className="h-4 w-4 shrink-0 max-sm:hidden" aria-hidden="true" />
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 @lg/filters:contents">
+        <FilterIcon className="h-4 w-4 shrink-0 @max-lg/filters:hidden" aria-hidden="true" />
         {summary ? (
-          <span className="max-w-[40%] shrink-0 truncate font-semibold max-sm:max-w-none">
+          <span className="max-w-[40%] shrink-0 truncate font-semibold @max-lg/filters:max-w-none">
             {summary}
           </span>
         ) : null}
         {/* One line on a phone, however many filters there are. */}
         <div
-          className={`flex min-w-0 flex-1 gap-2 overflow-x-auto max-sm:contents ${inRow ? 'no-scrollbar px-1' : 'p-1 lg:flex-wrap'}`}
+          className={`flex min-w-0 flex-1 gap-2 overflow-x-auto @max-lg/filters:contents ${inRow ? 'no-scrollbar px-1' : 'p-1 @3xl/filters:flex-wrap'}`}
         >
           {filters.map(({ label, onRemove }) => (
             <button
@@ -64,7 +64,7 @@ export default function ActiveFilters({
                 clearRef.current?.focus()
                 onRemove()
               }}
-              className="btn btn--secondary btn--compact whitespace-nowrap max-lg:max-w-none"
+              className="btn btn--secondary btn--compact whitespace-nowrap @max-3xl/filters:max-w-none"
             >
               <span className="max-w-48 truncate">{label}</span>
               <span aria-hidden="true">×</span>
@@ -79,10 +79,10 @@ export default function ActiveFilters({
         onClick={onClear}
         aria-label={t('Clear all')}
         title={t('Clear all')}
-        className="btn btn--plain btn--compact whitespace-nowrap max-sm:w-control max-sm:px-0"
+        className="btn btn--plain btn--compact whitespace-nowrap @max-lg/filters:w-control @max-lg/filters:px-0"
       >
-        <span className="max-sm:hidden">{t('Clear all')}</span>
-        <span aria-hidden="true" className="text-headline sm:hidden">
+        <span className="@max-lg/filters:hidden">{t('Clear all')}</span>
+        <span aria-hidden="true" className="text-headline @lg/filters:hidden">
           ×
         </span>
       </button>

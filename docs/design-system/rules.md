@@ -5,7 +5,7 @@ Every rule of the design system in one sentence, with a number. Use the number w
 > The header of the trash has two filled buttons. Breaks BTN-1.
 
 - The pages behind **More** explain a rule and show how it is built. If a page and this list say different things, that is a [finding](findings.md).
-- **Check** says what notices a breach. A name such as `rules.test.ts` is a test that fails. *Audit* is the walk of [tools/ux-audit](../../tools/ux-audit/README.md), which measures every page on four screens. *Eye* means that only a person can see it: these are the rules a [review](reviewing.md) has to look at.
+- **Check** says what notices a breach. A name such as `rules.test.ts` is a test that fails. *Audit* is the walk of [tools/ux-audit](../../tools/ux-audit/README.md), which checks the app and public gallery at several screen sizes. *Eye* means that only a person can see it: these are the rules a [review](reviewing.md) has to look at.
 - A number is never used again. A rule that is given up moves to [the end](#given-up). A new rule gets the next free number of its letters.
 - The [specifications](../../openspec/specs) come before these rules. A rule that repeats a specification names it.
 
@@ -246,6 +246,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | PHOTO-9 | An open photo looks and works the same wherever it was opened from | [Photos](patterns.md#photos) | Eye |
 | PHOTO-10 | In a strip of photos, at least two are in sight on each side of the open one, as far as there is room. The strip moves only as far as that needs, so that a click in it does not take the next photo away from under the pointer | [Photos](patterns.md#photos) | Eye |
 | PHOTO-11 | At 100 %, one pixel of the photo is exactly one pixel of the screen, also on a screen with 1.5 or 2 pixels per point | [Photos](patterns.md#photos) | `photoPixels.test.ts` |
+| PHOTO-12 | The first view of a shared gallery lets visitors open a photo without scrolling and shows a single photo in full, as specified in `shared-galleries` | [Shared gallery for visitors](screens.md#shared-gallery-for-visitors) | `VisitorPage.test.tsx`, Audit, Eye |
 
 ## Mouse, finger and keys
 

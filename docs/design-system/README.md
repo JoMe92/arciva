@@ -16,6 +16,7 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | Choose a button, menu, value or disclosure | [Decide from the result](controls.md#decide-from-the-result) | [Menu](components.md#menu) | BTN-2, BTN-9, MENU-5, MENU-12, FORM-20 |
 | Group controls without a second frame | [One frame per group](controls.md#one-frame-per-group) | [Lists and data](components.md#lists-and-data) | LIST-3, LIST-6, LAY-16, KEY-3 |
 | Find and open photos | [Library](screens.md#library) | [Grid](interactions.md#a-photo-in-a-grid) | FORM-10, INPUT-2, NAV-8 |
+| Present a gallery by link | [Shared gallery for visitors](screens.md#shared-gallery-for-visitors) | [Cards and tiles](components.md#cards-and-tiles) | PHOTO-12, BTN-1, FB-12 |
 | Act on a selection | [Two photos in the library](designing.md#two-photos-in-the-library) | [Selection](components.md#selection) | SEL-5, SEL-6, SEL-9, UNDO-1 |
 | Edit a photo | [Exposure in a project](designing.md#exposure-in-a-project) | [Editing](interactions.md#editing) | SCREEN-8, EDIT-2, EDIT-5, EDIT-20, SAVE-9 |
 | Ask for a value or a decision | [Dialogs](patterns.md#dialogs) | [Fields](components.md#fields) | DLG-7, DLG-10, FORM-2, FORM-8 |
@@ -95,6 +96,7 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 - [ ] Keeps its height and place when something in it is chosen, and moves nothing else
 - [ ] Is at least 44 px high for fingers, 36 px in bars for a mouse
 - [ ] Fits at 360, 390, 844×390 (phone on its side), 1024 and 1440 px
+- [ ] A shared link shows the whole photo for a single image or the start of the series. A visitor can open a photo without scrolling (PHOTO-12)
 - [ ] Still works with text at 200 % and with reduced motion
 - [ ] Wording follows [the rules](patterns.md#wording)
 - [ ] Was tried without a connection and with a slow one: nothing is lost, and the message helps

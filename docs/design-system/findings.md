@@ -8,6 +8,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
 - D186 to D201 and D205 to D209 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 and D210 to D218 come from the reviews after it.
+- D280 to D285 come from the visitor review on 30 December 2026 at `9b7ddb3e5`. It used a test gallery on the development server and compared the first view at five sizes.
 
 ## Open
 
@@ -233,6 +234,12 @@ Four more are not about the interface, and so have no number:
 | D68 | Medium | One thing had several names: "Clear all filters", "Previous image", "Change date", "Move back to the projects", "Stack RAW pairs" beside "Clear all", "Previous photo", "Change capture date", "Unarchive", "Stack RAW and JPEG pairs" | WORD-7 · [Wording](patterns.md#wording) | `words.test.ts` |
 | D71 | Low | A collage had a button for deleting below its tile, while every other tile and row has a menu | LIST-2, MENU-1 · [Menu](components.md#menu) | `Creations.test.tsx` |
 | D263 | High | With Edit all, changing only a painted or detected mask could replace gradients on other photos | EDIT-20, SEL-9 · [Layers and masks](interactions.md#layers-and-masks) | `layerState.test.ts` |
+| D280 | Medium | A gallery banner showed only 20% of a portrait at 1440 × 900. Visitors had to scroll past the instructions to open the photo | P1, PHOTO-12 · [Shared gallery for visitors](screens.md#shared-gallery-for-visitors) | `VisitorPage.test.tsx`, Audit, Eye |
+| D281 | High | “Selected 0” told visitors to tap a circle on a photo when all photos were hidden. They could start selecting with no photos in sight | FB-12 · [Empty page](components.md#empty-page) | `VisitorPage.test.tsx` |
+| D282 | Medium | “Send comment”, “Send selection” and “Done” could all be filled on the visitor page | P2, BTN-1, BTN-11 · [Button](components.md#button) | `VisitorPage.test.tsx`, Audit, Eye |
+| D283 | Medium | At 360 px a long studio name cut off the verb on the German button for sending a selection | WORD-8 · [Text](foundations.md#text) | `VisitorPage.test.tsx`, Eye |
+| D284 | Medium | When the cover failed to load, visitors saw a blank area with a broken image symbol and no way to retry | PHOTO-7 · [Cards and tiles](components.md#cards-and-tiles) | `VisitorPage.test.tsx` |
+| D285 | Low | The visible label of the gallery comment field disappeared as soon as the visitor started typing | FORM-1, FORM-15 · [Fields](components.md#fields) | `VisitorPage.test.tsx`, Eye |
 
 ## Which pull request repaired what
 

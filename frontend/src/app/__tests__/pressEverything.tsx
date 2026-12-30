@@ -86,10 +86,11 @@ function chooseFiles() {
 const isWithServer = (href: string) =>
   WITH_SERVER.some((page) => new URL(href).pathname.startsWith(page.replace(/^(\/[^/]+).*/, '$1')))
 
-/** What leads to a server, as "what was pressed: what it wanted". Begins after pressing `first`. */
-async function pressEverything(path: string, first: string[]) {
-  const problems = new Set<string>()
-  const pressed = new Set<string>()
+type Search = { ways?: string[][]; pressed: Set<string>; problems: Set<string> }
+
+/** Continue where the last part stopped. The whole project page can exceed the time limit. */
+async function pressEverything(path: string, first: string[], search: Search) {
+  const { problems, pressed } = search
   const look = (after: string) => {
     for (const wish of [...outside.splice(0), ...refused.splice(0)])
       problems.add(`${after}: ${wish}`)
@@ -117,11 +118,15 @@ async function pressEverything(path: string, first: string[]) {
     }
   }
   chooseFiles()
-  await start([], true)
-  look(first.join(' → '))
-  // The newest first: what a menu has just shown is still there.
-  const ways = [...pressable().keys()].map((key) => [key])
-  while (ways.length) {
+  if (!search.ways) {
+    await start([], true)
+    look(first.join(' → '))
+    // The newest first: what a menu has just shown is still there.
+    search.ways = [...pressable().keys()].map((key) => [key])
+  }
+  const { ways } = search
+  const end = pressed.size + 100
+  while (ways.length && pressed.size < end) {
     const way = ways.pop()!
     const last = way.at(-1)!
     if (pressed.has(last)) continue
@@ -140,13 +145,25 @@ async function pressEverything(path: string, first: string[]) {
     if (window.location.pathname === path)
       for (const key of pressable().keys()) if (!before.has(key)) ways.push([...way, key])
   }
-  return { problems: [...problems], pressed: [...pressed] }
 }
 
 /** `among` is some of what has to be pressed, or it has not seen much and says nothing. */
-export const pressesNothingForAServer = (path: string, among: string[], first: string[] = []) =>
-  it(`has nothing on ${path} that asks a server when it is pressed`, async () => {
-    const { problems, pressed } = await pressEverything(path, first)
-    expect(problems).toEqual([])
-    expect(pressed).toEqual(expect.arrayContaining(among))
-  }, 900_000)
+export const pressesNothingForAServer = (path: string, among: string[], first: string[] = []) => {
+  const search: Search = { pressed: new Set(), problems: new Set() }
+  const parts = path.startsWith('/projects/') ? 10 : 2
+  it.each(Array.from({ length: parts }, (_, index) => index + 1))(
+    `has nothing on ${path} that asks a server when it is pressed, part %i of ${parts}`,
+    async (part) => {
+      if (part > 1) expect(search.ways).toBeDefined()
+      await pressEverything(path, first, search)
+      expect([...search.problems]).toEqual([])
+    },
+    900_000
+  )
+
+  it(`has pressed everything on ${path}`, () => {
+    // If something is left, the page needs more parts.
+    expect(search.ways).toEqual([])
+    expect([...search.pressed]).toEqual(expect.arrayContaining(among))
+  })
+}

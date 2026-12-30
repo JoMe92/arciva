@@ -230,6 +230,33 @@ it('begins on the start page, and not with the welcome of a new account', async 
   nothingAsked()
 })
 
+it('says that it still reads the gallery, and not only that there are no photos', async () => {
+  nextPhone()
+  let done = () => {}
+  phone.reading = new Promise((resolve) => (done = resolve))
+  await open('/library', { empty: true })
+  expect(await screen.findByText(/^Arciva is still reading the gallery/)).toBeInTheDocument()
+  done()
+  await waitFor(() => expect(screen.queryByText(/still reading the gallery/)).toBeNull())
+  expect(screen.getByText('No photos yet')).toBeInTheDocument()
+  nothingAsked()
+})
+
+it('says that it reads the gallery as soon as Android shows the photos', async () => {
+  nextPhone()
+  phone.access = 'none'
+  await open('/library', { empty: true })
+  const button = await screen.findByRole('button', { name: 'Allow photos…' })
+  let done = () => {}
+  phone.reading = phone.counting = new Promise((resolve) => (done = resolve))
+  fireEvent.click(button)
+  expect(await screen.findByText(/^Arciva is still reading the gallery/)).toBeInTheDocument()
+  expect(screen.queryByText(/may not see the photos/)).toBeNull()
+  done()
+  await waitFor(() => expect(screen.queryByText(/still reading the gallery/)).toBeNull())
+  nothingAsked()
+})
+
 it('offers no search in the filters of a project, because only a server can search', async () => {
   await open(`/projects/${PROJECT}`)
   fireEvent.click((await screen.findAllByRole('button', { name: /^Filters/ }))[0])
@@ -479,7 +506,7 @@ it('says before Android 11 why photos cannot be deleted', async () => {
   fireEvent.keyDown(document.body, { key: 'Delete' })
   const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
   await within(dialog).findByText(
-    'Needs Android 11 or newer. Delete them in the gallery app instead.'
+    'Only from Android 11, because older versions have no trash. Delete them in the gallery app instead.'
   )
   expect(within(dialog).getByRole('radio', { name: /^Also from this phone/ })).toBeDisabled()
   nothingAsked()

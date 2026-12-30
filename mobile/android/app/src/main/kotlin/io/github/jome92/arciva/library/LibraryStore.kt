@@ -9,6 +9,7 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteProgram
 import android.os.Build
 import android.util.Log
+import io.github.jome92.arciva.forLog
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -81,9 +82,9 @@ class LibraryStore(private val database: LibraryDatabase) {
         // Nobody changes the rows meanwhile.
         inTransaction { database.removed.keep(removedFiles()) }
     } catch (error: IOException) {
-        Log.w("Arciva", "The list of removed photos is longer than it has to be", error)
+        Log.w("Arciva", "The list of removed photos is longer than it has to be", error.forLog())
     } catch (error: SQLiteException) {
-        Log.w("Arciva", "The list of removed photos is longer than it has to be", error)
+        Log.w("Arciva", "The list of removed photos is longer than it has to be", error.forLog())
     }
 
     private fun SQLiteDatabase.removedFiles(): Map<String, Set<RemovedFile>> = all(

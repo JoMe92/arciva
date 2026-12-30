@@ -7,11 +7,14 @@ export const RAW = (
   'rw2 rwl sr2 srf srw x3f'
 ).split(' ')
 
-/** Photos that some systems do not count as images. */
-const MORE = ['heic', 'heif', 'hif', 'avif', ...RAW]
-
 /** The backend has the same list in constants.py. */
 export const VIDEOS = '3gp avi m2ts m4v mkv mov mp4 mpeg mpg mts webm wmv'.split(' ')
+
+// These extensions also work when the system does not report an image MIME type.
+const mediaTypes = new Map<string, 'JPEG' | 'RAW' | 'VIDEO'>()
+for (const extension of ['heic', 'heif', 'hif', 'avif']) mediaTypes.set(extension, 'JPEG')
+for (const extension of RAW) mediaTypes.set(extension, 'RAW')
+for (const extension of VIDEOS) mediaTypes.set(extension, 'VIDEO')
 
 /** Phones and tablets, which have a gallery instead of folders. */
 export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
@@ -23,20 +26,31 @@ export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matc
 export const photoFiles = () =>
   isTouchDevice()
     ? 'image/*,video/*'
-    : ['image/*', 'video/*', ...[...MORE, ...VIDEOS].map((extension) => `.${extension}`)].join(',')
+    : ['image/*', 'video/*', ...Array.from(mediaTypes.keys(), (extension) => `.${extension}`)].join(
+        ','
+      )
 
-export const extensionOf = (name: string) =>
-  name.includes('.') ? (name.split('.').pop() ?? '').toLowerCase() : ''
+export function extensionOf(name: string) {
+  const dot = name.lastIndexOf('.')
+  return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
+}
+
+/** Like the server, group all still pictures other than RAW under JPEG. */
+export const mediaTypeFromName = (name: string) => mediaTypes.get(extensionOf(name)) ?? 'JPEG'
 
 /** Folders also contain other files. */
-export const isPhotoFile = (file: File) =>
-  file.type.startsWith('image/') || MORE.includes(extensionOf(file.name))
+export function isPhotoFile(file: File) {
+  if (file.type.startsWith('image/')) return true
+  const type = mediaTypes.get(extensionOf(file.name))
+  return type !== undefined && type !== 'VIDEO'
+}
 
-export const isVideoFile = (name: string) => VIDEOS.includes(extensionOf(name))
+export const isVideoFile = (name: string) => mediaTypeFromName(name) === 'VIDEO'
 
 /** What can be imported: photos and videos. macOS puts files with `._` next to them. */
 export const isMediaFile = (file: File) =>
-  !file.name.startsWith('._') && (isPhotoFile(file) || isVideoFile(file.name))
+  !file.name.startsWith('._') &&
+  (file.type.startsWith('image/') || mediaTypes.has(extensionOf(file.name)))
 
 /** "1 photo", "3 videos" or "2 photos and 1 video". */
 export function mediaLabel(names: string[]): string {
@@ -64,4 +78,4 @@ export function pictureFormat(name: string): string {
   return NAMES[extension] ?? extension.toUpperCase()
 }
 
-export const isRawFile = (name: string) => RAW.includes(extensionOf(name))
+export const isRawFile = (name: string) => mediaTypeFromName(name) === 'RAW'

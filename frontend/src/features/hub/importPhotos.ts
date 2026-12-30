@@ -15,7 +15,7 @@ import {
 import { fetchProcessingState } from '../../shared/api/processing'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { folderOf, pathOf } from '../../shared/droppedFiles'
-import { isRawFile, isVideoFile } from '../../shared/photoFiles'
+import { isRawFile, mediaTypeFromName } from '../../shared/photoFiles'
 import { mayCost, onMobileData } from '../../shared/mobileData'
 import type { MobileDataReason } from '../../shared/offline'
 import { askForUploads, DataGate, nextChange } from './dataGate'
@@ -467,7 +467,7 @@ const failures = new Set<Item>()
 const projects = new Set<string>()
 
 // RAW files take many times longer, and their JPEGs show the same photos. So do videos.
-const queueFor = ({ file }: Item) => (isRawFile(file.name) || isVideoFile(file.name) ? slow : quick)
+const queueFor = ({ file }: Item) => (mediaTypeFromName(file.name) === 'JPEG' ? quick : slow)
 
 function putBack(item: Item, last = false) {
   change(item, { state: 'waiting', sent: 0, announced: false, fresh: false })

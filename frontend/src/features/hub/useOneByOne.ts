@@ -106,6 +106,15 @@ export function useOneByOne(filters: ImageHubAssetFilters, notify: (message: str
   const leaves = ({ decision, tile }: Decided) =>
     decision === 'trash' || filters.aiDiscards ? tile.assetIds.length : 0
 
+  // A count cannot say which half of a pair we could safely undo. Drop the
+  // stale tile, also if Undo already queued its return while we were waiting.
+  const forgetPair = (entry: Decided) => {
+    const ids = new Set(entry.tile.assetIds)
+    setAssets((before) => before.filter((asset) => !ids.has(asset.asset_id)))
+    setDecided((before) => before.filter((other) => other !== entry))
+    notify(t('The list changed. Check the library and trash.'))
+  }
+
   const decide = (decision: Decision) => {
     if (!current) return
     const entry: Decided = { tile: current, decision }
@@ -115,9 +124,15 @@ export function useOneByOne(filters: ImageHubAssetFilters, notify: (message: str
     setCurrentId((left[index + 1] ?? left[index - 1])?.id ?? null)
     inTurn(async () => {
       try {
-        if (decision === 'trash') await moveToTrash(ids)
-        entry.sent = decision === 'keep' ? await keepPhotos(ids, true) : { changed: ids }
-        place.current.gone += leaves(entry)
+        if (decision === 'trash') {
+          const { changed } = await moveToTrash(ids)
+          place.current.gone += leaves(entry)
+          if (changed !== ids.length) return forgetPair(entry)
+          entry.sent = { changed: ids }
+        } else {
+          entry.sent = await keepPhotos(ids, true)
+          place.current.gone += leaves(entry)
+        }
       } catch (error) {
         setDecided((before) => before.filter((other) => other !== entry))
         notify(
@@ -138,10 +153,15 @@ export function useOneByOne(filters: ImageHubAssetFilters, notify: (message: str
       // It has come back already if it was refused.
       if (!entry.sent) return
       try {
-        if (entry.decision === 'trash') await restoreFromTrash(entry.sent.changed)
-        // Photos that were kept before stay so.
-        else if (entry.sent.changed.length) await keepPhotos(entry.sent.changed, false)
-        place.current.gone -= leaves(entry)
+        if (entry.decision === 'trash') {
+          const { changed } = await restoreFromTrash(entry.sent.changed)
+          place.current.gone -= leaves(entry)
+          if (changed !== entry.sent.changed.length) forgetPair(entry)
+        } else {
+          // Photos that were kept before stay so.
+          if (entry.sent.changed.length) await keepPhotos(entry.sent.changed, false)
+          place.current.gone -= leaves(entry)
+        }
       } catch (error) {
         setDecided((before) => [...before, entry])
         notify(t('This could not be undone. {reason}', { reason: reasonOf(error) }).trim())

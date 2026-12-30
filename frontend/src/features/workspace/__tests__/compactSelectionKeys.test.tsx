@@ -47,6 +47,26 @@ it('shows what Ctrl+A selects before Delete removes it on a phone', async () => 
   expect(remove).toHaveBeenCalledExactlyOnceWith('p', ['a', 'b'])
 })
 
+it('never restores a whole selection when a project changed on another device (SEL-9)', async () => {
+  let finish!: (result: { changed: number }) => void
+  const wait = new Promise<{ changed: number }>((resolve) => {
+    finish = resolve
+  })
+  const remove = vi.spyOn(trash, 'removeFromProject').mockReturnValue(wait)
+  const restore = vi.spyOn(trash, 'restoreToProject').mockResolvedValue({ changed: 2 })
+  await openSmallProject([file('a'), file('b')], { phone: true, found: /^2 photos/ })
+  await key('a', { ctrlKey: true })
+  await key('Delete')
+  expect(remove).toHaveBeenCalledExactlyOnceWith('p', ['a', 'b'])
+  await key('z', { ctrlKey: true })
+  expect(restore).not.toHaveBeenCalled()
+  await act(async () => finish({ changed: 1 }))
+  expect(await screen.findByText(/The list changed/)).toBeVisible()
+  await key('z', { ctrlKey: true, shiftKey: true })
+  expect(restore).not.toHaveBeenCalled()
+  expect(remove).toHaveBeenCalledTimes(1)
+})
+
 it('ignores the current photo before choosing, with no ticks and after Done', async () => {
   const marks = vi.spyOn(outbox, 'queueMarks').mockImplementation(() => {})
   const remove = vi.spyOn(trash, 'removeFromProject').mockResolvedValue({ changed: 0 })

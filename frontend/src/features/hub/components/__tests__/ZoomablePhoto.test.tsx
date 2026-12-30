@@ -56,6 +56,20 @@ describe('ZoomablePhoto', () => {
     expect(transform()).toContain('scale(1)')
   })
 
+  it('can inspect the corners by key or button without changing the photo', () => {
+    tap(200)
+    tap(200)
+    const pan = screen.getByRole('button', { name: 'Move the view' })
+    fireEvent.click(pan)
+    fireEvent.keyDown(pan, { key: 'ArrowUp' })
+    fireEvent.click(screen.getByRole('button', { name: 'Look left' }))
+    expect(transform()).toContain('translate3d(200px, 200px, 0) scale(2.5)')
+    fireEvent.keyDown(pan, { key: 'ArrowUp' })
+    fireEvent.keyDown(pan, { key: 'ArrowLeft' })
+    expect(transform()).toContain('translate3d(300px, 300px, 0) scale(2.5)')
+    expect(onSwipe).not.toHaveBeenCalled()
+  })
+
   it('zooms to the place of a double tap and back', () => {
     tap(300)
     tap(300)

@@ -62,6 +62,7 @@ export function NameDialog({ visit, sender }: { visit: Visit; sender?: string })
             <input
               autoFocus
               autoComplete="name"
+              readOnly={pending}
               maxLength={60}
               value={name}
               onChange={(event) => setName(event.target.value)}

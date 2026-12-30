@@ -251,7 +251,7 @@ In a project, the side panels can narrow or collapse to leave room for your phot
 
 You can close the chat during a long task. A dot on its button shows when it is done.
 
-**Several chats:** **New chat** begins another conversation and keeps the ones before. The name of the chat at the top opens the list of all chats, the one you used last first. A chat is named after its first request.
+**Several chats:** **New chat** begins another conversation and keeps the ones before. The name of the chat at the top opens the list of all chats, the one you used last first. A chat is named after its first request. If the chat list, a conversation or the projects for moving a chat do not load, choose **Try again**. This only reloads that list or conversation. It does not send a request to the assistant.
 
 - **Projects:** a chat that begins while a project is open belongs to this project, and the list shows the chats of the open project first. **Move to a project…** changes that. It only sorts the list: a request is always about the page that is open.
 - **Rename…** gives a chat another name.

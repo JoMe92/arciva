@@ -129,6 +129,10 @@ An account SHALL be able to keep any number of chats. "New chat" SHALL begin an 
 - **WHEN** the app of a phone opens the chat of a server that keeps one conversation per account
 - **THEN** it shows this conversation without a list, and "New chat" says before it deletes it
 
+#### Scenario: Chats and destinations are not ready
+- **WHEN** the history or list of destinations is still loading or fails to load
+- **THEN** a pending or failed read cannot stand for an empty list, and a failed request can be retried before moving a chat
+
 ### Requirement: One request at a time
 An account SHALL have one request in work at a time, in whichever chat. While the assistant works, another chat SHALL say so, SHALL lead to the chat in which it works, and SHALL NOT take a request. Whoever opens the chat meanwhile SHALL see the chat in which it works. The button of the assistant SHALL show that it works and that it has finished, whichever chat is shown. A finished answer SHALL open a project or a page only if its chat is the one that is shown.
 

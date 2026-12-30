@@ -46,8 +46,8 @@ const texts: Texts = {
     'Er sieht Fotos aller Konten dieses Servers. Verbinde nur Computer, die dir gehören.',
   'Install the <0>desktop application</0> of Arciva on the other computer, in the same version as here: {version}. <1>Open the downloads</1>':
     'Installiere auf dem anderen Computer die <0>Desktop-App</0> von Arciva, in derselben Version wie hier: {version}. <1>Downloads öffnen</1>',
-  'Open it there and choose <0>Settings → Devices → Show devices → Help another Arciva</0>.':
-    'Öffne sie dort und wähle <0>Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen</0>.',
+  'Open it there and choose <0>Settings → Server → Devices → Show devices → Help another Arciva</0>.':
+    'Öffne sie dort und wähle <0>Einstellungen → Server → Geräte → Geräte anzeigen → Einem anderen Arciva helfen</0>.',
   'Enter this:': 'Gib das ein:',
   Code: 'Code',
   'Copy both as a link': 'Beides als Link kopieren',
@@ -123,8 +123,8 @@ const texts: Texts = {
   'Helps <0>{server}</0> as {name}': 'Hilft <0>{server}</0> als {name}',
   'Does your library live on another Arciva, such as a small server that is always on? This computer can do the work that takes long there, whenever it is on.':
     'Liegt deine Mediathek auf einem anderen Arciva, etwa auf einem kleinen Server, der immer läuft? Dieser Computer kann übernehmen, was dort lange dauert, wann immer er eingeschaltet ist.',
-  'Open the other Arciva, and there Settings → Devices → Show devices.':
-    'Öffne das andere Arciva und dort Einstellungen → Geräte → Geräte anzeigen.',
+  'Open the other Arciva, and there Settings → Server → Devices → Show devices.':
+    'Öffne das andere Arciva und dort Einstellungen → Server → Geräte → Geräte anzeigen.',
   'Choose “Connect a computer”.': 'Wähle „Computer verbinden“.',
   'Enter here what it shows, or paste the link.':
     'Gib hier ein, was es anzeigt, oder füge den Link ein.',

@@ -131,6 +131,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { charts, source } = film
+  const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   // What the user sees counts at once. The server gets one version after the other.
   const latest = useRef(film)
@@ -138,6 +139,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
   const save = (change: Partial<FilmDocument>) => {
     const next = { ...latest.current, ...change }
     latest.current = next
+    setSaving(true)
     queryClient.setQueryData<ColorProfile[]>(PROFILES_KEY, (all) =>
       all?.map((entry) => (entry.id === profile.id ? { ...entry, film: next } : entry))
     )
@@ -149,6 +151,8 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
         setSaveError(null)
       } catch (reason) {
         setSaveError(reason instanceof Error ? reason.message : t('The server does not answer.'))
+      } finally {
+        if (latest.current === next) setSaving(false)
       }
     })
   }
@@ -167,12 +171,12 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
     saveRef.current = save
   })
   const { data } = fit
-  const isSaved = Boolean(film.look)
+  const hasLook = Boolean(film.look)
   useEffect(() => {
-    if (!data || isSaved) return
+    if (!data || hasLook) return
     const { look, exposure, color, average, worst, before } = data
     saveRef.current({ look, exposure, color, average, worst, before })
-  }, [data, isSaved])
+  }, [data, hasLook])
 
   const changeCharts = (next: ChartPair[]) => save({ charts: next, look: null })
 
@@ -237,7 +241,11 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
           exposures={data?.exposures.map((stops) => stops - data.exposure) ?? []}
           onChange={changeCharts}
         />
-        {saveError ? (
+        {saving ? (
+          <p role="status" className="field-hint">
+            {t('Saving…')}
+          </p>
+        ) : saveError ? (
           <div role="alert" className="message message--danger mt-4">
             <p>{t('Could not save the profile. {saveError}', { saveError })}</p>
             <button type="button" onClick={() => save({})} className="btn btn--secondary mt-2">
@@ -255,9 +263,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
             {t('The profile is calculated as soon as one exposure has both photos.')}
           </p>
         ) : fit.isError ? (
-          <p role="alert" className="message message--danger">
-            {fit.error.message}
-          </p>
+          <LoadFailed onRetry={fit.refetch}>{fit.error.message}</LoadFailed>
         ) : data ? (
           <Result fit={data} />
         ) : (
@@ -266,7 +272,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
           </p>
         )}
       </section>
-      {isSaved ? (
+      {hasLook ? (
         <section className={cardClasses} aria-labelledby="film-use">
           <h2 id="film-use" className="text-headline">
             {t('3. Use it')}
@@ -290,7 +296,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
           </ul>
           <button
             type="button"
-            disabled={table.isPending}
+            disabled={table.isPending || saving || saveError !== null}
             onClick={() => table.mutate()}
             className="btn btn--primary"
           >

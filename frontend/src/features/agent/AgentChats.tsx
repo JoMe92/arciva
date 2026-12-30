@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import Field from '../../components/Field'
+import Loading from '../../components/Loading'
+import LoadFailed from '../../components/LoadFailed'
 import List, { ListRow } from '../../components/List'
 import Section from '../../components/Section'
 import type { AgentChat } from '../../shared/api/agent'
@@ -176,7 +178,15 @@ export default function AgentChats({
           <Fragment key={group.key}>{rows(group)}</Fragment>
         )
       )}
-      {groups.length ? null : <List empty={t('No chats yet. Your first request begins one.')} />}
+      {groups.length ? null : (
+        <List
+          empty={
+            archived.length
+              ? t('All chats are in the archive.')
+              : t('No chats yet. Your first request begins one.')
+          }
+        />
+      )}
       {!archive && archived.length ? (
         <List>
           <ListRow
@@ -206,12 +216,16 @@ function ChatTask({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // The same list as the start page, so it is there already most of the time.
-  const projects = useQuery({
+  const {
+    data: projects,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: ['projects'],
     queryFn: listProjects,
     enabled: wanted === 'move',
-  }).data
-  const ready = wanted !== 'rename' || Boolean(title.trim())
+  })
+  const ready = wanted === 'move' ? Boolean(projects) : wanted !== 'rename' || Boolean(title.trim())
   const run = () => {
     if (!ready || busy) return
     setBusy(true)
@@ -268,6 +282,14 @@ function ChatTask({
               />
             )}
           </Field>
+        ) : wanted === 'move' && !projects ? (
+          error ? (
+            <LoadFailed onRetry={refetch}>
+              {t('Could not load the projects. {message}', { message: error.message })}
+            </LoadFailed>
+          ) : (
+            <Loading>{t('Loading the projects…')}</Loading>
+          )
         ) : wanted === 'move' ? (
           <Field
             label={t('Project')}
@@ -283,7 +305,7 @@ function ChatTask({
                 onChange={(event) => setProject(event.target.value)}
               >
                 <option value="">{t('No project')}</option>
-                {/* Until the list is there, and if its project is not in it. */}
+                {/* An archived project may be missing from the list. */}
                 {chat.project_id && !projects?.some(({ id }) => id === chat.project_id) ? (
                   <option value={chat.project_id}>{chat.project_title ?? t('Project')}</option>
                 ) : null}

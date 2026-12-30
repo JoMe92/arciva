@@ -128,6 +128,7 @@ it.each([
   await openSmallProject([file('a'), file('b'), file('c')])
   fireEvent.keyDown(document.body, { key: 'ArrowRight', shiftKey: true })
   const divider = screen.getByRole('separator', { name })
+  expect(screen.getByRole('main')).toContainElement(divider)
   const width = () => Number(divider.getAttribute('aria-valuenow'))
   const initial = width()
   const marks = ['a', 'b', 'c'].map((id) =>

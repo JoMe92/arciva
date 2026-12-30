@@ -439,6 +439,7 @@ describe('CreationEditor', () => {
     const preview = screen.getByRole('group', { name: 'Page' })
     const first = within(preview).getByRole('button', { name: 'Photo: a.jpg' })
     const panel = screen.getByRole('complementary', { name: 'Settings' })
+    expect(within(panel).getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible()
     panel.scrollTop = 500
     fireEvent.change(picker, { target: { value: '0' } })
     expect(first).toHaveAttribute('aria-pressed', 'true')

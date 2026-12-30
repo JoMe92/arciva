@@ -53,6 +53,8 @@ Arciva also sorts these photos into five kinds: photos, screenshots, documents, 
 
 **One by one** shows each photo large. On a phone, swipe **up to keep** it and **down to move it to the trash**. The buttons below and the arrow keys do the same. To the left and right are the other photos, and **Undo** takes back one decision after the other. **Keep** also means that the AI does not suggest to delete the photo any more.
 
+If the list changed while you were sorting, check **Library** and **Trash**. For a change within one project, check that project and the library. When only some files changed, Arciva leaves out **Undo** for that group to protect the other files. This can happen when another device moved a photo first.
+
 Photos that only the phone has are left out until the server has them. What you move to the trash stays on the phone, and is not sent again.
 
 ### Smart albums
@@ -157,6 +159,8 @@ Select what can go, or press **Mark the others** to select all but the suggested
 If all photos of a group should stay, press **Keep all**. The group is done and only comes back when another similar photo joins it. **Show more groups** at the end loads the next ones.
 
 ## Trash
+
+If loading more photos fails, the ones already on screen stay selected. **Try again** loads the missing part. When a different device has already restored some files, check the library and trash. Arciva only offers to undo a complete restore.
 
 Photos in the trash do not appear in projects, in the library or in exports.
 

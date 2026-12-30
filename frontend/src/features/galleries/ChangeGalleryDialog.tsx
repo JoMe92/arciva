@@ -89,17 +89,23 @@ export function ChangeGalleryDialog({
         }}
         className="space-y-3"
       >
-        <GalleryFields
-          options={options}
-          keptEnd={gallery.expires_at}
-          passwordChange={
-            gallery.has_password
-              ? { action: passwordAction, onChange: setPasswordAction, disabled: change.isPending }
-              : undefined
-          }
-          onHost={gallery.on_host}
-          onChange={setOptions}
-        />
+        <fieldset className="min-w-0" disabled={change.isPending}>
+          <GalleryFields
+            options={options}
+            keptEnd={gallery.expires_at}
+            passwordChange={
+              gallery.has_password
+                ? {
+                    action: passwordAction,
+                    onChange: setPasswordAction,
+                    disabled: change.isPending,
+                  }
+                : undefined
+            }
+            onHost={gallery.on_host}
+            onChange={setOptions}
+          />
+        </fieldset>
         {change.error ? (
           <p role="alert" className="message message--danger">
             {change.error.message}

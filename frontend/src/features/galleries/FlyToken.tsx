@@ -10,12 +10,14 @@ const link = (href: string) => (
 
 /** How to get a token of Fly.io, and the field for it. */
 export function FlyToken({
+  disabled,
   command,
   first,
   where,
   value,
   onChange,
 }: {
+  disabled?: boolean
   command: string
   /** A step before the token. */
   first?: ReactNode
@@ -73,6 +75,7 @@ export function FlyToken({
         {(field) => (
           <input
             type="password"
+            disabled={disabled}
             required
             autoComplete="off"
             minLength={20}

@@ -473,7 +473,7 @@ const texts: Texts = {
   // pages/Creations.tsx
   'Delete {title}': '{title} löschen',
   'Photo book': 'Fotobuch',
-  'New collage, book or film': 'Collage, Fotobuch oder Film erstellen',
+  'New collage, book or film': 'Neu – Collage, Fotobuch oder Film erstellen',
   'Could not restore the draft. {message}':
     'Der Entwurf konnte nicht wiederhergestellt werden. {message}',
   'Could not delete the draft. {message}': 'Der Entwurf konnte nicht gelöscht werden. {message}',
@@ -493,8 +493,8 @@ const texts: Texts = {
   'Computers that help': 'Computer, die helfen',
   'None yet. Developing RAW photos and recognising people takes long on a small server. A computer with more power does that several times faster, whenever it is on.':
     'Noch keiner. RAW-Fotos zu entwickeln und Personen zu erkennen dauert auf einem kleinen Server lange. Ein stärkerer Computer macht das um ein Mehrfaches schneller, immer wenn er an ist.',
-  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Show devices → Help another Arciva.':
-    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen.',
+  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Server → Devices → Show devices → Help another Arciva.':
+    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Server → Geräte → Geräte anzeigen → Einem anderen Arciva helfen.',
   'Phones and browsers': 'Handys und Browser',
   'Loading the phones and browsers…': 'Handys und Browser werden geladen…',
   'Could not load the phones and browsers. {message}':
@@ -693,6 +693,9 @@ const texts: Texts = {
   'Show {n} project': '{n} Projekt anzeigen',
   'Show {n} projects': '{n} Projekte anzeigen',
   // pages/Share.tsx
+  'Could not load the shared photos.': 'Die geteilten Fotos konnten nicht geladen werden.',
+  'Could not cancel the import. Please try again.':
+    'Der Import konnte nicht abgebrochen werden. Bitte versuche es erneut.',
   'Import {value}': '{value} importieren',
   '{n} photo could not be read. Please share it again.':
     '{n} Foto konnte nicht gelesen werden. Bitte teile es noch einmal.',
@@ -803,6 +806,10 @@ const texts: Texts = {
     'Arciva entwickelt Fotos auf seine eigene Art. Deshalb sehen Bearbeitungen ähnlich aus, aber nicht ganz gleich. <0>Mediathek öffnen</0>',
   // pages/Trash.tsx
   '{value} restored.': '{value} wiederhergestellt.',
+  'The list changed. Check the project and library.':
+    'Die Liste hat sich geändert. Prüfe das Projekt und die Mediathek.',
+  'The list changed. Check the library and trash.':
+    'Die Liste hat sich geändert. Prüfe die Mediathek und den Papierkorb.',
   '{total}. Deleted for good after {days} days.':
     '{total}. Nach {days} Tagen wird endgültig gelöscht.',
   Restore: 'Wiederherstellen',

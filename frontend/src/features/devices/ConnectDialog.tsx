@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useRef, useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { createHelperCode, type Helper } from '../../shared/api/helpers'
-import { OwnPassword } from '../auth/AccountForm'
+import { ConnectionPassword } from '../auth/AccountForm'
 import { connectLink } from './connectLink'
 import { useServerAddress } from './useServerAddress'
 import { rich, count, t } from '../../shared/i18n'
@@ -24,11 +24,16 @@ export default function ConnectDialog({
   const { address, notice } = useServerAddress()
   const title = t('Connect a computer')
   const [known] = useState(() => new Set(helpers.map(({ id }) => id)))
-  const [copied, setCopied] = useState(false)
+  const [copy, setCopy] = useState<'copied' | 'selected' | null>(null)
+  const shown = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (copy === 'selected' && shown.current)
+      window.getSelection()?.selectAllChildren(shown.current)
+  }, [copy])
   const [, setTick] = useState(0)
   const make = useMutation({
     mutationFn: createHelperCode,
-    onSuccess: () => setCopied(false),
+    onSuccess: () => setCopy(null),
   })
   const code = make.data
   const arrived = code ? helpers.find(({ id }) => !known.has(id)) : undefined
@@ -86,12 +91,7 @@ export default function ConnectDialog({
               'It sees photos of all accounts of this server. Only connect computers that belong to you.'
             )}
           </p>
-          <OwnPassword autoFocus />
-          {make.error ? (
-            <p role="alert" className="field-error">
-              {make.error.message}
-            </p>
-          ) : null}
+          <ConnectionPassword error={make.error} clear={make.reset} />
         </form>
       </ModalShell>
     )
@@ -118,7 +118,7 @@ export default function ConnectDialog({
         </li>
         <li>
           {rich(
-            'Open it there and choose <0>Settings → Devices → Show devices → Help another Arciva</0>.',
+            'Open it there and choose <0>Settings → Server → Devices → Show devices → Help another Arciva</0>.',
             [<strong />]
           )}
         </li>
@@ -134,20 +134,33 @@ export default function ConnectDialog({
               <dd className="select-all font-mono text-title tracking-wider">{code.code}</dd>
             </div>
           </dl>
-          {navigator.clipboard ? (
+          <div className="mt-2 space-y-2">
             <button
               type="button"
-              className="btn btn--secondary mt-2"
-              onClick={() =>
-                void navigator.clipboard.writeText(connectLink(address, code.code)).then(
-                  () => setCopied(true),
-                  () => setCopied(false)
-                )
-              }
+              className="btn btn--secondary"
+              onClick={async () => {
+                setCopy(null)
+                try {
+                  await navigator.clipboard.writeText(connectLink(address, code.code))
+                  setCopy('copied')
+                } catch {
+                  setCopy('selected')
+                }
+              }}
             >
-              {copied ? t('Copied') : t('Copy both as a link')}
+              {t('Copy both as a link')}
             </button>
-          ) : null}
+            {copy === 'selected' ? (
+              <code ref={shown} className="block select-all break-all text-caption">
+                {connectLink(address, code.code)}
+              </code>
+            ) : null}
+            {copy ? (
+              <p role="status" className="field-hint">
+                {copy === 'copied' ? t('Copied.') : t('The link is selected. Copy it from here.')}
+              </p>
+            ) : null}
+          </div>
         </li>
       </ol>
       <div className="mt-4 space-y-3">

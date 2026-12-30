@@ -130,6 +130,28 @@ describe('Creations', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps the sent format visible while creating and unlocks it after failure', async () => {
+    let fail!: () => void
+    vi.mocked(api.createCreation).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new Error('Creation failed'))
+        })
+    )
+    show(<NewCreationDialog photos={[]} projectId="p" title="Trip" onClose={vi.fn()} />)
+    const format = screen.getByLabelText('Format')
+    fireEvent.change(format, { target: { value: 'a4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await screen.findByRole('button', { name: 'Creating…' })
+    expect(format).toBeDisabled()
+    expect(screen.getByLabelText('Title')).toBeDisabled()
+    fail()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Creation failed')
+    expect(format).toBeEnabled()
+    expect(format).toHaveValue('a4')
+    expect(screen.getByLabelText('Title')).toHaveValue('Trip')
+  })
+
   it('starts a draft with the chosen photos', async () => {
     vi.mocked(api.createCreation).mockResolvedValue({ id: 'new' } as api.Creation)
     const photos = ['a', 'b', 'c'].map((id) => ({ id, ratio: 1.5 }))

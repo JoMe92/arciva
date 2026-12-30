@@ -30,6 +30,16 @@ describe.each(languages)('texts in %s', (language) => {
   )
   const texts = Object.assign({}, ...areas.map(([, area]) => area.default)) as Texts
 
+  it('keeps the short label as a separate word in the action name (KEY-10)', () => {
+    for (const [label, action] of [
+      ['Assistant', 'Set up the assistant'],
+      ['New', 'New collage, book or film'],
+      ['Auto', 'Auto corrections'],
+    ]) {
+      expect(texts[action].split(/[^\p{L}]+/u)).toContain(texts[label])
+    }
+  })
+
   it('are all there', () => {
     expect([...used].filter((text) => !(text in texts))).toEqual([])
   })

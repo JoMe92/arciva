@@ -582,7 +582,7 @@ export function TopBar({
         />
         {onQuickFix ? (
           <OverflowMenu
-            label={t('Automatic corrections')}
+            label={t('Auto corrections')}
             items={[
               ...AUTO_ACTIONS.map(({ key, label }) => ({
                 key: key as string,

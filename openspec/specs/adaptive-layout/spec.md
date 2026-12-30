@@ -316,6 +316,11 @@ The zoom buttons and the corresponding `+` and `-` keys SHALL multiply and divid
 - **WHEN** a user clicks a corner of the overview
 - **THEN** the photo shows that corner
 
+#### Scenario: Inspect a corner without dragging
+- **WHEN** a user opens the move control on a magnified project photo, library photo or comparison
+- **THEN** the direction buttons and arrow keys move the view by half its visible area up to the edge, with the same zoom, selection and active photo
+- **AND** Escape closes the control and returns focus to its button before a further Escape can leave the viewer
+
 ### Requirement: Cull with the mouse
 On wide screens, stars, pick, reject and colour label SHALL be available below the photo and below the grid. They SHALL apply to the selected photos, and be disabled while no photo is selected. The tiles of the grid SHALL show these values, and nothing for photos without them.
 

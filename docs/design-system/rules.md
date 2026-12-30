@@ -173,7 +173,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SEL-6 | An action says what it works on, for example "Export 12 photos". Actions requiring a selection are hidden or disabled without one | [Choosing](patterns.md#choosing) | `TopBar.test.tsx`, Eye |
 | SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `ActionBar.test.tsx`, `Library.test.tsx` |
 | SEL-8 | The word is "selected", and the number is written "12 selected", on every page and also for a visitor. Not "marked" and not "chosen" | [Choosing](patterns.md#choosing) | `states.test.ts` |
-| SEL-9 | The marks, announced count and action agree on the selection, also after a failure. Where an action uses a different set, name its scope as specified in `adaptive-layout` | [Check the target](agents.md#check-the-target) | `Library.test.tsx`, `TopBar.test.tsx`, Eye |
+| SEL-9 | The marks, announced count and action agree on the selection, also after a failure. Only offer Undo for files known to have changed. Where an action uses a different set, name its scope as specified in `adaptive-layout` | [Check the target](agents.md#check-the-target) | `Library.test.tsx`, `TopBar.test.tsx`, Eye |
 
 ## Dialogs
 
@@ -226,6 +226,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-18 | What waits for the network is never shown as empty. In its place stands "No connection", and that it loads by itself later: `NoConnection.tsx`, which `Loading.tsx` shows by itself. What is already loaded stays in sight | [Progress](components.md#progress) | `noConnection.test.tsx`, `states.test.ts` |
 | FB-19 | When everything is hidden or archived, say where the entries are. Offer a temporary view or a link to the archive. Showing the entries leaves their saved state unchanged | [Hidden and archived items](screens.md#hidden-and-archived-items) | `things.test.tsx`, `ProjectIndex.test.tsx` |
 | FB-20 | An empty search names the collection and distinguishes a provisional result from a complete one. Announce the message as a status and keep the actions outside it | [Decide what to show](recovery.md#decide-what-to-show) | `NoResults.test.tsx`, `openLargeProject.test.tsx` |
+| FB-21 | Keep earlier rows, selection and position if a later page fails. Stop automatic paging until the user retries that page | [Decide what to show](recovery.md#decide-what-to-show) | `things.test.tsx`, `Trash.test.tsx`, Eye |
 
 ## Sending and saving
 
@@ -240,6 +241,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SAVE-7 | Changes save themselves. "Save" is only for forms that are sent as a whole; elsewhere the last button is "Done", and the state of saving is visible | [Sending and saving](patterns.md#sending-and-saving) | `ProjectSettingsDialog.test.tsx` |
 | SAVE-8 | The interface waits for the server only with what cannot be taken back, costs money or time, or goes to other people | [Sending and saving](patterns.md#sending-and-saving) | Eye |
 | SAVE-9 | Edits, ratings, colour labels and picks go through `shared/saving/outbox.ts`, survive a reload and retry automatically until confirmed or refused, as specified in `photo-adjustments` | [State of saving](components.md#state-of-saving) | `outbox.test.ts` |
+| SAVE-10 | Keep one submitted decision stable until it finishes. For repeated work, keep a newer draft and its focus separate from the pending submission | [Sending and saving](patterns.md#sending-and-saving) | `VersionsTool.test.tsx`, `Galleries.test.tsx`, `VisitorPage.test.tsx`, `Creations.test.tsx` |
 
 ## Photos
 
@@ -264,7 +266,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | INPUT-1 | No gesture, hover, right-click or key is the only way to a function. Each also has a button that can be seen | [Three ways in](interactions.md#three-ways-in) | Eye |
 | INPUT-2 | A desktop project grid selects on click and opens on double click or Enter. In the library and trash, and on a phone, a click or tap opens a photo until selection starts | [A photo in a grid](interactions.md#a-photo-in-a-grid) | `editSeveral.test.tsx`, `Library.test.tsx`, `Trash.test.tsx`, Eye |
 | INPUT-3 | Holding a finger on a photo in a grid selects it at any screen width and never opens a menu there, as specified in `context-menus` | [A photo in a grid](interactions.md#a-photo-in-a-grid) | `projectGridMenu.test.tsx`, `Library.test.tsx`, Eye |
-| INPUT-4 | An open photo answers the same everywhere: zoom buttons and keys use the same step, wheel and pinch zoom at their place, a drag moves a zoomed photo, a double click or two taps go closer and back, a swipe or the arrow keys lead to the next photo | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, `ZoomablePhoto.test.tsx`, `CompareDialog.test.tsx`, Eye |
+| INPUT-4 | An open photo answers the same everywhere: zoom buttons and keys use the same step, wheel and pinch zoom at their place, a drag or the direction controls move a zoomed photo, a double click or two taps go closer and back, a swipe or the arrow keys lead to the next photo | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, `ZoomablePhoto.test.tsx`, `CompareDialog.test.tsx`, Eye |
 | INPUT-5 | One tap on an open photo hides the controls, and one more brings them back. In a project and the library there is a button for both steps, also on a phone. F does the same | [An open photo](interactions.md#an-open-photo) | `ZoomControls.test.tsx`, Eye |
 | INPUT-6 | Escape and Android Back leave one visible step at a time, the innermost first, as specified for Back in `mobile-app` | [Three ways in](interactions.md#three-ways-in) | `back.test.tsx`, `firstPage.test.tsx`, Eye |
 | INPUT-7 | Page shortcuts work wherever focus is except while typing or while a dialog or menu is open, and Delete also leaves photos in place while a field or slider has focus or a tool is active on the photo | [Keys](interactions.md#keys) | `toolKeys.test.tsx`, `CompareButton.test.tsx`, Eye |
@@ -355,7 +357,7 @@ AI-7 follows the [ai-photos specification](../../openspec/specs/ai-photos/spec.m
 | KEY-4 | The elements of HTML come before `role`. A `div` with `onClick` is not a button | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
 | KEY-5 | A shortcut is one letter, does nothing while the user writes and appears in its button’s `title`, in `?` and in the guide for the same page, tool and focused control | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `shortcuts.test.ts`, `AppMenu.test.tsx`, `analogTools.test.tsx`, Eye |
 | KEY-6 | One letter means the same on every page | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
-| KEY-7 | Every page has exactly one `h1` in every state. Give images a text alternative, empty only for decoration or fully redundant information | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `NotFound.test.tsx`, `Share.test.tsx`, Eye |
+| KEY-7 | Every page has exactly one `h1` in every state. Give subsections their parent heading and place page controls in landmarks. Give images a text alternative, empty only for decoration or fully redundant information | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `NotFound.test.tsx`, `Share.test.tsx`, Eye |
 | KEY-8 | Text has a contrast of at least 4.5 to 1 and icons, marks, field outlines, slider tracks and the focus ring at least 3 to 1 against their surroundings | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | KEY-9 | Respect reduced motion even when it changes during use. Reveal controls and selected photos without smooth scrolling and keep the result clear | [Motion](foundations.md#motion) | `Sidebar.test.tsx`, `filmstrip.test.tsx`, Eye |
 | KEY-10 | The name of a button for screen readers has the words that are on it, one after the other and in every language | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `namesAndHeadings.test.tsx`, Eye |

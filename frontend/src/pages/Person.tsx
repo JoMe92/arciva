@@ -47,7 +47,7 @@ function Photos({ id }: { id: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const unknown = id === UNKNOWN
-  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [chosen, setSelected] = useState<Set<string>>(() => new Set())
   const [large, setLarge] = useState<ThingPhoto | null>(null)
   const [naming, setNaming] = useState<'all' | 'selected' | null>(null)
   const [forgetting, setForgetting] = useState(false)
@@ -68,6 +68,8 @@ function Photos({ id }: { id: string }) {
       query.data?.pages.flatMap((page) => page.photos).map((photo) => [photo.thing_id, photo])
     ).values(),
   ]
+  const available = new Set(photos.map((photo) => photo.thing_id))
+  const selected = new Set([...chosen].filter((id) => available.has(id)))
   const name = about?.subject?.name ?? null
   const isPerson = !about || about.kind === 'person'
   const title = unknown
@@ -203,11 +205,12 @@ function Photos({ id }: { id: string }) {
               </div>
             </div>
           </SelectedAtTop>
-          {query.error ? (
+          {query.error && !query.isFetchNextPageError ? (
             <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not load the photos. {message}', { message: query.error.message })}
             </LoadFailed>
-          ) : !about ? (
+          ) : null}
+          {!about && query.error ? null : !about ? (
             <Loading>{t('Loading photos…')}</Loading>
           ) : (
             <>
@@ -222,6 +225,7 @@ function Photos({ id }: { id: string }) {
                   <button
                     type="button"
                     className={name ? 'btn btn--secondary' : 'btn btn--primary'}
+                    disabled={act.isPending}
                     onClick={() => setNaming('all')}
                   >
                     {name ? t('Rename…') : t('Give a name…')}
@@ -251,6 +255,7 @@ function Photos({ id }: { id: string }) {
                     <button
                       type="button"
                       className="btn btn--danger-plain"
+                      disabled={act.isPending}
                       onClick={() => setForgetting(true)}
                     >
                       {t('Forget…')}
@@ -302,6 +307,7 @@ function Photos({ id }: { id: string }) {
                         side={
                           <button
                             type="button"
+                            disabled={act.isPending}
                             onClick={() => toggle(ids, !all)}
                             className="btn btn--plain btn--compact"
                           >
@@ -315,6 +321,7 @@ function Photos({ id }: { id: string }) {
                               key={photo.thing_id}
                               photo={photo}
                               selected={selected.has(photo.thing_id)}
+                              disabled={act.isPending}
                               onToggle={(on) => toggle([photo.thing_id], on)}
                               onOpen={() => setLarge(photo)}
                             />
@@ -324,7 +331,11 @@ function Photos({ id }: { id: string }) {
                     )
                   })
                 : null}
-              {query.isFetchingNextPage ? (
+              {query.isFetchNextPageError ? (
+                <LoadFailed onRetry={() => query.fetchNextPage()}>
+                  {t('Could not load the photos. {message}', { message: query.error.message })}
+                </LoadFailed>
+              ) : query.isFetchingNextPage ? (
                 <Loading>{t('Loading photos…')}</Loading>
               ) : query.hasNextPage ? (
                 <button

@@ -324,6 +324,9 @@ describe('the page of the owner', () => {
     expect(await screen.findByText('The current password is wrong.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
     expect(await screen.findByText('ABCD-EFGH')).toBeInTheDocument()
+    expect(
+      screen.getByText('Settings → Server → Devices → Show devices → Help another Arciva')
+    ).toBeVisible()
     // Not "localhost", which would lead the other computer to itself.
     expect(screen.getByText('http://192.0.2.1:8000')).toBeInTheDocument()
     expect(screen.getByText(/not encrypted/)).toBeInTheDocument()
@@ -353,6 +356,29 @@ describe('the server address for another device', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
+
+  it.each(['Connect a computer…', 'Connect a storage…'])(
+    'points to the owner password and clears only its error in %s',
+    async (name) => {
+      const problem = 'The current password is wrong.'
+      vi.mocked(createHelperCode).mockRejectedValue(new Error(problem))
+      vi.mocked(createStorageCode).mockRejectedValue(new Error(problem))
+      show()
+      fireEvent.click(await screen.findByRole('button', { name }))
+      const password = await screen.findByLabelText('Your own password')
+      fireEvent.change(password, { target: { value: 'first' } })
+      const submit = screen.getByRole('button', { name: 'Show the code' })
+      submit.focus()
+      fireEvent.click(submit)
+      await screen.findByText(problem)
+      expect(password).toHaveFocus()
+      expect(password).toHaveAccessibleDescription(problem)
+      expect(password).toHaveAttribute('aria-invalid', 'true')
+      fireEvent.change(password, { target: { value: 'second' } })
+      await waitFor(() => expect(screen.queryByText(problem)).toBeNull())
+      expect(password).not.toHaveAttribute('aria-invalid')
+    }
+  )
 
   it.each([
     [
@@ -389,6 +415,10 @@ describe('the server address for another device', () => {
     expect(dialog.getByText(shown)).toBeVisible()
     expect(dialog.queryByText(/not encrypted/)).toBeNull()
     expect(fetchNetworkAccess).not.toHaveBeenCalled()
+    writeText.mockRejectedValueOnce(new Error('Denied'))
+    fireEvent.click(dialog.getByRole('button', { name: copy }))
+    expect(await dialog.findByText(/is selected. Copy it from here/)).toBeVisible()
+    expect(window.getSelection()?.toString()).toBe(expected)
   })
 
   it.each(['Connect a computer…', 'Connect a storage…'])(

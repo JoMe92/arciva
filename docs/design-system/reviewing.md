@@ -6,6 +6,8 @@ A review compares what is on the screen with the [rules](rules.md). It does not 
 
 Use the [change brief](development.md#change-brief) to identify what must remain unchanged. For each affected platform, report [what you actually tried](inclusion.md#evidence-by-platform), including any [interruption](platforms.md#interruptions-and-return) or [change of account](trust.md#review-with-two-accounts) that could change the result.
 
+See the [application review](review-2026-12-30.md) for a worked example. Generate the [interaction inventory](../../tools/ux-audit/README.md#inventory) before choosing journeys. Pair each entry with its opening task, the last point at which the person can change their mind, and the result they can verify. Include hardware and service boundaries. Mark evidence as observation, controlled test or trace and record any step still waiting for a device.
+
 ## Two kinds
 
 | | Short review | Full review |

@@ -39,6 +39,7 @@ export function CompareDialog({
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([])
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   const [view, setView] = useState(WHOLE)
@@ -89,7 +90,7 @@ export function CompareDialog({
       className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-(--layer-popover) flex flex-col bg-photo-backdrop text-on-photo outline-none"
     >
       <div
-        className={`flex h-14 flex-shrink-0 items-center px-2 short:h-11 ${compact ? 'phone-bar gap-1' : 'gap-2'}`}
+        className={`flex h-14 flex-shrink-0 items-center px-2 short:h-11 ${compact ? 'phone-bar gap-1 max-sm:grid max-sm:h-auto max-sm:grid-cols-[auto_minmax(0,1fr)_auto]' : 'gap-2'}`}
       >
         <button
           type="button"
@@ -111,6 +112,7 @@ export function CompareDialog({
             zoom={view.zoom}
             onZoom={(next) => zoomRef.current?.zoomBy(next / view.zoom)}
             onFitAll={() => setView(WHOLE)}
+            onPan={(dx, dy) => zoomRef.current?.panBy(dx, dy)}
           />
         ) : null}
         <AgentButton onPhoto compact={compact || narrow} />
@@ -137,7 +139,17 @@ export function CompareDialog({
                 />
                 <button
                   type="button"
-                  onClick={() => onRemove(photo.id)}
+                  ref={(button) => {
+                    removeButtons.current[index] = button
+                  }}
+                  onClick={({ currentTarget }) => {
+                    // With two panes the whole dialog closes and restores its opener.
+                    if (photos.length > 2 && document.activeElement === currentTarget) {
+                      const next = index + 1 < photos.length ? index + 1 : index - 1
+                      removeButtons.current[next]?.focus()
+                    }
+                    onRemove(photo.id)
+                  }}
                   aria-label={t('Take {name} out of the comparison', { name: photo.name })}
                   title={t('Take out of the comparison')}
                   className={`${roundButton} absolute right-1 top-1`}
@@ -149,6 +161,7 @@ export function CompareDialog({
                     zoom={view.zoom}
                     onZoom={(next) => zoomRef.current?.zoomBy(next / view.zoom)}
                     onFitAll={() => setView(WHOLE)}
+                    onPan={(dx, dy) => zoomRef.current?.panBy(dx, dy)}
                   />
                 ) : null}
               </div>

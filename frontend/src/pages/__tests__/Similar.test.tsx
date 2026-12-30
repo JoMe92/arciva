@@ -37,7 +37,20 @@ function show(groups = [GROUP], total = groups.length, photos = 3, compared = ph
 }
 
 describe('Similar', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(moveToTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
+    vi.mocked(restoreFromTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
+  })
+
+  it('does not offer to restore the whole stack after a partial move', async () => {
+    vi.mocked(moveToTrash).mockResolvedValueOnce({ changed: 1 })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark the others' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The list changed.')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  })
 
   it('keeps the best photo and brings the others back', async () => {
     show()

@@ -76,6 +76,11 @@ While waiting for matches, the page SHALL show that it is comparing photos. When
 - **WHEN** nothing is close enough
 - **THEN** the user learns this, and can still see similar ones
 
+#### Scenario: Compare another set
+- **WHEN** a selected match is absent from the new comparison
+- **THEN** the count and the next answer include only matches visible in that comparison
+- **AND** while sending an answer the choice is stable, and a failure leaves it selected for a retry
+
 ### Requirement: Photos that look alike
 For a photo that was looked at, the system SHALL show the photos of the account that look most like it, the closest first, without sending anything.
 
@@ -182,6 +187,10 @@ Each person, animal and thing SHALL have a page with all its photos. What nobody
 #### Scenario: Unknown faces
 - **WHEN** clear faces belong to nobody
 - **THEN** the user finds them on a page of their own, and can give several of them a name at once
+
+#### Scenario: More faces fail to load
+- **WHEN** a user selects a face and the next page fails to load
+- **THEN** the previous faces and their selection remain visible and retry asks for the missing page
 
 ### Requirement: Ask about similar groups
 The system SHALL ask whether two groups are the same person if their faces are similar and they are not together in photos. It SHALL never join them by itself.

@@ -56,6 +56,10 @@ On phones and wide screens the editor SHALL show unsaved changes immediately, ev
 - **WHEN** the server has a different version and the user tries to leave
 - **THEN** the editor asks before losing the local version and the user can stay to save it as a copy
 
+#### Scenario: Wait for the new draft
+- **WHEN** a user submits the title and format of a new draft
+- **THEN** those choices remain stable until the request resolves, and a failure permits correction
+
 ### Requirement: Import progress and export in the draft editor
 The header of a draft SHALL give access to a running import after the title, on both phones and wide screens. On a wide screen, "Export" SHALL come after the import progress and before the assistant. On a phone, the menu at the end of the header SHALL offer "Export…" first when the draft contains a photo or video. The file formats and action buttons SHALL remain reachable at 200 % text size.
 

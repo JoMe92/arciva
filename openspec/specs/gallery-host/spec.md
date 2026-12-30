@@ -89,6 +89,10 @@ Before a gallery is published, Arciva SHALL say about how much storage it needs,
 - **WHEN** the gallery host does not know its free storage
 - **THEN** galleries can be published as before, and the settings say that it needs an update
 
+#### Scenario: A submitted change is still pending
+- **WHEN** a change of host, limit or storage is being applied
+- **THEN** the submitted fields cannot be changed and closing or cancelling cannot suggest that the server operation was reversed
+
 ### Requirement: Publishing in one step
 Visitors SHALL see either the earlier or the new state of a gallery, never a mixture. An interrupted upload SHALL continue, and files that are already there SHALL NOT be sent again.
 

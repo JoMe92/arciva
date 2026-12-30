@@ -64,7 +64,7 @@ Without Docker, use the [desktop application](desktop.md): `arciva storage conne
 
 Open Arciva at the address the storage can reach. If the desktop application has no address for other devices, check [Settings → Server → Phone and other devices](desktop.md#phone-and-other-devices). Connecting storage leaves that setting unchanged.
 
-1. On the server, choose **Settings → Devices → Show devices → Connect a storage…**. Enter your password, and choose **Show the code**. A command appears. It works once, for 10 minutes.
+1. On the server, choose **Settings → Server → Devices → Show devices → Connect a storage…**. Enter your password, and choose **Show the code**. A command appears. It works once, for 10 minutes.
 2. Run it at home. With Docker, put this in front, and use `/photos` as the folder:
 
    ```bash

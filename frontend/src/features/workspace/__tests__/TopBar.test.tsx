@@ -149,7 +149,7 @@ describe('TopBar layout', () => {
             />
           </ThemeProvider>
         )
-        for (const name of ['Automatische Korrekturen', 'Teilen und drucken']) {
+        for (const name of ['Auto – automatische Korrekturen', 'Teilen und drucken']) {
           const action = screen.getByRole('button', { name })
           expect(action).toHaveAttribute('title', name)
           expect(Boolean(action.querySelector('.sr-only'))).toBe(width < 1400)
@@ -696,7 +696,7 @@ describe('TopBar layout', () => {
         <TopBar {...baseProps} view="detail" onQuickFix={onQuickFix} />
       </ThemeProvider>
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Auto corrections' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'White balance' }))
     expect(onQuickFix).toHaveBeenCalledWith('auto_white_balance')
   })
@@ -717,10 +717,10 @@ describe('TopBar layout', () => {
     const { rerender } = render(bar(false))
     const names = () => screen.getAllByRole('button').map((button) => button.textContent)
     const before = names()
-    expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Auto corrections' })).toBeEnabled()
     rerender(bar(true))
     expect(names()).toEqual(before)
-    expect(screen.getByRole('button', { name: 'Automatic corrections' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Auto corrections' })).toBeDisabled()
     fireEvent.keyDown(document.body, { key: '/' })
     expect(screen.queryByRole('dialog')).toBeNull()
     vi.unstubAllGlobals()
@@ -761,7 +761,7 @@ it('shows the tools for film only to those who want them', () => {
     </ThemeProvider>
   )
   const { rerender } = render(bar('desktop', false))
-  fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Auto corrections' }))
   expect(screen.queryByRole('menuitem', { name: 'Develop film scans' })).toBeNull()
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
@@ -771,7 +771,7 @@ it('shows the tools for film only to those who want them', () => {
   expect(onToggleAnalogTools).toHaveBeenCalledTimes(1)
 
   rerender(bar('desktop', true))
-  fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Auto corrections' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Develop film scans' }))
   expect(onDevelopFilm).toHaveBeenCalledTimes(1)
 

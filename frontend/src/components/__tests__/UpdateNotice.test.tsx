@@ -65,9 +65,34 @@ afterEach(() => {
   localStorage.clear()
 })
 
-it('checks at startup, waits for navigation and postpones only this version across visits', async () => {
-  const { client, unmount } = show()
-  await waitFor(() => expect(client.getQueryData(api.UPDATE_CHECK_KEY)).toEqual(windows))
+it('announces the desktop update on the first page without moving it or starting a download', async () => {
+  show()
+  expect(await screen.findByRole('status')).toHaveTextContent('Arciva 1.2.0 is available.')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Later' })).toBeNull()
+  click('Install')
+  expect(screen.getByRole('dialog', { name: 'Update Arciva to 1.2.0' })).toBeInTheDocument()
+  expect(api.downloadUpdate).not.toHaveBeenCalled()
+  expect(api.installUpdate).not.toHaveBeenCalled()
+})
+
+it('never switches an open startup dialog to a different release', async () => {
+  const { client, refresh } = show()
+  await screen.findByRole('status')
+  click('Install')
+  client.setQueryData(api.UPDATE_CHECK_KEY, { ...windows, version: '1.3.0' })
+  refresh()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByText('Library'))
+  expect(screen.getByRole('status')).toHaveTextContent('Arciva 1.3.0 is available.')
+  expect(api.downloadUpdate).not.toHaveBeenCalled()
+})
+
+it('keeps the offer on the next page and postpones both notices across visits', async () => {
+  const { unmount } = show()
+  await screen.findByRole('status')
+  click('Close message')
   expect(screen.queryByRole('status')).toBeNull()
   fireEvent.click(screen.getByText('Library'))
   expect(screen.getByText(/1.2.0 is available/)).toBeInTheDocument()
@@ -77,13 +102,44 @@ it('checks at startup, waits for navigation and postpones only this version acro
   expect(Object.keys(settingsToMove())).not.toContain(key)
   expect(screen.queryByRole('status')).toBeNull()
   unmount()
-  const second = show(windows)
+  const second = show()
+  await waitFor(() => expect(second.client.getQueryData(api.UPDATE_CHECK_KEY)).toEqual(windows))
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByText('Library'))
   expect(screen.queryByRole('status')).toBeNull()
   act(() => {
     second.client.setQueryData(api.UPDATE_CHECK_KEY, { ...windows, version: '1.3.0' })
   })
   expect(await screen.findByText(/1.3.0 is available/)).toBeInTheDocument()
   expect(api.downloadUpdate).not.toHaveBeenCalled()
+})
+
+it('waits for navigation in a browser even when the host is Windows', async () => {
+  sessionStorage.clear()
+  const { client } = show()
+  await waitFor(() => expect(client.getQueryData(api.UPDATE_CHECK_KEY)).toEqual(windows))
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByText('Library'))
+  expect(button('How to update')).toBeInTheDocument()
+})
+
+it.each([
+  { enabled: false },
+  { enabled: true },
+  { enabled: true, pending: true },
+  { enabled: true, failed: true },
+])('leaves later checks to the next page after starting with %o', async (state) => {
+  const initial = { ...state, version: null, url: null }
+  vi.mocked(api.fetchUpdateCheck).mockResolvedValue(initial)
+  const { client, refresh } = show()
+  await waitFor(() => expect(client.getQueryData(api.UPDATE_CHECK_KEY)).toEqual(initial))
+  refresh()
+  expect(screen.queryByRole('status')).toBeNull()
+  client.setQueryData(api.UPDATE_CHECK_KEY, windows)
+  refresh()
+  expect(screen.queryByRole('status')).toBeNull()
+  fireEvent.click(screen.getByText('Library'))
+  expect(await screen.findByRole('button', { name: 'Later' })).toBeInTheDocument()
 })
 
 it('waits for imports, downloads with progress, and closes only after changes are saved', async () => {

@@ -320,6 +320,7 @@ const texts: Texts = {
     'Die Festplatte ist fast voll. Platz entsteht, wenn du Fotos im Papierkorb endgültig löschst.',
   'Checking the storage…': 'Speicher wird geprüft…',
   // components/UpdateNotice.tsx and UpdateAction.tsx
+  'Arciva {version} is available.': 'Arciva {version} ist verfügbar.',
   'Arciva {version} is available. Install it?':
     'Arciva {version} ist verfügbar. Möchtest du die neue Version installieren?',
   'Arciva {version} is available for the server.': 'Für den Server ist Arciva {version} verfügbar.',

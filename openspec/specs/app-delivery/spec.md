@@ -236,6 +236,11 @@ The owner SHALL be able to let the server ask once a day whether there is a newe
 ### Requirement: Offer an update
 Arciva SHALL check for an update when the owner opens it and periodically while open, subject to the owner's choice. It SHALL offer a newer stable release above the next page and in Settings. It MUST NOT interrupt an import or open a dialog by itself. A browser with Arciva open SHALL also check for a new interface daily.
 
+#### Scenario: Desktop startup
+- **WHEN** the owner's first check in the original desktop window finds a newer package after the page appears
+- **THEN** a short notice offers to install it without moving the page or waiting for navigation
+- **AND** closing the short notice leaves the full offer on the next page and in Settings
+
 #### Scenario: Later
 - **WHEN** somebody postpones the offer
 - **THEN** the same version stays in Settings and its notice waits a day on that device

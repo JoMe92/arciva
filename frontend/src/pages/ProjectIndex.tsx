@@ -67,6 +67,9 @@ import {
 } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { useHoldsBack } from '../shared/mobileData'
+import PhoneAccess from '../features/phone/PhoneAccess'
+import { PhoneIcon } from '../shared/icons/PhoneIcon'
+import { isCloudPaused } from '../shared/native'
 import { usePhotosHere } from '../features/phone/usePhotosHere'
 import { count as countOf, t as say } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
@@ -502,6 +505,16 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             >
               {say(
                 'To bring a project back here, open its menu in the archive and choose Unarchive.'
+              )}
+            </EmptyState>
+          ) : !baseProjects.length && isCloudPaused() ? (
+            <EmptyState
+              icon={<PhoneIcon />}
+              title={say('Phone photos')}
+              extra={<PhoneAccess start />}
+            >
+              {say(
+                'Your camera photos appear here automatically. Choose Albums for other folders.'
               )}
             </EmptyState>
           ) : (

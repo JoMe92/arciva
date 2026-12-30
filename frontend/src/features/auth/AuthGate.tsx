@@ -9,6 +9,7 @@ import LoadFailed from '../../components/LoadFailed'
 import Loading from '../../components/Loading'
 import { MIN_PASSWORD_LENGTH } from './AccountForm'
 import { useAuth } from './AuthContext'
+import LibrarySwitch from '../phone/LibrarySwitch'
 import AuthPage from './AuthPage'
 import ChangeServer from './ChangeServer'
 import { rich, t } from '../../shared/i18n'
@@ -272,6 +273,7 @@ function ServerEntry() {
             </p>
           </Disclosure>
         ) : null}
+        {submitting ? null : <LibrarySwitch atLogin />}
         <ChangeServer />
       </form>
     </AuthPage>

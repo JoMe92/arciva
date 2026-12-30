@@ -319,6 +319,49 @@ const texts: Texts = {
   'The disk is almost full. Photos that you delete in the trash make space.':
     'Die Festplatte ist fast voll. Platz entsteht, wenn du Fotos im Papierkorb endgültig löschst.',
   'Checking the storage…': 'Speicher wird geprüft…',
+  // components/UpdateNotice.tsx and UpdateAction.tsx
+  'Arciva {version} is available. Install it?':
+    'Arciva {version} ist verfügbar. Möchtest du die neue Version installieren?',
+  'Arciva {version} is available for the server.': 'Für den Server ist Arciva {version} verfügbar.',
+  'What is new': 'Was ist neu?',
+  'Android update': 'Android-App aktualisieren',
+  'Arciva {version} is available for Android.': 'Arciva {version} ist für Android verfügbar.',
+  'Download for Android': 'Für Android herunterladen',
+  'Open the downloaded file and confirm the update in Android.':
+    'Öffne die heruntergeladene Datei und bestätige das Update in Android.',
+  'How to update': 'So geht das Update',
+  'Update Arciva to {version}': 'Arciva auf {version} aktualisieren',
+  'Back up your library first. Update any computers that help to the same version.':
+    'Sichere zuerst deine Mediathek. Aktualisiere auch alle helfenden Computer auf dieselbe Version.',
+  'On the computer running Arciva, open the first Arciva window. Choose Settings, Updates, then Install.':
+    'Öffne auf dem Computer, auf dem Arciva läuft, das erste Arciva-Fenster. Wähle dort unter „Einstellungen“ bei „Updates“ den Knopf „Installieren“.',
+  'On the computer running Arciva, stop the server. Run the new Windows setup or replace the Linux program folder. Start the server again.':
+    'Beende den Server auf dem Computer, auf dem Arciva läuft. Starte unter Windows das neue Setup oder ersetze unter Linux den Programmordner. Starte danach den Server wieder.',
+  'On the server, update the files and the Docker image for both the app and the worker. Restart them together. Then reload this page.':
+    'Aktualisiere auf dem Server die Dateien und das Docker-Image für App und Worker. Starte beide zusammen neu. Lade danach diese Seite neu.',
+  'Open the update guide': 'Anleitung zum Update öffnen',
+  'Closing Arciva…': 'Arciva wird geschlossen…',
+  'Close and install': 'Schließen und installieren',
+  'Download update': 'Update herunterladen',
+  'Arciva will check the download. When you are ready, close Arciva here and follow Windows setup.':
+    'Arciva prüft den Download. Wenn du bereit bist, schließe Arciva hier und folge den Schritten im Windows-Setup.',
+  'Arciva will check the download. When you are ready, it will replace the program and restart.':
+    'Arciva prüft den Download. Wenn du bereit bist, ersetzt Arciva die Programmdateien und startet neu.',
+  'Downloading update': 'Update wird heruntergeladen',
+  'Checking the update…': 'Update wird geprüft…',
+  '{received} of {total}': '{received} von {total}',
+  'The update is ready. Make sure nobody else is using Arciva before closing it.':
+    'Das Update ist bereit. Stelle vor dem Schließen sicher, dass niemand sonst Arciva benutzt.',
+  'Download size: {size}': 'Größe des Downloads: {size}',
+  'Wait until the import ends.': 'Warte, bis der Import abgeschlossen ist.',
+  'Arciva could not check for updates. It will try again later.':
+    'Arciva konnte nicht nach Updates suchen und versucht es später erneut.',
+  'For the published Docker image with the arciva alias, run this in the repository folder. If you pinned a version or build your own image, follow the guide.':
+    'Für das veröffentlichte Docker-Image mit dem Alias „arciva“ führe diesen Befehl im Projektordner aus. Wenn du eine Version festgelegt hast oder dein Image selbst baust, folge der Anleitung.',
+  'Check now': 'Jetzt prüfen',
+  'Checking for updates…': 'Suche nach Updates…',
+  'Arciva is up to date.': 'Arciva ist auf dem neuesten Stand.',
+  'The new package is not ready yet.': 'Das neue Paket ist noch nicht verfügbar.',
   // components/UpdateSettings.tsx
   Updates: 'Updates',
   'Look for new versions': 'Nach neuen Versionen suchen',

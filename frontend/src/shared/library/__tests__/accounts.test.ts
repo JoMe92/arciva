@@ -467,7 +467,25 @@ describe('a library that was taken over', () => {
     ])
     // The file is read once more if the row that has it now does not know the date.
     const dated = read === 'server account' ? 0 : 1
-    expect(phone.rows('SELECT photo, dated FROM places')).toEqual([{ photo: TWO, dated }])
+    expect(phone.rows('SELECT photo, dated FROM places ORDER BY photo')).toEqual([
+      { photo: ONE, dated: 1 },
+      { photo: TWO, dated },
+    ])
+  })
+
+  it('keeps the file already seen at the same place in the new library', async () => {
+    phone.photo({ id: TWO, name: 'new.jpg' })
+    phone.photo({ id: THREE, scope: '', sha256: null })
+    phone.db.exec(`INSERT INTO places (photo, volume, mediaId) VALUES
+      ('${ONE}', 'v', 1), ('${TWO}', 'v', 1), ('${THREE}', 'v', 1)`)
+    const page = await start(phone, server)
+    await page.takeOverLibrary('server account')
+    expect(phone.rows('SELECT photo FROM places ORDER BY photo')).toEqual([
+      { photo: ONE },
+      { photo: TWO },
+      { photo: THREE },
+    ])
+    expect(await page.galleryIdOf(TWO)).toBe('image/1')
   })
 
   it('is not offered again for a photo whose time is in the future', async () => {
@@ -816,6 +834,103 @@ describe('the library of the phone, which never had an account', () => {
   })
 })
 
+describe('switching between Phone and Cloud without logging out', () => {
+  // The gallery has one file. Each library has its own ID for it.
+  const place = (id: string) =>
+    phone.db
+      .prepare("INSERT OR REPLACE INTO places (photo, volume, mediaId) VALUES (?, 'v', 1)")
+      .run(id)
+  const openPhone = async () => {
+    phone.scope = ''
+    const page = await loadPage(phone)
+    const { body } = await page.ask('/auth/me')
+    expect(body.id).toBe('this-phone')
+    await page.openLibrary(body.id, body.email)
+    await page.lookAtGallery()
+    return page
+  }
+
+  it('only reassigns and removes the place in the active account', async () => {
+    phone.photo({ id: ONE })
+    phone.photo({ id: TWO, scope: '' })
+    phone.photo({ id: THREE, scope: 'server other' })
+    for (const id of [ONE, TWO, THREE]) place(id)
+    const cloud = await start(phone, server)
+    const replacement = idOf('4444')
+    phone.photo({ id: replacement })
+    place(replacement)
+    expect(await cloud.galleryIdOf(ONE)).toBeNull()
+    expect(await cloud.galleryIdOf(replacement)).toBe('image/1')
+    phone.uploaded(replacement, ONE)
+    expect(await cloud.galleryIdOf(ONE)).toBe('image/1')
+    await cloud.partLibrary('remove')
+    expect(phone.rows('SELECT photo FROM places ORDER BY photo')).toEqual([
+      { photo: TWO },
+      { photo: THREE },
+    ])
+  })
+
+  it.each([false, true])(
+    'keeps edits on the phone, even after another login (removed: %s)',
+    async (removed) => {
+      const file = { name: 'camera.jpg', sha256: 'same', taken: JUNE }
+      server.photo(ONE, JUNE, { sha: file.sha256, project: P, rating: 2 })
+      phone.photo({ ...file, id: ONE, onServer: true })
+      place(ONE)
+      const cloud = await start(phone, server)
+      expect(await cloud.galleryIdOf(ONE)).toBe('image/1')
+
+      server.offline = true
+      const requests = vi.spyOn(globalThis, 'fetch')
+      phone.photo({ ...file, id: TWO, scope: '', rule: 'first', sha256: null })
+      place(TWO)
+      const local = await openPhone()
+      expect(await local.galleryIdOf(ONE)).toBeNull()
+      expect(await local.galleryIdOf(TWO)).toBe('image/1')
+      const projects = (await local.ask('/v1/projects')).body
+      expect(projects).toMatchObject([{ title: 'Phone photos', asset_count: 1 }])
+      const project = projects[0].id
+      const assets = `/v1/projects/${project}/assets`
+      expect((await local.ask(assets)).body).toMatchObject([{ id: TWO, rating: 0, on_phone: true }])
+      await local.ask(...mark(project, [TWO], { rating: 5 }))
+      await local.ask(...edit(project, TWO, GRAIN))
+      if (removed) await local.setRemoved([TWO], true)
+      await local.sendLibrary()
+      expect(requests).not.toHaveBeenCalled()
+
+      server.offline = false
+      phone.scope = 'server account'
+      const back = await start(phone, server)
+      await back.sendLibrary()
+      expect(await back.galleryIdOf(ONE)).toBe('image/1')
+      expect(await back.galleryIdOf(TWO)).toBeNull()
+      expect((await back.ask('/v1/projects')).body).toMatchObject([{ id: P }])
+      expect(server.marks(P, ONE)).toMatchObject({ rating: 2, edits: null })
+      expect(await back.photosInState('removed')).toEqual([])
+
+      server.projects.clear()
+      server.photos.clear()
+      phone.scope = 'server other'
+      const other = await start(phone, server, 'other', 'other@example.com')
+      await other.sendLibrary()
+      expect((await other.ask('/v1/projects')).body).toEqual([])
+      expect((await other.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
+      expect(server.calls.filter(({ method }) => method !== 'GET')).toEqual([])
+      expect(phone.rulesTaken).toEqual([])
+
+      const again = await openPhone()
+      if (removed) {
+        expect((await again.ask(assets)).body).toEqual([])
+        await again.setRemoved([TWO], false)
+      }
+      expect(await again.galleryIdOf(TWO)).toBe('image/1')
+      expect((await again.ask(assets)).body).toMatchObject([
+        { id: TWO, rating: 5, metadata_state: { edits: { quick_fix: GRAIN } } },
+      ])
+    }
+  )
+})
+
 describe('a logout', () => {
   const counts = (where: string) =>
     ['photos', 'projects', 'changes', 'facts'].map(
@@ -1038,7 +1153,8 @@ describe('a logout', () => {
       phone.photo({ id: again, sha256: `sha-${ONE}`, rule: 'camera' })
       phone.photo({ id: other, sha256: null, name: '2222.jpg' })
       phone.photo({ id: FRESH, rule: 'camera' })
-      phone.db.exec(`INSERT INTO places (photo, volume, mediaId) VALUES ('${again}', 'v', 1);
+      phone.db
+        .exec(`INSERT INTO places (photo, volume, mediaId) VALUES ('${again}', 'v', 1), ('${ONE}', 'v', 1);
         INSERT INTO inProjects (project, photo) VALUES ('${P}', '${again}'), ('${P}', '${FRESH}')`)
 
       broken = false

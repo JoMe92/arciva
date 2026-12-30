@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from './AuthContext'
+import LibrarySwitch from '../phone/LibrarySwitch'
 import AuthPage from './AuthPage'
 import SecondFactor from './SecondFactor'
 import { t } from '../../shared/i18n'
@@ -16,6 +17,7 @@ export default function SecondFactorGate() {
             'This server requires a second factor. Set it up to continue. You need an authenticator app, for example on your phone.'
           )}
         </p>
+        {hold ? null : <LibrarySwitch atLogin />}
         <SecondFactor
           keepOpen={setHold}
           onDone={() => noteChange({ second_factor_missing: false })}

@@ -1281,6 +1281,14 @@ class UpdateCheck(UpdateCheckIn):
     #: Only if it is newer than this server.
     version: Optional[str] = None
     url: Optional[str] = None
+    target: Literal["windows", "linux", "desktop", "server"] = "server"
+    size: Optional[int] = None
+    failed: bool = False
+    pending: bool = False
+
+
+class UpdateVersion(BaseModel):
+    version: str = Field(pattern=r"^[0-9]{1,6}(\.[0-9]{1,6}){2}$")
 
 
 class OwnerQuestions(BaseModel):

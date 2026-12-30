@@ -270,6 +270,28 @@ class LibraryTest {
     }
 
     @Test
+    fun anUpgradeKeepsThePlaceAndItsDateWhenAnotherLibrarySeesTheFile() {
+        val file = item(1, "a.jpg")
+        val before = LibraryDatabase(context, OLDER, LibraryDatabase.UPGRADES.take(2)).use { old ->
+            val previous = LibraryStore(old)
+            look(previous, "s a", file)
+            val place = previous.places("s a").single()
+            assertTrue(previous.keepDates("s a", mapOf(place to 123L)))
+            previous.places("s a").single()
+        }
+        LibraryDatabase(context, OLDER).use { now ->
+            val current = LibraryStore(now)
+            look(current, "", file)
+            assertEquals(before, current.places("s a").single())
+            assertEquals(true, before.isRead)
+            assertEquals(123L, current.find("s a", file.spot, file.version, null)!!.taken)
+            assertEquals(file.spot, current.places("").single().spot)
+            val index = "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'placesOfPhoto' AND tbl_name = 'places'"
+            assertEquals(1L, now.readableDatabase.compileStatement(index).use { it.simpleQueryForLong() })
+        }
+    }
+
+    @Test
     fun aBrokenFileIsPutAside() {
         photo("a")
         database.close()
@@ -292,6 +314,55 @@ class LibraryTest {
     }
 
     private fun states(store: LibraryStore, scope: String) = store.photos(scope).associate { it.name to it.state }
+
+    @Test
+    fun theSameFileHasItsOwnPhotoInEachLibraryEvenWithoutAChecksum() {
+        val file = item(1, "a.jpg")
+        val scopes = listOf("s a", "", "s b")
+        for (scope in scopes) look(store, scope, file)
+        fun id(scope: String) = store.find(scope, file.spot, file.version, null)!!.id
+        val (cloud, phone, other) = scopes.map(::id)
+        assertEquals(3, setOf(cloud, phone, other).size)
+
+        run("UPDATE places SET dated = 0")
+        val here = store.undated("").single()
+        assertFalse(store.keepDates("s a", mapOf(here to 12L)))
+        assertTrue(store.keepDates("", mapOf(here to 12L)))
+        assertEquals(listOf(1, 0, 1), scopes.map { store.undated(it).size })
+        run("UPDATE photos SET state = 'removed' WHERE scope = ''")
+        assertEquals(listOf(emptySet(), setOf(file.spot), emptySet()), scopes.map { store.removed(it) })
+
+        // The server gives the upload another ID, then recognises a second file as the same photo.
+        store.follow("s a", listOf(Said(cloud, ONE, "here", true)))
+        photo(TWO, scope = "s a")
+        place(TWO, 2)
+        store.follow("s a", listOf(Said(TWO, ONE, "here", true)))
+        assertEquals(listOf(ONE, phone, other), scopes.map(::id))
+        assertEquals(setOf(1L, 2L), store.placesOf("s a", ONE).map { it.spot.mediaId }.toSet())
+    }
+
+    @Test
+    fun movingAndReplacingAFileChangesOnlyTheLibraryThatSawIt() {
+        val file = item(1, "a.jpg", "first")
+        look(store, "", file)
+        val original = store.places("").single()
+        val copy = item(2, "copy.jpg", "first")
+        look(store, "s a", file, copy)
+        val cloud = store.photoAt("s a", file.spot)!!
+        look(store, "s a", copy)
+        assertNull(store.photoAt("s a", file.spot))
+        assertEquals(cloud, store.photoAt("s a", copy.spot))
+        assertEquals(original, store.places("").single())
+
+        // Android now gives the same place to a different file.
+        look(store, "s a", file, copy)
+        val changed = GalleryItem("1", file.spot, file.folder, "b.jpg", file.type, 99, "1-2", 12, 12, 4, 3, "7", null, "r", "second")
+        look(store, "s a", changed, copy)
+        val next = store.places("s a").single { it.spot == file.spot }
+        assertTrue(next.photo != cloud)
+        assertEquals(changed.version, next.version)
+        assertEquals(original, store.places("").single())
+    }
 
     private fun breakFile() {
         database.close()

@@ -5,6 +5,10 @@ import type { Texts } from '../../shared/i18n'
  * Only what people can cause or see is here, not the answers to wrong programs.
  */
 const texts: Texts = {
+  'This update is no longer available.': 'Dieses Update ist nicht mehr verfügbar.',
+  'Arciva could not download and check this update.':
+    'Arciva konnte dieses Update nicht herunterladen und prüfen.',
+  'Download the update first.': 'Lade zuerst das Update herunter.',
   // The app for phones itself, see ServerRequests.kt
   'Arciva may not use mobile data.': 'Arciva darf keine mobilen Daten verwenden.',
   'This would use mobile data, and nobody has allowed it.':

@@ -17,6 +17,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.card.CardWorker
+import io.github.jome92.arciva.download.Downloads
 import io.github.jome92.arciva.forLog
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -103,6 +104,7 @@ object BackupSchedule {
         thread(name = "backup-opened") {
             try {
                 endPauses(context)
+                Downloads.resume(context)
             } catch (error: Exception) {
                 // The backup begins after its pause.
                 Log.w("BackupSchedule", "Could not end the pause of the backup", error.forLog())

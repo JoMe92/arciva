@@ -43,7 +43,15 @@ Only for the owner, and changes need `own_password`:
 | --- | --- |
 | `GET`, `POST /auth/accounts` | List, add |
 | `POST /auth/accounts/{id}/lock`, `/password`, `/delete` | Lock or unlock, set a new password, delete with all photos |
-| `GET`, `PUT /v1/settings/updates` | Whether there is a newer version, if the owner wants to be told |
+
+## Updates and owner questions
+
+| Request | Purpose |
+| --- | --- |
+| `GET`, `PUT /v1/settings/updates` | Owner only. Read or change consent. Includes the newer version, release URL, target and package size when available. `pending` means the package is missing, `failed` that the check failed |
+| `POST /v1/settings/updates/check` | Owner only. Check again if enabled, bypassing the daily cache |
+| `GET /v1/settings/updates/android` | Any signed-in account. Latest published Android package version or null, using the same consent and daily check |
+| `POST /v1/settings/updates/download`, `GET /v1/settings/updates/progress`, `POST /v1/settings/updates/install` | Owner in the local desktop window only, with `X-Arciva-Window`. Both posts take `{version}`. Download checks the package before returning 204. Progress gives bytes received. Install confirms shutdown for that prepared version |
 | `GET /v1/settings/questions` | What the owner has not decided yet, and folders that other accounts of a Windows computer can open. Only for the owner |
 
 ## Projects

@@ -224,3 +224,45 @@ The owner SHALL be able to let the server ask once a day whether there is a newe
 #### Scenario: New version
 - **WHEN** the owner has turned it on and there is a newer version
 - **THEN** the settings name it and link to its description
+
+#### Scenario: Another start the same day
+- **WHEN** the owner has agreed and opens Arciva again within a day of a successful check
+- **THEN** Arciva uses the saved result unless the owner explicitly checks again
+
+#### Scenario: Offline
+- **WHEN** the check fails
+- **THEN** the app opens normally, the settings say the check failed and the next automatic attempt waits at least an hour
+
+### Requirement: Offer an update
+Arciva SHALL check for an update when the owner opens it and periodically while open, subject to the owner's choice. It SHALL offer a newer stable release above the next page and in Settings. It MUST NOT interrupt an import or open a dialog by itself. A browser with Arciva open SHALL also check for a new interface daily.
+
+#### Scenario: Later
+- **WHEN** somebody postpones the offer
+- **THEN** the same version stays in Settings and its notice waits a day on that device
+
+#### Scenario: Connected Android app
+- **WHEN** the owner has agreed and an Android package newer than the installed app is published
+- **THEN** a connected phone offers the download and explains how to confirm the update in Android, even if the server is current or the user is not its owner
+
+#### Scenario: Phone without a server
+- **WHEN** the app runs without a server
+- **THEN** it sends no update requests
+
+### Requirement: Install on the computer running Arciva
+Only the owner in the original window of the packaged Windows or Linux application SHALL be able to download and install an update through Arciva. The computer MUST choose the package itself and check the version, size and SHA-256 digest against the official release. Installation MUST wait for a separate confirmation to close after changes are saved.
+
+#### Scenario: Windows
+- **WHEN** the owner confirms the prepared update
+- **THEN** the server stops and the Windows setup starts
+
+#### Scenario: Linux
+- **WHEN** the owner confirms a prepared update for this processor
+- **THEN** Arciva exchanges the program folders, keeps the previous copy and starts with the same data folder and port
+
+#### Scenario: Damaged package or cancelled download
+- **WHEN** the download is incomplete, cancelled or does not match the release
+- **THEN** no installer starts, the running version stays in place and the owner can try again
+
+#### Scenario: Browser or server without a window
+- **WHEN** the owner chooses to update from a browser
+- **THEN** Arciva explains how to update on the host and the browser cannot start a program or stop the server

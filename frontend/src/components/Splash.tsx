@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import StoneTrailIcon from './StoneTrailIcon'
 import { t } from '../shared/i18n'
 
@@ -33,10 +33,13 @@ function Sign() {
 }
 
 /** Shown while the app starts, but only if that takes long enough to notice. */
-export default function Splash() {
+export default function Splash({ children }: { children?: ReactNode }) {
   return (
     <div className="fixed inset-0 grid place-items-center bg-surface-subtle text-text">
-      <Sign />
+      <div className="flex flex-col items-center gap-3">
+        <Sign />
+        {children ? <div className="splash">{children}</div> : null}
+      </div>
     </div>
   )
 }

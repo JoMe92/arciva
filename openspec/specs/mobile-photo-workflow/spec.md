@@ -307,3 +307,26 @@ On compact screens, "Edit" and "Info" SHALL show the photo that they are about, 
 #### Scenario: Header
 - **WHEN** "Edit" or "Info" is open for the fourth of 23 photos
 - **THEN** the header shows "4 of 23" and no filters
+
+### Requirement: Choose the library on Android
+
+An Android installation with a configured server SHALL let the user open Phone or Cloud without disconnecting. It SHALL remember the choice across restarts.
+
+#### Scenario: The server is unreachable
+
+- **WHEN** a user chooses Phone in Projects, Library, This phone or while waiting for the server or login
+- **THEN** the app opens the local gallery and editor without a server response
+- **AND** it offers access to Android photos and local album selection independently of backup
+
+#### Scenario: Keep work separate
+
+- **WHEN** Phone and a cloud account both know the same original
+- **THEN** each keeps its own association, projects, ratings and edits through refreshes and switches
+- **AND** the app waits for pending local writes before leaving and offers a retry if persistence fails
+
+#### Scenario: Return to Cloud
+
+- **WHEN** the user returns to Cloud
+- **THEN** the saved server and its usual session checks apply
+- **AND** backup resumes under the existing rules without adopting local albums or edits
+- **AND** a late answer from the previous page cannot change the active login

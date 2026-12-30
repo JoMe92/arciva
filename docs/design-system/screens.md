@@ -158,6 +158,15 @@ Desktop                                                    Phone
 - Choosing begins with "Select", and on a desktop also with the circle on a tile, Ctrl or Shift. The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
 - An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in. On a phone, the actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
 
+## Shared gallery for visitors
+
+A [gallery link](../../openspec/specs/shared-galleries/spec.md#requirement-first-view-of-a-gallery) opens `visitor/VisitorPage.tsx` without the owner's navigation. After any password check, visitors can see and open a photo without scrolling (PHOTO-12). Try the [visitor example](http://localhost:5173/design-system.html#visitor-gallery).
+
+- **One photo.** Show it once, large and uncropped. A tap opens it. If the photographer asks for a selection, the circle selects it. Leave out filters and group actions.
+- **Several photos.** Open the cover like any photo. If it is the first photo, continue the grid with the second. If it comes later, keep the full series in order below it. If a filter hides every photo, offer a direct way back to all photos (FB-12).
+- **Context.** Group the title, sender, expiry and optional message beside the photo on a desktop and below it on a phone. Visitors can close and reopen the short instructions.
+- **Actions.** When a selection is requested, keep the count with “Send selection” and the download separate. Name the recipient in the confirmation. For delivery, highlight the download. Keep comments and “Done” secondary (BTN-1, BTN-11).
+
 ## Views that fill the window
 
 | View | Way out | Controls |

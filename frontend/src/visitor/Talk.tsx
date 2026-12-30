@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import Field from '../components/Field'
 import { CheckIcon, CloseIcon } from '../features/workspace/components/icons'
 import { AreaIcon, ArrowIcon, DrawIcon, PointIcon } from '../shared/icons/FeedbackIcons'
 import { formatDateTime } from '../shared/format'
@@ -130,9 +131,9 @@ export function Composer({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [arrived, setArrived] = useState(false)
-  const field = useRef<HTMLTextAreaElement>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
-    if (shape) field.current?.focus()
+    if (shape) textarea.current?.focus()
   }, [shape])
   const send = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -187,21 +188,18 @@ export function Composer({
           )}
         </div>
       ) : null}
-      <textarea
-        ref={field}
-        rows={2}
-        maxLength={2000}
-        aria-label={label}
-        placeholder={label}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        className="field w-full"
-      />
-      {error ? (
-        <p role="alert" className="field-error">
-          {error}
-        </p>
-      ) : null}
+      <Field label={label} error={error}>
+        {(field) => (
+          <textarea
+            {...field}
+            ref={textarea}
+            rows={2}
+            maxLength={2000}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        )}
+      </Field>
       <button
         type="submit"
         disabled={!text.trim() || pending}

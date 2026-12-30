@@ -38,6 +38,12 @@ pnpm --filter ./frontend test --run
 node tools/ux-audit/audit.js ux-audit-output
 ```
 
+For a [first visit to a shared gallery](../../tools/ux-audit/README.md#first-visit-to-a-shared-gallery), start the local development server and run the visitor audit with synthetic photos (PHOTO-12).
+
+```bash
+ARCIVA_URL=http://127.0.0.1:5173 node tools/ux-audit/visitor.js
+```
+
 Check the expected view, role and state at every step. Count only the paths and sizes the audit reaches. If a step fails, mark the dependent checks blocked until repeated. Cover missing paths and sizes separately. The audit checks overflow, controls beyond the viewport and touch targets. A screenshot from the [component gallery](README.md#seeing-it) can help compare a control, but only the running application shows how it behaves in a task.
 
 ## Where to look
@@ -91,6 +97,7 @@ Examples for a full review include these tasks.
 - Import a folder and wait until the photos are there
 - Go through 50 photos and rate them
 - Choose 12 photos, export them, share them
+- Open a shared link as a new visitor. Check that a single portrait fits in full and opens before you scroll. With a series, open a photo, clear an empty filter and send a selection. At 360 px, check the German button and a long recipient name in the confirmation (PHOTO-12, FB-12, BTN-1, WORD-8)
 - Edit one photo with sliders, a crop and a layer, and take a step back
 - Find a photo from last year in the library
 - Change a setting and come back
@@ -114,7 +121,7 @@ The rules with **Eye** as their check need a person. These questions lead throug
 | Does one click have one result? Try a menu row, a native choice and a disclosure using [the example](controls.md#check-the-path) | MENU-5, MENU-10, MENU-12, FORM-20 |
 | Is every entry of a menu in the menu where I look for it? | MENU-1, MENU-5, MENU-6, MENU-7 |
 | Can I do the same with mouse, finger and keys? | P3, INPUT-1 to INPUT-9, KEY-1, KEY-5, KEY-6 |
-| Does the photo stay the most important thing? | P1, PHOTO-1, PHOTO-2, PHOTO-3 |
+| Does the photo stay the most important thing? | P1, PHOTO-1, PHOTO-2, PHOTO-3, PHOTO-12 |
 | While I edit, do I see which photos and layers a slider changes, and can I take it back? | EDIT-1 to EDIT-20, LAYER-1 to LAYER-16 |
 | Did the app answer my press at once? | FB-1, SAVE-1, SAVE-2 |
 | If it takes long: do I see how far it is, can I go on, and can I stop it? | FB-2, FB-3, FB-5, FB-13 |

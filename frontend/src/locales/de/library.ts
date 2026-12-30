@@ -75,7 +75,6 @@ const texts: Texts = {
   'All lenses': 'Alle Objektive',
   'And also…': 'Und außerdem…',
   'Remove filter: {name}': 'Filter entfernen: {name}',
-  'Clear filters': 'Filter zurücksetzen',
   'Show photos': 'Fotos anzeigen',
   'Show {total}': '{total} anzeigen',
   'Could not verify the selection. Please select the photos again.':

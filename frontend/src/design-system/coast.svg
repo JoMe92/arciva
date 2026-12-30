@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1500" viewBox="0 0 1000 1500">
+  <title>Evening on the coast</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#455875"/><stop offset=".46" stop-color="#eda38d"/><stop offset=".66" stop-color="#ffd495"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".15" y2="1">
+      <stop stop-color="#c09185"/><stop offset=".55" stop-color="#50758a"/><stop offset="1" stop-color="#16354b"/>
+    </linearGradient>
+    <linearGradient id="rock" x2=".3" y2="1">
+      <stop stop-color="#414665"/><stop offset="1" stop-color="#182e41"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1000v1500H0z"/>
+  <circle cx="675" cy="686" r="118" fill="#ffedba"/>
+  <path fill="#f3b69b" d="m0 600 228 15 98-3 289 21L0 627zm1000-250-148 16-90-3-236 28 474-13z"/>
+  <path fill="#8d7783" d="M0 655 124 735 221 714 322 801 425 823 505 906 635 940H0z"/>
+  <path fill="#70657b" d="m1000 730-93 73-64-4-113 87-61 7-96 47h427z"/>
+  <path fill="url(#sea)" d="M0 935h1000v565H0z"/>
+  <path stroke="#ffdbaa" stroke-linecap="round" fill="none" stroke-width="6" d="M576 944h184m-145 16h87m-49 14h92m-177 14h122m-76 25h75m-34 25h66m-152 19h67m49 25h32m-119 36h92m-87 54h43m-22 60h93"/>
+  <path fill="url(#rock)" d="m0 707 135 99 68 13 34 57 77 13 43 112 139 45 39 38H0z"/>
+  <path fill="#30394c" d="m1000 850-62 40-29 113-90 72-15 58-57 26h253z"/>
+  <path fill="#17283c" d="M0 964 68 1012 110 1105 236 1144 315 1271 498 1316 574 1410 792 1500H0z"/>
+  <path fill="#101f2a" d="m1000 1160-90 92-112 36-51 88-172 53-137 71h562z"/>
+  <path stroke="#25364c" stroke-width="5" stroke-linecap="round" fill="none" d="M309 485q29-4 44 14 17-28 48-30m30 56q16-2 27 9 10-17 26-18"/>
+</svg>

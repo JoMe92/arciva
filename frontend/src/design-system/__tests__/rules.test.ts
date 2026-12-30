@@ -1,12 +1,12 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps the findings of docs/design-system/findings.md from coming back. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const FINDINGS = Object.values(
   import.meta.glob<string>('../../../../docs/design-system/findings.md', {
     query: '?raw',
@@ -85,9 +85,9 @@ describe('rules of the design system', () => {
 
   // What older code still does. Lower the number when you repair some, never raise it.
   it.each([
-    ['colors with a value behind the comma', 356, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
-    ['levels as numbers', 15, () => total(found(/\bz-\[\d+\]/g))],
-    ['buttons from single classes', 19, ownButtons],
+    ['colors with a value behind the comma', 328, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
+    ['levels as numbers', 12, () => total(found(/\bz-\[\d+\]/g))],
+    ['buttons from single classes', 18, ownButtons],
   ])('has not more %s than before', (_, limit, count) => {
     expect(count()).toBeLessThanOrEqual(limit)
   })

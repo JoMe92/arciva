@@ -202,7 +202,7 @@ function EnlargeForm({
         event.preventDefault()
         enlarge.mutate()
       }}
-      className="space-y-3 rounded-card border border-border p-4"
+      className="space-y-3 border-y border-border py-3"
     >
       <Field
         label={t('New size of the storage')}

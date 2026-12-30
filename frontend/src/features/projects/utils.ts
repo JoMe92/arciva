@@ -64,6 +64,7 @@ export function projectFromApi(proj: ProjectApiResponse): Project {
     tags: normalizedTags,
     archived: proj.archived ?? false,
     assetCount: proj.asset_count,
+    serverMissing: proj.server_missing,
     createdAt: proj.created_at,
     updatedAt: proj.updated_at,
     source: 'api',

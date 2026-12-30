@@ -1,13 +1,13 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D97 to D105 of docs/design-system/findings.md from coming back:
    buttons from the shared classes, and one form for the end of a dialog. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const CSS = import.meta.glob<string>(['/src/index.css', '/src/design-system/*.css'], {
   query: '?raw',
   import: 'default',
@@ -124,6 +124,56 @@ const ownButtons = (path: string) => {
 }
 
 describe('buttons', () => {
+  it('give every literal button class list one role, independent of size (BTN-2)', () => {
+    // Computed roles, e.g. the decision between a normal and a destructive footer,
+    // are checked where those buttons are rendered.
+    const wrong = Object.entries(SOURCES).flatMap(([path, text]) =>
+      [...text.matchAll(/\bclassName=(["'])(.*?)\1/g)].flatMap(([, , className]) => {
+        const names = className.split(/\s+/)
+        const modifiers = names.filter((name) => name.startsWith('btn--'))
+        if (!names.includes('btn') && !modifiers.length) return []
+        const roles = modifiers.filter((name) => name !== 'btn--compact')
+        return names.includes('btn') && !names.includes('icon-button') && roles.length === 1
+          ? []
+          : [`${path}: ${className}`]
+      })
+    )
+    expect(wrong).toEqual([])
+  })
+
+  it('marks a pressed button without moving its label or using the focus ring (BTN-9)', () => {
+    // jsdom reads the rules, but skips them inside a cascade layer.
+    const style = document.createElement('style')
+    const [, layer] = CSS['/src/design-system/components.css'].split('@layer components {')
+    style.textContent = layer.slice(0, layer.search(/^}/m))
+    const button = document.createElement('button')
+    document.head.append(style)
+    document.body.append(button)
+    try {
+      button.focus()
+      for (const name of [
+        'btn btn--secondary',
+        'btn btn--plain',
+        'icon-button',
+        'icon-button icon-button--plain',
+      ]) {
+        button.className = name
+        button.setAttribute('aria-pressed', 'false')
+        const idle = getComputedStyle(button)
+        button.setAttribute('aria-pressed', 'true')
+        const chosen = getComputedStyle(button)
+        expect(chosen.boxShadow, name).toContain('inset')
+        expect(chosen.boxShadow, name).not.toBe(idle.boxShadow)
+        expect(chosen.borderWidth, name).toBe(idle.borderWidth)
+        expect(chosen.outline, name).toContain('var(--focus)')
+        expect(chosen.outline, name).toBe(idle.outline)
+      }
+    } finally {
+      button.remove()
+      style.remove()
+    }
+  })
+
   it('are shared ones in the repaired files, but for the ones with a reason (BTN-2)', () => {
     const found = Object.fromEntries(
       FILES.map((path) => [path, ownButtons(path)]).filter(([, count]) => count)

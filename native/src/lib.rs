@@ -12,6 +12,7 @@ mod export;
 mod film;
 mod finish;
 mod folders;
+mod fuji;
 mod jpeg;
 mod lens;
 mod list;
@@ -723,6 +724,7 @@ fn refine_mask(
 #[pymodule]
 fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("SOURCE", env!("ARCIVA_SOURCE"))?;
+    module.add("LIGHTCRAFT_LICENSE", include_str!("LightCraft-LICENSE.txt"))?;
     module.add_class::<FinishedPhoto>()?;
     module.add_class::<JpegWindow>()?;
     module.add_class::<LinearPhoto>()?;

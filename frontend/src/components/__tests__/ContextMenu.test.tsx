@@ -15,8 +15,12 @@ function open(props: Partial<React.ComponentProps<typeof ContextMenu>> = {}) {
       title="3 photos"
       top={
         <div data-menu-row>
-          <button type="button">One</button>
-          <button type="button">Two</button>
+          <button type="button" role="menuitemradio" aria-checked="true">
+            One
+          </button>
+          <button type="button" role="menuitemcheckbox" aria-checked="false">
+            Two
+          </button>
         </div>
       }
       items={[
@@ -64,6 +68,36 @@ describe('ContextMenu', () => {
     expect(document.activeElement).toHaveTextContent('One')
   })
 
+  it('only moves among menu entries, ignoring unrelated buttons', () => {
+    open({ top: <button type="button">Unrelated</button> })
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus()
+    press('ArrowUp')
+    expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toHaveFocus()
+    press('ArrowDown')
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus()
+  })
+
+  it('keeps the rating row alone without a trailing line when no command is usable', () => {
+    open({ items: [{ key: 'edit', label: 'Edit', disabled: true, onSelect: vi.fn() }] })
+    expect(screen.getByRole('menuitemradio', { name: 'One' })).toHaveFocus()
+    expect(screen.queryByRole('menuitem')).toBeNull()
+    expect(screen.queryByRole('separator')).toBeNull()
+  })
+
+  it('recovers focus when an entry disappears and closes after the last one', () => {
+    const onClose = vi.fn()
+    const edit = { key: 'edit', label: 'Edit', onSelect: vi.fn() }
+    const save = { key: 'save', label: 'Save', onSelect: vi.fn() }
+    const props = { place, label: 'Photo', onClose }
+    const { rerender } = render(<ContextMenu {...props} items={[edit, save]} />)
+    expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveFocus()
+    rerender(<ContextMenu {...props} items={[save]} />)
+    expect(screen.getByRole('menuitem', { name: 'Save' })).toHaveFocus()
+    rerender(<ContextMenu {...props} items={[]} />)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
   it('keeps its keys from the shortcuts of the page', () => {
     const behind = vi.fn()
     window.addEventListener('keydown', behind)
@@ -89,8 +123,14 @@ describe('ContextMenu', () => {
     const button = document.body.appendChild(document.createElement('button'))
     button.focus()
     const { unmount } = render(
-      <ContextMenu place={place} label="Page" items={[]} onClose={() => undefined} />
+      <ContextMenu
+        place={place}
+        label="Page"
+        items={[{ key: 'edit', label: 'Edit', onSelect: vi.fn() }]}
+        onClose={() => undefined}
+      />
     )
+    expect(screen.getByRole('menuitem')).toHaveFocus()
     unmount()
     expect(button).toHaveFocus()
     button.remove()

@@ -57,6 +57,11 @@ For each person, animal or thing found in an open photo, the system SHALL show o
 - **WHEN** a user chooses the car in a photo and asks where else it is
 - **THEN** photos with this car come before photos with other cars
 
+#### Scenario: Clothes at two events
+- **WHEN** the user asks where else a person appears
+- **THEN** clothing can suggest a similar photo only when both shots have a body and their capture times are known and at most six hours apart
+- **AND** this limit applies to each confirmed or refused example separately, while faces can match across years
+
 #### Scenario: Nothing found
 - **WHEN** nothing is close enough
 - **THEN** the user learns this, and can still see similar ones
@@ -80,12 +85,21 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 - **THEN** the photo is not suggested for this person again
 
 #### Scenario: New face
-- **WHEN** at least three photos show a clear face that is nobody known
+- **WHEN** clear faces in three separate photos each resemble both others and fit nobody known
 - **THEN** they become a group without a name, which the user can name, hide or let the system forget
+
+#### Scenario: Ambiguous face
+- **WHEN** a face fits two known people equally well within the precision of the stored vectors
+- **THEN** it stays unassigned and cannot start another group with either person's photos
 
 #### Scenario: Several photos at the same time
 - **WHEN** the server and helpers bring photos of the same new face at the same time
 - **THEN** they become one group
+
+#### Scenario: A queue of photos
+- **WHEN** several photos of one account await comparison
+- **THEN** the server can compare them together, checking known people before starting a new group
+- **AND** finishing a comparison leaves any newer request for the same photo pending
 
 #### Scenario: Interrupted
 - **WHEN** the server ends after the faces of a photo were stored, and before they were compared
@@ -94,6 +108,10 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: One face in front of two people
 - **WHEN** a face lies in the place of two people
 - **THEN** it belongs to the one it fits best, and nobody else in the photo gets it
+
+#### Scenario: A second face in the same crop
+- **WHEN** a closer look finds both a neighbour's face and a face that fits the person being checked
+- **THEN** the neighbour keeps their face and the other person gets the best remaining match
 
 #### Scenario: Close to a later photo only
 - **WHEN** a face was close to nobody, and a photo joins that connects it to a person
@@ -106,6 +124,7 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: Large group
 - **WHEN** a group has hundreds of faces, also some of other people
 - **THEN** a new face is compared with at most 60 of them, those the user confirmed first, so that the group does not take in more and more strangers
+- **AND** the examples make room for different confirmed views among many nearly identical shots
 
 #### Scenario: Similar to a refused face
 - **WHEN** a user says that a face is not this person
@@ -122,6 +141,12 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: Looked at again
 - **WHEN** a photo is analyzed again
 - **THEN** names, answers and removed things stay as they were
+- **AND** when only people need another look, current findings for the whole photo, animals and things are reused
+
+#### Scenario: A refused face is missed
+- **WHEN** a new scan misses a face that the user said was someone else
+- **THEN** the refusal still counts against similar faces and the missing detection cannot start or join a group
+- **AND** when the face is found again it keeps the refusal even if its body is framed differently
 
 ### Requirement: Correct a person
 Each person, animal and thing SHALL have a page with all its photos. What nobody confirmed SHALL come first, the least certain at the top. The user SHALL be able to select several photos and say that they belong there, do not belong there, or show somebody else.

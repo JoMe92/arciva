@@ -66,6 +66,12 @@ def test_module_carries_the_stamp_of_its_sources():
     assert arciva_imaging.SOURCE == source_stamp(NATIVE_FOLDER)
 
 
+def test_binary_profile_data_has_no_line_endings(copied_sources):
+    with (copied_sources / "src" / "fuji.bin").open("ab") as file:
+        file.write(b"\r")
+    assert arciva_imaging.SOURCE != source_stamp(copied_sources)
+
+
 def test_module_from_other_sources_is_refused(copied_sources):
     ensure_matching_build(copied_sources)
     with (copied_sources / "src" / "lib.rs").open("a") as file:

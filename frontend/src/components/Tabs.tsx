@@ -55,11 +55,17 @@ export default function Tabs<T extends string>({
     [watchEdges]
   )
   useEffect(() => {
-    // On a narrow phone, the chosen one may be outside, also after the phone was turned.
-    const show = () =>
-      barRef.current
-        ?.querySelector('[aria-selected="true"]')
-        ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' })
+    // Reveal the choice within the strip. scrollIntoView would also move the page to
+    // a strip far below the fold on load and every time the phone is turned.
+    const show = () => {
+      const bar = barRef.current
+      const tab = bar?.querySelector('[aria-selected="true"]')
+      if (!bar || !tab) return
+      const strip = bar.getBoundingClientRect()
+      const chosen = tab.getBoundingClientRect()
+      if (chosen.left < strip.left) bar.scrollLeft += chosen.left - strip.left
+      else if (chosen.right > strip.right) bar.scrollLeft += chosen.right - strip.right
+    }
     show()
     window.addEventListener('resize', show)
     return () => window.removeEventListener('resize', show)

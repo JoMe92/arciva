@@ -691,7 +691,9 @@ function ProjectOverviewDetails({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide">{say('Files')}</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
-            {formatNumber(data.assetCount)}
+            {data.serverMissing
+              ? say('{n} on this phone', { n: formatNumber(data.assetCount) })
+              : formatNumber(data.assetCount)}
           </p>
         </div>
         <div>

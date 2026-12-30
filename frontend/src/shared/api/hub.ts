@@ -18,6 +18,8 @@ export type ImageHubProject = {
 export type ImageHubProjectListResponse = {
   projects: ImageHubProject[]
   next_cursor?: string | null
+  /** Without a connection: these are only the projects and photos that the phone has itself. */
+  server_missing?: boolean
 }
 
 export type ImageHubAssetType = 'JPEG' | 'RAW' | 'VIDEO'
@@ -36,6 +38,8 @@ export type ImageHubAsset = {
   placeholder?: string | null
   /** Only the phone has it, see `shared/library`. The server never says this. */
   on_phone?: boolean
+  /** The server has it as well, but the picture comes from the file on this phone. */
+  from_file?: boolean
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
   /** Its import was left before the file arrived. Only in the trash. */
@@ -86,6 +90,8 @@ export type ImageHubAssetsPage = {
   buckets?: ImageHubDateBucket[]
   /** Photos that only the phone has are missing, as it cannot answer one of the filters. */
   phone_left_out?: boolean
+  /** Without a connection: photos of the server are missing, as the app has not kept them. */
+  server_missing?: boolean
   /** Direct jumps are available for this particular first page. */
   window_revision?: string
   /** Position of a window in the list. */
@@ -288,6 +294,8 @@ export type CompactPhotoList = {
   pairs: string
   /** Positions of the photos in the project `memberOf`, as uint32. */
   members: string
+  /** As in `ImageHubAssetsPage`. */
+  server_missing?: boolean
 }
 
 /** All photos of a list from the cursor on, in the same order, with hardly any details. */

@@ -180,6 +180,8 @@ Open a project, and choose **Keep on this phone** in its menu **⋮**. Leave Arc
 
 Photos that you have looked at before often open as well. The app keeps about 2 GB of them, the newest ones, and clears up when it starts.
 
+New photos of the phone are in the library and in their project at once, also if they are not sent yet. If you open a list for the first time without a connection, Arciva shows the photos of it that are on this phone. The number then says **on this phone**, and the message at the bottom says that photos and projects of your server are missing. They appear by themselves when it can be reached.
+
 While there is no connection, a sign on each photo and project says whether it is worth opening:
 
 - **Phone with a check mark:** opens from this phone. For a project, this means all its photos.
@@ -191,7 +193,7 @@ While there is no connection, a sign on each photo and project says whether it i
 On the way, Arciva sends your stars, edits and other changes and loads the lists, which are small. It loads pictures only if you want them:
 
 - A photo whose picture is not on the phone is shown **blurred, with a cloud**. It is safe on your server.
-- The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. It stops when your amount for the month is reached. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **Only on this phone** hides all others.
+- The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. It stops when your amount for the month is reached. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **With a picture on this phone** hides all others.
 - An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
 - Before a video, an import by hand, a memory card, a download or anything else that is large, Arciva asks you.
 - What you began on Wi-Fi does not go on with mobile data: an import, a memory card and a download wait for the next Wi-Fi and then continue by themselves. For an import, **Go on** or **Use mobile data** continues it at once.

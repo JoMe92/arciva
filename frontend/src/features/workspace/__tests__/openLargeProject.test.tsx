@@ -10,6 +10,7 @@ import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { openOutbox, outboxState } from '../../../shared/saving/outbox'
 import { listenForBack } from '../../../shared/back'
 import { ThemeProvider } from '../../../shared/theme'
+import { forgetGaps, noteGap } from '../../../shared/serverGaps'
 import { forgetImport, startImport } from '../../hub/importPhotos'
 
 const logout = vi.hoisted(() => vi.fn())
@@ -201,6 +202,22 @@ it('expands edits for the grid window and a distant photo only when opened', asy
   expect(convert).toHaveBeenCalledWith(last)
   expect(conversions()).toBeLessThan(256)
 })
+
+it.each([true, false])(
+  'says that it counts only the photos of this phone, phone: %s',
+  async (phone) => {
+    setPhone(phone)
+    serve(600)
+    noteGap('project p', true)
+    open()
+    await act(async () => first(files(20)))
+    expect(
+      await screen.findByText(phone ? '10 photos on this phone' : /of 10 on this phone/)
+    ).toBeInTheDocument()
+    act(forgetGaps)
+    expect(screen.queryByText(/on this phone$/)).toBeNull()
+  }
+)
 
 it('offers the import in a project that is really empty', async () => {
   serve(0)

@@ -100,9 +100,7 @@ export function VersionsTool({
                       aria-pressed={active}
                       title={version.name}
                       onClick={() => onApply(edits)}
-                      className={`btn btn--secondary btn--compact min-w-0 flex-1 justify-start ${
-                        active ? 'border-text bg-surface-muted' : ''
-                      }`}
+                      className="btn btn--secondary btn--compact min-w-0 flex-1 justify-start"
                     >
                       <span className="truncate">{version.name}</span>
                     </button>

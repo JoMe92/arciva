@@ -2464,7 +2464,7 @@ def check_advanced(
     check(advanced, model, "advanced")
     profile = advanced.get("profile")
     if profile is not None and profile not in camera_profiles.PROFILES:
-        names = ", ".join(camera_profiles.PROFILES)
+        names = ", ".join(p.id for p in camera_profiles.CURRENT.values())
         raise ToolError(f"There is no profile {profile!r}, but: {names}")
     try:
         model.model_validate(advanced)

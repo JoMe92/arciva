@@ -73,8 +73,8 @@ export default function SavingRow({
         {lacking
           ? `${count(
               lacking,
-              '{n} photo here is only on the server.',
-              '{n} photos here are only on the server.'
+              '{n} photo here has no picture on this phone.',
+              '{n} photos here have no picture on this phone.'
             )} `
           : ''}
         {connected ? whyHeldBack(data.reason) : ''}
@@ -114,7 +114,7 @@ export default function SavingRow({
           aria-pressed={onlyHere}
           onClick={() => onOnlyHere(!onlyHere)}
         >
-          {onlyHere ? t('Show all photos') : t('Only on this phone')}
+          {onlyHere ? t('Show all photos') : t('With a picture on this phone')}
         </button>
       </div>
     </div>

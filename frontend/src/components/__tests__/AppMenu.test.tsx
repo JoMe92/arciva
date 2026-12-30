@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import AppMenu from '../AppMenu'
+import { OverflowMenu } from '../OverflowMenu'
 import { usePageMenu } from '../pageMenu'
 
 vi.mock('../../features/auth/useAnalogTools', () => ({
@@ -35,6 +36,32 @@ const entries = () =>
   screen.getAllByRole('menuitem').map((entry) => entry.getAttribute('data-menu-label'))
 
 describe('AppMenu', () => {
+  it('keeps a second menu from opening through a portal or on the page behind it', () => {
+    const tileMenu = vi.fn()
+    render(
+      <MemoryRouter>
+        <article onContextMenu={tileMenu}>
+          <OverflowMenu
+            label="Actions for Alps"
+            items={[{ key: 'new', label: 'New project', onSelect: onNew }]}
+          />
+        </article>
+        <AppMenu />
+      </MemoryRouter>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Alps' }))
+    const menu = screen.getByRole('menu', { name: 'Actions for Alps' })
+    const entry = screen.getByRole('menuitem')
+    expect(fireEvent.contextMenu(entry, { button: 2 })).toBe(false)
+    // The menu key, then a right-click on the backdrop.
+    expect(fireEvent.contextMenu(entry, { button: 0 })).toBe(false)
+    expect(fireEvent.contextMenu(menu.parentElement!, { button: 2 })).toBe(false)
+    expect(fireEvent.contextMenu(entry, { button: 2, shiftKey: true })).toBe(true)
+    expect(tileMenu).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('menu')).toEqual([menu])
+    expect(entry).toHaveFocus()
+  })
+
   it('offers what the page can do and the other pages', () => {
     show()
     expect(fireEvent.contextMenu(screen.getByRole('main'), { button: 2 })).toBe(false)

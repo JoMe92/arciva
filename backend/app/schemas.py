@@ -2531,6 +2531,22 @@ class FoundObjectOut(BaseModel):
     masks: list[str]
 
 
+class PortraitPart(BaseModel):
+    kind: Literal["face", "eyes", "lips", "brows", "hair", "clothing"]
+    #: A base64-encoded grayscale PNG covering the entire upright photo.
+    png: str
+
+
+class PortraitPerson(BaseModel):
+    #: Left, top, width and height of the face as fractions of the photo.
+    box: ThingBox
+    parts: list[PortraitPart]
+
+
+class PortraitMasksOut(BaseModel):
+    people: list[PortraitPerson]
+
+
 class DustSpot(BaseModel):
     #: From 0 to 1.
     confidence: float
@@ -2611,14 +2627,19 @@ class MaskViewIn(BaseModel):
     size: int = Field(default=768, ge=64, le=1536)
 
 
-class CameraProfileOut(BaseModel):
+class CameraProfileVersionOut(BaseModel):
     id: str
-    name: str
     description: str
-    #: Made from photos of such cameras, not from what the maker says about the look.
+    #: Measured directly from photos of such cameras.
     measured: bool
+
+
+class CameraProfileOut(CameraProfileVersionOut):
+    name: str
     #: Whether the camera of the photo has this look itself.
     in_camera: bool
+    #: To identify saved edits that use the first version of the same look.
+    previous: Optional[CameraProfileVersionOut] = None
 
 
 class PhotoProfilesOut(BaseModel):

@@ -332,7 +332,7 @@ function PickEnds({
             aria-pressed={picking === end}
             disabled={cropping || local.working}
             onClick={() => local.selectTool(picking === end ? null : { type: 'film', end })}
-            className={`${buttonClasses} px-1 aria-pressed:border-text aria-pressed:bg-surface-muted @min-[10rem]:px-2`}
+            className={`${buttonClasses} px-1 @min-[10rem]:px-2`}
           >
             {/* With large text, the words need its room. */}
             <DropperIcon className="hidden h-4 w-4 @min-[10rem]:block" />

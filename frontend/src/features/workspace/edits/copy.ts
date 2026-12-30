@@ -70,7 +70,13 @@ export function copyChangedGroups(
       next.look = { ...target.look, strength }
   }
   next.retouch = target.retouch
-  if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
+  if (next.layers !== target.layers) {
+    // Adding or retouching a portrait must leave other photos' gradients in place.
+    const portable = (state: QuickFixState) => state.layers.filter((layer) => !isDrawn(layer))
+    next.layers = deepEqual(portable(before), portable(after))
+      ? target.layers
+      : combineLayers(after.layers, target.layers)
+  }
   return cloneQuickFixState(next as QuickFixState)
 }
 

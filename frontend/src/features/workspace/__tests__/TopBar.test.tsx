@@ -164,13 +164,13 @@ describe('TopBar layout', () => {
       'Title and keywords…',
       'Add 3 photos to project…',
       'New project from 3 photos…',
-      'Remove from project',
-      'Move to trash',
       'Stack RAW and JPEG pairs',
       'Next photo after rating',
       'Settings',
       'User guide',
       'Log out',
+      'Remove from project',
+      'Move to trash',
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Social media image…' }))
     expect(onOpenSocialExport).toHaveBeenCalledTimes(1)

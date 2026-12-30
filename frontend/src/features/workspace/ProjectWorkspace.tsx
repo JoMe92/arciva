@@ -204,6 +204,7 @@ import SavingRow from '../phone/SavingRow'
 import { useAllowedProject } from '../phone/useAllowedProject'
 import { usePhotosHere } from '../phone/usePhotosHere'
 import { isConnected, subscribeConnection } from '../../shared/offline'
+import { useServerGap } from '../../shared/serverGaps'
 import { warmUpRenderer } from './worker/client'
 import { framingForPhoto, withoutGroup } from './perspective/framing'
 import { loadGeometry, useGeometryReady } from './perspective/geometry'
@@ -1676,7 +1677,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [current, visible, positions, view, selectedPhotoIds])
 
   /** Follows every number of photos until all of them are known. */
-  const soFar = photosComplete ? '' : ` ${t('so far')}`
+  const serverMissing = useServerGap(`project ${id}`)
+  const soFar = serverMissing ? ` ${t('on this phone')}` : photosComplete ? '' : ` ${t('so far')}`
   const hasPhonePhotos = phoneCount > 0
   const filterControls: WorkspaceFilterControls = {
     clientError: feedback.error && !isGone(feedback.error) ? feedback.error.message : undefined,
@@ -1712,7 +1714,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }
   const currentFilters = [
     ...activeFilters(filterControls),
-    ...(onlyHere ? [{ label: t('Only on this phone'), onRemove: () => setOnlyHere(false) }] : []),
+    ...(onlyHere
+      ? [{ label: t('With a picture on this phone'), onRemove: () => setOnlyHere(false) }]
+      : []),
   ]
   const filtersActive = currentFilters.length > 0
   const missingLabel = missingCount ? t(', {count} not uploaded', { count: missingCount }) : ''
@@ -3364,9 +3368,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       tags: Array.isArray(info.tags) ? info.tags : [],
       // The project was loaded before photos were imported or removed.
       assetCount: photosComplete ? uploaded : (projectDetail.asset_count ?? uploaded),
+      serverMissing,
       createdAt: projectDetail.created_at ?? null,
     }
-  }, [projectDetail, unsavedInfo, projectName, uploaded, photosComplete])
+  }, [projectDetail, unsavedInfo, projectName, uploaded, photosComplete, serverMissing])
   const metadataLoading = Boolean(currentAssetId) && assetDetailFetching && !currentAssetDetail
   const metadataErrorMessage = useMemo(() => {
     if (!assetDetailError) return null
@@ -4313,6 +4318,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         }
                         missing={missingLabel}
                         complete={photosComplete}
+                        soFar={soFar}
                         hiddenRejects={hiddenRejects}
                         onShowRejects={showRejects}
                         selecting={selecting}

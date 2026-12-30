@@ -11,7 +11,7 @@ import { changedPhoto, isUnknown, renamedPhoto } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
 import { formatCount, formatDate, formatMonthYear } from '../../shared/format'
 import { t } from '../../shared/i18n'
-import { countPhotos } from '../../shared/countPhotos'
+import { countPhotos, knownCountLabel } from '../../shared/countPhotos'
 
 export function createDefaultFilters(): HubFilterState {
   return {
@@ -25,6 +25,7 @@ export function createDefaultFilters(): HubFilterState {
 export { formatCount }
 
 export const countLabel = countPhotos
+export { knownCountLabel }
 
 export function buildFilters(
   filters: HubFilterState,

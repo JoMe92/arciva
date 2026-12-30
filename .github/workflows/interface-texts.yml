@@ -28,9 +28,6 @@ jobs:
     name: Texts that the backend knows
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,22 +38,6 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-          cache: 'pip'
-          cache-dependency-path: |
-            backend/requirements.txt
-            backend/requirements-tests.txt
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r requirements.txt -r requirements-tests.txt
-
-      - name: Install native module
-        uses: ./.github/actions/native-module
-        with:
-          cache: 'true'
-
-      - name: Run the tests that read them
-        run: >-
-          pytest -q tests/test_translations.py
-          tests/test_agent_tools.py::test_explains_only_controls_that_exist
+      - name: Check translations and the controls in the guide
+        run: python -S -m unittest -v backend.tests.test_translations

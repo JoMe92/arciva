@@ -14,7 +14,7 @@ const COLORS: Array<[Exclude<ColorTag, 'None'>, string | null]> = [
 ]
 
 const ENTRY =
-  'inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus pointer-coarse:h-11 pointer-coarse:w-11'
+  'inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus pointer-coarse:h-11 pointer-coarse:w-11'
 
 /** Stars, pick, reject and color label on top of the menu of a photo. */
 export default function CullingRows({
@@ -37,7 +37,7 @@ export default function CullingRows({
             aria-label={count(stars, 'Rate {n} star', 'Rate {n} stars')}
             title={count(stars, '{n} star ({n})', '{n} stars ({n})')}
             onClick={() => onChange({ rating: value.rating === stars ? 0 : stars })}
-            className={`${ENTRY} ${value.rating >= stars ? 'text-primary' : 'text-[var(--border-strong,#C8BFAF)]'}`}
+            className={`${ENTRY} ${value.rating >= stars ? 'text-primary' : 'text-border-strong'}`}
           >
             <StarIcon filled={value.rating >= stars} className="h-5 w-5" />
           </button>
@@ -72,7 +72,7 @@ export default function CullingRows({
           aria-label={t('Reject')}
           title={t('Reject (X)')}
           onClick={() => onChange({ rejected: !value.rejected })}
-          className={`${ENTRY} ${value.rejected ? 'bg-[var(--danger-fill,#B42318)] text-white' : ''}`}
+          className={`${ENTRY} ${value.rejected ? 'bg-danger-fill text-on-photo' : ''}`}
         >
           <svg
             viewBox="0 0 24 24"

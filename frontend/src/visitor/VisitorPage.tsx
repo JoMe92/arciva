@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import Disclosure from '../components/Disclosure'
 import Field from '../components/Field'
+import LoadFailed from '../components/LoadFailed'
 import Loading from '../components/Loading'
-import { SelectMark } from '../components/SelectMark'
+import NoResults from '../components/NoResults'
 import ViewSegments from '../components/ViewSegments'
-import { CommentIcon, StarIcon } from '../shared/icons/FeedbackIcons'
 import { formatDate, formatNumber } from '../shared/format'
 import { count, rich, t } from '../shared/i18n'
 import {
@@ -17,11 +18,11 @@ import {
 } from './api'
 import { NameDialog, SendDialog } from './Dialogs'
 import { DownloadLink, PhoneHint } from './Downloads'
-import { Guide, purposeOf, rememberClosed, sendLabel, wasClosed } from './Guide'
+import { GalleryIntro, GalleryPhoto } from './GalleryIntro'
+import { Guide, purposeOf } from './Guide'
 import { Comments, Composer } from './Talk'
 import { useGallery, type Visit } from './useGallery'
 import { Viewer } from './Viewer'
-import LoadFailed from '../components/LoadFailed'
 
 type Filter = 'all' | 'chosen' | 'comments'
 
@@ -111,7 +112,6 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   const sent = !!gallery.me?.sent
   // Nothing is left to do after sending.
   const purpose = gallery.selection && sent ? null : purposeOf(gallery)
-  const [guided, setGuided] = useState(() => !!purpose && !wasClosed(purpose))
   /** A tap on a photo selects it instead of opening it. */
   const [selecting, setSelecting] = useState(false)
   /** Where a range with Shift begins. */
@@ -130,11 +130,14 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
     comments: photos.filter((photo) => talked.has(photo.number)),
   }
   const chosen = lists.chosen.length
-  const shown = lists[filter]
+  const series = photos.length > 1
+  // Keep the editor mounted while more photos arrive so a draft and its focus survive.
+  const [discussBesidePhoto] = useState(photos.length === 1 && gallery.complete !== false)
+  const shown = series ? lists[filter] : photos
   const selected = filter === 'comments' ? shown.filter((photo) => photo.chosen) : lists.chosen
   const mayDownload = canDownload(gallery)
   const maySelect = canSelect(gallery)
-  const isSelecting = selecting && maySelect
+  const isSelecting = series && selecting && maySelect && !!shown.length
   /** What has arrived already, but does not say that the visitor is done. */
   const said = comments.some((comment) => comment.mine) || photos.some((photo) => photo.stars > 0)
 
@@ -170,198 +173,185 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   if (gallery.selection || maySelect) filters.push(['chosen', t('Selected')])
   if (gallery.comments_allowed || talked.size) filters.push(['comments', t('With comments')])
 
+  // A different cover opens the photo in its original place in the series.
+  // Never take a photo out of order when selecting a range or filtering.
+  const lead = filter === 'all' && !isSelecting && cover ? cover : shown[0]
+  const separateCover = lead !== shown[0]
+  const firstInGrid = separateCover ? 0 : 1
+  const picture = (photo: Photo, index: number, featured = false) => (
+    <GalleryPhoto
+      key={`${photo.number}-${photo.version}`}
+      src={photoUrl(token, photo, featured ? 'preview' : 'thumb')}
+      photo={photo}
+      featured={featured}
+      coverOnly={featured && separateCover}
+      comments={talked.get(photo.number) ?? 0}
+      selectable={maySelect}
+      locked={sent}
+      selecting={isSelecting}
+      onToggle={(range) => toggle(photo, index, range)}
+      onOpen={() =>
+        setOpen({
+          number: photo.number,
+          among: new Set(shown.map(({ number }) => number)),
+        })
+      }
+    />
+  )
+
+  const discussion =
+    gallery.comments_allowed || general.length ? (
+      <section className="mx-auto max-w-xl border-t border-border pt-2">
+        <Disclosure
+          bare
+          title={t('About the whole gallery')}
+          open={general.length ? true : undefined}
+        >
+          {general.length ? <Comments comments={general} onTakeBack={visit.takeBack} /> : null}
+          {gallery.comments_allowed ? (
+            <Composer
+              filled={false}
+              label={t('Write to the photographer')}
+              onSend={(text) => visit.comment(null, text, null)}
+            />
+          ) : null}
+        </Disclosure>
+      </section>
+    ) : null
+
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {cover ? (
-          <img
-            src={photoUrl(token, cover, 'preview')}
-            alt=""
-            className="h-[42dvh] w-full object-cover lg:h-[48dvh]"
-          />
-        ) : null}
-        <header className={`safe-x ${cover ? '' : 'safe-top'}`}>
-          <div className="mx-auto max-w-3xl px-4 pb-6 pt-8 text-center lg:pb-8 lg:pt-12">
-            {gallery.sender ? (
-              <p className="mb-2 text-body text-text-muted">{gallery.sender}</p>
-            ) : null}
-            <h1 className="break-words text-title">{gallery.title}</h1>
-            <p className="field-hint mt-2">
-              {[
-                gallery.complete === false
-                  ? count(
-                      photos.length,
-                      '{n} photo · more are being added',
-                      '{n} photos · more are being added'
-                    )
-                  : count(photos.length, '{n} photo', '{n} photos'),
-                gallery.ends_at
-                  ? t('available until {date}', { date: formatDate(gallery.ends_at) })
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {gallery.text ? (
-              <p className="mx-auto mt-4 max-w-xl whitespace-pre-wrap break-words text-body">
-                {gallery.text}
-              </p>
-            ) : null}
-            {gallery.downloads && gallery.downloads_paused ? (
-              <p className="field-hint mt-5">
-                {t('Much was loaded today. You can download the photos again tomorrow.')}
-              </p>
-            ) : mayDownload ? (
-              <div className="mt-5">
-                <div className="flex flex-wrap justify-center gap-2">
-                  <DownloadLink
-                    token={token}
-                    photos={photos}
-                    all
-                    primary={!gallery.selection && !chosen}
-                  />
-                  {gallery.selection && chosen && chosen < photos.length ? (
-                    <DownloadLink token={token} photos={lists.chosen} />
-                  ) : null}
-                </div>
-                <PhoneHint />
-              </div>
-            ) : null}
-          </div>
-        </header>
-        <main className="safe-x">
-          {guided && purpose ? (
-            <div className="px-4">
-              <Guide
-                gallery={gallery}
-                onClose={() => {
-                  setGuided(false)
-                  rememberClosed(purpose)
-                }}
-              />
-            </div>
-          ) : null}
-          {filters.length > 1 ? (
-            <div className="no-scrollbar flex overflow-x-auto px-3 pb-2 *:mx-auto *:flex-shrink-0">
-              <ViewSegments
-                label={t('Which photos')}
-                options={filters.map(([value, name]) => ({
-                  value,
-                  label: `${name} ${formatNumber(lists[value].length)}`,
-                }))}
-                value={filter}
-                onChange={setFilter}
-              />
-            </div>
-          ) : null}
-          {purpose ? (
-            // Stays in sight, so that "Done" is there after a long way down.
-            <div className="sticky top-0 z-10 flex min-h-control flex-wrap items-center justify-center gap-2 bg-surface-subtle px-3 py-2">
-              {isSelecting ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={selected.length === shown.length}
-                    onClick={selectAll}
-                    className="btn btn--secondary"
-                  >
-                    {t('Select all ({n})', { n: formatNumber(shown.length) })}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!selected.length}
-                    onClick={() => void clear()}
-                    className="btn btn--secondary"
-                  >
-                    {t('Clear selection ({n})', { n: formatNumber(selected.length) })}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelecting(false)}
-                    className="btn btn--primary"
-                  >
-                    {t('Done')}
-                  </button>
-                </>
-              ) : (
-                <>
-                  {maySelect && photos.length ? (
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [container-type:size]">
+        <main className="safe-x safe-top flex flex-auto flex-col justify-center">
+          <div className="page space-y-5 lg:space-y-8">
+            {series && (filters.length > 1 || maySelect) ? (
+              <div className="sticky top-0 z-10 flex flex-wrap items-center justify-center gap-2 bg-surface-subtle py-1">
+                {filters.length > 1 ? (
+                  <div className="no-scrollbar max-w-full overflow-x-auto">
+                    <ViewSegments
+                      label={t('Which photos')}
+                      options={filters.map(([value, name]) => ({
+                        value,
+                        label: `${name} ${formatNumber(lists[value].length)}`,
+                      }))}
+                      value={filter}
+                      onChange={(value) => {
+                        setFilter(value)
+                        if (!shown.length || !lists[value].length) setSelecting(false)
+                      }}
+                    />
+                  </div>
+                ) : null}
+                {isSelecting ? (
+                  <>
                     <button
                       type="button"
-                      onClick={() => setSelecting(true)}
+                      disabled={selected.length === shown.length}
+                      onClick={selectAll}
                       className="btn btn--secondary"
                     >
-                      {t('Select')}
+                      {t('Select all ({n})', { n: formatNumber(shown.length) })}
                     </button>
-                  ) : null}
-                  {guided ? null : (
                     <button
                       type="button"
-                      onClick={() => setGuided(true)}
-                      className="btn btn--plain"
+                      disabled={!selected.length}
+                      onClick={() => void clear()}
+                      className="btn btn--secondary"
                     >
-                      {t('How it works')}
+                      {t('Clear selection ({n})', { n: formatNumber(selected.length) })}
                     </button>
-                  )}
-                </>
-              )}
-            </div>
-          ) : null}
-          {isSelecting ? (
-            <p className="field-hint px-4 pb-3 text-center">
-              {t('Tap the photos that you like.')}
-              <span className="pointer-coarse:hidden">
-                {' '}
-                {t('With Shift, a click selects all in between.')}
-              </span>
-            </p>
-          ) : null}
-          {shown.length ? (
-            // Rows of equal height: each photo grows with its shape.
-            <ul className="flex flex-wrap gap-1 px-1 pb-8 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:px-6 lg:[--row:17rem]">
-              {shown.map((photo, index) => (
-                <Tile
-                  key={photo.number}
-                  visit={visit}
-                  gallery={gallery}
-                  photo={photo}
-                  comments={talked.get(photo.number) ?? 0}
-                  selecting={isSelecting}
-                  onToggle={(range) => toggle(photo, index, range)}
-                  onOpen={() =>
-                    setOpen({
-                      number: photo.number,
-                      among: new Set(shown.map(({ number }) => number)),
-                    })
-                  }
-                />
-              ))}
-              {/* Keeps the last row from growing over the whole width. */}
-              <li aria-hidden="true" className="h-0 grow-[8]" />
-            </ul>
-          ) : (
-            <p className="px-4 pb-16 pt-8 text-center text-body text-text-muted">
-              {filter === 'chosen'
-                ? t('Nothing selected yet. Tap the circle on a photo.')
-                : filter === 'comments'
-                  ? t('No photo has a comment yet.')
-                  : t('There are no photos here yet.')}
-            </p>
-          )}
-          {gallery.comments_allowed || general.length ? (
-            <section className="mx-auto max-w-xl space-y-4 px-4 pb-10">
-              <h2 className="text-title2">{t('About the whole gallery')}</h2>
-              <Comments comments={general} onTakeBack={visit.takeBack} />
-              {gallery.comments_allowed ? (
-                <Composer
-                  label={t('Write to the photographer')}
-                  onSend={(text) => visit.comment(null, text, null)}
-                />
+                    <button
+                      type="button"
+                      onClick={() => setSelecting(false)}
+                      className="btn btn--secondary"
+                    >
+                      {t('Done')}
+                    </button>
+                  </>
+                ) : maySelect && shown.length ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelecting(true)}
+                    className="btn btn--secondary"
+                  >
+                    {t('Select')}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {isSelecting ? (
+              <p className="field-hint px-4 pb-3 text-center">
+                {t('Tap the photos that you like.')}
+                <span className="pointer-coarse:hidden">
+                  {' '}
+                  {t('With Shift, a click selects all in between.')}
+                </span>
+              </p>
+            ) : null}
+            {photos.length && !shown.length ? (
+              <NoResults
+                message={
+                  filter === 'chosen'
+                    ? t('Nothing selected yet.')
+                    : t('No photo has a comment yet.')
+                }
+                onReset={() => {
+                  setSelecting(false)
+                  setFilter('all')
+                }}
+              />
+            ) : null}
+            <GalleryIntro gallery={gallery} photo={lead && picture(lead, 0, true)}>
+              {gallery.downloads && gallery.downloads_paused ? (
+                <p className="field-hint">
+                  {t('Much was loaded today. You can download the photos again tomorrow.')}
+                </p>
+              ) : mayDownload ? (
+                <div>
+                  <div className="flex flex-wrap gap-2">
+                    <DownloadLink
+                      token={token}
+                      photos={photos}
+                      all
+                      primary={!gallery.selection && !chosen}
+                    />
+                    {gallery.selection && chosen && chosen < photos.length ? (
+                      <DownloadLink token={token} photos={lists.chosen} />
+                    ) : null}
+                  </div>
+                  <PhoneHint single={!series} />
+                </div>
               ) : null}
-            </section>
-          ) : null}
+              {purpose && shown.length ? <Guide key={purpose} gallery={gallery} /> : null}
+              {discussBesidePhoto ? discussion : null}
+            </GalleryIntro>
+            {shown.length > firstInGrid ? (
+              <ul className="flex flex-wrap gap-1 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:[--row:17rem]">
+                {shown.slice(firstInGrid).map((photo, index) => (
+                  <li
+                    key={photo.number}
+                    style={{
+                      flexGrow: photo.width / photo.height,
+                      flexBasis: `calc(var(--row) * ${photo.width / photo.height})`,
+                      aspectRatio: `${photo.width} / ${photo.height}`,
+                    }}
+                    className="relative max-h-[80dvh] min-w-0"
+                  >
+                    {picture(photo, index + firstInGrid)}
+                  </li>
+                ))}
+                {/* Keeps the last row from growing over the whole width. */}
+                <li aria-hidden="true" className="h-0 grow-[8]" />
+              </ul>
+            ) : !photos.length ? (
+              <p className="text-center text-body text-text-muted">
+                {t('There are no photos here yet.')}
+              </p>
+            ) : null}
+            {discussBesidePhoto ? null : discussion}
+          </div>
         </main>
-        <footer className="safe-x flex flex-wrap justify-center gap-x-4 border-t border-border px-4 py-4 text-caption text-text-muted">
+        <footer className="safe-x flex shrink-0 flex-wrap justify-center gap-x-4 border-t border-border px-4 text-caption text-text-muted">
           {[
             [gallery.imprint, t('Imprint')],
             [gallery.privacy, t('Privacy')],
@@ -435,7 +425,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                 onClick={() => setSending(true)}
                 className="btn btn--primary min-w-0 sm:max-w-sm"
               >
-                <span className="truncate">{sendLabel(gallery.sender)}</span>
+                <span className="[overflow-wrap:anywhere]">{t('Send selection')}</span>
               </button>
             )}
           </div>
@@ -486,96 +476,4 @@ function Chosen({ chosen, limit }: { chosen: number; limit?: number | null }) {
     limit,
     value: chosen - limit,
   })
-}
-
-function Tile({
-  visit,
-  gallery,
-  photo,
-  comments,
-  selecting,
-  onToggle,
-  onOpen,
-}: {
-  visit: Visit
-  gallery: Gallery
-  photo: Photo
-  comments: number
-  /** The whole photo selects, not only its circle. */
-  selecting: boolean
-  onToggle: (range: boolean) => void
-  onOpen: () => void
-}) {
-  const { number, width, height, chosen, stars } = photo
-  const locked = !!gallery.me?.sent
-  const select = t('Select photo {value}', { value: number })
-  return (
-    <li
-      style={{
-        flexGrow: width / height,
-        flexBasis: `calc(var(--row) * ${width / height})`,
-        aspectRatio: `${width} / ${height}`,
-      }}
-      className="relative max-h-[80dvh] min-w-0"
-    >
-      <button
-        type="button"
-        onClick={(event) => {
-          const keys = event.shiftKey || event.ctrlKey || event.metaKey
-          if (selecting || (keys && canSelect(gallery))) onToggle(event.shiftKey)
-          else onOpen()
-        }}
-        aria-pressed={selecting ? chosen : undefined}
-        aria-label={selecting ? select : t('Open photo {value}', { value: number })}
-        className="block h-full w-full overflow-hidden rounded-tile bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <img
-          src={photoUrl(visit.token, photo, 'thumb')}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover"
-        />
-      </button>
-      {chosen ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-tile border-3 border-primary"
-        />
-      ) : null}
-      {selecting ? (
-        <span className="pointer-events-none absolute right-0 top-0 flex h-control w-control items-center justify-center">
-          <SelectMark selected={chosen} />
-        </span>
-      ) : canSelect(gallery) || (locked && chosen) ? (
-        <button
-          type="button"
-          aria-pressed={chosen}
-          aria-label={select}
-          disabled={locked}
-          onClick={(event) => onToggle(event.shiftKey)}
-          className="absolute right-0 top-0 flex h-control w-control items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <SelectMark selected={chosen} />
-        </button>
-      ) : null}
-      {stars || comments ? (
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex gap-1">
-          {stars ? (
-            <span className="badge badge--photo">
-              <StarIcon filled className="h-3 w-3" />
-              <span className="sr-only">{count(stars, '{n} star', '{n} stars')}</span>
-              <span aria-hidden="true">{stars}</span>
-            </span>
-          ) : null}
-          {comments ? (
-            <span className="badge badge--photo">
-              <CommentIcon className="h-3 w-3" />
-              <span className="sr-only">{count(comments, '{n} comment', '{n} comments')}</span>
-              <span aria-hidden="true">{comments}</span>
-            </span>
-          ) : null}
-        </span>
-      ) : null}
-    </li>
-  )
 }

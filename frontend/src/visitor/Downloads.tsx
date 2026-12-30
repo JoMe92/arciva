@@ -28,6 +28,7 @@ export function DownloadLink({
   primary?: boolean
 }) {
   const what = describe(photos)
+  const single = all && photos.length === 1
   const numbers = photos.map(({ number }) => number).join(',')
   return (
     <a
@@ -41,17 +42,27 @@ export function DownloadLink({
       className={`btn max-w-full ${primary ? 'btn--primary' : 'btn--secondary'}`}
     >
       <DownloadIcon className="h-4 w-4 flex-shrink-0" />
-      {all ? t('Download all ({what})', { what }) : t('Download selected ({what})', { what })}
+      {single
+        ? photos[0].bytes
+          ? t('Download photo ({size})', { size: formatBytes(photos[0].bytes) })
+          : t('Download photo')
+        : all
+          ? t('Download all ({what})', { what })
+          : t('Download selected ({what})', { what })}
     </a>
   )
 }
 
 /** Where the file goes on a phone, because nothing there shows it. */
-export function PhoneHint() {
+export function PhoneHint({ single }: { single: boolean }) {
   const isApple = /iPhone|iPad/.test(navigator.userAgent)
   if (!isApple && !/Android/.test(navigator.userAgent)) return null
+  if (single)
+    return (
+      <p className="field-hint">{t('You can find the photo in Downloads in your files app.')}</p>
+    )
   return (
-    <p className="field-hint mx-auto mt-2 max-w-md">
+    <p className="field-hint mt-2">
       {isApple
         ? t(
             'Several photos come as one ZIP file. You find it in the app Files, under Downloads. Tap it there to unpack it.'

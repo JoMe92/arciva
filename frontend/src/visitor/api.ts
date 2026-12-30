@@ -59,7 +59,7 @@ export const canDownload = ({ downloads, downloads_paused, complete, photos }: G
 
 /** Selecting is for the owner, or else to download only some photos. */
 export const canSelect = (gallery: Gallery) =>
-  gallery.selection ? !gallery.me?.sent : canDownload(gallery)
+  gallery.selection ? !gallery.me?.sent : canDownload(gallery) && gallery.photos.length > 1
 
 export class Refused extends Error {
   constructor(

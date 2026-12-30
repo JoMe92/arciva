@@ -8,6 +8,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
 - D186 to D201 and D205 to D209 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 and D210 to D218 come from the reviews after it.
+- D280 to D285 come from the visitor review on 30 December 2026 at `9b7ddb3e5`. It used a test gallery on the development server and compared the first view at five sizes.
 
 ## Open
 
@@ -25,6 +26,19 @@ All six findings are open. The linked [cases](review-sharing.md#required-cases) 
 | D296 | Medium | When the list of existing galleries arrives, the gallery selector moves the first question by 82 px. | FB-4, LAY-17 · [T08a](review-sharing.md#required-cases) |
 | D297 | Medium | When the storage estimate arrives, it moves the photo selection row by 28 px. | FB-4, LAY-17 · [T08b](review-sharing.md#required-cases) |
 | D298 | Medium | From Title onwards the message, access settings, permissions and storage information run together at the same spacing without section headings. Reviewing the visitor permissions requires scanning unrelated fields. | LAY-15 · [T09](review-sharing.md#required-cases) |
+
+### Shared gallery for visitors
+
+[PR #690](https://github.com/JoMe92/arciva/pull/690) implements the fixes and regression checks for D280–D285. The [visitor audit](../../tools/ux-audit/README.md#first-visit-to-a-shared-gallery) uses simulated responses. Independent verification on the integrated revision is pending. A reviewer and target date have yet to be assigned.
+
+| No. | Weight | Finding | Rule | Checks | Acceptance criteria |
+| --- | --- | --- | --- | --- | --- |
+| D280 | Medium | A gallery banner showed only 20% of a portrait at 1440 × 900. Visitors had to scroll past the instructions to open the photo | P1, PHOTO-12 · [Shared gallery for visitors](screens.md#shared-gallery-for-visitors) | `VisitorPage.test.tsx`, Audit, Eye | Open the full portrait without scrolling at all five widths. |
+| D281 | High | “Selected 0” told visitors to tap a circle on a photo when all photos were hidden. They could start selecting with no photos in sight | FB-12 · [Empty page](components.md#empty-page) | `VisitorPage.test.tsx` | Clear the empty filter and open a photo directly. |
+| D282 | Medium | “Send comment”, “Send selection” and “Done” could all be filled on the visitor page | P2, BTN-1, BTN-11 · [Button](components.md#button) | `VisitorPage.test.tsx`, Audit, Eye | Check that only one main action is filled while selecting and writing. |
+| D283 | Medium | At 360 px a long studio name cut off the verb on the German button for sending a selection | WORD-8 · [Text](foundations.md#text) | `VisitorPage.test.tsx`, Eye | Read the complete action at 360 px and the full recipient in the confirmation. |
+| D284 | Medium | When the cover failed to load, visitors saw a blank area with a broken image symbol and no way to retry | PHOTO-7 · [Cards and tiles](components.md#cards-and-tiles) | `VisitorPage.test.tsx` | Retry the failed preview and open the photo. |
+| D285 | Low | The visible label of the gallery comment field disappeared as soon as the visitor started typing | FORM-1, FORM-15 · [Fields](components.md#fields) | `VisitorPage.test.tsx`, Eye | Read the field label while typing. |
 
 ### Earlier reviews
 

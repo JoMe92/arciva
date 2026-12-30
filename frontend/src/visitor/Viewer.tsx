@@ -131,6 +131,8 @@ export function Viewer({
   }, [])
 
   const canTalk = gallery.comments_allowed
+  const hasTools =
+    gallery.selection || canSelect(gallery) || gallery.stars || canTalk || comments.length > 0
   const showsPanel = !compact || talking
   const chooseButton = (dark: boolean) =>
     gallery.selection || canSelect(gallery) ? (
@@ -272,7 +274,7 @@ export function Viewer({
         ) : null}
       </div>
 
-      {showsPanel ? (
+      {!hasTools ? null : showsPanel ? (
         <aside
           className={`flex flex-col bg-surface text-text ${
             compact
@@ -330,6 +332,7 @@ export function Viewer({
           {canTalk ? (
             <div className="border-t border-border p-4 max-lg:py-3">
               <Composer
+                filled={false}
                 key={photo.number}
                 label={t('Comment on this photo')}
                 tool={tool}

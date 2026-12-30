@@ -74,7 +74,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
    | **Only show photos** | Nothing |
 
 4. Choose who should be able to open it, see [Who can open it](#who-can-open-it).
-5. Check the title, which visitors see. Choose how long the link works (30 days, if you change nothing), and whether it needs a password.
+5. Check the title. You can add your name and a message for visitors. Choose how long the link works (30 days by default) and whether it needs a password.
 6. Choose **Create link**. Then **Copy link**, or **Copy message** for a text with the link and its end. The message only says that there is a password: send it separately. On a phone or tablet, **Send to…** passes the link to another app.
 
 You need not wait until all photos are ready. On the internet, the dialog counts the uploaded photos, and the link works after that.
@@ -86,7 +86,7 @@ You need not wait until all photos are ready. On the internet, the dialog counts
 - Photos that you move to the trash disappear from the gallery too.
 - With a password, visitors see nothing before they enter it. It needs at least 8 characters and must not be easy to guess. Send it in another way than the link, for example by phone.
 
-![A shared gallery with a title, a text and three selected photos](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor")
+![The cover and title of a shared gallery](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor")
 
 ### Who can open it
 
@@ -137,7 +137,7 @@ To add photos, select them in the project or the library, choose **Share gallery
 
 Turn on what you want when you share the gallery, or later with **Change gallery** in its menu.
 
-- **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. At the end they tap **Send selection to** with your name. Before that, the page says what it means, and afterwards on which day it was sent. Then nothing changes until you let them change it again. Who only wrote comments can send as well, to say that nothing should be selected.
+- **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. When visitors tap **Send selection**, they see who will receive it and what sending means before they confirm. Afterwards they see the date and can change the selection only if you reopen it. Visitors who only wrote comments or gave stars can also send to say they are done.
 - **Let visitors give stars:** one to five for each photo.
 - **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean.
 
@@ -173,11 +173,11 @@ For an internet gallery, **Refresh feedback** asks the gallery host now. It show
 
 ### What the page explains
 
-A box above the photos says in a few steps what to do. It depends on what you allow, and names you if you entered your name. Whoever closes it finds it again under **How it works**.
+Visitors can tap a photo to open it. A single photo fills the available space without cropping. For a series, visitors see the first photo or the one you chose with **Use as cover**. The series keeps its original order. Visitors can close and reopen the short instructions.
 
-- **Select** above the photos: then a tap anywhere on a photo selects it, until **Done**. **Select all** and **Clear selection** are for the photos that are shown. The circle on a photo always works
-- **Download all**, if you offer downloads: at the top, with number and size. **Download selected** is there as soon as photos are selected. Downloading never sends anything to you. Several photos come as one ZIP file, and on a phone the page says where to find it
-- **On a computer:** Shift and a click select all photos in between, Ctrl and a click select one, and the space bar selects the open photo
+- **Choosing photos.** Tap the circle on a photo to select it. With several photos, tap **Select** to choose by tapping anywhere on each photo, then **Done** to return to browsing. **Select all** and **Clear selection** apply to the photos shown. If a filter hides everything, the empty result offers a way back to all photos.
+- **Downloading.** If the photographer allows downloads, a single photo downloads directly. For several, choose **Download all** or select the ones you want and choose **Download selected**. The page shows the download size when known and explains where to find the ZIP file on a phone. Downloading never sends your selection to the photographer.
+- **On a computer.** Shift and a click select a range, Ctrl and a click select one photo, and the space bar selects the open photo.
 
 ### Good to know
 

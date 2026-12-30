@@ -21,6 +21,11 @@ The page SHALL wait for the selected server to confirm which form to show and wh
 - **THEN** the page explains what failed and offers to try the check again in place
 - **AND** an answer from a previous attempt or another server cannot change the form
 
+#### Scenario: The server rejects the format of the email
+- **WHEN** the server identifies the email field as invalid on login or account creation
+- **THEN** the form associates a translated correction with the email field and focuses it
+- **AND** the password stays intact and the form does not display raw validation data
+
 #### Scenario: Connection returns
 - **WHEN** the network comes back before the form is ready
 - **THEN** a check that was waiting or failed resumes automatically

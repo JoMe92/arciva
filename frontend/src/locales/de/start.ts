@@ -69,8 +69,8 @@ const texts: Texts = {
   // components/BackupSettings.tsx
   'Arciva may not see all photos of this device. Allow “Full Access” in the Settings, under Apps, Arciva, Photos.':
     'Arciva darf nicht alle Fotos dieses Geräts sehen. Erlaube in den Einstellungen unter Apps, Arciva, Fotos den „Vollen Zugriff“.',
-  'Arciva may not see all photos of this phone. Allow it in the settings of Android, under Apps, Arciva, Permissions.':
-    'Arciva darf nicht alle Fotos dieses Handys sehen. Erlaube es in den Einstellungen von Android unter Apps, Arciva, Berechtigungen.',
+  'Arciva may not see all photos of this phone. To change access, touch and hold this app’s icon. Open App info, then Permissions and Photos and videos.':
+    'Arciva darf nicht alle Fotos dieses Handys sehen. Um den Zugriff zu ändern, halte das Symbol dieser App gedrückt. Öffne „App-Info“, dann „Berechtigungen“ und „Fotos und Videos“.',
   'The backup belongs to another account of this server. Turn it off and on again to use yours.':
     'Die Sicherung gehört zu einem anderen Konto dieses Servers. Schalte sie aus und wieder ein, um deines zu verwenden.',
   'You were logged out. The backup goes on after the next login.':
@@ -598,6 +598,7 @@ const texts: Texts = {
   'Next, you can bring your photos from Lightroom, Capture One or another app. More accounts can be added in the settings later.':
     'Danach kannst du deine Fotos aus Lightroom, Capture One oder einer anderen App übernehmen. Weitere Konten kannst du später in den Einstellungen hinzufügen.',
   Email: 'E-Mail',
+  'Enter a valid email address.': 'Gib eine gültige E-Mail-Adresse ein.',
   'Password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Hide password': 'Passwort ausblenden',

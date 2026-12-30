@@ -50,6 +50,8 @@ gives the task, observed result and remaining checks.
 | `small` (360×640), `mobile` (390×844), `landscape` (844×390), `tablet` (820×1180) | Select two photos, export the selection, open a photo, Edit → Light → Exposure and Color → Color, Info, Project, back to the grid, import and Social media image |
 | `narrow` (1024×768), `laptop` (1280×720), `desktop` (1440×900) | Detail, the Edit tab, export and import |
 
+The landscape walk also resizes the open social image sheet to 743 × 280 CSS pixels. This is the space left by browser and system bars on the test phone. The preview, five ratios, colour controls and primary action must still be visible before scrolling. The extra capture is `social-browser.png`.
+
 The walk waits for each view to be ready. For example, a thumbnail must be
 visible in the library and project grid. In Edit the chosen tab, pressed tool
 and its controls must agree. Each wait has a limit of 60 seconds. Set

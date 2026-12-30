@@ -60,6 +60,8 @@ Anyone who can open the app can use **Phone**. Switching leaves you signed in to
 2. Copy the original photos separately. The file contains no photos, and an exported JPEG cannot restore individual edits.
 3. On the other phone, give Arciva access to the albums and choose **Read a file…** in the same section. Check the counts before clearing the old phone. If a photo is missing, its stars and edits wait for it.
 
+If Android denies access to the original photos, the edits stay on your phone. Touch and hold the icon of the app you used. Open **App info → Permissions** and check photo access. Then try saving the file again. Arciva and Arciva Local have separate permissions.
+
 Removing a photo from Arciva leaves the original in the gallery. On Android 11 or later, deleting it from the phone takes a second confirmation. Look in the Android trash if you change your mind.
 
 [Without a server](#without-a-server) says more about projects, this file, deleting and connecting a server later.

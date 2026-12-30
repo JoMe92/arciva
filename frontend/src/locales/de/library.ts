@@ -641,6 +641,8 @@ const texts: Texts = {
   Search: 'Suche',
   '{n} project': '{n} Projekt',
   '{n} projects': '{n} Projekte',
+  '{shown} of {n} project': '{shown} von {n} Projekt',
+  '{shown} of {n} projects': '{shown} von {n} Projekten',
   January: 'Januar',
   February: 'Februar',
   March: 'März',

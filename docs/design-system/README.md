@@ -38,6 +38,7 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 
 | Page | Answers |
 | --- | --- |
+| [Desktop and Android walkthrough, 30 December](review-device-2026-12-30.md) | Which steps were exercised on hardware, which defects were reproduced, and what still needs acceptance? |
 | [Application review, 30 December](review-2026-12-30.md) | What did someone encounter across the app, how can I reproduce it and which paths still need a device? |
 | [Apple guidance and Arciva decisions](apple-hig.md) | Where do we follow Apple, adapt a pattern or add a rule? |
 | [Developing an interface change](development.md) | How does a developer or coding agent turn a task into a verified patch? |

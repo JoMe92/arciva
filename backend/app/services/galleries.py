@@ -59,12 +59,23 @@ def announce(gallery_id: UUID) -> None:
     _rendering.add(gallery_id)
 
 
-def status(gallery: models.Gallery) -> str:
+def rendering_ids() -> frozenset[UUID]:
+    """Take this snapshot before reading the gallery rows."""
+    return frozenset(_rendering)
+
+
+def status(
+    gallery: models.Gallery, rendering_at_read: frozenset[UUID] = frozenset()
+) -> str:
     if gallery.error_message:
         return "failed"
     if gallery.id in _rendering:
         return "rendering"
-    return "ready" if len(gallery.photos) == gallery.total else "failed"
+    if len(gallery.photos) == gallery.total:
+        return "ready"
+    # The last copy can finish while the owner request fetches feedback.
+    # An incomplete snapshot of that job needs another poll, not a repair.
+    return "rendering" if gallery.id in rendering_at_read else "failed"
 
 
 def estimate(

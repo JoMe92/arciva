@@ -12,13 +12,32 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 
 ## Open
 
-All 37 findings left open by earlier reviews have moved to [Repaired](#repaired).
+### Desktop and Android walkthrough
+
+See the [case log, impact, acceptance criteria and guards](review-device-2026-12-30.md#finding-and-repair). Implemented on `fix/device-review-20261230` after PR #677. The [independent recheck](review-device-2026-12-30.md#independent-recheck) distinguishes agent evidence from outstanding human and device checks.
+
+| No. | Weight | What | Rule |
+| --- | --- | --- | --- |
+| D364 | High | T12, W. Escape silently threw away a multi-sentence visitor note in both creation and editing. | DLG-7, SAVE-3 |
+| D365 | Medium | E01, D and A. A syntactically valid but refused email address showed a generic 422 with no field to correct. | FORM-15, KEY-1 |
+| D366 | High | T05, W. Owner saw a persistent 0 of 1 failure despite a ready photo and working visitor download. | FB-4, FB-7 |
+| D367 | Medium | T01, T05, T06, W. Closing the creation receipt left focus on the document. Tab jumped to a device notice. | KEY-1, DLG-6 |
+| D368 | Low | E03, A. Empty results read “0 von 3 Projekte”. | WORD-2 |
+| D369 | Medium | E27, A. Showing Compare on mark two moved the first row 28 px and Done 30 px under the finger. | LAY-17, SEL-9 |
+| D370 | High | T11, W2. After a delayed 503 the only error was at y 1153.5 below the visible edge at 798. A person could resubmit blindly. | FB-7, SAVE-3 |
+| D371 | High | N03. Android denied access. Instructions named Arciva even though the app was Arciva Local. A person could grant access to the wrong edition. | WORD-2, TRUST-2 |
+| D372 | Medium | X2, N. The German edits reminder and save card printed an English Android error about unreadable originals. The user had no recovery instruction. | WORD-2, FB-7 |
+| D373 | High | X1, E29 and E32. Removing the active mark left one checked file but opened another in Edit or social export. Draft creation shared that target. | SEL-9, SCREEN-11 |
+| D374 | Medium | E32 A2. A hidden assistant placeholder left only 70 px for a six-line German title with split words. | LAY-14, SCREEN-11 |
+| D375 | Medium | V1 and V2. Clearing either empty visitor filter or closing the sent confirmation dropped keyboard focus on the body. | KEY-1, KEY-13 |
+| D376 | Medium | E32 AL. Browser bars left 743 × 280. Background started below the visible sheet. Primary action began at y 438. | SCREEN-11, LAY-14 |
+| D377 | Low | E13 A. Both map zoom controls had English tooltips and accessible names on an otherwise German page. | WORD-2, KEY-12 |
 
 ### Sharing a gallery
 
 **Partial review** of the German sharing form on 30 December 2026 at `a6df1c6be`, in Chromium at 1440 × 900 in the light theme. The isolated test captured the options sent by the form to a simulated service. Saved permissions and visitor access remain unverified.
 
-All six findings are open. The linked [cases](review-sharing.md#required-cases) give the acceptance criteria. Assignment, target dates or versions, fixes and independent verification are pending.
+The six original findings below have implementations on `fix/device-review-20261230`. Keep the [acceptance criteria](review-sharing.md#required-cases) and [independent walkthrough](review-device-sharing.md) with them until the combined review is signed off.
 
 | No. | Weight | What | Rule |
 | --- | --- | --- | --- |

@@ -8,7 +8,7 @@ export const problems = (): Record<string, string> => ({
         'Arciva may not see all photos of this device. Allow “Full Access” in the Settings, under Apps, Arciva, Photos.'
       )
     : t(
-        'Arciva may not see all photos of this phone. Allow it in the settings of Android, under Apps, Arciva, Permissions.'
+        'Arciva may not see all photos of this phone. To change access, touch and hold this app’s icon. Open App info, then Permissions and Photos and videos.'
       ),
   'other-account': t(
     'The backup belongs to another account of this server. Turn it off and on again to use yours.'

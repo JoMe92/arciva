@@ -128,7 +128,13 @@ export function useMap(
       maxZoom: tileUrl ? MAX_TILE_ZOOM : MAX_ZOOM,
       zoomControl: false,
     })
-    L.control.zoom({ position: 'bottomright' }).addTo(created)
+    L.control
+      .zoom({
+        position: 'bottomright',
+        zoomInTitle: t('Zoom in'),
+        zoomOutTitle: t('Zoom out'),
+      })
+      .addTo(created)
     created.attributionControl.setPrefix(false)
     // The world is about as wide as the map, also on a large screen.
     const limitZoom = () =>

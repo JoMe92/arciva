@@ -344,8 +344,17 @@ async function walk(browser, dir, options) {
       await action()
       const name = `${String(number++).padStart(2, '0')}-${title}.png`
       await page.screenshot({ path: path.join(dir, name), animations: 'disabled' })
-      if (title === 'social-image')
-        await dialog(page, 'Social media image').evaluate(checkSocialImage)
+      if (title === 'social-image') {
+        const panel = dialog(page, 'Social media image')
+        await panel.evaluate(checkSocialImage)
+        // The browser and Android navigation take part of the landscape viewport.
+        if (options === DEVICES.landscape) {
+          await page.setViewportSize({ width: 743, height: 280 })
+          await page.screenshot({ path: path.join(dir, 'social-browser.png'), animations: 'disabled' })
+          await panel.evaluate(checkSocialImage)
+          await page.setViewportSize(options.viewport)
+        }
+      }
       const m = await page.evaluate(measure, Boolean(options.hasTouch))
       const list = (key) =>
         `${key}(${m[key].length})=${[...new Set(m[key])].slice(0, 12).join('|')}`

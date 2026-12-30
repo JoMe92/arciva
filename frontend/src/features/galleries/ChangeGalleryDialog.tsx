@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { changeGallery, type Gallery, type GalleryOptions } from '../../shared/api/galleries'
 import { t } from '../../shared/i18n'
+import { activeOptions, useGalleryClose } from './galleryDraft'
 import { GalleryFields, MIN_GALLERY_PASSWORD_LENGTH, type PasswordAction } from './GalleryFields'
 
 export const optionsOf = (gallery: Gallery): GalleryOptions => ({
@@ -32,6 +33,7 @@ export function ChangeGalleryDialog({
   const formId = useId()
   const [options, setOptions] = useState(() => optionsOf(gallery))
   const [passwordAction, setPasswordAction] = useState<PasswordAction>('keep')
+  const { close, question } = useGalleryClose(options, passwordAction !== 'keep', onClose)
   // A hidden draft must never reach the server. Only an explicit removal sends an empty string.
   const { password: draft = '', ...fields } = options
   const remove = gallery.has_password && passwordAction === 'remove'
@@ -42,7 +44,7 @@ export function ChangeGalleryDialog({
       const body: GalleryOptions = { ...fields, title: fields.title.trim() }
       if (remove) body.password = ''
       else if (replace) body.password = password
-      return changeGallery(gallery.id, body)
+      return changeGallery(gallery.id, activeOptions(body))
     },
     onSuccess: onChanged,
   })
@@ -53,10 +55,11 @@ export function ChangeGalleryDialog({
   return createPortal(
     <ModalShell
       title={t('Change gallery')}
-      onClose={onClose}
+      onClose={close}
       closeDisabled={change.isPending}
       formId={formId}
-      primaryLabel={change.isPending ? t('Saving…') : t('Save')}
+      submitError={change.error?.message}
+      primaryLabel={change.isPending ? t('Saving…') : change.error ? t('Try again') : t('Save')}
       primaryDisabled={!canSave}
       footerRight={
         remove ? (
@@ -64,7 +67,7 @@ export function ChangeGalleryDialog({
             <button
               type="button"
               className="btn btn--secondary"
-              onClick={onClose}
+              onClick={close}
               disabled={change.isPending}
             >
               {t('Cancel')}
@@ -72,6 +75,7 @@ export function ChangeGalleryDialog({
             <button
               type="submit"
               form={formId}
+              aria-describedby={change.error ? `${formId}-error` : undefined}
               className="btn btn--danger-plain"
               disabled={!canSave}
             >
@@ -106,12 +110,8 @@ export function ChangeGalleryDialog({
             onChange={setOptions}
           />
         </fieldset>
-        {change.error ? (
-          <p role="alert" className="message message--danger">
-            {change.error.message}
-          </p>
-        ) : null}
       </form>
+      {question}
     </ModalShell>,
     document.body
   )

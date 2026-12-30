@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import de from '../../locales/de'
+import { setTexts } from '../../shared/i18n'
 import ProjectIndex from '../ProjectIndex'
 import * as uploads from '../../features/hub/importPhotos'
 import {
@@ -148,6 +150,21 @@ describe('ProjectIndex', () => {
     fireEvent.change(search, { target: { value: 'Alps' } })
     fireEvent.keyDown(search, { key: 'Enter' })
     expect(mockNavigate).toHaveBeenCalledWith('/projects/p1')
+  })
+
+  it('uses the German dative for the total project count after filtering', async () => {
+    server = [project('p1', 'Alps'), project('p3', 'Coast')]
+    setTexts(de.texts, de.fromServer)
+    try {
+      renderPage()
+      await screen.findByText('Coast')
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'absent' } })
+      expect(screen.getByRole('group', { name: 'Aktive Filter' })).toHaveTextContent(
+        '0 von 2 Projekten'
+      )
+    } finally {
+      setTexts({})
+    }
   })
 
   it('names the filters while their panel is closed, and removes them', async () => {

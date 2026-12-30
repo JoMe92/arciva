@@ -235,7 +235,12 @@ it('says what to do if the user does not allow the photos', async () => {
   status = { enabled: false, mobileData: false, permitted: false, completedAt: 0, rules: [] }
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Set up the backup' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('Arciva may not see all photos')
+  // Both server and local editions can be installed on the same phone.
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Arciva may not see all photos')
+  expect(alert).toHaveTextContent('this app’s icon')
+  expect(alert).toHaveTextContent('App info')
+  expect(alert).toHaveTextContent('Photos and videos')
 })
 
 it('starts the first backup of a new rule as a transfer of its own', async () => {

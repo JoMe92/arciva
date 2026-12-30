@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import type { RequestError } from '../../shared/api/request'
 import { signupState, type SignupState } from '../../shared/api/auth'
 import { useNoConnection } from '../../shared/hooks/useNoConnection'
 import { serverOrigin } from '../../shared/native'
@@ -50,6 +51,7 @@ function ServerEntry() {
   const formRef = useRef<HTMLFormElement>(null)
   const [codeAsked, setCodeAsked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [emailError, setEmailError] = useState<string>()
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -123,6 +125,7 @@ function ServerEntry() {
     const data = new FormData(event.currentTarget)
     const authenticate = mode === 'login' ? login : signup
     const code = String(data.get('code') ?? '').trim() || undefined
+    setEmailError(undefined)
     setError(null)
     setPasswordShown(false)
     setSubmitting(true)
@@ -131,6 +134,13 @@ function ServerEntry() {
     } catch (err) {
       if ((err as { status?: number }).status === CODE_NEEDED) {
         setCodeAsked(true)
+        return
+      }
+      if ((err as RequestError).field === 'email') {
+        setEmailError((err as RequestError).message)
+        const email = formRef.current?.querySelector<HTMLInputElement>('[name="email"]')
+        email?.focus()
+        email?.select()
         return
       }
       setError((err instanceof Error && err.message) || t('Authentication failed'))
@@ -164,13 +174,14 @@ function ServerEntry() {
           </p>
         </div>
         <div className="space-y-4 short:grid short:grid-cols-2 short:gap-4 short:space-y-0">
-          <Field label={t('Email')}>
+          <Field label={t('Email')} error={emailError}>
             {(field) => (
               <input
                 {...field}
                 data-testid="login-email"
                 type="email"
                 name="email"
+                onChange={() => setEmailError(undefined)}
                 autoComplete="username"
                 autoCapitalize="none"
                 enterKeyHint="next"

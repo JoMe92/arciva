@@ -8,6 +8,7 @@ import * as api from '../../../shared/api/galleries'
 import {
   connectGalleryHost,
   fetchGalleryHost,
+  fetchGalleryNeed,
   type GalleryHost,
 } from '../../../shared/api/galleryHost'
 
@@ -21,6 +22,8 @@ vi.mock('../../../shared/api/galleries', async (original) => ({
 vi.mock('../../../shared/api/galleryHost', async (original) => ({
   ...(await original<object>()),
   fetchGalleryHost: vi.fn(),
+  fetchGalleryNeed: vi.fn(),
+  fetchGallerySpace: vi.fn(async () => ({ free_bytes: 1e9, day_bytes: 2e9 })),
   connectGalleryHost: vi.fn(),
 }))
 const auth = vi.hoisted(() => ({ is_owner: true }))
@@ -105,6 +108,7 @@ describe('ShareGalleryDialog', () => {
     auth.is_owner = true
     server.origin = ''
     host(false)
+    vi.mocked(fetchGalleryNeed).mockResolvedValue({ stored_bytes: 500, download_bytes: 500 })
     vi.mocked(api.createGallery).mockResolvedValue(CREATED)
     vi.mocked(api.fetchGalleries).mockResolvedValue([{ ...CREATED, finished: 1 }])
   })
@@ -124,6 +128,57 @@ describe('ShareGalleryDialog', () => {
     })
     const days = (new Date(sent().expires_at!).getTime() - Date.now()) / 86_400_000
     expect(days).toBeCloseTo(30, 1)
+  })
+
+  it('keeps a failed delivery visible beside the retry and sends the same choices once', async () => {
+    vi.mocked(api.createGallery).mockRejectedValueOnce(
+      Object.assign(new Error('Server busy'), { status: 503 })
+    )
+    open(1)
+    fireEvent.click(screen.getByRole('radio', { name: /^Deliver finished photos/ }))
+    await here()
+    await submit()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveFocus()
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    expect(retry).toHaveAccessibleDescription(/Server busy/)
+    expect(retry.closest('[role="dialog"]')).toContainElement(alert)
+    expect(screen.getByLabelText('Title').closest('form')).not.toContainElement(alert)
+    expect(screen.getByRole('radio', { name: /^Only on this computer/ })).toBeChecked()
+    expect(screen.getByRole('radio', { name: /^Deliver finished photos/ })).toBeChecked()
+    fireEvent.click(retry)
+    await screen.findByRole('button', { name: 'Done' })
+    expect(api.createGallery).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(api.createGallery).mock.calls[1][0]).toEqual(sent())
+  })
+
+  it('keeps both host warnings by Create link and returns from their details to the same draft', async () => {
+    host(true)
+    vi.mocked(fetchGalleryNeed).mockImplementation(async ({ full_size }) =>
+      full_size
+        ? { stored_bytes: 5e9, download_bytes: 3e9 }
+        : { stored_bytes: 500, download_bytes: 500 }
+    )
+    open(1)
+    fireEvent.click(screen.getByRole('radio', { name: /^Deliver finished photos/ }))
+    const summary = await screen.findByRole('button', { name: /Low space · daily limit/ })
+    const form = screen.getByLabelText('Title').closest('form')!
+    expect(form).not.toContainElement(summary)
+    const scroll = form.parentElement!.parentElement!
+    scroll.scrollTop = 618
+    expect(create()).toBeEnabled()
+    fireEvent.click(summary)
+    expect(scroll.scrollTop).toBe(0)
+    expect(await screen.findByText(/probably do not fit/)).toBeVisible()
+    expect(screen.getByText(/downloads pause/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    const back = await screen.findByRole('button', { name: /Low space · daily limit/ })
+    expect(back).toHaveFocus()
+    expect(scroll.scrollTop).toBe(618)
+    fireEvent.click(screen.getByRole('radio', { name: 'For screens' }))
+    await waitFor(() => expect(back).toHaveTextContent('Space needed: 500 B'))
+    expect(api.createGallery).not.toHaveBeenCalled()
   })
 
   it('protects the photos with a password', async () => {
@@ -155,6 +210,125 @@ describe('ShareGalleryDialog', () => {
     await submit()
     await waitFor(() => expect(api.createGallery).toHaveBeenCalled())
     expect(sent()).toMatchObject({ ...wanted, stars: true, on_host: true })
+  })
+
+  it('shows the preset that matches the actual permissions and clears it for a custom mix', async () => {
+    open()
+    await here()
+    const preset = (name: RegExp) => screen.getByRole('radio', { name })
+    expect(preset(/^Only show photos/)).toBeChecked()
+    fireEvent.click(screen.getByLabelText('Offer a download button'))
+    expect(preset(/^Only show photos/)).not.toBeChecked()
+    expect(screen.getByText('Custom permissions')).toBeVisible()
+    fireEvent.click(screen.getByRole('radio', { name: 'Full size' }))
+    expect(preset(/^Deliver finished photos/)).toBeChecked()
+    fireEvent.click(preset(/^Only show photos/))
+    expect(screen.getByLabelText('Offer a download button')).not.toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Gallery details' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Link access' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Visitor permissions' })).toBeVisible()
+  })
+
+  it('never grants comments or marking places by changing selection by itself', async () => {
+    open()
+    await here()
+    const select = screen.getByLabelText('Let visitors choose photos')
+    const comments = screen.getByLabelText('Let visitors write comments and mark places')
+    fireEvent.click(select)
+    expect(comments).not.toBeChecked()
+    fireEvent.click(comments)
+    fireEvent.click(select)
+    expect(comments).toBeChecked()
+    fireEvent.click(comments)
+    fireEvent.click(select)
+    fireEvent.click(select)
+    await submit()
+    await waitFor(() => expect(api.createGallery).toHaveBeenCalledOnce())
+    expect(sent()).toMatchObject({ selection: false, comments_allowed: false })
+  })
+
+  it('keeps hidden options for a change of mind but leaves them out of the decision', async () => {
+    open()
+    await here()
+    const select = screen.getByLabelText('Let visitors choose photos')
+    const downloads = screen.getByLabelText('Offer a download button')
+    fireEvent.click(downloads)
+    fireEvent.click(screen.getByRole('radio', { name: 'Full size' }))
+    fireEvent.click(select)
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '12' } })
+    for (const toggle of [select, downloads]) fireEvent.click(toggle)
+    expect(screen.queryByRole('spinbutton')).toBeNull()
+    expect(screen.queryByRole('radio', { name: 'Full size' })).toBeNull()
+    for (const toggle of [downloads, select]) fireEvent.click(toggle)
+    expect(screen.getByRole('radio', { name: 'Full size' })).toBeChecked()
+    expect(screen.getByRole('spinbutton')).toHaveValue(12)
+    for (const toggle of [downloads, select]) fireEvent.click(toggle)
+    await submit()
+    await waitFor(() => expect(api.createGallery).toHaveBeenCalledOnce())
+    expect(sent()).toMatchObject({
+      downloads: false,
+      full_size: false,
+      selection: false,
+      selection_limit: null,
+    })
+  })
+
+  it('protects the message and audience on Escape, Cancel and Close, even behind another target', async () => {
+    const { onClose } = open()
+    await here()
+    const field = screen.getByLabelText('Text for the visitors (optional)')
+    const message = 'Please choose your favourites for the book before Sunday.'
+    fireEvent.change(field, { target: { value: message } })
+    field.focus()
+    fireEvent.keyDown(field, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    const question = () => screen.getByRole('dialog', { name: 'Unsaved changes' })
+    fireEvent.keyDown(question(), { key: 'Escape' })
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue(message)
+    expect(screen.getByRole('radio', { name: /^Only on this computer/ })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.keyDown(question(), { key: 'Escape' })
+    await chooseExisting()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Share 2 photos' }))
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(api.createGallery).not.toHaveBeenCalled()
+    expect(api.addToGallery).not.toHaveBeenCalled()
+  })
+
+  it('keeps the first question after the gallery field while the list loads', async () => {
+    let finish!: (value: api.Gallery[]) => void
+    vi.mocked(api.fetchGalleries).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+    const { onClose } = open()
+    expect(screen.getByText('Gallery')).toBeVisible()
+    expect(screen.getByText('Loading the galleries…')).toBeVisible()
+    finish([CREATED])
+    expect(await screen.findByRole('combobox', { name: 'Gallery' })).toHaveDisplayValue(
+      'New gallery'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('returns from the receipt to the control that opened the form', async () => {
+    const trigger = document.createElement('button')
+    document.body.append(trigger)
+    try {
+      trigger.focus()
+      const { onClose, unmount } = open()
+      await here()
+      await submit()
+      const done = await screen.findByRole('button', { name: 'Done' })
+      done.focus()
+      fireEvent.click(done)
+      expect(onClose).toHaveBeenCalledOnce()
+      unmount()
+      expect(trigger).toHaveFocus()
+    } finally {
+      trigger.remove()
+    }
   })
 
   it('offers the internet instead of a link that only works on this computer', async () => {

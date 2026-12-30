@@ -202,11 +202,34 @@ describe('Galleries', () => {
     expect(rights).toBeDisabled()
     expect(screen.getByLabelText('Title')).toBeDisabled()
     fail()
-    await screen.findByText('Save failed')
+    const error = await screen.findByRole('alert')
+    expect(error).toHaveFocus()
+    expect(rights.closest('form')).not.toContainElement(error)
+    const retry = screen.getByRole('button', { name: 'Try again' })
+    expect(retry).toHaveAccessibleDescription(/Save failed/)
     expect(rights).toBeChecked()
     expect(rights).toBeEnabled()
     fireEvent.click(rights)
     expect(rights).not.toBeChecked()
+    fireEvent.click(retry)
+    await waitFor(() => expect(updates()).toHaveLength(2))
+    expect(JSON.parse(String(updates()[1][1]?.body)).downloads).toBe(false)
+  })
+
+  it('keeps changes after declining to discard and sends only the active options', async () => {
+    show([gallery({ selection: true, selection_limit: 12, full_size: true, downloads: true })])
+    await choose('Norway', 'Change gallery…')
+    fireEvent.click(screen.getByLabelText('Offer a download button'))
+    fireEvent.click(screen.getByLabelText('Let visitors choose photos'))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Unsaved changes' }), { key: 'Escape' })
+    expect(updates()).toHaveLength(0)
+    expect(await save()).toMatchObject({
+      downloads: false,
+      full_size: false,
+      selection: false,
+      selection_limit: null,
+    })
   })
 
   it('keeps the end unless it is changed', async () => {

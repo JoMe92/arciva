@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
-import { edit, GRAIN, mark, ONE, P, Q, start, THREE, TWO } from './start'
+import { beforeCall, edit, GRAIN, mark, ONE, P, Q, start, THREE, TWO } from './start'
 
 /** Projects, stars and edits as a file, and back into a library. */
 
@@ -67,6 +67,22 @@ beforeEach(() => {
 afterEach(() => {
   phone.remove()
   vi.unstubAllGlobals()
+})
+
+it('explains how to retry a refused original without claiming a file was saved', async () => {
+  const page = await used()
+  phone.db.exec('UPDATE photos SET sha256 = NULL')
+  let denied = true
+  beforeCall((method) => {
+    if (method === 'checksum' && denied)
+      throw new Error('Android does not let the app read the original photos.')
+  })
+  await expect(page.editsToSave()).rejects.toThrow('check photo access under App info')
+  expect(phone.rows("SELECT * FROM facts WHERE name LIKE 'edits.%'")).toEqual([])
+  denied = false
+  phone.contents.set(ONE, RED)
+  phone.contents.set(TWO, BLUE)
+  expect((await save(page)).text).toContain(RED)
 })
 
 it('reopens manual brush masks and repairs without a server and can remove them again', async () => {

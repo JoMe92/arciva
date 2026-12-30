@@ -11,8 +11,40 @@
   }
 }
 
-/* The label, value and reset need the full row before the track. */
+/* Browser controls and system navigation can leave only 280 CSS pixels after rotation. */
+@media (min-width: 43rem) and (max-height: 23rem) {
+  .dialog-panel:has(.social-export) {
+    max-height: 100dvh;
+  }
+
+  .dialog-panel:has(.social-export) > :is(header, div) {
+    padding-block: 0.125rem;
+    padding-inline: 0.5rem;
+  }
+
+  .social-export > :last-child {
+    display: grid;
+    width: 34rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+}
+
+/* Leave room for complete words even with space reserved for the assistant. */
 @media (max-width: 17rem) {
+  .dialog-panel:has(.social-export) > header {
+    flex-wrap: wrap;
+  }
+
+  .dialog-panel:has(.social-export) > header > :first-child {
+    flex-basis: 100%;
+  }
+
+  .dialog-panel:has(.social-export) > header > :last-child {
+    margin-inline-start: auto;
+  }
+
+  /* The label, value and reset need the full row before the track. */
   .social-export .slider-line {
     display: flex;
     height: auto;

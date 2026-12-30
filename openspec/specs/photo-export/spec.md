@@ -234,6 +234,11 @@ A user SHALL be able to choose whether the whole photo is shown on a background,
 ### Requirement: Social media images of several photos
 With several photos selected, a user SHALL be able to make an image for each photo in the same format, or one image with up to 9 of them. The interface SHALL NOT call this image a collage, because a collage is a draft that the user arranges. A border of 0 to 15 % SHALL be adjustable. Videos are left out.
 
+#### Scenario: Reduce the selection to one photo
+- **WHEN** a user marks three photos in a project, unmarks the third and the second, and chooses Social media image from Export
+- **THEN** the export preview, social image preview and finished file all use the first photo and its edits
+- **AND** closing the dialog keeps just that photo marked
+
 #### Scenario: Series
 - **WHEN** a user makes an image for each of 3 selected photos
 - **THEN** 3 files with the same aspect ratio are made, numbered in the order of the photos
@@ -257,9 +262,14 @@ On phones at the standard text size, the preview, all formats, the background an
 - **WHEN** a user chooses a ratio and background on a 390×844 phone and turns it to 844×390
 - **THEN** the preview, all five ratios, the background colours and the main action remain visible with the same choices and keyboard focus
 
+#### Scenario: The browser leaves less room than the screen
+- **WHEN** one photo is open at 743 × 280 CSS pixels after rotation with browser and system bars visible
+- **THEN** the preview, five ratios, background swatches, custom colour and primary action fit without scrolling at the normal text size
+
 #### Scenario: Larger text
 - **WHEN** the user doubles the size of the text and the choices no longer fit together
 - **THEN** the dialog can scroll to reveal every control, including its main action, without shrinking touch targets
+- **AND** the title wraps between words even when room is reserved for the assistant
 
 ### Requirement: Corrected dates in exports
 Exported photos SHALL carry the corrected capture date.

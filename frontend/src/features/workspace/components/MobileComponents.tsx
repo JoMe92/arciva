@@ -198,10 +198,10 @@ export function MobileGridToolbar({
         ? t('Loading…')
         : countPhotos(count) + soFar + missing
   return (
-    // With large letters, the buttons go to a line of their own.
+    // Keep the first row of photos still when the selection count and Compare change.
     <div className="flex min-h-12 flex-shrink-0 flex-wrap items-center justify-between px-3 text-[length:min(0.8125rem,5vw)]">
       <span
-        className={`min-w-0 py-1.5 font-medium text-text-muted ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
+        className={`min-w-0 py-1.5 font-medium text-text-muted ${selecting ? 'max-sm:basis-full' : ''} ${missing ? 'leading-tight' : 'whitespace-nowrap'}`}
         aria-live="polite"
       >
         {label}
@@ -213,10 +213,12 @@ export function MobileGridToolbar({
         ) : null}
       </span>
       <div className="ml-auto flex flex-wrap items-center justify-end">
-        {onCompare ? (
+        {selecting ? (
           <button
             type="button"
             onClick={onCompare}
+            disabled={!onCompare}
+            title={t('Compare two to four selected photos')}
             className="btn btn--plain btn--compact min-h-control px-2"
           >
             {t('Compare')}

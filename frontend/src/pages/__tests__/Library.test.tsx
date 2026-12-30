@@ -346,6 +346,51 @@ describe('Library', () => {
     await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['first', 'second', 'third']))
   })
 
+  it('waits for the whole selection before opening the photo menu after a refresh', async () => {
+    renderLibrary()
+    fireEvent.click(await tile('one'), { ctrlKey: true })
+    fireEvent.click(await tile('two'))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+
+    fetchAssets.mockResolvedValue({
+      total: 7000,
+      assets: [photo('one')],
+      next_cursor: '1',
+      window_revision: 'after',
+    })
+    let finish!: () => void
+    vi.mocked(fetchLibraryWindow).mockImplementationOnce(
+      (revision) =>
+        new Promise((resolve) => {
+          finish = () =>
+            resolve({
+              revision,
+              start: 1,
+              position: 1,
+              total: 7000,
+              assets: [photo('two')],
+              stride: 512,
+              dates: ['2025-01-01'],
+            })
+        })
+    )
+    act(() => {
+      window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: libraryStartPath() }))
+    })
+    await waitFor(() =>
+      expect(fetchLibraryWindow).toHaveBeenCalledWith('after', 'two', true, expect.any(AbortSignal))
+    )
+    const first = await tile('one')
+    expect(first).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.contextMenu(first, { button: 2 })
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    finish()
+    expect(await screen.findByText('2 selected')).toBeInTheDocument()
+    fireEvent.contextMenu(await tile('one'), { button: 2 })
+    expect(screen.getByRole('menu')).toHaveTextContent('2 photos')
+  })
+
   it('cancels the full list when a smaller selection replaces Select all', async () => {
     fetchAssets.mockResolvedValue({
       total: 7000,

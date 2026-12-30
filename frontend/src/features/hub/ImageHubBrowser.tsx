@@ -1365,7 +1365,8 @@ export default function ImageHubBrowser({
       if (!picked?.has(tile.id)) pick(tile, false)
       return
     }
-    setMenu({ place, tiles: picked?.has(tile.id) ? pickedTiles : [knownTile(tile)] })
+    const targets = picked?.has(tile.id) ? pickedTiles : [knownTile(tile)]
+    if (targets.length) setMenu({ place, tiles: targets })
   }
 
   // Always the same functions, so that only the tiles that changed draw again.

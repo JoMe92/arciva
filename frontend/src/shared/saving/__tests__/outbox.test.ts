@@ -313,6 +313,42 @@ describe('outbox', () => {
     expect(box.outboxState().waiting).toBe(0)
   })
 
+  it('keeps identical ratings independent across refreshes and local photos', async () => {
+    const box = await load()
+    await box.openOutbox('u')
+    const picked = { rating: 5, picked: true }
+    box.noteServerPhotos('p', [
+      { id: 'a', ...picked },
+      { id: 'b', ...picked },
+      { id: 'local', ...picked, on_phone: true },
+      { id: 'label', ...picked, color_label: 'Red' },
+    ] as never)
+    box.noteServerPhotos('p', [{ id: 'a', rejected: true }] as never)
+    box.queueMarks('p', ['a', 'b', 'local', 'label'], { rating: 2 })
+
+    const kept = Object.values(localStorage).flatMap((text) => JSON.parse(text) as Entry[])
+    const entry = (id: string) => kept.find((item) => item.assetId === id)
+    const base = { rating: 5, flag: 'picked', color_label: 'None' }
+    expect(entry('a')?.base).toEqual({ rating: 0, flag: 'rejected', color_label: 'None' })
+    expect(entry('b')?.base).toEqual(base)
+    expect(entry('b')?.onPhone).toBeUndefined()
+    expect(entry('local')).toMatchObject({ base, onPhone: true })
+    expect(entry('label')?.base).toEqual({ ...base, color_label: 'Red' })
+    await box.sendNow()
+  })
+
+  it('does not carry a known rating or phone location into another account', async () => {
+    const box = await load()
+    await box.openOutbox('u')
+    box.noteServerPhotos('p', [{ id: 'a', rating: 3, on_phone: true }] as never)
+    await box.openOutbox('other')
+    box.queueEdits('p', { a: { grain: 2 } })
+    const [entry] = Object.values(localStorage).flatMap((text) => JSON.parse(text) as Entry[])
+    expect(entry.assetId).toBe('a')
+    expect(entry.base).toBeUndefined()
+    expect(entry.onPhone).toBeUndefined()
+  })
+
   it('says what late changes were based on', async () => {
     const box = await load()
     const events: unknown[] = []

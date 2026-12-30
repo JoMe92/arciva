@@ -76,6 +76,45 @@ def _folder(gallery: dict) -> Path:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("detail", [False, True])
+async def test_gallery_finishes_during_owner_read(
+    client, add_photo, monkeypatch, detail  # noqa: F811
+):
+    """The copy finished after the row was read but before feedback came back."""
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    from backend.app.services import gallery_visits
+
+    photo = await add_photo(_jpeg(), "soon.jpg")
+    made = await _share(client, photo)
+    gallery_id = uuid.UUID(made["id"])
+    path = "/v1/galleries"
+    if detail:
+        path += f"/{gallery_id}"
+
+    original = gallery_visits.feedback_of
+    rendering = {gallery_id}
+
+    async def finish(db, rows):
+        feedback = await original(db, rows)
+        if rendering:
+            earlier = next(row for row in rows if row.id == gallery_id)
+            # Only this response still has the earlier, incomplete row.
+            set_committed_value(earlier, "photos", [])
+            rendering.clear()
+        return feedback
+
+    monkeypatch.setattr(galleries, "_rendering", rendering)
+    monkeypatch.setattr(gallery_visits, "feedback_of", finish)
+    for expected in [("rendering", 0), ("ready", 1)]:
+        response = await client.get(path)
+        assert response.status_code == 200
+        body = response.json()
+        row = body if detail else next(r for r in body if r["id"] == made["id"])
+        assert (row["status"], row["finished"]) == expected
+
+
+@pytest.mark.asyncio
 async def test_visitors_see_edited_copies(client, visitor, add_photo):  # noqa: F811
     first, second = [await add_photo(_jpeg(), n) for n in ("home.jpg", "b.jpg")]
     url = f"/v1/projects/{add_photo.project_id}/assets/{first.id}/quick-fix"

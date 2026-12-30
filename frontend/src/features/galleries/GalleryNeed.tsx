@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import {
   fetchGalleryNeed,
   fetchGallerySpace,
@@ -24,7 +24,6 @@ export function GalleryNeed({
   const need = useQuery({
     queryKey: ['gallery-need', fullSize, photoIds],
     queryFn: () => fetchGalleryNeed({ photo_ids: photoIds, full_size: fullSize }),
-    placeholderData: keepPreviousData,
   })
   const space = useQuery({
     queryKey: GALLERY_SPACE_KEY,
@@ -32,7 +31,14 @@ export function GalleryNeed({
     staleTime: 60_000,
   })
   // An older server does not know it. The gallery can be made all the same.
-  if (!need.data) return null
+  if (!need.data)
+    return (
+      <p role="status" className="field-hint">
+        {need.isPending
+          ? t('Checking space on the gallery host…')
+          : t('The gallery host could not estimate the space needed.')}
+      </p>
+    )
   const { stored_bytes: stored, download_bytes: loaded } = need.data
   const free = space.data?.free_bytes ?? null
   const day = space.data?.day_bytes ?? null

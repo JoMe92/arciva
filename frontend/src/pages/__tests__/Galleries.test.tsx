@@ -209,6 +209,22 @@ describe('Galleries', () => {
     expect(rights).not.toBeChecked()
   })
 
+  it('keeps changes after declining to discard and sends only the active options', async () => {
+    show([gallery({ selection: true, selection_limit: 12, full_size: true, downloads: true })])
+    await choose('Norway', 'Change gallery…')
+    fireEvent.click(screen.getByLabelText('Offer a download button'))
+    fireEvent.click(screen.getByLabelText('Let visitors choose photos'))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Unsaved changes' }), { key: 'Escape' })
+    expect(updates()).toHaveLength(0)
+    expect(await save()).toMatchObject({
+      downloads: false,
+      full_size: false,
+      selection: false,
+      selection_limit: null,
+    })
+  })
+
   it('keeps the end unless it is changed', async () => {
     show([gallery()])
     await choose('Norway', 'Change gallery…')

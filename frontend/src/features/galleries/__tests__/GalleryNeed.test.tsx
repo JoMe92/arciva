@@ -62,3 +62,23 @@ it('only says the need when the gallery host does not know more', async () => {
   show()
   expect(await screen.findByText(/^Needs about 4.66 GB on the gallery host\.$/)).toBeInTheDocument()
 })
+
+it('does not present a screen-size estimate as the cost of full-size downloads', async () => {
+  const client = new QueryClient()
+  const view = (fullSize: boolean) => (
+    <QueryClientProvider client={client}>
+      <GalleryNeed photoIds={['a']} fullSize={fullSize} downloads />
+    </QueryClientProvider>
+  )
+  space(GB)
+  need(0.1 * GB)
+  const { rerender } = render(view(false))
+  await screen.findByText(/about 95.4 MB/)
+  let finish!: (value: { stored_bytes: number; download_bytes: number }) => void
+  vi.mocked(api.fetchGalleryNeed).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+  rerender(view(true))
+  expect(screen.queryByText(/about 95.4 MB/)).toBeNull()
+  expect(screen.getByRole('status')).toBeInTheDocument()
+  finish({ stored_bytes: 2 * GB, download_bytes: GB })
+  expect(await screen.findByText(/probably do not fit/)).toBeVisible()
+})

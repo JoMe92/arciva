@@ -208,14 +208,25 @@ export default {
   // Share: what for, and for whom
   'What is the gallery for?': 'Wofür ist die Galerie?',
   'A client selects photos': 'Kunde soll auswählen',
-  'Visitors mark their favourites, write comments, and send you the selection.':
-    'Besucher markieren ihre Favoriten, schreiben Kommentare und senden dir die Auswahl.',
+  'Allow selection and comments.': 'Auswahl und Kommentare erlauben.',
   'Deliver finished photos': 'Fertige Fotos ausliefern',
-  'Visitors download the photos in full size.':
-    'Besucher laden die Fotos in voller Größe herunter.',
+  'Allow full-size downloads only.': 'Nur Downloads in voller Größe erlauben.',
   'Only show photos': 'Nur zeigen',
-  'Visitors look at the photos, without a download button.':
-    'Besucher sehen sich die Fotos an, ohne Knopf zum Herunterladen.',
+  'Turn off all extra permissions.': 'Alle zusätzlichen Berechtigungen ausschalten.',
+  'Adjust the preset under Visitor permissions.':
+    'Unter „Rechte für Besucher“ kannst du die Vorgabe anpassen.',
+  'Custom permissions': 'Individuelle Berechtigungen',
+  'Gallery details': 'Angaben zur Galerie',
+  'Link access': 'Zugang über den Link',
+  'Visitor permissions': 'Rechte für Besucher',
+  'Storage and traffic': 'Speicher und Datenverkehr',
+  'Without a download button, visitors can still save the previews they see.':
+    'Auch ohne Download können Besucher die angezeigten Vorschaubilder speichern.',
+  'Visitors can browse the photos without sending you a selection.':
+    'Besucher können die Fotos ansehen, dir aber keine Auswahl schicken.',
+  'Checking space on the gallery host…': 'Speicherplatz auf dem Galerie-Server wird geprüft…',
+  'The gallery host could not estimate the space needed.':
+    'Der Galerie-Server konnte den Platzbedarf nicht schätzen.',
   'The photos have their edits of now, from the project they were added to last.':
     'Die Fotos haben ihre jetzige Bearbeitung aus dem Projekt, zu dem sie zuletzt hinzugefügt wurden.',
   'Who should be able to open it?': 'Wer soll sie öffnen können?',
@@ -242,8 +253,6 @@ export default {
   'For everybody who can reach {host}.': 'Für alle, die {host} erreichen.',
   'Visitors need no account. They get copies with your edits, without place and camera data. Your originals and all other photos stay private.':
     'Besucher brauchen kein Konto. Sie bekommen Kopien mit deinen Bearbeitungen, ohne Orts- und Kameradaten. Deine Originale und alle anderen Fotos bleiben privat.',
-  'Visitors need no account. They get copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.':
-    'Besucher brauchen kein Konto. Sie bekommen Kopien mit deinen Bearbeitungen, 2048 Pixel breit oder hoch, ohne Orts- und Kameradaten. Deine Originale und alle anderen Fotos bleiben privat.',
   'To create the link, set up the internet above, or choose “{place}”. You can put the gallery on the internet later.':
     'Richte für den Link oben das Internet ein, oder wähle „{place}“. Du kannst die Galerie auch später ins Internet stellen.',
   'This gallery only opens on this computer. You can put it on the internet next.':

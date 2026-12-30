@@ -45,6 +45,23 @@ Before a gallery is made, the user SHALL be asked what it is for: a client selec
 #### Scenario: Changed afterwards
 - **WHEN** the user chooses a purpose and then turns an option on or off
 - **THEN** the gallery is made with this option
+- **AND** only a matching preset is selected, or the form identifies custom permissions when none matches
+- **AND** changing selection alone never changes permission to write comments or mark places
+
+#### Scenario: Temporarily disable an option
+- **WHEN** the owner turns off downloads or selection while making or changing a gallery
+- **THEN** the size or requested number disappears and has no effect on the submitted permissions
+- **AND** turning the option back on restores the value before submission
+- **AND** the option and neighbouring permissions stay in place, including at the end of the form
+
+#### Scenario: Review the form while waiting
+- **WHEN** the list of galleries or a storage estimate arrives
+- **THEN** the destination has room from the start, the permission rows stay in place and the estimate refers to the current download size
+- **AND** separate headings identify gallery details, link access and visitor permissions
+
+#### Scenario: Close an unfinished gallery
+- **WHEN** the owner tries to close the form after changing gallery details, access or permissions
+- **THEN** the owner can discard the changes or return to the same draft without sending anything
 
 ### Requirement: Who can open it
 Before a gallery is made, the user SHALL choose between the internet and this server, and SHALL read who can open the link in each case: at `localhost` only this computer, in a private network or with Tailscale only the own network. If no gallery host is connected, the owner of the server SHALL be able to set one up in the same dialog without losing anything that was entered, and other users SHALL read that only the owner can do so.
@@ -101,6 +118,11 @@ The owner SHALL be able to move a gallery to the gallery host with its title, ph
 
 ### Requirement: Progress of a gallery
 The page of a gallery SHALL show whether it was shared, was opened, a selection was received and the finished photos were delivered, with the next step. The last two SHALL only be shown if visitors select photos. A selection that arrives after the delivery SHALL be the next step again.
+
+#### Scenario: The final copy finishes during the owner's status request
+- **WHEN** a list or detail request reads an incomplete gallery while preparation is still active and the last photo finishes before that request returns
+- **THEN** the earlier snapshot shows progress instead of a failure and the next read shows the finished photos
+- **AND** closing the receipt returns focus to the available control that started sharing
 
 #### Scenario: Selection received
 - **WHEN** a visitor has sent a selection

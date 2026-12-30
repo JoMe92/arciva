@@ -77,7 +77,10 @@ async def _out_of(db: AsyncSession, gallery: models.Gallery) -> schemas.GalleryO
 
 
 def _out(
-    gallery: models.Gallery, feedback: Feedback, host: str | None
+    gallery: models.Gallery,
+    feedback: Feedback,
+    host: str | None,
+    rendering_at_read: frozenset[UUID] = frozenset(),
 ) -> schemas.GalleryOut:
     token = sealed.unseal(gallery.sealed_token)
     removed = sum(bool(photo.get("removed")) for photo in gallery.photos)
@@ -107,7 +110,7 @@ def _out(
         token=token,
         total=gallery.total - removed,
         finished=len(gallery.photos) - removed,
-        status=galleries.status(gallery),
+        status=galleries.status(gallery, rendering_at_read),
         error_message=gallery.error_message,
         has_password=gallery.password_hash is not None,
         password_again=not on_host and _needs_password_again(gallery),
@@ -169,6 +172,7 @@ async def list_galleries(
     if fresh:
         gallery_host.wake(fetch=True)
     host = await gallery_host.address(db)
+    rendering = galleries.rendering_ids()
     rows = await db.scalars(
         select(models.Gallery)
         .where(models.Gallery.user_id == user.id)
@@ -176,7 +180,7 @@ async def list_galleries(
     )
     own = rows.all()
     feedback = await gallery_visits.feedback_of(db, own)
-    return [_out(gallery, feedback[gallery.id], host) for gallery in own]
+    return [_out(gallery, feedback[gallery.id], host, rendering) for gallery in own]
 
 
 @router.get("/project/{project_id}")
@@ -410,11 +414,14 @@ def _not_busy(gallery: models.Gallery) -> None:
 
 @router.get("/{gallery_id}", response_model=schemas.GalleryDetail)
 async def gallery_detail(
+    gallery_id: UUID,
     fresh: bool = False,
-    gallery: models.Gallery = Depends(_own_gallery),
     db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
 ) -> schemas.GalleryDetail:
     """Which photos are shared, and what visitors said about them."""
+    rendering = galleries.rendering_ids()
+    gallery = await _own_gallery(gallery_id, db, user)
     if fresh and gallery.on_host:
         gallery_host.wake(fetch=True)
     host = await gallery_host.address(db)
@@ -432,7 +439,7 @@ async def gallery_detail(
         .limit(1)
     )
     return schemas.GalleryDetail(
-        **_out(gallery, feedback, host).model_dump(),
+        **_out(gallery, feedback, host, rendering).model_dump(),
         delivery=delivery
         and schemas.GalleryDeliveryOut(
             id=delivery.id,

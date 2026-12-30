@@ -107,6 +107,8 @@ function answer(requestId: number, value: unknown, transfer: Transferable[] = []
 }
 
 ctx.onmessage = async (e: MessageEvent) => {
+  // A dedicated worker receives messages from its owner without a window origin or source.
+  if (e.origin !== '' || e.source !== null || !e.isTrusted) return
   const msg = e.data
   try {
     switch (msg.type) {

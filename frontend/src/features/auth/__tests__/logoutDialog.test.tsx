@@ -86,6 +86,7 @@ it('suggests to keep the library locked, and says what only the phone has', asyn
   const dialog = await screen.findByRole('dialog', { name: 'Log out' })
   expect(dialog).toHaveTextContent('2 changes are only on this phone')
   expect(dialog).toHaveTextContent('needs this server and this account')
+  expect(dialog).toHaveTextContent('Only projects with photos in the gallery of this phone appear')
   expect(within(dialog).getByRole('radio', { name: /Keep locked/ })).toBeChecked()
   expect(app.done).toEqual([])
   fireEvent.click(within(dialog).getByRole('button', { name: 'Log out' }))

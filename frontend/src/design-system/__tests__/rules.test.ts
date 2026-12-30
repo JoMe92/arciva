@@ -1,12 +1,12 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps the findings of docs/design-system/findings.md from coming back. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const FINDINGS = Object.values(
   import.meta.glob<string>('../../../../docs/design-system/findings.md', {
     query: '?raw',

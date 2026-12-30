@@ -1,10 +1,10 @@
+// @vitest-environment node
+import { sourceFiles } from './sourceFiles'
 import { expect, it } from 'vitest'
 
-const files = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const files = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 
 /** Words of the list in docs/design-system/patterns.md, which came back several times. */
 const OLD = [

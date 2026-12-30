@@ -1,13 +1,13 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { describe, expect, it } from 'vitest'
 
 /* Keeps D97 to D105 of docs/design-system/findings.md from coming back:
    buttons from the shared classes, and one form for the end of a dialog. */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.tsx', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 const CSS = import.meta.glob<string>(['/src/index.css', '/src/design-system/*.css'], {
   query: '?raw',
   import: 'default',

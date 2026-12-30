@@ -1,3 +1,5 @@
+// @vitest-environment node
+import { sourceFiles } from '../../shared/__tests__/sourceFiles'
 import { expect, it } from 'vitest'
 
 /*
@@ -5,11 +7,9 @@ import { expect, it } from 'vitest'
  * docs/design-system/patterns.md. Only shared/format.ts writes them.
  */
 
-const SOURCES = import.meta.glob<string>(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-})
+const SOURCES = sourceFiles(
+  import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/__tests__/**'], { query: '?raw' })
+)
 
 /**
  * `format.ts` stands on these two: `LOCALE` and `fixed` are in the first, and `count`

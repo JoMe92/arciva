@@ -3,12 +3,17 @@ import { errorFrom } from './request'
 import { send } from './send'
 
 /** Keeps an image that the edits of a photo refer to by the returned name. */
-export async function storeEditImage(assetId: string, png: Blob): Promise<string> {
+export async function storeEditImage(
+  assetId: string,
+  png: Blob,
+  signal?: AbortSignal
+): Promise<string> {
   const res = await send(requireBase(`/v1/assets/${assetId}/edit-images`), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'image/png' },
     body: png,
+    signal,
   })
   if (!res.ok) throw await errorFrom(res)
   return ((await res.json()) as { name: string }).name

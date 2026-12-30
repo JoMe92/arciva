@@ -143,10 +143,85 @@ class CheckTests(unittest.TestCase):
     def test_interface_checks_are_targeted(self) -> None:
         selected = {"frontend/src/shared/trapTab.test.tsx"}
         commands = check.plan({"frontend/src/visitor/useGallery.ts"}, set(), selected)
-        self.assertIn(check.CONTROLS, sum(commands, []))
-        self.assertNotIn(check.TRANSLATIONS, sum(commands, []))
+        controls = "backend.tests.test_translations.TestControls"
+        translations = "backend.tests.test_translations.TestTranslations"
+        self.assertIn([sys.executable, "-m", "unittest", controls], commands)
+        self.assertNotIn("pytest", sum(commands, []))
         commands = check.plan({"frontend/src/locales/de/server.ts"}, set(), selected)
-        self.assertIn(check.TRANSLATIONS, sum(commands, []))
+        self.assertIn(
+            [sys.executable, "-m", "unittest", controls, translations], commands
+        )
+        self.assertEqual(
+            check.plan({"native/src/profiles.json"}, set(), set()),
+            [[sys.executable, "-m", "unittest", translations]],
+        )
+
+    def test_mixed_checks_share_one_pytest_and_do_not_repeat_text_tests(self) -> None:
+        paths = {"frontend/src/locales/de/server.ts"}
+        tests = {
+            "frontend/src/shared/trapTab.test.tsx",
+            "backend/tests/test_accounts.py",
+        }
+        commands = check.plan(paths, set(), tests)
+        self.assertEqual([cmd[2] for cmd in commands if "-m" in cmd], ["pytest"])
+        for case in ("TestControls", "TestTranslations"):
+            self.assertIn(f"{check.TEXTS}::{case}", sum(commands, []))
+        commands = check.plan(paths, set(), tests | {check.TEXTS})
+        inputs = [p for p in sum(commands, []) if p.startswith(check.TEXTS)]
+        self.assertEqual(inputs, [check.TEXTS])
+
+    def test_focus_batches_only_the_named_files_without_a_diff(self) -> None:
+        first = "frontend/src/shared/trapTab.test.tsx"
+        second = "frontend/" + check.DESIGN + "rules.test.ts"
+        with (
+            patch(
+                "sys.argv", ["check.py", "--focus", first, second, first, check.TEXTS]
+            ),
+            patch.object(check, "git") as git,
+            patch("builtins.print"),
+            patch.object(subprocess, "run") as run,
+        ):
+            run.return_value.returncode = 0
+            self.assertEqual(check.main(), 0)
+            git.assert_not_called()
+            self.assertEqual(run.call_count, 2)
+            commands = [call.args[0] for call in run.call_args_list]
+            self.assertEqual(
+                commands[0][1:], ["-m", "unittest", "backend.tests.test_translations"]
+            )
+            self.assertIn("--run", commands[1])
+            self.assertEqual(commands[1].count(first.removeprefix("frontend/")), 1)
+            self.assertIn(second.removeprefix("frontend/"), commands[1])
+
+    def test_focus_requires_files_and_cannot_change_the_base(self) -> None:
+        for args in ([], ["--base", "HEAD"], ["frontend/src/main.tsx"]):
+            with (
+                patch("sys.argv", ["check.py", "--focus", *args]),
+                patch("sys.stderr"),
+                self.assertRaises(SystemExit) as exit,
+            ):
+                check.main()
+            self.assertEqual(exit.exception.code, 2)
+
+    def test_busy_slot_is_not_a_pass_and_is_released_on_failure(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as repo,
+            patch.object(check, "git", return_value=repo) as git,
+            patch.object(subprocess, "run") as run,
+            patch("builtins.print"),
+        ):
+            commands = [["example"]]
+            self.assertEqual(check.run(commands, preview=True, if_idle=True), 0)
+            git.assert_not_called()
+            with (Path(repo) / "arciva-check.lock").open("a+b") as owner:
+                self.assertTrue(check.reserve(owner.fileno()))
+                self.assertEqual(check.run(commands, preview=False, if_idle=True), 75)
+                run.assert_not_called()
+            run.return_value.returncode = 7
+            self.assertEqual(check.run(commands, preview=False, if_idle=True), 7)
+            git.assert_called_with("rev-parse", "--git-common-dir")
+            run.return_value.returncode = 0
+            self.assertEqual(check.run(commands, preview=False, if_idle=True), 0)
 
     def test_plan_never_runs_checks_and_a_failure_stops_the_run(self) -> None:
         with (

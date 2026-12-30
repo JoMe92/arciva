@@ -29,11 +29,14 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 
 ### During development
 
-Run one failing example or test file while editing. For example, from the repository root with the development environment active:
+Run one failing example or test file while editing. For several related files, `--focus` groups them by test runner and ignores unrelated changes on the branch. See [fast local checks](local-checks.md) for shared machines and how to measure the result.
+
+From the repository root with the development environment active, choose the example that fits the change.
 
 ```bash
 python -m pytest -q backend/tests/test_accounts.py -x
 pnpm --filter ./frontend test --run --maxWorkers=2 src/shared/trapTab.test.tsx
+python tools/check.py --focus backend/tests/test_translations.py frontend/src/shared/trapTab.test.tsx
 ```
 
 `python3 tools/setup_worktree.py` prepares [a fresh worktree](../backend/dev-guide.md#a-worktree-for-tests), and `.venv/bin/python` is then its environment.
@@ -42,7 +45,7 @@ Vitest without `--run` watches for changes in an interactive terminal. Use it fo
 
 ### Before a pull request or handoff
 
-For a localised change, check the changed files and the affected behaviour once. Use the following from the root:
+For a localised change, check the changed files and the affected behaviour once. Leave off `--focus` so the final run includes the branch diff and checks for shared inputs.
 
 ```bash
 python tools/check.py --plan
@@ -53,7 +56,7 @@ python tools/check.py backend/tests/test_accounts.py frontend/src/shared/trapTab
 
 The helper compares with the common ancestor of `origin/develop` and your branch, including staged, unstaged and new files. Use `--base HEAD` for uncommitted changes only, or name another base. It prints each command and its duration and stops on failure. It runs the following checks in sequence:
 
-- Black and flake8 on changed backend Python files, ESLint on changed TypeScript sources, changed and explicitly named test files, and checks for shared inputs such as translations and fixtures. Targeted pytest runs use one process, Vitest at most two workers.
+- Black and flake8 on changed backend Python files, ESLint on changed TypeScript sources, changed and explicitly named test files, and checks for shared inputs such as translations and fixtures. Targeted pytest runs use one process, Vitest at most two workers. The tests of translations and controls run with the Python standard library when no other backend tests are needed.
 - Website tests for changes under `docs/` or `website/` and for the frontend files the site uses. Design system pages also run the frontend tests that read them.
 - The selection tests when you edit the helper. Run them directly with `python -m unittest tools.test_check`.
 
@@ -81,9 +84,9 @@ CI uses `black` 24.3.0. It runs the backend tests in several processes, and thos
 | --- | --- |
 | `backend-ci.yml` | Checks the style and the Rust module, and beside that runs the backend tests with SQLite and with PostgreSQL. Only pushes to `develop` and `main` save the built Rust packages, and pull requests use those |
 | `frontend-ci.yml` | For pull requests confined to backend, docs and specifications, run only the frontend tests that read those inputs. The design rules only read the names of Python tests, so editing one in place needs no frontend run. Other matching changes and pushes to develop and main run lint, tests and both builds, including the [Dockerfile](../installation.md#option-a-build-it-yourself). |
-| `interface-texts.yml` | Runs the tests of the backend that read the interface and the app |
+| `interface-texts.yml` | Checks translations and control names using only Python and the checked-out sources |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
-| `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |
+| `docker-check.yml` | On an amd64 and an arm64 computer, builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |
 | `codeql.yml` | Looks for security holes in our own code: Python, TypeScript, Rust and the workflows |
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
@@ -91,7 +94,7 @@ CI uses `black` 24.3.0. It runs the backend tests in several processes, and thos
 | `docker-release.yml` | Publishes the image, and the one of the gallery host as a package of its own. Then checks that everybody can load the latter (`tools/image/is_public.sh`) |
 | `ios.yml` | Builds and tests the app for iPhone. Runs only when it is started by hand |
 | `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release. If a pull request changes only `frontend/`, it uses only `linux-x64`, and of the backend tests only those that read the interface |
-| `ci-cache.yml` | Builds the native module for `desktop.yml` and downloads its packages, so that pull requests do not have to. Releases do not use this |
+| `ci-cache.yml` | Builds the native module for `desktop.yml` and the photo renderer for `android.yml`, and downloads the packages of the desktop, so that pull requests do not have to. Releases do not use this |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
 
 A new commit ends the checks of the one before it, in a pull request and on `develop`. On `main`, every commit is checked to the end.

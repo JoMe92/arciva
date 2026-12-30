@@ -34,7 +34,7 @@ Cameras offer looks such as Classic Chrome or Vivid. A JPEG has the look built i
 - **Arciva Standard** is used if you choose nothing. It is neutral, with natural colours, and suits all cameras.
 - **In camera** marks the look that was set when you took the photo. It stands right after the standard. It is not chosen by itself.
 - **Show … from other cameras** adds looks of the same maker that your camera does not have.
-- **≈** marks an approximation. It follows the description of the maker, while the others were measured from photos.
+- **≈** marks an approximation. It can come from the maker's description or from measurements transferred from a different camera.
 
 ![The photo in Arciva Standard](images/raw-standard.webp "Arciva Standard") ![The same photo in Classic Chrome](images/raw-classic-chrome.webp "Classic Chrome") ![The same photo in ACROS](images/raw-acros.webp "ACROS, black and white")
 
@@ -51,12 +51,18 @@ Below the profiles, you can [calibrate your camera with a color chart](color-pro
 | Maker | Measured from photos | Approximated (≈), for example |
 | --- | --- | --- |
 | All cameras | Arciva Standard | – |
-| Fujifilm | PROVIA, Velvia, Classic Chrome | ASTIA, REALA ACE, PRO Neg., Classic Neg., Nostalgic Neg., ETERNA, ACROS, Monochrome, Sepia |
+| Fujifilm | PROVIA, Classic Chrome | ASTIA, Velvia, REALA ACE, PRO Neg., Classic Neg., Nostalgic Neg., ETERNA, ACROS, Monochrome, Sepia |
 | Sony | Standard, Neutral, Vivid | Portrait, Film, Instant, Soft High-key, Black & White, Landscape, Sunset |
 | Canon | Standard, Fine Detail, Neutral, Faithful | Portrait, Landscape, Monochrome |
 | Nikon | Standard, Neutral, Vivid, Flat | Portrait, Landscape, Monochrome, Rich Tone Portrait |
 
 Photos from other makers use Arciva Standard. A profile comes close to the look of the camera, but does not match it exactly.
+
+For **ASTIA, Velvia, PRO Neg. Hi, PRO Neg. Std, Classic Neg., ETERNA and ETERNA Bleach Bypass**, Arciva uses colour differences measured on a Fujifilm X-T4 by [JackalCOB](https://github.com/JackalCOB/fuji-look-charts) and published by [LightCraft](https://github.com/storytold/lightcraft). Your camera may render colours differently. You can use these profiles offline.
+
+If a saved edit uses an earlier version, it keeps its colours. The selected profile then has **v1** before its name. On a Fujifilm photo, choose the same name without **v1** to try the new version. **Undo** brings the old one back.
+
+If you copy a profile to a RAW photo from another maker, you still see the selected profile alongside the choices for that camera. It disappears when you choose a different profile.
 
 ## Export
 

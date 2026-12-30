@@ -25,6 +25,7 @@ from sqlalchemy import (
     ColumnElement,
     Select,
     and_,
+    bindparam,
     delete,
     func,
     not_,
@@ -33,11 +34,11 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from .. import models
 from ..constants import VIDEO_FORMATS
 from ..db import SessionLocal
-from ..sql import one_of
 from ..storage import PosixStorage
 from . import (
     helpers,
@@ -68,9 +69,9 @@ logger = logging.getLogger("arciva.scan")
 MAX_ATTEMPTS = 3
 #: Raised when people are found in a better way. The user is then offered to have older
 #: photos looked at again.
-PEOPLE_LOOK = 2
+PEOPLE_LOOK = 3
 #: Raised when faces are grouped in a better way. The groups are then made anew.
-GROUPING = 1
+GROUPING = 2
 POLL_SECONDS = 5
 #: How long to wait after the models could not be loaded.
 PAUSE_SECONDS = 300
@@ -90,6 +91,9 @@ _SAME_FACE = 0.3
 _SAME_THING = 0.75
 #: Whoever stored the faces of a photo is no longer busy with them after this.
 GROUPED_WITHIN = timedelta(minutes=10)
+#: Share one load of the account's faces, even when several helpers finish together.
+GROUP_PHOTOS = 8
+GROUP_SECONDS = 20
 
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="photo-scan")
 
@@ -352,14 +356,7 @@ def _find_people(
     for index, person in enumerate(found):
         face = faces[own[index]] if index in own else None
         if face is None and person.box[3] < 0.7:
-            face = _look_closer(image, person.box)
-            # The face of whoever stands in front would otherwise count twice, and the
-            # second one would start a second group of the same person.
-            if face and any(
-                recognition_models.overlap(face.box, other.box) >= _SAME_FACE
-                for other in known
-            ):
-                face = None
+            face = _look_closer(image, person.box, known)
             if face:
                 known.append(face)
         people.append((person, face))
@@ -374,30 +371,31 @@ def _find_people(
     return people
 
 
-def _look_closer(image: Image.Image, box: Box) -> Face | None:
+def _look_closer(image: Image.Image, box: Box, known: Sequence[Face]) -> Face | None:
     left, top, width, height = box
     upper = (left, top, width, height * 0.6)
     part = recognition_models.cut_out(image, upper, margin=0)
-    faces = [
-        face
-        for face in recognition_models.find_faces(part)
-        if _side(face.box, part) >= MIN_FACE_SIDE
-    ]
-    if not faces:
-        return None
-    face = max(faces, key=lambda face: face.box[2] * face.box[3])
     size = np.array([part.width / image.width, part.height / image.height], np.float32)
     start = np.array([left, top], np.float32)
-    x, y, w, h = face.box
-    return face._replace(
-        box=(
+    best, closest = 0.0, None
+    for face in recognition_models.find_faces(part):
+        if _side(face.box, part) < MIN_FACE_SIDE:
+            continue
+        x, y, w, h = face.box
+        place = (
             float(left + x * size[0]),
             float(top + y * size[1]),
             float(w * size[0]),
             float(h * size[1]),
-        ),
-        points=face.points * size + start,
-    )
+        )
+        # A neighbour in front can be larger than the face we are looking for.
+        if any(recognition_models.overlap(place, f.box) >= _SAME_FACE for f in known):
+            continue
+        candidate = face._replace(box=place, points=face.points * size + start)
+        fit = _fit(candidate, box)
+        if fit > best:
+            best, closest = fit, candidate
+    return closest
 
 
 def _weight(found: Found) -> float:
@@ -440,8 +438,11 @@ def look_at(image: Image.Image, settings: ScanSettings) -> list[Seen]:
             Seen(thing_kinds.PERSON, p.label, p.score, p.box) for p in people
         ]
     for person, face in _find_people(image, people, animals):
-        part = recognition_models.cut_out(image, person.box)
-        clothes = describe(part) if _side(person.box, image) >= MIN_SIDE else None
+        # For a close portrait the face itself stands in for the missing body.
+        clothes = None
+        has_body = face is None or person.box != face.box
+        if has_body and _side(person.box, image) >= MIN_SIDE:
+            clothes = describe(recognition_models.cut_out(image, person.box))
         known = Seen(
             thing_kinds.PERSON, person.label, person.score, person.box, clothes
         )
@@ -465,49 +466,99 @@ def _add_vectors(db: AsyncSession, row: models.PhotoThing, seen: Seen) -> None:
             db.add(models.ThingVector(thing_id=row.id, model=model, vector=data))
 
 
-def _is_same_face(before: Sequence[float] | None, now: Box | None) -> bool:
-    if not before or not now:
-        return False
-    return recognition_models.overlap(tuple(before), now) >= _SAME_FACE
+def _people_again(
+    known: Sequence[models.PhotoThing], seen: Sequence[Seen], quarters: int
+) -> dict[int, models.PhotoThing]:
+    """Reserve matching faces before a body can claim its neighbour's answers."""
+    people = {row.id: row for row in known if row.kind == thing_kinds.PERSON}
+    if not people:
+        return {}
+    pairs: list[tuple[bool, float, int, UUID]] = []
+    for index, one in enumerate(seen):
+        if one.kind != thing_kinds.PERSON:
+            continue
+        box = turned(one.box, -quarters)
+        face = turned(one.face_box, -quarters) if one.face_box else None
+        for row in people.values():
+            if row.face_box and face:
+                # Different faces rule out a match even with identical bodies.
+                shared = recognition_models.overlap(tuple(row.face_box), face)
+                if shared >= _SAME_FACE:
+                    pairs.append((True, shared, index, row.id))
+            elif not row.marked:
+                shared = recognition_models.overlap(tuple(row.box), box)
+                if shared >= _SAME_PLACE:
+                    pairs.append((False, shared, index, row.id))
+    own: dict[int, models.PhotoThing] = {}
+    for _, _, index, id_ in sorted(pairs, reverse=True):
+        if index not in own and id_ in people:
+            own[index] = people.pop(id_)
+    return own
 
 
 async def _store(
-    db: AsyncSession, asset: models.Asset, quarters: int, seen: list[Seen]
+    db: AsyncSession,
+    asset: models.Asset,
+    quarters: int,
+    seen: list[Seen],
+    *,
+    people_only: bool = False,
 ) -> list[UUID]:
     """Keeps what the user said about things that are found again.
 
     Returns the people with a new face.
     """
     thing = models.PhotoThing
-    known = list(await db.scalars(select(thing).where(thing.asset_id == asset.id)))
+    refusal = models.ThingRefusal
+    has_refusal = select(refusal.thing_id).where(refusal.thing_id == thing.id).exists()
+    query = select(thing, has_refusal).where(
+        thing.asset_id == asset.id, thing.user_id == asset.user_id
+    )
+    if people_only:
+        query = query.where(thing.kind == thing_kinds.PERSON)
+    known: list[models.PhotoThing] = []
+    refused: set[UUID] = set()
+    for row, said_no in await db.execute(query):
+        known.append(row)
+        if said_no and row.kind == thing_kinds.PERSON:
+            refused.add(row.id)
+    people = _people_again(known, seen, quarters)
     faces: list[UUID] = []
     left_behind: set[UUID] = set()
     left = {row.id: row for row in known if not row.marked}
-    for one in seen:
+    for index, one in enumerate(seen):
         box = turned(one.box, -quarters)
-        same = max(
-            (row for row in left.values() if row.kind == one.kind),
-            key=lambda row: recognition_models.overlap(tuple(row.box), box),
-            default=None,
-        )
-        if same and recognition_models.overlap(tuple(same.box), box) >= _SAME_PLACE:
+        face_box = turned(one.face_box, -quarters) if one.face_box else None
+        if one.kind == thing_kinds.PERSON:
+            same = people.get(index)
+            if same and same.marked:
+                continue
+        else:
+            same = max(
+                (row for row in left.values() if row.kind == one.kind),
+                key=lambda row: recognition_models.overlap(tuple(row.box), box),
+                default=None,
+            )
+            if same and recognition_models.overlap(tuple(same.box), box) < _SAME_PLACE:
+                same = None
+        if same:
             row = left.pop(same.id)
         else:
             row = thing(asset_id=asset.id, user_id=asset.user_id, kind=one.kind)
             db.add(row)
-        face_box = turned(one.face_box, -quarters) if one.face_box else None
-        if row.subject_id and not row.confirmed and one.kind == thing_kinds.PERSON:
-            # Nobody but the models said who it is, and they looked at another face.
-            if not _is_same_face(row.face_box, face_box):
+        if same and one.kind == thing_kinds.PERSON:
+            if row.hidden and row.label is None:
+                # Found again, possibly just the body this time.
+                row.hidden = False
+                row.label, row.score, row.box = one.label, one.score, list(box)
+            if row.face_box and not face_box:
+                # A body alone must not replace the face the user answered about.
+                if row.confirmed or row.hidden or row.id in refused:
+                    continue
+            if row.subject_id and not row.confirmed and not (row.face_box and face_box):
                 left_behind.add(row.subject_id)
                 row.subject_id = None
         row.label, row.score, row.box = one.label, one.score, list(box)
-        if row.confirmed and row.face_box and face_box:
-            # The user has not seen this other face, so it must not become an example of
-            # the person. What is known about the face they meant stays.
-            if not _is_same_face(row.face_box, face_box):
-                await db.flush()
-                continue
         row.face_box = list(face_box) if face_box else None
         row.face_clear = one.face_clear
         await db.flush()
@@ -515,13 +566,19 @@ async def _store(
             delete(models.ThingVector).where(models.ThingVector.thing_id == row.id)
         )
         _add_vectors(db, row, one)
-        if one.face is not None and row.subject_id is None:
+        if one.face is not None and row.subject_id is None and not row.hidden:
             faces.append(row.id)
     for row in left.values():
         if not (row.confirmed or row.hidden):
             if row.subject_id:
                 left_behind.add(row.subject_id)
-            await db.delete(row)
+            if row.id in refused:
+                # Deleting it would cascade to the refusals. An automatic person
+                # without a detector label is missing, unlike one the user hid.
+                row.hidden, row.subject_id = True, None
+                row.label, row.score = None, None
+            else:
+                await db.delete(row)
     await db.flush()
     for subject_id in left_behind:
         await subjects.forget_if_empty(db, subject_id)
@@ -529,20 +586,40 @@ async def _store(
 
 
 async def _take_from_partner(
-    db: AsyncSession, asset: models.Asset, settings: ScanSettings
+    db: AsyncSession,
+    asset: models.Asset,
+    scan: models.PhotoScan,
+    settings: ScanSettings,
 ) -> bool:
     """Both files of a RAW and JPEG pair show the same, so one of them is enough."""
-    partner = await find_partner(db, asset)
-    known = partner and await db.get(models.PhotoScan, partner.id)
-    if not known or known.same_as or known.status != models.AnalysisStatus.DONE:
+    source = scan.same_as
+    if source is None:
+        partner = await find_partner(db, asset)
+        if not partner:
+            return False
+        source = partner.id
+    other = models.PhotoScan
+    known = await db.scalar(
+        select(other).where(other.asset_id == source, other.user_id == asset.user_id)
+    )
+    if known and known.same_as:
         return False
-    if settings.people > known.with_people or settings.things > known.with_things:
-        return False
-    if settings.people and known.people_look != PEOPLE_LOOK:
-        return False
-    scan = await db.get_one(models.PhotoScan, asset.id)
-    scan.same_as = partner.id
-    return True
+    if (
+        known
+        and known.status == models.AnalysisStatus.DONE
+        and settings.people <= known.with_people
+        and settings.things <= known.with_things
+        and (not settings.people or known.people_look == PEOPLE_LOOK)
+    ):
+        scan.same_as = source
+        return True
+    if scan.same_as:
+        # The source failed or is unavailable. Keep its answers when looking
+        # at the remaining file, and use that one for both from now on.
+        await _inherit_findings(db, scan, known)
+        if known:
+            known.same_as = asset.id
+    return False
 
 
 class Look(NamedTuple):
@@ -566,9 +643,12 @@ async def prepare(db: AsyncSession, held: Held) -> Look | None:
     own_things = await db.scalar(
         select(func.count())
         .select_from(models.PhotoThing)
-        .where(models.PhotoThing.asset_id == asset_id)
+        .where(
+            models.PhotoThing.asset_id == asset_id,
+            models.PhotoThing.user_id == asset.user_id,
+        )
     )
-    if not own_things and await _take_from_partner(db, asset, settings):
+    if not own_things and await _take_from_partner(db, asset, scan, settings):
         scan.status = models.AnalysisStatus.DONE
         scan.with_people, scan.with_things = settings.people, settings.things
         scan.people_look = PEOPLE_LOOK if settings.people else None
@@ -576,6 +656,29 @@ async def prepare(db: AsyncSession, held: Held) -> Look | None:
         await photo_kinds.sort_photos(db, asset.user_id, [asset_id])
         await leases.give_back(db, held)
         return None
+    # When only the way of finding people changed, keep the current scene
+    # and object vectors. Helpers receive the same reduced job as the server.
+    if (
+        settings.people
+        and settings.things
+        and scan.with_things
+        and not scan.same_as
+        and (not scan.with_people or scan.people_look != PEOPLE_LOOK)
+    ):
+        thing, vector = models.PhotoThing, models.ThingVector
+        whole = await db.scalar(
+            select(thing.id)
+            .join(vector, vector.thing_id == thing.id)
+            .where(
+                thing.asset_id == asset_id,
+                thing.user_id == asset.user_id,
+                thing.kind == thing_kinds.WHOLE,
+                vector.model == LOOK_MODEL,
+            )
+            .limit(1)
+        )
+        if whole:
+            settings = settings._replace(things=False)
     # Its other file is not ready any more.
     scan.same_as = None
     await db.commit()
@@ -606,9 +709,9 @@ async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
                 scan.status = models.AnalysisStatus.FAILED
             await db.commit()
             return True
-        if not now.things:
+        if not settings.things or not now.things:
             seen = [one for one in seen if one.kind == thing_kinds.PERSON]
-        if not now.people:
+        if not settings.people or not now.people:
             # The consent may have ended while the photo was looked at.
             seen = [
                 (
@@ -618,71 +721,144 @@ async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
                 )
                 for one in seen
             ]
-        faces = await _store(db, asset, look.quarters, seen)
+        faces = await _store(
+            db, asset, look.quarters, seen, people_only=not settings.things
+        )
         await photo_kinds.after_look(db, asset)
         scan.status = models.AnalysisStatus.DONE
         scan.with_people = settings.people and now.people
         scan.people_look = PEOPLE_LOOK if scan.with_people else None
-        scan.with_things = settings.things and now.things
+        scan.with_things = now.things and (settings.things or scan.with_things)
         scan.faces_wait_since = datetime.now(timezone.utc) if faces else None
         user_id = asset.user_id
+        more = False
+        if faces or user_id in _collecting:
+            more = (
+                await db.scalar(
+                    select(models.PhotoScan.asset_id)
+                    .where(
+                        models.PhotoScan.user_id == user_id,
+                        models.PhotoScan.status == models.AnalysisStatus.WAITING,
+                        models.PhotoScan.asset_id != asset_id,
+                    )
+                    .limit(1)
+                )
+                is not None
+            )
         await db.commit()
-        if faces:
-            # Afterwards, as others cannot write to SQLite until this is stored.
-            try:
-                await _group(db, user_id, [asset_id], faces)
-            except Exception:
-                # The photo is done, and `group_waiting` tries this again.
-                logger.exception("store: faces of asset=%s not grouped", asset_id)
+    batch = _collecting.get(user_id)
+    if faces:
+        if batch is None or batch.ready.is_set():
+            batch = _collecting[user_id] = _FaceBatch(user_id, batch)
+        batch.photos.add(asset_id)
+    if batch and (not more or len(batch.photos) >= GROUP_PHOTOS):
+        batch.ready.set()
+        await asyncio.shield(batch.task)
     return True
 
 
+class _FaceBatch:
+    """Only photo IDs wait in memory. The database remembers interrupted work."""
+
+    def __init__(self, user_id: UUID, previous: _FaceBatch | None) -> None:
+        self.photos: set[UUID] = set()
+        self.ready = asyncio.Event()
+        self.task = asyncio.create_task(self._run(user_id, previous))
+
+    async def _run(self, user_id: UUID, previous: _FaceBatch | None) -> None:
+        try:
+            # The last photo may fail or be taken by another computer.
+            try:
+                async with asyncio.timeout(GROUP_SECONDS):
+                    await self.ready.wait()
+            except TimeoutError:
+                self.ready.set()
+            # A helper finishing one batch need never wait for the next.
+            if previous:
+                await asyncio.wait({previous.task})
+            await group_waiting(user_id, self.photos)
+        except Exception:
+            # The photos are stored. The worker retries from the markers.
+            logger.exception("store: faces not grouped")
+        finally:
+            if _collecting.get(user_id) is self:
+                del _collecting[user_id]
+
+
+_collecting: dict[UUID, _FaceBatch] = {}
+
+
 async def _group(
-    db: AsyncSession, user_id: UUID, photos: Sequence[UUID], faces: Sequence[UUID]
+    db: AsyncSession,
+    user_id: UUID,
+    photos: dict[UUID, datetime],
+    faces: Sequence[UUID],
 ) -> None:
     if not await subjects.group_faces(db, user_id, faces):
         return
-    scan = models.PhotoScan
+    # Another scan or a correction may have requested a new comparison meanwhile.
+    # Separate primary key lookups avoid a scan of the account on SQLite.
+    table = models.PhotoScan.__table__
     await db.execute(
-        update(scan)
-        .where(one_of(scan.asset_id, photos))
-        .values(faces_wait_since=None)
-        .execution_options(synchronize_session=False)
+        update(table)
+        .where(
+            table.c.user_id == user_id,
+            table.c.asset_id == bindparam("photo"),
+            table.c.faces_wait_since == bindparam("requested"),
+        )
+        .values(faces_wait_since=None),
+        [{"photo": photo, "requested": since} for photo, since in photos.items()],
     )
     await db.commit()
 
 
-async def group_waiting() -> None:
-    """Groups faces for which that failed, or was interrupted by the end of a process.
+async def group_waiting(
+    account: UUID | None = None, batch: set[UUID] | None = None
+) -> None:
+    """Compare a batch, or recover old markers left by an interrupted process.
 
-    Other new faces would not bring them along: they only look for their own person.
+    Read the current faces after waiting, as a user may have changed them.
     """
     scan, thing = models.PhotoScan, models.PhotoThing
-    query = (
-        select(scan.user_id, scan.asset_id, thing.id)
-        .outerjoin(
-            thing,
-            and_(
-                thing.asset_id == scan.asset_id,
-                thing.kind == thing_kinds.PERSON,
-                thing.subject_id.is_(None),
-            ),
-        )
-        .where(scan.faces_wait_since < datetime.now(timezone.utc) - GROUPED_WITHIN)
+    query = select(
+        scan.user_id, scan.asset_id, scan.faces_wait_since, thing.id
+    ).outerjoin(
+        thing,
+        and_(
+            thing.asset_id == scan.asset_id,
+            thing.user_id == scan.user_id,
+            thing.kind == thing_kinds.PERSON,
+            thing.hidden.is_(False),
+            thing.subject_id.is_(None),
+            thing.face_box.is_not(None),
+        ),
     )
-    photos: dict[UUID, set[UUID]] = defaultdict(set)
+    if account is not None:
+        query = query.where(scan.user_id == account)
+    if batch is not None:
+        query = query.where(
+            scan.asset_id.in_(batch),
+            scan.faces_wait_since.is_not(None),
+        )
+    else:
+        query = query.where(
+            scan.faces_wait_since < datetime.now(timezone.utc) - GROUPED_WITHIN
+        )
+    photos: dict[UUID, dict[UUID, datetime]] = defaultdict(dict)
     faces: dict[UUID, list[UUID]] = defaultdict(list)
     async with SessionLocal() as db:
-        for user_id, asset_id, thing_id in (await db.execute(query)).all():
-            photos[user_id].add(asset_id)
+        for user_id, asset_id, since, thing_id in await db.execute(
+            query.order_by(scan.faces_wait_since, scan.asset_id, thing.id)
+        ):
+            photos[user_id][asset_id] = since
             if thing_id:
                 faces[user_id].append(thing_id)
         for user_id, waiting_photos in photos.items():
-            await _group(db, user_id, list(waiting_photos), faces[user_id])
+            await _group(db, user_id, waiting_photos, faces[user_id])
 
 
 async def rebuild_old_groups() -> None:
-    """Groups the faces of all accounts anew whose groups were made in an earlier way."""
+    """Rebuild groups for accounts that used an earlier grouping method."""
     async with SessionLocal() as db:
         setting = models.AppSetting
         rows = await db.execute(
@@ -805,27 +981,40 @@ async def mark(
     return row
 
 
-async def hand_over(db: AsyncSession, asset_ids: Sequence[UUID]) -> None:
-    """Before photos are deleted: what is known of a pair goes to the file that stays."""
-    scan = models.PhotoScan
-    staying = await db.execute(
-        select(scan.asset_id, scan.same_as).where(
-            scan.same_as.in_(asset_ids), scan.asset_id.not_in(asset_ids)
+async def _inherit_findings(
+    db: AsyncSession, staying: models.PhotoScan, source: models.PhotoScan | None
+) -> None:
+    thing = models.PhotoThing
+    await db.execute(
+        update(thing)
+        .where(
+            thing.asset_id == staying.same_as,
+            thing.user_id == staying.user_id,
         )
+        .values(asset_id=staying.asset_id)
+        .execution_options(synchronize_session=False)
     )
-    for asset_id, source in staying.all():
-        await db.execute(
-            update(models.PhotoThing)
-            .where(models.PhotoThing.asset_id == source)
-            .values(asset_id=asset_id)
-            .execution_options(synchronize_session=False)
+    staying.same_as = None
+    if source and source.faces_wait_since is not None:
+        # A pending batch can still have the old id. Recovery needs the new one.
+        staying.faces_wait_since = source.faces_wait_since
+        source.faces_wait_since = None
+
+
+async def hand_over(db: AsyncSession, asset_ids: Sequence[UUID]) -> None:
+    """Before deletion, move the findings of a pair to the file that stays."""
+    scan, source = models.PhotoScan, aliased(models.PhotoScan)
+    rows = await db.execute(
+        select(scan, source)
+        .outerjoin(
+            source,
+            and_(source.asset_id == scan.same_as, source.user_id == scan.user_id),
         )
-        await db.execute(
-            update(scan)
-            .where(scan.asset_id == asset_id)
-            .values(same_as=None)
-            .execution_options(synchronize_session=False)
-        )
+        .where(scan.same_as.in_(asset_ids), scan.asset_id.not_in(asset_ids))
+    )
+    for staying, known in rows:
+        await _inherit_findings(db, staying, known)
+    await db.flush()
 
 
 # --- the graphics card of this server ---
@@ -859,17 +1048,39 @@ async def _set_problem(user_id: UUID, problem: str | None) -> None:
         await db.commit()
 
 
+def _ready(
+    scan: type[models.PhotoScan], asset: type[models.Asset]
+) -> ColumnElement[bool]:
+    return and_(
+        scan.status == models.AnalysisStatus.WAITING,
+        # A RAW photo looks different once it is developed.
+        asset.developed.is_not(False),
+        asset.status == models.AssetStatus.READY,
+        asset.trashed_at.is_(None),
+    )
+
+
 def waiting() -> Select[tuple[UUID]]:
     scan = models.PhotoScan
+    # On a rescan, only the file holding the findings can go first. Otherwise
+    # a helper can split the pair before its new results arrive.
+    source, file = aliased(scan), aliased(models.Asset)
+    earlier = (
+        select(source.asset_id)
+        .join(file, file.id == source.asset_id)
+        .where(
+            source.asset_id == scan.same_as,
+            source.user_id == scan.user_id,
+            source.same_as.is_(None),
+            _ready(source, file),
+        )
+    )
     return (
         select(scan.asset_id)
         .join(models.Asset, models.Asset.id == scan.asset_id)
         .where(
-            scan.status == models.AnalysisStatus.WAITING,
-            # A RAW photo looks different once it is developed.
-            models.Asset.developed.is_not(False),
-            models.Asset.status == models.AssetStatus.READY,
-            models.Asset.trashed_at.is_(None),
+            _ready(scan, models.Asset),
+            or_(scan.same_as.is_(None), ~earlier.exists()),
         )
         .order_by(scan.attempts, models.Asset.created_at.desc(), models.Asset.id)
     )

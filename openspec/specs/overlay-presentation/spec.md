@@ -83,3 +83,23 @@ A message about what just happened SHALL stay long enough to use its action, SHA
 #### Scenario: Undone with the keyboard
 - **WHEN** the user undoes the step with Ctrl+Z
 - **THEN** its message disappears
+
+### Requirement: Flat command menus
+Each menu command SHALL be one target across its row, including its icon, shortcut, hint or checked indicator. Unavailable commands and empty groups SHALL be omitted. Removal and deletion commands SHALL form the final group. A menu SHALL NOT open another menu. A command needing input SHALL close the menu and move to a form or dialog.
+
+#### Scenario: Right-click a command on a project tile
+- **WHEN** a user right-clicks an entry or presses the menu key in the open actions for a project
+- **THEN** only the original menu remains open and no command runs
+
+#### Scenario: Open with an arrow
+- **WHEN** a user focuses a menu button and presses Down or Up
+- **THEN** the button identifies the open menu and focus goes to the first or last available entry respectively
+- **AND** Escape closes the menu and returns focus to the button
+
+#### Scenario: A command becomes unavailable
+- **WHEN** an update removes the focused entry
+- **THEN** focus goes to an available command or the menu closes if none remain
+
+#### Scenario: Change a setting
+- **WHEN** the user taps the indicator beside a checked command
+- **THEN** the command runs once, the menu closes and reopening shows the new checked state

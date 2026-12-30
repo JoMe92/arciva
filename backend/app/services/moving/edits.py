@@ -10,7 +10,7 @@ from typing import Any, Sequence
 import numpy as np
 
 from ... import schemas
-from ..camera_profiles import PROFILES
+from ..camera_profiles import CURRENT
 
 _NEUTRAL = schemas.QuickFixAdjustments(
     exposure=schemas.ExposureSettings(),
@@ -72,7 +72,7 @@ class PhotoFacts:
         def plain(text: str) -> str:
             return re.sub(r"[^a-z0-9]", "", text.lower())
 
-        for profile in PROFILES.values():
+        for profile in CURRENT.values():
             if profile.maker and profile.maker not in self.maker.lower():
                 continue
             if plain(profile.name) == plain(name):

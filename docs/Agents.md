@@ -26,7 +26,7 @@ For AI assistants that change this repository. [Contributing](contributing/conve
 
 ## When to test
 
-- While editing, run the smallest test that demonstrates the change. For a bug, reproduce it first. Rerun the affected tests after a fix. Keep tests independent of real photos, services and wall-clock delays.
+- While editing, run the smallest test that demonstrates the change. For a bug, reproduce it first. Rerun the affected tests after a fix. Keep tests independent of real photos, services and wall-clock delays. Use `python tools/check.py --focus <test files>` to group related files. On a shared machine, [coordinate runs](contributing/local-checks.md#sharing-a-machine) with `--if-idle`. Exit 75 means no checks ran.
 - Before handoff, use the [check guide](contributing/conventions.md#checks). Start with `python tools/check.py --plan`. Add relevant test files and run the plan once on the final changes. A plan alone tests nothing.
 - Check every affected part. The script cannot infer which behaviour a test covers. Add missing cases, including both sides of a changed contract. Use the full checks for shared or risky changes as described in the guide.
 - On a shared machine, keep heavy suites and builds sequential. If several agents share a task, each runs its focused tests and one runs the combined checks. Reuse passing results only for unchanged inputs and the same environment. Never stop someone else's run.

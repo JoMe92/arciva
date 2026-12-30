@@ -68,6 +68,10 @@ tools/      Helpers for checks, camera profiles, models and packages
 
 Read [Contributing](docs/contributing/conventions.md). The repository is public: never commit your own photos, or screenshots that show them.
 
+## Fujifilm profile credits
+
+Arciva derives colour differences between Fujifilm film simulations from the X-T4 measurements published by [LightCraft](https://github.com/storytold/lightcraft). Thanks to [@JackalCOB](https://github.com/JackalCOB/fuji-look-charts) for measuring the X-T4 with synthetic colour charts, to Paul Pound for the X-T5 profiles used for comparison, and to the LightCraft contributors for publishing the data. See the [sources and MIT license](native/src/LightCraft-LICENSE.txt).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

@@ -113,6 +113,7 @@ export default function RuleCard({
       ) : null}
       {rule.failed.length ? (
         <Disclosure
+          bare
           title={
             <StateSign
               tone="warning"

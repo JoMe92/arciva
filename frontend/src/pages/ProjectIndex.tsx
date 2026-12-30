@@ -382,6 +382,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       ? [
           {
             key: 'delete',
+            danger: true,
             separated: true,
             label: say('Delete project…'),
             icon: <TrashIcon className="h-5 w-5" />,

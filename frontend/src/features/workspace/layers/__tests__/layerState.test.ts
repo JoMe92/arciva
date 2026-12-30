@@ -76,6 +76,16 @@ describe('layers in the edits of a photo', () => {
     expect(focusLayer(state, 'gone')).toBe(state)
   })
 
+  it('keeps other photos’ gradients when only a portrait mask changes under Edit all', () => {
+    const own = withLayers(layer('gradient'), layer('brush', 'brush'))
+    const eyes = layer('eyes')
+    eyes.mask = [{ type: 'image', image: 'a'.repeat(64), quarters: 0, feather: 0 }]
+    const portrait = withLayers(eyes)
+    expect(copyChangedGroups(withLayers(), portrait, own)).toEqual(own)
+    expect(copyChangedGroups(portrait, withLayers({ ...eyes, opacity: 0.3 }), own)).toEqual(own)
+    expect(copyChangedGroups(portrait, withLayers(), own)).toEqual(own)
+  })
+
   it('go to other photos unless they were painted in this one', () => {
     const own = { ...withLayers(layer('own', 'brush'), layer('old')), retouch: [heal] }
     const look = { ...withLayers(layer('sky'), layer('face', 'brush')), retouch: [heal, heal] }

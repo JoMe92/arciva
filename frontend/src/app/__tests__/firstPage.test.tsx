@@ -1,5 +1,5 @@
 // @vitest-environment-options { "url": "https://arciva.invalid/" }
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { showFirstPage } from '../firstPage'
 import { listenForBack } from '../../shared/back'
@@ -83,7 +83,7 @@ it('keeps the form open on Android Back while connecting and allows Back after f
 
   fail(new Error('No server answers at this address. Is this device in the same network?'))
   expect(await screen.findByRole('button', { name: 'Connect' })).toBeEnabled()
-  expect(screen.getByLabelText('Address')).toHaveFocus()
+  await waitFor(() => expect(screen.getByLabelText('Address')).toHaveFocus())
   expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled()
   expect(phoneBack()).toBe(true)
   expect(screen.getByRole('button', { name: 'Use on this phone' })).toBeEnabled()

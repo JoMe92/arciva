@@ -17,21 +17,29 @@ import HelpLink from './HelpLink'
 import ModalShell from './modals/ModalShell'
 
 /** Outside the first window only the operator of the computer can update it. */
-export default function UpdateAction({ offer }: { offer: UpdateCheck }) {
+export default function UpdateAction({
+  offer,
+  installTrigger,
+}: {
+  offer: UpdateCheck
+  installTrigger?: (open: () => void) => React.ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const { target, version, size } = offer
   if (!version) return null
   const local = (target === 'windows' || target === 'linux') && size && isInWindow()
+  if (installTrigger && !local) return null
+  const show = () => setOpen(true)
   const close = () => setOpen(false)
   return (
     <>
-      <button
-        type="button"
-        className="btn btn--secondary btn--compact"
-        onClick={() => setOpen(true)}
-      >
-        {local ? t('Install') : t('How to update')}
-      </button>
+      {installTrigger ? (
+        installTrigger(show)
+      ) : (
+        <button type="button" className="btn btn--secondary btn--compact" onClick={show}>
+          {local ? t('Install') : t('How to update')}
+        </button>
+      )}
       {open &&
         createPortal(
           local ? (

@@ -225,8 +225,8 @@ Arciva also makes a [backup of the database](backup.md) every day. `arciva resto
 
 ## Update and remove
 
-1. As the owner, allow Arciva to look for new versions. You can also turn this on in **Settings → Updates**. Arciva checks when you open it and while it stays open. It keeps the result for a day, even across restarts. **Check now** asks GitHub again.
-2. When a new package is available, a notice appears on the next page. **Later** waits a day on this device. **Install** is also in the settings of the first window. In a browser or another window, **How to update** tells you where to go.
+1. As the owner, allow Arciva to look for new versions. You can also turn this on in **Settings → Server → Updates**. Arciva checks when you open it and while it stays open. It keeps the result for a day, even across restarts. **Check now** asks GitHub again.
+2. If the startup check finds a new package, the first window offers **Install** right away. If you miss the short notice, the next page shows the offer again. **Later** waits a day on this device. **Install** is also in the settings of the first window. In a browser or another window, **How to update** tells you where to go.
 3. Back up your library. Choose **Install → Download update**. You can cancel. Arciva checks the size and SHA-256 checksum against the release on GitHub. For a separate check of who built the package, [download and check it yourself](#check-the-package).
 4. Finish your work on all devices. Choose **Close and install**. Windows opens the usual setup. On Linux, Arciva replaces the program folder and starts again.
 

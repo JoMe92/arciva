@@ -26,4 +26,5 @@ FEATURES: tuple[str, ...] = (
     "gallery-deliveries",
     # `existing` of `/v1/gallery-host/fly` only connects to one that is there.
     "gallery-host-again",
+    "client-feedback",
 )

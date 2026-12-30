@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { ChevronRightIcon } from '../features/workspace/components/icons'
 
 /** What is needed rarely, closed at first. */
@@ -7,6 +7,7 @@ export default function Disclosure({
   bare = false,
   open,
   onToggle,
+  triggerRef,
   children,
 }: {
   title: ReactNode
@@ -16,6 +17,8 @@ export default function Disclosure({
   open?: boolean
   /** For what is only loaded once it is open. */
   onToggle?: (open: boolean) => void
+  /** Return focus here when an action outside the disclosure disappears. */
+  triggerRef?: Ref<HTMLElement>
   children: ReactNode
 }) {
   return (
@@ -25,6 +28,7 @@ export default function Disclosure({
       onToggle={onToggle && ((event) => onToggle(event.currentTarget.open))}
     >
       <summary
+        ref={triggerRef}
         className={`flex min-h-control cursor-pointer list-none items-center gap-2 rounded-item text-body font-semibold [overflow-wrap:anywhere] hover:bg-surface-hover active:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus${bare ? '' : ' px-3'}`}
       >
         <ChevronRightIcon

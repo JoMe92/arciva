@@ -1,4 +1,4 @@
-"""What the gallery host knows: published galleries, and what visitors said about them."""
+"""Published galleries and visitor feedback on the gallery host."""
 
 from __future__ import annotations
 
@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS marks (
     number INTEGER NOT NULL,
     chosen INTEGER NOT NULL DEFAULT 0,
     stars INTEGER NOT NULL DEFAULT 0,
+    version INTEGER,
     PRIMARY KEY (visitor_id, number)
 );
 CREATE TABLE IF NOT EXISTS comments (
@@ -96,6 +97,12 @@ class Store:
         with self.open() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(_SCHEMA)
+            db.execute("BEGIN IMMEDIATE")
+            if not any(
+                row["name"] == "version"
+                for row in db.execute("PRAGMA table_info(marks)")
+            ):
+                db.execute("ALTER TABLE marks ADD COLUMN version INTEGER")
             db.execute(
                 "INSERT OR IGNORE INTO settings VALUES ('signing_key', ?)",
                 (secrets.token_hex(32),),
@@ -213,7 +220,7 @@ class Store:
     def photos(self, gallery: Shared, me: Visitor | None) -> list[dict[str, Any]]:
         with self.open() as db:
             rows = db.execute(
-                "SELECT photos.number, version, width, height,"
+                "SELECT photos.number, photos.version, width, height,"
                 " COALESCE(stars, 0) AS stars, COALESCE(chosen, 0) AS chosen"
                 " FROM photos LEFT JOIN marks"
                 " ON marks.number = photos.number AND visitor_id = ?"
@@ -241,9 +248,10 @@ class Store:
             for row in rows
         ]
 
-    def rename(self, me: Visitor, name: str) -> None:
+    def rename(self, gallery: Shared, me: Visitor, name: str) -> None:
         with self.open() as db:
             db.execute("UPDATE visitors SET name = ? WHERE id = ?", (name, me.id))
+            self.note_feedback(db, gallery.id)
 
     def add_visitor(self, gallery: Shared, name: str, secret: str) -> None:
         with self.open() as db:
@@ -257,6 +265,7 @@ class Store:
                 "INSERT INTO visitors (gallery_id, secret, name) VALUES (?, ?, ?)",
                 (gallery.id, fingerprint(secret), name),
             )
+            self.note_feedback(db, gallery.id)
 
     @staticmethod
     def _not_sent(db: sqlite3.Connection, me: Visitor) -> None:
@@ -267,17 +276,29 @@ class Store:
             raise HTTPException(409, ALREADY_SENT)
 
     def mark(
-        self, gallery: Shared, me: Visitor, number: int, chosen: bool, stars: int
+        self,
+        gallery: Shared,
+        me: Visitor,
+        number: int,
+        chosen: bool,
+        stars: int,
+        version: int,
     ) -> None:
         with self.open() as db:
             db.execute("BEGIN IMMEDIATE")
             self._not_sent(db, me)
-            db.execute(
-                "INSERT INTO marks VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE"
-                " SET chosen = excluded.chosen, stars = excluded.stars",
-                (me.id, number, chosen, stars),
+            saved = db.execute(
+                "INSERT INTO marks (visitor_id, number, chosen, stars, version)"
+                " VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE"
+                " SET chosen = excluded.chosen, stars = excluded.stars,"
+                " version = CASE WHEN marks.stars = excluded.stars"
+                " THEN marks.version ELSE excluded.version END"
+                " WHERE marks.chosen != excluded.chosen"
+                " OR marks.stars != excluded.stars",
+                (me.id, number, chosen, stars, version if stars else None),
             )
-            self.note_feedback(db, gallery.id)
+            if saved.rowcount:
+                self.note_feedback(db, gallery.id)
 
     def choose(
         self, gallery: Shared, me: Visitor, numbers: list[int], chosen: bool
@@ -287,7 +308,8 @@ class Store:
             self._not_sent(db, me)
             db.executemany(
                 "INSERT INTO marks (visitor_id, number, chosen, stars)"
-                " VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET chosen = excluded.chosen",
+                " VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE"
+                " SET chosen = excluded.chosen",
                 [(me.id, number, chosen) for number in numbers],
             )
             self.note_feedback(db, gallery.id)

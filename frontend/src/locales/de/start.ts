@@ -34,8 +34,8 @@ const texts: Texts = {
   Link: 'Link',
   Page: 'Seite',
   // components/AppNav.tsx
-  '{label}, {n} new selection': '{label}, {n} neue Auswahl',
-  '{label}, {n} new selections': '{label}, {n} neue Auswahlen',
+  '{label}, {n} gallery with new feedback': '{label}, {n} Galerie mit neuer Rückmeldung',
+  '{label}, {n} galleries with new feedback': '{label}, {n} Galerien mit neuer Rückmeldung',
   Main: 'Hauptmenü',
   '{label} ({news} new)': '{label} ({news} neu)',
   'Back to the library': 'Zurück zur Mediathek',

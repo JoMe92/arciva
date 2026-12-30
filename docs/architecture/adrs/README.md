@@ -26,3 +26,4 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0020](ADR-0020-application-updates.md) | The desktop window controls installation | Proposed |
 | [ADR-0021](ADR-0021-library-windows.md) | Jump to positions in large photo libraries | Proposed |
 | [ADR-0022](ADR-0022-photo-regions.md) | Read large photographs by region and share rendering capacity | Proposed |
+| [ADR-0023](ADR-0023-gallery-feedback.md) | Gallery feedback and photo versions | Proposed |

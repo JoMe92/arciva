@@ -87,6 +87,10 @@ Up to version 0.54.0, the image was `ghcr.io/jome92/arciva:gallery-host-VERSION`
 
 ## Take everything offline
 
+Arciva checks for feedback about every 30 minutes in the background and more often during a review. **Refresh feedback** waits for the host. The last successful check and the last accepted answers remain available if the connection fails. After an outage, use the button again.
+
+Update both Arciva and the gallery host so the browser can detect a photo replaced while a visitor was looking at it. Earlier ratings without a known photo version are still shown. The feedback version counts changes to a gallery independently of photo versions.
+
 **Settings → Sharing → Disconnect** deletes all galleries on the gallery host. If it does not answer, **Forget the connection anyway** appears. The galleries then stay public until you delete the application. The server at Fly.io stays, and costs, until you delete the application there: in the dashboard, or with `fly apps destroy NAME`.
 
 If somebody else has got into the gallery host, do not trust it to delete anything. Destroy the application.

@@ -240,7 +240,7 @@ describe('app for phones', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(translated)
     expect(input).toHaveAccessibleDescription(translated)
     expect(input).toHaveAttribute('aria-invalid', 'true')
-    expect(input).toHaveFocus()
+    await waitFor(() => expect(input).toHaveFocus())
     expect(input).toHaveValue('raspberrypi:8000')
     expect(connect).toBeEnabled()
     fireEvent.change(input, { target: { value: 'photos.example.com' } })
@@ -279,7 +279,7 @@ describe('app for phones', () => {
     expect(input).toHaveAttribute('readonly')
     expect(await screen.findByRole('alert')).toHaveTextContent('No server answers')
     expect(input).not.toHaveAttribute('readonly')
-    expect(input).toHaveFocus()
+    await waitFor(() => expect(input).toHaveFocus())
     expect(calls).toEqual([
       ['ArcivaServer', 'connect', { address: 'raspberrypi:8000', settings: settingsToMove() }],
     ])

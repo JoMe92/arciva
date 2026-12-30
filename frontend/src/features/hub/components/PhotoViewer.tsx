@@ -12,6 +12,9 @@ import { isDeleteKey } from '../../../shared/keyboard'
 import { trapTab } from '../../../shared/trapTab'
 import { ImageHistory } from '../../../shared/recentImages'
 import { withBase } from '../../../shared/api/base'
+import type { FeedbackGallery } from '../../../shared/api/galleries'
+import { feedbackActive } from '../../galleries/ClientFeedbackFilters'
+import FeedbackLinks from './FeedbackLinks'
 import TurnIcon from '../../../components/TurnIcon'
 import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
@@ -32,7 +35,7 @@ import VideoPlayer from '../../../shared/components/VideoPlayer'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import { projectVersions } from '../projectVersions'
 import { useKnownTile } from '../lightPhotos'
-import type { HubTile } from '../types'
+import type { HubFilterState, HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
 import { needsServer } from '../../../shared/native'
@@ -52,6 +55,9 @@ const neighbour = (tile: HubTile | undefined) => {
 
 type PhotoViewerProps = {
   tiles: HubTile[]
+  projectId?: string
+  feedback?: HubFilterState['feedback']
+  galleries?: FeedbackGallery[]
   tileAt?: (index: number) => HubTile | undefined
   index: number
   /** Photos in the source, including those that are not loaded yet. */
@@ -79,6 +85,9 @@ type ViewerAction = BarAction & { shortcut?: string; separated?: boolean }
 /** Shows one photo of the library or the trash on the whole screen, with its projects. */
 export default function PhotoViewer({
   tiles,
+  projectId,
+  feedback,
+  galleries,
   tileAt,
   index,
   total,
@@ -102,10 +111,10 @@ export default function PhotoViewer({
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const asking = useAgentOpen()
   const at = (position: number) => (tileAt ? tileAt(position) : tiles[position])
-  const tile = useKnownTile(at(index)!)
-  const { primary: photo } = tile
-  const previous = useKnownTile(at(index - 1))
-  const next = useKnownTile(at(index + 1))
+  const tile = useKnownTile(at(index)!, { projectId })
+  const { primary: photo, assetIds } = tile
+  const previous = useKnownTile(at(index - 1), { projectId })
+  const next = useKnownTile(at(index + 1), { projectId })
   const inTrash = Boolean(onRestore)
   const isVideo = photo.type === 'VIDEO'
   // Some things need the server, which does not have a photo of the phone yet.
@@ -258,7 +267,7 @@ export default function PhotoViewer({
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: onChangeTexts,
     })
-  const projects = inTrash ? [] : projectVersions(tile, navigate)
+  const projects = inTrash ? [] : projectVersions(tile, navigate, feedback)
   const remove: ViewerAction = {
     key: 'trash',
     separated: true,
@@ -473,6 +482,13 @@ export default function PhotoViewer({
         <div className={`flex-shrink-0 px-3 pt-3 ${photoOnly ? 'hidden' : ''}`}>
           <DiscardNote key={photo.asset_id} assetId={photo.asset_id} onKeep={onKeep} onPhoto />
         </div>
+      ) : null}
+      {!photoOnly && galleries && feedback && feedbackActive({ ...feedback, mine: undefined }) ? (
+        <FeedbackLinks
+          ids={assetIds}
+          criteria={{ ...feedback, project: projectId }}
+          galleries={galleries}
+        />
       ) : null}
       {photoOnly ? null : compact ? (
         <ActionBar

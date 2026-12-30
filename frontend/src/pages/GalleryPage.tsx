@@ -1,6 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import ActiveFilters from '../components/ActiveFilters'
+import Disclosure from '../components/Disclosure'
+import {
+  ClientFeedbackFilters,
+  feedbackActive,
+  feedbackChips,
+  matchesReview,
+  visitorLabel,
+} from '../features/galleries/ClientFeedbackFilters'
+import { FeedbackSync } from '../features/galleries/FeedbackSync'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
@@ -24,10 +34,13 @@ import {
   fetchGallery,
   galleryPhotoUrl,
   markGallerySeen,
+  type ClientFilter,
+  type FeedbackGallery,
   type GalleryDetail,
   type GalleryPhoto,
 } from '../shared/api/galleries'
 import { countPhotos } from '../shared/countPhotos'
+import { useKeptView } from '../shared/hooks/useKeptView'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { count, t } from '../shared/i18n'
 import { CommentIcon, StarIcon } from '../shared/icons/FeedbackIcons'
@@ -62,7 +75,18 @@ export default function GalleryPage() {
             </Link>
           )}
           {gallery ? (
-            <Open gallery={gallery} />
+            <>
+              {query.error ? (
+                <LoadFailed onRetry={() => query.refetch()}>
+                  {t('Client feedback may be out of date. The last results are still shown.')}
+                </LoadFailed>
+              ) : null}
+              <Open
+                key={gallery.id}
+                gallery={gallery}
+                received={query.isFetchedAfterMount && query.isSuccess}
+              />
+            </>
           ) : query.error ? (
             <LoadFailed onRetry={() => query.refetch()}>{query.error.message}</LoadFailed>
           ) : (
@@ -75,38 +99,106 @@ export default function GalleryPage() {
   )
 }
 
-function Open({ gallery }: { gallery: GalleryDetail }) {
+function Open({ gallery, received }: { gallery: GalleryDetail; received: boolean }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const work = useGalleryWork(gallery)
   const [dialog, setDialog] = useState<
     'change' | 'delete' | 'selection' | 'publish' | 'deliver' | null
   >(null)
-  const [opened, setOpened] = useState<number | null>(null)
-  const [filter, setFilter] = useState<Filter>('all')
-  const { id, selection_new: isNew } = gallery
+  const location = useLocation()
+  const [last, readViewRef] = useKeptView<{ opened: number | null; criteria: ClientFilter }>(
+    `gallery-review-${gallery.id}-${location.key}`
+  )
+  const from = location.state as {
+    photo?: string
+    project?: string
+    feedback?: ClientFilter & { project?: string }
+  } | null
+  const project = from?.project ?? from?.feedback?.project ?? gallery.project_id
+  const [opened, setOpened] = useState<number | null>(() =>
+    last ? last.opened : (gallery.photos.find((p) => p.asset_id === from?.photo)?.number ?? null)
+  )
+  const [criteria, setCriteria] = useState<ClientFilter>(() => {
+    if (last) return last.criteria
+    const saved = from?.feedback
+    if (saved?.gallery !== gallery.id) return {}
+    return {
+      visitor: saved.visitor,
+      comment: saved.comment,
+      marked: saved.marked,
+      chosen: saved.chosen,
+      stars: saved.stars,
+    }
+  })
   useEffect(() => {
-    if (!isNew) return
-    void markGallerySeen(id).then(
-      () => queryClient.invalidateQueries({ queryKey: ['galleries'] }),
+    readViewRef.current = () => ({ opened, criteria })
+  }, [opened, criteria, readViewRef])
+  const filterTrigger = useRef<HTMLElement>(null)
+  const [filter, setFilter] = useState<Filter>('all')
+  const { id, selection_new: isNew, feedback_revision: revision } = gallery
+  const scope: FeedbackGallery[] =
+    revision === undefined
+      ? []
+      : [
+          {
+            id,
+            title: gallery.title,
+            selection_new: isNew,
+            feedback_revision: revision,
+            on_host: !!gallery.on_host,
+            feedback_checked_at: gallery.feedback_checked_at ?? null,
+            visitors: gallery.visitors.map(({ id, name, earlier }) => ({
+              id,
+              name,
+              earlier: !!earlier,
+            })),
+          },
+        ]
+  const filtered = feedbackActive(criteria)
+  const toProject = { ...criteria, gallery: id, mine: from?.feedback?.mine }
+  useEffect(() => {
+    if (!received || !isNew || filtered || opened !== null || dialog) return
+    const seen = revision === undefined ? markGallerySeen(id) : markGallerySeen(id, revision)
+    void seen.then(
+      () =>
+        Promise.all(
+          ['galleries', 'feedback-galleries'].map((key) =>
+            queryClient.invalidateQueries({ queryKey: [key] })
+          )
+        ),
       // It stays marked as new, and the next visit tries again.
       () => undefined
     )
-  }, [id, isNew, queryClient])
+  }, [id, isNew, revision, filtered, opened, dialog, queryClient, received])
 
-  const commentsOf = (photo: GalleryPhoto) =>
-    gallery.comments.filter(({ number }) => number === photo.number)
+  const commentCounts = new Map<number, number>()
+  for (const { number } of gallery.comments) {
+    if (number !== null) commentCounts.set(number, (commentCounts.get(number) ?? 0) + 1)
+  }
   const fits = {
     all: () => true,
     chosen: (photo: GalleryPhoto) => photo.chosen_by.length > 0,
-    comments: (photo: GalleryPhoto) => commentsOf(photo).length > 0,
+    comments: (photo: GalleryPhoto) => commentCounts.has(photo.number),
   }
   const names: Record<Filter, string> = {
     all: t('All'),
     chosen: t('Selected'),
     comments: t('With comments'),
   }
-  const shown = gallery.photos.filter(fits[filter])
+  const shown = gallery.photos.filter((photo) =>
+    !scope.length
+      ? fits[filter](photo)
+      : !filtered || photo.reviews?.some((row) => matchesReview(row, criteria))
+  )
+  const navigation =
+    opened !== null && !shown.some((photo) => photo.number === opened)
+      ? [...shown, ...gallery.photos.filter((p) => p.number === opened)].sort(
+          (a, b) => a.number - b.number
+        )
+      : shown
+  const rated = gallery.photos.filter((p) => p.stars.length).length
+  const pending = gallery.photos.filter((p) => p.reviews?.some((r) => r.open_marked)).length
   const general = gallery.comments.filter(({ number }) => number === null).map(forOwner)
   const talks = Boolean(gallery.comments_allowed || general.length)
   const facts = [
@@ -176,7 +268,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
       <div
         className={
           gallery.visitors.length || talks
-            ? 'grid items-start gap-x-6 gap-y-4 @5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:grid-rows-[auto_1fr]'
+            ? 'grid grid-cols-1 items-start gap-x-6 gap-y-4 @5xl:grid-cols-[minmax(0,1fr)_22rem] @5xl:grid-rows-[auto_1fr]'
             : ''
         }
       >
@@ -193,7 +285,9 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
                 >
                   <div className="min-w-0 text-body">
                     <p className="break-words font-semibold">
-                      {visitor.name || t('Visitor without a name')}
+                      {scope.length
+                        ? visitorLabel(gallery, visitor.id)
+                        : visitor.name || t('Visitor without a name')}
                     </p>
                     <p className="field-hint">
                       {count(visitor.chosen, '{n} photo selected', '{n} photos selected')}
@@ -203,7 +297,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
                         : visitor.earlier
                           ? t('selection not sent')
                           : t('selection not sent yet')}
-                      {visitor.earlier ? ` · ${t('with the old link')}` : null}
+                      {visitor.earlier && !scope.length ? ` · ${t('with the old link')}` : null}
                     </p>
                     {visitor.message ? (
                       <p className="mt-1 whitespace-pre-line break-words">{visitor.message}</p>
@@ -227,12 +321,49 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
 
         <section
           aria-labelledby="gallery-photos"
-          className="space-y-3 @5xl:col-start-1 @5xl:row-span-2 @5xl:row-start-1"
+          className="min-w-0 space-y-3 @5xl:col-start-1 @5xl:row-span-2 @5xl:row-start-1"
         >
           <h2 id="gallery-photos" className="text-title2">
             {t('Shared photos')}
           </h2>
-          {gallery.photos.some(fits.chosen) || gallery.photos.some(fits.comments) ? (
+          {scope.length ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="field-hint">
+                  {count(rated, '{n} rated photo', '{n} rated photos')} ·{' '}
+                  {count(pending, '{n} photo with open marks', '{n} photos with open marks')}
+                </p>
+                {project ? (
+                  <Link
+                    to={`/projects/${project}`}
+                    state={{ feedback: toProject }}
+                    className="btn btn--secondary btn--compact"
+                  >
+                    {t('Show in project')}
+                  </Link>
+                ) : null}
+              </div>
+              <FeedbackSync galleries={scope} />
+              <Disclosure title={t('Filter client feedback')} triggerRef={filterTrigger}>
+                <ClientFeedbackFilters
+                  galleries={scope}
+                  value={criteria}
+                  onChange={setCriteria}
+                  fixedGallery
+                  allowMine={false}
+                />
+              </Disclosure>
+              <ActiveFilters
+                triggerRef={filterTrigger}
+                filters={feedbackChips(criteria, setCriteria, scope, true)}
+                summary={t('{value} of {length}', {
+                  value: shown.length,
+                  length: gallery.photos.length,
+                })}
+                onClear={() => setCriteria({})}
+              />
+            </>
+          ) : gallery.photos.some(fits.chosen) || gallery.photos.some(fits.comments) ? (
             <div className="flex flex-wrap gap-2" role="group" aria-label={t('Which photos')}>
               {(['all', 'chosen', 'comments'] as const).map((key) => (
                 <button
@@ -255,7 +386,8 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
                   <Tile
                     gallery={gallery}
                     photo={photo}
-                    comments={commentsOf(photo).length}
+                    criteria={criteria}
+                    comments={commentCounts.get(photo.number) ?? 0}
                     onOpen={() => setOpened(photo.number)}
                   />
                 </li>
@@ -301,6 +433,9 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
         <GalleryPhotoDialog
           gallery={gallery}
           number={opened}
+          photos={navigation}
+          project={project}
+          criteria={toProject}
           work={work}
           onOpen={setOpened}
           onClose={() => setOpened(null)}
@@ -366,18 +501,30 @@ function Tile({
   gallery,
   photo,
   comments,
+  criteria,
   onOpen,
 }: {
   gallery: GalleryDetail
   photo: GalleryPhoto
   comments: number
+  criteria: ClientFilter
   onOpen: () => void
 }) {
   const chosen = photo.chosen_by.length
-  const best = Math.max(0, ...photo.stars.map(([, stars]) => stars))
+  const ratings =
+    photo.reviews?.filter((r) => r.stars && matchesReview(r, criteria)).map((r) => r.stars) ??
+    photo.stars.map(([, stars]) => stars)
+  const single = ratings.length === 1 || criteria.stars ? ratings[0] : undefined
+  const others = photo.stars.length - (single ? 1 : ratings.length)
+  const stars = single
+    ? count(single, '{n} star', '{n} stars')
+    : ratings.length
+      ? count(ratings.length, '{n} rating', '{n} ratings')
+      : null
   const said = [
     chosen ? t('selected by {chosen}', { chosen }) : null,
-    best ? t('{best} stars', { best }) : null,
+    stars,
+    others > 0 ? count(others, '{n} other rating', '{n} other ratings') : null,
     comments ? count(comments, '{n} comment', '{n} comments') : null,
   ].filter(Boolean)
   return (
@@ -401,9 +548,16 @@ function Tile({
                 <CheckIcon className="h-3 w-3" /> {chosen}
               </span>
             ) : null}
-            {best ? (
+            {stars ? (
               <span className="badge badge--photo">
-                <StarIcon filled className="h-3 w-3" /> {best}
+                {single ? (
+                  <>
+                    <StarIcon filled className="h-3 w-3" /> {single}
+                  </>
+                ) : (
+                  stars
+                )}
+                {others > 0 ? ` +${others}` : null}
               </span>
             ) : null}
             {comments ? (

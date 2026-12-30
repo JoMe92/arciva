@@ -53,6 +53,7 @@ export const needsServerError = (error: unknown) =>
 
 /** What the phone does not know of its photos. With one of them, only the server answers. */
 const SERVER_ONLY = [
+  'feedback',
   'search',
   'cameras',
   'lenses',

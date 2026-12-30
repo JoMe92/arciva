@@ -216,6 +216,10 @@ const texts: Texts = {
 
   // Projects, versions and backups
   'Project not found': 'Projekt nicht gefunden',
+  'Project no longer available. Change the filter.':
+    'Dieses Projekt ist nicht mehr verfügbar. Ändere den Filter.',
+  'Gallery or visitor no longer available. Change the filter.':
+    'Die Galerie oder die ausgewählte Person ist nicht mehr verfügbar. Ändere den Filter.',
   'Project title confirmation mismatch': 'Der eingegebene Name passt nicht zum Projekt.',
   'Version not found': 'Diese Version gibt es nicht mehr.',
   'A photo can have {max} versions. Delete one first.':
@@ -308,6 +312,15 @@ const texts: Texts = {
     'Der Galerie-Server ist voll. Lösche Galerien, oder vergrößere ihn.',
   'The gallery host did not accept it (status {status}).':
     'Der Galerie-Server hat es nicht angenommen (Status {status}).',
+  'This gallery is no longer online.': 'Diese Galerie ist nicht mehr online.',
+  'The gallery host refers to an unknown photo.':
+    'Der Galerie-Server verweist auf ein unbekanntes Foto.',
+  'The gallery host returned older feedback.':
+    'Der Galerie-Server hat einen älteren Stand der Rückmeldungen geliefert.',
+  'The gallery host returned conflicting feedback.':
+    'Der Galerie-Server hat widersprüchliche Rückmeldungen geliefert.',
+  'The feedback changed during the request. Try again.':
+    'Die Rückmeldungen haben sich beim Abrufen geändert. Versuche es erneut.',
   'The gallery host answers in another way.': 'Der Galerie-Server antwortet anders als erwartet.',
   'A copy is missing. Update the photos.': 'Eine Kopie fehlt. Aktualisiere die Fotos.',
   'The gallery host lost some of the photos. Trying again.':

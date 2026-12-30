@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AI_KEY } from '../../../ai/useAi'
 import type { ImageHubAsset } from '../../../../shared/api/hub'
+import { projectVersions } from '../../projectVersions'
 import { groupAssetsByPair } from '../../utils'
 import PhotoViewer from '../PhotoViewer'
 
@@ -317,4 +318,24 @@ it('opens the project version of a pair once and includes projects of either fil
     pathname: '/projects/p1',
     state: { photo: 'raw' },
   })
+})
+
+it('keeps the feedback on each file and compares personal stars only in their project', () => {
+  const [tile] = groupAssetsByPair([
+    { ...nextPhoto, ...pair, projects: [versions[0]] },
+    { ...raw, projects: [versions[1]] },
+  ])
+  const navigate = vi.fn()
+  const criteria = { gallery: 'studio', stars: 1, visitor: 8 }
+  const [other, compared] = projectVersions(tile, navigate, {
+    ...criteria,
+    project: 'p0',
+    mine: 5,
+  })
+  expect(other.state).toEqual({ photo: 'raw', feedback: criteria })
+  expect(compared.state).toEqual({ photo: '2', feedback: { ...criteria, mine: 5 } })
+  other.onSelect()
+  expect(navigate).toHaveBeenCalledWith('/projects/p1', { state: other.state })
+  const [unfiltered] = projectVersions(tile, navigate, { project: 'p0', mine: 5 })
+  expect(unfiltered.state).toEqual({ photo: 'raw' })
 })

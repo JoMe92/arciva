@@ -15,7 +15,8 @@ const withPicks = (loaded: Gallery, now: Gallery | null): Gallery => {
 }
 
 type Patch = Partial<Pick<Photo, 'chosen' | 'stars'>>
-type Mark = { number: number; patch: Patch } | { numbers: number[]; chosen: boolean }
+type Mark =
+  { number: number; version: number; patch: Patch } | { numbers: number[]; chosen: boolean }
 
 function applyMark(gallery: Gallery, mark: Mark): Gallery {
   const numbers = new Set('numbers' in mark ? mark.numbers : [mark.number])
@@ -120,7 +121,7 @@ export function useGallery(token: string) {
     if (!next) return
     const request =
       'number' in next
-        ? ask(token, `/marks/${next.number}`, 'PUT', { chosen, stars })
+        ? ask(token, `/marks/${next.number}`, 'PUT', { chosen, stars, version: next.version })
         : ask(token, '/marks', 'PUT', next)
     request.then(
       () => {
@@ -138,7 +139,8 @@ export function useGallery(token: string) {
   const mark = async (photo: Photo, patch: Patch) => {
     if (!gallery?.selection && patch.chosen !== undefined) return pick([photo.number], patch.chosen)
     if (!introduced && !(await named())) return
-    save({ number: photo.number, patch })
+    // Keep the version that was on screen, even after a name prompt or a retry.
+    save({ number: photo.number, version: photo.version, patch })
   }
 
   /** Many photos in one request. Resolves to those that changed. */
@@ -155,9 +157,14 @@ export function useGallery(token: string) {
   }
 
   /** True if the comment has arrived. */
-  const comment = async (number: number | null, text: string, shape: Shape | null) => {
+  const comment = async (photo: Photo | null, text: string, shape: Shape | null) => {
     if (!(await named())) return false
-    const added = await ask<Comment>(token, '/comments', 'POST', { number, text, shape })
+    const added = await ask<Comment>(token, '/comments', 'POST', {
+      number: photo?.number ?? null,
+      version: photo?.version,
+      text,
+      shape,
+    })
     changes.current++
     setSaved((now) => now && { ...now, comments: [...now.comments, added] })
     return true

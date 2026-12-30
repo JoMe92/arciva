@@ -21,7 +21,7 @@ export function SaveStatus({ visit }: { visit: Visit }) {
       <p className="min-w-0 flex-1 basis-40">
         {t('Could not save your changes. {reason}', { reason: saveError.message })}
       </p>
-      {saveError.status !== 409 ? (
+      {saveError.status !== 409 && saveError.status !== 412 ? (
         <button type="button" className="btn btn--secondary" onClick={retry}>
           {t('Try again')}
         </button>

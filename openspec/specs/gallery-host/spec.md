@@ -117,3 +117,18 @@ The server SHALL check everything from the gallery host like input of a stranger
 #### Scenario: False feedback
 - **WHEN** the gallery host sends a text beyond the limit or asks for a file that was not offered
 - **THEN** it is refused, and nothing is stored or sent
+
+### Requirement: Check the latest feedback
+A manual check SHALL wait for a validated response. Automatic checks SHALL compare the host cursor to the saved cursor. The owner SHALL see a separate feedback revision for each gallery and the time of the last successful check for a hosted gallery. A failed manual check SHALL allow retry and keep the last accepted state visible.
+
+#### Scenario: An older response arrives
+- **WHEN** a host returns a snapshot older than the last accepted or advertised cursor
+- **THEN** the server rejects the snapshot and retains the earlier successful check time and feedback
+
+#### Scenario: A repeat without changes
+- **WHEN** the server confirms the same snapshot again
+- **THEN** the check time advances without a new revision or a new notification
+
+#### Scenario: Another host reuses visitor numbers
+- **WHEN** a gallery moves to an empty host and a new visitor has the same number as a retired visitor
+- **THEN** earlier input stays separate and accessible to the owner

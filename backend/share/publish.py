@@ -253,6 +253,7 @@ def remove(
 @router.get("/galleries/{gallery_id}/feedback")
 def feedback(request: Request, gallery_id: str = Depends(_own)) -> dict[str, Any]:
     with _store(request).open() as db:
+        db.execute("BEGIN")
         (number,) = db.execute(
             "SELECT feedback FROM galleries WHERE id = ?", (gallery_id,)
         ).fetchone()
@@ -262,7 +263,7 @@ def feedback(request: Request, gallery_id: str = Depends(_own)) -> dict[str, Any
             (gallery_id,),
         ).fetchall()
         marks = db.execute(
-            "SELECT visitor_id, number, chosen, stars FROM marks"
+            "SELECT visitor_id, number, chosen, stars, version FROM marks"
             " JOIN visitors ON visitors.id = visitor_id"
             " WHERE gallery_id = ? AND (chosen OR stars) ORDER BY number, visitor_id",
             (gallery_id,),
@@ -290,11 +291,21 @@ def feedback(request: Request, gallery_id: str = Depends(_own)) -> dict[str, Any
 @router.post("/galleries/{gallery_id}/comments", status_code=204)
 def answer(request: Request, body: Answer, gallery_id: str = Depends(_own)) -> None:
     with _store(request).open() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if (
+            body.number is not None
+            and not db.execute(
+                "SELECT 1 FROM photos WHERE gallery_id = ? AND number = ?",
+                (gallery_id, body.number),
+            ).fetchone()
+        ):
+            raise HTTPException(404, "This photo is not in the gallery.")
         db.execute(
             "INSERT INTO comments (gallery_id, number, text, created_at)"
             " VALUES (?, ?, ?, ?)",
             (gallery_id, body.number, body.text, now()),
         )
+        _store(request).note_feedback(db, gallery_id)
 
 
 @router.put("/galleries/{gallery_id}/comments/{comment_id}", status_code=204)
@@ -306,6 +317,7 @@ def close_comment(
             "UPDATE comments SET done = ? WHERE id = ? AND gallery_id = ?",
             (body.done, comment_id, gallery_id),
         )
+        _store(request).note_feedback(db, gallery_id)
 
 
 @router.delete("/galleries/{gallery_id}/comments/{comment_id}", status_code=204)
@@ -317,6 +329,7 @@ def delete_comment(
             "DELETE FROM comments WHERE id = ? AND gallery_id = ?",
             (comment_id, gallery_id),
         )
+        _store(request).note_feedback(db, gallery_id)
 
 
 @router.post("/galleries/{gallery_id}/visitors/{visitor_id}/reopen", status_code=204)
@@ -327,6 +340,7 @@ def reopen(request: Request, visitor_id: int, gallery_id: str = Depends(_own)) -
             "UPDATE visitors SET sent_at = NULL WHERE id = ? AND gallery_id = ?",
             (visitor_id, gallery_id),
         )
+        _store(request).note_feedback(db, gallery_id)
 
 
 def forget_ended(store: Store) -> None:

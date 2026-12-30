@@ -319,6 +319,8 @@ async def test_feedback_is_new_until_the_owner_looks(
         assert (await client.post(f"{own}/seen")).status_code == 404
     assert await is_new()
     await client.get(f"{own}/selection")
+    assert await is_new()
+    assert (await client.post(f"{own}/seen")).status_code == 204
     assert not await is_new()
     await anna.post("/comments", json={"text": "One more"})
     assert await is_new()

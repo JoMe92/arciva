@@ -6,6 +6,7 @@ import type { PhotoSource } from './photoSource'
 import type { PhotoChanges } from '../hooks/useChanges'
 import type { AiState } from './ai'
 import type { ProcessingState } from './processing'
+import type { ClientFilter } from './galleries'
 
 export type ImageHubProject = {
   project_id: string
@@ -113,6 +114,8 @@ export type PhotoPlaces = {
 }
 
 export type ImageHubAssetFilters = {
+  /** Exact personal ratings always refer to one project, also in smart albums. */
+  feedback?: ClientFilter & { project?: string }
   types?: ImageHubAssetType[]
   ratings?: number[]
   labels?: ColorLabelValue[]
@@ -177,6 +180,7 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   const payload: Record<string, unknown> = {}
   if (filters.types && filters.types.length) payload.types = filters.types
   if (filters.ratings && filters.ratings.length) payload.ratings = filters.ratings
+  if (filters.feedback) payload.feedback = filters.feedback
   if (filters.labels && filters.labels.length) payload.labels = filters.labels
   if (filters.cameras?.length) payload.cameras = filters.cameras
   if (filters.lenses?.length) payload.lenses = filters.lenses

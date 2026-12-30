@@ -1,6 +1,35 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  // Comparing feedback in the project
+  'New feedback in {n} gallery': 'Neue Rückmeldung in {n} Galerie',
+  'New feedback in {n} galleries': 'Neue Rückmeldungen in {n} Galerien',
+  'Client rating of {n} star': 'Kundenbewertung mit {n} Stern',
+  'Client rating of {n} stars': 'Kundenbewertung mit {n} Sternen',
+  '{n} client rating': '{n} Kundenbewertung',
+  '{n} client ratings': '{n} Kundenbewertungen',
+  'Photo version {version} · now {current}': 'Fotoversion {version} · jetzt {current}',
+  'Matches filter': 'Passt zum Filter',
+  'Matching open requests ({count})': 'Passende offene Wünsche ({count})',
+  'Everyone with the current gallery link can read your reply.':
+    'Alle mit dem aktuellen Galerielink können deine Antwort lesen.',
+  'Show matching feedback': 'Passende Rückmeldungen anzeigen',
+  'Show all feedback': 'Alle Rückmeldungen anzeigen',
+  'Client feedback unavailable': 'Kundenfeedback nicht verfügbar',
+  'Loading client feedback…': 'Kundenfeedback wird geladen…',
+  'Client feedback may be out of date. The last results are still shown.':
+    'Das Kundenfeedback ist möglicherweise veraltet. Du siehst die letzten Ergebnisse.',
+  'Refresh client feedback before applying this to all matches.':
+    'Aktualisiere das Kundenfeedback, bevor du diese Aktion auf alle Treffer anwendest.',
+  'This photo no longer matches the filter.': 'Dieses Foto passt nicht mehr zum Filter.',
+  'Next match': 'Nächster Treffer',
+  '{n} match left': 'Noch {n} Treffer',
+  '{n} matches left': 'Noch {n} Treffer',
+  'The requested photo is hidden by the filters.': 'Die Filter blenden das gewünschte Foto aus.',
+  'The requested photo is no longer in this project.':
+    'Das gewünschte Foto ist nicht mehr in diesem Projekt.',
+  'Clear filters and open photo': 'Filter zurücksetzen und Foto öffnen',
+  'Show completed requests': 'Erledigte Wünsche anzeigen',
   // features/workspace/components/PerspectiveControls.tsx
   'Both ¦ directions': 'Beides',
   'Find lines': 'Linien finden',

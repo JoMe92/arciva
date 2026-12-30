@@ -59,7 +59,11 @@ let fail: () => void
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
-function serve(assetCount: number, onSave: Partial<AssetListItem> = {}) {
+function serve(
+  assetCount: number,
+  onSave: Partial<AssetListItem> = {},
+  gallery?: (url: URL, init?: RequestInit) => Response | undefined
+) {
   const later = () => {
     let answer!: (response: Response) => void
     const promise = new Promise<Response>((resolve) => (answer = resolve))
@@ -74,6 +78,8 @@ function serve(assetCount: number, onSave: Partial<AssetListItem> = {}) {
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'http://localhost')
+      const response = gallery?.(url, init)
+      if (response) return response
       if (url.pathname.endsWith('/assets/changes'))
         return json({
           until: 'now',
@@ -114,13 +120,18 @@ function BrowserButtons() {
   return null
 }
 
-function open(address = '/projects/p', photo?: string) {
+function open(
+  address: string | { pathname: string; state: unknown } = '/projects/p',
+  photo?: string
+) {
+  const initial =
+    typeof address === 'string' && photo ? { pathname: address, state: { photo } } : address
   return render(
     <ThemeProvider>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter initialEntries={[photo ? { pathname: address, state: { photo } } : address]}>
+        <MemoryRouter initialEntries={[initial]}>
           <BrowserButtons />
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
@@ -536,3 +547,109 @@ it('crops a photo on a phone that was not opened in the grid before', async () =
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
   expect(await screen.findByRole('button', { name: 'Crop photo' })).toBeInTheDocument()
 })
+
+it.each([false, true])(
+  'keeps the matched JPEG and draft open after finishing its last request, phone: %s',
+  async (phone) => {
+    setPhone(phone)
+    let done = false
+    let offline = false
+    const visitor = { id: 11, name: 'Lea', earlier: false }
+    serve(2, {}, (url, init) => {
+      const review = {
+        gallery: 'studio',
+        visitor: 11,
+        number: 1,
+        stars: 1,
+        chosen: false,
+        open: done ? 0 : 1,
+        done: done ? 1 : 0,
+        open_marked: 0,
+        done_marked: 0,
+        version: 1,
+        current_version: 2,
+      }
+      const gallery = {
+        id: 'studio',
+        title: 'Studio',
+        visitors: [visitor],
+        published: true,
+        feedback_revision: 1,
+      }
+      if (url.pathname.endsWith('/features')) return json({ features: ['client-feedback'] })
+      if (url.pathname.endsWith('/galleries/feedback/list')) return json([gallery])
+      if (url.pathname.endsWith('/galleries/project/p')) {
+        if (offline) return new Response('{}', { status: 503 })
+        return json([
+          {
+            asset_id: 'jpeg-0',
+            galleries: ['studio'],
+            chosen: false,
+            open_comments: review.open,
+            reviews: [review],
+          },
+        ])
+      }
+      if (url.pathname.endsWith('/galleries/studio/comments/10')) {
+        done = JSON.parse(String(init?.body)).done
+        return json({})
+      }
+      if (url.pathname.endsWith('/galleries/studio'))
+        return json({
+          ...gallery,
+          photos: [{ number: 1, asset_id: 'jpeg-0', version: 2, reviews: [review] }],
+          comments: [
+            {
+              id: 10,
+              number: 1,
+              name: 'Lea',
+              visitor_id: 11,
+              created_at: '2026-12-24T11:00:00Z',
+              version: 1,
+              by_owner: false,
+              text: 'Lighten the shadows',
+              done,
+              shape: null,
+            },
+          ],
+        })
+    })
+    open({
+      pathname: '/projects/p',
+      state: {
+        photo: 'jpeg-0',
+        feedback: { gallery: 'studio', visitor: 11, stars: 1, mine: 5, comment: 'open' },
+      },
+    })
+    const items = files(2)
+    await act(async () => first([{ ...items[0], rating: 5 }, items[1]]))
+    expect(await screen.findByText('Lighten the shadows')).toBeVisible()
+    expect(screen.getAllByText('Photo version 1 · now 2')).toHaveLength(2)
+    const reply = screen.getByRole('textbox', { name: 'Answer about this photo' })
+    fireEvent.change(reply, { target: { value: 'I will check' } })
+    offline = true
+    fireEvent.click(screen.getByText('Mark as done'))
+    const stale = await screen.findByText(
+      'Client feedback may be out of date. The last results are still shown.'
+    )
+    expect(stale).toBeVisible()
+    expect(reply).toHaveValue('I will check')
+    offline = false
+    const retry = within(stale.closest('[role="alert"]')!).getByRole('button', {
+      name: 'Try again',
+    })
+    await waitFor(() => expect(retry).toBeEnabled())
+    fireEvent.click(retry)
+    expect(await screen.findByText('This photo no longer matches the filter.')).toBeVisible()
+    expect(reply).toBeVisible()
+    expect(reply).toHaveValue('I will check')
+    const reopen = await screen.findByText('Not done yet')
+    await waitFor(() => expect(reopen).toBeEnabled())
+    fireEvent.click(reopen)
+    await waitFor(() =>
+      expect(screen.queryByText('This photo no longer matches the filter.')).toBeNull()
+    )
+    expect(reply).toHaveValue('I will check')
+    expect(screen.getByText('Mark as done')).toBeVisible()
+  }
+)

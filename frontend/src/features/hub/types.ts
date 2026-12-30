@@ -9,6 +9,7 @@ export type ImgType = 'JPEG' | 'RAW' | 'VIDEO'
 export type HubFilterState = {
   types: Set<ImgType>
   rating: number
+  feedback?: ImageHubAssetFilters['feedback']
   label: 'Any' | ColorLabelValue
   dateFrom?: string
   dateTo?: string

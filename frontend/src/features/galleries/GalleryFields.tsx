@@ -261,6 +261,13 @@ export function GalleryFields({
         />
         {t('Let visitors write comments and mark places')}
       </label>
+      {options.stars || options.comments_allowed ? (
+        <p className="field-hint">
+          {t(
+            'Find ratings and comments under Client feedback in the project or library. Visitors can leave feedback without sending a selection.'
+          )}
+        </p>
+      ) : null}
     </div>
   )
 }

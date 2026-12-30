@@ -1136,6 +1136,17 @@ class Gallery(Base):
         JSON().with_variant(JSONB, "postgresql")
     )
     feedback_number: Mapped[Optional[int]] = mapped_column(Integer)
+    #: Retired hosts can have issued the same visitor and comment IDs as a new host.
+    feedback_id_base: Mapped[int] = mapped_column(
+        BigInteger, default=0, server_default="0"
+    )
+    #: Local cursor across both the visitor tables and the last hosted snapshot.
+    feedback_revision: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
+    feedback_checked_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True)
+    )
     #: The owner has not looked at it.
     feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
     #: The gallery whose selection this one delivers, finished. It may be gone.
@@ -1171,6 +1182,8 @@ class GalleryMark(Base):
     number: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     chosen: Mapped[bool] = mapped_column(Boolean, nullable=False)
     stars: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Version the visitor rated. Empty for unrated and legacy marks.
+    version: Mapped[Optional[int]] = mapped_column(Integer)
 
 
 class GalleryComment(Base):

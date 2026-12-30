@@ -1,7 +1,7 @@
 import React from 'react'
 
 export function RailDivider() {
-  return <div className="h-px w-8 rounded-full bg-border" aria-hidden="true" />
+  return <div className="h-px w-8 max-w-full rounded-full bg-border" aria-hidden="true" />
 }
 
 export function InspectorRailButton({
@@ -27,7 +27,7 @@ export function InspectorRailButton({
       onClick={onClick}
       aria-controls={ariaControls}
       aria-expanded={ariaExpanded}
-      className={`icon-button ${isActive ? 'border-text bg-surface-muted' : 'icon-button--plain hover:bg-surface-hover'}`}
+      className={`icon-button max-w-full ${isActive ? 'border-text bg-surface-muted' : 'icon-button--plain hover:bg-surface-hover'}`}
     >
       {icon}
     </button>

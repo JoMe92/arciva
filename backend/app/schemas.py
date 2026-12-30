@@ -2903,7 +2903,51 @@ def _is_storable(text: str) -> str:
     return text
 
 
+class ClientFilter(BaseModel):
+    """Client criteria apply to a single visit on one numbered photo."""
+
+    model_config = ConfigDict(extra="forbid")
+    gallery: UUID | None = None
+    visitor: int | None = None
+    # Zero means any non-zero rating, absence means no rating condition.
+    stars: int | None = Field(default=None, ge=0, le=5)
+    chosen: bool = False
+    comment: Literal["any", "open", "done"] | None = None
+    marked: bool = False
+    mine: int | None = Field(default=None, ge=1, le=5)
+
+    @model_validator(mode="after")
+    def _visitor_needs_gallery(self) -> "ClientFilter":
+        if self.visitor is not None and not self.gallery:
+            raise ValueError("Choose a gallery before choosing a visitor.")
+        return self
+
+
 _FilterText = Annotated[str, AfterValidator(_is_storable)]
+
+
+class LibraryFeedback(ClientFilter):
+    """A personal rating belongs to one project, even in a saved album."""
+
+    project: UUID | None = None
+
+    @property
+    def has_client_criteria(self) -> bool:
+        return bool(
+            self.gallery
+            or self.stars is not None
+            or self.chosen
+            or self.comment
+            or self.marked
+        )
+
+    @model_validator(mode="after")
+    def _comparison(self) -> "LibraryFeedback":
+        if (self.mine is None) != (self.project is None):
+            raise ValueError("Choose a project for your rating.")
+        if not self.mine and not self.has_client_criteria:
+            raise ValueError("Choose a feedback filter.")
+        return self
 
 
 class LibraryFilters(BaseModel):
@@ -2917,6 +2961,7 @@ class LibraryFilters(BaseModel):
     reader: Optional[Literal["assistant"]] = None
     types: Optional[List[str]] = None
     ratings: Optional[List[Annotated[int, Field(ge=0, le=5)]]] = None
+    feedback: LibraryFeedback | None = None
     # "user": only stars the user has given, and not those the AI suggests.
     ratedBy: Optional[Literal["user"]] = None
     labels: Optional[List[ColorLabel]] = None
@@ -2939,6 +2984,7 @@ class AlbumFilters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search: Optional[str] = Field(None, min_length=1, max_length=200)
+    feedback: LibraryFeedback | None = None
     types: Optional[
         Annotated[
             List[Literal["JPEG", "RAW", "VIDEO"]], Field(min_length=1, max_length=3)
@@ -3030,7 +3076,25 @@ class GalleryFirstPhoto(BaseModel):
     version: int
 
 
+class FeedbackVisitor(BaseModel):
+    id: int
+    name: str
+    earlier: bool
+
+
+class FeedbackGallery(BaseModel):
+    id: UUID
+    title: str
+    selection_new: bool
+    on_host: bool
+    feedback_revision: int
+    feedback_checked_at: UtcDatetime | None
+    visitors: list[FeedbackVisitor]
+
+
 class GalleryOut(BaseModel):
+    feedback_revision: int
+    feedback_checked_at: UtcDatetime | None
     id: UUID
     title: str
     downloads: bool
@@ -3087,7 +3151,22 @@ class GalleryVisitorOut(BaseModel):
     earlier: bool = False
 
 
+class ClientReview(BaseModel):
+    gallery: UUID
+    number: int
+    visitor: int
+    stars: int = 0
+    chosen: bool = False
+    open: int = 0
+    done: int = 0
+    open_marked: int = 0
+    done_marked: int = 0
+    version: int | None = None
+    current_version: int
+
+
 class GalleryPhotoOut(BaseModel):
+    reviews: list[ClientReview]
     number: int
     asset_id: UUID
     version: int
@@ -3107,11 +3186,16 @@ class GalleryPhotoFeedback(BaseModel):
     asset_id: UUID
     chosen: bool = False
     open_comments: int = 0
+    reviews: list[ClientReview] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     #: Galleries where a visitor wrote about this photo, including closed comments.
     galleries: list[UUID] = Field(default_factory=list)
 
 
 class GalleryCommentOut(BaseModel):
+    visitor_id: int | None
+    version: int | None
     id: int
     #: None if it is about the whole gallery.
     number: Optional[int]

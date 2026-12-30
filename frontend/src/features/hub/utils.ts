@@ -4,7 +4,6 @@ import type {
   ImageHubAsset,
   ImageHubAssetFilters,
   ImageHubAssetsPage,
-  MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
 import { changedPhoto, isUnknown, renamedPhoto } from './lightPhotos'
@@ -38,6 +37,7 @@ export function buildFilters(
   if (filters.rating > 0) {
     payload.ratings = [filters.rating]
   }
+  if (filters.feedback) payload.feedback = filters.feedback
   if (filters.label !== 'Any') {
     payload.labels = [filters.label]
   }
@@ -64,6 +64,7 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     ...createDefaultFilters(),
     types: new Set(album.types),
     rating: album.ratings?.length ? Math.min(...album.ratings) : 0,
+    feedback: album.feedback,
     label: album.labels?.[0] ?? 'Any',
     camera: album.cameras?.[0],
     lens: album.lenses?.[0],
@@ -79,8 +80,6 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
   }
 }
 
-const AREA_SIDES = ['south', 'west', 'north', 'east'] as const
-
 export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters): boolean {
   const text = (filters: ImageHubAssetFilters = {}) =>
     JSON.stringify(
@@ -89,8 +88,10 @@ export function sameFilters(a?: ImageHubAssetFilters, b?: ImageHubAssetFilters):
           key,
           Array.isArray(value)
             ? [...value].sort()
-            : key === 'area'
-              ? AREA_SIDES.map((side) => (value as MapArea)[side])
+            : key === 'area' || key === 'feedback'
+              ? Object.entries(value ?? {})
+                  .filter(([, v]) => v !== false && v !== undefined)
+                  .sort()
               : value,
         ])
         .sort(([x], [y]) => (String(x) < String(y) ? -1 : 1))

@@ -785,3 +785,64 @@ it('shows the tools for film only to those who want them', () => {
   fireEvent.click(screen.getByRole('menuitem', { name: 'Develop film scans' }))
   expect(onDevelopFilm).toHaveBeenCalledTimes(2)
 })
+
+it.each(['desktop', 'mobile'] as const)(
+  'opens the project galleries and offers the current feedback version, %s',
+  (layout) => {
+    mockMatchMedia()
+    const openGallery = vi.fn()
+    const change = vi.fn()
+    const filters = createFilterControls()
+    filters.finder = {
+      search: '',
+      meaning: { available: false },
+    } as WorkspaceFilterControls['finder']
+    filters.clients = {
+      filter: { gallery: 'studio', mine: 5, stars: 1 },
+      legacy: false,
+      openGallery,
+      change,
+      retry: vi.fn(),
+      galleries: [
+        {
+          id: 'studio',
+          title: 'Studio',
+          selection_new: true,
+          on_host: false,
+          feedback_revision: 17,
+          feedback_checked_at: null,
+          visitors: [{ id: 51, name: 'Lea', earlier: false }],
+        },
+      ],
+    }
+    if (layout === 'desktop')
+      filters.clients.galleries.push({
+        ...filters.clients.galleries[0],
+        id: 'second',
+        title: 'Second',
+        selection_new: false,
+      })
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} filters={filters} view="grid" layout={layout} />
+        {layout === 'mobile' ? (
+          <PhoneFilters
+            triggerRef={baseProps.filterButtonRef}
+            controls={filters}
+            count={0}
+            onReset={baseProps.onResetFilters}
+          />
+        ) : null}
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'New feedback in 1 gallery' }))
+    if (layout === 'desktop') fireEvent.click(screen.getByText('Studio'))
+    expect(openGallery).toHaveBeenCalledWith('studio')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByText('Feedback version 17')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'My rating' })).toHaveValue('5')
+    expect(screen.getByRole('combobox', { name: 'Client rating' })).toHaveValue('1')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Person' }), { target: { value: '51' } })
+    expect(change).toHaveBeenCalledWith({ ...filters.clients.filter, visitor: 51 })
+  }
+)

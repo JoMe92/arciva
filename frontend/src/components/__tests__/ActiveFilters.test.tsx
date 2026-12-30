@@ -59,9 +59,45 @@ describe('ActiveFilters', () => {
     render(<FilteredList />)
     const clear = screen.getByRole('button', { name: 'Clear all' })
     expect(clear).toHaveClass('btn', 'btn--plain', 'btn--compact', 'whitespace-nowrap')
+    expect(clear).toHaveTextContent('Clear all')
+    expect(clear).toHaveAttribute('title', 'Clear all')
     clear.focus()
     fireEvent.click(clear)
     expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
   })
+
+  it.each([true, false])(
+    'keeps focus when removing a gallery and its visitor (KEY-13, another filter: %s)',
+    (more) => {
+      function ScopedList() {
+        const triggerRef = useRef<HTMLElement>(null)
+        const [scope, setScope] = useState(['Gallery', 'Visitor'])
+        const values = more ? [...scope, 'Open requests'] : scope
+        return (
+          <>
+            <details>
+              <summary ref={triggerRef}>Filters</summary>
+            </details>
+            {values.length ? (
+              <ActiveFilters
+                triggerRef={triggerRef}
+                filters={values.map((label) => ({
+                  label,
+                  onRemove: () => setScope([]),
+                }))}
+                onClear={vi.fn()}
+              />
+            ) : null}
+          </>
+        )
+      }
+      render(<ScopedList />)
+      fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Gallery' }))
+      const target = more
+        ? screen.getByRole('button', { name: 'Remove filter: Open requests' })
+        : screen.getByText('Filters')
+      expect(target).toHaveFocus()
+    }
+  )
 })

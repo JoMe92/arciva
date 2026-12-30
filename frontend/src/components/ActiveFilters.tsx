@@ -9,7 +9,7 @@ export type ActiveFilter = {
   onRemove: () => void
 }
 
-type FilterTrigger = RefObject<HTMLButtonElement | null>
+type FilterTrigger = RefObject<HTMLElement | null>
 
 /** Return to the filter button before the reset action disappears (KEY-13). */
 export function clearAndFocus(triggerRef: FilterTrigger, clear: () => void) {
@@ -30,7 +30,7 @@ export default function ActiveFilters({
   inRow = false,
   className = '',
 }: {
-  /** The button that opens the filters, still there when the last one goes. */
+  /** The button or disclosure that remains when the last filter goes. */
   triggerRef: FilterTrigger
   filters: ActiveFilter[]
   /** What is left, for example "4 of 23 photos". Left out where the row says it already. */
@@ -43,12 +43,23 @@ export default function ActiveFilters({
   className?: string
 }) {
   const edges = useScrollEdges<HTMLDivElement>()
-  // Let the browser scroll to the neighbor in its new position, once the row has shrunk.
-  const neighbor = useRef<HTMLButtonElement | null>(null)
+  // Resolve the neighbor after the row shrinks. Removing a gallery can also remove its visitor.
+  const neighbor = useRef<{ row: HTMLElement; index: number } | null>(null)
+  // The host can remove the entire row when the last two filters go together.
+  useLayoutEffect(
+    () => () => {
+      if (neighbor.current) triggerRef.current?.focus()
+    },
+    [triggerRef]
+  )
   useLayoutEffect(() => {
-    neighbor.current?.focus()
+    if (!neighbor.current) return
+    const { row, index } = neighbor.current
     neighbor.current = null
-  }, [filters])
+    const next = row.children.item(index) ?? row.lastElementChild
+    if (next instanceof HTMLButtonElement && next.isConnected) next.focus()
+    else triggerRef.current?.focus()
+  }, [filters, triggerRef])
   if (!filters.length) return null
   return (
     <div
@@ -74,15 +85,15 @@ export default function ActiveFilters({
         ref={edges}
         className={`scrolls-on flex min-w-0 flex-1 gap-2 overflow-x-auto ${inRow ? 'px-1' : 'p-1 lg:flex-wrap'}`}
       >
-        {filters.map(({ label, onRemove }) => (
+        {filters.map(({ label, onRemove }, index) => (
           <button
             key={label}
             type="button"
             aria-label={t('Remove filter: {label}', { label })}
             title={t('Remove filter: {label}', { label })}
             onClick={({ currentTarget }) => {
-              const next = currentTarget.nextElementSibling ?? currentTarget.previousElementSibling
-              if (next instanceof HTMLButtonElement) neighbor.current = next
+              const row = currentTarget.parentElement
+              if (row && filters.length > 1) neighbor.current = { row, index }
               else triggerRef.current?.focus()
               onRemove()
             }}

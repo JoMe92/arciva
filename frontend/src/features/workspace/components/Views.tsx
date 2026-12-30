@@ -1,4 +1,5 @@
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
+import PeopleIcon from '../../../shared/icons/PeopleIcon'
 import { CommentIcon } from '../../../shared/icons/FeedbackIcons'
 import React, {
   memo,
@@ -334,22 +335,58 @@ export function GridView({
   )
 }
 
-const requestLabel = (photo: Photo) =>
-  photo.feedback?.open_comments
-    ? t('Open requests ({count})', { count: photo.feedback.open_comments })
-    : null
+function requestSummary(photo: Photo) {
+  const item = photo.feedback
+  const ratings = (item?.matches ?? item?.reviews)?.filter(({ stars }) => stars > 0) ?? []
+  const stars =
+    ratings.length && ratings.every((review) => review.stars === ratings[0].stars)
+      ? ratings[0].stars
+      : 0
+  const rating = stars
+    ? countOf(stars, 'Client rating of {n} star', 'Client rating of {n} stars')
+    : ratings.length
+      ? countOf(ratings.length, '{n} client rating', '{n} client ratings')
+      : null
+  const open = item?.matchingOpen ?? item?.open_comments
+  const type = photo.isStacked && photo.displayType === photo.type ? photo.type : null
+  const label = [
+    type,
+    rating,
+    open &&
+      (item?.matchingOpen !== undefined
+        ? t('Matching open requests ({count})', { count: open })
+        : t('Open requests ({count})', { count: open })),
+  ]
+    .filter(Boolean)
+    .join(', ')
+  return { stars, ratings, open, type, label }
+}
+
+const requestLabel = (photo: Photo) => requestSummary(photo).label
 
 function RequestBadge({ photo, compact }: { photo: Photo; compact?: boolean }) {
-  const label = requestLabel(photo)
+  const { stars, ratings, open, type, label } = requestSummary(photo)
   if (!label) return null
   return (
     <span
       title={label}
       aria-hidden="true"
-      className={`badge badge--photo pointer-events-none absolute ${compact ? 'left-1/2 top-1 -translate-x-1/2' : 'bottom-1 left-1'}`}
+      className={`badge badge--photo pointer-events-none absolute max-w-full flex-wrap justify-center gap-0.5 px-1 ${compact ? 'left-1/2 top-1 -translate-x-1/2' : 'bottom-1 left-1'}`}
     >
-      <CommentIcon className="h-4 w-4" />
-      {photo.feedback?.open_comments}
+      {type}
+      {ratings.length ? (
+        <span className="inline-flex items-center gap-0.5">
+          <PeopleIcon className="h-4 w-4" />
+          {stars || ratings.length}
+          {stars ? <StarIcon filled className="h-3 w-3" /> : null}
+        </span>
+      ) : null}
+      {open ? (
+        <span className="inline-flex items-center gap-0.5">
+          <CommentIcon className="h-4 w-4" />
+          {open}
+        </span>
+      ) : null}
     </span>
   )
 }

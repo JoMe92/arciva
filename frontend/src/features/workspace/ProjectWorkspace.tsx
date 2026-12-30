@@ -84,8 +84,11 @@ import {
   type WorkspaceFilterControls,
 } from './types'
 import { activeFilters } from './activeFilters'
-import { fetchProjectFeedback } from '../../shared/api/galleries'
-import { matchesClient, withFeedback, type ClientFilter } from './clientFeedback'
+import { fetchProjectFeedback, type ClientFilter } from '../../shared/api/galleries'
+import { filterByClient, withFeedback } from './clientFeedback'
+import { feedbackActive } from '../galleries/ClientFeedbackFilters'
+import { useFeedbackGalleries } from '../galleries/FeedbackSync'
+import Loading from '../../components/Loading'
 import { useClientRequests } from './components/ClientRequests'
 import {
   createCropDraft,
@@ -625,9 +628,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const currentPhotoIdRef = useRef<string | null>(null)
   const [visit] = useState(() => (id ? lastVisit(id) : undefined))
   // A link may point past the first page. Do not open a different photo while it loads.
-  const askedPhotoId = (location.state as { photo?: string } | null)?.photo
+  const [entry] = useState(
+    () => location.state as { photo?: string; feedback?: ClientFilter } | null
+  )
   const [desktopView, setDesktopView] = useState<'grid' | 'detail'>(
-    askedPhotoId ? 'grid' : (visit?.view ?? 'grid')
+    entry?.photo || entry?.feedback ? 'grid' : (visit?.view ?? 'grid')
   )
   const compactNav =
     (location.state as { workspace?: CompactNavState } | null)?.workspace ?? COMPACT_ROOT
@@ -1276,7 +1281,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     enabled: Boolean(id) && canDo('ai'),
     staleTime: 60_000,
   })
-  const [clientFilter, setClientFilter] = useState<ClientFilter | null>(null)
+  // The same history entry restores its comparison when returning from a shared gallery.
+  const [entryKey] = useState(location.key)
+  const [keptFeedback, readFeedbackRef] = useKeptView<ClientFilter>(
+    `project-feedback-${id}-${entryKey}`
+  )
+  const [clientFilter, setClientFilter] = useState<ClientFilter>(
+    keptFeedback ?? entry?.feedback ?? {}
+  )
+  useEffect(() => {
+    readFeedbackRef.current = () => clientFilter
+  }, [clientFilter, readFeedbackRef])
+  const comparingClients = feedbackActive(clientFilter)
+  const needsFeedback = feedbackActive({ ...clientFilter, mine: undefined })
+  const canCompare = useServerCan('client-feedback')
+  const galleries = useFeedbackGalleries(id, canCompare === true)
+  const feedbackPhotoId = entry?.feedback ? entry.photo : undefined
+  const [awaitingPhoto, setAwaitingPhoto] = useState(feedbackPhotoId)
+  const askedPhotoId = entry?.feedback
+    ? awaitingPhoto
+    : (location.state as { photo?: string } | null)?.photo
   const feedback = useQuery({
     queryKey: ['project-feedback', id],
     queryFn: ({ signal }) => fetchProjectFeedback(id!, signal),
@@ -1284,6 +1308,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     retry: false,
     refetchInterval: 60_000,
   })
+  const legacy = isGone(galleries.error) || (canCompare === false && !galleries.data)
+  const feedbackError =
+    (feedback.error && (needsFeedback || !isGone(feedback.error)) ? feedback.error : null) ??
+    (!legacy ? galleries.error : null)
+  const pendingFeedback = needsFeedback && !feedback.data && anyPhotos
+  const retryFeedback = () => {
+    void feedback.refetch()
+    if (!legacy) void galleries.refetch()
+  }
   const hasDiscards = useMemo(
     () => Object.values(suggestions).some((item) => item?.discard),
     [suggestions]
@@ -1377,7 +1410,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setShowVideos(true)
     setShowExports(true)
     setOnlyPicked(false)
-    setClientFilter(null)
+    setClientFilter({})
     setHideRejected(true)
     setOnlyHere(false)
     clearDateFilter()
@@ -1393,6 +1426,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep,
   })
   const { matches, ranks } = finder
+  const compared = useMemo(
+    () => filterByClient(displayPhotos, photos, feedback.data, clientFilter, feedbackPhotoId),
+    [displayPhotos, photos, feedback.data, clientFilter, feedbackPhotoId]
+  )
   const { positions: filePositions, hasWaiting, pairs } = photoById
   // Pairing hides files and pending imports move to the end. During the debounce
   // after clearing a search the reject count must cover the whole project again.
@@ -1400,7 +1437,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     finder.activeCount &&
     !hasWaiting &&
     !(stackPairsEnabled && pairs.size) &&
-    filePositions.size === displayPhotos.length
+    filePositions.size === compared.length
       ? matches
       : null
   const hits = useMemo(
@@ -1408,9 +1445,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [filePositions, indexedMatches, ranks]
   )
   const { filtered, rejected } = useMemo(() => {
-    const candidates = hits ? hits.map((i) => displayPhotos[i]) : displayPhotos
+    const candidates = hits ? hits.map((i) => compared[i]) : compared
     const result = filterPhotos(candidates, hideRejected, (p) => {
-      if (clientFilter && !matchesClient(p, clientFilter)) return false
       if (
         matches &&
         !hits &&
@@ -1418,7 +1454,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         !(p.isStacked && p.pairedAssetId && matches.has(p.pairedAssetId))
       )
         return false
-      const dateMatch = !selectedDateKey || inDate(photoKeyMap.get(p.id), selectedDateKey)
+      const dateMatch =
+        !selectedDateKey ||
+        inDate(
+          photoKeyMap.get(p.id) ?? (p.pairedAssetId ? photoKeyMap.get(p.pairedAssetId) : undefined),
+          selectedDateKey
+        )
       const typeOk =
         stackPairsEnabled && p.pairId && p.pairedAssetId
           ? showJPEG || showRAW
@@ -1442,12 +1483,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         (p.isStacked && p.pairedAssetId && ranks.get(p.pairedAssetId)) || Infinity
       )
     // A search may match every photo. Never reorder the shared project list.
-    const shown = result.filtered === displayPhotos ? displayPhotos.slice() : result.filtered
+    const shown = result.filtered === compared ? compared.slice() : result.filtered
     return { filtered: shown.sort((a, b) => rank(a) - rank(b)), rejected: result.rejected }
   }, [
-    displayPhotos,
+    compared,
     hits,
-    clientFilter,
     matches,
     ranks,
     selectedDateKey,
@@ -1466,10 +1506,44 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onlyHere,
     photosHere,
   ])
-  const visible = useMemo(
+  const results = useMemo(
     () => arrangeStacks(filtered, stacks.byPhoto, stacks.open),
     [filtered, stacks.byPhoto, stacks.open]
   )
+
+  // Closing the final request must not replace the photo underneath the editor or its reply.
+  // Keep the file in the navigation order only. Counts and the grid always use the new results.
+  const inspecting = photoInWork || (isMobileLayout && activeMobilePanel === 'details')
+  const [inspected, setInspected] = useState<{ id: string; index: number } | null>(null)
+  const held = useMemo(() => {
+    if (
+      !inspecting ||
+      !comparingClients ||
+      !inspected ||
+      results.some((p) => p.id === inspected.id)
+    )
+      return null
+    const file = photoById.get(inspected.id)
+    if (!file) return null
+    return withFeedback(
+      [{ ...file, isStacked: Boolean(stackPairsEnabled && file.pairedAssetId) }],
+      feedback.data
+    )[0]
+  }, [
+    inspecting,
+    comparingClients,
+    inspected,
+    results,
+    photoById,
+    stackPairsEnabled,
+    feedback.data,
+  ])
+  const visible = useMemo(() => {
+    if (!held || !inspected) return results
+    const list = [...results]
+    list.splice(inspected.index, 0, held)
+    return list
+  }, [held, inspected, results])
   // The handle would end at the last photo that is loaded.
   const sortedByDate =
     photosComplete && !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
@@ -1582,10 +1656,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [exportDialogOpen, visible.length])
 
   useOpenPhotoPlace(visible, positions, current, setCurrent, currentPhotoIdRef)
+  useLayoutEffect(() => {
+    const photoId = inspecting && comparingClients ? currentPhotoIdRef.current : null
+    if (photoId && visible[current]?.id !== photoId) return
+    if (photoId !== (inspected?.id ?? null) || (inspected && inspected.index !== current))
+      setInspected(photoId ? { id: photoId, index: current } : null)
+  }, [inspecting, comparingClients, inspected, current, visible])
   // A filtered library can link to the JPEG alone while the project stacks the pair.
   const linkedId = askedPhotoId && photoIdNow(askedPhotoId)
   const wantedPhotoId =
-    linkedId && stackPairsEnabled && !positions.has(linkedId)
+    linkedId && !entry?.feedback && stackPairsEnabled && !positions.has(linkedId)
       ? (photoById.get(linkedId)?.stackPrimaryAssetId ?? linkedId)
       : linkedId
   const shownWantedRef = useRef<string | null>(null)
@@ -1607,16 +1687,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setCurrent(index)
     setDesktopView('detail')
     setSelectedPhotoIds(new Set([wantedPhotoId]))
-    // Back from a link returns to the library, without an extra stop in the grid.
-    if (isMobileLayout && !compactNav.photoOpen)
+    if (entry?.feedback) {
+      setAwaitingPhoto(undefined)
+      if (isMobileLayout) pushCompactNav({ panel: 'details', photoOpen: true })
+      else setRightPanelCollapsed(false)
+    } else if (isMobileLayout && !compactNav.photoOpen) {
+      // Back from a library link skips the grid.
       pushCompactNav({ panel: 'photos', photoOpen: true }, true)
+    }
   }, [
     compactNav.photoOpen,
+    entry,
     isMobileLayout,
     location.key,
     photoById,
     positions,
     pushCompactNav,
+    setRightPanelCollapsed,
     wantedPhotoId,
   ])
 
@@ -1708,13 +1795,29 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const soFar = serverMissing ? ` ${t('on this phone')}` : photosComplete ? '' : ` ${t('so far')}`
   const hasPhonePhotos = phoneCount > 0
   const filterControls: WorkspaceFilterControls = {
-    clientError: feedback.error && !isGone(feedback.error) ? feedback.error.message : undefined,
+    clientError: feedbackError?.message,
     clients:
-      feedback.data?.length || clientFilter
-        ? { filter: clientFilter, change: setClientFilter }
+      canDo('galleries') && (!legacy || feedback.data?.length || comparingClients || feedbackError)
+        ? {
+            filter: clientFilter,
+            galleries: galleries.data ?? [],
+            legacy,
+            retry: retryFeedback,
+            openGallery: (gallery) => navigate(`/galleries/${gallery}`, { state: { project: id } }),
+            change: (next) => {
+              const photoId = currentPhotoIdRef.current
+              if (inspecting && !comparingClients && photoId)
+                setInspected({ id: photoId, index: current })
+              if (next.mine) setMinStars(0)
+              setClientFilter(next)
+            },
+          }
         : undefined,
     minStars,
-    setMinStars,
+    setMinStars: (stars) => {
+      if (stars && clientFilter.mine) setClientFilter({ ...clientFilter, mine: undefined })
+      setMinStars(stars)
+    },
     filterColor,
     setFilterColor,
     showJPEG,
@@ -1736,7 +1839,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     dateFilterActive: Boolean(selectedDateKey),
     clearDateFilter,
     finder,
-    resultCount: finder.meaning.unanswered ? null : visible.length,
+    resultCount: finder.meaning.unanswered || pendingFeedback ? null : results.length,
     resultsSoFar: soFar,
   }
   const currentFilters = [
@@ -1753,17 +1856,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
   )
 
-  const filterSummary = !finder.meaning.unanswered
-    ? t('{value} of {value2}', {
-        value: visible.length,
-        value2: countLabel(unfilteredCount),
-      }) + soFar
-    : finder.meaning.pending
-      ? t('Searching…')
-      : t('No answer')
+  const filterSummary = pendingFeedback
+    ? feedbackError
+      ? t('Client feedback unavailable')
+      : undefined
+    : !finder.meaning.unanswered
+      ? t('{value} of {value2}', {
+          value: results.length,
+          value2: countLabel(unfilteredCount),
+        }) + soFar
+      : finder.meaning.pending
+        ? t('Searching…')
+        : t('No answer')
 
   // Back to the photo that was open the last time.
-  const lastPhotoRef = useRef(wantedPhotoId ? null : (visit?.photoId ?? null))
+  const lastPhotoRef = useRef(wantedPhotoId || entry?.feedback ? null : (visit?.photoId ?? null))
   useEffect(() => {
     if (!id || !visible.length) return
     const wanted = lastPhotoRef.current && photoIdNow(lastPhotoRef.current)
@@ -1971,7 +2078,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Back to projects
   const compactAtRoot = compactNav.panel === 'photos' && !compactNav.photoOpen
   function goBack() {
-    if (isMobileLayout && !compactAtRoot) navigate(-1)
+    if ((isMobileLayout && !compactAtRoot) || entry?.feedback) navigate(-1)
     else navigate('/')
   }
 
@@ -2081,9 +2188,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   /** For everything that means all photos. Otherwise it would leave most of them out. */
   const allLoaded = useCallback(() => {
+    if (needsFeedback && (pendingFeedback || feedbackError)) {
+      setNotice({ message: t('Refresh client feedback before applying this to all matches.') })
+      return false
+    }
     if (!photosComplete) setNotice({ message: NOT_ALL_LOADED })
     return photosComplete
-  }, [photosComplete])
+  }, [photosComplete, needsFeedback, pendingFeedback, feedbackError])
   const selectAll = useCallback(() => {
     if (!visible.length || !allLoaded()) return
     setSelectedPhotoIds(new Set(positions.keys()))
@@ -2734,8 +2845,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // A closed tool needs no list. The count and the button use the same snapshot.
   const undeveloped = useMemo(() => {
     let ids: string[] | undefined
-    return () => (ids ??= undevelopedIds(visible))
-  }, [undevelopedIds, visible])
+    return () => (ids ??= undevelopedIds(results))
+  }, [undevelopedIds, results])
   const developAll = () => {
     if (allLoaded()) develop(undeveloped())
   }
@@ -3540,9 +3651,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const slideshow = (location.state as { slideshow?: { ids: string[] | null } } | null)?.slideshow
   const slides = slideshow?.ids
     ? slideshow.ids.flatMap((photoId) => photoById.get(photoIdNow(photoId)) ?? [])
-    : visible
+    : results
   const startSlideshow =
-    visible.length && !cropping
+    results.length && !cropping
       ? () =>
           navigate(
             { pathname: location.pathname, search: location.search },
@@ -3673,11 +3784,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const removeChosen =
     acting && possibleForSelection('remove-from-project') ? handleRemovePhotos : undefined
   const serverSelection = selection.serverIds.length > 0
+  const serverResults = held ? results.some((photo) => !photo.onPhone) : hasServerPhotos
   const onServer = (list: Photo[]) => list.filter(({ onPhone }) => !onPhone)
   const leftOutOf = (list: Photo[]) => list.length - onServer(list).length
-  const actedOn = actionCount > 0 ? selectedPhotos : visible
+  const actedOn = actionCount > 0 ? selectedPhotos : results
   // On a computer, one photo is always selected. A gallery is meant for several.
-  const sharedPhotos = actionCount > 1 ? selectedPhotos : visible
+  const sharedPhotos = actionCount > 1 ? selectedPhotos : results
   useEditShortcuts({
     onSelectAll: gridShown ? selectAll : undefined,
     onCopy: copyEdits,
@@ -3747,7 +3859,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             key: 'slideshow',
             label: slideshowLabel({
               selectedCount: actionCount,
-              shownCount: photosComplete ? visible.length : undefined,
+              shownCount: photosComplete && !pendingFeedback ? results.length : undefined,
             }),
             icon: <PlayIcon className="h-5 w-5" />,
             shortcut: 'S',
@@ -3770,7 +3882,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
 
   const requests = useClientRequests(
-    currentPhoto,
+    awaitingPhoto ? null : currentPhoto,
     shownQuickFixState,
     currentDetailAspectRatio,
     () => {
@@ -3778,7 +3890,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setRightPanelCollapsed(false)
         setView('detail')
       } else if (activeMobilePanel === 'photos') selectMobilePanel('details')
-    }
+    },
+    clientFilter,
+    Boolean(feedbackPhotoId)
   )
   const cropsInPanel = isMobileLayout || !(rightPanelCollapsed || activeInspectorTab === 'details')
   const localShown = editing && !cropping && !comparing
@@ -3903,7 +4017,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           ? 'details'
           : null
   const rollOfSelection = editedCount > 1
-  const roll = rollOfSelection ? editedPhotos : visible
+  const roll = rollOfSelection ? editedPhotos : results
   const filmTargets = useMemo(() => filmRoll(roll, projectEdits), [roll, projectEdits])
   const filmTool: FilmToolProps | null =
     filmOffered && !openOnPhone
@@ -3922,7 +4036,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           cropping,
           countOthers: () => {
             if (!currentFilm || !currentAssetId) return 0
-            return filmTargets.count(currentFilm.kind) - 1
+            const included = rollOfSelection || !held
+            return filmTargets.count(currentFilm.kind) - (included ? 1 : 0)
           },
           onUseForOthers: () => {
             if (!currentFilm || !currentAssetId || (!rollOfSelection && !allLoaded())) return
@@ -4010,20 +4125,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [photoOpen, current, visible.length, goTo, usingPhotoTool]
   )
   const photoPosition =
-    finder.meaning.unanswered || !visible.length
+    finder.meaning.unanswered || pendingFeedback || !visible.length
       ? ''
-      : [
-          isMobileLayout && view === 'grid' && actionCount !== 1
-            ? t('{actionCount} of {length}{soFar} selected', {
-                actionCount,
-                length: visible.length,
-                soFar,
-              })
-            : t('{value} of {value2}', { value: current + 1, value2: visible.length }) + soFar,
-          picked ? t('{picked} picked', { picked }) + soFar : null,
-        ]
-          .filter(Boolean)
-          .join(' · ')
+      : held
+        ? count(results.length, '{n} match left', '{n} matches left')
+        : [
+            isMobileLayout && view === 'grid' && actionCount !== 1
+              ? t('{actionCount} of {length}{soFar} selected', {
+                  actionCount,
+                  length: visible.length,
+                  soFar,
+                })
+              : t('{value} of {value2}', { value: current + 1, value2: visible.length }) + soFar,
+            picked ? t('{picked} picked', { picked }) + soFar : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')
   const forDraft = (photos: Photo[]): ChosenPhoto[] =>
     photos.map(({ id, aspectRatio, type }) => ({
       id,
@@ -4044,7 +4161,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
-    shownCount: photosComplete ? visible.length : undefined,
+    shownCount: photosComplete && !pendingFeedback ? results.length : undefined,
     onOpenSocialExport: hasSocialPhoto ? () => setSocialExportOpen(true) : undefined,
     onCompose:
       (actionCount > 1 ? serverSelection : currentPhoto && !openOnPhone) && !cropping
@@ -4068,11 +4185,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onChangeFilmData:
       analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
     onPrint:
-      (actionCount > 0 ? serverSelection : hasServerPhotos) && !cropping
+      (actionCount > 0 ? serverSelection : serverResults) && !cropping
         ? () => (actionCount > 0 || allLoaded()) && setPrinting(true)
         : undefined,
     onShareGallery:
-      (actionCount > 1 ? serverSelection : hasServerPhotos) && !cropping
+      (actionCount > 1 ? serverSelection : serverResults) && !cropping
         ? () => (actionCount > 1 || allLoaded()) && setSharing(true)
         : undefined,
     // Above the grid, it is a button.
@@ -4183,6 +4300,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           </EmptyState>
         )}
       </div>
+    ) : pendingFeedback && !held ? (
+      feedbackError ? null : (
+        <Loading>{t('Loading client feedback…')}</Loading>
+      )
     ) : finder.meaning.unanswered ? (
       <MeaningSearchState meaning={finder.meaning} />
     ) : visible.length === 0 ? (
@@ -4281,9 +4402,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             {...photoActions}
             actionsInBar={selectionBarShown}
             layout={isMobileLayout ? 'mobile' : 'desktop'}
+            backDestination={entry?.feedback ? t('Gallery') : undefined}
             backLabel={
               !isMobileLayout || compactAtRoot
-                ? t('Back to projects')
+                ? entry?.feedback
+                  ? t('Back to the gallery')
+                  : t('Back to projects')
                 : compactNav.panel === 'photos'
                   ? t('Back to all photos')
                   : t('Back to photos')
@@ -4324,6 +4448,80 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUndo={notice.step && notice.step === history.last ? history.undo : undefined}
             second={notice.retry ? { label: t('Try again'), onSelect: notice.retry } : undefined}
           />
+        ) : null}
+        {needsFeedback && feedbackError ? (
+          <LoadFailed
+            className="m-2 shrink-0"
+            onRetry={retryFeedback}
+            busy={feedback.isFetching || galleries.isFetching}
+          >
+            {feedback.data
+              ? t('Client feedback may be out of date. The last results are still shown.')
+              : t('Client feedback unavailable')}
+          </LoadFailed>
+        ) : null}
+        {awaitingPhoto &&
+        photosComplete &&
+        !pendingFeedback &&
+        !feedbackError &&
+        !positions.has(awaitingPhoto) ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1 text-footnote">
+            <p role="status">
+              {photoById.positions.has(awaitingPhoto)
+                ? t('The requested photo is hidden by the filters.')
+                : t('The requested photo is no longer in this project.')}
+            </p>
+            {photoById.positions.has(awaitingPhoto) ? (
+              <button
+                type="button"
+                className="btn btn--plain btn--compact"
+                onClick={() => {
+                  resetFilters()
+                  setHideRejected(false)
+                }}
+              >
+                {t('Clear filters and open photo')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn btn--plain btn--compact"
+              onClick={() => setAwaitingPhoto(undefined)}
+            >
+              {t('Close')}
+            </button>
+          </div>
+        ) : null}
+        {held && !pendingFeedback ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1 text-footnote">
+            <p role="status">{t('This photo no longer matches the filter.')}</p>
+            {!results.length && clientFilter.comment === 'open' && !legacy ? (
+              <button
+                type="button"
+                className="btn btn--plain btn--compact"
+                onClick={() => setClientFilter({ ...clientFilter, comment: 'done' })}
+              >
+                {t('Show completed requests')}
+              </button>
+            ) : null}
+            {results.length ? (
+              <button
+                type="button"
+                className="btn btn--plain btn--compact"
+                onClick={() => goTo(current + 1 < visible.length ? current + 1 : 0)}
+              >
+                {t('Next match')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn--plain btn--compact"
+                onClick={() => (isMobileLayout ? selectMobilePanel('photos') : setView('grid'))}
+              >
+                {t('Back to photos')}
+              </button>
+            )}
+          </div>
         ) : null}
         {photosWait ? <ProcessingNotice /> : null}
         {photosComplete || photosMissing ? null : (
@@ -4395,7 +4593,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         sort={<SortSelect finder={finder} compact />}
                         count={
                           // Below, the page says why there is none.
-                          finder.meaning.unanswered || (photosMissing && !hasAny)
+                          pendingFeedback || finder.meaning.unanswered || (photosMissing && !hasAny)
                             ? null
                             : visible.length - missingCount
                         }
@@ -4498,7 +4696,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 <>
                   <div className="flex items-center justify-between gap-2 px-3 pt-1 text-footnote text-text-muted">
                     <p className="flex items-center gap-1.5">
-                      {finder.meaning.unanswered
+                      {pendingFeedback || finder.meaning.unanswered
                         ? null
                         : countLabel(visible.length - missingCount) + soFar + missingLabel}
                       {hiddenRejects && !finder.meaning.unanswered ? (
@@ -4785,7 +4983,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <Slideshow
             photos={slides}
             complete={Boolean(slideshow.ids) || photosComplete}
-            startId={slideshow.ids ? undefined : visible[current]?.id}
+            startId={slideshow.ids || held ? undefined : visible[current]?.id}
             adjustments={projectEdits}
             onClose={() => navigate(-1)}
           />

@@ -117,10 +117,14 @@ def _set_cookie(
     )
 
 
-def _version(request: Request, gallery: Gallery, number: int) -> int:
+def _version(
+    request: Request, gallery: Gallery, number: int, expected: int | None = None
+) -> int:
     version = _store(request).version(gallery.shared, number)
     if version is None:
         raise HTTPException(404, "This photo is not in the gallery.")
+    if expected is not None and version != expected:
+        raise HTTPException(412, "This photo has changed. Reload the gallery.")
     return version
 
 
@@ -218,7 +222,7 @@ def introduce(
     if not _limits(request).allow("name", _address(request), 100, 3600):
         raise HTTPException(429, "Too many changes. Please wait a moment.")
     if gallery.visitor and gallery.visitor.name:
-        _store(request).rename(gallery.visitor, body.name)
+        _store(request).rename(gallery.shared, gallery.visitor, body.name)
         return
     secret = secrets.token_urlsafe(32)
     _store(request).add_visitor(gallery.shared, body.name, secret)
@@ -238,9 +242,9 @@ def mark(
         body.stars and not gallery.page["stars"]
     ):
         raise HTTPException(403, "This gallery does not ask for it.")
-    _version(request, gallery, number)
+    version = _version(request, gallery, number, body.version)
     _store(request).mark(
-        gallery.shared, gallery.visitor, number, body.chosen, body.stars
+        gallery.shared, gallery.visitor, number, body.chosen, body.stars, version
     )
 
 
@@ -275,7 +279,7 @@ def comment(
         raise HTTPException(403, "This gallery does not ask for it.")
     version = None
     if body.number is not None:
-        version = _version(request, gallery, body.number)
+        version = _version(request, gallery, body.number, body.version)
     row = _store(request).add_comment(gallery.shared, gallery.visitor, body, version)
     return _comment(row, gallery)
 

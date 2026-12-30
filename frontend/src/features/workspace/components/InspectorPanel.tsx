@@ -529,7 +529,7 @@ function InspectorRail({
     <div
       role="toolbar"
       aria-label={t('Photo panel rail')}
-      className="pointer-events-auto flex h-full w-full flex-col items-center bg-surface px-1 py-3"
+      className="pointer-events-auto flex h-full w-full flex-col items-center bg-surface px-1 py-3 [&>div]:w-full"
     >
       <div className="flex flex-col items-center gap-2">
         <InspectorRailButton

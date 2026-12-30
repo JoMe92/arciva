@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ZoomablePhoto from '../../hub/components/ZoomablePhoto'
@@ -31,7 +32,10 @@ const library = (adjustments: object | null = null) => (
     controls={false}
   />
 )
-const project = (edited = false) => {
+const project = (
+  edited = false,
+  onZoomChange?: ComponentProps<typeof DetailView>['onZoomChange']
+) => {
   const state = createDefaultQuickFixState()
   if (edited) state.exposure.exposure = 0.3
   return (
@@ -41,6 +45,7 @@ const project = (edited = false) => {
       setIndex={vi.fn()}
       showFilmstrip={false}
       zoom={6}
+      onZoomChange={onZoomChange}
       compact
       assetDimensions={size}
       quickFixState={state}
@@ -93,6 +98,20 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('only handles zoom keys outside menus and fields', () => {
+  const zoom = vi.fn()
+  render(project(false, zoom))
+  const menu = render(<div role="menu" />)
+  fireEvent.keyDown(document.body, { key: 'z' })
+  menu.unmount()
+  const input = render(<input />).getByRole('textbox')
+  fireEvent.keyDown(input, { key: '-' })
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  expect(zoom).not.toHaveBeenCalled()
+  expect(fireEvent.keyDown(document.body, { key: 'z' })).toBe(false)
+  expect(zoom).toHaveBeenCalledOnce()
 })
 
 it.each(['library', 'project'])(

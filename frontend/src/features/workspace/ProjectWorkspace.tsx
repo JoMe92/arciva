@@ -2026,7 +2026,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setSelectedPhotoIds(new Set(positions.keys()))
     setSelectionEmpty(false)
   }, [allLoaded, positions, visible])
-  useEditShortcuts({ onSelectAll: view === 'grid' ? selectAll : undefined })
   const toggleSelecting = () => {
     if (selecting) handlePhotoSelect(current)
     setSelecting(!selecting)
@@ -3604,6 +3603,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // On a computer, one photo is always selected. A gallery is meant for several.
   const sharedPhotos = actionCount > 1 ? selectedPhotos : visible
   useEditShortcuts({
+    onSelectAll: view === 'grid' ? selectAll : undefined,
     onCopy: copyEdits,
     onPaste: paste,
     onPasteChosen: choosePaste,

@@ -1340,12 +1340,14 @@ export function DetailView({
     if (!onZoomChange || cropModeActive || !cur || cur.type === 'VIDEO') return
     const pressKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (isTyping(event.target) || coversPhotos()) return
       const now = zoomRef.current
-      if (event.key === '+' || event.key === '=') zoomTo(now * zoomStep)
-      else if (event.key === '-') zoomTo(now / zoomStep)
-      else if (event.key === 'z') zoomTo(now > minZoom + 0.001 ? minZoom : closeZoom)
+      let next: number
+      if (event.key === '+' || event.key === '=') next = now * zoomStep
+      else if (event.key === '-') next = now / zoomStep
+      else if (event.key === 'z') next = now > minZoom + 0.001 ? minZoom : closeZoom
       else return
+      if (isTyping(event.target) || coversPhotos()) return
+      zoomTo(next)
       event.preventDefault()
     }
     window.addEventListener('keydown', pressKey)

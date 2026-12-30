@@ -4,6 +4,7 @@ import { MAX_CACHED_EDITS, ProjectEdits } from '../edits/projectEdits'
 import { usePageContext } from '../../agent/agentStore'
 import * as picture from '../../phone/MissingPicture'
 import * as live from '../components/LiveViews'
+import { useShortcuts } from '../../../shared/hooks/useShortcuts'
 import { openOutbox, waitingEdits } from '../../../shared/saving/outbox'
 import { file, openSmallProject } from './smallProject'
 
@@ -72,6 +73,31 @@ it('leaves a slider its own keys, and gives the photos all others', async () => 
   dialog.remove()
   await key('z', { ctrlKey: true })
   expect(await screen.findByText(/^Undone/)).toBeInTheDocument()
+})
+
+it('checks for overlays once per photo step and honours a menu opened between steps', async () => {
+  await openSmallProject([file('a'), file('b'), file('c')])
+  const { result } = renderHook(() => usePageContext())
+  renderHook(() => useShortcuts({ '?': vi.fn() }))
+  await key('d')
+  const query = vi.spyOn(document, 'querySelector')
+  await key('ArrowRight')
+  expect(result.current.photo_id).toBe('b')
+  expect(query.mock.calls.filter(([selector]) => selector.includes('role="dialog"'))).toHaveLength(
+    1
+  )
+
+  const menu = document.createElement('div')
+  menu.setAttribute('role', 'menu')
+  document.body.append(menu)
+  try {
+    await key('ArrowRight')
+    expect(result.current.photo_id).toBe('b')
+  } finally {
+    menu.remove()
+  }
+  await key('ArrowRight')
+  expect(result.current.photo_id).toBe('c')
 })
 
 it('keeps the end of the grid as the anchor while extending and shrinking a selection', async () => {

@@ -5,7 +5,7 @@ import { AreaIcon, ArrowIcon, DrawIcon, PointIcon } from '../shared/icons/Feedba
 import { formatDateTime } from '../shared/format'
 import { createShared, useShared, type Shared } from '../shared/hooks/useShared'
 import { t } from '../shared/i18n'
-import type { Comment, Shape, ShapeKind } from './api'
+import type { Comment, Photo, Shape, ShapeKind } from './api'
 import { CommentActions } from './CommentActions'
 
 const TOOLS = [
@@ -99,6 +99,7 @@ export function Comments({
 type Draft = {
   text: string
   shape: Shape | null
+  markVersion?: number
   pending: boolean
   error?: string
   arrived?: boolean
@@ -113,13 +114,15 @@ export function usePhotoDrafts() {
   return drafts
 }
 
-export function usePhotoDraft(drafts: PhotoDrafts, number: number) {
+export function usePhotoDraft(drafts: PhotoDrafts, { number, version }: Photo) {
   const draft = useShared(drafts, (all) => all[number] ?? empty)
   const update = (change: (current: Draft) => Draft) => {
     const all = drafts.get()
     drafts.set({ ...all, [number]: change(all[number] ?? empty) })
   }
-  return { draft, update }
+  // The gallery may refresh a shared copy while the visitor is still writing.
+  const staleMark = draft.shape !== null && draft.markVersion !== version
+  return { draft, update, staleMark }
 }
 
 /** Write a comment, and mark the place it is about. */
@@ -143,6 +146,8 @@ export function Composer({
   const [local, setLocal] = useState(empty)
   const { draft, update } = photoDraft ?? { draft: local, update: setLocal }
   const { text, shape, pending, error, arrived } = draft
+  const staleMark = photoDraft?.staleMark
+  const canSend = !!text.trim() && !pending && !staleMark
   const textarea = useRef<HTMLTextAreaElement>(null)
   const previousShape = useRef(shape)
   useEffect(() => {
@@ -152,8 +157,8 @@ export function Composer({
   }, [shape])
   const send = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!text.trim() || pending) return
-    const sending = { text, shape, pending: true }
+    if (!canSend) return
+    const sending = { text, shape, markVersion: draft.markVersion, pending: true }
     update(() => sending)
     try {
       const sent = await onSend(text.trim(), shape)
@@ -174,7 +179,7 @@ export function Composer({
               {t('Place marked')}
               <button
                 type="button"
-                onClick={() => update((now) => ({ ...now, shape: null }))}
+                onClick={() => update((now) => ({ ...now, shape: null, markVersion: undefined }))}
                 aria-label={t('Remove the mark')}
                 className="-mr-2 flex h-control-compact w-control-compact items-center justify-center"
               >
@@ -201,7 +206,14 @@ export function Composer({
           )}
         </div>
       ) : null}
-      <Field label={label} error={error}>
+      <Field
+        label={label}
+        error={
+          staleMark
+            ? t('This photo has changed. Remove the old mark and check the new photo.')
+            : error
+        }
+      >
         {(field) => (
           <textarea
             {...field}
@@ -218,7 +230,7 @@ export function Composer({
       </Field>
       <button
         type="submit"
-        disabled={!text.trim() || pending}
+        disabled={!canSend}
         className={`btn ${filled ? 'btn--primary' : 'btn--secondary'} w-full`}
       >
         {pending ? t('Sending…') : t('Send comment')}

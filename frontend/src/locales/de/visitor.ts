@@ -116,6 +116,8 @@ const texts: Texts = {
   'Open photo {value}': 'Foto {value} öffnen',
   'Select photo {value}': 'Foto {value} auswählen',
   'On an earlier version of this photo': 'Zu einer früheren Version dieses Fotos',
+  'This photo has changed. Remove the old mark and check the new photo.':
+    'Dieses Foto hat sich geändert. Entferne die alte Markierung und prüfe das neue Foto.',
   'This photo has changed. Reload the gallery.':
     'Dieses Foto hat sich geändert. Lade die Galerie neu.',
   'That was too often. Please wait a moment.': 'Das war zu oft. Bitte warte einen Moment.',

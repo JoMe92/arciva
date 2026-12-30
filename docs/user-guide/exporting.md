@@ -191,6 +191,8 @@ For an internet gallery, **Refresh feedback** asks the gallery host now. It show
 
 **Feedback version** follows the gallery’s feedback. **Photo version** identifies the copy the visitor saw when rating or commenting, if known. **Update photos** publishes your latest edits and keeps earlier feedback. If a browser still shows an old copy, check the new version and the marked place before sending again.
 
+If the page updates a photo while you are writing, it keeps your text and hides any unsent mark on the old copy. Remove the old mark, check the new photo and mark the place again if needed.
+
 ### What the page explains
 
 Visitors can tap a photo to open it. A single photo fills the available space without cropping. For a series, visitors see the first photo or the one you chose with **Use as cover**. The series keeps its original order. Visitors can close and reopen the short instructions.

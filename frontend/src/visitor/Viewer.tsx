@@ -20,6 +20,8 @@ import { Stars } from './Stars'
 import { Comments, Composer, usePhotoDraft, type PhotoDrafts } from './Talk'
 import type { Visit } from './useGallery'
 
+const copyId = (photo: Photo) => `${photo.number}@${photo.version}`
+
 /** One photo with everything that can be said about it. */
 export function Viewer({
   visit,
@@ -62,8 +64,8 @@ export function Viewer({
 
   const index = photos.findIndex((photo) => photo.number === number)
   const photo = gallery.photos.find((other) => other.number === number) ?? gallery.photos[0]
-  const photoDraft = usePhotoDraft(drafts, photo.number)
-  const { shape } = photoDraft.draft
+  const photoDraft = usePhotoDraft(drafts, photo)
+  const shape = photoDraft.staleMark ? null : photoDraft.draft.shape
   const locked = !!gallery.me?.sent
   const comments = useMemo(
     () => gallery.comments.filter((comment) => comment.number === number),
@@ -92,7 +94,7 @@ export function Viewer({
   }
   const neighbour = (delta: 1 | -1) => {
     const other = photos[index + delta]
-    return other ? { id: String(other.number), src: photoUrl(token, other, 'thumb') } : null
+    return other ? { id: copyId(other), src: photoUrl(token, other, 'thumb') } : null
   }
 
   const latestOnClose = useRef(onClose)
@@ -188,7 +190,7 @@ export function Viewer({
     >
       <div className="relative min-h-0 min-w-0 flex-1">
         <ZoomablePhoto
-          assetId={String(photo.number)}
+          assetId={copyId(photo)}
           name={t('Photo {value}', { value: photo.number })}
           placeholder={photoUrl(token, photo, 'thumb')}
           preview={photoUrl(token, photo, 'preview')}
@@ -210,7 +212,12 @@ export function Viewer({
                 }}
                 tool={tool}
                 onDrawn={(drawn) => {
-                  photoDraft.update((now) => ({ ...now, shape: drawn, arrived: false }))
+                  photoDraft.update((now) => ({
+                    ...now,
+                    shape: drawn,
+                    markVersion: photo.version,
+                    arrived: false,
+                  }))
                   setTool(null)
                   setTalking(true)
                 }}

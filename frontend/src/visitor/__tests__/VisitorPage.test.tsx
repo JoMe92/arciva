@@ -317,6 +317,37 @@ it('keeps the draft and mark if the displayed photo has been replaced', async ()
   ])
 })
 
+it('keeps the text but never carries a draft mark onto a replacement photo', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const load = delay('GET ')
+  render(<VisitorPage token="secret" />)
+  await load(json(named({ complete: false })))
+  fireEvent.click(screen.getByRole('button', { name: 'Open photo 1' }))
+  const viewer = within(screen.getByRole('dialog'))
+  markPoint()
+  fireEvent.change(viewer.getByRole('textbox'), { target: { value: 'Here' } })
+  expect(viewer.getByLabelText('Marked place +')).toBeInTheDocument()
+
+  const refresh = delay('GET ')
+  vi.advanceTimersByTime(3000)
+  await refresh(json(named({ photos: [{ ...photo(1), version: 2 }] })))
+  expect(viewer.queryByLabelText('Marked place +')).toBeNull()
+  expect(viewer.getByRole('textbox')).toHaveValue('Here')
+  expect(viewer.getByRole('alert')).toHaveTextContent('This photo has changed.')
+  const send = viewer.getByRole('button', { name: 'Send comment' })
+  expect(send).toBeDisabled()
+  fireEvent.click(viewer.getByRole('button', { name: 'Remove the mark' }))
+  markPoint(150)
+  answers['POST /comments'] = () => json({ ...GALLERY.comments[0], number: 1, text: 'Here' }, 201)
+  fireEvent.click(send)
+  await viewer.findByText('The comment has arrived.')
+  expect(calls.at(-1)).toEqual([
+    'POST',
+    '/comments',
+    { number: 1, version: 2, text: 'Here', shape: { kind: 'point', points: [[0.75, 0.5]] } },
+  ])
+})
+
 it('keeps a newer draft about the whole gallery when a comment arrives', async () => {
   answers['GET '] = () => json(named())
   const finish = delayPost('/comments')

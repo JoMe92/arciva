@@ -447,3 +447,8 @@ The visitor page SHALL send the displayed photo version with single-photo rating
 - **WHEN** a visitor comments on version 1 after the gallery has switched to version 2
 - **THEN** the comment is refused with status 412 and the visitor can review version 2 before submitting again
 - **AND** an earlier rating on version 1 still belongs to version 1
+
+#### Scenario: An unfinished mark belongs to the previous copy
+- **WHEN** a refresh replaces the photo while a visitor has an unsent mark
+- **THEN** the text stays in the draft and the mark is hidden on the new photo
+- **AND** the visitor must remove the old mark before sending, and can mark the new photo

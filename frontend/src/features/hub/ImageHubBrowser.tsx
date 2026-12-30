@@ -105,7 +105,7 @@ import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
 import PhonePhotoDialog from './components/PhonePhotoDialog'
 import { needsServer } from '../../shared/native'
-import PhoneAccess from '../phone/PhoneAccess'
+import { NoPhotosYet } from '../phone/PhoneAccess'
 import SavingRow from '../phone/SavingRow'
 import { usePhotosHere } from '../phone/usePhotosHere'
 import { useHoldsBack } from '../../shared/mobileData'
@@ -1752,7 +1752,7 @@ export default function ImageHubBrowser({
               title={mode === 'page' ? t('Search photos (/)') : undefined}
               // Too wide for the first row of a phone.
               className="field field--search min-w-[120px] flex-1 max-sm:basis-1/2 lg:min-h-control-compact lg:py-1.5"
-              placeholder={t('Search name, camera, May 2024…')}
+              placeholder={compact ? t('Name, camera…') : t('Search name, camera, May 2024…')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(event) => {
@@ -2274,7 +2274,7 @@ export default function ImageHubBrowser({
                     secondAction={
                       onImport && { label: t('Import photos into the library'), onSelect: onImport }
                     }
-                    extra={needsServer() ? <PhoneAccess /> : onImport && <SwitchHint />}
+                    extra={needsServer() ? <NoPhotosYet /> : onImport && <SwitchHint />}
                   >
                     {t('All your photos will be here, whether or not they belong to a project.')}
                   </EmptyState>

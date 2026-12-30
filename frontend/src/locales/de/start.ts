@@ -599,8 +599,8 @@ const texts: Texts = {
   'Nobody sees them until you log in again. That needs this server and this account.':
     'Niemand sieht sie, bis du dich wieder anmeldest. Dafür braucht es diesen Server und dieses Konto.',
   'Open on this phone': 'Offen auf diesem Handy',
-  'Arciva goes on without a server. Whoever has this phone sees them. With your next login, they belong to this account again.':
-    'Arciva läuft ohne Server weiter. Wer dieses Handy hat, sieht sie. Mit deiner nächsten Anmeldung gehören sie wieder zu diesem Konto.',
+  'Arciva goes on without a server, and whoever has this phone sees them. Only projects with photos in the gallery of this phone appear, the others stay on the server. With your next login, all of them belong to this account again.':
+    'Arciva läuft ohne Server weiter, und wer dieses Handy hat, sieht sie. Es erscheinen nur Projekte mit Fotos aus der Galerie dieses Handys, die übrigen bleiben auf dem Server. Mit deiner nächsten Anmeldung gehören wieder alle zu diesem Konto.',
   'Not possible, because this phone already has projects without an account.':
     'Geht nicht, weil dieses Handy schon Projekte ohne Konto hat.',
   'The photos stay in the gallery of the phone.': 'Die Fotos bleiben in der Galerie des Handys.',

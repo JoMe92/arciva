@@ -314,6 +314,11 @@
     border-radius: 9999px;
   }
 
+  /* Large letters or a narrow row can leave too little room for the example. */
+  .field--search:placeholder-shown {
+    text-overflow: ellipsis;
+  }
+
   /* For bars and panels that are used with a mouse. */
   .field--compact {
     min-height: var(--spacing-control-compact);

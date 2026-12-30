@@ -138,6 +138,9 @@ export const allowBackup = () => call('allow')
 /** Without the state of the backup, which takes seconds with a large gallery. */
 const allowBriefly = () =>
   callNative<Pick<BackupStatus, 'permitted'>>('ArcivaBackup', 'allow', { brief: true })
+/** What Android shows now. The app has not counted the albums yet if it is everything. */
+export const allowPhotos = async (before: BackupStatus): Promise<BackupStatus> =>
+  (await allowBriefly()).permitted ? { ...before, permitted: true, selected: false } : fetchBackup()
 export const changeBackup = (change: BackupChange) => call('change', change)
 export const runBackup = (rule?: string) => call('run', rule ? { rule } : {})
 export type RuleToSave = RuleChoice & { id?: string; projectExists?: boolean }

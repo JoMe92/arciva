@@ -45,7 +45,7 @@ object WayOut {
             ProxyController.getInstance().how(done::countDown)
         } catch (error: RuntimeException) {
             // Nothing counts it down, so no page is shown.
-            Log.w("WayOut", "The WebView did not accept its proxy", error)
+            Log.w("WayOut", "The WebView did not accept its proxy", error.forLog())
         }
     }
 

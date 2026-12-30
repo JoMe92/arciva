@@ -221,6 +221,13 @@ The app SHALL say that there is no connection while the phone has no network or 
 - **WHEN** Android finds no internet in the Wi-Fi, and the server answers
 - **THEN** the app shows no message
 
+### Requirement: Log of the phone
+The app SHALL NOT write contents into the log of the phone, with or without a server: no names of files, albums or projects, no addresses, no accounts, and nothing of what its page asks or answers. It MAY write what kind of error happened where.
+
+#### Scenario: Error report of the phone
+- **WHEN** a user makes an error report of Android after working with the app
+- **THEN** the lines of the app in it name no photo, no project, no server and no account
+
 ### Requirement: Server that is older than the app
 The app can be newer than its server, which leaves out fields that it does not know and answers that the edits are saved. The app SHALL ask what the server can do before it sends such fields, on every way: at once, late, while the page is closed, for many photos, and for versions and saved looks. It SHALL never leave a part out by itself without a word, and SHALL send everything that the server knows.
 
@@ -266,6 +273,10 @@ A photo that is on the server and has no picture on the phone SHALL stay at its 
 #### Scenario: Only on this phone
 - **WHEN** a user chooses to see only what is on this phone
 - **THEN** only photos that have a picture on this phone are shown, and the filter is named above them
+
+#### Scenario: Not sent yet, and no connection
+- **WHEN** a user of a server opens a photo that is only on this phone, while there is no connection
+- **THEN** the large picture from the gallery is shown, and nothing says that the photo is not on this phone
 
 #### Scenario: Rate without a picture
 - **WHEN** a user selects blurred tiles and moves them to a project
@@ -344,6 +355,10 @@ The app SHALL offer to be used on the phone alone, with no server and no account
 #### Scenario: Deleted from the phone as well
 - **WHEN** the user chooses in the same dialog to delete the photo from the phone, and agrees when Android asks
 - **THEN** the file is in the trash of the phone, and if it is restored there, the photo has its stars and edits again
+
+#### Scenario: Phone without a trash
+- **WHEN** the phone has a version before Android 11
+- **THEN** the dialog offers to remove the photo from Arciva only, says that these versions have no trash, and names the gallery app for deleting
 
 #### Scenario: Removed from Arciva, then restored in the gallery
 - **WHEN** a photo was removed from Arciva, and its file goes to the trash of the phone and is restored there

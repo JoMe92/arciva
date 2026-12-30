@@ -348,6 +348,35 @@ it('begins on the start page, and not with the welcome of a new account', async 
   nothingAsked()
 })
 
+it('says that it still reads the gallery, and not only that there are no photos', async () => {
+  phone.remove()
+  phone = new FakePhone('')
+  let done = () => {}
+  phone.reading = new Promise((resolve) => (done = resolve))
+  await open('/library', { empty: true })
+  expect(await screen.findByText(/^Arciva is still reading the gallery/)).toBeInTheDocument()
+  done()
+  await waitFor(() => expect(screen.queryByText(/still reading the gallery/)).toBeNull())
+  expect(screen.getByText('No photos yet')).toBeInTheDocument()
+  nothingAsked()
+})
+
+it('says that it reads the gallery as soon as Android shows the photos', async () => {
+  phone.remove()
+  phone = new FakePhone('')
+  phone.access = 'none'
+  await open('/library', { empty: true })
+  const button = await screen.findByRole('button', { name: 'Allow photos…' })
+  let done = () => {}
+  phone.reading = phone.counting = new Promise((resolve) => (done = resolve))
+  fireEvent.click(button)
+  expect(await screen.findByText(/^Arciva is still reading the gallery/)).toBeInTheDocument()
+  expect(screen.queryByText(/may not see the photos/)).toBeNull()
+  done()
+  await waitFor(() => expect(screen.queryByText(/still reading the gallery/)).toBeNull())
+  nothingAsked()
+})
+
 it('offers no search in the filters of a project, because only a server can search', async () => {
   await open(`/projects/${PROJECT}`)
   fireEvent.click((await screen.findAllByRole('button', { name: /^Filters/ }))[0])
@@ -600,7 +629,7 @@ it('says before Android 11 why photos cannot be deleted', async () => {
   fireEvent.keyDown(document.body, { key: 'Delete' })
   const dialog = await screen.findByRole('dialog', { name: /^Remove photos/ })
   await within(dialog).findByText(
-    'Needs Android 11 or newer. Delete them in the gallery app instead.'
+    'Only from Android 11, because older versions have no trash. Delete them in the gallery app instead.'
   )
   expect(within(dialog).getByRole('radio', { name: /^Also from this phone/ })).toBeDisabled()
   nothingAsked()
@@ -734,10 +763,14 @@ function chooseFiles() {
 const isWithServer = (href: string) =>
   WITH_SERVER.some((page) => new URL(href).pathname.startsWith(page.replace(/^(\/[^/]+).*/, '$1')))
 
-/** What leads to a server, as "what was pressed: what it wanted". Begins after pressing `first`. */
-async function pressEverything(path: string, first: string[]) {
-  const problems = new Set<string>()
-  const pressed = new Set<string>()
+type Search = { ways?: string[][]; pressed: Set<string>; problems: Set<string> }
+
+/**
+ * Collects what leads to a server, as "what was pressed: what it wanted". Begins after pressing
+ * `first`. Stops after `most` presses, and goes on from there with the same `search`.
+ */
+async function pressEverything(path: string, first: string[], search: Search, most: number) {
+  const { problems, pressed } = search
   const look = (after: string) => {
     for (const wish of [...outside.splice(0), ...refused.splice(0)])
       problems.add(`${after}: ${wish}`)
@@ -765,11 +798,15 @@ async function pressEverything(path: string, first: string[]) {
     }
   }
   chooseFiles()
-  await start([])
-  look(first.join(' → '))
-  // The newest first: what a menu has just shown is still there.
-  const ways = [...pressable().keys()].map((key) => [key])
-  while (ways.length) {
+  if (!search.ways) {
+    await start([])
+    look(first.join(' → '))
+    // The newest first: what a menu has just shown is still there.
+    search.ways = [...pressable().keys()].map((key) => [key])
+  }
+  const { ways } = search
+  const end = pressed.size + most
+  while (ways.length && pressed.size < end) {
     const way = ways.pop()!
     const last = way.at(-1)!
     if (pressed.has(last)) continue
@@ -785,7 +822,6 @@ async function pressEverything(path: string, first: string[]) {
     if (window.location.pathname === path)
       for (const key of pressable().keys()) if (!before.has(key)) ways.push([...way, key])
   }
-  return { problems: [...problems], pressed: [...pressed] }
 }
 
 const PLACES: [path: string, first: string[], among: string[]][] = [
@@ -823,13 +859,33 @@ const PLACES: [path: string, first: string[], among: string[]][] = [
     ],
   ],
 ]
-it.each(PLACES)(
-  'has nothing on %s that asks a server when it is pressed',
-  async (path, first, among) => {
-    const { problems, pressed } = await pressEverything(path, first)
-    expect(problems).toEqual([])
-    // Otherwise it has not seen much, and says nothing.
-    expect(pressed).toEqual(expect.arrayContaining(among))
+/**
+ * The page of a project has far more to press than the others. Most of it is behind one button, so
+ * each part goes on where the one before has stopped. As one test it was close to the time limit.
+ */
+const PART = 100
+const PARTS = PLACES.flatMap(([path, first]) => {
+  const parts = path.startsWith('/projects/') ? 10 : 2
+  return Array.from({ length: parts }, (_, at) => [path, at + 1, parts, first] as const)
+})
+const searches = new Map<string, Search>()
+it.each(PARTS)(
+  'has nothing on %s that asks a server when it is pressed, part %i of %i',
+  async (path, part, _parts, first) => {
+    const search = searches.get(path) ?? { pressed: new Set(), problems: new Set() }
+    searches.set(path, search)
+    // Alone, a part would have nothing to go on with.
+    expect(part === 1 || search.ways).toBeTruthy()
+    await pressEverything(path, first, search, PART)
+    expect([...search.problems]).toEqual([])
   },
   900_000
 )
+
+// Needs all parts. Otherwise they have not seen much, and say nothing.
+it.each(PLACES)('has pressed everything on %s', (path, _first, among) => {
+  const search = searches.get(path)
+  // If something is left, the page needs more parts.
+  expect(search?.ways).toEqual([])
+  expect([...(search?.pressed ?? [])]).toEqual(expect.arrayContaining(among))
+})

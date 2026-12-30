@@ -83,6 +83,10 @@ export class FakePhone {
   /** What was passed to the app last, and whether the user then chooses a place for it. */
   file: { name: string; text: string } | null = null
   savesFiles = true
+  /** As long as the app reads a large gallery. */
+  reading?: Promise<void>
+  /** Until then, the app counts the photos for the state of the backup. */
+  counting?: Promise<void>
   /** Photos whose files are not in the gallery now. */
   readonly withoutFile = new Set<string>()
   /** What a look at the gallery finds again after the file of the library broke. */
@@ -182,6 +186,7 @@ export class FakePhone {
       projects: Record<string, string>
       project?: string
       title?: string
+      brief?: boolean
     }
   ) {
     if (plugin === 'ArcivaCard') return this.card?.(method, options as never) ?? {}
@@ -220,7 +225,8 @@ export class FakePhone {
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
       if (method === 'allow') this.access = this.allows
-      return {
+      if (options.brief) return { permitted: this.access === 'all' }
+      const status = {
         rules: this.rules,
         copies: this.copies,
         account: account || null,
@@ -228,10 +234,14 @@ export class FakePhone {
         selected: this.access === 'selected',
         albums: this.albums,
       }
+      return this.counting ? this.counting.then(() => status) : status
     }
     if (method === 'run') return { results: this.run(options.steps) }
     if (method === 'loginMark') return { mark: `mark of ${options.email.trim().toLowerCase()}` }
-    if (method === 'refresh') return { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
+    if (method === 'refresh') {
+      const found = { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
+      return this.reading ? this.reading.then(() => found) : found
+    }
     if (method === 'findLost') {
       this.lost?.()
       return {}

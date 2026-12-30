@@ -45,6 +45,8 @@ Without a server, Arciva does not upload your library. If the Android WebView cr
 
 Removing a photo from Arciva leaves the original in the gallery. On Android 11 or later, deleting it from the phone takes a second confirmation. Look in the Android trash if you change your mind.
 
+[Without a server](#without-a-server) says more about projects, this file, deleting and connecting a server later.
+
 The separate [Arciva Local build](../mobile/android.md#build-it) starts here automatically. Android gives it no internet permission. It has its own library and cannot connect to a server later.
 
 ### Connect it with your server
@@ -58,7 +60,7 @@ When you first open Arciva, you can go back from the address form and choose **U
 
 Check the account before bringing your local projects into it. To use another server, log out and choose **Change server** on the login page.
 
-If Arciva asks what to do with the library when you log out, choose **Keep locked** on a shared phone. Only the same account on the same server can open it again. **Open on this phone** allows anyone using the phone to see it without logging in. This option is unavailable if the phone already has separate local projects. **Remove from Arciva** leaves the photos in the Android gallery.
+If Arciva asks what to do with the library when you log out, choose **Keep locked** on a shared phone. Only the same account on the same server can open it again. **Open on this phone** allows anyone using the phone to see it without logging in. This option is unavailable if the phone already has separate local projects. **Remove from Arciva** leaves the photos in the Android gallery. [More about it](#when-you-log-out).
 
 With `http://`, others in the network can read your password and photos on the way. Use [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer) if you can, for example with Tailscale. It also works when you are not at home.
 
@@ -116,7 +118,7 @@ Good to know:
 - **RAW photos** show the picture that the camera has put into the file, and Arciva says how large it is if it is small. The server develops the file itself, so colours and details can change a little when it has arrived.
 - **Videos** can be rated. **Play in the gallery** opens them in the gallery of the phone.
 - **Export:** if one of the photos is only on the phone, the phone makes the files itself, as JPEG with up to 24 megapixels. Photos of the server among them have up to 2048 pixels.
-- To remove or delete a photo that only the phone has, use the gallery of the phone.
+- To remove or delete a photo that only the phone has, use the gallery of the phone. [Without a server](#remove-or-delete-photos), Arciva can do it.
 
 **This phone** also shows what needs your attention:
 
@@ -130,6 +132,54 @@ Good to know:
 | **Photos of another server** | From the time before you changed the server. **Take over** copies projects, stars and edits to the new one, and they are sent with the photos. With **Begin empty** they stay locked on the phone, and you can still take them over later. Only photos from the time with the same email are shown. |
 
 If you use another email on the new server, choose **Take over photos of another login…** at the end of the page, and enter the email of before. If you used it with several servers, choose the photos you want; the others can follow in the same way.
+
+### Without a server
+
+[Choose **Use on this phone**](#use-it-on-this-phone) on the first page, and allow Arciva to see your photos. Your camera album is then in the library. Without a server, Arciva sends nothing, and shows no maps.
+
+- **Stars and edits need a project.** Arciva puts all photos into **Phone photos** by itself. Make projects of your own for a trip or a day, and add photos to them.
+- **More albums:** open **⋮ → This phone**. If you remove an album there, no new photos come from it, and those that are in Arciva stay.
+- **Only some photos:** Android 14 and later can give Arciva single photos instead of all. Arciva then shows exactly these, and new ones do not come by themselves. **This phone** and an empty library offer to choose more or to allow all.
+- **Memory cards** are copied to the phone, into the project you name.
+- **From other apps:** share a photo with Arciva and choose a project. If the gallery does not have it yet, it is saved in the album `Arciva/Shared`, unchanged.
+- **RAW photos** show the picture that the camera has put into the file. A server develops them.
+
+#### Save your work as a file
+
+Nobody else has your projects, stars and edits. If the phone is lost, so are they. **This phone → Save as a file…** puts them into one file, at a place that you choose. Keep it somewhere else, for example in a cloud storage or on a computer. Arciva reminds you at the first edit, and again after a month if there is something new.
+
+- The photos themselves are **not** in the file. Back them up in another way.
+- The file is not encrypted. It has the names of your projects and photos, but no password and no email.
+
+**Read a file…** brings everything back, also on a new phone. Arciva finds the photos by their content, whatever they are called there. For photos that are not on the phone, stars and edits wait until they come. What you have changed on this phone later stays.
+
+#### Remove or delete photos
+
+Choose photos and then **Remove…**:
+
+- **Only from Arciva:** the photos stay in the gallery. **This phone → Bring back…** shows them again, with their stars and edits.
+- **Also from this phone:** they go to the trash of the phone, and Android asks you once more. This may be your only copy. If you restore a photo in the gallery app before Android empties the trash, its stars and edits are there again. This is only possible from Android 11, because older versions have no trash.
+
+#### Connect a server later
+
+Open **Settings**, enter the address under **Connect with your server** and log in. Arciva then asks once whether this account gets the projects, stars and edits of the phone. Nothing of them goes to the server before you answer.
+
+- **Take over:** they belong to your account from now on. The albums become rules of the backup, which begins when you turn it on under **This phone**. Photos that the server knows already are not doubled. Photos that you have removed from Arciva are not sent.
+- **Keep apart:** nothing is sent or deleted. You can still take them over later under **This phone**.
+
+If the login does not work, the login page leads back to the phone without a server.
+
+#### When you log out
+
+Arciva asks what happens with the projects, stars and edits on the phone:
+
+| Choice | Meaning |
+| --- | --- |
+| **Keep locked** | Nobody sees them until you log in again with this account on this server |
+| **Open on this phone** | Arciva goes on without a server, and whoever has the phone sees them. Only projects with photos in the gallery of this phone appear. The others stay on the server and are there again after your next login |
+| **Remove from Arciva** | They are deleted. The photos stay in the gallery, and nothing on the server changes |
+
+If some changes have not reached the server yet, Arciva says how many, and offers to save them as a file.
 
 ### Work without a connection
 

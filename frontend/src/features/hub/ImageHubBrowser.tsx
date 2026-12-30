@@ -602,7 +602,12 @@ export default function ImageHubBrowser({
   useEffect(() => {
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
-  const total = onlyHere ? tiles.length : library.total
+  const libraryOpen = useLibraryOpen()
+  const total = onlyHere
+    ? tiles.length
+    : libraryOpen
+      ? library.total
+      : (assetQuery.data?.pages[0]?.total ?? 0) - library.leftOut
   const totalLabel = !unanswered
     ? // Nobody knows yet how many there are.
       assetQuery.isPending && !onlyHere
@@ -611,7 +616,6 @@ export default function ImageHubBrowser({
     : meaning.pending
       ? t('Searching…')
       : t('No answer')
-  const libraryOpen = useLibraryOpen()
   const phoneLeftOut =
     !unanswered &&
     Boolean(assetQuery.data?.pages[0]?.phone_left_out || (libraryOpen && meaning.active))

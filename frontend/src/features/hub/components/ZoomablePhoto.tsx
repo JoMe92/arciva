@@ -27,6 +27,7 @@ export type View = Point & { zoom: number }
 export type ZoomHandle = {
   /** 0 shows the whole photo. */
   zoomBy: (factor: number) => void
+  panBy: (x: number, y: number) => void
 }
 
 export const WHOLE: View = { zoom: 1, x: 0, y: 0 }
@@ -203,7 +204,15 @@ export default function ZoomablePhoto({
       })
     })
   }
-  useImperativeHandle(ref, () => ({ zoomBy }))
+  const panBy = (dx: number, dy: number) =>
+    setView((previous) =>
+      inside({
+        zoom: previous.zoom,
+        x: previous.x - (dx * area.width) / 2,
+        y: previous.y - (dy * area.height) / 2,
+      })
+    )
+  useImperativeHandle(ref, () => ({ zoomBy, panBy }))
 
   const latestZoomBy = useRef(zoomBy)
   useLayoutEffect(() => {

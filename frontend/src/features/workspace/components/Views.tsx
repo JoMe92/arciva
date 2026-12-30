@@ -175,6 +175,7 @@ export function GridView({
           const tile = (
             <button
               data-grid-index={idx}
+              aria-description={p.rating ? countOf(p.rating, '{n} star', '{n} stars') : undefined}
               type="button"
               onKeyDown={(event) => openWithEnter(event, idx)}
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
@@ -269,6 +270,7 @@ export function GridView({
               className="absolute inset-0 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-focus"
               type="button"
               data-grid-index={idx}
+              aria-description={p.rating ? countOf(p.rating, '{n} star', '{n} stars') : undefined}
               onKeyDown={(event) => openWithEnter(event, idx)}
               onClick={(event) =>
                 onSelect?.(idx, {

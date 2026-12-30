@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
@@ -93,6 +93,59 @@ describe('Share', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('offers a retry instead of an empty page when reading shared photos fails', async () => {
+    vi.mocked(loadSharedPhotos).mockRejectedValueOnce(new Error('Read failed'))
+    show()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the shared photos.')
+    expect(screen.queryByText('No shared photos')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('button', { name: 'Alps' })).toBeVisible()
+    expectHeadings('Import 2 photos')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(forgetSharedPhotos).not.toHaveBeenCalled()
+  })
+
+  it('keeps the newest share when an older read finishes later', async () => {
+    let finish!: () => void
+    vi.mocked(loadSharedPhotos).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ photos: [shared('1.jpg')], missing: 0, lost: 1 })
+        })
+    )
+    show()
+    fireEvent.click(screen.getByRole('link', { name: 'Share more' }))
+    await screen.findByText('2 photos')
+    await act(async () => finish())
+    expectHeadings('Import 2 photos')
+    expect(screen.getByText(/^1 photo could not be read/)).toBeInTheDocument()
+  })
+
+  it('keeps the destination and photos when cancelling fails', async () => {
+    let fail!: () => void
+    vi.mocked(forgetSharedPhotos).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new Error('Discard failed'))
+        })
+    )
+    show()
+    const pick = await screen.findByRole('button', { name: 'Alps' })
+    const title = screen.getByLabelText('Name of a new project')
+    fireEvent.change(title, { target: { value: 'Summer' } })
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    fireEvent.click(cancel)
+    expect(cancel).toBeDisabled()
+    expect(pick).toBeDisabled()
+    fail()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not cancel the import.')
+    expectHeadings('Import 2 photos')
+    expect(title).toHaveValue('Summer')
+    expect(pick).toBeEnabled()
+    expect(cancel).toBeEnabled()
+    expect(initUpload).not.toHaveBeenCalled()
   })
 
   it('imports into a project and opens it', async () => {

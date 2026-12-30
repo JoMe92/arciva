@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -30,7 +31,7 @@ const fields: Record<string, string[]> = {
   'This code is wrong or was used already.': ['code'],
 }
 
-function problemFor(reason: unknown, data: FormData): Problem {
+function problemFor(reason: unknown, data: Pick<FormData, 'has'>): Problem {
   const message = (reason instanceof Error && reason.message) || t('That did not work.')
   // The request has already translated the server's sentence.
   const match = Object.entries(fields).find(([sentence]) => fromServer(sentence) === message)
@@ -51,16 +52,14 @@ export function Field({
 
   return (
     <FieldBlock label={label} error={error?.message}>
-      {(field) => (
-        <input ref={ref} name={name} required enterKeyHint="go" {...input} {...field} />
-      )}
+      {(field) => <input ref={ref} name={name} required enterKeyHint="go" {...input} {...field} />}
     </FieldBlock>
   )
 }
 
 /** Changes that matter ask for it again, in case somebody else sits at this device. */
 export const OwnPassword = (
-  props: Pick<InputHTMLAttributes<HTMLInputElement>, 'autoFocus' | 'enterKeyHint'>
+  props: Pick<InputHTMLAttributes<HTMLInputElement>, 'autoFocus' | 'enterKeyHint' | 'onChange'>
 ) => (
   <Field
     label={t('Your own password')}
@@ -70,6 +69,22 @@ export const OwnPassword = (
     {...props}
   />
 )
+
+/** A device connection uses the same password field, but its own dialog buttons. */
+export function ConnectionPassword({ error, clear }: { error: Error | null; clear: () => void }) {
+  // Device polling must not move focus back after the user has left the field.
+  const problem = useMemo(() => error && problemFor(error, new Set(['own'])), [error])
+  return (
+    <FormError.Provider value={problem}>
+      <OwnPassword autoFocus onChange={problem?.name ? clear : undefined} />
+      {problem && !problem.name ? (
+        <p role="alert" className="message message--danger">
+          {problem.message}
+        </p>
+      ) : null}
+    </FormError.Provider>
+  )
+}
 
 /** One change of an account. Only errors without a matching field go above the buttons. */
 export default function AccountForm({

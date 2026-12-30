@@ -23,6 +23,25 @@ Omit `mobile,narrow` to run all seven viewports in sequence. The audit sets
 the browser language to English. Repeat critical steps in German, in both
 themes and with large text as described in the review guide.
 
+## Inventory
+
+With frontend dependencies installed, run from the repository root.
+
+```bash
+node --test tools/ux-audit/inventory.test.js
+node tools/ux-audit/inventory.js > /tmp/arciva-interactions.jsonl
+```
+
+Read one JSON object per source location, with file, line, kind, name and event props.
+Use `route` for entry points, `surface` for candidate dialogs, menus and overlays,
+`control` for controls and component callbacks, `listener` for DOM input listeners
+and `keys` for shortcut and Back hooks. Recreate it for each revision. A shared
+dialog may appear at both its definition and its callers. The scan omits tests
+and the design gallery. Dynamic roles, spread props, imperative controls,
+platform code and OS dialogs need a separate trace. The inventory measures
+source coverage only. The [application review](../../docs/design-system/review-2026-12-30.md)
+gives the task, observed result and remaining checks.
+
 ## What it walks through
 
 | Viewports | Steps |

@@ -1,5 +1,5 @@
-import type { PointerEvent, ReactNode } from 'react'
-import { MinusIcon, PlusIcon } from './icons'
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { ChevronRightIcon, MinusIcon, PlusIcon } from './icons'
 import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
@@ -35,7 +35,86 @@ type ZoomProps = {
   compact?: boolean
   zoom: number
   onZoom: (zoom: number) => void
-} & (SinglePhoto | { onFitAll: () => void })
+} & (SinglePhoto | { onFitAll: () => void; onPan: (dx: number, dy: number) => void })
+
+/** A half-screen step keeps a common area visible for orientation. */
+function PanView({ move, inline }: { move: (dx: number, dy: number) => void; inline: boolean }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const directions = [
+    { key: 'ArrowLeft', label: t('Look left'), dx: -1, dy: 0, turn: 'rotate-180' },
+    { key: 'ArrowUp', label: t('Look up'), dx: 0, dy: -1, turn: '-rotate-90' },
+    { key: 'ArrowDown', label: t('Look down'), dx: 0, dy: 1, turn: 'rotate-90' },
+    { key: 'ArrowRight', label: t('Look right'), dx: 1, dy: 0, turn: '' },
+  ]
+  return (
+    <div
+      data-open={open}
+      className="peer flex shrink-0 items-center gap-1"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={(event) => {
+        if (!open || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+        const direction = directions.find(({ key }) => key === event.key)
+        if (direction) move(direction.dx, direction.dy)
+        else if (event.key === 'Escape') {
+          setOpen(false)
+          trigger.current?.focus({ preventScroll: true })
+        } else return
+        event.preventDefault()
+        event.stopPropagation()
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={t('Move the view')}
+        title={t('Move the view')}
+        aria-expanded={open}
+        className="icon-button icon-button--photo"
+        onClick={() => setOpen(!open)}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="h-5 w-5"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4" />
+        </svg>
+      </button>
+      {open ? (
+        <div
+          role="group"
+          aria-label={t('Move the view')}
+          className={
+            inline
+              ? 'flex gap-1'
+              : 'absolute right-0 bottom-full z-10 mb-1 flex gap-1 rounded-full bg-black/80'
+          }
+        >
+          {directions.map(({ key, label, dx, dy, turn }) => (
+            <button
+              type="button"
+              key={key}
+              aria-label={label}
+              title={label}
+              className="icon-button icon-button--photo"
+              onClick={() => move(dx, dy)}
+            >
+              <ChevronRightIcon className={`h-5 w-5 ${turn}`} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  )
+}
 
 /** A comparison has one set of buttons, without an overview of any one photo. */
 export function ZoomControls(props: ZoomProps) {
@@ -77,7 +156,11 @@ export function ZoomControls(props: ZoomProps) {
   return (
     <div
       data-keep-clear
-      className={comparing && compact ? undefined : `absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2 ${compact && photoOnly ? 'safe-bottom safe-x' : ''}`}
+      className={
+        comparing && compact
+          ? 'relative z-20 max-sm:col-span-full max-sm:row-start-2 max-sm:justify-self-center'
+          : `absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2 ${compact && photoOnly ? 'safe-bottom safe-x' : ''}`
+      }
     >
       {showZoom && zoomed && photo && !compact ? (
         <div
@@ -106,80 +189,105 @@ export function ZoomControls(props: ZoomProps) {
         </div>
       ) : null}
       <div
-        className={
-          compact ? 'phone-bar flex items-center gap-1' : 'flex overflow-hidden rounded-full bg-black/60'
-        }
+        className={`relative flex items-center gap-1 ${compact && !comparing ? 'phone-bar' : ''}`}
       >
-        {showZoom ? (
-          <div
-            role="group"
-            aria-label={t('Zoom')}
-            className={compact ? 'flex items-center gap-1' : 'flex'}
-          >
-            <button
-              type="button"
-              aria-label={t('Zoom out')}
-              title={t('Zoom out (−)')}
-              disabled={!zoomed}
-              onClick={() => onZoom(zoom / PHOTO_ZOOM_STEP)}
-              className={iconButton}
-            >
-              <MinusIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={middleName}
-              title={compact ? middleName : toggle.title}
-              onClick={toggle.run}
-              className={
-                compact
-                  ? 'btn btn--photo min-w-control px-2 tabular-nums'
-                  : `${button} min-w-14 tabular-nums`
-              }
-            >
-              {shown}
-            </button>
-            <button
-              type="button"
-              aria-label={t('Zoom in')}
-              title={t('Zoom in (+)')}
-              disabled={zoom >= maxZoom - 0.001}
-              onClick={() => onZoom(zoom * PHOTO_ZOOM_STEP)}
-              className={iconButton}
-            >
-              <PlusIcon className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        ) : null}
-        {onPhotoOnlyChange ? (
-          <button
-            type="button"
-            aria-label={onlyName}
-            aria-pressed={compact ? undefined : photoOnly}
-            title={
-              compact ? onlyName : photoOnly ? t('Show the controls (F)') : t('Only the photo (F)')
+        {showZoom && zoomed ? (
+          <PanView
+            inline={compact && comparing}
+            move={
+              'onPan' in props
+                ? props.onPan
+                : (dx, dy) => {
+                    const { x, y, width, height } = props.visible
+                    props.onMove(x + (width * (1 + dx)) / 2, y + (height * (1 + dy)) / 2)
+                  }
             }
-            onClick={() => onPhotoOnlyChange(!photoOnly)}
-            className={iconButton}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              {photoOnly ? (
-                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
-              ) : (
-                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-              )}
-            </svg>
-          </button>
+          />
         ) : null}
+        <div
+          className={
+            compact && comparing
+              ? 'flex items-center gap-1 peer-data-[open=true]:hidden'
+              : compact
+                ? 'flex items-center gap-1'
+                : 'flex overflow-hidden rounded-full bg-black/60'
+          }
+        >
+          {showZoom ? (
+            <div
+              role="group"
+              aria-label={t('Zoom')}
+              className={compact ? 'flex items-center gap-1' : 'flex'}
+            >
+              <button
+                type="button"
+                aria-label={t('Zoom out')}
+                title={t('Zoom out (−)')}
+                disabled={!zoomed}
+                onClick={() => onZoom(zoom / PHOTO_ZOOM_STEP)}
+                className={iconButton}
+              >
+                <MinusIcon className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label={middleName}
+                title={compact ? middleName : toggle.title}
+                onClick={toggle.run}
+                className={
+                  compact
+                    ? 'btn btn--photo min-w-control px-2 tabular-nums'
+                    : `${button} min-w-14 tabular-nums`
+                }
+              >
+                {shown}
+              </button>
+              <button
+                type="button"
+                aria-label={t('Zoom in')}
+                title={t('Zoom in (+)')}
+                disabled={zoom >= maxZoom - 0.001}
+                onClick={() => onZoom(zoom * PHOTO_ZOOM_STEP)}
+                className={iconButton}
+              >
+                <PlusIcon className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
+          {onPhotoOnlyChange ? (
+            <button
+              type="button"
+              aria-label={onlyName}
+              aria-pressed={compact ? undefined : photoOnly}
+              title={
+                compact
+                  ? onlyName
+                  : photoOnly
+                    ? t('Show the controls (F)')
+                    : t('Only the photo (F)')
+              }
+              onClick={() => onPhotoOnlyChange(!photoOnly)}
+              className={iconButton}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                {photoOnly ? (
+                  <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+                ) : (
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                )}
+              </svg>
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   )

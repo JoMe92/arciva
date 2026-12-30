@@ -6,7 +6,7 @@ const texts: Texts = {
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',
   Assistant: 'Assistent',
-  'Set up the assistant': 'Assistenten einrichten',
+  'Set up the assistant': 'Assistent – Einrichtung öffnen',
   // features/agent/AskAssistant.tsx
   'Arciva says: “{problem}” What does this mean, and what can I do?':
     'Arciva meldet: „{problem}“ Was bedeutet das, und was kann ich tun?',
@@ -51,6 +51,11 @@ const texts: Texts = {
   'New chat': 'Neuer Chat',
   'Half of the screen': 'Halber Bildschirm',
   Chats: 'Chats',
+  'Loading the chats…': 'Chats werden geladen…',
+  'Loading the conversation…': 'Der Chatverlauf wird geladen…',
+  'Could not load the chats. {message}': 'Die Chats konnten nicht geladen werden. {message}',
+  'Could not load the conversation. {message}':
+    'Der Chatverlauf konnte nicht geladen werden. {message}',
   'One earlier request is not shown.': 'Eine ältere Anfrage wird nicht angezeigt.',
   '{n} earlier requests are not shown.': '{n} ältere Anfragen werden nicht angezeigt.',
   'This chat is in the archive.': 'Dieser Chat ist im Archiv.',
@@ -105,6 +110,7 @@ const texts: Texts = {
   'Move to a project…': 'In ein Projekt verschieben…',
   'Back to the chats': 'Zurück zu den Chats',
   'Archived chats': 'Archivierte Chats',
+  'All chats are in the archive.': 'Alle Chats sind im Archiv.',
   'The archive is empty.': 'Das Archiv ist leer.',
   'No chats yet. Your first request begins one.':
     'Noch keine Chats. Deine erste Anfrage beginnt einen.',

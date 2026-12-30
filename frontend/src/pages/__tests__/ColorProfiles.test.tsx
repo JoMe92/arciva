@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../shared/api/colorProfiles'
+import { getAsset } from '../../shared/api/assets'
 import * as tables from '../../shared/api/lookupTables'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import ColorProfiles from '../ColorProfiles'
@@ -218,6 +219,29 @@ it('downloads, renames and deletes', async () => {
   await waitFor(() => expect(api.deleteColorProfile).toHaveBeenCalledWith('c1'))
 })
 
+it('does not report a lost chart photo during a slow or failed read (FB-16)', async () => {
+  let fail!: (reason: Error) => void
+  vi.mocked(getAsset).mockReturnValueOnce(
+    new Promise((_, reject) => {
+      fail = reject
+    })
+  )
+  vi.mocked(api.fetchColorProfiles).mockResolvedValue([
+    { ...FILM, film: { ...FILM.film!, charts: [{ camera: colors(0.3), camera_photo: 'raw' }] } },
+  ])
+  show('/color-profiles/film/f1')
+  const slot = await screen.findByRole('button', { name: /Change the photo: RAW photo/ })
+  expect(slot).toHaveAccessibleDescription('Reading the filename…')
+  fail(new Error('Unavailable'))
+  const group = screen.getByRole('group', { name: 'RAW photo, exposure 1' })
+  const retry = await within(group).findByRole('button', { name: 'Try again' })
+  expect(slot).toHaveAccessibleDescription('Photo unavailable. Its colors are kept.')
+  fireEvent.click(retry)
+  await waitFor(() => expect(slot).toHaveAccessibleDescription('chart.tif'))
+  expect(getAsset).toHaveBeenNthCalledWith(2, 'raw')
+  expect(api.changeColorProfile).not.toHaveBeenCalled()
+})
+
 it('starts a film profile and opens it', async () => {
   vi.mocked(api.addColorProfile).mockResolvedValue(FILM)
   show()
@@ -246,9 +270,9 @@ it('calculates and saves the profile as soon as an exposure has both photos', as
     await waitFor(() => expect(use).toBeEnabled())
     fireEvent.click(use)
   }
-  await take(/Choose the photo: RAW photo, exposure 1/)
+  await take(/Choose a photo… RAW photo, exposure 1/)
   expect(api.fitFilm).not.toHaveBeenCalled()
-  await take(/Choose the photo: Film, exposure 1/)
+  await take(/Choose a photo… Film, exposure 1/)
 
   expect(await screen.findByText(/On average 1.1, and 7.5/)).toBeInTheDocument()
   const asked = vi.mocked(api.readColorChart).mock.calls
@@ -280,10 +304,54 @@ it('says when a change was not saved, and tries it again', async () => {
   ])
   vi.mocked(api.changeColorProfile).mockRejectedValue(new Error('No connection.'))
   show('/color-profiles/film/f1')
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove exposure 1' }))
+  const remove = await screen.findByRole('button', { name: 'Remove exposure 1' })
+  remove.focus()
+  fireEvent.click(remove)
+  const keep = screen.getByRole('button', { name: 'Keep' })
+  expect(keep).toHaveFocus()
+  expect(screen.getByText(/The photos stay in your library/)).toBeVisible()
+  fireEvent.click(keep)
+  const restored = screen.getByRole('button', { name: 'Remove exposure 1' })
+  expect(restored).toHaveFocus()
+  expect(api.changeColorProfile).not.toHaveBeenCalled()
+  fireEvent.click(restored)
+  fireEvent.click(
+    within(screen.getByRole('alert')).getByRole('button', { name: 'Remove exposure 1' })
+  )
   expect(await screen.findByText(/No connection/)).toBeInTheDocument()
   vi.mocked(api.changeColorProfile).mockResolvedValue(FILM)
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(screen.queryByText(/No connection/)).toBeNull())
   expect(vi.mocked(api.changeColorProfile).mock.lastCall?.[1].film?.charts).toEqual([])
+})
+
+it('waits for the displayed film profile to be saved before making a table', async () => {
+  vi.mocked(api.fetchColorProfiles).mockResolvedValue([
+    { ...FILM, film: { ...FILM.film!, charts: [{ camera: colors(0.3), picture: colors(0.2) }] } },
+  ])
+  vi.mocked(api.changeColorProfile).mockRejectedValueOnce(new Error('No connection.'))
+  show('/color-profiles/film/f1')
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+  const make = screen.getByRole('button', { name: 'Make a lookup table' })
+  expect(make).toBeDisabled()
+  fireEvent.click(make)
+  expect(api.lookupTableOfFilm).not.toHaveBeenCalled()
+  fireEvent.click(retry)
+  await waitFor(() => expect(make).toBeEnabled())
+  fireEvent.click(make)
+  await waitFor(() => expect(api.lookupTableOfFilm).toHaveBeenCalledWith('f1', 'Portra'))
+})
+
+it('retries the film calculation with the same pair of photos', async () => {
+  const charts = [{ camera: colors(0.3), picture: colors(0.2) }]
+  vi.mocked(api.fetchColorProfiles).mockResolvedValue([
+    { ...FILM, film: { ...FILM.film!, charts } },
+  ])
+  vi.mocked(api.fitFilm).mockRejectedValueOnce(new Error('No connection.'))
+  show('/color-profiles/film/f1')
+  const alert = await screen.findByRole('alert')
+  fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText(/On average 1.1, and 7.5/)).toBeInTheDocument()
+  expect(api.fitFilm).toHaveBeenCalledTimes(2)
+  expect(api.fitFilm).toHaveBeenLastCalledWith(charts, 'raw')
 })

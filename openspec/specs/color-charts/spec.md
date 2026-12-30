@@ -71,6 +71,14 @@ The system SHALL calculate a profile from photos of the chart in the same light,
 - **WHEN** a profile is made without RAW photos
 - **THEN** it can become a lookup table, but is not offered for RAW photos
 
+#### Scenario: Protect measured pairs and use the saved result
+- **WHEN** a user removes a measured exposure, retries a failed calculation or makes a lookup table
+- **THEN** removal requires confirmation, retry reuses the chosen charts and a lookup table requires a successfully saved result
+
+#### Scenario: An unavailable source is distinct from lost measurements
+- **WHEN** a saved chart has a photo reference but loading its filename is slow or fails
+- **THEN** the slot shows the pending read or offers to retry that photo and retains its saved colours without claiming the original is gone
+
 ### Requirement: Own profiles
 Calibrations and film profiles SHALL belong to one account, and MUST NOT be visible to others. Users SHALL be able to rename and delete them.
 

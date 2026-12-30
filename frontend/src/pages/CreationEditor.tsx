@@ -626,6 +626,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             beside ? 'w-72 max-w-[48%] border-l lg:w-80' : 'safe-bottom h-[42%] border-t'
           }`}
         >
+          <h2 className="sr-only">{t('Settings')}</h2>
           {missingHere ? (
             <div className="message message--warning space-y-2">
               <p>

@@ -894,11 +894,15 @@ export default function ImageHubBrowser({
     )
     setPicked(null)
     try {
-      await moveToTrash(ids)
-      setNotice({
-        message: t('{value} moved to the trash.', { value: countLabel(ids.length) }),
-        action: () => void undoTrash(ids),
-      })
+      const { changed } = await moveToTrash(ids)
+      setNotice(
+        changed === ids.length
+          ? {
+              message: t('{value} moved to the trash.', { value: countLabel(ids.length) }),
+              action: () => void undoTrash(ids),
+            }
+          : { message: t('The list changed. Check the library and trash.'), failed: true }
+      )
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''
       // They come back, and so does what was selected, for another try.
@@ -915,7 +919,9 @@ export default function ImageHubBrowser({
 
   const undoTrash = async (ids: string[]) => {
     try {
-      await restoreFromTrash(ids)
+      const { changed } = await restoreFromTrash(ids)
+      if (changed !== ids.length)
+        setNotice({ message: t('The list changed. Check the library and trash.'), failed: true })
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''
       setNotice({

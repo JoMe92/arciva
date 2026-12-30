@@ -84,6 +84,10 @@ The installed app SHALL accept photos shared from other apps and SHALL ask for t
 - **WHEN** the connection breaks during the import
 - **THEN** the photos that are missing stay on the page and can be tried again
 
+#### Scenario: An interrupted handoff
+- **WHEN** an older read finishes after a newer one or the phone fails to return or clear the waiting files
+- **THEN** the older result cannot replace the current batch, read errors offer retry and a failed cancellation preserves the destination and inputs
+
 ### Requirement: Capture date from the camera
 The capture date SHALL be the time at which the camera took the photo. The time of the last change SHALL only be used if the file has no other date.
 

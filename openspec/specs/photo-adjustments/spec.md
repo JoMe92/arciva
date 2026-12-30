@@ -444,6 +444,10 @@ A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs 
 - **WHEN** a photo has 50 versions and another one is saved
 - **THEN** it is refused with a message
 
+#### Scenario: A delayed list or save
+- **WHEN** a user names a version before the list arrives, or enters a second name while saving the first
+- **THEN** saving waits for the list so an existing version can be identified, and completion keeps the newer draft and focus
+
 ### Requirement: Readable sliders
 A slider with two directions SHALL rest in the middle for a photo without edits and show 0. Changes SHALL be shown with a sign, up to 100, or in a real unit where there is one. Every slider SHALL have a name for screen readers.
 

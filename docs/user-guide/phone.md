@@ -157,7 +157,7 @@ If you use another email on the new server, choose **Take over photos of another
 - **More albums:** open **⋮ → This phone**. If you remove an album there, no new photos come from it, and those that are in Arciva stay.
 - **Only some photos:** Android 14 and later can give Arciva single photos instead of all. Arciva then shows exactly these, and new ones do not come by themselves. **This phone** and an empty library offer to choose more or to allow all.
 - **Memory cards** are copied to the phone, into the project you name.
-- **From other apps:** share a photo with Arciva and choose a project. If the gallery does not have it yet, it is saved in the album `Arciva/Shared`, unchanged.
+- **From other apps:** share a photo with Arciva and choose a project. If the phone cannot load the shared photos, choose **Try again**. If cancelling fails, your destination stays in place. If the gallery does not have it yet, it is saved in the album `Arciva/Shared`, unchanged.
 - **RAW photos** show the picture that the camera has put into the file. A server develops them.
 
 #### Save your work as a file

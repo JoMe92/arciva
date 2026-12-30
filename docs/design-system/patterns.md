@@ -120,6 +120,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Not arrived | It stays where it was put, says "Not sent." or "Could not …", and has "Try again" |
 
 - **Never lose anything.** What was written, chosen or selected is still there after an error. If something had disappeared already, it comes back, and so does the selection.
+- **Keep the submitted values together** (SAVE-10). For a single decision such as download permission, make all fields that affect it read-only or disabled until it finishes. Restore them with their values on failure. Only offer Cancel during a request when it can prevent the effect. For repeated work such as naming versions, allow a second draft. On success clear only the submitted draft if it is still current. Never move focus from the next task.
+- **Check the reply before offering Undo** (SEL-9, UNDO-1). A count alone cannot identify a subset. When fewer files changed than requested, refresh the list, explain the difference and withhold the inverse for the whole selection. A shortcut or a queued Undo has the same scope as the button.
 - **Never fail silently**, and never only in the console. A failure is a `NoticeBar.tsx` with `failed`, or stands where it happened. It stays until it is closed.
 - **Name what was checked (P7, FB-8, SAVE-4).** In the phone backup, show failed files and files over the size limit separately from those still waiting. Explain missing access or missing counts in Settings and keep **This phone** in reach for details. Once the counts agree, “No uploads pending” applies only to the selected files. A file deleted in Arciva can also leave the queue.
 - **Downloads on a phone** (FB-7, FB-11, SAVE-4). Announce a saved file only after the device confirms it. For a server file, say that the download has started only after permission and the request to the device. Cancelling the mobile data question needs no message. Keep the error and **Try again** in reach of the keyboard inside an open dialog. Retry the same file and check permission again for mobile data.
@@ -165,6 +167,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 Use the [names and states](agents.md#reading-the-screen) of controls to follow a whole task, including failures and recovery (KEY-12).
 
 - Everything works with the keyboard, in the order in which it is seen.
+- Check the page by navigating landmarks, then headings (KEY-7). Include splitters and panels in the work area. Give a group of level-three tools a level-two parent. A visually hidden title may label a work area when the layout already identifies it.
+- Read the control aloud using only its visible label (KEY-10). Include that text in the accessible name, then add the context needed to distinguish duplicates. In **People**, several photos can show the same date. Name the date and the filename.
 - Escape closes the top level only. Arrow keys move in menus, tabs and grids. Enter confirms.
 - The focus ring is `outline-2 outline-offset-2 outline-focus` with `focus-visible:`. Where there is no room it lies inside (`-outline-offset-2`). Never remove it without a replacement.
 - Use the elements of HTML before `role`. A `div` with `onClick` is not a button.

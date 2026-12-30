@@ -101,6 +101,21 @@ it('asks for a name once, and only when it is needed', async () => {
   ])
 })
 
+it('keeps the submitted visitor name until the host answers and allows a correction after failure', async () => {
+  const answer = delay('PUT /me')
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select photo 1' }))
+  await sayName('Jana')
+  const name = screen.getByLabelText(/^Name/)
+  expect(name).toHaveAttribute('readonly')
+  expect(calls.at(-1)).toEqual(['PUT', '/me', { name: 'Jana' }])
+  await answer(json({}, 409))
+  expect(name).toHaveValue('Jana')
+  expect(name).not.toHaveAttribute('readonly')
+  expect(screen.getByRole('alert')).toBeVisible()
+  expect(calls.some(([, path]) => path.startsWith('/marks'))).toBe(false)
+})
+
 it('changes nothing without a name', async () => {
   render(<VisitorPage token="secret" />)
   fireEvent.click(await screen.findByRole('button', { name: 'Select photo 1' }))

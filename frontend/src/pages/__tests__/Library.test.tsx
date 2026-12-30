@@ -102,7 +102,10 @@ const photo = (id: string, projects: string[] = []): ImageHubAsset => ({
   projects: projects.map((title) => ({ project_id: title, title, linked_at: '' })),
 })
 
-function renderLibrary(page = <Library />, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderLibrary(
+  page = <Library />,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
   render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
@@ -142,6 +145,8 @@ describe('Library', () => {
   beforeEach(() => {
     window.innerWidth = 1440
     vi.clearAllMocks()
+    vi.mocked(moveToTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
+    vi.mocked(restoreFromTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
     vi.mocked(fetchFeatures).mockResolvedValue(['photo-source', 'library-order'])
     vi.mocked(fetchAlbums).mockResolvedValue([])
     vi.mocked(fetchLibraryChanges).mockReset().mockResolvedValue(NO_CHANGES)
@@ -1097,6 +1102,17 @@ describe('Library', () => {
     expect(fetchAssets).toHaveBeenCalledTimes(before)
     fireEvent.click(screen.getByRole('link', { name: 'Library' }))
     await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(before + 1))
+  })
+
+  it('does not offer to restore a photo which this action did not trash', async () => {
+    vi.mocked(moveToTrash).mockResolvedValueOnce({ changed: 0 })
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('two'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The list changed.')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
   it('moves selected photos to the trash and brings them back', async () => {

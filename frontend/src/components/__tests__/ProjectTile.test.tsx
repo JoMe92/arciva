@@ -24,6 +24,7 @@ it('opens the project, and a menu with three dots', () => {
     />
   )
   expect(screen.getByText('1 photo')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Open Alps' })).toHaveAccessibleDescription('1 photo')
 
   const dots = screen.getByRole('button', { name: 'Actions for Alps' })
   // Its border would touch the one of the tile.

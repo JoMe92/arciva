@@ -2636,10 +2636,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   /** Each photo keeps its own crop and geometry. */
   const mirrorOpenPhoto = useCallback(
     (axis: MirrorAxis) => {
-      transferEdits(
-        editedIds,
-        axis === 'horizontal' ? t('Mirror') : t('Flip'),
-        (own) => mirrorEdits(own, axis)
+      transferEdits(editedIds, axis === 'horizontal' ? t('Mirror') : t('Flip'), (own) =>
+        mirrorEdits(own, axis)
       )
     },
     [editedIds, transferEdits]
@@ -2696,7 +2694,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const developOpenPhoto = (kind: FilmKind | null, part?: FilmPart) => {
     const chosen = editedPhotos.filter(({ type, onPhone }) => type !== 'VIDEO' && !onPhone)
-    develop(chosen.map((photo) => photo.id), kind, part)
+    develop(
+      chosen.map((photo) => photo.id),
+      kind,
+      part
+    )
   }
   const currentFilm = currentQuickFixState?.film
   // A development can be changed and removed, even if the tools for film are hidden.
@@ -2851,34 +2853,54 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         predicate: ({ queryKey }) => /^(imagehub-|projects$|trash$)/.test(String(queryKey[0])),
       })
     }
-    const remove = async () => {
-      const gone = new Set(ids)
-      setPhotos((prev) => prev.filter((photo) => !gone.has(photo.id)))
-      setSelectionMode((mode) => (mode === 'selected' ? 'empty' : mode))
+    const apply = async (removing: boolean): Promise<boolean> => {
+      if (removing) {
+        const gone = new Set(ids)
+        setPhotos((prev) => prev.filter((photo) => !gone.has(photo.id)))
+        setSelectionMode((mode) => (mode === 'selected' ? 'empty' : mode))
+      }
       try {
         // Edits that are not saved yet belong to the photos in case they come back.
-        await sendNow()
-        await (target === 'trash' ? moveToTrash(ids) : removeFromProject(from, ids))
+        if (removing) await sendNow()
+        const action =
+          target === 'trash'
+            ? removing
+              ? moveToTrash(ids)
+              : restoreFromTrash(ids)
+            : removing
+              ? removeFromProject(from, ids)
+              : restoreToProject(from, ids)
+        const { changed } = await action
         await refreshAssets()
         refreshOthers()
-        return true
+        if (changed === ids.length) return true
+        steps.discard(step)
+        setNotice({
+          message:
+            target === 'trash'
+              ? t('The list changed. Check the library and trash.')
+              : t('The list changed. Check the project and library.'),
+          failed: true,
+        })
       } catch (error) {
-        await fail(error)
-        return false
-      }
-    }
-    const restore = async () => {
-      try {
-        await (target === 'trash' ? restoreFromTrash(ids) : restoreToProject(from, ids))
-        await refreshAssets()
-        refreshOthers()
-      } catch (error) {
+        steps.discard(step)
         await fail(error)
       }
+      return false
     }
-    const step = { description: t('Remove photos'), undo: restore, redo: () => void remove() }
+    // A quick Undo waits for the exact selection to be confirmed. If any
+    // request was partial, no later step may act on the original list.
+    const queue = (removing: boolean) => {
+      pending = pending.then((complete) => complete && apply(removing))
+    }
+    const step = {
+      description: t('Remove photos'),
+      undo: () => queue(false),
+      redo: () => queue(true),
+    }
     pushStep(step)
-    return { notice: { message, step }, removed: remove() }
+    let pending = apply(true)
+    return { notice: { message, step }, removed: pending }
   }
   /** Takes the selected photos out of the project, or out of all of them. */
   const handleRemovePhotos = (target: 'project' | 'trash') => {
@@ -3970,20 +3992,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ) : null,
     [photoOpen, current, visible.length, goTo, usingPhotoTool]
   )
-  const photoPosition = finder.meaning.unanswered || !visible.length
-    ? ''
-    : [
-        isMobileLayout && view === 'grid' && actionCount !== 1
-          ? t('{actionCount} of {length}{soFar} selected', {
-              actionCount,
-              length: visible.length,
-              soFar,
-            })
-          : t('{value} of {value2}', { value: current + 1, value2: visible.length }) + soFar,
-        picked ? t('{picked} picked', { picked }) + soFar : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
+  const photoPosition =
+    finder.meaning.unanswered || !visible.length
+      ? ''
+      : [
+          isMobileLayout && view === 'grid' && actionCount !== 1
+            ? t('{actionCount} of {length}{soFar} selected', {
+                actionCount,
+                length: visible.length,
+                soFar,
+              })
+            : t('{value} of {value2}', { value: current + 1, value2: visible.length }) + soFar,
+          picked ? t('{picked} picked', { picked }) + soFar : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
   const forDraft = (photos: Photo[]): ChosenPhoto[] =>
     photos.map(({ id, aspectRatio, type }) => ({
       id,
@@ -4391,7 +4414,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             {isShortLayout ? null : mobileNav}
           </div>
         ) : (
-          <div
+          <main
             className="flex-1 min-h-0 grid overflow-hidden"
             style={{
               gridTemplateColumns: photoOnly
@@ -4442,10 +4465,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               />
             )}
 
-            <main
-              ref={setContentRef}
-              className="relative flex min-h-0 min-w-0 flex-col bg-surface"
-            >
+            <div ref={setContentRef} className="relative flex min-h-0 min-w-0 flex-col bg-surface">
               {photoOnly ? null : (
                 <div inert={cropping} className={`shrink-0 ${cropping ? 'opacity-40' : ''}`}>
                   <ActiveFilters
@@ -4498,7 +4518,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {cullingBar}
                 </div>
               ) : null}
-            </main>
+            </div>
 
             {photoOnly ? null : (
               <button
@@ -4556,7 +4576,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 onLiveQuickFixChange={handleLiveQuickFixChange}
               />
             )}
-          </div>
+          </main>
         )}
 
         {menuAt && selectedPhotos.length ? (

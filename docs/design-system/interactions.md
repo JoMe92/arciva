@@ -52,7 +52,7 @@ Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `con
 | --- | --- | --- | --- |
 | Next and previous photo in the library and projects | Arrows beside the position below the photo, or a click in the strip | Arrows beside the position in the header, a swipe to the side or a tap in the strip | ← → |
 | Zoom | Wheel, at the place of the pointer; buttons on the photo; double click: 100 %, or back to the whole photo | Zoom buttons, pinch at the place of the fingers or tap twice | + −, and in a project Z like the double click; elsewhere 0 for the whole photo |
-| Move a photo that is zoomed | Drag | Drag | |
+| Move a photo that is zoomed | Drag or use Move the view | Drag or use Move the view | Open Move the view, then arrow keys. Escape returns to its button |
 | Only the photo | Button beside the zoom | Same button or one tap on the photo | F |
 | Without the edits | Hold the button on the photo | Hold the button | Hold B |
 | Before and after side by side | Button on the photo; drag the line | The same | Y; ← → on the line |
@@ -60,6 +60,7 @@ Other inputs in the project grid follow `photo-grid`, `keyboard-shortcuts`, `con
 | Leave | The way back of the screen | The same, or the back of the phone | Escape |
 
 - Zoom goes from the whole photo to its real pixels, and keeps the place under the pointer or the fingers (INPUT-4, specification `mobile-photo-workflow`).
+- In project detail, the library viewer and comparison, **Move the view** appears with the zoom controls once magnified. Each press advances half a visible width or height, stopping at the edge. Arrow keys move the view only while focus is in the open control. Keep the same zoom and the same photos. One set of buttons moves the entire comparison (INPUT-4).
 - The `+` button or key multiplies the current zoom by 1.2, and `−` divides it by 1.2, up to the limits of the photo. The same step applies to all photos in a comparison (INPUT-4).
 - In a project and the library, keep the zoom buttons at the bottom right on a phone too (INPUT-1). The middle button shows the scale and fits a magnified photo. Leave the overview to wide screens. In a comparison, one group zooms all photos together. It sits at the bottom right of the last photo on a desktop and in the header on a phone.
 - The photo follows the finger while it swipes, and the next one is already beside it (MOTION-3).

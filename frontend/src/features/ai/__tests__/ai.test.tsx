@@ -151,6 +151,7 @@ describe('AI', () => {
   })
 
   it('can retry a failed sign-in, cancel just this code and use the command', async () => {
+    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined })
     show(<AiSettings />, CODEX, ['codex-sign-in'])
     const changes: string[] = []
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -166,10 +167,14 @@ describe('AI', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in with ChatGPT' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not start.')
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy code' }))
+    expect(window.getSelection()?.toString()).toBe('ABCD-12345')
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel sign-in' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Use a terminal' }))
     expect(screen.queryByText('ABCD-12345')).toBeNull()
     expect(screen.getByText('codex login')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy command' }))
+    expect(window.getSelection()?.toString()).toBe('codex login')
     expect(changes).toEqual([
       'POST /v1/ai/codex/sign-in',
       'POST /v1/ai/codex/sign-in',

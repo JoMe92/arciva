@@ -185,6 +185,30 @@ describe('Galleries', () => {
     }
   })
 
+  it('keeps download rights consistent with the save in flight and lets the owner retry', async () => {
+    show([gallery()])
+    await choose('Norway', 'Change gallery…')
+    const rights = screen.getByLabelText('Offer a download button')
+    fireEvent.click(rights)
+    let fail!: () => void
+    vi.mocked(request).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = () => reject(new Error('Save failed'))
+        })
+    )
+    expect((await save()).downloads).toBe(true)
+    await screen.findByRole('button', { name: 'Saving…' })
+    expect(rights).toBeDisabled()
+    expect(screen.getByLabelText('Title')).toBeDisabled()
+    fail()
+    await screen.findByText('Save failed')
+    expect(rights).toBeChecked()
+    expect(rights).toBeEnabled()
+    fireEvent.click(rights)
+    expect(rights).not.toBeChecked()
+  })
+
   it('keeps the end unless it is changed', async () => {
     show([gallery()])
     await choose('Norway', 'Change gallery…')

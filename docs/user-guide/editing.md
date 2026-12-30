@@ -289,6 +289,8 @@ Versions always include the whole photo. If you are editing a layer, select the 
 
 To keep a result and try something else, open **Versions**, enter a name and press **Save**. The button is beside **Reset all**: above the tools on a computer, below them on a phone. Then edit on, for example in black and white, and save that under another name. A tap on a version brings all its edits back, with the crop, the repairs and the layers. Undo returns to what you had before, but edits you want to keep for good should be saved as a version first.
 
+If the list cannot load, choose **Try again**. Saving waits until Arciva can check whether your name is already in use. You can type the next name while a save is in progress.
+
 A version belongs to the photo in this project. If you save under a name that already exists, that version is replaced. The original photo stays as it is, and versions need almost no space. A photo can have up to 50.
 
 An export uses the edits that the photo shows at that moment. To export several versions, choose and export one after the other.

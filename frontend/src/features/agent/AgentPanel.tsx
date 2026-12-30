@@ -9,10 +9,13 @@ import {
   type AgentTurn,
 } from '../../shared/api/agent'
 import Disclosure from '../../components/Disclosure'
+import Loading from '../../components/Loading'
+import LoadFailed from '../../components/LoadFailed'
 import { withBase } from '../../shared/api/base'
 import ModalShell from '../../components/modals/ModalShell'
 import { useBack } from '../../shared/back'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { useScrollEdges } from '../../shared/hooks/useScrollEdges'
 import { newId } from '../../shared/newId'
 import { topDialog, useOpenPart, useTopDialog } from '../../shared/openDialogs'
 import { besideChat, trapTab } from '../../shared/trapTab'
@@ -109,7 +112,7 @@ export default function AgentPanel() {
     chats,
     turns,
     earlier,
-    loadError,
+    history,
     working,
     workingIn,
     ask,
@@ -136,6 +139,7 @@ export default function AgentPanel() {
   const archived = current?.archived ?? false
   const guideAt = turns?.findIndex(({ steps }) => readTheGuide(steps)) ?? -1
   const fileRef = useRef<HTMLInputElement>(null)
+  const examplesRef = useScrollEdges<HTMLUListElement>()
   const panelRef = useRef<HTMLElement>(null)
   const usedRef = useRef(false)
   const listRef = useRef<HTMLDivElement>(null)
@@ -254,12 +258,7 @@ export default function AgentPanel() {
     dropUnsent(({ id }) => id === request.id)
     inputRef.current?.focus()
   }
-  const failure =
-    undo.error?.message ??
-    goOn.error?.message ??
-    change.error?.message ??
-    problem ??
-    (turns ? null : loadError?.message)
+  const failure = undo.error?.message ?? goOn.error?.message ?? change.error?.message ?? problem
 
   return (
     <aside
@@ -394,9 +393,24 @@ export default function AgentPanel() {
         }}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
       >
-        {choosing ? (
+        {!(choosing ? chats : turns) ? (
+          history.error ? (
+            <LoadFailed onRetry={() => history.refetch()}>
+              {chats
+                ? t('Could not load the conversation. {message}', {
+                    message: history.error.message,
+                  })
+                : t('Could not load the chats. {message}', { message: history.error.message })}
+            </LoadFailed>
+          ) : chats ? (
+            <Loading>{t('Loading the conversation…')}</Loading>
+          ) : (
+            <Loading>{t('Loading the chats…')}</Loading>
+          )
+        ) : null}
+        {choosing && chats ? (
           <AgentChats
-            chats={chats ?? []}
+            chats={chats}
             current={chat}
             openProject={context.project_id}
             workingIn={workingIn ?? (working ? chat : undefined)}
@@ -527,9 +541,13 @@ export default function AgentPanel() {
             </div>
           ) : null}
           {pictures.length ? (
-            <ul aria-label={t('Attached pictures')} className="flex gap-2 px-1 pb-2">
+            <ul
+              ref={examplesRef}
+              aria-label={t('Attached pictures')}
+              className="scrolls-on flex gap-2 overflow-x-auto px-3 pt-3 pb-2"
+            >
               {pictures.map(({ key, preview, id }, index) => (
-                <li key={key} className="relative">
+                <li key={key} className="relative shrink-0">
                   <img
                     src={preview}
                     alt={t('Example {value}', { value: index + 1 })}
@@ -538,10 +556,11 @@ export default function AgentPanel() {
                   <button
                     type="button"
                     aria-label={t('Remove example {value}', { value: index + 1 })}
+                    title={t('Remove example {value}', { value: index + 1 })}
                     onClick={() => drop(key)}
-                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface text-base leading-none"
+                    className="icon-button absolute -right-2 -top-2"
                   >
-                    ×
+                    <CloseIcon className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </li>
               ))}

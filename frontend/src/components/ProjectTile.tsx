@@ -1,4 +1,5 @@
 import type React from 'react'
+import { useId } from 'react'
 import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
 import CoverPicture from './CoverPicture'
@@ -29,6 +30,7 @@ export default function ProjectTile({
   menuItems: MenuItem[]
   onContextMenu?: (project: Project, event: React.MouseEvent) => void
 }) {
+  const details = useId()
   const cover = project.previewImages?.[0]?.url ?? project.image
   const count = project.assetCount ?? 0
   const client = project.client && project.client !== 'Unassigned' ? project.client : null
@@ -43,6 +45,7 @@ export default function ProjectTile({
         aria-label={[t('Open {title}', { title: project.title }), placeText(place)]
           .filter(Boolean)
           .join(', ')}
+        aria-describedby={details}
         data-testid={`project-card-open-${project.id}`}
         className="block w-full rounded-card text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
       >
@@ -70,6 +73,7 @@ export default function ProjectTile({
         <span className="block py-2.5 pl-3 pr-11">
           <span className="block truncate text-sm font-semibold">{project.title}</span>
           <span
+            id={details}
             // Cut off, a number of only some photos would look like that of all.
             className={`block text-xs text-text-muted ${project.serverMissing ? '' : 'truncate'}`}
           >

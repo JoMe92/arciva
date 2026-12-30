@@ -21,8 +21,8 @@ Only the server writes to the database and to the disk with the photos. A helper
 
 You need the [desktop application](desktop.md) on the computer that should help, in the **same version** as the server.
 
-1. Open Arciva on the server, and choose **Settings → Devices → Show devices → Connect a computer…**. Enter your password. An address and a code appear.
-2. Open Arciva on the other computer, and choose there **Settings → Devices → Show devices**. Go to **Help another Arciva**.
+1. Open Arciva on the server, and choose **Settings → Server → Devices → Show devices → Connect a computer…**. Enter your password. An address and a code appear.
+2. Open Arciva on the other computer, and choose there **Settings → Server → Devices → Show devices**. Go to **Help another Arciva**.
 3. Enter the address and the code, or paste the link of **Copy both as a link**. Choose **Connect**.
 
 The page on the server says when the computer has arrived. The code works once and for 10 minutes.
@@ -33,7 +33,7 @@ The library of the other computer, if it has one, stays as it is. The two are no
 
 ## See what the devices do
 
-**Settings → Devices → Show devices** shows where the photos are, the server, and all helpers. For each kind of work you see what is left, how long it takes, and who has done it.
+**Settings → Server → Devices → Show devices** shows where the photos are, the server, and all helpers. For each kind of work you see what is left, how long it takes, and who has done it.
 
 ![The page with the server, its helpers and the work that is left](user-guide/images/devices.webp "Devices")
 
@@ -81,7 +81,7 @@ A computer that was switched off may start as well, but it helps only once someb
 
 ## On the computer that helps
 
-**Settings → Devices → Show devices → Help another Arciva** has these switches:
+**Settings → Server → Devices → Show devices → Help another Arciva** has these switches:
 
 - **Help:** goes on while the window is closed. It works with low priority, and the computer does not fall asleep while photos are in work. After that it may.
 - **Start with the computer:** helps as soon as you have signed in, without opening Arciva.

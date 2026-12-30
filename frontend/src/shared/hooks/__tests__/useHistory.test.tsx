@@ -29,3 +29,18 @@ it('takes back one step per call and says which, also if calls come fast', () =>
   act(() => result.current.push(step('third')))
   expect(result.current.canRedo).toBe(false)
 })
+
+it('drops a refused step on either side while keeping neighbouring work', () => {
+  const { result } = renderHook(() => useHistory<void>(), { wrapper: StrictMode })
+  const [first, second, third] = [step('first'), step('second'), step('third')]
+  act(() => {
+    result.current.push(first)
+    result.current.push(second)
+    result.current.push(third)
+    result.current.undo()
+    result.current.discard(third)
+    result.current.discard(second)
+  })
+  expect(result.current.last).toBe(first)
+  expect(result.current.canRedo).toBe(false)
+})

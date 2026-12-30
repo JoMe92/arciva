@@ -210,6 +210,61 @@ describe('Where else', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('includes the visible date and filename in the open action (KEY-10)', async () => {
+    const item = match('one', {})
+    vi.mocked(api.fetchMatches).mockResolvedValue({
+      subject: null,
+      matches: [{ ...item, asset: { ...item.asset, created_at: '2025-07-14T09:00:00Z' } }],
+    })
+    show(null, '/where-else/bike')
+    const open = await screen.findByRole('button', { name: /Show one\.jpg/ })
+    expect(open.textContent).toContain('2025')
+    expect(open).toHaveAccessibleName(`${open.textContent}, Show one.jpg`)
+  })
+
+  it('never applies an answer to a hidden comparison selection (SEL-9)', async () => {
+    vi.mocked(api.fetchMatches)
+      .mockResolvedValueOnce({ subject: null, matches: [match('one', {})] })
+      .mockResolvedValue({ subject: null, matches: [match('other', {})] })
+    show(null, '/where-else/bike')
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare with everything' }))
+    const next = await screen.findByRole('button', { name: 'Select other.jpg' })
+    expect(screen.queryByText('1 selected')).toBeNull()
+    fireEvent.click(next)
+    fireEvent.click(screen.getByRole('button', { name: 'The same' }))
+    await waitFor(() => expect(api.answerMatches).toHaveBeenCalledWith('bike', { same: ['other'] }))
+    expect(await screen.findByText('1 photo confirmed.')).toBeVisible()
+  })
+
+  it('keeps the submitted set intact while learning and keeps it for retry (SEL-9)', async () => {
+    vi.mocked(api.fetchMatches).mockResolvedValue({
+      subject: null,
+      matches: [match('one', {}), match('two', {})],
+    })
+    let fail!: (reason: Error) => void
+    vi.mocked(api.answerMatches).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject
+      })
+    )
+    show(null, '/where-else/bike')
+    const one = await screen.findByRole('button', { name: 'Select one.jpg' })
+    const two = screen.getByRole('button', { name: 'Select two.jpg' })
+    fireEvent.click(one)
+    fireEvent.click(screen.getByRole('button', { name: 'The same' }))
+    await waitFor(() => expect(api.answerMatches).toHaveBeenCalledOnce())
+    expect(two).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Compare with everything' })).toBeDisabled()
+    fail(new Error('Unavailable'))
+    await waitFor(() => expect(two).toBeEnabled())
+    expect(one).toHaveAttribute('aria-pressed', 'true')
+    expect(two).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.queryByText('1 selected')).toBeNull()
+  })
+
   it('separates what is certain, and learns from the answers', async () => {
     vi.mocked(api.fetchMatches).mockResolvedValue({
       subject: null,
@@ -400,6 +455,48 @@ describe('People and things', () => {
     await waitFor(() => expect(api.changeSubject).toHaveBeenCalledWith('group', { name: 'anna' }))
     // The page of the one they both are now.
     await waitFor(() => expect(api.fetchSubjectPhotos).toHaveBeenCalledWith('anna', 0))
+  })
+
+  it('retains the first faces when loading more fails and retries the failed page (FB-16)', async () => {
+    vi.mocked(api.fetchUnknownFaces)
+      .mockResolvedValueOnce(page({ subject: null, next_cursor: 3, total: 4 }))
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce(page({ subject: null, photos: [photo('four')], total: 4 }))
+    show(null, '/people/unknown')
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: 'Select one.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    fireEvent.click(retry)
+    expect(await screen.findByRole('button', { name: 'Select four.jpg' })).toBeVisible()
+    expect(api.fetchUnknownFaces).toHaveBeenNthCalledWith(3, 3)
+    expect(screen.getByRole('button', { name: 'Select one.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('prevents a second selection from being cleared by a pending correction', async () => {
+    vi.mocked(api.fetchSubjectPhotos).mockResolvedValue(page({}))
+    let finish!: (result: { others: number }) => void
+    vi.mocked(api.answerPhotos).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve
+      })
+    )
+    show(null, '/people/group')
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Not this person' }))
+    const other = screen.getByRole('button', { name: 'Select two.jpg' })
+    await waitFor(() => expect(api.answerPhotos).toHaveBeenCalledOnce())
+    expect(other).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Select all' })[0]).toBeDisabled()
+    finish({ others: 0 })
+    await waitFor(() => expect(other).toBeEnabled())
   })
 
   it('names unknown faces, and loads more of them', async () => {

@@ -190,6 +190,24 @@ describe('CompareDialog', () => {
     expect(zoomOf('b')).toBe('scale(1)')
   })
 
+  it.each([360, 1440])('moves the zoomed comparison together without dragging at %i', (width) => {
+    vi.stubGlobal('innerWidth', width)
+    show([photo('a'), photo('b'), photo('c'), photo('d')])
+    const shift = (id: string) => pane(id).getByAltText(`${id}.jpg`).parentElement!.style.transform
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    const pan = screen.getByRole('button', { name: 'Move the view' })
+    fireEvent.click(pan)
+    fireEvent.click(screen.getByRole('button', { name: 'Look right' }))
+    for (const id of ['a', 'b', 'c', 'd']) expect(shift(id)).toContain('translate3d(-40px, 0px, 0)')
+    fireEvent.keyDown(pan, { key: 'ArrowDown' })
+    expect(shift('d')).toContain('translate3d(-40px, -40px, 0)')
+    fireEvent.keyDown(pan, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
+    expect(pan).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: /Fit the photos/ }))
+    expect(screen.queryByRole('button', { name: 'Move the view' })).toBeNull()
+  })
+
   it('changes only the photo of the control', () => {
     show([photo('a', { rating: 3 }), photo('b', { rejected: true })])
     expect(pane('a').getByRole('button', { name: 'Pick' })).toHaveTextContent('Pick')
@@ -200,6 +218,33 @@ describe('CompareDialog', () => {
     expect(onChange).toHaveBeenLastCalledWith('a', { rating: 0 })
     fireEvent.click(pane('a').getByRole('button', { name: /out of the comparison/ }))
     expect(onRemove).toHaveBeenCalledExactlyOnceWith('a')
+  })
+
+  it.each([
+    { remove: 'b', next: 'c', width: 360 },
+    { remove: 'c', next: 'b', width: 1440 },
+  ])('keeps keyboard control after removing $remove at $width px', ({ remove, next, width }) => {
+    vi.stubGlobal('innerWidth', width)
+    const items = ['a', 'b', 'c'].map((id) => photo(id))
+    const { rerender } = show(items)
+    const button = pane(remove).getByRole('button', { name: /out of the comparison/ })
+    button.focus()
+    fireEvent.click(button)
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(remove)
+    rerender(
+      <CompareDialog
+        photos={items.filter((item) => item.id !== remove)}
+        adjustments={{}}
+        onChange={onChange}
+        onRemove={onRemove}
+        onClose={onClose}
+      />
+    )
+    expect(screen.getByRole('region', { name: next + '.jpg' })).toContainElement(
+      document.activeElement as HTMLElement
+    )
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('wraps the stars without shrinking their touch targets for four photos', () => {

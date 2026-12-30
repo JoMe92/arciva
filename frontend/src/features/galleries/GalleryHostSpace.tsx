@@ -103,6 +103,7 @@ function DayForm({ atFly, space }: { atFly: boolean; space: Space }) {
   const [wanted, setWanted] = useState<string | null>(null)
   const value = wanted ?? String(now)
   const save = useMutation({
+    mutationKey: GALLERY_SPACE_KEY,
     mutationFn: () => limitGalleryDay(Number(value)),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: GALLERY_SPACE_KEY })
@@ -141,6 +142,7 @@ function DayForm({ atFly, space }: { atFly: boolean; space: Space }) {
             min={1}
             max={1000}
             step={1}
+            disabled={save.isPending}
             value={value}
             onChange={(event) => setWanted(event.target.value)}
             {...field}
@@ -154,7 +156,12 @@ function DayForm({ atFly, space }: { atFly: boolean; space: Space }) {
       ) : null}
       {wanted !== null && wanted !== String(now) ? (
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={() => setWanted(null)} className="btn btn--plain">
+          <button
+            type="button"
+            onClick={() => setWanted(null)}
+            disabled={save.isPending}
+            className="btn btn--plain"
+          >
             {t('Cancel')}
           </button>
           <button type="submit" disabled={save.isPending} className="btn btn--secondary">
@@ -185,6 +192,7 @@ function EnlargeForm({
   const [accepted, setAccepted] = useState(false)
   const [token, setToken] = useState('')
   const enlarge = useMutation({
+    mutationKey: GALLERY_SPACE_KEY,
     mutationFn: () => enlargeGalleryHost({ token: token.trim(), size_gb: size }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: GALLERY_SPACE_KEY })
@@ -220,6 +228,7 @@ function EnlargeForm({
       >
         {(field) => (
           <select
+            disabled={enlarge.isPending}
             value={size}
             onChange={(event) => {
               setSize(Number(event.target.value))
@@ -240,6 +249,7 @@ function EnlargeForm({
         )}
       </Field>
       <FlyToken
+        disabled={enlarge.isPending}
         command={appToken(app)}
         where={t('open the application at fly.io, and create it under “Tokens”.')}
         value={token}
@@ -249,6 +259,7 @@ function EnlargeForm({
         <input
           type="checkbox"
           name="gallery-storage-price"
+          disabled={enlarge.isPending}
           required
           checked={accepted}
           onChange={(event) => setAccepted(event.target.checked)}

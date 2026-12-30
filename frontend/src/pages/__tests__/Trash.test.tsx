@@ -24,23 +24,70 @@ const photo = (id: string) => ({
 })
 
 describe('Trash', () => {
+  let client: QueryClient
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(fetchTrash).mockResolvedValue({
-      assets: [photo('one'), photo('two')],
-      total: 2,
-      next_cursor: null,
-      retention_days: 30,
-    })
+    vi.mocked(restoreFromTrash).mockImplementation(async (ids) => ({ changed: ids.length }))
+    vi.mocked(deleteForGood).mockImplementation(async (ids) => ({
+      changed: ids === 'all' ? 2 : ids.length,
+    }))
+    vi.mocked(fetchTrash)
+      .mockReset()
+      .mockResolvedValue({
+        assets: [photo('one'), photo('two')],
+        total: 2,
+        next_cursor: null,
+        retention_days: 30,
+      })
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <ThemeProvider>
-        <QueryClientProvider client={new QueryClient()}>
+        <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={['/trash']}>
             <Trash />
           </MemoryRouter>
         </QueryClientProvider>
       </ThemeProvider>
     )
+  })
+
+  it('keeps the selection visible and retries the failed cursor when more photos fail', async () => {
+    const one = await screen.findByRole('button', { name: 'Select one.jpg' })
+    fireEvent.click(one)
+    vi.mocked(fetchTrash)
+      .mockResolvedValueOnce({
+        assets: [photo('one'), photo('two')],
+        total: 3,
+        next_cursor: 'more',
+        retention_days: 30,
+      })
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValueOnce({
+        assets: [photo('three')],
+        total: 3,
+        next_cursor: null,
+        retention_days: 30,
+      })
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['trash'] })
+    })
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('button', { name: /^one.jpg/ })).toBeVisible()
+    expect(screen.getByText('1 selected')).toBeVisible()
+    fireEvent.click(retry)
+    expect(await screen.findByRole('button', { name: /^three.jpg/ })).toBeVisible()
+    expect(fetchTrash).toHaveBeenLastCalledWith('more')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('reports the actual restore count without offering to trash unaffected files', async () => {
+    vi.mocked(restoreFromTrash).mockResolvedValueOnce({ changed: 1 })
+    fireEvent.click(await screen.findByRole('button', { name: 'Select one.jpg' }))
+    fireEvent.click(screen.getByRole('button', { name: /^two.jpg/ }))
+    expect(screen.getByText('2 selected')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('1 photo restored.')
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
   it('restores the selected photos', async () => {

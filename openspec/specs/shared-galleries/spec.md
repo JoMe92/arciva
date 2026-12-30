@@ -125,6 +125,10 @@ A gallery SHALL be open to everybody who has its link, without a login. The link
 - **WHEN** a visitor calls any other address of the API
 - **THEN** the answer is the same as without the link
 
+#### Scenario: A submitted name or permission is pending
+- **WHEN** a visitor submits a name or the owner changes download rights
+- **THEN** the form keeps the submitted values until the reply and a failed request allows correction
+
 ### Requirement: Open photo for visitors
 On phones and computers the viewer SHALL show the position in the filtered photos and only the sender name entered for visitors, if any. It SHALL offer a button for each available direction as well as swiping and the arrow keys. Each star SHALL have a touch target of at least 44 × 44 CSS pixels.
 

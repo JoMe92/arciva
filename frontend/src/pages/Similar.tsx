@@ -97,14 +97,26 @@ export default function Similar() {
       return next
     })
 
-  const run = async (action: () => Promise<unknown>, done: typeof notice, failed: string) => {
+  const run = async (
+    action: () => Promise<{ changed: number }>,
+    expected: number,
+    done: typeof notice,
+    failed: string
+  ) => {
     setBusy(true)
     try {
-      await action()
+      const { changed } = await action()
       setMarked(new Set())
       // The library and the projects change too.
       await queryClient.invalidateQueries()
-      setNotice(done)
+      setNotice(
+        changed === expected
+          ? done
+          : {
+              message: t('The list changed. Check the library and trash.'),
+              failed: true,
+            }
+      )
     } catch (error) {
       setNotice({
         message: `${failed} ${error instanceof Error ? error.message : ''}`.trim(),
@@ -120,11 +132,13 @@ export default function Similar() {
     const ids = chosen.flatMap((shot) => shot.asset_ids)
     void run(
       () => moveToTrash(ids),
+      ids.length,
       {
         message: t('{value} moved to the trash.', { value: countLabel(chosen.length) }),
         undo: () =>
           void run(
             () => restoreFromTrash(ids),
+            ids.length,
             { message: t('The photos are back.') },
             t('Could not restore the photos.')
           ),

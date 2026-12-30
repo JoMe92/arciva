@@ -16,6 +16,10 @@ A user SHALL be able to remove the open or selected photos from a project. The p
 - **WHEN** a removed photo is added to the project from the library again
 - **THEN** it has the edits it had before
 
+#### Scenario: Undo while a change is pending
+- **WHEN** the user chooses Undo before a project removal finishes and only some files are confirmed
+- **THEN** the application waits for the reply, reports the changed list and removes this step from Undo and Redo without changing unrelated history
+
 ### Requirement: Move photos to the trash
 A user SHALL be able to move photos to the trash from a project, from the library and from the large view. Photos in the trash SHALL NOT appear in projects, covers, counts, the library or exports.
 
@@ -35,6 +39,10 @@ A user SHALL be able to move photos to the trash from a project, from the librar
 - **WHEN** photos cannot be moved to the trash
 - **THEN** they come back and stay selected, and the message stays with "Try again"
 
+#### Scenario: A pair changes on another device
+- **WHEN** only part of a pair is confirmed while sorting one by one
+- **THEN** Arciva reports the changed list and never sends a request to restore the full pair, even for an Undo already waiting
+
 ### Requirement: Restore from the trash
 The trash SHALL be reachable from the library and SHALL restore photos to the projects they were in, with their edits.
 
@@ -46,12 +54,20 @@ The trash SHALL be reachable from the library and SHALL restore photos to the pr
 - **WHEN** a photo had been removed from a project before it was moved to the trash
 - **THEN** restoring does not bring it back to that project
 
+#### Scenario: Another device has already restored one of the files
+- **WHEN** the server reports fewer restored files than requested
+- **THEN** the notice reports the returned count and does not offer to move the original set back to the trash
+
 ### Requirement: Look at a photo in the trash
 A click or tap on a photo in the trash SHALL show it large, with "Restore" and "Delete for good", and photos SHALL be selected in the same way as in the library. After one of the two, the next photo SHALL be shown.
 
 #### Scenario: Look before deleting
 - **WHEN** a user opens a photo in the trash and chooses "Delete for good"
 - **THEN** a question comes first, and after confirming it the next photo is shown
+
+#### Scenario: The next page fails
+- **WHEN** a user reaches the end of the loaded photos and the next request fails
+- **THEN** the loaded photos and selection remain in view, with a way to retry that page
 
 ### Requirement: Delete for good
 A user SHALL be able to delete selected photos or the whole trash for good after a confirmation. The server SHALL delete photos that have been in the trash for 30 days, or for the configured time.

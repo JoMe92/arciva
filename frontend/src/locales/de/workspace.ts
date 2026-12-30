@@ -874,7 +874,7 @@ const texts: Texts = {
   Breadcrumb: 'Navigationspfad',
   'Thumbnail size': 'Größe der Vorschaubilder',
   'Compare the selected photos (Shift + C)': 'Ausgewählte Fotos vergleichen (Umschalt + C)',
-  'Automatic corrections': 'Automatische Korrekturen',
+  'Auto corrections': 'Auto – automatische Korrekturen',
   'Export {n} photo': '{n} Foto exportieren',
   'Export {n} photos': '{n} Fotos exportieren',
   'Select at least one photo to export': 'Wähle mindestens ein Foto für den Export aus',
@@ -893,6 +893,7 @@ const texts: Texts = {
   'You see the project as you left it. What is new could not be loaded yet.':
     'Du siehst das Projekt so, wie du es verlassen hast. Neues konnte noch nicht geladen werden.',
   // features/workspace/components/VersionsTool.tsx
+  'Loading versions…': 'Versionen werden geladen…',
   'The version could not be saved. {message}':
     'Die Version konnte nicht gespeichert werden. {message}',
   'The version could not be deleted.': 'Die Version konnte nicht gelöscht werden.',
@@ -931,6 +932,11 @@ const texts: Texts = {
   'Status: {status}': 'Status: {status}',
   // features/workspace/components/ZoomControls.tsx
   Zoom: 'Zoom',
+  'Move the view': 'Ausschnitt verschieben',
+  'Look left': 'Weiter nach links',
+  'Look right': 'Weiter nach rechts',
+  'Look up': 'Weiter nach oben',
+  'Look down': 'Weiter nach unten',
   'Fit the photo': 'Foto einpassen',
   'Show the controls': 'Bedienelemente anzeigen',
   'Show the controls (F)': 'Bedienelemente anzeigen (F)',

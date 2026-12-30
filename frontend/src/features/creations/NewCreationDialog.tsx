@@ -144,6 +144,7 @@ export default function NewCreationDialog({
         <SegmentedChoice
           label={t('What it becomes')}
           name="creation-kind"
+          disabled={create.isPending}
           options={KINDS}
           value={kind}
           onChange={chooseKind}
@@ -154,6 +155,7 @@ export default function NewCreationDialog({
             <select
               {...field}
               value={format.id}
+              disabled={create.isPending}
               onChange={({ target }) =>
                 setFormat(FORMATS.find(({ id }) => id === target.value) ?? FORMATS[0])
               }
@@ -190,6 +192,7 @@ export default function NewCreationDialog({
               <select
                 {...field}
                 value={perPage}
+                disabled={create.isPending}
                 onChange={({ target }) => setPerPage(Number(target.value))}
               >
                 {book ? (
@@ -212,6 +215,7 @@ export default function NewCreationDialog({
               label={t('Photo in its place')}
               labelled
               name="creation-fill"
+              disabled={create.isPending}
               options={FILL}
               value={fill ? 'fill' : 'whole'}
               onChange={(value) => setFill(value === 'fill')}
@@ -224,6 +228,7 @@ export default function NewCreationDialog({
             <input
               {...field}
               value={title}
+              disabled={create.isPending}
               maxLength={120}
               onChange={({ target }) => setTitle(target.value)}
               placeholder={t('Untitled')}

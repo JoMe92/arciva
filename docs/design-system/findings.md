@@ -15,6 +15,47 @@ All 37 findings left open by earlier reviews have moved to [Repaired](#repaired)
 
 ## Repaired
 
+### Full application review on 30 December 2026
+
+[Scope, evidence and limits](review-2026-12-30.md). Each rule links to the reproduction.
+
+| No. | Weight | What changed | Rule | Guard |
+| --- | --- | --- | --- | --- |
+| D320 | High | Choosing a project to move a chat to now waits for the destinations and retries a failed list. | [FB-14, FB-16, FB-18](audit-entry.md#findings) | `agent.test.tsx` |
+| D321 | Medium | When the last active chat is archived the list points to the archive. | [FB-19](audit-entry.md#findings) | `agent.test.tsx` |
+| D322 | High | Chat history and individual conversations distinguish waiting, failure and retry from a new chat. | [FB-14, FB-16](audit-entry.md#findings) | `agent.test.tsx` |
+| D323 | Medium | Each example attached to a message has a full removal target. | [SPACE-2, BTN-8](audit-entry.md#findings) | `agent.test.tsx` |
+| D324 | Medium | When copying a helper link, storage command or sign-in code fails, the text can be selected manually. | [FB-8, SAVE-4](audit-entry.md#findings) | `Devices.test.tsx`, `ai.test.tsx` |
+| D325 | Medium | A rejected password receives focus and its own error in both device dialogs. | [FORM-2, FORM-15](audit-entry.md#findings) | `Devices.test.tsx` |
+| D326 | Medium | Instructions for connecting a helper include the Server section of Settings. | [DLG-9, P8](audit-entry.md#findings) | `Devices.test.tsx`, Eye |
+| D330 | High | Removing a comparison pane keeps focus on its neighbour or closes the comparison when one photo remains. | [KEY-1, KEY-2, DLG-7](audit-editing.md#findings) | `CompareDialog.test.tsx` |
+| D331 | High | Saving a version waits for the name check and asks before replacing an existing version. | [P4, FB-16, SAVE-3](audit-editing.md#findings) | `VersionsTool.test.tsx` |
+| D332 | Medium | A late save leaves the next version name and current focus alone. | [SAVE-10, KEY-1](audit-editing.md#findings) | `VersionsTool.test.tsx` |
+| D333 | Medium | Keeping a version returns focus to its Delete action. | [KEY-1, KEY-3](audit-editing.md#findings) | `VersionsTool.test.tsx` |
+| D334 | High | Zoomed photos have direction buttons and scoped arrow keys. The compact comparison keeps removal actions clear. | [INPUT-1, INPUT-4, KEY-1](audit-editing.md#findings) | `ZoomablePhoto.test.tsx`, `CompareDialog.test.tsx`, Eye |
+| D335 | High | The lookup table requires a successful save of the current film profile. | [P7, SAVE-3, BUILD-8](audit-editing.md#findings) | `ColorProfiles.test.tsx` |
+| D336 | Medium | The same chart pair can be calculated again after a failure. | [FB-7, FB-16](audit-editing.md#findings) | `ColorProfiles.test.tsx` |
+| D337 | High | Removing both measurements of an exposure requires an explicit decision. | [UNDO-2, BTN-13](audit-editing.md#findings) | `ColorProfiles.test.tsx` |
+| D340 | High | A failed read of incoming shares offers a retry with the files still waiting. | [FB-16](audit-output.md#findings-and-reproduction) | `Share.test.tsx` |
+| D341 | High | An earlier share request cannot replace a newer batch. Lost-file reports survive. | [SEL-9, BUILD-8](audit-output.md#findings-and-reproduction) | `Share.test.tsx` |
+| D342 | Medium | Cancelling an incoming share blocks competing submissions and restores the destination on failure. | [P7, SAVE-3, SAVE-4](audit-output.md#findings-and-reproduction) | `Share.test.tsx` |
+| D343 | High | Gallery permissions stay fixed until the host answers. | [TRUST-2, SAVE-10](audit-output.md#findings-and-reproduction) | `Galleries.test.tsx` |
+| D344 | Medium | Draft creation keeps title and format together throughout the request. | [SAVE-10, P7](audit-output.md#findings-and-reproduction) | `Creations.test.tsx` |
+| D345 | High | A visitor’s name stays consistent with the first mark submitted under it. | [KEY-12, SAVE-10](audit-output.md#findings-and-reproduction) | `VisitorPage.test.tsx` |
+| D346 | High | Host settings cannot appear cancelled after a change has been sent. | [FB-13, SAVE-8](audit-output.md#findings-and-reproduction) | `GalleryHostSettings.test.tsx` |
+| D350 | High | Changing the comparison scope drops hidden matches from the answer and count. | [SEL-9](review-2026-12-30.md#library-and-navigation) | `things.test.tsx` |
+| D351 | Medium | People and match corrections keep the submitted selection stable and retryable. | [SEL-9, SAVE-10](review-2026-12-30.md#library-and-navigation) | `things.test.tsx` |
+| D352 | High | People and Trash retain earlier results and retry only the failed page. | [FB-16, FB-21](review-2026-12-30.md#library-and-navigation) | `things.test.tsx`, `Trash.test.tsx` |
+| D353 | High | Library, Similar and Trash report partial changes without offering to reverse the entire batch. | [P7, SEL-9, UNDO-1](review-2026-12-30.md#library-and-navigation) | `Library.test.tsx`, `Similar.test.tsx`, `Trash.test.tsx` |
+| D354 | Medium | All four draft editors expose a parent heading for their tools. | [KEY-7](review-2026-12-30.md#library-and-navigation) | `CreationEditor.test.tsx` |
+| D355 | Low | Both workspace splitters belong to the main landmark. | [KEY-7](review-2026-12-30.md#library-and-navigation) | `toolKeys.test.tsx` |
+| D356 | Medium | The name of a photo action includes its visible date and the filename. | [KEY-10](review-2026-12-30.md#library-and-navigation) | `things.test.tsx` |
+| D357 | High | Project history waits for confirmation and discards only the affected step after a partial change. | [SEL-9, UNDO-1](review-2026-12-30.md#library-and-navigation) | `compactSelectionKeys.test.tsx`, `useHistory.test.tsx` |
+| D358 | High | Sorting out a pair never offers to restore both files on a partial reply. | [SEL-9, UNDO-1](review-2026-12-30.md#library-and-navigation) | `SortOut.test.tsx` |
+| D359 | Medium | The accessible names of New, Assistant and Auto include the displayed words in German and English. | [KEY-10](review-2026-12-30.md#library-and-navigation) | `texts.test.ts`, `TopBar.test.tsx` |
+| D360 | Medium | Project tiles and photo controls expose counts, client information and ratings as descriptions. | [KEY-14, KEY-10](review-2026-12-30.md#library-and-navigation) | `ProjectTile.test.tsx`, `clientFeedback.test.tsx` |
+| D361 | Medium | A delayed chart read no longer implies the source photo is gone. The user can retry in the affected slot. | [FB-16, KEY-10](review-2026-12-30.md#library-and-navigation) | `ColorProfiles.test.tsx` |
+
 ### Platform and trust review on 30 December 2026
 
 | No. | Weight | What changed | Rule | Guard |

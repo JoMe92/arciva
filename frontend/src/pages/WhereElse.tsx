@@ -50,7 +50,7 @@ function Matches({ thingId }: { thingId: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [everything, setEverything] = useState(false)
-  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [chosen, setSelected] = useState<Set<string>>(() => new Set())
   const [large, setLarge] = useState<ThingMatch | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
@@ -60,6 +60,9 @@ function Matches({ thingId }: { thingId: string }) {
     refetchOnWindowFocus: false,
   })
   const matches = query.data?.matches ?? []
+  // A wider comparison can have different candidates. Never answer for invisible photos.
+  const available = new Set(matches.map((match) => match.thing_id))
+  const selected = new Set([...chosen].filter((id) => available.has(id)))
   const subject = query.data?.subject
   const name = subject?.name
   const answer = useMutation({
@@ -115,7 +118,12 @@ function Matches({ thingId }: { thingId: string }) {
       main: true,
     },
   ]
-  const picked = { count: selected.size, actions, disabled: answer.isPending }
+  const picked = {
+    count: selected.size,
+    actions,
+    disabled: answer.isPending,
+    onClear: () => setSelected(new Set()),
+  }
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
@@ -148,7 +156,8 @@ function Matches({ thingId }: { thingId: string }) {
             <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not compare the photos. {message}', { message: query.error.message })}
             </LoadFailed>
-          ) : query.isPending && noConnection ? (
+          ) : null}
+          {query.error && !matches.length ? null : query.isPending && noConnection ? (
             <NoConnection />
           ) : query.isPending ? (
             <ComparingPhotos />
@@ -185,6 +194,7 @@ function Matches({ thingId }: { thingId: string }) {
                     side={
                       <button
                         type="button"
+                        disabled={answer.isPending}
                         onClick={() => toggle(ids, !all)}
                         className="btn btn--plain btn--compact"
                       >
@@ -198,6 +208,7 @@ function Matches({ thingId }: { thingId: string }) {
                           key={match.thing_id}
                           photo={match}
                           selected={selected.has(match.thing_id)}
+                          disabled={answer.isPending}
                           onToggle={(on) => toggle([match.thing_id], on)}
                           onOpen={() => setLarge(match)}
                         />
@@ -208,6 +219,7 @@ function Matches({ thingId }: { thingId: string }) {
               })}
               <button
                 type="button"
+                disabled={answer.isPending}
                 aria-pressed={everything}
                 title={t('If the kind was not recognised in another photo')}
                 onClick={() => setEverything(!everything)}

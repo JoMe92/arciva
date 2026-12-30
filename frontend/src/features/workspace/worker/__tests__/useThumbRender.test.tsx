@@ -11,7 +11,7 @@ const renders = vi.hoisted(() => [] as unknown[]) as Render[]
 
 vi.mock('../client', () => ({
   renderPixels: (
-    pixels: { drawn: string },
+    pixels: { bitmap: { url: string } },
     assetId: string,
     adjustments: { exposure: { exposure: number } }
   ) =>
@@ -20,12 +20,13 @@ vi.mock('../client', () => ({
       renders.push({
         assetId,
         exposure,
-        finish: () => act(async () => resolve(picture(`${pixels.drawn}:${exposure}`))),
+        finish: () => act(async () => resolve(picture(`${pixels.bitmap.url}:${exposure}`))),
       })
     }),
 }))
 
-import { useThumbRender } from '../useThumbRender'
+import { ImageHistory, RecentImages } from '../../../../shared/recentImages'
+import { renderThumb, useThumbRender } from '../useThumbRender'
 
 const edits = (exposure: number) => ({ exposure: { exposure } })
 const show = (assetId: string, exposure: number | null, url: string | null = `/${assetId}`) =>
@@ -50,22 +51,10 @@ describe('useThumbRender', () => {
     )
     vi.stubGlobal('createImageBitmap', async (url: string) => ({
       url,
-      width: 1,
-      height: 1,
+      width: url.startsWith('/large') ? 4608 : 1,
+      height: url.startsWith('/large') ? 5120 : 1,
       close: () => undefined,
     }))
-    vi.stubGlobal(
-      'OffscreenCanvas',
-      class {
-        getContext = () => {
-          let drawn = ''
-          return {
-            drawImage: ({ url }: { url: string }) => (drawn = url),
-            getImageData: () => picture(drawn, drawn.startsWith('/large') ? 90 : 0),
-          }
-        }
-      }
-    )
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -206,6 +195,61 @@ describe('useThumbRender', () => {
       expect(renders[index].assetId).toBe(id)
       await renders[index].finish()
     }
+  })
+
+  it('does not replace a cached undo with an older render that finished later', async () => {
+    const { result, rerender } = show('undo', 0.1)
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    rerender({ exposure: 0.2, url: '/undo' })
+    await waitFor(() => expect(renders).toHaveLength(2))
+    rerender({ exposure: 0.1, url: '/undo' })
+    await renders[1].finish()
+    expect(result.current).toMatchObject({ drawn: '/undo:0.1' })
+    expect(show('undo', 0.1).result.current).toMatchObject({ drawn: '/undo:0.1' })
+    expect(renders).toHaveLength(2)
+  })
+
+  it('shares an in-flight file with the open photo even when its tile leaves', async () => {
+    const tile = show('shared', 0.1, '/slow-open')
+    const open = renderThumb('shared', '/slow-open', edits(0.2), new AbortController().signal)
+    tile.unmount()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(fetch).mock.calls[0][1]!.signal!.aborted).toBe(false)
+    await act(async () => slow['/slow-open']())
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    expect(await open).toMatchObject({ drawn: '/slow-open:0.2' })
+  })
+
+  it('does not reuse another account, size or file version, even at the same asset id', async () => {
+    const first = new RecentImages('first')
+    const second = new RecentImages('second')
+    let history = first
+    const { result, rerender } = renderHook(
+      ({ url, edge }) => useThumbRender('same', url, edits(0.1), true, { edge }),
+      {
+        initialProps: { url: '/photo?v=1#fragment', edge: 60 },
+        wrapper: ({ children }) => <ImageHistory value={history}>{children}</ImageHistory>,
+      }
+    )
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    expect(result.current).toMatchObject({ drawn: '/photo?v=1#fragment:0.1' })
+    for (const [index, [account, edge, version]] of (
+      [
+        [second, 60, 1],
+        [second, 120, 1],
+        [second, 120, 2],
+      ] as const
+    ).entries()) {
+      history = account
+      rerender({ url: '/photo?v=' + version + '#fragment', edge })
+      expect(result.current).toBeNull()
+      await waitFor(() => expect(renders).toHaveLength(index + 2))
+      await renders[index + 1].finish()
+    }
+    expect(fetch).toHaveBeenCalledTimes(4)
   })
 
   it('keeps the files of many small photos, but only some of large ones', async () => {

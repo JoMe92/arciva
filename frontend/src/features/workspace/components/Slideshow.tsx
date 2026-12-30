@@ -8,7 +8,7 @@ import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { onPhotoId } from '../../../shared/library'
 import { WHOLE } from '../../hub/components/ZoomablePhoto'
-import type { QuickFixState } from '../quickFixState'
+import type { EditSource } from '../edits/projectEdits'
 import type { Photo } from '../types'
 import ProjectPhoto from './ProjectPhoto'
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from './icons'
@@ -41,7 +41,7 @@ export function Slideshow({
   /** False while more photos may come. */
   complete?: boolean
   startId?: string
-  adjustments: Record<string, QuickFixState | undefined>
+  adjustments: EditSource
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -215,7 +215,7 @@ export function Slideshow({
           >
             <ProjectPhoto
               photo={photo}
-              state={adjustments[photo.id]}
+              state={adjustments.get(photo.id)}
               previous={shown ? neighbour(previous) : null}
               next={shown ? neighbour(next) : null}
               onSwipe={(delta) => show(delta > 0 ? next : previous)}

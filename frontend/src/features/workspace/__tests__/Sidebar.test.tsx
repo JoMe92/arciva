@@ -33,11 +33,13 @@ function show(selectedDateKey: string | null = null) {
 }
 
 function sidebar({
+  dateTree = dates,
   selectedDateKey = null,
   onSelectDate = vi.fn(),
   collapsed = false,
   drafts,
 }: {
+  dateTree?: DateTreeYearNode[]
   selectedDateKey?: string | null
   onSelectDate?: () => void
   collapsed?: boolean
@@ -45,7 +47,7 @@ function sidebar({
 }) {
   return (
     <Sidebar
-      dateTree={dates}
+      dateTree={dateTree}
       projectOverview={null}
       onRenameProject={vi.fn()}
       onProjectOverviewChange={vi.fn()}
@@ -138,4 +140,57 @@ it('keeps focus on the section and follows motion changes while the project stay
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('reuses unchanged dates but selects through the current handler and shows new counts', () => {
+  const count = vi.fn(() => 5)
+  const dateTree = [
+    {
+      ...dates[0],
+      get count() {
+        return count()
+      },
+    },
+  ]
+  const first = vi.fn()
+  const { rerender } = render(sidebar({ dateTree, onSelectDate: first }))
+  expect(count).toHaveBeenCalled()
+  count.mockClear()
+
+  const current = vi.fn()
+  rerender(sidebar({ dateTree, onSelectDate: current }))
+  expect(count).not.toHaveBeenCalled()
+  fireEvent.click(button('Months of 2026'))
+  count.mockClear()
+  fireEvent.click(button('Days of August'))
+  expect(count).not.toHaveBeenCalled()
+  fireEvent.click(button(/^2026-08-15/))
+  expect(first).not.toHaveBeenCalled()
+  expect(current).toHaveBeenCalledWith(august.days[0])
+
+  rerender(sidebar({ dateTree: [{ ...dates[0], count: 8 }], selectedDateKey: august.days[0].id }))
+  expect(button(/^2026 ?8$/)).toBeInTheDocument()
+  expect(button(/^2026-08-15/)).toHaveAttribute('aria-current', 'date')
+})
+
+it('reveals a selected day when it arrives and respects closing its month afterwards', () => {
+  const selectedDateKey = august.days[0].id
+  const { rerender } = render(sidebar({ selectedDateKey, dateTree: [] }))
+  rerender(sidebar({ selectedDateKey }))
+  expect(button(/^2026-08-15/)).toHaveAttribute('aria-current', 'date')
+
+  fireEvent.click(button('Days of August'))
+  rerender(sidebar({ selectedDateKey, dateTree: [...dates] }))
+  expect(button('Days of August')).toHaveAttribute('aria-expanded', 'false')
+})
+
+it('remembers open months when closing a year and reopening it', () => {
+  show()
+  fireEvent.click(button('Months of 2026'))
+  fireEvent.click(button('Days of August'))
+  fireEvent.click(button('Months of 2026'))
+  expect(screen.queryByRole('button', { name: /^2026-08-15/ })).toBeNull()
+  fireEvent.click(button('Months of 2026'))
+  expect(button('Days of August')).toHaveAttribute('aria-expanded', 'true')
+  expect(button(/^2026-08-15/)).toBeInTheDocument()
 })

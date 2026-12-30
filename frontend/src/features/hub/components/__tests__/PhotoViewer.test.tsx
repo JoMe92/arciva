@@ -107,6 +107,47 @@ it.each([
   expect(screen.queryByRole('group', { name: 'Image paginator' })).toBeNull()
 })
 
+it('steps between loaded neighbours after a jump in a large library', () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client.setQueryData(AI_KEY, { installed: true, enabled: true })
+  const tiles = groupAssetsByPair([
+    { ...nextPhoto, asset_id: '1', original_filename: 'a.jpg', preview_url: '/a.jpg' },
+    nextPhoto,
+    { ...nextPhoto, asset_id: '3', original_filename: 'c.jpg', preview_url: '/c.jpg' },
+  ])
+  function Viewer() {
+    const [index, setIndex] = useState(10_000)
+    return (
+      <PhotoViewer
+        tiles={tiles}
+        tileAt={(i) => tiles[i - 9999]}
+        index={index}
+        total={100_000}
+        onIndexChange={setIndex}
+        onDelete={vi.fn()}
+        onClose={vi.fn()}
+      />
+    )
+  }
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <Viewer />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const arrows = within(screen.getByRole('group', { name: 'Image paginator' }))
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('b.jpg')
+  fireEvent.click(arrows.getByRole('button', { name: 'Next photo' }))
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('c.jpg')
+  expect(arrows.getByRole('button', { name: 'Next photo' })).toBeDisabled()
+  fireEvent.click(arrows.getByRole('button', { name: 'Previous photo' }))
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('b.jpg')
+  fireEvent.click(arrows.getByRole('button', { name: 'Previous photo' }))
+  expect(screen.getByRole('dialog')).toHaveAccessibleName('a.jpg')
+  expect(arrows.getByRole('button', { name: 'Previous photo' })).toBeDisabled()
+})
+
 it('says with words what can be done with the photo', () => {
   show()
   const words = ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)

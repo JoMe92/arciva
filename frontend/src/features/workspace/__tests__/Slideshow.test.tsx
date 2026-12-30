@@ -24,7 +24,9 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
   <QueryClientProvider client={client}>{children}</QueryClientProvider>
 )
 const start = (props: Partial<React.ComponentProps<typeof Slideshow>> = {}) =>
-  render(<Slideshow photos={PHOTOS} adjustments={{}} onClose={onClose} {...props} />, { wrapper })
+  render(<Slideshow photos={PHOTOS} adjustments={new Map()} onClose={onClose} {...props} />, {
+    wrapper,
+  })
 const shown = () => screen.getByRole('img').getAttribute('alt')
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 const press = (key: string) => fireEvent.keyDown(screen.getByRole('dialog'), { key })
@@ -132,7 +134,9 @@ describe('Slideshow', () => {
 
   it('stays at the same photo when others are loaded', () => {
     const { rerender } = start({ startId: 'b' })
-    rerender(<Slideshow photos={[photo('new'), ...PHOTOS]} adjustments={{}} onClose={onClose} />)
+    rerender(
+      <Slideshow photos={[photo('new'), ...PHOTOS]} adjustments={new Map()} onClose={onClose} />
+    )
     expect(shown()).toBe('b.jpg')
     expect(screen.getByText('3 of 4')).toBeInTheDocument()
   })

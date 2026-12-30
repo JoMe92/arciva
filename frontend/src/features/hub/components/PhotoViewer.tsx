@@ -10,6 +10,7 @@ import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
 import { PHOTO_ZOOM_STEP } from '../../../shared/photoPixels'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { trapTab } from '../../../shared/trapTab'
+import { ImageHistory } from '../../../shared/recentImages'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
 import { AgentButton } from '../../agent/Agent'
@@ -51,6 +52,7 @@ const neighbour = (tile: HubTile | undefined) => {
 
 type PhotoViewerProps = {
   tiles: HubTile[]
+  tileAt?: (index: number) => HubTile | undefined
   index: number
   /** Photos in the source, including those that are not loaded yet. */
   total: number
@@ -77,6 +79,7 @@ type ViewerAction = BarAction & { shortcut?: string; separated?: boolean }
 /** Shows one photo of the library or the trash on the whole screen, with its projects. */
 export default function PhotoViewer({
   tiles,
+  tileAt,
   index,
   total,
   onIndexChange,
@@ -98,10 +101,11 @@ export default function PhotoViewer({
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const asking = useAgentOpen()
-  const tile = useKnownTile(tiles[index])
+  const at = (position: number) => (tileAt ? tileAt(position) : tiles[position])
+  const tile = useKnownTile(at(index)!)
   const { primary: photo } = tile
-  const previous = useKnownTile(tiles[index - 1] as HubTile | undefined)
-  const next = useKnownTile(tiles[index + 1] as HubTile | undefined)
+  const previous = useKnownTile(at(index - 1))
+  const next = useKnownTile(at(index + 1))
   const inTrash = Boolean(onRestore)
   const isVideo = photo.type === 'VIDEO'
   // Some things need the server, which does not have a photo of the phone yet.
@@ -114,8 +118,9 @@ export default function PhotoViewer({
     placeholder: photo.placeholder,
   }
   const preview = useBestPicture(pictureSizes) ?? null
+  const cached = React.useContext(ImageHistory).get(pictureSizes.thumb)
   const placeholder =
-    preview === pictureSizes.preview ? (pictureSizes.grid ?? pictureSizes.thumb) : preview
+    preview === pictureSizes.preview ? (cached ?? pictureSizes.grid ?? pictureSizes.thumb) : preview
   const onExport = canDo('server-export', photo) ? given.onExport : undefined
   const onTurn = canDo('turn', photo) ? given.onTurn : undefined
   const changes = canDo('details', photo) ? given : {}
@@ -127,8 +132,8 @@ export default function PhotoViewer({
   } | null>(null)
   // A video has controls of its own.
   const photoOnly = photoOnlyWanted && !isVideo
-  const hasPrevious = index > 0
-  const hasNext = index < tiles.length - 1
+  const hasPrevious = Boolean(previous)
+  const hasNext = Boolean(next)
 
   const step = (delta: number) => {
     if (delta < 0 ? hasPrevious : hasNext) onIndexChange(index + delta)
@@ -140,14 +145,6 @@ export default function PhotoViewer({
     dialogRef.current?.focus()
     return () => previous?.focus({ preventScroll: true })
   }, [])
-
-  // The neighbours are loaded ahead, so stepping shows them at once.
-  useEffect(() => {
-    for (const tile of [next, previous]) {
-      const url = withBase(tile?.primary.preview_url)
-      if (url) new Image().src = url
-    }
-  }, [next, previous])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
@@ -300,8 +297,16 @@ export default function PhotoViewer({
   // Beside the chat there is no room for words.
   const small = compact || narrow
   const buttonClass = `btn btn--photo ${small ? 'w-control px-0' : ''}`
+  // After a jump the absolute index can exceed the number of loaded photos.
+  // Give the arrows just the current photo and its loaded neighbours.
+  const stepIndex = Number(hasPrevious)
   const steps = photoOnly ? null : (
-    <PhotoSteps index={index} count={tiles.length} onChange={onIndexChange} onPhoto />
+    <PhotoSteps
+      index={stepIndex}
+      count={stepIndex + 1 + Number(hasNext)}
+      onChange={(to) => step(to - stepIndex)}
+      onPhoto
+    />
   )
 
   return createPortal(
@@ -450,9 +455,7 @@ export default function PhotoViewer({
           {photo.exported
             ? t('Imported export without project edits.')
             : t('Original without project edits.')}{' '}
-          {compact
-            ? t('Choose a project under More.')
-            : t('Choose a project to see its version.')}
+          {compact ? t('Choose a project under More.') : t('Choose a project to see its version.')}
         </p>
       ) : null}
       {photo.on_phone && (photo.type === 'RAW' || !photo.projects?.length || !needsServer()) ? (

@@ -21,7 +21,7 @@ function setup(answer: Record<string, object> | Error, states: Record<string, Qu
       if (answer instanceof Error) throw answer
       return Object.fromEntries(Object.entries(answer).filter(([id]) => ids.includes(id)))
     }),
-    statesRef: { current: states },
+    statesRef: { current: new Map(Object.entries(states)) },
     apply: vi.fn(),
     save: vi.fn(async () => true),
     inOrder: (task: () => void | Promise<void>) => void task(),
@@ -60,11 +60,11 @@ describe('useAutoAdjust', () => {
   it('corrects a photo in one step that can be undone', async () => {
     const { run, apply, pushStep, notify } = setup({ a: DARK })
     await run(['a'], 'all')
-    expect(apply.mock.lastCall![0].a.exposure.exposure).toBe(0.5)
+    expect(apply.mock.lastCall![0].first.state.exposure.exposure).toBe(0.5)
     expect(pushStep).toHaveBeenCalledOnce()
     expect(notify.mock.lastCall![0].message).toBe('Corrected: exposure, white balance, horizon.')
     pushStep.mock.lastCall![0].undo()
-    expect(apply.mock.lastCall![0].a).toEqual(createDefaultQuickFixState())
+    expect(apply.mock.lastCall![0].first.state).toEqual(createDefaultQuickFixState())
   })
 
   it('says so when there is nothing to correct', async () => {
@@ -106,7 +106,7 @@ describe('useAutoAdjust', () => {
     const { message, step } = notify.mock.lastCall![0]
     expect(message).toBe('Straightened by 2°.')
     step.undo()
-    expect(apply.mock.lastCall![0].a).toEqual(createDefaultQuickFixState())
+    expect(apply.mock.lastCall![0].first.state).toEqual(createDefaultQuickFixState())
 
     const own = createDefaultQuickFixState()
     own.crop.rect = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
@@ -116,7 +116,7 @@ describe('useAutoAdjust', () => {
       'Straightened by 2°, in place of your crop.'
     )
     cropped.notify.mock.lastCall![0].step.undo()
-    expect(cropped.apply.mock.lastCall![0].a).toEqual(own)
+    expect(cropped.apply.mock.lastCall![0].first.state).toEqual(own)
 
     const again = setup({ a: DARK }, { a: withSuggestion(own, DARK, 'auto_crop') })
     await again.run(['a'], 'auto_crop', true)

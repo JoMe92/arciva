@@ -42,6 +42,7 @@ from backend.desktop.server import (
     listen,
     who_answers,
 )
+from backend.desktop.window import before_show
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -154,15 +155,17 @@ def _serve(data_dir: Path, host: str, port: int) -> int:
         return 1
     server = DesktopServer(sock, data_dir, network_port=None)
     server.start()
-    print(f"Arciva runs at http://localhost:{port}", flush=True)
-    if host in ("127.0.0.1", "localhost"):
-        print(
-            "Only this computer can open it. For other devices, run "
-            f"`tailscale serve --bg {port}`, or see docs/desktop.md.",
-            flush=True,
-        )
-    _wait_for_end(server)
-    server.stop()
+    try:
+        print(f"Arciva runs at http://localhost:{port}", flush=True)
+        if host in ("127.0.0.1", "localhost"):
+            print(
+                "Only this computer can open it. For other devices, run "
+                f"`tailscale serve --bg {port}`, or see docs/desktop.md.",
+                flush=True,
+            )
+        _wait_for_end(server)
+    finally:
+        server.stop()
     return 0
 
 
@@ -211,6 +214,7 @@ def _show(
         # Otherwise pywebview forbids it on the whole page, and nothing can be copied.
         text_select=True,
     )
+    window.events.before_show += before_show
     if sys.platform in ("win32", "linux"):
         protect_close(window)
     if folders:
@@ -290,29 +294,31 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
             sock, data_dir, network_port=port, folders=folders, update=update
         )
         server.start()
-    url = f"http://127.0.0.1:{local_port}"
-    if browser or not _show(url, data_dir, check, folders, update):
-        if check:
-            return 1
-        webbrowser.open(url)
+    try:
+        url = f"http://127.0.0.1:{local_port}"
+        if browser or not _show(url, data_dir, check, folders, update):
+            if check:
+                return 1
+            webbrowser.open(url)
+            if server:
+                print(f"Arciva runs at {url}. Press Ctrl+C to end it.", flush=True)
+                _wait_for_end(server)
+    finally:
         if server:
-            print(f"Arciva runs at {url}. Press Ctrl+C to end it.", flush=True)
-            _wait_for_end(server)
-    if server:
-        server.stop()
+            server.stop()
         if update and not update.install:
             update.discard()
-        elif update:
-            try:
-                if server.wait(0):
-                    raise OSError("The server is still running.")
-                update.finish(data_dir, port)
-            except OSError:
-                _tell(
-                    "Could not install the update. Start Arciva and try again.",
-                    in_window=True,
-                )
-                return 1
+    if server and update and update.install:
+        try:
+            if server.wait(0):
+                raise OSError("The server is still running.")
+            update.finish(data_dir, port)
+        except OSError:
+            _tell(
+                "Could not install the update. Start Arciva and try again.",
+                in_window=True,
+            )
+            return 1
     return 0
 
 

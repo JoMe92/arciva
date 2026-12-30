@@ -34,6 +34,10 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     private val shared = SharedPhotos(context)
     private val library = LibraryPictures(context)
 
+    fun showPreviews(visible: Boolean) = library.showPreviews(visible)
+
+    fun stopPreviews() = library.stopPreviews()
+
     /** Runs on a thread of its own, so waiting for the network is fine. */
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         if (parked != Server.isParked(context)) return answer(504, "Gateway Timeout", NO_SERVER)
@@ -45,6 +49,13 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         if (!WayOut.isSettled()) return notShown(request, R.string.page_not_closed)
         // Photos of the phone and the login are only for the interface and its server.
         val asked = ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}")
+        // A page may outlive its login or a change of server. A region never goes to the network.
+        if (path.startsWith(LibraryPictures.REGIONS)) {
+            if (asked != (origin ?: Server.NONE) || page != asked || request.method != "GET" || request.isForMainFrame) {
+                return answer(404, "Not Found", "There is nothing at this address.")
+            }
+            return library.answer(request.url)
+        }
         // These also work without a server.
         if (asked == (origin ?: Server.NONE)) {
             if (path.startsWith(LibraryPictures.PATH)) return library.answer(request.url)

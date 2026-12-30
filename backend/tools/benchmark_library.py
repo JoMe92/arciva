@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import gzip
 import json
 import os
 import random
@@ -204,7 +206,8 @@ def _requests(project: str) -> dict[str, str]:
     return {
         "library, first page": f"{hub}/assets?mode=all&limit=500",
         "library, all as compact list": f"{hub}/assets/compact?mode=all",
-        "library, 5000 in the middle": f"{hub}/assets?mode=all&limit=5000&cursor=150000",
+        "library, 5000 in the middle": f"{hub}/assets?mode=all&limit=5000"
+        "&cursor=150000",
         "library, filter by stars": f"{hub}/assets?mode=all&limit=500&"
         + filters(ratings=[4]),
         "library, search for a word": f"{hub}/assets?mode=all&limit=500&"
@@ -225,6 +228,48 @@ def _requests(project: str) -> dict[str, str]:
     }
 
 
+async def _jumps(client: Any, rounds: int) -> None:
+    """Compare the second transfer and a direct jump, including ID verification."""
+    path = "/v1/image-hub/assets"
+    first = await client.get(path, params={"mode": "all", "limit": 100})
+    page = first.raise_for_status().json()
+    revision = page["window_revision"]
+    total = page["total"]
+    at = total * 9 // 10
+
+    async def read(name: str, suffix: str, repeat: int, **params: Any) -> dict:
+        times = []
+        for _ in range(repeat):
+            start = time.perf_counter()
+            answer = await client.get(path + suffix, params={"mode": "all", **params})
+            times.append((time.perf_counter() - start) * 1000)
+            answer.raise_for_status()
+        size = len(gzip.compress(answer.content, compresslevel=6))
+        print(
+            f"{name}: {statistics.median(times):.1f} ms median of {repeat},"
+            f" {size:,} bytes gzip",
+            flush=True,
+        )
+        return answer.json()
+
+    overview = await read(
+        "First window with directory build",
+        "/window",
+        1,
+        revision=revision,
+        at=100,
+        overview=True,
+    )
+    jump = await read("Jump to 90%", "/window", rounds, revision=revision, at=at)
+    rest = await read("Compact remainder", "/compact", 1, cursor=100)
+    ids = base64.b64decode(rest["ids"])
+    for part in (overview, jump):
+        offset = (part["start"] - 100) * 16
+        actual = b"".join(uuid.UUID(p["asset_id"]).bytes for p in part["assets"])
+        assert len(actual) == 128 * 16 and actual == ids[offset : offset + len(actual)]
+    print(f"{total:,} photos, {len(overview['dates'])} sample dates, IDs verified")
+
+
 async def _measure(only: str | None, rounds: int) -> None:
     from httpx import ASGITransport, AsyncClient
 
@@ -240,6 +285,9 @@ async def _measure(only: str | None, rounds: int) -> None:
     transport = ASGITransport(app=app)
 
     async with AsyncClient(transport=transport, base_url="http://localhost") as client:
+        if only == "jumps":
+            await _jumps(client, rounds)
+            return
         print(f"{'':32}{'first':>9}{'median':>9}{'fastest':>9}{'size':>10}")
         for name, url in _requests(project).items():
             if only and only not in name:

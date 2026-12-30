@@ -6,7 +6,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import Select, bindparam, func, select
+from sqlalchemy import Select, bindparam, select
 from sqlalchemy.orm import load_only
 from sqlalchemy.orm.exc import StaleDataError
 from sqlalchemy.sql.base import ExecutableOption
@@ -90,12 +90,7 @@ async def list_changes(
     changes = await library.find_changes(
         db, user_id=user_id, since=since, project_id=project_id
     )
-    total = await db.scalar(
-        select(func.count()).where(
-            models.ProjectAsset.project_id == project_id,
-            assets_service.not_a_stand_in(models.ProjectAsset.asset_id),
-        )
-    )
+    total = await library.project_total(db, user_id, project_id)
     items = b"[]"
     if changes.ids:
         items = await assets_service.photo_list_json(
@@ -103,7 +98,7 @@ async def list_changes(
         )
     answer = schemas.ProjectChanges(
         items=[],
-        total=total or 0,
+        total=total,
         **{name: getattr(changes, name) for name in schemas.PhotoChanges.model_fields},
     )
     body = answer.model_dump_json().encode().replace(b"[]", items, 1)
@@ -137,7 +132,7 @@ async def change_source(
     if body.source == photo_source.PHONE:
         await photo_kinds.sort_photos(db, current_user.id, before)
         await db.commit()
-    # These have waited for this answer since they came. All others were asked about once.
+    # Only these photos have waited for the answer since they arrived.
     if body.source != photo_source.UNKNOWN:
         unknown = [id_ for id_, old in before.items() if old == photo_source.UNKNOWN]
         await photo_analysis.queue_answered(db, current_user.id, unknown)
@@ -612,6 +607,10 @@ async def get_region(
         developed_with,
         storage.edit_images(asset.id),
         is_film,
+        owner=current_user.id,
+        version=asset.sha256,
+        pixels=(asset.width or 0) * (asset.height or 0),
+        jpeg_width=asset.width if asset.format == "JPEG" else None,
     )
     try:
         jpeg = await full_photos.region(
@@ -649,7 +648,15 @@ async def find_dust(
     source, profile = await _all_pixels(asset, storage, None)
     if not source:
         raise HTTPException(404, "The original is not available.")
-    key = PhotoKey(source, None, asset.turn or 0, profile)
+    key = PhotoKey(
+        source,
+        None,
+        asset.turn or 0,
+        profile,
+        owner=current_user.id,
+        version=asset.sha256,
+        pixels=(asset.width or 0) * (asset.height or 0),
+    )
     try:
         photo = await unless_left(request, full_photos.whole(key, dust.LONG_EDGE))
         found = await unless_left(request, dust.find(photo))

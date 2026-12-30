@@ -129,6 +129,7 @@ Some things need the server, and are not offered for such a photo until it has a
 Good to know:
 
 - **Editing** such photos needs Android 10 or later. You can rate them on every phone.
+- **Zoom** works offline. For an unedited JPEG, Android can show the visible part straight from the original once you stop moving. For edits, unsupported files or a missing original, the preview stays in place.
 - **The date** is the one on the clock of the camera. Some cameras write no time zone, and Android then does not know the date. Arciva reads it from these photos in the background. With thousands of them, this can take some minutes after an update.
 - **RAW photos** show the picture that the camera has put into the file, and Arciva says how large it is if it is small. The server develops the file itself, so colours and details can change a little when it has arrived.
 - **Videos** can be rated. **Play in the gallery** opens them in the gallery of the phone.

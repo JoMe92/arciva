@@ -34,7 +34,7 @@ export default function ProjectPhoto({
       placeholder={made ? null : photo.thumbSrc}
       preview={small ? photo.thumbSrc : (made ?? photo.previewSrc)}
       previewComplete={!small}
-      adjustments={small ? payload : null}
+      adjustments={payload}
       onPhone={photo.onPhone}
       width={photo.pixelWidth}
       height={photo.pixelWidth && photo.aspectRatio ? photo.pixelWidth / photo.aspectRatio : null}

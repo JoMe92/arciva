@@ -1,10 +1,29 @@
 import type { AssetListItem, PhotoOrder } from '../../shared/api/assets'
 import type { Photo } from './types'
 import { t } from '../../shared/i18n'
+import { indexPhotos, isWaiting, replacePhotos } from './projectIndex'
 
-/** Its picture is still missing, because the import goes on. */
-export const isWaiting = (photo: Photo) =>
-  !photo.thumbSrc && ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(photo.status ?? '')
+export { isWaiting } from './projectIndex'
+
+/** Count hidden rejects before stacking. Keep the list itself until a photo drops out. */
+export function filterPhotos(
+  photos: Photo[],
+  hideRejected: boolean,
+  matches: (photo: Photo) => boolean
+) {
+  let filtered: Photo[] | undefined
+  let rejected = 0
+  for (let i = 0; i < photos.length; i++) {
+    const photo = photos[i]
+    if (hideRejected && photo.rejected) rejected++
+    else if (matches(photo)) {
+      filtered?.push(photo)
+      continue
+    }
+    filtered ??= photos.slice(0, i)
+  }
+  return { filtered: filtered ?? photos, rejected }
+}
 
 /** Photos that can be looked at come first, in a large import the others are hundreds. */
 export function waitingLast(photos: Photo[]): Photo[] {
@@ -12,19 +31,32 @@ export function waitingLast(photos: Photo[]): Photo[] {
   return waiting.length ? [...photos.filter((photo) => !isWaiting(photo)), ...waiting] : photos
 }
 
+// A rating replaces only the affected photos. Keep the others' display objects
+// for as long as their source photos live, without retaining a closed project.
+const stacked = new WeakMap<Photo, Photo>()
+
 /** One photo for each pair of JPEG and RAW. */
-export function stackPairs(photos: Photo[]): Photo[] {
-  const waiting = new Set(photos.filter(isWaiting).map((photo) => photo.id))
-  return photos.flatMap((photo): Photo[] => {
-    const partner = photo.pairId ? photo.pairedAssetId : null
-    if (partner) {
+export function stackPairs(photos: Photo[], index = indexPhotos(photos)): Photo[] {
+  const displayType = t('JPEG + RAW')
+  const shown: Photo[] = []
+  for (const photo of photos) {
+    const partner = photo.pairId && photo.pairedAssetId
+    if (!partner) {
+      shown.push(photo)
+    } else if (photo.type === 'JPEG') {
       // The JPEG is ready long before its RAW file, and is shown until then.
-      const alone = photo.type === 'JPEG' ? waiting.has(partner) : waiting.has(photo.id)
-      if (alone !== (photo.type === 'JPEG')) return []
-      if (!alone) return [{ ...photo, displayType: t('JPEG + RAW'), isStacked: true }]
+      const raw = index.hasWaiting && index.get(partner)
+      if (raw && isWaiting(raw)) shown.push({ ...photo, isStacked: false })
+    } else if (!isWaiting(photo)) {
+      let pair = stacked.get(photo)
+      if (!pair || pair.displayType !== displayType) {
+        pair = { ...photo, displayType, isStacked: true }
+        stacked.set(photo, pair)
+      }
+      shown.push(pair)
     }
-    return [{ ...photo, isStacked: false }]
-  })
+  }
+  return shown
 }
 
 const timeOf = (photo: Photo) => (photo.date ? Date.parse(photo.date) : 0)
@@ -50,9 +82,7 @@ export function mergeChanges(
   if (!items.length) return photos
   const news = new Map(items.map((item) => [item.id, item]))
   let moved = false
-  const merged = photos.map((photo) => {
-    const item = news.get(photo.id)
-    if (!item) return photo
+  const merged = replacePhotos(photos, news, (photo, item) => {
     news.delete(photo.id)
     const next = toPhoto(item, photo)
     // The capture date is only known once the photo is processed.

@@ -850,7 +850,6 @@ const texts: Texts = {
   'Previous texts of {count} restored.': 'Vorherige Texte von {count} wiederhergestellt.',
   'Texts of {count} changed.': 'Texte von {count} geändert.',
   // shared/hooks/useSharpPart.ts
-  'Not needed any more': 'Nicht mehr nötig',
   // shared/native.ts
   'This works only in the app for phones.': 'Das geht nur in der App für Handys.',
   // shared/photoFiles.ts

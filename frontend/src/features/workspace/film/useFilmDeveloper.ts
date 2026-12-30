@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react'
+import { EditBatch, type EditSource } from '../edits/projectEdits'
 import { countLabel } from '../../hub/utils'
 import type { FilmAnalysis } from '../../../shared/api/assets'
 import { analyzePhotos, type EditNotice } from '../analyzePhotos'
@@ -15,7 +16,6 @@ import { t } from '../../../shared/i18n'
 /** Few enough for a quick answer, so a whole roll shows progress. */
 const BATCH = 12
 
-type States = Record<string, QuickFixState>
 type Step = { description: string; undo: () => void; redo: () => void }
 
 /** What to take over from the analysis of a scan. */
@@ -48,8 +48,8 @@ export function useFilmDeveloper({
   /** Leaves out photos that cannot be analysed. */
   analyze: (ids: string[], kind: FilmKind | null) => Promise<Record<string, FilmAnalysis>>
   /** The newest edits, which may change while the photos are analysed. */
-  statesRef: RefObject<States>
-  apply: (states: States) => void
+  statesRef: RefObject<EditSource>
+  apply: (states: EditBatch) => void
   /** Runs a change after the ones that were asked for before it. */
   inOrder: (task: () => void | Promise<void>) => void
   notify: (notice: EditNotice) => void
@@ -73,16 +73,16 @@ export function useFilmDeveloper({
         retry,
       })
 
-      const before: States = {}
-      const after: States = {}
+      const before = new EditBatch()
+      const after = new EditBatch()
       for (const [id, analysis] of Object.entries(found)) {
-        const own = statesRef.current[id] ?? createDefaultQuickFixState()
+        const own = statesRef.current.get(id) ?? createDefaultQuickFixState()
         const next = withAnalysis(own, analysis, part)
         if (areQuickFixStatesEqual(own, next)) continue
-        before[id] = own
-        after[id] = next
+        before.add(id, own)
+        after.add(id, next)
       }
-      const count = Object.keys(after).length
+      const count = Object.keys(after.recipes).length
       const step = {
         description: part === 'all' ? t('Develop film') : t('Crop'),
         undo: () => inOrder(() => apply(before)),
@@ -107,7 +107,7 @@ export function useFilmDeveloper({
         notify({
           message: fits
             ? one
-              ? hasStraightLines(statesRef.current[ids[0]] ?? createDefaultQuickFixState())
+              ? hasStraightLines(statesRef.current.get(ids[0]) ?? createDefaultQuickFixState())
                 ? straightAlready()
                 : t('The crop fits already.')
               : t('The crops fit already.')
@@ -117,7 +117,7 @@ export function useFilmDeveloper({
         })
       } else if (part === 'frame' && one) {
         notify({
-          message: isUncropped(Object.values(before)[0])
+          message: isUncropped(before.first!.state)
             ? t('Cropped to the picture.')
             : t('Cropped to the picture, in place of your crop.'),
           step,

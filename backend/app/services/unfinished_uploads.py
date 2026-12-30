@@ -51,10 +51,16 @@ def _uploads_of(user_id: UUID) -> Select:
     )
 
 
+def expired_uploads(user_id: UUID) -> Select:
+    """The time is up, but a writer may still be sending the file."""
+    return _uploads_of(user_id).where(*_given_up(datetime.now(timezone.utc)))
+
+
 async def not_uploaded(db: AsyncSession, user_id: UUID) -> set[UUID]:
     """The photos of the account that wait for a file that nobody sends."""
-    query = _uploads_of(user_id).where(*_given_up(datetime.now(timezone.utc)))
-    found = await db.scalars(query, execution_options=INCLUDE_DELETED)
+    found = await db.scalars(
+        expired_uploads(user_id), execution_options=INCLUDE_DELETED
+    )
     return set(found) - writers.keys()
 
 

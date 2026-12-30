@@ -6,82 +6,20 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import Row, Select, and_, func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import load_only
 
 from .. import models, schemas
 from ..db import belongs_to, get_db
 from ..security import get_current_user
-from ..services.assets import only_uploaded
 from ..services.derivatives import derivative_urls
 from ..services.pairing import set_stacks_pairs, stacks_pairs
+from ..services.project_counts import project_count
+from ..services.project_covers import COVER_COLUMNS, find_covers
 from ..services.trash import move_to_trash
 from ..storage import PosixStorage
 
 MAX_PREVIEW_IMAGES = 36
-# Reading the metadata of all covers takes longer than everything else.
-_COVER_COLUMNS = load_only(
-    models.Asset.sha256,
-    models.Asset.turn,
-    models.Asset.developed,
-    models.Asset.width,
-    models.Asset.height,
-    raiseload=True,
-)
-
-
-def _covers(user_id: UUID) -> Select:
-    """Photos that can be a cover although nobody chose them as one."""
-    link = models.ProjectAsset
-    return (
-        select(link, models.Asset)
-        .join(models.Asset, models.Asset.id == link.asset_id)
-        .where(
-            link.user_id == user_id,
-            link.is_preview.is_(False),
-            models.Asset.status == models.AssetStatus.READY,
-        )
-        .order_by(link.added_at.desc(), link.id)
-        .options(_COVER_COLUMNS)
-    )
-
-
-async def _find_covers(
-    db: AsyncSession, project_ids: list[UUID], user_id: UUID, count: int
-) -> list[Row]:
-    """Picks first, then the newest photos, up to ``count`` of each project."""
-    link, state = models.ProjectAsset, models.MetadataState
-    picks = (
-        select(link.project_id)
-        .join(state, state.link_id == link.id)
-        .where(belongs_to(link.user_id, user_id), text(models.PICKED))
-        .distinct()
-        # A library has few picks. Without them, this reads the state of every photo.
-        .with_hint(state, f"INDEXED BY {models.PICKED_STATES}", "sqlite")
-    )
-    with_picks = set(await db.scalars(picks))
-    covers: list[Row] = []
-    # One question for each project: the index has its photos in this order, so only a
-    # few of them are read. Sorting the photos of all projects takes seconds.
-    for project_id in project_ids:
-        found = 0
-        for picked in (True, False) if project_id in with_picks else (False,):
-            query = (
-                _covers(user_id)
-                .outerjoin(state, state.link_id == link.id)
-                .where(
-                    link.project_id == project_id,
-                    func.coalesce(state.picked, False).is_(picked),
-                    func.coalesce(state.rejected, False).is_(False),
-                )
-            )
-            rows = (await db.execute(query.limit(count - found))).all()
-            covers += rows
-            found += len(rows)
-            if found == count:
-                break
-    return covers
 
 
 async def load_preview_map(
@@ -102,6 +40,7 @@ async def load_preview_map(
             .where(
                 models.ProjectAsset.project_id.in_(project_ids),
                 models.ProjectAsset.user_id == user_id,
+                belongs_to(models.Asset.user_id, user_id),
                 text(models.CHOSEN),
             )
             .order_by(
@@ -109,7 +48,7 @@ async def load_preview_map(
                 models.ProjectAsset.preview_order.asc().nulls_last(),
                 models.ProjectAsset.added_at.desc(),
             )
-            .options(_COVER_COLUMNS)
+            .options(COVER_COLUMNS)
             .with_hint(
                 models.ProjectAsset, f"INDEXED BY {models.CHOSEN_COVERS}", "sqlite"
             )
@@ -142,9 +81,8 @@ async def load_preview_map(
 
     if fallback_targets:
         # Every project gets a cover, also if nobody chose one.
-        fallback_rows = await _find_covers(db, fallback_targets, user_id, count)
-        for link, asset in fallback_rows:
-            project_id = link.project_id
+        fallback_rows = await find_covers(db, fallback_targets, user_id, count)
+        for project_id, asset in fallback_rows:
             if project_id not in slots_remaining:
                 continue
             if slots_remaining[project_id] <= 0:
@@ -216,7 +154,9 @@ async def create_project(
         if known.user_id != current_user.id:
             raise HTTPException(409, "Choose another id for the project.")
         return _project_out(known, await stacks_pairs(db, current_user.id))
-    # insert
+    # SQLite's default rounds to seconds. Projects created in one burst
+    # should sort newest first, just as on the phone.
+    now = datetime.now(timezone.utc)
     p = models.Project(
         id=body.id or uuid4(),
         user_id=current_user.id,
@@ -224,14 +164,10 @@ async def create_project(
         client=body.client,
         note=body.note,
         tags=body.tags,
+        created_at=now,
+        updated_at=now,
     )
     db.add(p)
-    await db.flush()
-
-    # load server defaults (created_at/updated_at)
-    await db.refresh(p)
-
-    # commit (session uses expire_on_commit=False so `p` remains populated)
     await db.commit()
 
     result = _project_out(p, await stacks_pairs(db, current_user.id))
@@ -245,23 +181,12 @@ async def list_projects(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("list_projects: fetching projects")
+    count = project_count(current_user.id, models.Project.id)
     rows = (
         await db.execute(
-            select(
-                models.Project,
-                func.count(models.ProjectAsset.project_id).label("asset_count"),
-            )
-            .outerjoin(
-                models.ProjectAsset,
-                and_(
-                    models.ProjectAsset.project_id == models.Project.id,
-                    models.ProjectAsset.user_id == current_user.id,
-                    await only_uploaded(db, current_user.id),
-                ),
-            )
+            select(models.Project, count.label("asset_count"))
             .where(models.Project.user_id == current_user.id)
-            .group_by(models.Project.id)
-            .order_by(models.Project.created_at.desc())
+            .order_by(models.Project.created_at.desc(), models.Project.id)
         )
     ).all()
 
@@ -287,30 +212,21 @@ async def get_project(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("get_project: id=%s", project_id)
-    proj = (
+    row = (
         await db.execute(
-            select(models.Project).where(
+            select(
+                models.Project, project_count(current_user.id, models.Project.id)
+            ).where(
                 models.Project.id == project_id,
                 models.Project.user_id == current_user.id,
             )
         )
-    ).scalar_one_or_none()
-    if not proj:
+    ).one_or_none()
+    if row is None:
         logger.warning("get_project: id=%s not found", project_id)
         raise HTTPException(status_code=404, detail="Project not found")
 
-    count = (
-        await db.execute(
-            select(func.count())
-            .select_from(models.ProjectAsset)
-            .where(
-                models.ProjectAsset.project_id == proj.id,
-                models.ProjectAsset.user_id == current_user.id,
-                await only_uploaded(db, current_user.id),
-            )
-        )
-    ).scalar_one()
-
+    proj, count = row
     preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
     stack_pairs = await stacks_pairs(db, current_user.id)
@@ -339,46 +255,28 @@ async def update_project(
         logger.warning("update_project: id=%s not found", project_id)
         raise HTTPException(status_code=404, detail="Project not found")
 
-    updated = False
     if body.title is not None:
         proj.title = body.title
-        updated = True
     if body.client is not None:
         proj.client = body.client or None
-        updated = True
     if body.note is not None:
         proj.note = body.note or None
-        updated = True
     if body.tags is not None:
         proj.tags = body.tags
-        updated = True
     if body.archived is not None and body.archived != (proj.archived_at is not None):
         proj.archived_at = datetime.now(timezone.utc) if body.archived else None
-        updated = True
+    changed = db.is_modified(proj)
+    if changed:
+        proj.updated_at = datetime.now(timezone.utc)
     if body.stack_pairs_enabled is not None:
         # One setting for the library and all projects.
         await set_stacks_pairs(db, current_user.id, body.stack_pairs_enabled)
-        updated = True
 
-    if updated:
-        await db.flush()
+    if changed or body.stack_pairs_enabled is not None:
         await db.commit()
-        await db.refresh(proj)
-    else:
-        await db.flush()
 
-    count = (
-        await db.execute(
-            select(func.count())
-            .select_from(models.ProjectAsset)
-            .where(
-                models.ProjectAsset.project_id == proj.id,
-                models.ProjectAsset.user_id == current_user.id,
-                await only_uploaded(db, current_user.id),
-            )
-        )
-    ).scalar_one()
-
+    total = project_count(current_user.id, proj.id)
+    count = (await db.execute(select(total))).scalar_one()
     preview_map = await load_preview_map(db, [proj.id], user_id=current_user.id)
 
     stack_pairs = await stacks_pairs(db, current_user.id)

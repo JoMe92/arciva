@@ -1,10 +1,13 @@
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { preferPreview } from '../../../shared/imageQueue'
+import { usePreviewNeighbours } from '../../../shared/hooks/usePreviewNeighbours'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { SwipeNeighbours, type SwipeNeighbour } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeAway, type Away } from '../../../shared/hooks/useSwipeAway'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
+import { canReadPhonePart, fetchPhonePart } from '../../../shared/api/phonePart'
 import {
   boxOfPart,
   exactRatio,
@@ -82,7 +85,7 @@ export default function ZoomablePhoto({
   adjustments?: object | null
   /** False if the preview is so small that the real pixels are always needed. */
   previewComplete?: boolean
-  /** No server has the photo, so there are no more pixels than those of the preview. */
+  /** Only the phone has this photo. Never request it from a server. */
   onPhone?: boolean
   /** Tells the size of the preview, once it is there. */
   onLoaded?: (size: { width: number; height: number }) => void
@@ -103,7 +106,11 @@ export default function ZoomablePhoto({
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
   const areaRef = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState({ width: 0, height: 0 })
-  const [loaded, setLoaded] = useState<{ width: number; height: number } | null>(null)
+  const [loaded, setLoaded] = useState<{
+    width: number
+    height: number
+    src: typeof preview
+  } | null>(null)
   const [ownView, setOwnView] = useState(WHOLE)
   const view = sharedView ?? ownView
   const setView = onViewChange ?? setOwnView
@@ -115,6 +122,7 @@ export default function ZoomablePhoto({
     setOwnView(WHOLE)
     setLoaded(null)
   }
+  usePreviewNeighbours(Boolean(loaded && loaded.src === preview), next?.src, previous?.src)
   const trackRef = useRef<HTMLDivElement>(null)
   const { swiping, ...swipe } = useSwipeTrack({
     trackRef,
@@ -299,6 +307,7 @@ export default function ZoomablePhoto({
   }
   const sharp = useSharpPart({
     assetId,
+    loadPart: onPhone ? fetchPhonePart : undefined,
     previewUrl: preview,
     // However small the photo is on the screen, such a preview is not enough.
     previewWidth: loaded ? (previewComplete ? loaded.width : 1) : 0,
@@ -308,7 +317,7 @@ export default function ZoomablePhoto({
     photoHeight: shownHeight * density,
     fullWidth: width ?? 0,
     enabled:
-      !onPhone &&
+      (!onPhone || (previewComplete && !adjustments && canReadPhonePart(assetId, name, preview))) &&
       (!previewComplete || (zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE)),
   })
   // From the whole photo only: the size of a part is rounded.
@@ -354,13 +363,15 @@ export default function ZoomablePhoto({
             ) : null}
             {preview ? (
               <img
+                ref={preferPreview}
+                fetchPriority="high"
                 src={preview}
                 alt={name}
                 draggable={false}
                 onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
                   if (!naturalWidth || !naturalHeight) return
                   const size = { width: naturalWidth, height: naturalHeight }
-                  setLoaded(size)
+                  setLoaded({ ...size, src: preview })
                   onLoaded?.(size)
                 }}
                 className="absolute inset-0 h-full w-full object-contain"

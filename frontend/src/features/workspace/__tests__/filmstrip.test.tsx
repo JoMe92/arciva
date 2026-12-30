@@ -85,3 +85,15 @@ it('reveals the next photo in the same place with or without motion', () => {
     vi.unstubAllGlobals()
   }
 })
+
+it('uses the available preview only for the open photo in the strip', () => {
+  const items = [photo('left', { type: 'RAW' }), photo('right', { type: 'RAW' })]
+  const edits = state((value) => (value.profile = { ...value.profile, id: 'fujifilm-acros' }))
+  const props = { items, setIndex: vi.fn(), savedStateOf: () => edits }
+  const reduced = { ...items[0], previewSrc: '/cached/left', reduced: true }
+  const view = render(<DetailView {...props} index={0} currentPhoto={reduced} />)
+  expect(asked().left.url).toBe('/cached/left')
+  expect(asked().right.url).toContain('/v1/assets/right/developed/fujifilm-acros/thumb')
+  view.rerender(<DetailView {...props} index={1} />)
+  expect(asked().left.url).toContain('/v1/assets/left/developed/fujifilm-acros/thumb')
+})

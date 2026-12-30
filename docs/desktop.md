@@ -82,6 +82,10 @@ Run `./arciva menu` again after moving the folder. If the computer cannot show t
 2. [Create a project and import photos](user-guide/README.md#your-first-ten-minutes).
 3. If you like, [set up the AI](ai-setup.md).
 
+The first request you send in the chat loads the assistant's tools. You can already browse photos while they load.
+
+If you close Arciva during an import, it resumes preparing the photos it received when you open it again. It reads the waiting list in small groups. A task you ask for, such as merging photos, can start as soon as a worker is free.
+
 ## Import a folder
 
 **Import → A whole folder** opens the dialog of your system. Choose the folder, and Arciva lists the photos in it and in all folders below. No browser asks for anything in between, and nothing is imported before you say so. Links to other places inside the folder are left out.

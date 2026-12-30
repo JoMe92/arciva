@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadPhoto, renderPhoto } from './client'
+import { ImageHistory } from '../../../shared/recentImages'
+import { registerOpenPhoto } from './previewMemory'
 import { pauseFor } from '../passing'
 import { renderThumb } from './useThumbRender'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
@@ -10,13 +12,6 @@ type WorkerAsset = {
   thumb_url?: string | null
   /** A small file with the same colors, which is here already. */
   small_url?: string | null
-}
-
-type RenderRequest = {
-  asset: WorkerAsset
-  url: string
-  adjustments: QuickFixAdjustments
-  draft: boolean
 }
 
 /** A slider that rests, although it is still held, shows the photo in full quality. */
@@ -48,91 +43,101 @@ export function useQuickFixRenderer(
   draft = false,
   editing = false
 ) {
-  const [rendered, setRendered] = useState<RenderedPreview | null>(null)
+  const { account } = useContext(ImageHistory)
+  const [rendered, setRendered] = useState<(RenderedPreview & { source: string }) | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
-
-  const pendingRef = useRef<RenderRequest | null>(null)
-  const runningRef = useRef(false)
-  /** The photo that has a picture already. */
   const drawnRef = useRef<string | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
-
+  const pending = useRef<AbortController | null>(null)
+  const drawing = useRef(false)
+  const next = useRef<(() => void) | null>(null)
   const assetId = asset?.id ?? null
-  // The photo that has been left is not loaded to its end.
-  useEffect(() => {
-    const controller = new AbortController()
-    abortRef.current = controller
-    return () => {
-      controller.abort()
-      pendingRef.current = null
-      runningRef.current = false
-    }
-  }, [assetId])
-
   const url = asset?.preview_url || asset?.thumb_url || null
+  const smallUrl = asset?.small_url
+  const source = JSON.stringify([account, assetId, url])
+
+  useLayoutEffect(() => {
+    if (assetId && url) return registerOpenPhoto({ assetId, url, account })
+  }, [assetId, url, account])
 
   useEffect(() => {
-    if (!asset || !url || !adjustments) {
-      pendingRef.current = null
+    return () => {
+      pending.current?.abort()
+      pending.current = null
+      drawing.current = false
+      next.current = null
+      drawnRef.current = null
+    }
+  }, [source])
+
+  useEffect(() => {
+    if (!assetId || !url || !adjustments) {
+      pending.current?.abort()
+      pending.current = null
+      drawing.current = false
+      next.current = null
+      setIsProcessing(false)
+      setError(null)
       return
     }
-    pendingRef.current = { asset, url, adjustments, draft }
 
-    const signal = abortRef.current?.signal
-    if (!signal) return
-
-    const run = async () => {
-      if (runningRef.current) return
-      runningRef.current = true
+    const run = async (moving: boolean) => {
+      // Finish the frame already inside WASM so a continuous drag still paints.
+      // Only the latest position gets the following turn.
+      if (drawing.current) {
+        next.current = () => void run(moving)
+        return
+      }
+      const previous = pending.current
+      const controller = new AbortController()
+      pending.current = controller
+      const { signal } = controller
       setIsProcessing(true)
-      while (pendingRef.current && !signal.aborted) {
-        const request = pendingRef.current
-        pendingRef.current = null
-        const { id: assetId, small_url } = request.asset
-        const first = !request.draft && drawnRef.current !== assetId
-        const small = first || request.draft
-        try {
+      try {
+        const needsFirst = !moving && drawnRef.current !== source
+        for (const first of needsFirst ? [true, false] : [false]) {
           const image =
-            first && small_url
-              ? // Without it, the whole one is the first.
-                await renderThumb(assetId, small_url, request.adjustments, signal).catch(() => null)
-              : await renderPhoto({ url: request.url, assetId }, request.adjustments, signal, small)
+            first && smallUrl
+              ? renderThumb(assetId, smallUrl, adjustments, signal, account).catch(() => null)
+              : renderPhoto({ url, assetId, account }, adjustments, signal, first || moving, () => {
+                  drawing.current = true
+                })
+          // Subscribe to common inputs before releasing the previous slider position.
+          previous?.abort()
+          const result = await image
           if (signal.aborted) return
-          drawnRef.current = assetId
-          if (first) pendingRef.current ??= request
-          if (!image) continue
-          setRendered({
-            assetId,
-            image,
-            adjustments: request.adjustments,
-            first,
-          })
-          setError(null)
-        } catch (err) {
-          if (signal.aborted) return
-          console.error('Quick Fix render failed:', err)
-          setError(err instanceof Error ? err.message : String(err))
+          drawnRef.current = source
+          if (result) {
+            setRendered({ source, assetId, image: result, adjustments, first })
+            setError(null)
+          }
+          if (next.current) break
+          drawing.current = false
+        }
+      } catch (err) {
+        if (signal.aborted) return
+        console.error('Quick Fix render failed:', err)
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        if (pending.current === controller) {
+          pending.current = null
+          drawing.current = false
+          const follow = next.current
+          next.current = null
+          if (follow) follow()
+          else setIsProcessing(false)
         }
       }
-      if (signal.aborted) return
-      runningRef.current = false
-      setIsProcessing(false)
     }
-    const pause = pauseFor(asset.id)
-    const start = pause ? setTimeout(() => void run(), pause) : undefined
-    if (!pause) void run()
-    if (!draft) return () => clearTimeout(start)
-    const timer = setTimeout(() => {
-      pendingRef.current = { asset, url, adjustments, draft: false }
-      void run()
-    }, REST_MS)
+    const pause = pauseFor(assetId)
+    const start = pause ? setTimeout(() => void run(draft), pause) : undefined
+    if (!pause) void run(draft)
+    const timer = draft ? setTimeout(() => void run(false), REST_MS) : undefined
     return () => {
       clearTimeout(start)
       clearTimeout(timer)
     }
-    // `asset` is rebuilt whenever photo data changes; its id and url identify the image.
-  }, [assetId, url, adjustments, draft])
+  }, [source, smallUrl, adjustments, draft])
 
   const adjustmentsRef = useRef(adjustments)
   useEffect(() => {
@@ -146,7 +151,7 @@ export function useQuickFixRenderer(
     const timer = setTimeout(() => {
       // A photo with adjustments is loaded by its render.
       if (adjustmentsRef.current) return
-      loadPhoto({ url, assetId }, controller.signal).catch(() => {
+      loadPhoto({ url, assetId, account }, controller.signal).catch(() => {
         // The first render tries again and reports the error.
       })
     }, LOAD_AHEAD_MS)
@@ -154,9 +159,9 @@ export function useQuickFixRenderer(
       clearTimeout(timer)
       controller.abort()
     }
-  }, [assetId, url, editing])
+  }, [source, editing])
 
   // Never show a render that belongs to another photo or to removed adjustments.
-  const current = rendered && adjustments && rendered.assetId === assetId ? rendered : null
+  const current = rendered && adjustments && rendered.source === source ? rendered : null
   return { rendered: current, isProcessing, error }
 }

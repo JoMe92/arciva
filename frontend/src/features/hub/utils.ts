@@ -185,6 +185,9 @@ export function withoutAssets(
   data: InfiniteData<ImageHubAssetsPage>,
   ids: Set<string>
 ): InfiniteData<ImageHubAssetsPage> {
+  // An optimistic deletion would change every position after the missing file.
+  // Refresh from the server with the next revision when the action finishes.
+  if (data.pages[0]?.window_revision) return data
   const pages = data.pages.map((page) => ({
     ...page,
     assets: page.assets.filter((asset) => !ids.has(asset.asset_id)),

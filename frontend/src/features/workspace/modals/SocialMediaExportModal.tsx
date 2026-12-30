@@ -12,7 +12,7 @@ import {
   type PreparedExport,
 } from '../../../shared/share'
 import { loadPhoto, nameOf, toFile } from '../deviceExport'
-import type { QuickFixState } from '../quickFixState'
+import type { EditSource } from '../edits/projectEdits'
 import {
   calculateCanvasDimensions,
   collagePlaces,
@@ -58,7 +58,7 @@ type Props = {
   /** One photo, or several for a series or a collage. */
   photos: Photo[]
   /** The saved adjustments by photo. */
-  adjustments: Record<string, QuickFixState>
+  adjustments: EditSource
 }
 
 /** Puts photos on a background, in the formats of social media. */
@@ -106,7 +106,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     const load = async () => {
       // One after another: each photo needs much memory while it is rendered.
       for (const photo of shown) {
-        bitmaps.push(await loadPhoto(photo, adjustments[photo.id] ?? null, controller.signal))
+        bitmaps.push(await loadPhoto(photo, adjustments.get(photo.id) ?? null, controller.signal))
         if (controller.signal.aborted) return
       }
       setLoaded({ photos: shown, bitmaps })
@@ -187,7 +187,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     setMade(0)
     try {
       for (const [index, photo] of photos.entries()) {
-        const bitmap = await loadPhoto(photo, adjustments[photo.id] ?? null, controller.signal)
+        const bitmap = await loadPhoto(photo, adjustments.get(photo.id) ?? null, controller.signal)
         drawOne(canvas, bitmap, photo.id)
         bitmap.close()
         const number = String(index + 1).padStart(digits, '0')

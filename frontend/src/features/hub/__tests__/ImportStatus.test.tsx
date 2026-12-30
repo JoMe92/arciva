@@ -16,7 +16,18 @@ import { fetchProcessingState } from '../../../shared/api/processing'
 import ImportNotice from '../components/ImportNotice'
 import ImportStatus from '../components/ImportStatus'
 import ImportProgress from '../components/ImportProgress'
-import { forgetImport, isExpected, setImportOwner, startImport } from '../importPhotos'
+import {
+  forgetImport,
+  importPhotos,
+  isExpected,
+  pauseImport,
+  readQueue,
+  resumeImport,
+  retryImport,
+  setImportOwner,
+  startImport,
+  stopImport,
+} from '../importPhotos'
 import { ProgressSlot } from '../progressSlot'
 
 vi.mock('../../../shared/api/uploads', () => ({
@@ -217,6 +228,30 @@ it('does not send a file that the account already has', async () => {
   expect(putUpload).not.toHaveBeenCalled()
   expect(completeUpload).not.toHaveBeenCalled()
   expect(vi.mocked(initUpload).mock.lastCall?.[1].sha256).toMatch(/^[0-9a-f]{64}$/)
+})
+
+it('keeps foreground imports in order within each group and leaves the selection alone', async () => {
+  const names = ['1.CR3', '1.jpg', '2.CR3', '2.jpg', '3.jpg', '4.jpg']
+  const selected = names.map(file)
+  // Skip asynchronous checksums so the calls show exactly when a worker took a file.
+  for (const photo of selected) vi.spyOn(photo, 'size', 'get').mockReturnValue(101 * 1024 * 1024)
+  const progress: number[] = []
+  expect(
+    await importPhotos(selected, {
+      projectId: 'project',
+      onProgress: (done) => progress.push(done),
+    })
+  ).toEqual([])
+  expect(selected.map(({ name }) => name)).toEqual(names)
+  expect(progress).toEqual([1, 2, 3, 4, 5, 6])
+  expect(vi.mocked(initUpload).mock.calls.map(([, { filename }]) => filename)).toEqual([
+    '1.jpg',
+    '2.jpg',
+    '3.jpg',
+    '4.jpg',
+    '1.CR3',
+    '2.CR3',
+  ])
 })
 
 it('sends JPEGs before RAW files, which show the same photos', async () => {
@@ -545,6 +580,60 @@ it('lets the user reach every failed file, reason and folder in a large queue', 
   fireEvent.click(dialog.getByRole('button', { name: /Show more folders/ }))
   expect(folders.children).toHaveLength(201)
   expect(within(folders).getByText('folder-200').closest('li')).toHaveTextContent('1 failed')
+})
+
+it('appends to a paused import without recounting old files and keeps folder snapshots', async () => {
+  const raw = inTheFolder('May/1.CR3')
+  const size = vi.spyOn(raw, 'size', 'get')
+  const photos = Array.from({ length: 1000 }, (_, i) => inTheFolder(`May/${i}.jpg`))
+  await act(async () => {
+    startImport([raw, ...photos], client, 'project')
+    pauseImport()
+  })
+  await waitFor(() => expect(isExpected('0.jpg')).toBe(true))
+  expect(isExpected('1.CR3')).toBe(false)
+  const paused = readQueue()
+  size.mockClear()
+  startImport([inTheFolder('May/more.jpg')], client, 'project')
+  startImport([inTheFolder('June/2.CR3')], client, 'project')
+  expect(size).not.toHaveBeenCalled()
+  expect(readQueue()).toMatchObject({
+    waiting: 1003,
+    next: ['0.jpg', '1.jpg', '2.jpg', '3.jpg', '4.jpg'],
+    folders: [
+      { name: 'May', total: 1002, done: 0, failed: 0 },
+      { name: 'June', total: 1, done: 0, failed: 0 },
+    ],
+  })
+
+  // Only the three already announced carry on. A retry counts the failed photo once.
+  vi.mocked(putUpload).mockRejectedValueOnce(new Error('Network error'))
+  await act(async () => stopImport())
+  expect(readQueue().folders).toEqual([{ name: 'May', total: 3, done: 2, failed: 1 }])
+  await act(async () => retryImport(client))
+  expect(readQueue().folders).toEqual([{ name: 'May', total: 1, done: 1, failed: 0 }])
+  expect(paused.folders).toEqual([{ name: 'May', total: 1001, done: 0, failed: 0 }])
+})
+
+it('keeps new JPEGs behind earlier JPEGs but ahead of waiting RAWs across projects', async () => {
+  await act(async () => {
+    startImport(['1.CR3', '1.jpg', '2.jpg', '3.jpg', '4.jpg'].map(file), client, 'first')
+    pauseImport()
+  })
+  await waitFor(() => expect(isExpected('1.jpg')).toBe(true))
+  startImport(['5.mp4', '5.jpg'].map(file), client, 'second')
+  expect(readQueue().next).toEqual(['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'])
+  await act(async () => resumeImport())
+  await waitFor(() => expect(readQueue().folders[0]?.done).toBe(7))
+  expect(vi.mocked(initUpload).mock.calls.map(([id, { filename }]) => [id, filename])).toEqual([
+    ['first', '1.jpg'],
+    ['first', '2.jpg'],
+    ['first', '3.jpg'],
+    ['first', '4.jpg'],
+    ['second', '5.jpg'],
+    ['first', '1.CR3'],
+    ['second', '5.mp4'],
+  ])
 })
 
 it('shows the whole queue by folders, pauses it and goes on', async () => {

@@ -22,7 +22,8 @@ import { useQuickFixRenderer, type RenderedPreview } from '../worker/useQuickFix
 import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
-import { profilePreviewUrl } from '../../../shared/api/profiles'
+import { profilePreviewUrl, type Development } from '../../../shared/api/profiles'
+import { canReadPhonePart, fetchPhonePart } from '../../../shared/api/phonePart'
 import { finishedSize, FULL_FRAME, visibleRect, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
 import { tellPhotoZoom } from '../photoZoom'
@@ -41,7 +42,8 @@ import { EditsComing } from './EditsComing'
 import { ZoomControls } from './ZoomControls'
 import { CropFrame } from './CropFrame'
 import { LargePhoto } from './LargePhoto'
-import { loadAhead } from '../passing'
+import { ImageHistory, OpenThumbnail, type RecentImages } from '../../../shared/recentImages'
+import { usePreviewNeighbours } from '../../../shared/hooks/usePreviewNeighbours'
 import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPanel'
 import { SplitView } from './SplitView'
 import type { PhotoAids } from '../usePhotoAids'
@@ -70,6 +72,7 @@ import { isBroken, isNotUploaded, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import { useMayDrawEdits } from '../../../shared/hooks/useFastScroll'
+import { gridSizes } from '../../../shared/api/gridImages'
 import { GridPicture, PhotoArea } from '../../../shared/components/GridPicture'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
@@ -106,6 +109,7 @@ export function GridView({
   place,
   listKey,
   adjustmentsOf,
+  developmentOfPhoto,
   handle,
 }: {
   items: Photo[]
@@ -126,6 +130,8 @@ export function GridView({
   listKey?: string
   /** The edits to show, with those of a slider that is being moved. */
   adjustmentsOf?: (photoId: string) => QuickFixState | null
+  /** The offline check visits every file, including those outside the grid window. */
+  developmentOfPhoto?: (photoId: string) => Development | null
   handle?: React.RefObject<GridHandle | null>
 }) {
   const thumbSize = useThumbSize()
@@ -137,8 +143,10 @@ export function GridView({
         : // Films are never kept.
           photo.type === 'VIDEO'
           ? null
-          : (developedPreview(photo, adjustmentsOf?.(photo.id)) ?? undefined),
-    [adjustmentsOf]
+          : photo.type === 'RAW' && !photo.reduced
+            ? (profilePreviewUrl(photo.previewSrc, developmentOfPhoto?.(photo.id)) ?? undefined)
+            : (photo.previewSrc ?? undefined),
+    [developmentOfPhoto]
   )
   const placeOf = usePhotoPlaces(items, fileOf)
   // Enter still opens the photo when a click or Space would change the selection.
@@ -188,7 +196,7 @@ export function GridView({
               <GridImage
                 photo={p}
                 state={adjustmentsOf?.(p.id)}
-                sizes={`${Math.round(tileWidth)}px`}
+                size={tileWidth}
                 alt=""
                 fit="object-cover"
               />
@@ -247,7 +255,7 @@ export function GridView({
       listKey={listKey}
       itemKey={(photo) => photo.id}
     >
-      {(p, idx) => (
+      {(p, idx, tileWidth) => (
         <div
           onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-surface flex flex-col transition-shadow ${
@@ -281,7 +289,7 @@ export function GridView({
               <GridImage
                 photo={p}
                 state={adjustmentsOf?.(p.id)}
-                sizes={`${Math.round(size * 1.25)}px`}
+                size={tileWidth}
                 alt={p.name}
                 fit="object-contain"
               />
@@ -408,7 +416,6 @@ const Thumb = memo(function Thumb({
       src={src}
       srcSet={holdsBack ? undefined : srcSet}
       onError={() => {
-        loadedGridImages.delete(photo.id)
         setFailed(attempt)
         void pictureFailed(src)
       }}
@@ -451,19 +458,15 @@ function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
   )
 }
 
-/** What the grid has loaded per photo. Other views show it without a request. */
-const loadedGridImages = new Map<string, { src: string; thumbSrc: Photo['thumbSrc'] }>()
-/** A photo that was turned since then has other files. */
-const loadedGridImage = (photo: Photo) => {
-  const loaded = loadedGridImages.get(photo.id)
-  return loaded && loaded.thumbSrc === photo.thumbSrc ? loaded.src : null
-}
-const cachedThumb = (photo: Photo) => loadedGridImage(photo) ?? photo.thumbSrc ?? undefined
+/** Reuse the exact variant that the browser selected for the grid. */
+const cachedThumb = (photo: Photo, history: RecentImages) =>
+  history.get(photo.thumbSrc) ?? photo.thumbSrc ?? undefined
 
 /** Only the small picture shows the adjustments of a photo without rendering them. */
-const swipeNeighbour = (photo: Photo | undefined, state?: QuickFixState) => {
+const swipeNeighbour = (history: RecentImages, photo: Photo | undefined, state?: QuickFixState) => {
   if (!photo) return null
-  const placeholder = finishedThumb(photo.thumbSrc ?? undefined, state) ?? cachedThumb(photo)
+  const placeholder =
+    finishedThumb(photo.thumbSrc ?? undefined, state) ?? cachedThumb(photo, history)
   return {
     id: photo.id,
     src: (photo.hasEdits ? placeholder : photo.previewSrc) ?? placeholder,
@@ -495,7 +498,7 @@ function useEditedThumb(
 
 /** A small photo with its edits, as in the filmstrip. It takes the picture of the grid if there is one. */
 export function StripImage({ photo, state }: { photo: Photo; state?: QuickFixState | null }) {
-  const file = cachedThumb(photo)
+  const file = cachedThumb(photo, useContext(ImageHistory))
   const image = useEditedThumb(photo, state, file ?? null, true)
   const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
   return (
@@ -523,19 +526,31 @@ export function StripImage({ photo, state }: { photo: Photo; state?: QuickFixSta
 const GridImage = memo(function GridImage({
   photo,
   state,
-  sizes,
+  size,
   alt,
   fit,
 }: {
   photo: Photo
   state?: QuickFixState | null
-  sizes: string
+  size: number
   alt: string
   fit: 'object-cover' | 'object-contain'
 }) {
-  const [, setLoadedSrc] = useState<string | null>(null)
+  const history = useContext(ImageHistory)
+  // Eviction of an old address must not remove edits from a tile still in view.
+  const [loaded, setLoaded] = useState<{
+    thumb: Photo['thumbSrc']
+    src: string
+    history: RecentImages
+  } | null>(null)
+  const file =
+    loaded && loaded.history === history && loaded.thumb === photo.thumbSrc
+      ? loaded.src
+      : history.get(photo.thumbSrc)
   const isFilm = Boolean(state?.film) && photo.type !== 'VIDEO'
-  const image = useEditedThumb(photo, state, loadedGridImage(photo), useMayDrawEdits())
+  const image = useEditedThumb(photo, state, file ?? null, useMayDrawEdits())
+  // For a scan only the picture inside its edges is shown.
+  const side = isFilm ? size / (state?.crop.rect?.width ?? 1) : size
   return (
     <>
       {/* The browser chooses the sharper file only where the tile needs it. */}
@@ -544,12 +559,16 @@ const GridImage = memo(function GridImage({
         ownFilm={isFilm}
         onLoad={(event) => {
           const src = event.currentTarget.currentSrc
-          loadedGridImages.set(photo.id, { src, thumbSrc: photo.thumbSrc })
-          setLoadedSrc(src)
+          setLoaded({ thumb: photo.thumbSrc, src, history })
         }}
         src={photo.thumbSrc ?? undefined}
         srcSet={photo.gridSrcSet ?? undefined}
-        sizes={isFilm ? sizeForCrop(sizes, state) : sizes}
+        sizes={gridSizes(
+          side,
+          side,
+          photo.aspectRatio,
+          fit === 'object-cover' ? 'cover' : 'contain'
+        )}
         alt={alt}
         ratio={fit === 'object-contain' ? photo.aspectRatio : null}
         covered={Boolean(image)}
@@ -564,10 +583,6 @@ const GridImage = memo(function GridImage({
 })
 
 const NO_ADJUSTMENTS = {}
-
-/** A scan needs a larger file, because only the picture inside of its edges is shown. */
-const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
-  `${Math.round(parseInt(sizes, 10) / (state?.crop.rect?.width ?? 1))}px`
 
 function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
@@ -700,7 +715,9 @@ const StripPhoto = memo(function StripPhoto({
           .join(', ')}
       >
         <div className="absolute inset-0 flex items-center justify-center bg-(--placeholder-bg-beige)">
-          <StripImage photo={p} state={edits} />
+          <OpenThumbnail value={open}>
+            <StripImage photo={p} state={edits} />
+          </OpenThumbnail>
         </div>
         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
         {selected ? (
@@ -743,6 +760,7 @@ const StripPhoto = memo(function StripPhoto({
 /** All photos below the open one. A slider that moves does not draw it. */
 const FilmStrip = memo(function FilmStrip({
   items,
+  currentPhoto,
   index,
   setIndex,
   selectedIds,
@@ -753,6 +771,7 @@ const FilmStrip = memo(function FilmStrip({
   resting,
 }: {
   items: Photo[]
+  currentPhoto: Photo
   index: number
   setIndex: (n: number) => void
   selectedIds?: Set<string>
@@ -881,7 +900,7 @@ const FilmStrip = memo(function FilmStrip({
               return (
                 <StripPhoto
                   key={p.id}
-                  photo={p}
+                  photo={i === index ? currentPhoto : p}
                   edits={savedStateOf?.(p.id)}
                   index={i}
                   size={THUMB}
@@ -904,6 +923,7 @@ const FilmStrip = memo(function FilmStrip({
 export function DetailView({
   clientMarks,
   items,
+  currentPhoto,
   index,
   setIndex,
   className = '',
@@ -937,6 +957,8 @@ export function DetailView({
 }: {
   clientMarks?: ((width: number, height: number) => React.ReactNode) | null
   items: Photo[]
+  /** The open photo may have a smaller preview while saving mobile data. */
+  currentPhoto?: Photo | null
   index: number
   setIndex: (n: number) => void
   className?: string
@@ -989,7 +1011,7 @@ export function DetailView({
     onSelect?.(idx, options)
   )
   const openMenu = useSteady((idx: number, event: React.MouseEvent) => onMenu?.(idx, event))
-  const cur = items[index]
+  const cur = currentPhoto ?? items[index]
   const cropModeActive = Boolean(cropDraft)
   const canPrev = index > 0
   const canNext = index < items.length - 1
@@ -1291,12 +1313,14 @@ export function DetailView({
     if (!onZoomChange || cropModeActive || !cur || cur.type === 'VIDEO') return
     const pressKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (isTyping(event.target) || coversPhotos()) return
       const now = zoomRef.current
-      if (event.key === '+' || event.key === '=') zoomTo(now * PHOTO_ZOOM_STEP)
-      else if (event.key === '-') zoomTo(now / PHOTO_ZOOM_STEP)
-      else if (event.key === 'z') zoomTo(now > minZoom + 0.001 ? minZoom : closeZoom)
+      let next: number
+      if (event.key === '+' || event.key === '=') next = now * PHOTO_ZOOM_STEP
+      else if (event.key === '-') next = now / PHOTO_ZOOM_STEP
+      else if (event.key === 'z') next = now > minZoom + 0.001 ? minZoom : closeZoom
       else return
+      if (isTyping(event.target) || coversPhotos()) return
+      zoomTo(next)
       event.preventDefault()
     }
     window.addEventListener('keydown', pressKey)
@@ -1448,6 +1472,7 @@ export function DetailView({
   useEffect(() => () => tellPhotoZoom(null), [])
 
   const unreadable = useUnreadable(cur?.thumbSrc)
+  const history = useContext(ImageHistory)
   const detailImage = useMemo(() => {
     if (!cur) return null
     if (unreadable) return <BrokenPhoto large codes={cur.metadataWarnings} />
@@ -1484,7 +1509,7 @@ export function DetailView({
             {
               backgroundImage: waiting
                 ? thumb && `url("${thumb}")`
-                : cur.thumbSrc && `url("${cachedThumb(cur)}")`,
+                : cur.thumbSrc && `url("${cachedThumb(cur, history)}")`,
             } as React.CSSProperties
           }
           className={`pointer-events-none h-full w-full select-none bg-contain bg-center bg-no-repeat ${waiting ? 'object-none [object-position:-9999px]' : 'object-contain'}`}
@@ -1500,18 +1525,12 @@ export function DetailView({
         <PendingPhoto name={cur.name || t('Photo')} large />
       </div>
     )
-  }, [cur, developedSrc, quickFixState, renderError, rendered, unreadable])
+  }, [cur, developedSrc, quickFixState, renderError, rendered, unreadable, history])
 
   // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
   // itself comes first.
   const currentLoaded = Boolean(cur) && loadedRatio?.id === cur?.id
-  const nextSrc = items[index + 1]?.previewSrc
-  const previousSrc = items[index - 1]?.previewSrc
-  useEffect(() => {
-    if (!currentLoaded) return
-    const ends = [nextSrc, previousSrc].flatMap((src) => (src ? [loadAhead(src)] : []))
-    return () => ends.forEach((end) => end())
-  }, [currentLoaded, nextSrc, previousSrc])
+  usePreviewNeighbours(currentLoaded, items[index + 1]?.previewSrc, items[index - 1]?.previewSrc)
 
   useEffect(() => {
     if (!rendered) return
@@ -1552,8 +1571,6 @@ export function DetailView({
   }
 
   const isRaw = cur?.type === 'RAW' && !cur.onPhone
-  // Zooming would load a part of the original.
-  const holdsBack = useHoldsBack()
   const sharpAdjustments = useMemo(() => {
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
@@ -1562,8 +1579,20 @@ export function DetailView({
   /** The preview of a small photo has all of its pixels, and shows them one by one. */
   const previewIsExact =
     zoomValue === realZoom && previewWidth > 0 && previewWidth === finishedWidth
+  // The phone decodes the original directly. Never cover an edit, even while its render is pending.
+  const canShowOriginal =
+    !cur?.onPhone ||
+    (cur.type === 'JPEG' &&
+      !cur.turn &&
+      !cur.hasEdits &&
+      !sharpAdjustments &&
+      !working &&
+      !splitShown &&
+      !adjusting &&
+      canReadPhonePart(cur.id, cur.name, developedSrc))
   const sharp = useSharpPart({
     assetId: cur?.id,
+    loadPart: cur?.onPhone ? fetchPhonePart : undefined,
     previewUrl: developedSrc,
     previewWidth,
     adjustments: sharpAdjustments,
@@ -1577,8 +1606,7 @@ export function DetailView({
       // Each picture costs the server up to seconds, so others wait for the release.
       (!adjusting || judgesDetail) &&
       !rendered?.first &&
-      !cur?.onPhone &&
-      !holdsBack &&
+      canShowOriginal &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
     onLoading: setLoadsSharp,
@@ -1797,10 +1825,15 @@ export function DetailView({
                     {swiping ? (
                       <SwipeNeighbours
                         previous={swipeNeighbour(
+                          history,
                           items[index - 1],
                           filmEdits?.(items[index - 1]?.id)
                         )}
-                        next={swipeNeighbour(items[index + 1], filmEdits?.(items[index + 1]?.id))}
+                        next={swipeNeighbour(
+                          history,
+                          items[index + 1],
+                          filmEdits?.(items[index + 1]?.id)
+                        )}
                       />
                     ) : null}
                   </div>
@@ -1855,6 +1888,7 @@ export function DetailView({
       {showFilmstrip ? (
         <FilmStrip
           items={items}
+          currentPhoto={cur}
           index={index}
           setIndex={setIndex}
           selectedIds={compact ? undefined : selectedIds}

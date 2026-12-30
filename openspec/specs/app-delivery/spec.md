@@ -266,3 +266,51 @@ Only the owner in the original window of the packaged Windows or Linux applicati
 #### Scenario: Browser or server without a window
 - **WHEN** the owner chooses to update from a browser
 - **THEN** Arciva explains how to update on the host and the browser cannot start a program or stop the server
+
+### Requirement: Desktop window resources
+The desktop launcher SHALL open the page as soon as its server is ready and
+SHALL avoid routing resource requests through Python when the window has no
+listeners for them. Minimizing the window SHALL leave the page able to save
+changes and the server able to finish exports.
+
+#### Scenario: Cold start
+- **WHEN** the local server starts listening
+- **THEN** the launcher can proceed without waiting for a polling interval
+
+#### Scenario: Loading a grid
+- **WHEN** the desktop window loads thumbnails without request listeners
+- **THEN** the browser handles the requests and its usual HTTP cache policy applies
+
+#### Scenario: Work in the background
+- **WHEN** the window is minimized and restored during an export
+- **THEN** the export continues and the same page remains open
+
+#### Scenario: Window fails to open
+- **WHEN** the launcher exits after a failed window check
+- **THEN** it stops its own server and leaves a previously running server alone
+
+### Requirement: Desktop startup and local imports
+The API and local worker SHALL start without loading the chat tool server or the
+optional tracing SDK unless needed. With an OTLP endpoint configured, tracing
+SHALL be set up before requests and worker jobs run. The local worker SHALL
+resume queued and interrupted imports from the database in bounded groups,
+ordered by queue time and photo ID, with missing times first.
+
+#### Scenario: First chats in two accounts
+- **WHEN** two accounts ask their first questions together and one stops its request
+- **THEN** the tool code loads once outside the event loop and the other account can continue with its own server, session and key
+- **AND** if loading fails, a later request can try again
+
+#### Scenario: Restart during a large import
+- **WHEN** a desktop installation restarts with more pending photos than one group
+- **THEN** the server can start accepting requests before reading the backlog
+- **AND** photos with equal or missing queue times are recovered without skipping any as earlier photos finish
+- **AND** a duplicate delivery cannot process a photo twice at the same time or restart a finished import
+
+#### Scenario: New work during recovery
+- **WHEN** a new photo arrives and a user requests an interactive job
+- **THEN** the new photo is accepted and the interactive job can take the next free worker ahead of queued imports
+
+#### Scenario: Close during recovery
+- **WHEN** the server stops while reading or processing a group
+- **THEN** the local queue stops reading and leaves unfinished photos in the database for the next start

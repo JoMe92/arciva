@@ -73,11 +73,7 @@ export function SplitButton({
   )
 }
 
-/** Y shows before and after side by side, H the histogram and J what is too dark or bright.
- *  C and V copy and paste edits, Shift+C compares the selected photos, S starts a slideshow and with Shift opens a stack,
- *  Ctrl+G makes a stack and Ctrl+Shift+G dissolves it, holding B shows the original, Delete removes the photo,
- *  R turns it to the right and with Shift to the left, E exports, I shows the info and Q the edits. */
-export function useEditShortcuts(actions: {
+type EditShortcuts = {
   onCopy?: () => void
   onPaste?: () => void
   onPasteChosen?: () => void
@@ -98,7 +94,37 @@ export function useEditShortcuts(actions: {
   onEdit?: () => void
   /** The photos themselves are shown in a dialog. */
   inDialog?: boolean
-}) {
+}
+
+function actionFor(event: KeyboardEvent, actions: EditShortcuts) {
+  const key = event.key.toLowerCase()
+  if (event.ctrlKey || event.metaKey) {
+    if (key === 'a') return actions.onSelectAll
+    if (key === 'g') return event.shiftKey ? actions.onUnstack : actions.onStack
+    return
+  }
+  if (isDeleteKey(event.key)) {
+    if (event.target instanceof Element && event.target.closest('input, [role="slider"]')) return
+    return actions.onRemove
+  }
+  if (key === 'r' && actions.onTurn) return () => actions.onTurn?.(event.shiftKey ? 3 : 1)
+  if (key === 'c') return event.shiftKey ? actions.onCompareSelected : actions.onCopy
+  if (key === 's') return event.shiftKey ? actions.onToggleStack : actions.onSlideshow
+  if (key === 'v') return event.shiftKey ? actions.onPasteChosen : actions.onPaste
+  if (key === 'y') return actions.onSplit
+  if (key === 'h') return actions.onHistogram
+  if (key === 'j') return actions.onClipping
+  if (key === 'e') return actions.onExport
+  if (key === 'i') return actions.onInfo
+  if (key === 'q' && !event.shiftKey) return actions.onEdit
+  if (key === 'b' && actions.onCompare) return () => actions.onCompare?.(true)
+}
+
+/** Y shows before and after side by side, H the histogram and J what is too dark or bright.
+ *  C and V copy and paste edits, Shift+C compares the selected photos, S starts a slideshow and with Shift opens a stack,
+ *  Ctrl+G makes a stack and Ctrl+Shift+G dissolves it, holding B shows the original, Delete removes the photo,
+ *  R turns it to the right and with Shift to the left, E exports, I shows the info and Q the edits. */
+export function useEditShortcuts(actions: EditShortcuts) {
   const latest = useRef(actions)
   useEffect(() => {
     latest.current = actions
@@ -107,37 +133,12 @@ export function useEditShortcuts(actions: {
     const stop = () => latest.current.onCompare?.(false)
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.repeat) return
-      if (event.defaultPrevented || isTyping(event.target) || coversPhotos(latest.current.inDialog))
-        return
-      const key = event.key.toLowerCase()
-      if (event.ctrlKey || event.metaKey) {
-        const { onSelectAll, onStack, onUnstack } = latest.current
-        const grouping = event.shiftKey ? onUnstack : onStack
-        const action = key === 'a' ? onSelectAll : key === 'g' ? grouping : undefined
-        if (!action) return
-        event.preventDefault()
-        action()
-        return
-      }
-      if (isDeleteKey(event.key)) {
-        if (event.target instanceof Element && event.target.closest('input, [role="slider"]'))
-          return
-        latest.current.onRemove?.()
-      }
-      if (key === 'r') latest.current.onTurn?.(event.shiftKey ? 3 : 1)
-      if (key === 'c' && event.shiftKey) latest.current.onCompareSelected?.()
-      else if (key === 'c') latest.current.onCopy?.()
-      if (key === 's' && event.shiftKey) latest.current.onToggleStack?.()
-      else if (key === 's') latest.current.onSlideshow?.()
-      if (key === 'v' && event.shiftKey) latest.current.onPasteChosen?.()
-      else if (key === 'v') latest.current.onPaste?.()
-      if (key === 'y') latest.current.onSplit?.()
-      if (key === 'h') latest.current.onHistogram?.()
-      if (key === 'j') latest.current.onClipping?.()
-      if (key === 'e') latest.current.onExport?.()
-      if (key === 'i') latest.current.onInfo?.()
-      if (key === 'q' && !event.shiftKey) latest.current.onEdit?.()
-      if (key === 'b') latest.current.onCompare?.(true)
+      if (event.defaultPrevented) return
+      // Arrow keys belong to the viewer. Only a matching shortcut needs to search the page.
+      const action = actionFor(event, latest.current)
+      if (!action || isTyping(event.target) || coversPhotos(latest.current.inDialog)) return
+      if (event.ctrlKey || event.metaKey) event.preventDefault()
+      action()
     }
     const handleKeyUp = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() === 'b') stop()

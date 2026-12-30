@@ -1,0 +1,4 @@
+- [x] Bound shared preparation and prioritise ready renders.
+- [x] Replace obsolete previews and release work when the last view leaves.
+- [x] Keep source pixels in the worker and test ownership, switching and eviction.
+- [x] Check the worker tests and document the scheduling limits.

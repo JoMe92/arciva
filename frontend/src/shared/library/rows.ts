@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { callNative } from '../native'
 
 /**
@@ -43,8 +44,23 @@ export const refresh = () => call<Refreshed>('refresh')
 export const removedInGallery = async () => (await call<{ ids: string[] }>('removedInGallery')).ids
 /** After a break, the library without a server learns again what the user had removed from it. */
 export const findLost = () => call('findLost')
-export const checksum = async (ids: string[]) =>
-  (await call<{ ids: Record<string, string> }>('checksum', { ids })).ids
+export async function checksum(ids: string[]) {
+  try {
+    return (await call<{ ids: Record<string, string> }>('checksum', { ids })).ids
+  } catch (error) {
+    // Older Android plugins share the general “refused” code across unrelated failures.
+    if (
+      error instanceof Error &&
+      error.message === 'Android does not let the app read the original photos.'
+    )
+      throw new Error(
+        t(
+          'Arciva cannot read the original photos. Your edits are still on this phone. Touch and hold this app’s icon, check photo access under App info and Permissions, then try again.'
+        )
+      )
+    throw error
+  }
+}
 
 /** All steps, or none. */
 export const run = async (steps: Step[]): Promise<Result[]> =>

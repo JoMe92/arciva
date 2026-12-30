@@ -172,6 +172,8 @@ const texts: Texts = {
   'Save as a file…': 'Als Datei speichern…',
   'Reading…': 'Wird eingelesen…',
   'Read a file…': 'Datei einlesen…',
+  'Arciva cannot read the original photos. Your edits are still on this phone. Touch and hold this app’s icon, check photo access under App info and Permissions, then try again.':
+    'Arciva kann die Originalfotos nicht lesen. Deine Bearbeitungen sind weiter auf diesem Handy. Halte das Symbol dieser App gedrückt, prüfe den Fotozugriff unter „App-Info“ und „Berechtigungen“ und versuche es erneut.',
   'Your stars and edits are only on this phone':
     'Deine Sterne und Bearbeitungen sind nur auf diesem Handy',
   'There are new ones since the last file. If the phone is lost, so are they.':

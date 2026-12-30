@@ -24,6 +24,10 @@ A collage, photo book or film that was started in a project SHALL be listed in t
 - **WHEN** a user right-clicks one of three selected photos of a project
 - **THEN** the menu offers a new collage, book or film of the three
 
+#### Scenario: Start from the one remaining mark
+- **WHEN** a user unmarks all but one photo in the project grid and starts a draft from the Share and print menu
+- **THEN** the draft starts with the remaining marked photo
+
 ### Requirement: All drafts in one list
 A page below the projects SHALL list the drafts of all projects and those that were started in the library, the newest first, and SHALL say to which project each belongs. The library SHALL NOT have a page for drafts.
 

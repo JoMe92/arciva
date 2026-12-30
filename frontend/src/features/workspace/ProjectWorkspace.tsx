@@ -2030,7 +2030,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       if (!isMobileLayout && gridShown) setSelectionMode('selected')
       const shouldSuppress = idx !== current
       suppressSelectionSyncRef.current = shouldSuppress
-      setCurrent(idx)
+      // Edit opens the current photo. Removing a mark in the grid must not open
+      // the removed photo, even if it was the last one touched.
+      const unmarking =
+        gridShown &&
+        !options?.shiftKey &&
+        (options?.metaKey || options?.ctrlKey) &&
+        selectedRef.current.has(photo.id)
+      const remaining = unmarking ? selectedPhotos.find((item) => item.id !== photo.id) : undefined
+      setCurrent(remaining ? (positions.get(remaining.id) ?? idx) : idx)
       setSelectedPhotoIds((prev) => {
         if (options?.shiftKey) {
           const anchorId =
@@ -2077,7 +2085,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         suppressSelectionSyncRef.current = false
       }
     },
-    [visible, positions, current, isMobileLayout, gridShown]
+    [visible, positions, current, isMobileLayout, gridShown, selectedPhotos]
   )
   /** For everything that means all photos. Otherwise it would leave most of them out. */
   const allLoaded = useCallback(() => {
@@ -3448,9 +3456,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const hasAny = photos.length > 0
   // A video has no edited picture that could be drawn, but can be in a film.
-  const composedPhotos = actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
+  const composedPhotos = actionCount > 0 ? selectedPhotos : visible.slice(current, current + 1)
   const hasSocialPhoto =
-    actionCount > 1 ? !onlyVideos : !!baseCurrentPhoto && baseCurrentPhoto.type !== 'VIDEO'
+    actionCount > 0 ? !onlyVideos : !!baseCurrentPhoto && baseCurrentPhoto.type !== 'VIDEO'
   const socialPhotos = socialExportOpen ? composedPhotos.filter(({ type }) => type !== 'VIDEO') : []
   // On a phone the grid can have focus without a selection. One open
   // photo is supplied separately and must not also count as a selection.
@@ -4047,7 +4055,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     shownCount: photosComplete ? visible.length : undefined,
     onOpenSocialExport: hasSocialPhoto ? () => setSocialExportOpen(true) : undefined,
     onCompose:
-      (actionCount > 1 ? serverSelection : currentPhoto && !openOnPhone) && !cropping
+      (actionCount > 0 ? serverSelection : currentPhoto && !openOnPhone) && !cropping
         ? () => setComposing(forDraft(composedPhotos))
         : undefined,
     onCopyEdits: canCopyEdits ? copyEdits : undefined,

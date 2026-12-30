@@ -24,6 +24,10 @@ The compact grid SHALL offer a select mode for choosing several photos and expor
 - **THEN** Compare stays in its place and is enabled only for two to four comparable photos
 - **AND** the first visible row and Done keep their positions throughout the change
 
+#### Scenario: Edit after removing a mark
+- **WHEN** a user removes a mark in the project grid and chooses Edit while other photos remain marked
+- **THEN** Edit opens a photo that is still marked, even when only one remains
+
 ### Requirement: Gesture navigation
 The compact detail view and the viewer of the library SHALL support swiping between photos, pinch to zoom, and double tap to toggle zoom. During a swipe the photo SHALL follow the finger, with the neighbouring photo beside it. Zooming SHALL keep the place below the fingers or the pointer where it is, and reach at least the real pixels of the photo.
 
@@ -335,3 +339,14 @@ An Android installation with a configured server SHALL let the user open Phone o
 - **THEN** the saved server and its usual session checks apply
 - **AND** backup resumes under the existing rules without adopting local albums or edits
 - **AND** a late answer from the previous page cannot change the active login
+
+### Requirement: Recovery after Android denies photo access
+The app SHALL explain how to check the permissions of the running edition in the selected language. A refusal when saving edits SHALL leave the edits on this phone and offer an actionable explanation.
+
+#### Scenario: Two editions installed
+- **WHEN** Android refuses photo access while the server edition and the local edition are both installed
+- **THEN** the instructions lead to the app info of the edition in use, without assuming the two launchers have the same name
+
+#### Scenario: Original unreadable during edits export
+- **WHEN** a shared photo needs its original to identify it in the edits file and Android denies access
+- **THEN** no successful save is recorded, the message explains how to check access, and the same edits can be saved after access is available

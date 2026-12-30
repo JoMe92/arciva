@@ -194,7 +194,7 @@ describe('the assistant beside a dialog', () => {
       </QueryClientProvider>
     )
     expect(container.querySelector('button, [tabindex]')).toBeNull()
-    expect(container.children[0]).toHaveClass('invisible', 'btn--photo', 'w-control')
+    expect(container.children[0]).toHaveClass('invisible', 'icon-button', 'icon-button--photo')
     expect(container.children[1]).toHaveClass('invisible', 'btn--compact')
   })
 

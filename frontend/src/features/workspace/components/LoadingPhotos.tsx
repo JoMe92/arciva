@@ -1,36 +1,20 @@
-import { useEffect, useState } from 'react'
+import ListProgress from '../../../components/ListProgress'
 import { t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
 
-/** Most lists are complete before anybody could read a message about it. */
-const PATIENCE_MS = 400
 const TILES = 60
 
-/** Says how much of a long list is there. RAW and JPEG of a shot are two files. */
+/** RAW and JPEG of a shot are two files. */
 export function LoadingNotice({ loaded, total }: { loaded: number; total?: number | null }) {
-  const [late, setLate] = useState(false)
-  useEffect(() => {
-    const timer = window.setTimeout(() => setLate(true), PATIENCE_MS)
-    return () => window.clearTimeout(timer)
-  }, [])
-  if (!late) return null
-  const all = total && total > loaded ? formatNumber(total) : null
-  return (
-    <div
-      role="status"
-      className="safe-x flex shrink-0 items-center border-b border-border bg-surface text-footnote text-text-muted"
-    >
-      <p className="px-4 py-2">
-        {!loaded
-          ? t('Loading photos…')
-          : all
-            ? t('{loaded} of {all} files loaded…', { loaded: formatNumber(loaded), all })
-            : t('{loaded} files loaded, more are coming…', {
-                loaded: formatNumber(loaded),
-              })}
-      </p>
-    </div>
-  )
+  const count = !loaded
+    ? undefined
+    : total && total > loaded
+      ? t('{loaded} of {all} files loaded…', {
+          loaded: formatNumber(loaded),
+          all: formatNumber(total),
+        })
+      : t('{loaded} files loaded, more are coming…', { loaded: formatNumber(loaded) })
+  return <ListProgress label={t('Loading photos…')} loaded={loaded} total={total} count={count} />
 }
 
 /** Grey tiles where the photos will be. */

@@ -12,7 +12,8 @@ import {
   updateProject,
   type ProjectApiResponse,
 } from '../../shared/api/projects'
-import { updateAssetPreview } from '../../shared/api/assets'
+import { FIRST_PHOTOS, listProjectAssets, updateAssetPreview } from '../../shared/api/assets'
+import { storePhotoOrder } from '../../shared/photoOrder'
 import { restoreBackup } from '../../shared/api/backups'
 import { rememberWelcome } from '../../features/moving/welcome'
 import { ARCHIVE_KEY } from '../../features/projects/archive'
@@ -141,6 +142,28 @@ describe('ProjectIndex', () => {
     expect(screen.getByRole('searchbox')).toHaveClass('large-letters:basis-full')
   })
 
+  it('asks only for the chosen project while the workspace loads, in the saved order', async () => {
+    storePhotoOrder('oldest')
+    const fetch = vi.fn(async (url: string) => {
+      void url
+      return new Response('[]')
+    })
+    vi.stubGlobal('fetch', fetch)
+    try {
+      renderPage()
+      const tile = await screen.findByTestId('project-card-open-p1')
+      const requests = () => fetch.mock.calls.filter(([url]) => url.includes('/assets?'))
+      expect(requests()).toHaveLength(0)
+      fireEvent.click(tile)
+      expect(requests()).toHaveLength(1)
+      expect(requests()[0][0]).toContain('/v1/projects/p1/assets?sort=oldest&limit=200')
+      await expect(listProjectAssets('p1', 'oldest', { limit: FIRST_PHOTOS })).resolves.toEqual([])
+      expect(requests()).toHaveLength(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('opens the first match with Enter in the search', async () => {
     renderPage()
     const search = screen.getByPlaceholderText('Search projects…')
@@ -170,20 +193,23 @@ describe('ProjectIndex', () => {
     expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
   })
 
-  it.each([false, true])('returns to Filters after clearing no matches (archive %s)', async (archive) => {
-    server = [project('p1', 'Alps', archive)]
-    renderPage(archive)
-    await screen.findByText('Alps')
-    const search = screen.getByRole('searchbox')
-    search.focus()
-    fireEvent.change(search, { target: { value: 'absent' } })
-    expect(search).toHaveFocus()
-    const reset = screen.getByRole('button', { name: 'Clear filters' })
-    reset.focus()
-    fireEvent.click(reset)
-    expect(screen.getByText('Alps')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
-  })
+  it.each([false, true])(
+    'returns to Filters after clearing no matches (archive %s)',
+    async (archive) => {
+      server = [project('p1', 'Alps', archive)]
+      renderPage(archive)
+      await screen.findByText('Alps')
+      const search = screen.getByRole('searchbox')
+      search.focus()
+      fireEvent.change(search, { target: { value: 'absent' } })
+      expect(search).toHaveFocus()
+      const reset = screen.getByRole('button', { name: 'Clear filters' })
+      reset.focus()
+      fireEvent.click(reset)
+      expect(screen.getByText('Alps')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Filters' })).toHaveFocus()
+    }
+  )
 
   it('filters in a window that says how many projects are left', async () => {
     server = [

@@ -50,6 +50,11 @@ fn read(folder: &OsStr) -> Vec<OsString> {
 
 /// The names of the files in a folder. There are none if the folder is missing.
 pub fn names(folder: OsString) -> Names {
+    // Without a reliable state there can be no cache hit. Asking for metadata
+    // would add one filesystem request per photo, even on a network drive.
+    if !cfg!(unix) {
+        return read(&folder).into();
+    }
     // Before the folder is read: what changes in between leads to another state.
     let now = SystemTime::now();
     let Ok(metadata) = std::fs::metadata(&folder) else {
@@ -90,9 +95,25 @@ pub fn names(folder: OsString) -> Names {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs::{self, File};
+    use std::fs;
+    #[cfg(unix)]
+    use std::fs::File;
+    #[cfg(unix)]
     use std::path::Path;
 
+    #[test]
+    fn new_and_missing_folders() {
+        let folder = std::env::temp_dir().join(format!("arciva-new-{}", std::process::id()));
+        fs::create_dir(&folder).unwrap();
+        let found = || names(folder.as_os_str().to_owned()).to_vec();
+        assert!(found().is_empty());
+        fs::write(folder.join("grid.jpg"), "").unwrap();
+        assert_eq!(found(), ["grid.jpg"]);
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(found().is_empty());
+    }
+
+    #[cfg(unix)]
     fn set_age(folder: &Path, seconds: u64) {
         let time = SystemTime::now() - Duration::from_secs(seconds);
         File::open(folder).unwrap().set_modified(time).unwrap();

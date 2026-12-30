@@ -10,6 +10,7 @@ import signal
 import sys
 import threading
 import webbrowser
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -182,7 +183,12 @@ def _can_isolate_pages() -> bool:
 
 
 def _show(
-    url: str, data_dir: Path, check: bool, folders: Any = None, update: Any = None
+    url: str,
+    data_dir: Path,
+    check: bool,
+    folders: Any = None,
+    update: Any = None,
+    opening: Future[tuple[Any, Any]] | None = None,
 ) -> bool:
     """Returns False if this computer cannot show a window.
 
@@ -202,12 +208,15 @@ def _show(
     if sys.platform == "linux" and not _can_isolate_pages():
         # The window shows nothing but the pages of this program.
         os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+    from backend.desktop.opening import OPENING
+
     if folders:
         # The fragment stays out of requests and logs. The page removes it.
         url = f"{url}/#window={folders.key}"
     window = webview.create_window(
         "Arciva",
-        url,
+        None if opening else url,
+        html=OPENING if opening else None,
         width=1360,
         height=880,
         min_size=(380, 560),
@@ -217,15 +226,18 @@ def _show(
     window.events.before_show += before_show
     if sys.platform in ("win32", "linux"):
         protect_close(window)
-    if folders:
 
+    def connect() -> None:
         def ask(start: str) -> str | None:
             chosen = window.create_file_dialog(webview.FileDialog.FOLDER, start)
             return chosen[0] if chosen else None
 
-        folders.ask = ask
-    if update:
-        update.close = window.destroy
+        if folders:
+            folders.ask = ask
+        if update:
+            update.close = window.destroy
+
+    connect()
     result: list[object] = []
 
     def look() -> None:
@@ -247,9 +259,33 @@ def _show(
             os._exit(1)
         window.destroy()
 
+    if opening:
+        # pywebview runs loaded listeners off the GUI thread. Only the local
+        # opening screen waits here, never a later page or a reload.
+        def enter() -> None:
+            nonlocal folders, update
+            window.events.loaded -= enter
+            try:
+                folders, update = opening.result()
+                if window.events.closed.is_set():
+                    return
+                connect()
+                window.load_url(f"{url}/#window={folders.key}")
+            except Exception:
+                if not window.events.closed.is_set():
+                    if check:
+                        window.destroy()
+                    else:
+                        window.run_js("failed()")
+                return
+            if check:
+                look()
+
+        window.events.loaded += enter
+
     try:
         webview.start(
-            look if check else None,
+            look if check and not opening else None,
             # Stays logged in.
             private_mode=False,
             storage_path=str(data_dir / "window"),
@@ -279,24 +315,40 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
         # If another program has the port, any free one will do.
         sock = None if answer is Answer.OURS else listen("127.0.0.1", 0)
     local_port = sock.getsockname()[1] if sock else LOCAL_PORT
+    url = f"http://127.0.0.1:{local_port}"
     folders = None
     update = None
-    if sock:
-        # Not above: it reads the settings, which `prepare` has to make first.
+
+    def start() -> tuple[Any, Any]:
+        nonlocal server, update
+        # Not above: it reads the settings, which prepare has to make first.
         from backend.app.services.window_folders import WindowFolders
         from backend.desktop.update import for_window
 
-        # A second window belongs to the server of the first one, whose dialog would
-        # open there.
-        folders = WindowFolders()
+        own_folders = WindowFolders()
         update = None if browser else for_window()
         server = DesktopServer(
-            sock, data_dir, network_port=port, folders=folders, update=update
+            sock, data_dir, network_port=port, folders=own_folders, update=update
         )
         server.start()
+        return own_folders, update
+
     try:
-        url = f"http://127.0.0.1:{local_port}"
-        if browser or not _show(url, data_dir, check, folders, update):
+        # A second window uses the existing server and never gets its folder key.
+        # Wait for our own startup before cleanup, even when closed immediately.
+        if sock and sys.platform == "win32" and not browser:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                opening = pool.submit(start)
+                shown = _show(url, data_dir, check, opening=opening)
+                if not shown:
+                    opening.result()
+            if opening.exception() is not None:
+                return 1
+        else:
+            if sock:
+                folders, update = start()
+            shown = not browser and _show(url, data_dir, check, folders, update)
+        if not shown:
             if check:
                 return 1
             webbrowser.open(url)

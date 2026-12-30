@@ -171,12 +171,38 @@ class RequestLogMiddleware:
 class TextGZipMiddleware(GZipMiddleware):
     """Compress everything except photos, archives and packed numbers."""
 
-    async def __call__(self, scope, receive, send):
+    def __init__(
+        self,
+        app: ASGIApp,
+        minimum_size: int,
+        compresslevel: int,
+        *,
+        desktop: bool = False,
+    ) -> None:
+        super().__init__(app, minimum_size=minimum_size, compresslevel=compresslevel)
+        # Large lists cost more CPU to compress than the extra bytes cost on
+        # loopback. Keep the smaller answer for phones using this same server.
+        self.local = (
+            GZipMiddleware(app, minimum_size=minimum_size, compresslevel=1)
+            if desktop
+            else None
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
+        client = scope.get("client")
         if path.endswith(
             ("/preview", "/download", "/thumbs/256", "/thumb", ".zip", "/compact")
         ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
+        elif (
+            self.local
+            and client
+            and client[0] in ("127.0.0.1", "::1")
+            and path.startswith("/v1/projects/")
+            and path.endswith("/assets")
+        ):
+            await self.local(scope, receive, send)
         else:
             await super().__call__(scope, receive, send)
 
@@ -284,7 +310,12 @@ def create_app() -> FastAPI:
 
     app.add_middleware(TakenOverMiddleware)
     app.add_middleware(SignedInMiddleware)
-    app.add_middleware(TextGZipMiddleware, minimum_size=1024, compresslevel=5)
+    app.add_middleware(
+        TextGZipMiddleware,
+        minimum_size=1024,
+        compresslevel=5,
+        desktop=s.app_env == "desktop",
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=s.allowed_origins,

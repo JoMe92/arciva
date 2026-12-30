@@ -188,6 +188,9 @@ for (const phone of [false, true]) {
 
     await act(async () => first(files(FIRST_PHOTOS)))
     expect(await screen.findByText('200 of 10,900 files loaded…')).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar', { name: 'Loading photos…' })
+    expect(bar).toHaveAttribute('max', String(TOTAL))
+    expect(bar).toHaveAttribute('value', String(FIRST_PHOTOS))
     expect(screen.queryByTestId('photos-loading')).toBeNull()
     expect(
       await screen.findByText(phone ? '100 photos so far' : /of 100 so far/)
@@ -195,6 +198,7 @@ for (const phone of [false, true]) {
 
     await act(async () => complete(files(600)))
     await waitFor(() => expect(screen.queryByText(/so far|files loaded/)).toBeNull())
+    expect(bar).not.toBeInTheDocument()
     expect(screen.getByText(phone ? '300 photos' : /of 300/)).toBeInTheDocument()
   })
 }

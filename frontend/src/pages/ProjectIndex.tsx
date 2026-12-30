@@ -3,6 +3,7 @@ import { useNarrowPage, usePageFrom } from '../features/agent/agentSize'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import ListProgress from '../components/ListProgress'
 import PageTitle from '../components/PageTitle'
 import ContextMenu from '../components/ContextMenu'
 import type { MenuItem } from '../components/MenuEntries'
@@ -54,7 +55,7 @@ import {
   type ProjectApiResponse,
   type ProjectCreatePayload,
 } from '../shared/api/projects'
-import { updateAssetPreview } from '../shared/api/assets'
+import { requestFirstPhotos, updateAssetPreview } from '../shared/api/assets'
 import { canDo } from '../shared/library'
 import DeleteModal from '../components/modals/DeleteModal'
 import {
@@ -309,6 +310,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
 
   const onOpen = useCallback(
     (id: string) => {
+      requestFirstPhotos(id)
       update(id)
       navigate(`/projects/${id}`)
     },
@@ -701,11 +703,14 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           {showLoadingSkeleton && noConnection ? (
             <NoConnection />
           ) : showLoadingSkeleton ? (
-            <div className={TILE_GRID}>
-              {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
-                <ProjectTileSkeleton key={index} />
-              ))}
-            </div>
+            <>
+              <ListProgress label={say('Loading the projects…')} />
+              <div className={TILE_GRID}>
+                {Array.from({ length: isMobileLayout ? 6 : 10 }, (_, index) => (
+                  <ProjectTileSkeleton key={index} />
+                ))}
+              </div>
+            </>
           ) : (
             <div className={TILE_GRID}>
               {filtered.map((project) => (

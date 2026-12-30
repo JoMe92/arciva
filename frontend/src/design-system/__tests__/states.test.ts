@@ -89,7 +89,7 @@ describe('waiting', () => {
     expect(empty).toEqual({})
   })
 
-  it('says that a page or list loads with `Loading` (FB-14)', () => {
+  it('uses shared feedback while pages and lists load (FB-14)', () => {
     for (const path of [
       'components/modals/FilmDataDialog.tsx',
       'components/modals/PhotoPlaceDialog.tsx',
@@ -117,10 +117,21 @@ describe('waiting', () => {
     // Where else waits for a comparison, which can take longer than a page load.
     expect(source('pages/WhereElse.tsx')).toContain('<ProgressState')
 
+    // Long lists show progress alongside placeholders for their tiles.
+    const progressLabel = /<ListProgress\s+label=\{(?:t|say)\('Loading/g
+    for (const path of [
+      'pages/ProjectIndex.tsx',
+      'features/workspace/components/LoadingPhotos.tsx',
+    ])
+      expect(source(path), path).toMatch(progressLabel)
+    expect(source('pages/ProjectIndex.tsx')).toContain('<ProjectTileSkeleton')
+    expect(source('features/workspace/ProjectWorkspace.tsx')).toContain('<PhotoGridSkeleton')
+
     const own = places((text) => {
       const all = text.match(/\b(t|say)\('Loading/g) ?? []
       const shared = text.match(/<Loading\b[^>]*>\s*\{t\('Loading/g) ?? []
-      return all.length - shared.length
+      const progress = text.match(progressLabel) ?? []
+      return all.length - shared.length - progress.length
     })
     expectNoMoreThan(own, {
       'components/Splash.tsx': 1,
@@ -139,8 +150,6 @@ describe('waiting', () => {
       'features/workspace/components/InspectorPanel.tsx': 1,
       // A line beside the button that zooms, while the tool stays usable.
       'features/workspace/grain/GrainFilms.tsx': 1,
-      // How much of a long list is there.
-      'features/workspace/components/LoadingPhotos.tsx': 1,
       'features/workspace/components/MobileComponents.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 2,
     })

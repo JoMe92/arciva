@@ -158,6 +158,8 @@ Until the list of a project is complete, the project SHALL say so. It SHALL NOT 
 #### Scenario: First photos
 - **WHEN** the first 200 files of 10,900 are there, which are 101 photos
 - **THEN** "200 of 10,900 files loaded" is above the photos, and the position is "1 of 101 so far", on phones and desktops
+- **AND** a bar shows the same file count, with elapsed seconds during a longer wait
+- **AND** an unknown total is shown without a guessed percentage
 
 #### Scenario: Empty project
 - **WHEN** the server says that a project has no photos

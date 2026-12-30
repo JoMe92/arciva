@@ -1745,8 +1745,12 @@
       min-height: var(--spacing-control);
     }
 
+    /* The whole height of the bar accepts a tap, including the space around each choice. */
     .view-segments button {
-      height: calc(var(--spacing-control) - 0.375rem);
+      height: var(--spacing-control);
+      margin-block: -0.1875rem;
+      border-block: 0.1875rem solid transparent;
+      background-clip: padding-box;
     }
   }
 }

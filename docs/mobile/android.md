@@ -12,6 +12,18 @@ The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/r
 | `frontend/src/shared/native.ts` | What the interface uses of the app |
 | `mobile/android/` | The app, in Kotlin with [Capacitor](https://capacitorjs.com) |
 
+## Switching libraries
+
+On a connected installation, `ArcivaServer.state` reports `canSwitch`. With `parked` set, the configured origin and server key remain in preferences, while `Server.saved` returns null. The app starts the local WebView at `https://arciva.invalid` and uses the empty library scope. The standalone build and an installation without a saved server have no switch.
+
+Before `switchLibrary`, the page waits for local writes to the outbox. The plugin saves cookies in the WebView, persists the choice, invalidates the old page and opens a fresh activity. It neither contacts the server nor runs logout or disconnect cleanup. The old account's answers, shares, changes and backup rules remain with that account. The local gallery uses its own albums. On return the app opens the saved origin and follows its normal session checks.
+
+The local page uses the network restrictions of standalone mode. Backup scheduling follows the active library. Cloud workers check the active server again before new transfers. A request already in flight or a download already handed to Android can finish. Late cloud replies cannot replace the current login.
+
+Version 4 of `library.db` lets one MediaStore file belong to a photo in each library. The migration keeps existing places and dates. A gallery scan can replace a place only in its own scope. Deleting a file from Android still affects every library that uses that file.
+
+See the [design and alternatives](../../openspec/changes/phone-cloud-switch/design.md) and [bridge contract](../../openspec/changes/phone-photos/contract.md#without-a-server).
+
 ## Editing on the phone
 
 The grid admits up to three reads at a time. Removing the last tile of a photo cancels its pending read. Source and edited pixels share a cache of 24 to 96 MiB on Android, or 48 MiB if the WebView does not report memory. The editor uses recent render times to choose a draft of 512 to 960 pixels for the next photo. A draft is used only while a control moves.

@@ -1,4 +1,5 @@
 import { useAuth } from './AuthContext'
+import LibrarySwitch from '../phone/LibrarySwitch'
 import AuthPage from './AuthPage'
 import SecondFactor from './SecondFactor'
 import { t } from '../../shared/i18n'
@@ -14,6 +15,7 @@ export default function SecondFactorGate() {
             'This server requires a second factor. Set it up to continue. You need an authenticator app, for example on your phone.'
           )}
         </p>
+        <LibrarySwitch atLogin />
         <SecondFactor onDone={() => noteChange({ second_factor_missing: false })} />
         <button type="button" onClick={() => void logout()} className="btn btn--secondary">
           {t('Log out')}

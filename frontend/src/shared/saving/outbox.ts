@@ -425,6 +425,15 @@ export async function openOutbox(user: string | null, app: KeptChanges | null = 
   if (!user && finishing) await finishing
 }
 
+/** Before Android replaces the page. A server may be unreachable for the whole switch. */
+export async function keepBeforeSwitch() {
+  await opening
+  await finishing
+  store()
+  await writing
+  if (!stored && entries.size) throw new Error(t('Could not save your changes on this phone.'))
+}
+
 /** Before a library of this account opens: whatever belongs to another one stops first. */
 export const leaveOutbox = async (next: string) => {
   if (owner !== null && owner !== next) await openOutbox(null)

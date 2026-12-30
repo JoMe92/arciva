@@ -222,13 +222,22 @@ Arciva also makes a [backup of the database](backup.md) every day. `arciva resto
 
 ## Update and remove
 
+1. As the owner, allow Arciva to look for new versions. You can also turn this on in **Settings → Updates**. Arciva checks when you open it and while it stays open. It keeps the result for a day, even across restarts. **Check now** asks GitHub again.
+2. When a new package is available, a notice appears on the next page. **Later** waits a day on this device. **Install** is also in the settings of the first window. In a browser or another window, **How to update** tells you where to go.
+3. Back up your library. Choose **Install → Download update**. You can cancel. Arciva checks the size and SHA-256 checksum against the release on GitHub. For a separate check of who built the package, [download and check it yourself](#check-the-package).
+4. Finish your work on all devices. Choose **Close and install**. Windows opens the usual setup. On Linux, Arciva replaces the program folder and starts again.
+
+On Linux, the program folder must contain only `arciva` and `_internal`. You need room and permission to unpack the new program next to it. The previous copy stays in a hidden folder called `.arciva-update-…` beside it. Once the new version works, you can remove that copy. Keep the backup of your data.
+
+Without a window, or for a manual update, use the [release packages](https://github.com/JoMe92/arciva/releases/latest).
+
 | System | Update | Remove |
 | :--- | :--- | :--- |
 | Windows | Run the new setup file | **Settings → Apps** in Windows |
 | macOS | [No newer package](#macos) at the moment | Move it to the trash |
 | Linux | Close Arciva, delete the old program folder and unpack the new package in its place | Delete the program folder and `~/.local/share/applications/arciva.desktop` |
 
-Your photos are in the [data folder](#data), not in the program folder. They stay in both cases. Make a backup before an update. **Settings → Updates** can tell you about new versions.
+Your photos are in the [data folder](#data), not in the program folder. They stay in both cases.
 
 - **v0.53.0 starts slower once:** it builds the indexes of the library again. With 300,000 photos on a Raspberry Pi 5, this took 18 to 39 seconds. Do not end Arciva meanwhile.
 - **Several computers:** update the server and its [helpers](helpers.md) together. A helper with another version gets no photos.

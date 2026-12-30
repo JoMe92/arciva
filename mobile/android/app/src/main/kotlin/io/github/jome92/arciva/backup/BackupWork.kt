@@ -95,7 +95,9 @@ class BackupWork(
     }
 
     private fun send(origin: String): End {
+        val generation = Server.generation
         val api = ArcivaApi(origin, WebCookies(context, origin)) {
+            if (generation != Server.generation) throw IOException()
             Server.check(context, origin, mayLearn = !UncheckedWifi.isUnchecked(context))
         }
         val account = api.accountInBackground()
@@ -126,7 +128,8 @@ class BackupWork(
         // What was sent since the last look, for the numbers of the month.
         val counter = UploadCounter(data::addUpload)
         val run = BackupRun(
-            api, log, ::queue, mobile, Metered(context)::now, Room(data)::now, stopped, library?.forBackup,
+            api, log, ::queue, mobile, Metered(context)::now, Room(data)::now,
+            { stopped() || generation != Server.generation }, library?.forBackup,
             onFinished = { file, reason ->
                 if (reason == null) (file.file as? PickedFile)?.let { files.picked.forget(it, log) }
             },

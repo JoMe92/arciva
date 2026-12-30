@@ -1,4 +1,4 @@
-# ADR-0020. Read large photographs by region and share rendering capacity
+# ADR-0022. Read large photographs by region and share rendering capacity
 
 **Status** Proposed
 

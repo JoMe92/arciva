@@ -370,6 +370,102 @@ class AppTest {
         await("Capacitor.nativePromise('$fact: \"DELETE FROM facts WHERE scope = '' AND name = 'test'\"}]})")
     }
 
+    /** A phone that was updated with a server and login already in place. */
+    @Test
+    fun switchesLibrariesWhileTheServerIsOff() {
+        val identity = newKey()
+        key = identity
+        openSignedIn()
+        val library = Library(context)
+        val account = library.scope()!!
+        val cookie = WebCookies(context, origin)
+        val rules = BackupSettings(context)
+        val mine = Rule("mine", emptySet(), "7", "Only in the account", mobileData = false, from = 5)
+        val state = "Capacitor.nativePromise('ArcivaServer', 'state').then(s => [s.alone, s.parked, s.canSwitch].join())"
+        fun switch(phone: Boolean) {
+            val label = if (phone) "Phone|Handy" else "Cloud"
+            val button = "[...document.querySelectorAll('button[aria-pressed=false]')].find(b => /^($label)$/.test(b.textContent))"
+            waitFor("choice of $label", "!!$button")
+            run("$button.click()")
+            val page = if (phone) Server.NONE else origin
+            waitFor("library at $page", "location.origin === '$page' && document.readyState === 'complete'")
+        }
+        try {
+            assertEquals("ok:false,false,true", await(state))
+            assertEquals(TestIdentity.publicKey(identity), Server.key(context))
+            assertEquals("session=me", cookie.read())
+            putShared(1, Offline.known(context))
+            rules.connect("me", listOf(mine))
+            reachable = false
+            switch(true)
+            assertEquals("ok:true,true,true", await(state))
+            assertNull(Server.saved(context))
+            assertNull(Offline.owner)
+            assertNull(Offline.account(context))
+            assertNull(cookie.read())
+            assertNull(library.scopeOf("me"))
+            assertEquals("", library.scope())
+            assertEquals("ok:", sharedNow())
+            assertFalse(rules.enabled)
+            assertEquals(BackupWork.End.WAITS, BackupWork(context, false, { false }, {}).run())
+            assertThrows(IOException::class.java) { Server.check(context, origin) }
+            assertThrows(IOException::class.java) { Server.check(context, "https://example.invalid") }
+            assertTrue(await("Capacitor.nativePromise('ArcivaServer', 'disconnect', {})").startsWith("error:"))
+            assertTrue(await("Capacitor.nativePromise('ArcivaServer', 'connect', {address: '$origin'})").startsWith("error:"))
+
+            val asked = paths.size
+            putShared(2, Offline.known(context))
+            openAgain()
+            assertEquals("ok:true,true,true", await(state))
+            assertEquals("ok:2.jpg", sharedNow())
+            assertEquals("ok:504", await("fetch('/auth/me').then(r => r.status)"))
+            assertEquals(asked, paths.size)
+            await("Capacitor.nativePromise('ArcivaShare', 'forget', {})")
+
+            // Still without a server response. The kept answer opens the account.
+            switch(false)
+            waitFor("project list from this phone", "!!document.querySelector('a[href=\"/library\"]')")
+            assertEquals("ok:false,false,true", await(state))
+            assertEquals(origin, Server.saved(context))
+            assertEquals(TestIdentity.publicKey(identity), Server.key(context))
+            assertEquals("session=me", WebCookies(context, origin).read())
+            assertEquals(account, library.scope())
+            assertEquals("ok:1.jpg", sharedNow())
+            assertTrue(rules.enabled)
+            assertEquals(listOf(mine), rules.rules)
+            assertTrue(loggedOut.isEmpty())
+            assertTrue(announced.isEmpty())
+        } finally {
+            rules.disconnect()
+            rules.save("me", emptyList())
+            BackupSchedule.update(context)
+            SharedPhotos.folder(context).forgetAll(Offline.known(context))
+        }
+    }
+
+    @Test
+    fun aLateAnswerCannotChangeTheLoginAfterSwitchingTwice() {
+        openSignedIn()
+        val old = Offline.server!!
+        val release = CountDownLatch(1)
+        late.set(release)
+        val answer = CompletableFuture.supplyAsync { old.answer("/auth/me")!!.status }
+        try {
+            val until = System.currentTimeMillis() + 20_000
+            while (late.get() != null && System.currentTimeMillis() < until) Thread.sleep(50)
+            assertNull("Nobody asked the server.", late.get())
+            assertTrue(Offline.switchLibrary(context, phone = true, moved = null))
+            assertFalse(Offline.switchLibrary(context, phone = true, moved = null))
+            assertTrue(Offline.switchLibrary(context, phone = false, moved = null))
+            openAgain()
+        } finally {
+            release.countDown()
+        }
+        assertEquals(200, answer.get(20, TimeUnit.SECONDS))
+        assertEquals("me", Offline.account(context))
+        assertEquals("session=me", WebCookies(context, origin).read())
+    }
+
     /** After a logout that leaves the library to the phone. */
     @Test
     fun leavingAServerCanLeadToThePhoneAlone() {

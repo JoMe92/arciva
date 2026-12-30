@@ -36,8 +36,9 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
 
     /** Empty without a server. */
     fun scopeOf(account: String?): String? {
-        val origin = Server.saved(context) ?: return ""
-        if (account == null) return null
+        // A background transfer that is winding down must never write to the other library.
+        val origin = Server.saved(context) ?: return if (account == null || account == RuleOwners.PHONE) "" else null
+        if (account == null || account == RuleOwners.PHONE) return null
         val key = Server.key(context) ?: return "$origin $account"
         val scope = "$key $account"
         // Before its last update, the server had no key.

@@ -75,7 +75,11 @@ class CardPlugin : Plugin() {
         val viewer = Offline.viewer(context) ?: return call.reject("Nobody is logged in.")
         if (viewer != account) return call.reject("Somebody else is logged in now.")
         if (isAlone && call.getBoolean("copy") != true) return call.reject("Without a server, photos can only be copied to this phone.")
-        if (isRunning()) return call.reject("Another import is still running.")
+        // A paused import still owns its folder and permission, even if its worker is waiting.
+        val earlier = settings.current
+        if (isRunning() || (earlier != null && !settings.finished && earlier.account != account)) {
+            return call.reject("Another import is still running.")
+        }
         val title = call.getString("title")
         val name = call.getString("name") ?: "Card"
         val old = settings.current?.tree
@@ -98,6 +102,7 @@ class CardPlugin : Plugin() {
 
     @PluginMethod
     fun tryAgain(call: PluginCall) {
+        if (ownCard() == null) return call.resolve(JSObject())
         // Without an answer of the user, the one from the start counts.
         call.getBoolean("mobileData")?.let { settings.allow(it, call.getBoolean("pastLimit") == true) }
         settings.tryAgain()
@@ -108,6 +113,7 @@ class CardPlugin : Plugin() {
     /** Stops the import, or takes its result away. What has arrived stays. */
     @PluginMethod
     fun close(call: PluginCall) {
+        if (ownCard() == null) return call.resolve(JSObject())
         WorkManager.getInstance(context).cancelUniqueWork(CardWorker.RUN)
         settings.current?.let { release(it.tree) }
         settings.current = null
@@ -131,9 +137,11 @@ class CardPlugin : Plugin() {
         .getWorkInfosForUniqueWork(CardWorker.RUN).get()
         .any { it.state == WorkInfo.State.RUNNING }
 
+    private fun ownCard() = settings.current?.takeIf { it.account == Offline.viewer(context) }
+
     private fun status(): JSObject {
         // Whoever else logs in on this phone does not hear about it.
-        val card = settings.current?.takeIf { it.account == Offline.viewer(context) } ?: return JSObject()
+        val card = ownCard() ?: return JSObject()
         val answer = JSObject()
             .put("name", card.name)
             .put("copy", card.copy)

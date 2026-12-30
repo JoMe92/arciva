@@ -225,6 +225,33 @@ const texts: Texts = {
   'Your templates could not be loaded.': 'Deine Vorlagen konnten nicht geladen werden.',
   'You can save a layer as your own template in its menu ⋮.':
     'Du kannst eine Ebene in ihrem Menü ⋮ als eigene Vorlage speichern.',
+  // features/workspace/layers/portrait.ts
+  'Facial skin': 'Gesichtshaut',
+  Eyes: 'Augen',
+  Eyebrows: 'Augenbrauen',
+  Lips: 'Lippen',
+  Hair: 'Haare',
+  Clothing: 'Kleidung',
+  'Person {number} · {area}': 'Person {number} · {area}',
+  'Adding portrait layers': 'Porträtebenen hinzufügen',
+  'Adding portrait layers…': 'Porträtebenen werden hinzugefügt…',
+  // features/workspace/components/PortraitPicker.tsx
+  'Arciva could not find the portrait areas.': 'Arciva konnte die Porträtbereiche nicht erkennen.',
+  'No face found': 'Kein Gesicht gefunden',
+  'Choose Brush under Tools to paint the mask yourself.':
+    'Wähle unter „Werkzeuge“ den Pinsel, um die Maske selbst zu malen.',
+  'Looking for portrait areas…': 'Porträtbereiche werden gesucht…',
+  'The first time, your server downloads about 22 MB.':
+    'Beim ersten Mal lädt dein Server etwa 22 MB herunter.',
+  'Person {number}': 'Person {number}',
+  'Each selected area gets its own layer.': 'Pro ausgewähltem Bereich eine Ebene.',
+  'Room for {n} more layer.': 'Noch Platz für {n} Ebene.',
+  'Room for {n} more layers.': 'Noch Platz für {n} Ebenen.',
+  'Create {n} layer': '{n} Ebene anlegen',
+  'Create {n} layers': '{n} Ebenen anlegen',
+  'Create layers': 'Ebenen anlegen',
+  'Selected areas': 'Ausgewählte Bereiche',
+  'Detected areas': 'Erkannte Bereiche',
   // features/workspace/components/SaveTemplate.tsx
   'Save as a template': 'Als Vorlage speichern',
   'Save as a template…': 'Als Vorlage speichern…',

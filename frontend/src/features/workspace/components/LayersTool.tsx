@@ -86,9 +86,14 @@ export function LayersTool(props: LayersToolProps) {
           {local.working && !local.works.length ? t('Working…') : null}
         </span>
         <NewLayer
-          onPhone={local.source?.onPhone}
-          disabled={disabled}
+          key={local.source?.assetId}
+          source={local.source}
+          disabled={disabled || local.working}
           free={MAX_LAYERS - state.layers.length}
+          onPortrait={(parts, person) => {
+            openList()
+            local.addPortrait(parts, person)
+          }}
           onTemplate={(template) => {
             openList()
             local.addTemplate(template)

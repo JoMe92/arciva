@@ -58,7 +58,11 @@ export const IN_PROJECT =
 /** The same if the answer of the server is an old one, which may lack what has arrived since. */
 export const IN_OLD_PROJECT = "photos.scope = ? AND link.project = ? AND photos.state = 'here'"
 
-export const FROM_LINKS = 'FROM inProjects link JOIN photos ON photos.id = link.photo'
+/**
+ * `CROSS` keeps this order. SQLite would rather go through all photos of the scope for each project,
+ * which takes minutes with 50,000 photos and 1,500 projects.
+ */
+export const FROM_LINKS = 'FROM inProjects link CROSS JOIN photos ON photos.id = link.photo'
 
 /** What the clock showed, which the server writes as if it were UTC. */
 export const wallMilliseconds = (time: number) => time - new Date(time).getTimezoneOffset() * 60_000

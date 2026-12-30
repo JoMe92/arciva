@@ -1,7 +1,7 @@
 import type { ImageHubAssetFilters } from '../api/hub'
 import { kindIn, NO_PAPERS } from '../sourceFilter'
 import { needsServerFor } from './abilities'
-import { HERE, IN_OLD_PROJECT, IN_PROJECT, ONLY_HERE, TYPE } from './photos'
+import { FROM_LINKS, HERE, IN_OLD_PROJECT, IN_PROJECT, ONLY_HERE, TYPE } from './photos'
 import { marks as places, type Value } from './rows'
 
 /** The filters of the library for photos that only the phone has. */
@@ -49,8 +49,8 @@ export function choiceOf(scope: string, query: URLSearchParams, sentToo = false)
   const conditions = [sentToo ? HERE : ONLY_HERE]
   const values: Value[] = [scope]
   if (project) {
-    conditions[0] = `photos.id IN (SELECT link.photo FROM inProjects link
-      JOIN photos ON photos.id = link.photo WHERE ${sentToo ? IN_OLD_PROJECT : IN_PROJECT})`
+    conditions[0] = `photos.id IN (SELECT link.photo ${FROM_LINKS}
+      WHERE ${sentToo ? IN_OLD_PROJECT : IN_PROJECT})`
     values.push(project)
   }
   const add = (condition: string, ...more: Value[]) => {

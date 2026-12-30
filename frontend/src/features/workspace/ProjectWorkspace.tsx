@@ -271,7 +271,8 @@ import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import ProjectDrafts from '../creations/ProjectDrafts'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
-import { nameDate, scaleOf } from '../../shared/dateScale'
+import { nameDate } from '../../shared/dateScale'
+import { createVisibleIndex } from './visibleIndex'
 import { indexPhotos, replacePhotos } from './projectIndex'
 import { describeSelection } from './projectSelection'
 import {
@@ -1300,12 +1301,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     retry: false,
     refetchInterval: 60_000,
   })
+  const hasDiscards = useMemo(
+    () => Object.values(suggestions).some((item) => item?.discard),
+    [suggestions]
+  )
   const displayPhotos: Photo[] = useMemo(() => {
-    const marked = photos.map((photo) =>
-      suggestions[photo.id]?.discard ? { ...photo, aiDiscard: true } : photo
-    )
+    const marked = hasDiscards
+      ? photos.map((photo) =>
+          suggestions[photo.id]?.discard ? { ...photo, aiDiscard: true } : photo
+        )
+      : photos
     return withFeedback(waitingLast(stackPairsEnabled ? stackPairs(marked) : marked), feedback.data)
-  }, [photos, stackPairsEnabled, suggestions, feedback.data])
+  }, [photos, stackPairsEnabled, suggestions, hasDiscards, feedback.data])
 
   // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
@@ -1421,7 +1428,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               : showJPEG
       if (p.exported && !showExports) return false
       if (!showsSource(source, p)) return false
-      const ratingOk = shownStars(p, suggestions) >= minStars
+      const ratingOk = minStars === 0 || shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
       const colorOk = filterColor === 'Any' || p.tag === filterColor
@@ -1460,31 +1467,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => arrangeStacks(filtered, stacks.byPhoto, stacks.open),
     [filtered, stacks.byPhoto, stacks.open]
   )
-  // A step to the next photo changes neither the positions nor the counts.
-  const { positions, smallPictures, missingCount, picked, hasServerPhotos } = useMemo(() => {
-    const positions = new Map<string, number>()
-    const smallPictures: string[] = []
-    let missingCount = 0
-    let picked = 0
-    let hasServerPhotos = false
-    visible.forEach((photo, index) => {
-      positions.set(photo.id, index)
-      if (photo.thumbSrc) smallPictures.push(photo.thumbSrc)
-      if (isNotUploaded(photo)) missingCount++
-      if (photo.picked) picked++
-      if (!photo.onPhone) hasServerPhotos = true
-    })
-    return { positions, smallPictures, missingCount, picked, hasServerPhotos }
-  }, [visible])
   // The handle would end at the last photo that is loaded.
   const sortedByDate =
     photosComplete && !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
   // It names what the photos do not share: the time, if all are of one day.
   // A chosen year or month still has several days.
   const dayChosen = Boolean(selectedDateKey && normalizedDay)
-  const dateScale = useMemo(
-    () => (!sortedByDate ? null : dayChosen ? 'time' : scaleOf(visible, photoDate)),
-    [sortedByDate, dayChosen, visible]
+  const indexVisible = useMemo(() => createVisibleIndex(), [])
+  const { positions, smallPictures, missingCount, picked, hasServerPhotos, dateScale } = useMemo(
+    () => indexVisible(visible, !sortedByDate ? null : dayChosen ? 'time' : 'auto'),
+    [indexVisible, visible, sortedByDate, dayChosen]
   )
 
   const selectedPhotos = useMemo(

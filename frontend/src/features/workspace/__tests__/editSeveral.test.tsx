@@ -5,6 +5,7 @@ import { usePageContext } from '../../agent/agentStore'
 import * as drafts from '../../creations/ProjectDrafts'
 import * as creation from '../../creations/NewCreationDialog'
 import * as picture from '../../phone/MissingPicture'
+import * as place from '../useOpenPhotoPlace'
 import * as live from '../components/LiveViews'
 import { useShortcuts } from '../../../shared/hooks/useShortcuts'
 import { openOutbox, waitingEdits } from '../../../shared/saving/outbox'
@@ -237,4 +238,38 @@ it('steps through a selection without copying the list for a reduced preview', a
   await key('g')
   await key('Home')
   expect(result.current.selected).toEqual(['shot-0'])
+})
+
+it('keeps positions across ratings and moves the next photo up after rejection', async () => {
+  const locate = vi.spyOn(place, 'useOpenPhotoPlace')
+  const photos = [file('a'), file('b'), file('c')]
+  await openOutbox('user')
+  try {
+    await openSmallProject(photos, {
+      answer: (path, init) => {
+        if (!path.endsWith('/interactions:apply')) return
+        const { asset_ids, ...marks } = JSON.parse(String(init?.body))
+        return {
+          items: photos.filter((p) => asset_ids.includes(p.id)).map((p) => ({ ...p, ...marks })),
+        }
+      },
+    })
+    await key('d')
+    const shown = () => locate.mock.lastCall!
+    const positions = shown()[1]
+    await key('4')
+    expect(shown()[0][0]).toMatchObject({ id: 'a', rating: 4 })
+    expect(shown()[1]).toBe(positions)
+    await key('x')
+    expect(shown()[1]).toEqual(
+      new Map([
+        ['b', 0],
+        ['c', 1],
+      ])
+    )
+    expect(shown()[0][shown()[2]].id).toBe('b')
+    expect(positions.get('b')).toBe(1)
+  } finally {
+    await act(() => openOutbox(null))
+  }
 })

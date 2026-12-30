@@ -50,7 +50,9 @@ The bar above the projects shows your search, active filters and the number of m
 
 ## Open a large project
 
-The first photos of a project appear at once. The rest of a large project follows, and until then a line above the photos says how much is there, for example "200 of 10,900 files loaded". These are files: a RAW photo and its JPEG are two, even if Arciva shows them as one photo.
+When you start Arciva on Windows, the window tells you while it opens the local archive. If loading the projects takes a while, you can see how many seconds have passed.
+
+You can work with the first photos while the rest of the list loads. The bar above the photos shows how many files have arrived, for example "200 of 10,900 files loaded". It moves when the next part arrives. A RAW photo and its JPEG count as two files, even if Arciva shows them as one photo.
 
 Numbers with "so far" can still grow. You can already look at photos, rate and edit them. **Select all** and an export of all photos wait until the list is complete, so that no photo is left out.
 

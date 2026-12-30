@@ -53,3 +53,32 @@ async def test_visitors_get_their_own_page(app, tmp_path, monkeypatch):
             assert "set-cookie" not in page.headers
         page = await client.get("/galleries", headers=HTML)
         assert "Arciva" in page.text
+
+
+@pytest.mark.asyncio
+async def test_only_local_desktop_lists_use_fast_compression() -> None:
+    from starlette.responses import Response
+
+    from backend.app.main import TextGZipMiddleware
+
+    body = b'{"id":"photo","status":"READY"},' * 2000
+    path = "/v1/projects/one/assets"
+
+    async def size(
+        host: str, url: str = path, desktop: bool = True, encoding: str = "gzip"
+    ) -> int:
+        app = TextGZipMiddleware(Response(body), 1024, 5, desktop=desktop)
+        transport = ASGITransport(app=app, client=(host, 54321))
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.get(url, headers={"accept-encoding": encoding})
+        assert response.content == body
+        assert response.headers.get("content-encoding", "identity") == encoding
+        return int(response.headers["content-length"])
+
+    local = await size("127.0.0.1")
+    assert await size("::1") == local
+    network = await size("192.0.2.1")
+    assert network < local < len(body)
+    assert await size("127.0.0.1", desktop=False) == network
+    assert await size("127.0.0.1", "/v1/projects") == network
+    assert await size("127.0.0.1", encoding="identity") == len(body)

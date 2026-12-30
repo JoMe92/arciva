@@ -6,6 +6,7 @@ import pytest
 import pytest_asyncio
 
 from backend.app import models
+from backend.app import photo_date_triggers  # noqa: F401 register before create_all
 from backend.app.services.photo_index import index_photo
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")

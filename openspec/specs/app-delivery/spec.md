@@ -273,6 +273,11 @@ SHALL avoid routing resource requests through Python when the window has no
 listeners for them. Minimizing the window SHALL leave the page able to save
 changes and the server able to finish exports.
 
+#### Scenario: Starting the local archive on Windows
+- **WHEN** a new Windows window starts its own server
+- **THEN** the window can show what it is waiting for and elapsed seconds without access to the server
+- **AND** it opens the archive only once the server is ready, or shows a failure if startup fails
+
 #### Scenario: Cold start
 - **WHEN** the local server starts listening
 - **THEN** the launcher can proceed without waiting for a polling interval

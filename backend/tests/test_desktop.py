@@ -533,6 +533,63 @@ async def test_ready_when_the_local_socket_listens(
             assert not desktop._ready.is_set()
 
 
+@pytest.mark.parametrize("outcome", ["ready", "failed", "closed"])
+def test_windows_shows_startup_before_server_is_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    from backend.desktop import __main__ as program
+    from backend.desktop import update
+
+    view = MagicMock(settings={})
+    window = view.create_window.return_value
+    loaded = window.events.loaded
+    loaded.__iadd__.return_value = loaded
+    window.events.closed.is_set.return_value = outcome == "closed"
+    monkeypatch.setitem(sys.modules, "webview", view)
+    monkeypatch.setattr(program.sys, "platform", "win32")
+    sock = MagicMock()
+    sock.getsockname.return_value = ("127.0.0.1", 1234)
+    monkeypatch.setattr(program, "listen", MagicMock(return_value=sock))
+    server = MagicMock()
+    monkeypatch.setattr(program, "DesktopServer", server)
+    installer = MagicMock(install=False)
+    monkeypatch.setattr(update, "for_window", lambda: installer)
+    shown = threading.Event()
+
+    def start() -> None:
+        assert shown.wait(5)
+        if outcome == "failed":
+            raise RuntimeError("private details")
+
+    def show(*args: object, **kwargs: object) -> None:
+        assert view.create_window.call_args.args[1] is None
+        html = view.create_window.call_args.kwargs["html"]
+        assert "Lokales Archiv" in html and "#window=" not in html
+        window.load_url.assert_not_called()
+        shown.set()
+        loaded.__iadd__.call_args.args[0]()
+
+    server.return_value.start.side_effect = start
+    view.start.side_effect = show
+    code = program._window(tmp_path, 8000, browser=False, check=False)
+    assert code == (1 if outcome == "failed" else 0)
+    server.return_value.stop.assert_called_once()
+    loaded.__isub__.assert_called_once_with(loaded.__iadd__.call_args.args[0])
+    if outcome == "ready":
+        folders = server.call_args.kwargs["folders"]
+        window.load_url.assert_called_once_with(
+            f"http://127.0.0.1:1234/#window={folders.key}"
+        )
+        assert callable(folders.ask)
+        assert installer.close is window.destroy
+    else:
+        window.load_url.assert_not_called()
+    if outcome == "failed":
+        window.run_js.assert_called_once_with("failed()")
+    else:
+        window.run_js.assert_not_called()
+
+
 @pytest.mark.parametrize("existing", [True, False])
 @pytest.mark.parametrize("error", [True, False])
 def test_failed_window_check_stops_only_its_own_server(

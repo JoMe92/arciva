@@ -29,9 +29,9 @@ import { waitingMarks } from './waiting'
  * find out is how many of them are of the phone. It is remembered for the next page. Otherwise a
  * few short questions to the server find it, as for the middle of two sorted lists.
  *
- * Without a connection, the app answers with the same address that was asked before. So a page of the
- * server ends where it would end without the phone, and photos that were sent since then come from
- * the phone, see `offlinePage`.
+ * Without a connection, the app answers with the same address that was asked before. So the server is
+ * asked for the same pages as without the phone: what the first page has no room for waits in
+ * `Library.rest`. Photos that were sent since then come from the phone, see `offlinePage`.
  */
 
 /** Asks the server. */
@@ -53,23 +53,17 @@ const spotOf = ({ asset_id, taken_at, created_at }: ImageHubAsset): Spot => ({
 })
 const rowSpot = ({ id, taken }: Pick<PhotoRow, 'id' | 'taken'>): Spot => ({ time: taken ?? 0, id })
 
-/**
- * Both keep their own order, also where the clocks of server and phone differ. With `goesOn`, more
- * of a list follows, and nobody knows what comes after its last item.
- */
+/** Both keep their own order, also where the clocks of server and phone differ. */
 export function merged<A, B>(
   server: A[],
   phone: B[],
   phoneFirst: (phone: B, server: A) => boolean,
-  limit = Infinity,
-  goesOn: { server?: boolean; phone?: boolean } = {}
+  limit = Infinity
 ): { items: (A | B)[]; phones: number } {
   const items: (A | B)[] = []
   let phones = 0
   let others = 0
   while (items.length < limit && (others < server.length || phones < phone.length)) {
-    if (goesOn.server && others >= server.length) break
-    if (goesOn.phone && phones >= phone.length) break
     if (
       phones < phone.length &&
       (others >= server.length || phoneFirst(phone[phones], server[others]))
@@ -121,7 +115,17 @@ function isOutdated(lib: Library, query: URLSearchParams, total: number): boolea
   lib.totals.set(key, total)
   if (before === undefined || before === total) return false
   lib.places.delete(key)
+  lib.rest.delete(key)
   return true
+}
+
+/**
+ * Where the server is asked for the page after its first `place` photos, and the photos `before` it
+ * that came with the first page and are not shown yet.
+ */
+function nextOf(lib: Library, query: URLSearchParams, offset: number, place: number) {
+  const rest = offset ? lib.rest.get(keyOf(query)) : undefined
+  return rest?.place === place ? rest : { cursor: place, before: [] }
 }
 
 /** How many of the first `offset` photos of the merged list are of the phone. */
@@ -259,12 +263,13 @@ async function keptPage(
   offset: number,
   phones: number,
   ask: Ask
-): Promise<{ answer: Response; place: number }> {
+): Promise<{ answer: Response; place: number; before: ImageHubAsset[] }> {
   const place = Math.max(0, offset - (lib.ends.get(`${offset} ${keyOf(query)}`) ?? phones))
-  const answer = await ask(fromPlace(query, place))
-  if (!place || !isMissing(answer)) return { answer, place }
+  const { cursor, before } = nextOf(lib, query, offset, place)
+  const answer = await ask(fromPlace(query, cursor))
+  if (!cursor || !isMissing(answer)) return { answer, place, before }
   const whole = await ask(fromPlace(query, 0))
-  return isMissing(whole) ? { answer, place } : { answer: whole, place: 0 }
+  return isMissing(whole) ? { answer, place, before } : { answer: whole, place: 0, before: [] }
 }
 
 /** A list that begins without the server consists of what the phone has, page by page. */
@@ -277,9 +282,6 @@ function noteStart(lib: Library, query: URLSearchParams, offset: number, answer:
   // The calendar only asks for its numbers.
   if (query.get('limit') !== '0') noteGap('library', isGap)
 }
-
-/** As many photos of the phone as may come before the last one of the server on a page. */
-const MOST_BETWEEN = 2_000
 
 /**
  * A page without a connection: what the app has kept, and all photos whose files are here. Null if
@@ -309,7 +311,8 @@ async function offlinePage(
   const missing = !answer || isMissing(answer)
   // The connection is back, and the server refuses.
   if (!missing && !answer.ok) return answer
-  const page = missing ? NO_PAGE : ((await answer.json()) as ImageHubAssetsPage)
+  const page = missing ? { ...NO_PAGE } : ((await answer.json()) as ImageHubAssetsPage)
+  if (kept?.before.length) page.assets = [...kept.before, ...page.assets]
   const goesOn = Boolean(page.next_cursor)
   const last = page.assets.at(-1)
   const listed = new Set(page.assets.map(({ asset_id }) => asset_id))
@@ -421,21 +424,25 @@ export async function assetsPage(
   let answer: Response | undefined
   let server = NO_PAGE
   for (let again = false; !lib.alone; again = true) {
-    const rest = fromPlace(query, ids ? 0 : offset - start)
-    if (ids) rest.set('limit', String(ids.length))
-    answer = await ask(rest)
+    const { cursor, before } = nextOf(lib, query, ids ? 0 : offset, offset - start)
+    const next = fromPlace(query, ids ? 0 : cursor)
+    if (ids) next.set('limit', String(ids.length))
+    answer = await ask(next)
     noteStart(lib, query, offset, answer)
     if (isWithoutServer(answer))
       return (await offlinePage(lib, query, ask, offset, start)) ?? answer
     if (!answer.ok) return answer
     server = (await answer.json()) as ImageHubAssetsPage
-    if (ids || !isOutdated(lib, query, server.total) || again) break
-    const before = start
+    if (ids || !isOutdated(lib, query, server.total) || again) {
+      if (before.length) server.assets = [...before, ...server.assets]
+      break
+    }
+    const last = start
     start = await findStart()
-    if (start === before) break
+    if (start === last) break
   }
   const listed = new Set(server.assets.map(({ asset_id }) => asset_id))
-  let rows = ids
+  const rows = ids
     ? await phonePage(ids.length, 0)
     : await phonePage(limit, lib.alone ? offset : start)
   let shown: (ImageHubAsset | PhotoRow)[]
@@ -448,22 +455,17 @@ export async function assetsPage(
       .slice(offset, offset + limit)
   } else {
     const byAdding = isByAdding(query)
-    // The first page has all of its photos of the server, so that the next one begins where it
-    // would begin without the phone, and is found again without a connection.
-    const whole = !lib.alone && !offset && limit > 0
-    const together = (size: number) =>
-      merged(
-        server.assets,
-        rows,
-        (phone, other) => byAdding || isBefore(rowSpot(phone), spotOf(other)),
-        whole ? Infinity : limit,
-        whole ? { server: Boolean(server.next_cursor), phone: rows.length === size } : {}
-      )
-    let both = together(limit)
-    if (whole && rows.length === limit && both.phones === limit && both.items.length > limit) {
-      const size = Math.max(limit, MOST_BETWEEN)
-      rows = await phonePage(size, 0)
-      both = together(size)
+    const both = merged(
+      server.assets,
+      rows,
+      (phone, other) => byAdding || isBefore(rowSpot(phone), spotOf(other)),
+      limit
+    )
+    const place = both.items.length - both.phones
+    if (!lib.alone && !offset) {
+      const before = server.assets.slice(place)
+      if (before.length) lib.rest.set(keyOf(query), { place, cursor: server.assets.length, before })
+      else lib.rest.delete(keyOf(query))
     }
     shown = both.items.filter((item) => 'asset_id' in item || !listed.has(item.id))
     if (!byAdding && !lib.alone)
@@ -512,6 +514,54 @@ export const NO_PHOTOS: CompactPhotoList = {
   paired: '',
   pairs: '',
   members: '',
+}
+
+/** The short list with these photos before it. */
+function withBefore(
+  list: CompactPhotoList,
+  before: ImageHubAsset[],
+  project: string | null
+): CompactPhotoList {
+  if (!before.length) return list
+  const joined = (first: Uint8Array, text: string) => {
+    const rest = bytesOf(text)
+    const all = new Uint8Array(first.length + rest.length)
+    all.set(first)
+    all.set(rest, first.length)
+    return textOf(all)
+  }
+  const packed = (photos: string[]) => {
+    const ids = new Uint8Array(photos.length * 16)
+    photos.forEach((id, place) => putId(ids, place, id))
+    return ids
+  }
+  const places = (test: (photo: ImageHubAsset) => unknown, text: string) =>
+    textOf(
+      new Uint32Array([
+        ...before.flatMap((photo, place) => (test(photo) ? [place] : [])),
+        ...new Uint32Array(bytesOf(text).buffer).map((place) => place + before.length),
+      ])
+    )
+  const times = before.map((photo) => {
+    const { time } = spotOf(photo)
+    return photo.taken_at ? wallMilliseconds(time) : time
+  })
+  return {
+    ...list,
+    count: list.count + before.length,
+    ids: joined(packed(before.map(({ asset_id }) => asset_id)), list.ids),
+    times: joined(new Uint8Array(new Float64Array(times).buffer), list.times),
+    kinds: joined(
+      Uint8Array.from(before, ({ type, taken_at }) => KINDS[type] | (taken_at ? 0 : IMPORT_DATE)),
+      list.kinds
+    ),
+    paired: places(({ pair_id }) => pair_id, list.paired),
+    pairs: joined(packed(before.flatMap(({ pair_id }) => pair_id ?? [])), list.pairs),
+    members: places(
+      ({ projects }) => project && projects?.some(({ project_id }) => project_id === project),
+      list.members
+    ),
+  }
 }
 
 type Short = Pick<PhotoRow, 'id' | 'taken' | 'name' | 'type' | 'onServer'>
@@ -638,6 +688,7 @@ async function compactAnswer(
 
   const own = choice
   const waiting = total
+  const member = query.get('member_of')
   const findStart = () => phonesBefore(lib, query, own, waiting, offset, askForPhotos)
   let start = lib.alone || without ? Math.min(offset, total) : await findStart()
   let answer: Response | undefined
@@ -645,13 +696,16 @@ async function compactAnswer(
   let listed: Set<string> | undefined
   for (let again = false; !lib.alone && !without; again = true) {
     check()
-    answer = await ask(fromPlace(query, offset - start))
+    const { cursor, before } = nextOf(lib, query, offset, offset - start)
+    answer = await ask(fromPlace(query, cursor))
     noteStart(lib, query, offset, answer)
     if (isWithoutServer(answer)) {
-      answer = (await keptPage(lib, query, offset, start, ask)).answer
+      const kept = await keptPage(lib, query, offset, start, ask)
+      answer = kept.answer
       if (!answer.ok && !isMissing(answer)) return answer
       without = true
       if (answer.ok) server = (await answer.json()) as CompactPhotoList
+      server = withBefore(server, kept.before, member)
       listed = new Set(textIds(server.ids))
       break
     }
@@ -662,10 +716,13 @@ async function compactAnswer(
     }
     if (!answer.ok) return answer
     server = (await answer.json()) as CompactPhotoList
-    if (!isOutdated(lib, query, server.total) || again) break
-    const before = start
+    if (!isOutdated(lib, query, server.total) || again) {
+      server = withBefore(server, before, member)
+      break
+    }
+    const last = start
     start = await findStart()
-    if (start === before) break
+    if (start === last) break
   }
   check()
   if (without) {
@@ -689,14 +746,13 @@ async function compactAnswer(
   const nextTimes = new Float64Array(length)
   const nextKinds = new Uint8Array(length)
   const placeOf = new Uint32Array(server.count)
-  const project = query.get('member_of')
   const members = new Set(
-    project
+    member
       ? (
           await lib.allRows<{ id: string }>(
             `SELECT photos.id ${FROM_LINKS} WHERE ${IN_PROJECT} ORDER BY photos.id`,
             lib.scope,
-            project
+            member
           )
         ).map(({ id }) => id)
       : []

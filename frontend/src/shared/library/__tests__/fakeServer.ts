@@ -298,7 +298,9 @@ export class FakeServer {
         type: 'JPEG',
         taken_at: new Date(taken - new Date(taken).getTimezoneOffset() * 60_000).toISOString(),
         rating: best(id),
-        projects: [],
+        projects: [...this.projects].flatMap(([project_id, { title, photos }]) =>
+          photos.has(id) ? [{ project_id, title, linked_at: '' }] : []
+        ),
       })),
       total: all.length,
       next_cursor: end < all.length ? String(end) : null,

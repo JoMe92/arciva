@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { unpackPhotos } from '../../../features/hub/lightPhotos'
+import { wallTime } from '../photos'
 import { FakePhone, idOf } from './fakePhone'
 import { FakeServer } from './fakeServer'
 import { JUNE, P, Q, ruleFor, start } from './start'
@@ -74,6 +75,50 @@ it('finds the kept rest, however many photos are new', async () => {
   const { ids, missing } = await shown(await start(phone, server))
   expect(ids).toEqual([...range(0, 60), ...range(100, 120)])
   expect(missing).toBe(false)
+})
+
+it.each(['first', 'between'])(
+  'has short pages, and asks the server for the same ones as without the phone, new ones %s',
+  async (where) => {
+    for (let n = 10; n < 30; n++) onServer(n)
+    const pages = () => [...server.kept.keys()].filter((address) => address.includes('image-hub'))
+    const plain = (await shown(await start(phone, server))).ids
+    const before = pages()
+    expect(plain).toEqual(range(10, 30))
+
+    if (where === 'between') onServer(0)
+    server.kept.clear()
+    for (let n = 1; n < 10; n++) onPhone(n)
+    onPhone(60, { taken: JUNE - 12.5 * 3_600_000 })
+    const page = await start(phone, server)
+    const all = [...(where === 'between' ? [id(0)] : []), ...range(1, 13), id(60), ...range(13, 30)]
+    expect((await page.ask(LIST)).body.assets).toHaveLength(5)
+    expect((await shown(page)).ids).toEqual(all)
+    expect(pages().filter((address) => !/limit=1(&|$)/.test(address))).toEqual(before)
+
+    server.cut = true
+    const { ids, missing } = await shown(await start(phone, server))
+    expect(ids).toEqual(all)
+    expect(missing).toBe(false)
+  }
+)
+
+it('knows in the short list what the first page had no room for', async () => {
+  server.project(Q)
+  for (let n = 10; n < 20; n++) onServer(n, n === 12 ? Q : P)
+  for (let n = 1; n < 5; n++) onPhone(n)
+  const { ask } = await start(phone, server)
+  const { body } = await ask(LIST)
+  expect(body.assets.map((asset: { asset_id: string }) => asset.asset_id)).toEqual([
+    ...range(1, 5),
+    id(10),
+  ])
+  const rest = await ask(`${SHORT}&cursor=${body.next_cursor}&member_of=${Q}`)
+  const photos = await unpackPhotos(rest.body, Q)
+  expect(photos.map((photo) => photo.asset_id)).toEqual(range(11, 20))
+  expect(photos.filter((photo) => photo.projects).map((photo) => photo.asset_id)).toEqual([id(12)])
+  // As the server writes it: what the clock showed.
+  expect(photos[0].taken_at).toBe(wallTime(JUNE - 11 * 3_600_000))
 })
 
 it('finds the kept rest after photos of the phone have been sent', async () => {

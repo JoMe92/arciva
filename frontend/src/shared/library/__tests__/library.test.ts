@@ -102,13 +102,12 @@ describe('lists of server and phone', () => {
     expect(found).toEqual(all)
   })
 
-  it('gives the first page all of its photos of the server', async () => {
+  it('keeps photos of the server for the next page', async () => {
     many(60)
     const { ask } = await start()
     const { body } = await ask('/v1/image-hub/assets?mode=all&limit=5')
-    const phones = body.assets.filter((asset: { on_phone?: boolean }) => asset.on_phone).length
-    expect(body.assets.length - phones).toBe(5)
-    // So the next one begins where it begins without the phone, and the app has kept that address.
+    expect(body.assets).toHaveLength(5)
+    // So the server is asked where it is asked without the phone, and the app has kept that address.
     server.calls.length = 0
     const { body: next } = await ask(
       `/v1/image-hub/assets?mode=all&limit=5&cursor=${body.next_cursor}`

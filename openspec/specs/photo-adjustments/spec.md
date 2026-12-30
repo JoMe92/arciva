@@ -269,6 +269,11 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **AND** after a change of the photo or of its edits, a tile is empty until its new picture is there, and those in sight come first
 - **AND** a tile of a RAW photo has the camera profile that the photo has after a tap: its own one, or that of the look
 
+#### Scenario: Changing the preview
+- **WHEN** tiles of looks or layer templates scroll into view
+- **THEN** only visible tiles need to render, using portable layers and leaving out painted and found masks
+- **AND** if the user goes back to a cached edit, a late answer for another edit cannot replace the picture
+
 #### Scenario: Looks in sight
 - **WHEN** the looks are open at 1024×768 or on a phone with 390×844 pixels, and one is chosen
 - **THEN** at least one whole row of looks with their names and the strength are in sight, and choosing a look moves none of them

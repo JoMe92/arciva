@@ -1,6 +1,10 @@
-import { memo, useEffect, useRef } from 'react'
-import { renderedPayload, type QuickFixState } from '../quickFixState'
+import { memo, useEffect, useMemo, useRef } from 'react'
+import { cropToPayload, geometryToPayload } from '../edits/crop'
+import { detailToPayload } from '../edits/detail'
+import { filmToPayload } from '../edits/develop'
+import { isWaiting } from '../layers/templates'
 import type { MaskPart } from '../layers/types'
+import type { QuickFixState } from '../quickFixState'
 import { renderLayerMask, type PhotoSource } from '../worker/client'
 
 const EDGE = 64
@@ -23,31 +27,31 @@ export const LayerThumb = memo(function LayerThumb({
   index: number
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const layer = state.layers[index]
-  const stateRef = useRef(state)
-  useEffect(() => {
-    stateRef.current = state
-  })
-  const { crop, geometry, retouch } = state
-  // Nothing else changes the mask.
-  const drawn = JSON.stringify([
-    layer?.mask,
-    crop,
-    geometry,
-    layer?.mask.some(readsPhoto) ? retouch : null,
-  ])
-  const covered = !layer?.mask.length
+  const parts = state.layers[index]?.mask
+  const covered = !parts?.length
+  const { crop, geometry, film, detail, retouch } = state
+  // The renderer reads masks before light, color and the other layers. Send just this one,
+  // at the same index even when it moves. A saved slider can give us a copy of the same mask.
+  const request = useMemo(() => {
+    if (!parts?.length || (parts[0].op !== 'subtract' && isWaiting(parts))) return null
+    return JSON.stringify({
+      ...cropToPayload(crop),
+      ...geometryToPayload(geometry),
+      // The worker needs the same color conversion as for the open photo.
+      ...filmToPayload(film),
+      ...(parts.some(readsPhoto) && { retouch, denoise: detailToPayload(detail).denoise }),
+      layers: [{ mask: parts }],
+    })
+  }, [parts, crop, geometry, film, detail, retouch])
   const url = source?.url
   const assetId = source?.assetId
 
   useEffect(() => {
-    if (covered || !url || !assetId) return
+    if (!request || !url || !assetId) return
     const controller = new AbortController()
     const { signal } = controller
     const draw = async () => {
-      const adjustments = renderedPayload(stateRef.current)
-      if (!adjustments) return
-      const mask = await renderLayerMask({ url, assetId }, adjustments, index, signal)
+      const mask = await renderLayerMask({ url, assetId }, JSON.parse(request), 0, signal)
       const canvas = canvasRef.current
       const context = canvas?.getContext('2d')
       if (signal.aborted || !canvas || !context) return
@@ -68,16 +72,16 @@ export const LayerThumb = memo(function LayerThumb({
       if (!signal.aborted) console.error('The mask could not be drawn', error)
     })
     return () => controller.abort()
-  }, [assetId, covered, drawn, index, url])
+  }, [assetId, request, url])
 
   return (
     <span
       aria-hidden="true"
       className={`layer-thumb grid h-8 w-8 flex-shrink-0 place-items-center overflow-hidden rounded border border-border-strong ${covered ? 'bg-white' : 'bg-black'}`}
     >
-      {covered ? null : (
+      {request ? (
         <canvas ref={canvasRef} width={1} height={1} className="max-h-full max-w-full" />
-      )}
+      ) : null}
     </span>
   )
 })

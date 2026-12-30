@@ -10,11 +10,13 @@ import {
   quickFixStateToPayload,
   type QuickFixState,
 } from '../quickFixState'
+import { DEFAULT_STATE } from '../edits/defaults'
 import { lookOf } from '../edits/layers'
 import { brushRadius, brushSize, type BrushSettings } from './brush'
 import {
   createMaskPart,
   freeName,
+  isDrawn,
   isDrawnPart,
   isUnused,
   newId,
@@ -63,7 +65,7 @@ export const isTone = (layer: { preset?: string } | null | undefined) =>
 export const brushKey = (preset: string | undefined) => (preset === BURN ? DODGE : (preset ?? ''))
 
 const look = (edit: (state: LayerLook) => void): LayerLook => {
-  const state = structuredClone(createLayerLook())
+  const state = createLayerLook()
   edit(state)
   return state
 }
@@ -243,6 +245,66 @@ export const LAYER_TEMPLATES: LayerTemplate[] = [
   ),
 ]
 
+/** Effects work at once, independently of the templates that wait for a gesture. */
+const effect = (
+  key: string,
+  name: string,
+  hint: string,
+  opacity: number,
+  edit: (state: LayerLook) => void
+) =>
+  single(
+    { key, name, hint, next: '', picture: 'all' },
+    { start: 'whole', opacity, look: look(edit) }
+  )
+
+export const PHOTO_EFFECTS = [
+  effect('orton', t('Orton glow'), t('Soft light over sharp details'), 0.3, (state) => {
+    // At -1 clarity the layer is the local blur. Opacity mixes it with the sharp photo below.
+    state.detail.clarity = -1
+    state.exposure.exposure = 0.4
+    state.exposure.contrast = 1.18
+  }),
+  effect('golden-hour', t('Golden hour'), t('Warm highlights and soft shadows'), 0.55, (state) => {
+    state.color.temperature = 0.18
+    state.colorGrading.highlights = { hue: 42, saturation: 0.32, luminance: 0.06 }
+    state.exposure.shadows = 0.15
+    state.exposure.highlights = -0.12
+  }),
+  effect('matte', t('Matte film'), t('Lifted blacks and muted colors'), 0.65, (state) => {
+    state.levels.master.outBlack = 0.12
+    state.levels.master.outWhite = 0.96
+    state.color.saturation = -0.18
+  }),
+  effect(
+    'bleach-bypass',
+    t('Bleach bypass'),
+    t('Strong contrast and pale colors'),
+    0.5,
+    (state) => {
+      state.exposure.contrast = 1.3
+      state.color.saturation = -0.7
+      state.detail.clarity = 0.25
+    }
+  ),
+]
+
+/** Show portable layers at their actual strength. A brush or object has no place yet. */
+export function templatePreview(saved: QuickFixState, layers: TemplateLayer[]): QuickFixState {
+  const below = saved.layers.filter(
+    (layer) => layer.enabled && layer.opacity > 0 && !isDrawn(layer)
+  )
+  const added = layers.map(({ name, look, opacity, mask }, at): Layer => ({
+    id: `template-${at}`,
+    name,
+    look,
+    opacity,
+    mask,
+    enabled: true,
+  }))
+  return { ...saved, layers: [...below, ...added] }
+}
+
 const builtInLayer = (preset: string | undefined) =>
   LAYER_TEMPLATES.flatMap(({ layers }) => layers).find((layer) => layer.preset === preset)
 export const firstBrushOf = (preset: string | undefined) => builtInLayer(preset)?.brush
@@ -303,7 +365,7 @@ function settingsOf(layer: Layer, brush: BrushSettings | null): LayerPresetSetti
       : STARTS[first.type]
   return {
     opacity: layer.opacity,
-    adjustments: quickFixStateToPayload({ ...createDefaultQuickFixState(), ...layer.look }) ?? {},
+    adjustments: quickFixStateToPayload({ ...DEFAULT_STATE, ...layer.look }) ?? {},
     start,
     mask: layer.mask.filter((part) => !isDrawnPart(part)),
     ...(start === 'brush' &&

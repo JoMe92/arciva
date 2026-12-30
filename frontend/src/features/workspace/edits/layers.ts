@@ -1,6 +1,6 @@
 import type { LayerLook } from '../layers/types'
-import { areQuickFixStatesEqual } from './compare'
-import { createDefaultQuickFixState } from './defaults'
+import { isQuickFixGroupDefault } from './compare'
+import { createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixState } from './types'
 
 /** The edits of a layer, and the same controls for the photo and for a layer. */
@@ -27,8 +27,8 @@ export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixStat
 
 /** Whether a layer changes anything where it applies. */
 export function hasLayerLook({ look }: { look: LayerLook }) {
-  const plain = createDefaultQuickFixState()
-  return !areQuickFixStatesEqual({ ...plain, ...look }, plain)
+  const state = { ...DEFAULT_STATE, ...look }
+  return LAYER_GROUPS.some((group) => !isQuickFixGroupDefault(state, group))
 }
 
 /** The photo as if the adjustments of the layer were its own, for the same controls. */

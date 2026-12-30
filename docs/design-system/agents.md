@@ -77,6 +77,7 @@ Run the following from the repository root with the [project Node version](../fr
 
 ```bash
 node tools/design-rules.mjs MENU-5 MENU-12 LIST-3
+node tools/design-rules.mjs REVIEW-1 REVIEW-4 REVIEW-8 REVIEW-9 REVIEW-10
 node tools/design-rules.mjs disclosure
 node tools/design-rules.mjs OverflowMenu.test.tsx
 ```
@@ -107,3 +108,9 @@ For a change to controls, follow the [example by role and state](controls.md#che
 | Rules and evidence | SEL-5, SEL-9, KEY-12, SAVE-3. [Library test](../../frontend/src/pages/__tests__/Library.test.tsx) for behaviour. [Review](reviewing.md#where-to-look) for positioning, text size and contrast |
 
 Report the exact revision, sizes, languages, checks run and anything left unverified. A role-based test can establish which button is pressed. A person still needs to check whether the mark is easy to see over a bright photo.
+
+### Producing a review report
+
+Start the [report](review-report.md) by listing the expected cases and profiles **before** running checks (REVIEW-1 to REVIEW-3). Follow the [review procedure](reviewing.md#measure-changes) for each affected task. For example, [sharing a gallery](review-sharing.md) includes switching a permission back at the bottom of the form and checking what a visitor can actually do.
+
+Distinguish reading code, testing an isolated component, exercising the running app and independent verification. Record the limits of each. Carry missing cases forward even if the script stopped before it could list them. Include every confirmed finding and its next action. Give [separate decisions](reviewing.md#two-decisions) for coverage and verified fixes (REVIEW-8 to REVIEW-10). An agent cannot certify its own work as independently checked.

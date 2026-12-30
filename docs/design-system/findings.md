@@ -13,6 +13,21 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 
 All 37 findings left open by earlier reviews have moved to [Repaired](#repaired).
 
+### Sharing a gallery
+
+**Partial review** of the German sharing form on 30 December 2026 at `a6df1c6be`, in Chromium at 1440 × 900 in the light theme. The isolated test captured the options sent by the form to a simulated service. Saved permissions and visitor access remain unverified.
+
+All six findings are open. The linked [cases](review-sharing.md#required-cases) give the acceptance criteria. Assignment, target dates or versions, fixes and independent verification are pending.
+
+| No. | Weight | What | Rule |
+| --- | --- | --- | --- |
+| D293 | High | After enabling full-size downloads, the selected “Only show photos” preset still promises no download button. The form submits full-size downloads. | FORM-17 · [T05](review-sharing.md#required-cases) |
+| D294 | High | Starting with comments off, turning photo selection on and off leaves comments and marking places enabled in the submitted options. | P5, FORM-17 · [T06](review-sharing.md#required-cases) |
+| D295 | Medium | At 1440 × 900, enabling downloads moves the next permission by 108 px. Turning selection off at the bottom moves the checkbox just pressed by 98 px. | LAY-17 · [T03 and T04](review-sharing.md#measuring-movement) |
+| D296 | Medium | When the list of existing galleries arrives, the gallery selector moves the first question by 82 px. | FB-4, LAY-17 · [T08a](review-sharing.md#required-cases) |
+| D297 | Medium | When the storage estimate arrives, it moves the photo selection row by 28 px. | FB-4, LAY-17 · [T08b](review-sharing.md#required-cases) |
+| D298 | Medium | From Title onwards the message, access settings, permissions and storage information run together at the same spacing without section headings. Reviewing the visitor permissions requires scanning unrelated fields. | LAY-15 · [T09](review-sharing.md#required-cases) |
+
 ## Repaired
 
 ### Full application review on 30 December 2026

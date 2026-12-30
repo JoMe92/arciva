@@ -18,6 +18,7 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | Find and open photos | [Library](screens.md#library) | [Grid](interactions.md#a-photo-in-a-grid) | FORM-10, INPUT-2, NAV-8 |
 | Act on a selection | [Two photos in the library](designing.md#two-photos-in-the-library) | [Selection](components.md#selection) | SEL-5, SEL-6, SEL-9, UNDO-1 |
 | Edit a photo | [Exposure in a project](designing.md#exposure-in-a-project) | [Editing](interactions.md#editing) | SCREEN-8, EDIT-2, EDIT-5, EDIT-20, SAVE-9 |
+| Review a change, an area or the whole app | [Plan the review](reviewing.md#plan-the-review) | [Report template](review-report.md) | REVIEW-1, REVIEW-4, REVIEW-8, REVIEW-9, REVIEW-10 |
 | Ask for a value or a decision | [Dialogs](patterns.md#dialogs) | [Fields](components.md#fields) | DLG-7, DLG-10, FORM-2, FORM-8 |
 | Handle waiting, failure or an empty list | [Show the right state](designing.md#show-the-right-state) | [Progress](components.md#progress) | FB-7, FB-12, FB-18, SAVE-5 |
 | Find work that seems to be missing | [Decide what to show](recovery.md#decide-what-to-show) | [Empty page](components.md#empty-page) | FB-16, FB-19, FB-20, KEY-13, LAY-10 |
@@ -53,6 +54,8 @@ Designing a screen? Start with [the task and its layout](designing.md). Using Ar
 | [Reviewing](reviewing.md) | How is the interface checked, and how is a finding written? |
 | [Review of 29 December 2026](review-2026-12-29.md) | Which journeys were checked, what changed and where are the limits of the checks? |
 | [Findings](findings.md) | What went wrong before, what is still open, and what keeps it from coming back? |
+| [Review report](review-report.md) | What did we check and which findings have we verified on the integrated revision? |
+| [Sharing example](review-sharing.md) | How do we catch a jumping form, a misleading preset or an unexpected permission? |
 
 ## Citing a rule
 
@@ -112,7 +115,7 @@ Apple’s [Human Interface Guidelines](https://developer.apple.com/design/human-
 - [ ] Was tried without a connection and with a slow one: nothing is lost, and the message helps
 - [ ] Does not repeat one of the [findings](findings.md)
 
-Every line stands for rules with a number. A [short review](reviewing.md#two-kinds) of a pull request goes through this list, and names the number where something does not fit.
+Use this checklist for each changed view in a [short review](reviewing.md#two-kinds). Check the transitions too, including a change at the bottom of a scrolled dialog and its reversal (REVIEW-4). Record what you tried, the rule numbers for any findings and any gaps.
 
 ## When you find something
 
@@ -121,7 +124,8 @@ Whoever notices that something looks or behaves differently than here, in a revi
 1. Enter it in the [findings](findings.md), also if it is repaired at once, with the number of the [rule](rules.md) it breaks.
 2. If no rule would have prevented it, add one: a row with the next free number in [Rules](rules.md), and the explanation on the page it belongs to.
 3. Repair it at the source: the component, class or base style that all places use.
-4. Add a guard: a test that fails when it comes back. If a computer cannot see it, add a line to the checklist above.
+4. Add a regression test that fails before the fix and passes afterwards. For a judgement that requires a person, add a repeatable visual check to the checklist.
+5. Keep the finding open until someone independent verifies the original case and affected uses on the integrated revision. [Report coverage and acceptance separately](reviewing.md#two-decisions).
 
 ## Changing the design system
 

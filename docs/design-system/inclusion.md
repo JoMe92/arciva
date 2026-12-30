@@ -62,4 +62,4 @@ Plan for [right-to-left text](https://developer.apple.com/design/human-interface
 | Android | With TalkBack, swipe through actions, activate one and return with Back. Check the keyboard leaves recovery reachable. |
 | iPhone or iPad | In Safari use VoiceOver, larger text and reduced motion. Report the [iOS app](../mobile/ios.md) separately. |
 
-For the [development handoff](agents.md#building-and-reviewing), assert role, localized name, state, focus and result in a regression test. Record the actual platform, assistive technology, settings and outcome of each manual check. Mark untested combinations [not checked](reviewing.md#not-checked). A DOM assertion cannot verify spoken output or touch geometry.
+For the [development handoff](agents.md#building-and-reviewing), assert role, localized name, state, focus and result in a regression test. Record the actual platform, assistive technology, settings and outcome of each manual check. Record untested combinations under [Gaps and observations](review-report.md#gaps-and-observations). A DOM assertion cannot verify spoken output or touch geometry.

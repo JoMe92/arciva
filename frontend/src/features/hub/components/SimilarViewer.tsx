@@ -48,14 +48,6 @@ export default function SimilarViewer({
     return () => previous?.focus({ preventScroll: true })
   }, [])
 
-  // All of them are loaded, so that switching shows only what differs.
-  useEffect(() => {
-    for (const { asset } of shots) {
-      const url = withBase(asset.preview_url)
-      if (url) new Image().src = url
-    }
-  }, [shots])
-
   const neighbour = (shot?: SimilarShot) => {
     if (!shot) return null
     const { asset_id: id, preview_url, grid_url, thumb_url } = shot.asset

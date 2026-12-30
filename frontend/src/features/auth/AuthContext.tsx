@@ -38,6 +38,7 @@ import {
   type Goodbye,
 } from '../../shared/library'
 import { t } from '../../shared/i18n'
+import { ImageHistory, RecentImages } from '../../shared/recentImages'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null
@@ -181,6 +182,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Earlier than the paint, so that nobody sees the names of photos of another account, or what
   // it has written to the assistant.
   const account = user?.id ?? null
+  // Old load events can only write to the previous account's history.
+  const history = useMemo(() => new RecentImages(account), [account])
   useLayoutEffect(() => {
     if (initializing) return
     setImportOwner(account)
@@ -313,7 +316,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider value={value}>
-      {children}
+      <ImageHistory value={history}>{children}</ImageHistory>
       {leaving ? (
         <React.Suspense fallback={null}>
           <LogoutDialog

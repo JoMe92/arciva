@@ -30,6 +30,27 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **THEN** what was changed until then is saved for the photo it was made on
 - **AND** the rest of the drag changes nothing
 
+### Requirement: Priority for the open photo
+An open photo that is ready to render SHALL have priority over waiting tiles.
+Loading a different source, mask or colour table MUST NOT occupy the renderer.
+Ready tiles SHALL still advance while the slider moves.
+
+#### Scenario: Slow patch
+- **WHEN** a tile waits for a patch and the user adjusts another photo
+- **THEN** the open photo can show the change before the patch arrives
+
+#### Scenario: Slider moves while the renderer is busy
+- **WHEN** several positions of a slider are waiting for the same view
+- **THEN** only the latest position needs a render and releasing the slider gives the full preview
+
+#### Scenario: Leave a view
+- **WHEN** two views need the same file and one closes
+- **THEN** the other view still gets the file and leaving both cancels outstanding work
+
+#### Scenario: Return with another account
+- **WHEN** another account opens a photo at the same address
+- **THEN** the previous account's preview and inputs are not reused
+
 ### Requirement: Changes arrive
 Edits, ratings, colour labels and picks SHALL be kept on the device until the server has confirmed them, and SHALL be sent again by themselves after an error. They SHALL survive a reload. A change of many photos SHALL be sent in one request. A message SHALL only say that something is done when it is saved.
 
@@ -713,3 +734,22 @@ Users SHALL be able to take up to eight colors from a photo and change only colo
 #### Scenario: On a layer
 - **WHEN** a layer is chosen while a color is taken
 - **THEN** the color belongs to the layer, and the rest of the photo stays as it is
+
+### Requirement: Incremental browser storage
+When many photos wait for a connection, a change to one photo SHALL only require
+a bounded part of the list to be written again. The browser SHALL preserve the
+basis for conflict resolution and SHALL keep a readable copy of earlier changes
+until their replacement is stored or the server has answered for them.
+
+#### Scenario: Another edit while offline
+- **WHEN** a user edits one of a thousand waiting photos and immediately reloads
+- **THEN** the browser has written only a small part of the list
+- **AND** all changes are present, including the latest edit with its original basis
+
+#### Scenario: No room during recovery
+- **WHEN** the browser reads changes left by an earlier page and cannot write a replacement
+- **THEN** the original changes are still available after another restart
+
+#### Scenario: A late answer from another session
+- **WHEN** the user changes accounts while the server is saving a photo
+- **THEN** the answer cannot change the waiting edits or their basis in the new session

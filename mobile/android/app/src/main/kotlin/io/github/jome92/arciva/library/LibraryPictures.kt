@@ -12,21 +12,24 @@ import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.util.LruCache
 import android.util.Size
 import android.webkit.WebResourceResponse
 import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.offline.AnswerStore
+import io.github.jome92.arciva.offline.Offline
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -47,7 +50,21 @@ class LibraryPictures(private val context: Context) {
 
     /** By the version of the file, so the ID of a photo may change. Android can empty this folder. */
     private val made = AnswerStore(File(context.cacheDir, "library"))
-    private val written = AtomicInteger(0)
+    private val previews = PreviewJobs()
+
+    @Volatile
+    private var visible = true
+
+    fun showPreviews(show: Boolean) {
+        visible = show
+        if (!show) small.evictAll()
+    }
+
+    fun stopPreviews() {
+        previews.cancelAll()
+        budget.reconsider()
+        showPreviews(false)
+    }
 
     /** Android cannot read this kind of file. */
     private class Unreadable : IOException()
@@ -56,10 +73,12 @@ class LibraryPictures(private val context: Context) {
         val size = address.getQueryParameter("size")
         val pixels = address.getQueryParameter("pixels")
         val id = ADDRESS.matchEntire(address.path.orEmpty())?.groupValues?.get(1)
+        val regionId = REGION.matchEntire(address.path.orEmpty())?.groupValues?.get(1)
         when {
+            regionId != null -> region(regionId, address.getQueryParameter("part").orEmpty())
             id == null -> empty(404, "Not Found")
-            size != null -> size.toIntOrNull()?.takeIf(SIZES::contains)?.let { picture(photo(id), it) } ?: empty(400, "Bad Request")
-            else -> pixels?.toLongOrNull()?.takeIf { it > 0 }?.let { synchronized(whole) { whole(photo(id), it) } } ?: empty(400, "Bad Request")
+            size != null -> size.toIntOrNull()?.takeIf(SIZES::contains)?.let { picture(id, it) } ?: empty(400, "Bad Request")
+            else -> pixels?.toLongOrNull()?.takeIf { it > 0 }?.let { budget.run(PictureBudget.Priority.EXPORT) { whole(photo(id), it) } } ?: empty(400, "Bad Request")
         }
     } catch (_: Unreadable) {
         empty(415, "Unsupported Media Type")
@@ -84,40 +103,102 @@ class LibraryPictures(private val context: Context) {
             ?: throw FileNotFoundException()
     }
 
-    private fun picture(photo: PhonePhoto, size: Int): WebResourceResponse {
-        val key = "${photo.spot.volume}/${photo.spot.mediaId} ${photo.version} $size"
-        small.get(key)?.let { return jpeg(it.inputStream()) }
-        made.find(AnswerStore.Kind.PICTURE, key)?.let { return jpeg(it.open()) }
-        val content = compress(make(photo, size), 85)
-        if (size <= GRID) small.put(key, content)
-        try {
-            made.keep(AnswerStore.Kind.PICTURE, key, JPEG, content)
-            if (written.getAndIncrement() % TRIM_EVERY == 0) Thread { made.trim(DISK_BYTES) }.start()
-        } catch (_: IOException) {
-            // The phone is almost full. Then it is made again the next time.
+    private fun region(id: String, value: String): WebResourceResponse {
+        val part = PhotoRegion.parse(value) ?: return empty(400, "Bad Request")
+        val scope = library.scope() ?: throw FileNotFoundException()
+        fun allowed(): Boolean {
+            if (scope != library.scope() || Offline.isLoggingOut(context) || !media.mayReadSome()) return false
+            if (scope.isEmpty() && !Server.isAlone(context)) return false
+            val row = library.store.photo(scope, id) ?: return false
+            return row.state == PhotoRow.HERE && !row.onServer
         }
+
+        // A pan supersedes only this photo. Comparisons can have several different photos open.
+        val request = Any()
+        if (pending.put(id, request) != null) budget.reconsider()
+        try {
+            return budget.run(PictureBudget.Priority.DETAIL, wanted = { pending[id] === request }) {
+                if (pending[id] !== request || !allowed()) throw FileNotFoundException()
+                val source = photo(id)
+                if (source.type != JPEG || source.size !in 1..RegionDecoder.MAX_BYTES) throw Unreadable()
+                val file = context.contentResolver.openFileDescriptor(source.uri, "r") ?: throw FileNotFoundException()
+                val bytes = RegionDecoder.read(file, part) { pending[id] === request } ?: throw Unreadable()
+                // Permission, the file, the account or the row may have changed during the decode.
+                if (pending[id] !== request || !allowed()) throw FileNotFoundException()
+                val now = photo(id)
+                if (now.spot != source.spot || now.version != source.version) throw FileNotFoundException()
+                response(200, "OK", bytes, cache = false)
+            }
+        } finally {
+            pending.remove(id, request)
+        }
+    }
+
+    private fun picture(id: String, size: Int): WebResourceResponse {
+        val scope = library.scope() ?: throw FileNotFoundException()
+        val source = photo(id, scope)
+        val key = "${source.spot.volume}/${source.spot.mediaId} ${source.version} $size"
+        small.get(key)?.let { return jpeg(it.inputStream()) }
+        made.find(AnswerStore.Kind.PICTURE, key, TOUCH_MS)?.let { return jpeg(it.open()) }
+
+        val content = previews.read("$scope $key") { request ->
+            val priority = if (size == 2048) PictureBudget.Priority.DETAIL else PictureBudget.Priority.GRID
+            // Leave room for an intermediate bitmap during rotation or scaling and for the codec.
+            val bytes = budget.run(priority, 4L * 1024 * 1024 + 16L * size * size, { !request.cancelled }) {
+                request.check()
+                val bitmap = make(source, size, request)
+                try {
+                    request.check()
+                    compress(bitmap, 85)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            request.check()
+            try {
+                made.keep(AnswerStore.Kind.PICTURE, key, JPEG, bytes)
+                // Include space for the small header and the versioned key.
+                space.written(bytes.size + 32L + 3L * key.length, made::trimTo)
+            } catch (_: IOException) {
+                // The phone is almost full. Then it is made again the next time.
+            }
+            if (size <= GRID && visible && !request.cancelled) small.put(key, bytes)
+            bytes
+        }
+        // Every reader authorizes its own response, even if another row did the work.
+        if (scope != library.scope()) throw FileNotFoundException()
+        val now = photo(id, scope)
+        if (now.spot != source.spot || now.version != source.version) throw FileNotFoundException()
         return jpeg(content.inputStream())
     }
 
-    private fun make(photo: PhonePhoto, size: Int): Bitmap {
+    private fun make(photo: PhonePhoto, size: Int, request: PreviewJobs.Request): Bitmap {
         val film = photo.type.startsWith("video/")
         // Android has small pictures already, which is much faster than to read the photo.
-        val ready = if (size <= GRID && !isWronglyTurned(photo)) thumbnail(photo, size) else null
+        val ready = if (size <= GRID && !isWronglyTurned(photo)) thumbnail(photo, size, request) else null
+        request.check()
         if (ready != null && isGoodFor(ready, photo, size)) return fit(ready, size)
         return try {
             fit(if (film) frame(photo, size) else decode(photo) { width, height -> size.toDouble() / max(width, height) }, size)
         } catch (error: Unreadable) {
             // The picture that the camera has put into a RAW file is better than none.
-            fit(ready ?: thumbnail(photo, size) ?: throw error, size)
+            fit(ready ?: thumbnail(photo, size, request) ?: throw error, size)
         }
     }
 
-    private fun thumbnail(photo: PhonePhoto, size: Int): Bitmap? {
+    private fun thumbnail(photo: PhonePhoto, size: Int, request: PreviewJobs.Request): Bitmap? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val signal = CancellationSignal()
+        request.stopProvider = { Thread { signal.cancel() }.start() }
         return try {
-            context.contentResolver.loadThumbnail(photo.uri, Size(size, size), null)
+            request.check()
+            context.contentResolver.loadThumbnail(photo.uri, Size(size, size), signal)
         } catch (_: IOException) {
+            // Cancellation can arrive as IOException. It must not trigger the full decoder.
+            request.check()
             null
+        } finally {
+            request.stopProvider = null
         }
     }
 
@@ -158,10 +239,10 @@ class LibraryPictures(private val context: Context) {
     }
 
     /** Resolve through the current library again. Never accept a path or a content URI from the page. */
-    fun export(scope: String, id: String, edits: String, edge: Int, quality: Int, file: File): Boolean = synchronized(whole) {
-        if (!DeviceRenderer.available || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    fun export(scope: String, id: String, edits: String, edge: Int, quality: Int, file: File): Boolean = budget.run(PictureBudget.Priority.EXPORT) {
+        if (!DeviceRenderer.available || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@run false
         val photo = photo(id, scope)
-        if (!photo.type.startsWith("image/") || isRaw(photo)) return false
+        if (!photo.type.startsWith("image/") || isRaw(photo)) return@run false
         val bitmap = decode(photo) { width, height ->
             val limit = sqrt(EXPORT_PIXELS / (width.toLong() * height))
             // A plain copy can be decoded at its final size. Edits can crop or depend on
@@ -281,13 +362,13 @@ class LibraryPictures(private val context: Context) {
     // An empty answer: with null, the WebView would ask the server.
     private fun empty(status: Int, reason: String) = response(status, reason, ByteArray(0).inputStream())
 
-    private fun response(status: Int, reason: String, content: InputStream) = WebResourceResponse(
+    private fun response(status: Int, reason: String, content: InputStream, cache: Boolean = status == 200) = WebResourceResponse(
         if (status == 200) JPEG else "text/plain",
         null,
         status,
         reason,
         mapOf(
-            "Cache-Control" to if (status == 200) "private, max-age=86400" else "no-store",
+            "Cache-Control" to if (cache) "private, max-age=86400" else "no-store",
             "X-Content-Type-Options" to "nosniff",
         ),
         content,
@@ -295,14 +376,24 @@ class LibraryPictures(private val context: Context) {
 
     companion object {
         const val PATH = "/_phone/library/"
+        const val REGIONS = "${PATH}region/"
+        private val REGION = Regex("$REGIONS([0-9A-Za-z-]{1,64})")
+        private val pending = ConcurrentHashMap<String, Any>()
+
+        fun cancelRegions() {
+            pending.clear()
+            budget.reconsider()
+        }
+
         private const val JPEG = "image/jpeg"
         // Export and requests of the WebView share the limit even across page changes.
-        private val whole = Any()
+        private val budget = PictureBudget((Runtime.getRuntime().maxMemory() / 4).coerceIn(24L shl 20, 96L shl 20))
         private const val EXPORT_PIXELS = 24_000_000.0
         private const val GRID = 512
         private const val MEMORY_BYTES = 16 * 1024 * 1024
         private const val DISK_BYTES = 256L * 1024 * 1024
-        private const val TRIM_EVERY = 100
+        private val space = PreviewSpace(DISK_BYTES)
+        private const val TOUCH_MS = 60_000L
         private val SIZES = setOf(256, 512, 1024, 2048)
         private val ADDRESS = Regex("$PATH([0-9A-Za-z-]{1,64})")
         private val MIRRORED = setOf(

@@ -1,24 +1,29 @@
 import { useRef, useState } from 'react'
 import { renderHook } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { Photo } from '../types'
 import { useOpenPhotoPlace } from '../useOpenPhotoPlace'
 
 const photos = (...ids: number[]) => ids.map((id) => ({ id: String(id), status: 'READY' }) as Photo)
 
+const indexed = (list: Photo[]) => ({
+  list,
+  positions: new Map(list.map((photo, index) => [photo.id, index] as const)),
+})
+
 function open(first: number, ids: number[]) {
   const view = renderHook(
-    ({ list }) => {
+    ({ list, positions }) => {
       const [current, setCurrent] = useState(first)
       const openIdRef = useRef<string | null>(null)
-      useOpenPhotoPlace(list, current, setCurrent, openIdRef)
+      useOpenPhotoPlace(list, positions, current, setCurrent, openIdRef)
       return list[current]?.id
     },
-    { initialProps: { list: photos(...ids) } }
+    { initialProps: indexed(photos(...ids)) }
   )
   return (...next: (number | Photo)[]) => {
     const list = next.map((photo) => (typeof photo === 'number' ? photos(photo)[0] : photo))
-    view.rerender({ list })
+    view.rerender(indexed(list))
     return view.result.current
   }
 }
@@ -28,6 +33,20 @@ it('keeps the photo open in a list that is shorter than its old place', () => {
   expect(show(1, 5, 6)).toBe('5')
   expect(show()).toBeUndefined()
   expect(show(6, 4, 3, 5)).toBe('5')
+})
+
+it('reuses the positions when the open photo moves to the end of the list', () => {
+  const show = open(1, [0, 1, 2])
+  const readId = vi.fn(() => '0')
+  const other = {
+    get id() {
+      return readId()
+    },
+    status: 'READY',
+  } as Photo
+  expect(show(other, 2, 1)).toBe('1')
+  // Only building the index reads this ID.
+  expect(readId).toHaveBeenCalledOnce()
 })
 
 it('opens the photo at its place if it is gone', () => {

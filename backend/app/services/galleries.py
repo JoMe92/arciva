@@ -98,13 +98,15 @@ def remove_files(storage: PosixStorage, gallery_id: UUID) -> None:
     shutil.rmtree(folder(storage, gallery_id), ignore_errors=True)
 
 
-def _render_photo(source: Path, target: Path, full_size: bool, *edits: Any) -> dict:
+def _render_photo(
+    working_bytes: int, source: Path, target: Path, full_size: bool, *edits: Any
+) -> dict:
     """Makes the copies `target`-preview.jpg and so on, and describes them."""
 
     def path(size: str, new: bool = True) -> Path:
         return target.with_name(f"{target.name}-{size}{'.new' if new else ''}.jpg")
 
-    with render_slots.one_photo:
+    with render_slots.one_photo.reserve(working_bytes):
         export_jobs.check_room(target.parent)
         export_jobs.render_image(source, path(PREVIEW), _SETTINGS, *edits)
         if full_size:
@@ -225,6 +227,7 @@ async def _render(
             loop.run_in_executor(
                 pool,
                 photo_owner.for_thread(_render_photo),
+                export_jobs.render_bytes(assets[asset_id], photo_edits),
                 source,
                 folder(storage, gallery_id) / str(number),
                 full_size,

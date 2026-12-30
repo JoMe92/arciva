@@ -10,6 +10,8 @@ A project opens as a **grid**. When you come back to it on the same device, it s
 - `F` hides everything except the photo.
 - Hold `B`, or the compare button, to see the photo without edits.
 
+When you zoom in, the preview stays in place until the original detail is ready. For a very large JPEG, Arciva can read just the area you are examining at 100 %. If you move around, it can also prepare the whole photo in memory. Edits that need the complete image still use the full calculation. No extra copy of the original is saved.
+
 ## Rate photos
 
 | Mark | Key | Suggested use |

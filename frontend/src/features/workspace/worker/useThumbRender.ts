@@ -1,33 +1,42 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { needsPlainValues } from '../film/develop'
 import { renderPixels, type QuickFixAdjustments } from './client'
 import { isApple, isNative } from '../../../shared/native'
+import { ImageHistory } from '../../../shared/recentImages'
 import { PixelCache, previewBudget } from './previewMemory'
 import { loadFile } from '../../../shared/api/files'
+import { ThumbSource } from './thumbSource'
+import { SharedInputs, type Priority } from './renderQueue'
 
 type Job = {
   assetId: string
-  url: string
+  account: string | null
+  source: string
   key: string
   adjustments: QuickFixAdjustments
-  /** The longest side of a smaller picture, which is ready sooner. */
-  edge?: number
-  /** It is on the screen, so it comes before the others. */
   inSight: boolean
   signal: AbortSignal
   done: (thumb: Thumb) => void
 }
-type Thumb = { url: string; key: string; image: ImageData }
+type Thumb = { assetId: string; source: string; key: string; image: ImageData }
 
 const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
-const cache = new PixelCache<Thumb | ImageData>(previewBudget(isNative() && !isApple(), memory))
+const cache = new PixelCache<Thumb | ThumbSource>(
+  previewBudget(isNative() && !isApple(), memory),
+  (entry) => {
+    if (entry instanceof ThumbSource) entry.release()
+  }
+)
+const sources = new SharedInputs<ThumbSource>((entry) => entry.release())
 const loading = new Map<string, AbortController>()
 const MAX_LOADS = 3
 
-const finished = (id: string) => cache.get('result:' + id) as Thumb | undefined
-const original = (source: string) => cache.get(source) as ImageData | undefined
+const resultKey = (assetId: string, source: string) => JSON.stringify(['result', assetId, source])
+const finished = (id: string, source: string) =>
+  cache.get(resultKey(id, source)) as Thumb | undefined
+const original = (source: string) => cache.get(source) as ThumbSource | undefined
 const keepThumb = (id: string, thumb: Thumb) =>
-  cache.put('result:' + id, thumb, thumb.image.data.byteLength)
+  cache.put(resultKey(id, thumb.source), thumb, thumb.image.data.byteLength)
 /**
  * One job for each tile. A newer job keeps the place of the one it replaces, and a tile
  * that was rendered goes to the end, so all photos follow a slider equally fast.
@@ -35,46 +44,40 @@ const keepThumb = (id: string, thumb: Thumb) =>
 const waiting = new Map<object, Job>()
 let running = false
 
-/** What to load. The same file has other colors when it is read as film. */
-const sourceOf = ({ url, adjustments, edge }: Pick<Job, 'url' | 'adjustments' | 'edge'>) =>
-  `${url}#${needsPlainValues(adjustments.film) ? 'plain' : ''}#${edge ?? ''}`
+/** The URL includes the file version. Film may require different colour conversion. */
+const sourceOf = (account: string | null, url: string, plain: boolean, edge?: number) =>
+  JSON.stringify([account, url, plain, edge])
 
-async function readPixels(source: string, signal: AbortSignal): Promise<ImageData> {
-  const [url, plain, edge] = source.split('#')
-  const response = await loadFile(url, { signal })
-  if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
-  const bitmap = await createImageBitmap(await response.blob(), {
-    colorSpaceConversion: plain ? 'none' : 'default',
-  })
-  try {
-    signal.throwIfAborted()
-    const scale = edge ? Math.min(1, Number(edge) / Math.max(bitmap.width, bitmap.height)) : 1
-    const width = Math.max(1, Math.round(bitmap.width * scale))
-    const height = Math.max(1, Math.round(bitmap.height * scale))
-    const context = new OffscreenCanvas(width, height).getContext('2d', {
-      willReadFrequently: true,
+async function readSource(source: string, priority: Priority, signal: AbortSignal) {
+  const input = await sources.read(source, priority, signal, async (stop) => {
+    const [, url, plain, edge] = JSON.parse(source)
+    const response = await loadFile(url, { signal: stop })
+    if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
+    const blob = await response.blob()
+    stop.throwIfAborted()
+    const bitmap = await createImageBitmap(blob, {
+      colorSpaceConversion: plain ? 'none' : 'default',
     })
-    if (!context) throw new Error('Could not get a canvas')
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(bitmap, 0, 0, width, height)
-    return context.getImageData(0, 0, width, height)
-  } finally {
-    bitmap.close()
-  }
+    return new ThumbSource(bitmap, edge)
+  })
+  signal.throwIfAborted()
+  const pixels = input.value!
+  if (!cache.has(source)) cache.put(source, pixels.retain(), pixels.bytes)
+  return pixels
 }
 
 async function loadSource(source: string) {
   const controller = new AbortController()
   loading.set(source, controller)
   try {
-    const image = await readPixels(source, controller.signal)
-    if (!controller.signal.aborted) cache.put(source, image, image.data.byteLength)
+    await readSource(source, 'tile', controller.signal)
   } catch (error) {
     if (!controller.signal.aborted) {
       console.error('Loading a thumbnail failed:', error)
-      for (const [tile, job] of waiting) if (sourceOf(job) === source) waiting.delete(tile)
+      for (const [tile, job] of waiting) if (job.source === source) waiting.delete(tile)
     }
   } finally {
+    controller.abort()
     loading.delete(source)
     schedule()
   }
@@ -85,8 +88,7 @@ function schedule() {
   const needed = new Set<string>()
   const ahead = new Set<string>()
   for (const job of waiting.values()) {
-    const source = sourceOf(job)
-    if (!cache.has(source)) (job.inSight ? needed : ahead).add(source)
+    if (!cache.has(job.source)) (job.inSight ? needed : ahead).add(job.source)
   }
   for (const [source, controller] of loading) {
     if (!needed.has(source) && !ahead.has(source)) controller.abort()
@@ -101,22 +103,51 @@ function schedule() {
   }
 }
 
-/** The thumbnail at `url` with its edits. One that a tile has drawn already is there at once. */
+async function draw(pixels: ThumbSource, job: Omit<Job, 'done' | 'inSight'>, priority: Priority) {
+  const { assetId, adjustments, signal, account, source, key } = job
+  pixels.retain()
+  const before = pixels.bytes
+  try {
+    const image = await renderPixels(pixels, assetId, adjustments, signal, priority, account)
+    signal.throwIfAborted()
+    if (before !== pixels.bytes && original(source) === pixels)
+      cache.put(source, pixels.retain(), pixels.bytes)
+    const thumb = { assetId, source, key, image }
+    keepThumb(assetId, thumb)
+    return thumb
+  } catch (error) {
+    if (!signal.aborted && original(source) === pixels) cache.delete(source)
+    throw error
+  } finally {
+    pixels.release()
+  }
+}
+
+/** The first small picture of the open photo can share a tile's input without waiting for it. */
 export async function renderThumb(
   assetId: string,
   url: string,
   adjustments: QuickFixAdjustments,
-  signal: AbortSignal
+  signal: AbortSignal,
+  account: string | null = null
 ): Promise<ImageData> {
+  signal.throwIfAborted()
   const key = JSON.stringify(adjustments)
-  const known = finished(assetId)
-  if (known?.url === url && known.key === key) return known.image
-  const source = sourceOf({ url, adjustments })
-  const pixels = original(source) ?? (await readPixels(source, signal))
-  cache.put(source, pixels, pixels.data.byteLength)
-  const image = await renderPixels(pixels, assetId, adjustments, signal)
-  if (!signal.aborted) keepThumb(assetId, { url, key, image })
-  return image
+  const source = sourceOf(account, url, needsPlainValues(adjustments.film))
+  const known = finished(assetId, source)
+  if (known?.key === key) return known.image
+  const stop = new AbortController()
+  const leave = () => stop.abort(signal.reason)
+  signal.addEventListener('abort', leave, { once: true })
+  try {
+    const pixels = original(source) ?? (await readSource(source, 'photo', stop.signal))
+    signal.throwIfAborted()
+    return (await draw(pixels, { assetId, account, source, key, adjustments, signal }, 'photo'))
+      .image
+  } finally {
+    signal.removeEventListener('abort', leave)
+    stop.abort()
+  }
 }
 
 /** Renders what is waiting. Files that take long to load do not hold up the others. */
@@ -125,21 +156,15 @@ async function work() {
   running = true
   let drew = false
   for (;;) {
-    const ready = [...waiting].filter(([, job]) => cache.has(sourceOf(job)))
+    const ready = [...waiting].filter(([, job]) => cache.has(job.source))
     const next = ready.find(([, job]) => job.inSight) ?? ready[0]
     if (!next) break
     const [tile, job] = next
     drew = true
     waiting.delete(tile)
-    const source = sourceOf(job)
-    const pixels = original(source)!
     try {
-      const image = await renderPixels(pixels, job.assetId, job.adjustments, job.signal)
-      // The worker can finish after the tile has returned to an already cached edit.
-      if (job.signal.aborted) continue
-      const thumb = { url: job.url, key: job.key, image }
-      keepThumb(job.assetId, thumb)
-      job.done(thumb)
+      const thumb = await draw(original(job.source)!, job, 'tile')
+      if (!job.signal.aborted) job.done(thumb)
     } catch (error) {
       if (!job.signal.aborted) console.error('Rendering a thumbnail failed:', error)
     }
@@ -165,10 +190,10 @@ export function useThumbRender(
     exact = false,
   }: { edge?: number; inSight?: boolean; exact?: boolean } = {}
 ): ImageData | null {
-  const [thumb, setThumb] = useState(() => {
-    const known = finished(assetId)
-    return known?.url === url ? known : null
-  })
+  const { account } = useContext(ImageHistory)
+  const source =
+    url && adjustments ? sourceOf(account, url, needsPlainValues(adjustments.film), edge) : null
+  const [thumb, setThumb] = useState(() => (source ? finished(assetId, source) : null))
   const tileRef = useRef<{ controller?: AbortController }>({})
   const inSightRef = useRef(inSight)
   useEffect(() => {
@@ -184,38 +209,44 @@ export function useThumbRender(
       waiting.delete(tile)
       schedule()
     }
-  }, [])
+  }, [assetId, source, mayRender])
 
-  const key = adjustments && url ? JSON.stringify(adjustments) : null
+  const key = adjustments && source ? JSON.stringify(adjustments) : null
   useEffect(() => {
     const tile = tileRef.current
-    const known = finished(assetId)
-    const ready = known?.url === url && known?.key === key ? known : null
-    if (!url || !key || ready || !mayRender) {
+    const known = source ? finished(assetId, source) : null
+    const ready = known?.key === key ? known : null
+    if (!source || !key || !adjustments || ready || !mayRender) {
+      // Undo can return to a cache hit before a different edit finishes rendering.
       tile.controller?.abort()
       if (waiting.delete(tile)) schedule()
-      // Without a file, the photo was turned or replaced, and the old picture is wrong.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the render was kept outside of React
-      if (ready || !url) setThumb(ready)
+      if (ready || !source) setThumb(ready)
       return
     }
     // The grid follows intermediate positions of a slider. A look only shows its final values.
     if (exact) tile.controller?.abort()
     if (!tile.controller || tile.controller.signal.aborted) tile.controller = new AbortController()
-    const job: Job = {
+    waiting.set(tile, {
       assetId,
-      url,
+      account,
+      source,
       key,
-      adjustments: JSON.parse(key) as QuickFixAdjustments,
-      edge,
+      adjustments,
       inSight: inSightRef.current,
       signal: tile.controller.signal,
       done: setThumb,
-    }
-    waiting.set(tile, job)
+    })
     schedule()
-  }, [assetId, edge, exact, key, mayRender, url])
+  }, [assetId, source, exact, key, mayRender])
 
-  if (!key || !thumb || (exact && (thumb.key !== key || thumb.url !== url))) return null
+  if (
+    !key ||
+    !thumb ||
+    thumb.assetId !== assetId ||
+    thumb.source !== source ||
+    (exact && thumb.key !== key)
+  )
+    return null
   return thumb.image
 }

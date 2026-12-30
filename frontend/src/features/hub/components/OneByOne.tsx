@@ -65,11 +65,6 @@ export default function OneByOne({
   useEffect(() => {
     if (document.activeElement === document.body) dialogRef.current?.focus({ preventScroll: true })
   })
-  useEffect(() => {
-    const url = withBase(next?.primary.preview_url)
-    if (url) new Image().src = url
-  }, [next])
-
   const handleKeyDown = (event: React.KeyboardEvent) => {
     event.stopPropagation()
     // The arrow keys belong to a video that has the focus.

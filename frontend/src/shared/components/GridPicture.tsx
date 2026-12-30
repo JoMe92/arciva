@@ -1,12 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ImgHTMLAttributes } from 'react'
-import { useMayLoad } from '../hooks/useFastScroll'
-import { loadNext, queueImage } from '../imageQueue'
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ImgHTMLAttributes,
+} from 'react'
+import { PassingContext, useMayLoad } from '../hooks/useFastScroll'
+import { ImageHistory, OpenThumbnail } from '../recentImages'
+import { decodeImage, loadNext, queueImage, releaseImage } from '../imageQueue'
 
 /** An image that takes less than this was in the cache. Fading it in would only flicker. */
 const AT_ONCE_MS = 100
-
-/** Files that were shown before, so the browser most likely has them. */
-const shown = new Set<string>()
 
 /**
  * Where a photo will be: a quiet area in its shape. Needs a parent with a position, which
@@ -36,21 +41,33 @@ type GridPictureProps = ImgHTMLAttributes<HTMLImageElement> & {
  * place of the photo until the photo can be painted, and does not load it if the tile is
  * gone before its turn.
  */
-export function GridPicture({ ratio, covered, ...image }: GridPictureProps) {
+export function GridPicture(props: GridPictureProps) {
+  const history = useContext(ImageHistory)
+  // Keep a late event or an old decode from revealing a replacement image.
+  return <Tile key={`${history.account} ${props.src}`} {...props} />
+}
+
+function Tile({ ratio, covered, ...image }: GridPictureProps) {
   const { src, srcSet, onLoad } = image
-  const known = shown.has(src)
-  const mayLoad = useMayLoad(known)
-  const [begun, setBegun] = useState(known)
+  const history = useContext(ImageHistory)
+  const grid = useContext(PassingContext)
+  const known = Boolean(history.get(src))
+  const open = useContext(OpenThumbnail)
+  const mayLoad = useMayLoad(known || open)
+  const [begun, setBegun] = useState(known || open)
+  if (open && !begun) setBegun(true)
   const imageRef = useRef<HTMLImageElement>(null)
   const createdRef = useRef(0)
   useLayoutEffect(() => {
     createdRef.current = performance.now()
+    const img = imageRef.current!
+    return () => releaseImage(img)
   }, [])
 
   const waits = mayLoad && !begun
   useLayoutEffect(() => {
-    if (waits && imageRef.current) return queueImage(imageRef.current, () => setBegun(true))
-  }, [waits])
+    if (waits && imageRef.current) return queueImage(imageRef.current, grid, () => setBegun(true))
+  }, [waits, grid])
   // By now all tiles of this step are in the queue, so the nearest one can be chosen.
   useEffect(() => {
     if (waits) loadNext()
@@ -66,18 +83,21 @@ export function GridPicture({ ratio, covered, ...image }: GridPictureProps) {
         src={begun ? src : undefined}
         srcSet={begun ? srcSet : undefined}
         data-waits={begun ? undefined : ''}
+        onError={(event) => {
+          history.forget(src)
+          image.onError?.(event)
+        }}
         onLoad={(event) => {
           const img = event.currentTarget
-          shown.add(src)
+          const selected = img.currentSrc || src
+          history.note(src, selected)
           onLoad?.(event)
-          const show = () => {
+          decodeImage(img, grid, () => {
+            if ((img.currentSrc || src) !== selected) return
             // Not a state of React: hundreds of tiles would be rendered once more.
             img.dataset.there ??=
-              performance.now() - createdRef.current > AT_ONCE_MS ? 'late' : 'at-once'
-          }
-          // A loaded image is only painted some frames later, when it is decoded.
-          if (img.decode) img.decode().then(show, show)
-          else show()
+              !known && performance.now() - createdRef.current > AT_ONCE_MS ? 'late' : 'at-once'
+          })
         }}
       />
       {covered ? null : <PhotoArea ratio={ratio} />}

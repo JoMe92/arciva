@@ -109,15 +109,15 @@ def test_the_longest_waiting_photo_is_next():
     limit, order = render_slots.FairLimit(1), []
 
     def small_export():
-        with limit:
+        with limit.reserve():
             order.append("small")
 
     thread = threading.Thread(target=small_export)
-    with limit:
+    with limit.reserve():
         thread.start()
         while not limit._waiting:
             time.sleep(0.001)
-    with limit:
+    with limit.reserve():
         order.append("large")
     thread.join()
     assert order == ["small", "large"]
@@ -152,3 +152,65 @@ async def test_exports_leave_space_on_the_disk(
     done = (await client.get(f"/v1/export-jobs/{job['id']}")).json()
     assert done["status"] == "failed"
     assert done["error_message"] == "The disk of the server is full."
+
+
+@pytest.mark.asyncio
+async def test_zoom_has_priority_but_the_next_export_gets_a_turn() -> None:
+    limit = render_slots.FairLimit(1)
+    order: list[int] = []
+
+    async def work(index: int) -> None:
+        await limit.run(lambda: order.append(index), visible=index > 0)
+
+    with limit.reserve():
+        tasks = [asyncio.create_task(work(index)) for index in range(6)]
+        await asyncio.sleep(0)
+        assert not order
+        assert len(limit._waiting) == 1 and len(limit._visible) == 5
+    await asyncio.gather(*tasks)
+    assert order == [1, 2, 3, 0, 4, 5]
+
+
+@pytest.mark.asyncio
+async def test_render_memory_is_reserved_before_starting_work() -> None:
+    limit = render_slots.FairLimit(3, budget=100)
+    started, release = asyncio.Event(), threading.Event()
+    loop = asyncio.get_running_loop()
+
+    def hold() -> None:
+        loop.call_soon_threadsafe(started.set)
+        release.wait()
+
+    first = asyncio.create_task(limit.run(hold, size=75))
+    try:
+        await started.wait()
+        assert await limit.run(lambda: 42, size=25) == 42
+        queued = asyncio.create_task(limit.run(lambda: pytest.fail("ran"), size=26))
+        await asyncio.sleep(0)
+        assert len(limit._waiting) == 1
+        queued.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await queued
+        # The caller can give up before the native thread has returned.
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        assert not limit._waiting and limit._bytes == 25
+    finally:
+        release.set()
+    # A job too big for the budget can run by itself. Failure returns its turn.
+    with pytest.raises(ValueError):
+        await limit.run(lambda: int("bad"), size=120)
+    assert limit._bytes == 100 and limit._free == 3
+
+
+@pytest.mark.asyncio
+async def test_a_turn_cancelled_on_handover_is_returned() -> None:
+    limit = render_slots.FairLimit(1)
+    with limit.reserve():
+        task = asyncio.create_task(limit.run(lambda: pytest.fail("ran"), visible=True))
+        await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert limit._free == 1 and limit._bytes == limit.budget

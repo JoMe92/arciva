@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -16,11 +17,13 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 from pathlib import Path
-from unittest.mock import MagicMock, create_autospec
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, create_autospec
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+import uvicorn
 from PIL import Image
 
 from backend.app.imaging import _command_from_raw
@@ -29,6 +32,7 @@ from backend.app.services import identity
 from backend.desktop import autostart, helping, linux, networks
 from backend.desktop.environment import Preferences
 from backend.desktop.server import Answer, who_answers
+from backend.desktop.window import before_show
 
 from test_fast_import import _raw
 from test_image_pipeline import _jpeg
@@ -492,6 +496,71 @@ def test_the_window_recognises_its_own_server():
     assert who_answers(_free_port(), "mine") is Answer.OTHER
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("succeeds", [True, False])
+async def test_ready_when_the_local_socket_listens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, succeeds: bool
+) -> None:
+    from backend.desktop import server
+
+    app = SimpleNamespace(state=SimpleNamespace())
+    monkeypatch.setitem(sys.modules, "backend.app.main", SimpleNamespace(app=app))
+    with server.listen("127.0.0.1", 0) as sock:
+        desktop = server.DesktopServer(sock, tmp_path, network_port=None)
+
+        async def startup(
+            instance: uvicorn.Server, sockets: list[socket.socket]
+        ) -> None:
+            assert sockets == [sock]
+            assert not desktop._ready.is_set()
+            if not succeeds:
+                raise OSError("no listener")
+            instance.started = True
+
+        async def serve(instance: uvicorn.Server, sockets: list[socket.socket]) -> None:
+            await instance.startup(sockets=sockets)
+            # The launcher must not need a timer tick to notice the socket.
+            await asyncio.sleep(0)
+            assert desktop._ready.is_set()
+
+        monkeypatch.setattr(uvicorn.Server, "startup", startup)
+        monkeypatch.setattr(uvicorn.Server, "serve", serve)
+        if succeeds:
+            await desktop._serve()
+        else:
+            with pytest.raises(OSError, match="no listener"):
+                await desktop._serve()
+            assert not desktop._ready.is_set()
+
+
+@pytest.mark.parametrize("existing", [True, False])
+@pytest.mark.parametrize("error", [True, False])
+def test_failed_window_check_stops_only_its_own_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, existing: bool, error: bool
+) -> None:
+    from backend.desktop import __main__ as program
+
+    monkeypatch.setenv("SECRET_KEY", "mine")
+    monkeypatch.setattr(
+        program, "listen", MagicMock(side_effect=OSError if existing else None)
+    )
+    monkeypatch.setattr(program, "who_answers", lambda *_: Answer.OURS)
+    server = MagicMock()
+    monkeypatch.setattr(program, "DesktopServer", server)
+    show = MagicMock(return_value=False, side_effect=SystemExit if error else None)
+    monkeypatch.setattr(program, "_show", show)
+    if error:
+        with pytest.raises(SystemExit):
+            program._window(tmp_path, 8000, browser=False, check=True)
+    else:
+        assert program._window(tmp_path, 8000, browser=False, check=True) == 1
+    if existing:
+        server.assert_not_called()
+    else:
+        server.return_value.start.assert_called_once()
+        server.return_value.stop.assert_called_once()
+
+
 IPCONFIG = """
 Windows-IP-Konfiguration
 
@@ -524,6 +593,36 @@ def test_only_tailscale_has_its_addresses(monkeypatch, system, listing):
     ):
         monkeypatch.setattr(networks, "_address_towards", lambda _, a=address: a)
         assert networks.tailscale_address() == expected
+
+
+@pytest.mark.asyncio
+async def test_network_checks_sleep_until_access_is_enabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from backend.desktop import server
+
+    access = server.NetworkAccess(
+        None, Preferences(tmp_path / "preferences.json"), 8000
+    )
+    check = AsyncMock()
+    monkeypatch.setattr(access, "adapt", check)
+    monkeypatch.setattr(server, "LOOK_SECONDS", 0)
+    await access.start()
+    try:
+        await asyncio.sleep(0)
+        check.assert_not_awaited()
+        for _ in range(2):
+            await access.set_scope("tailscale")
+            check.assert_awaited_once()
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+            assert check.await_count > 1
+            await access.set_scope(None)
+            check.reset_mock()
+            await asyncio.sleep(0)
+            check.assert_not_awaited()
+    finally:
+        await access.finish()
 
 
 @pytest.mark.asyncio
@@ -632,16 +731,112 @@ def test_window_saves_downloads(tmp_path, monkeypatch):
     assert offered == ["photo.jpg", "photo.jpg"]
 
 
-def test_text_in_the_window_can_be_copied(tmp_path, monkeypatch):
+@pytest.mark.parametrize("system", ["win32", "linux"])
+def test_text_in_the_window_can_be_copied(tmp_path, monkeypatch, system):
     """pywebview forbids it on the whole page unless it is asked."""
     from backend.desktop import __main__ as program
 
     window, view = MagicMock(), MagicMock(settings={})
+    showing = window.events.before_show
     view.create_window.return_value = window
+    monkeypatch.setattr(program.sys, "platform", system)
+    monkeypatch.setattr(program, "_can_isolate_pages", lambda: True)
     monkeypatch.setitem(sys.modules, "webview", view)
     monkeypatch.setattr(program, "let_downloads_work", lambda: None)
     assert program._show("http://127.0.0.1:1", tmp_path, check=False)
     assert view.create_window.call_args.kwargs["text_select"] is True
+    showing.__iadd__.assert_called_once_with(before_show)
+    options = view.start.call_args.kwargs
+    assert options["private_mode"] is False
+    assert options["storage_path"] == str(tmp_path / "window")
+    assert options["gui"] == ("qt" if system == "linux" else None)
+
+
+@pytest.mark.parametrize("listeners", [[], ["listener"]])
+def test_qt_keeps_the_profile_and_skips_unused_interception(
+    listeners: list[str],
+) -> None:
+    window = MagicMock()
+    window.gui.renderer = "qtwebengine"
+    window.events.request_sent = listeners
+    profile = window.native.profile
+    before_show(window)
+    if listeners:
+        profile.setUrlRequestInterceptor.assert_not_called()
+    else:
+        profile.setUrlRequestInterceptor.assert_called_once_with(None)
+    profile.clearHttpCache.assert_not_called()
+    profile.setHttpCacheType.assert_not_called()
+
+
+@pytest.fixture
+def webview2(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    assembly = SimpleNamespace(
+        CoreWebView2MemoryUsageTargetLevel=SimpleNamespace(Normal="normal", Low="low"),
+        CoreWebView2WebResourceContext=SimpleNamespace(All="all"),
+    )
+    states = SimpleNamespace(Minimized="minimized")
+    monkeypatch.setitem(sys.modules, "Microsoft.Web.WebView2.Core", assembly)
+    monkeypatch.setitem(
+        sys.modules, "System.Windows.Forms", SimpleNamespace(FormWindowState=states)
+    )
+    window = MagicMock()
+    window.gui.renderer = "edgechromium"
+    form = window.native
+    form.WindowState = "normal"
+    form.Resize.__iadd__.return_value = form.Resize
+    form.webview.CoreWebView2.MemoryUsageTargetLevel = "normal"
+    return window
+
+
+@pytest.mark.parametrize("initialized", [True, False])
+@pytest.mark.parametrize("listeners", [[], ["listener"]])
+def test_webview2_requests_and_memory(
+    webview2: MagicMock, initialized: bool, listeners: list[str]
+) -> None:
+    # WinForms loads WebView2 asynchronously. Both event orders must work, also
+    # if the user minimizes the window before the first page can load.
+    webview2.events.request_sent = webview2.events.response_received = listeners
+    form = webview2.native
+    view = form.webview
+    core = view.CoreWebView2
+    if not initialized:
+        view.CoreWebView2 = None
+    ready = view.CoreWebView2InitializationCompleted
+    response = core.WebResourceResponseReceived
+    before_show(webview2)
+    form.WindowState = "minimized"
+    if not initialized:
+        view.CoreWebView2 = core
+        ready.__iadd__.call_args.args[0](view, None)
+    else:
+        ready.__iadd__.assert_not_called()
+        assert core.MemoryUsageTargetLevel == "normal"
+        form.Resize.__iadd__.call_args.args[0](form, None)
+    assert core.MemoryUsageTargetLevel == "low"
+    form.WindowState = "maximized" if initialized else "normal"
+    form.Resize.__iadd__.call_args.args[0](form, None)
+    assert core.MemoryUsageTargetLevel == "normal"
+    core.TrySuspendAsync.assert_not_called()
+    if listeners:
+        core.RemoveWebResourceRequestedFilter.assert_not_called()
+        response.__isub__.assert_not_called()
+    else:
+        core.RemoveWebResourceRequestedFilter.assert_called_once_with("*", "all")
+        response.__isub__.assert_called_once_with(form.browser.on_web_resource_response)
+
+
+def test_older_webview2_can_still_minimize(webview2: MagicMock) -> None:
+    form = webview2.native
+    core = form.webview.CoreWebView2
+    type(core).MemoryUsageTargetLevel = PropertyMock(side_effect=NotImplementedError)
+    before_show(webview2)
+    resize = form.Resize
+    handler = resize.__iadd__.call_args.args[0]
+    form.WindowState = "minimized"
+    handler(form, None)
+    resize.__isub__.assert_called_once_with(handler)
+    core.TrySuspendAsync.assert_not_called()
 
 
 def test_mac_does_not_look_up_its_name(monkeypatch):

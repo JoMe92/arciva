@@ -1,4 +1,4 @@
-import { configure, screen, waitFor } from '@testing-library/react'
+import { configure, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { file, openSmallProject } from './smallProject'
 
@@ -31,5 +31,19 @@ it.each([false, true])(
     const photos = [file('one'), file('two'), left as ReturnType<typeof file>]
     await openSmallProject(photos, { phone, found: /^2 photos, 1 not uploaded$/ })
     if (!phone) expect(screen.getByRole('button', { name: /^2024/ })).toHaveTextContent(/2$/)
+  }
+)
+
+it.each([false, true])(
+  'counts hidden rejects and shows them on request, phone: %s',
+  async (phone) => {
+    const photos = Array.from({ length: 41 }, (_, i) => ({
+      ...file('photo-' + i),
+      rejected: i < 4,
+    }))
+    await openSmallProject(photos, { phone, found: /^37 photos/ })
+    fireEvent.click(await screen.findByRole('button', { name: '4 rejected hidden. Show' }))
+    expect(await screen.findByText(/41 of 41 photos/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '4 rejected hidden. Show' })).toBeNull()
   }
 )

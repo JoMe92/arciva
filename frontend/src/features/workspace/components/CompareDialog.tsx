@@ -5,7 +5,7 @@ import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
-import type { QuickFixState } from '../quickFixState'
+import type { EditSource } from '../edits/projectEdits'
 import ProjectPhoto from './ProjectPhoto'
 import type { Photo } from '../types'
 import { StarIcon } from './Common'
@@ -32,7 +32,7 @@ export function CompareDialog({
   onClose,
 }: {
   photos: Photo[]
-  adjustments: Record<string, QuickFixState | undefined>
+  adjustments: EditSource
   onChange: (id: string, patch: Patch) => void
   /** Takes a photo out of the comparison only. */
   onRemove: (id: string) => void
@@ -148,7 +148,7 @@ export function CompareDialog({
                   <ProjectPhoto
                     ref={index ? undefined : zoomRef}
                     photo={photo}
-                    state={adjustments[photo.id]}
+                    state={adjustments.get(photo.id)}
                     view={view}
                     onViewChange={setView}
                     controls={false}

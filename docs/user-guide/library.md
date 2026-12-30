@@ -12,6 +12,10 @@ The library shows all photos of your account, whether or not they are in a proje
 - **Order:** newest or oldest first, last added first, or by file name. The photos of a project begin with those added last, until you choose another order. On a phone, the order is a button with two arrows. Photos that are only on your phone appear among the others while the newest are first. A search by meaning always has the best results first.
 - **View:** grid or list, on a phone in the **Filters**. Drag the handle at the edge of a long list to jump to a date, while the photos are sorted by date. It names what the photos of the list do not share: month and year, only the month within one year, weekday and day within one month, and the time within one day.
 
+In a large library in the browser you can jump straight to older photos while the newest come first, with no filters and RAW and JPEG shown separately. When you select a range or **Select all**, Arciva first checks the complete list. If the order has changed in the meantime, select the photos again.
+
+When your browser asks to save data, Arciva can use a smaller picture for a cropped tile on a high-density screen. You still see the full detail when you zoom in.
+
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 
 ### Photos of your phone

@@ -283,7 +283,15 @@ async def test_earlier_database(tmp_path):
     """Columns are added, and rows that deleted projects left behind disappear."""
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'old.db'}")
     async with engine.begin() as conn:
-        await conn.run_sync(models.Base.metadata.create_all)
+        # This version preceded the revision table and the triggers that read
+        # trashed_at. The upgrade must install them after restoring the column.
+        tables = [
+            t
+            for t in models.Base.metadata.tables.values()
+            if t
+            not in (models.LibraryRevision.__table__, models.ScoreRevision.__table__)
+        ]
+        await conn.run_sync(models.Base.metadata.create_all, tables=tables)
         names = (
             "listed_source row_source search_source dated_source camera_source "
             "lens_source places_source trashed changed developed undeveloped"
@@ -321,6 +329,15 @@ async def test_earlier_database(tmp_path):
                 await conn.scalar(select(func.count()).select_from(model.__table__))
             ) == 0
         await conn.execute(select(models.Asset.__table__))
+        await conn.execute(select(models.LibraryRevision.__table__))
+        await conn.execute(select(models.ScoreRevision.__table__))
+        triggers = set(
+            await conn.scalars(
+                text("SELECT name FROM sqlite_master WHERE type='trigger'")
+            )
+        )
+        assert {"library_insert", "library_update", "library_delete"} <= triggers
+        assert {"score_insert", "score_update", "score_delete"} <= triggers
         indexes = "SELECT name FROM sqlite_master WHERE type = 'index'"
         known = set(await conn.scalars(text(indexes)))
         assert "ix_assets_listed_source" in known
@@ -364,3 +381,27 @@ async def test_pictures_of_a_photo(client, make, TestSessionLocal):
     other, _, _ = await make(user_id=stranger.id)
     for path in ("thumbs/256", "derivatives/thumb_256", "preview"):
         assert await picture(path, other) == 404
+
+
+@pytest.mark.asyncio
+async def test_window_upgrade_replaces_the_original_update_trigger(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'old-trigger.db'}")
+    configure_sqlite(engine)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(models.Base.metadata.create_all)
+            await conn.execute(text("DROP TRIGGER library_update"))
+            await conn.execute(
+                text(
+                    "CREATE TRIGGER library_update AFTER UPDATE OF taken_at ON assets "
+                    "BEGIN DELETE FROM library_revisions; END"
+                )
+            )
+        await schema_utils.ensure_base_schema(engine)
+        async with engine.connect() as conn:
+            sql = await conn.scalar(
+                text("SELECT sql FROM sqlite_master WHERE name='library_update'")
+            )
+            assert "OLD.taken_at" in sql and "NEW.taken_at" in sql
+    finally:
+        await engine.dispose()

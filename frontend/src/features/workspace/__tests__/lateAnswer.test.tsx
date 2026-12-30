@@ -159,3 +159,39 @@ it('shows what another device has changed since', async () => {
     )
   )
 })
+
+it('sends the original base and replaces the waiting edit with the winning version', async () => {
+  const photo = open()
+  offline = true
+  await move('Exposure', '90')
+  await save()
+  expect(outboxState().waiting).toBe(1)
+
+  const versionKey = ['edit-versions', 'p', photo]
+  client.setQueryData(versionKey, [])
+  saved[photo] = { exposure: { exposure: -1 } }
+  const fetch = globalThis.fetch
+  let sent
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(input).endsWith('/device-changes')) return fetch(input, init)
+    sent = JSON.parse(String(init?.body)).photos
+    return new Response(
+      JSON.stringify([
+        { project_id: 'p', asset_id: photo, result: 'saved', version: 'From this device' },
+      ])
+    )
+  })
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 40_000)
+  await save()
+  expect(sent).toMatchObject([
+    { project_id: 'p', asset_id: photo, edits: { base: { exposure: { exposure: 1 } } } },
+  ])
+  expect(client.getQueryState(versionKey)?.isInvalidated).toBe(true)
+  expect(outboxState().waiting).toBe(0)
+  await waitFor(async () =>
+    expect(await slider('Exposure')).toHaveAttribute(
+      'aria-valuetext',
+      expect.stringMatching(/^[-−]1/)
+    )
+  )
+})

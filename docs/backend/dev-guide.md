@@ -21,6 +21,16 @@ pixi run setup
 
 `backend/.env.example` stores the data in `~/arciva-data`. Without a `.env` file it goes to `.dev/app-data`. Both paths in the file must be absolute.
 
+### A worktree for tests
+
+```bash
+python3 tools/setup_worktree.py            # or only: backend, frontend
+```
+
+This makes a `.venv` with exactly the packages of the lockfiles and the native module, the ExifTool of the image, and `node_modules`, without starting anything. It needs [uv](https://docs.astral.sh/uv/), Rust and pnpm, and also works on arm64. The files come from the caches of uv and pnpm, and the native module of each state of `native/` is built only once and kept in `~/.cache/arciva-dev`. So the first worktree takes minutes, and the next ones seconds. Run it again after `git pull`, or after a change in `native/`, which it then builds with faster settings than a release. Everything in `~/.cache/arciva-dev` can be deleted at any time.
+
+`tools/check.py` uses this `.venv` by itself, unless another environment is active.
+
 ## Run
 
 ```bash
@@ -148,6 +158,8 @@ pytest -q -m alone backend
 ```
 
 Each process has its own folder and, with PostgreSQL, its own database next to the given one. All tests of a file run in the same process, and each file begins with an empty database. Mark a test with `@pytest.mark.alone` if it fails when the computer is busy, for example because something has to happen within a second. A test must not use a fixed port or a file outside of `tmp_path`, and the parameters of `parametrize` must not be random.
+
+The tests hash passwords with a fast setting (`fast_passwords` in `conftest.py`). The program that stands in for Claude Code only loads the MCP client if the test gave it a plan with tools.
 
 CI runs all tests with both databases. Where they need different SQL, use the expressions in `backend/app/sql.py`, and do not ask for the name of the database.
 

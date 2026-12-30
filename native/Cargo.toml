@@ -32,5 +32,9 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
+# The tests develop whole pictures. Our own code stays as it is, to be built fast again.
+[profile.dev.package."*"]
+opt-level = 3
+
 [features]
 extension-module = ["pyo3/extension-module"]

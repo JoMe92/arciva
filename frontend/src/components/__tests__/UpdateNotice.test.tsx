@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Link, MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import * as api from '../../shared/api/settings'
+import { settingsToMove } from '../../shared/movedSettings'
 import { sendNow } from '../../shared/saving/outbox'
 import UpdateNotice from '../UpdateNotice'
 
@@ -71,6 +72,9 @@ it('checks at startup, waits for navigation and postpones only this version acro
   fireEvent.click(screen.getByText('Library'))
   expect(screen.getByText(/1.2.0 is available/)).toBeInTheDocument()
   click('Later')
+  const key = 'arciva:update:server:one:1.2.0'
+  expect(localStorage.getItem(key)).not.toBeNull()
+  expect(Object.keys(settingsToMove())).not.toContain(key)
   expect(screen.queryByRole('status')).toBeNull()
   unmount()
   const second = show(windows)

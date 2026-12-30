@@ -62,7 +62,8 @@ export function AndroidUpdateSettings() {
 }
 
 /** A reminder belongs to one release on this device. Settings always keeps the offer. */
-function useReminder(key: string) {
+function useReminder(id: string) {
+  const key = `arciva:update:${id}`
   const [until, setUntil] = useState(() => {
     try {
       const saved = Number(localStorage.getItem(key))
@@ -145,7 +146,7 @@ function Reminder({
   action: React.ReactNode
   children: React.ReactNode
 }) {
-  const { later, hidden } = useReminder(`arciva:update:${id}`)
+  const { later, hidden } = useReminder(id)
   // A reminder that expires while somebody works also waits for a new page.
   const shown = useOnNextPage(!hidden)
   if (!shown) return null

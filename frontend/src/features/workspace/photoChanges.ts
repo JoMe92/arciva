@@ -11,19 +11,32 @@ export function waitingLast(photos: Photo[]): Photo[] {
   return waiting.length ? [...photos.filter((photo) => !isWaiting(photo)), ...waiting] : photos
 }
 
+// A rating replaces only the affected photos. Keep the others' display objects
+// for as long as their source photos live, without retaining a closed project.
+const stacked = new WeakMap<Photo, Photo>()
+
 /** One photo for each pair of JPEG and RAW. */
 export function stackPairs(photos: Photo[]): Photo[] {
   const waiting = new Set(photos.filter(isWaiting).map((photo) => photo.id))
-  return photos.flatMap((photo): Photo[] => {
-    const partner = photo.pairId ? photo.pairedAssetId : null
-    if (partner) {
+  const displayType = t('JPEG + RAW')
+  const shown: Photo[] = []
+  for (const photo of photos) {
+    const partner = photo.pairId && photo.pairedAssetId
+    if (!partner) {
+      shown.push(photo)
+    } else if (photo.type === 'JPEG') {
       // The JPEG is ready long before its RAW file, and is shown until then.
-      const alone = photo.type === 'JPEG' ? waiting.has(partner) : waiting.has(photo.id)
-      if (alone !== (photo.type === 'JPEG')) return []
-      if (!alone) return [{ ...photo, displayType: t('JPEG + RAW'), isStacked: true }]
+      if (waiting.has(partner)) shown.push({ ...photo, isStacked: false })
+    } else if (!waiting.has(photo.id)) {
+      let pair = stacked.get(photo)
+      if (!pair || pair.displayType !== displayType) {
+        pair = { ...photo, displayType, isStacked: true }
+        stacked.set(photo, pair)
+      }
+      shown.push(pair)
     }
-    return [{ ...photo, isStacked: false }]
-  })
+  }
+  return shown
 }
 
 const timeOf = (photo: Photo) => (photo.date ? Date.parse(photo.date) : 0)

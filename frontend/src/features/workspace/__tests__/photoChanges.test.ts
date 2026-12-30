@@ -41,3 +41,17 @@ it('shows the JPEG of a pair until the RAW file is ready', () => {
   ])
   expect(stackPairs([raw, jpeg])).toEqual([expect.objectContaining({ id: 'r', isStacked: true })])
 })
+
+it('reuses unchanged photos and pairs when another shot is rated', () => {
+  const jpeg = { ...photo('j', 1), type: 'JPEG', pairId: 'p', pairedAssetId: 'r' } as Photo
+  const raw = { ...photo('r', 1), type: 'RAW', pairId: 'p', pairedAssetId: 'j' } as Photo
+  const before = stackPairs([jpeg, ...PHOTOS, raw])
+  const after = stackPairs([jpeg, { ...PHOTOS[0], rating: 4 }, ...PHOTOS.slice(1), raw])
+  expect(ids(after)).toBe('abcr')
+  expect(after[0].rating).toBe(4)
+  expect(after[1]).toBe(PHOTOS[1])
+  expect(after[3]).toBe(before[3])
+  const [updated] = stackPairs([jpeg, { ...raw, rating: 5 }])
+  expect(updated).toMatchObject({ id: 'r', rating: 5, isStacked: true })
+  expect(before[3].rating).not.toBe(5)
+})

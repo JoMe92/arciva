@@ -8,7 +8,13 @@ import React, {
   useSyncExternalStore,
 } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  onlineManager,
+  replaceEqualDeep,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { developedPreview, TOKENS } from './utils'
 import {
   fetchPhotoOrder,
@@ -412,9 +418,12 @@ function mergePhotosFromItems(
 ): Photo[] {
   if (!items.length) return current
   const changed = new Map(items.map((item) => [item.id, item]))
-  return replacePhotos(current, changed, (photo, item) =>
-    withWaitingMarks(projectId, mapAssetToPhoto(item, photo))
-  )
+  return replacePhotos(current, changed, (photo, item) => {
+    // A confirmation of the local marks should not rebuild the grid. Compare the
+    // whole photo after pending marks, as the server may also send a new preview.
+    const next = withWaitingMarks(projectId, mapAssetToPhoto(item, photo))
+    return replaceEqualDeep(photo, next)
+  })
 }
 
 const marksOf = ({ rating, color_label, picked, rejected }: AssetListItem) =>

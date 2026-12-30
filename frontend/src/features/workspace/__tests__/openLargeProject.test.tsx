@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
 import ProjectWorkspace from '../ProjectWorkspace'
+import * as changes from '../photoChanges'
 import * as payload from '../edits/payload'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { openOutbox, outboxState } from '../../../shared/saving/outbox'
@@ -57,7 +58,7 @@ let fail: () => void
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
-function serve(assetCount: number) {
+function serve(assetCount: number, onSave: Partial<AssetListItem> = {}) {
   const later = () => {
     let answer!: (response: Response) => void
     const promise = new Promise<Response>((resolve) => (answer = resolve))
@@ -84,7 +85,7 @@ function serve(assetCount: number) {
       if (url.pathname.endsWith('/interactions:apply')) {
         const { asset_ids, ...marks } = JSON.parse(String(init?.body))
         const saved = files(assetCount).filter(({ id }) => asset_ids.includes(id))
-        return json({ items: saved.map((item) => ({ ...item, ...marks })) })
+        return json({ items: saved.map((item) => ({ ...item, ...marks, ...onSave })) })
       }
       if (url.pathname.endsWith('/projects/p/assets'))
         return (url.searchParams.has('limit') ? start : rest).promise.then((r) => r.clone())
@@ -313,15 +314,36 @@ it('keeps a rating that was saved while the complete list was on its way', async
   await act(async () => first(files(FIRST_PHOTOS)))
   await screen.findByText(/of 100 so far/)
   fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+  const group = vi.spyOn(changes, 'stackPairs')
   fireEvent.keyDown(window, { key: '4' })
   await screen.findAllByLabelText('4 stars')
   await waitFor(() => expect(outboxState()).toMatchObject({ waiting: 0, sending: false }))
+
+  // The local rating changes the grid once. Its confirmation adds nothing.
+  expect(group).toHaveBeenCalledTimes(1)
 
   // The server wrote this list before it got the rating.
   await act(async () => complete(files(600)))
   await screen.findByText(/of 300/)
   expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
   openOutbox(null)
+})
+
+it('updates the calendar when a rating confirmation also changes the capture date', async () => {
+  await openOutbox('user')
+  try {
+    serve(600, { taken_at: '2023-01-02T10:00:00' })
+    open()
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText(/of 100 so far/)
+    expect(screen.queryByText('2023')).toBeNull()
+    fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+    fireEvent.keyDown(window, { key: '4' })
+    expect(await screen.findByText('2023')).toBeInTheDocument()
+    expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
+  } finally {
+    await act(() => openOutbox(null))
+  }
 })
 
 it('keeps the chosen day until its photos have come', async () => {

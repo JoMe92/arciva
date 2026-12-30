@@ -93,6 +93,8 @@ The [import specification](../../openspec/specs/photo-import/spec.md#requirement
 
 `ProjectIndex.tsx`, also for the archive.
 
+For a filtered count, translate the whole phrase including the noun after “of”. Try zero of three in German, one of one and a cleared query. The original cards return and focus stays at the filter or search (WORD-2, KEY-13).
+
 ```text
 Desktop                                              Phone
 ┌──────────────────────────────────────────────────┐ ┌────────────────────┐
@@ -178,6 +180,10 @@ Desktop, open photo                           Phone, grid          Phone, open p
 
 ## Library
 
+**Phone permissions.** Check allow, partial access and denial. A person may have both Arciva and Arciva Local. Refer to the current app icon and App info when Android stops asking. Verify that a failed edits-file save explains how to check access in the chosen language, keeps the edits and never reports a saved file. Apply WORD-2 to plugin errors, map controls, tooltips and accessible names as well as visible labels.
+
+**Selection.** On the compact grid mark one, two, four, five and then one photo again. Compare stays in its reserved position. The first row and Done keep their coordinates (LAY-17). Remove the most recent mark and then, on a fresh pair, the earlier one. The one mark left is the photo that opens in Edit, export and a new draft (SEL-9).
+
 `Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, shared galleries, trash) share the header and its second row, and have their content in `.page`. [Follow a selection through failure, retry and undo](designing.md#two-photos-in-the-library).
 
 ```text
@@ -208,6 +214,8 @@ Desktop                                                    Phone
 If there are no entries yet, offer "Open the settings" when recognition is off or a link "To the library" to name an entry in a photo.
 
 ## Shared gallery for visitors
+
+When a visitor clears an empty filter, move keyboard focus to the now-active All control. When a sent selection removes its trigger, return to its visible status (KEY-1, KEY-13). On the owner side, check that a refused request stays visible beside the retry action even when the form is scrolled. Open and close cost details with both Back and Escape. Restore the trigger, scroll position and all entered values (FB-7, LAY-17).
 
 A [gallery link](../../openspec/specs/shared-galleries/spec.md#requirement-first-view-of-a-gallery) opens `visitor/VisitorPage.tsx` without the owner's navigation. After any password check, visitors can see and open a photo without scrolling (PHOTO-12). Try the [visitor example](http://localhost:5173/design-system.html#visitor-gallery).
 
@@ -251,7 +259,7 @@ A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer
 
 ### Social media image
 
-**SCREEN-11.** In [Social media image](../../openspec/specs/photo-export/spec.md#requirement-social-media-image-on-phones), compare formats with the preview in sight. On a phone, show all five ratios as [segments](components.md#segments). At 360 × 640 and 390 × 844 the preview sits above them. At 844 × 390 it sits beside two columns of settings. A desktop has space for the names and ratios on [option cards](components.md#option-cards).
+**SCREEN-11.** In [Social media image](../../openspec/specs/photo-export/spec.md#requirement-social-media-image-on-phones), compare formats with the preview in sight. On a phone, show all five ratios as [segments](components.md#segments). At 360 × 640 and 390 × 844 the preview sits above them. At 844 × 390 it sits beside two columns of settings. Repeat at 743 × 280 with browser and system bars. Keep targets at least 44 px, reduce empty space above and below them and retain both columns. At 200% text give the title room for whole words, including when a hidden assistant control reserves space. A desktop has space for the names and ratios on [option cards](components.md#option-cards).
 
 Check the whole preview, all five ratios, the four colour buttons, the custom colour field and the main action before scrolling. **Fill** hides a background that would be completely covered. **Whole photo** brings back the same colour. Keep the chosen ratio and keyboard focus when the phone turns. With large text and little room, let the title and actions scroll with the controls so they remain reachable at 44 px or more (KEY-1, LAY-14, SPACE-2).
 
@@ -261,4 +269,5 @@ Check the whole preview, all five ratios, the four colour buttons, the custom co
 
 - **Checking.** Show **Welcome to Arciva** and one [status line](components.md#progress) in the card (FB-14). Leave out the form entirely, including the fields a password manager could fill. While offline in a browser, say that the check resumes when the connection returns (FB-18).
 - **Failed.** If the server cannot answer, takes too long or gives an incomplete answer, show [what failed](components.md#message) and **Try again** in the card (FB-16). If the phone recognises a different server at the same address, say so and ask the user to check the address. Retry only the check. Ignore late replies from other attempts or servers.
+- **Invalid email.** When the server rejects an address the browser accepts, show the error with the field, select its text and preserve the other inputs (FORM-15). Check the correction with the keyboard open.
 - **Ready.** Name the action in the heading and use one filled button. **Log in** takes the current password and offers help for a forgotten one. **Create the first account** takes a new password and asks for a setup code only when required. Set the [autocomplete values](components.md#fields) before a password manager sees the form (FORM-3). Focus the email field on a desktop and leave the phone keyboard closed. Reconnecting keeps entries and the second factor step in place.

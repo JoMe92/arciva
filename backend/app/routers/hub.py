@@ -20,6 +20,7 @@ from ..db import get_db
 from ..security import get_current_user
 from ..services import (
     ai_consent,
+    client_feedback,
     library,
     library_lists,
     originals_archive,
@@ -50,6 +51,7 @@ from ..services.photo_suggestions import (
     stars_condition,
 )
 from ..services.turning import turn_photos
+from ..sql import one_of
 from ..storage import PosixStorage
 from ..utils.archive_response import send_archive
 from .ai import working_state
@@ -191,11 +193,46 @@ def _filter_values(filters: str | None) -> dict:
     if not isinstance(data, dict):
         raise HTTPException(422, "filters must be a JSON object")
     try:
-        schemas.LibraryFilters.model_validate(data)
+        validated = schemas.LibraryFilters.model_validate(data)
     except ValidationError as exc:
         name = exc.errors()[0]["loc"][0]
         raise HTTPException(422, f"filters: {name} has a wrong value") from exc
+    if validated.feedback:
+        data["feedback"] = validated.feedback
     return data
+
+
+async def _feedback_conditions(
+    db: AsyncSession, user_id: UUID, feedback: schemas.LibraryFeedback
+) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = []
+    if feedback.project:
+        if not await db.scalar(
+            select(models.Project.id).where(
+                models.Project.user_id == user_id,
+                models.Project.id == feedback.project,
+            )
+        ):
+            raise HTTPException(404, "Project no longer available. Change the filter.")
+        # A saved comparison keeps its own project even in another project's list.
+        rated = (
+            select(models.ProjectAsset.asset_id)
+            .join(
+                models.MetadataState,
+                models.MetadataState.link_id == models.ProjectAsset.id,
+            )
+            .where(
+                models.ProjectAsset.user_id == user_id,
+                models.ProjectAsset.project_id == feedback.project,
+                models.ProjectAsset.removed_at.is_(None),
+                models.MetadataState.rating == feedback.mine,
+            )
+        )
+        conditions.append(models.Asset.id.in_(rated))
+    if feedback.has_client_criteria:
+        matched = await client_feedback.matching_assets(db, user_id, feedback)
+        conditions.append(one_of(models.Asset.id, matched))
+    return conditions
 
 
 async def _filter_conditions(
@@ -248,6 +285,8 @@ async def _filter_conditions(
     if source := data.get("source"):
         conditions.append(source_condition(source))
 
+    if feedback := data.get("feedback"):
+        conditions.extend(await _feedback_conditions(db, user_id, feedback))
     if ratings := data.get("ratings"):
         if data.get("ratedBy") == "user":
             rating = func.coalesce(models.MetadataState.rating, 0)
@@ -575,6 +614,8 @@ class _Source:
         self.year, self.month, self.day = year, month, day
         self.folder = folder
         self.filters = _filter_values(filters)
+        feedback = self.filters.get("feedback")
+        self.display_project = (feedback and feedback.project) or project_id
         self.offset = cursor
         default = "added" if mode == "project" else "newest"
         self.order: PhotoOrder = sort or default
@@ -641,7 +682,7 @@ async def list_compact_assets(
         source.sorted(photos),
         user_id=current_user.id,
         offset=source.offset,
-        project_id=source.project_id,
+        project_id=source.display_project,
         member_of=member_of,
     )
     # Checking megabytes of text again would take longer than everything else.
@@ -656,7 +697,7 @@ async def list_hub_assets(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> Response:
-    data, project_id = source.filters, source.project_id
+    data = source.filters
     photos = await source.photos(db, current_user.id)
     listed_ids = _listed_ids(data)
     page = {"limit": limit, "offset": source.offset}
@@ -691,7 +732,7 @@ async def list_hub_assets(
         ),
     }
     listed = await library.library_json(
-        db, asset_ids, user_id=current_user.id, first=project_id
+        db, asset_ids, user_id=current_user.id, first=source.display_project
     )
     page_start = schemas.ImageHubAssetsPage(assets=[], **rest).model_dump_json()
     body = page_start.encode().replace(b"[]", listed, 1)

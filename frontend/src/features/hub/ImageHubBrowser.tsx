@@ -76,6 +76,7 @@ import { selectedInOrder } from '../../shared/selectedInOrder'
 import { usePhotoPlace } from '../../shared/photoPlaces'
 import { useDebouncedValue } from './hooks'
 import { refreshLibrary } from './libraryUpdates'
+import { useLibraryFeedback } from './LibraryFeedback'
 import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import FolderTree from './components/FolderTree'
@@ -479,6 +480,9 @@ export default function ImageHubBrowser({
     if (tab === 'folder') return { mode: tab, folder, ...other }
     return { mode: tab, ...other }
   }, [tab, activeProjectId, dateSelection, folder, order, usualOrder])
+  const change = (next: Partial<HubFilterState>) => setFilters((prev) => ({ ...prev, ...next }))
+  const feedback = useLibraryFeedback(filters.feedback, change, filtersOpen, source.projectId)
+  const displayProject = filters.feedback?.project ?? source.projectId
   const { data: facets } = useQuery({
     queryKey: ['imagehub-facets', filters.source],
     queryFn: () => fetchImageHubFacets({ source: filters.source }),
@@ -514,7 +518,7 @@ export default function ImageHubBrowser({
   const assetQuery = useInfiniteQuery({
     queryKey: assetQueryKey,
     initialPageParam: null as string | null,
-    enabled: !unanswered && (tab !== 'project' || !!activeProjectId),
+    enabled: !feedback.blocked && !unanswered && (tab !== 'project' || !!activeProjectId),
     queryFn: async (context): Promise<ImageHubAssetsPage> => {
       const { pageParam } = context
       if (!pageParam?.startsWith(COMPACT))
@@ -540,14 +544,15 @@ export default function ImageHubBrowser({
       next_cursor && total - Number(next_cursor) > NEXT_PAGE_SIZE
         ? COMPACT + next_cursor
         : (next_cursor ?? undefined),
-    // Changes of the server come in through `LibraryUpdates`, so nothing is a reason to
-    // load thousands of photos again.
-    staleTime: Infinity,
+    // LibraryUpdates handles changed photos. A reopened feedback album also needs
+    // to see visits made while it was closed, which do not change the files.
+    staleTime: filters.feedback ? 0 : Infinity,
   })
-  const library = useMemo(
-    () => groupLibraryPages(assetQuery.data?.pages ?? [], serverOnly),
-    [assetQuery.data, serverOnly]
+  const missingFeedback = Boolean(
+    filters.feedback && (assetQuery.error as { status?: number } | null)?.status === 404
   )
+  const pages = feedback.blocked || missingFeedback ? undefined : assetQuery.data?.pages
+  const library = useMemo(() => groupLibraryPages(pages ?? [], serverOnly), [pages, serverOnly])
   const allTiles = library.tiles
   // Which photos have a picture on this phone, while no others may be loaded.
   const holdsBack = useHoldsBack()
@@ -602,7 +607,7 @@ export default function ImageHubBrowser({
   useEffect(() => {
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
-  const total = onlyHere ? tiles.length : (assetQuery.data?.pages[0]?.total ?? 0) - library.leftOut
+  const total = onlyHere ? tiles.length : (pages?.[0]?.total ?? 0) - library.leftOut
   const totalLabel = !unanswered
     ? // Nobody knows yet how many there are.
       assetQuery.isPending && !onlyHere
@@ -627,7 +632,8 @@ export default function ImageHubBrowser({
     (assetQuery.isPending && assetQuery.fetchStatus !== 'idle') ||
     (tab === 'project' && projectQuery.isPending)
 
-  const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
+  const { isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
+  const hasNextPage = !feedback.blocked && !missingFeedback && assetQuery.hasNextPage
   // What is chosen stands in the title, and is known at once. Otherwise the photos decide,
   // but only when all of them are there: those that are missing may be of another year.
   const dateScale = useMemo(() => {
@@ -728,7 +734,7 @@ export default function ImageHubBrowser({
     [picked, tiles, positions]
   )
   const picking = picked !== null
-  const openTile = useKnownTile(shownTile)
+  const openTile = useKnownTile(shownTile, { projectId: displayProject })
   const pickedIds = useMemo(() => pickedTiles.flatMap((tile) => tile.assetIds), [pickedTiles])
   useTellAgent(
     mode === 'page'
@@ -1421,8 +1427,7 @@ export default function ImageHubBrowser({
         : undefined,
   })
 
-  const currentFilters: ActiveFilter[] = []
-  const change = (next: Partial<HubFilterState>) => setFilters((prev) => ({ ...prev, ...next }))
+  const currentFilters: ActiveFilter[] = [...feedback.chips]
   for (const type of filters.types)
     currentFilters.push({
       label: type === 'VIDEO' ? t('Video') : type,
@@ -1492,6 +1497,7 @@ export default function ImageHubBrowser({
   if (typed) currentFilters.unshift({ label: `“${typed}”`, onRemove: () => setSearch('') })
   const clearFilters = () => {
     setOnlyHere(false)
+    feedback.resetProject()
     rememberSource(undefined)
     setFilters(createDefaultFilters())
   }
@@ -1770,6 +1776,7 @@ export default function ImageHubBrowser({
             onNaming={setNamingAlbum}
             onOpen={(album) => {
               setTab('all')
+              feedback.resetProject()
               setSearch(album?.filters.search ?? '')
               setFilters(
                 album
@@ -1823,7 +1830,7 @@ export default function ImageHubBrowser({
         ) : null}
 
         {filtersOpen && !libraryEmpty ? (
-          <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
+          <div className="touch-panel -m-1 grid max-h-[55%] min-h-0 grid-cols-2 items-end gap-2 overflow-y-auto overscroll-contain p-1 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
             {compact ? <div className="col-span-2">{viewSwitch}</div> : null}
             <div className="col-span-2 flex items-center gap-2">
               <span className="sr-only font-medium lg:not-sr-only">{t('Type')}</span>
@@ -1879,9 +1886,7 @@ export default function ImageHubBrowser({
               <span className="font-medium">{t('Rating')}</span>
               <select
                 value={filters.rating}
-                onChange={(event) =>
-                  setFilters((prev) => ({ ...prev, rating: Number(event.target.value) }))
-                }
+                onChange={(event) => feedback.changeMinimum(Number(event.target.value))}
                 className={fieldClass}
               >
                 {RATING_OPTIONS.map((option) => (
@@ -2024,6 +2029,7 @@ export default function ImageHubBrowser({
                 </label>
               ))}
             </div>
+            {feedback.panel}
             <div className="col-span-full flex flex-wrap items-center justify-end gap-2 empty:hidden">
               {saveAlbumButton}
               {filterCount ? (
@@ -2071,7 +2077,7 @@ export default function ImageHubBrowser({
                   onLoadMore={() => projectQuery.fetchNextPage()}
                   isFetchingMore={projectQuery.isFetchingNextPage}
                 />
-              ) : unanswered ? (
+              ) : unanswered || feedback.blocked || missingFeedback ? (
                 // The numbers beside dates and folders would be those of all photos.
                 <p className="p-4 text-caption text-text-muted">{totalLabel}</p>
               ) : tab === 'folder' ? (
@@ -2170,16 +2176,33 @@ export default function ImageHubBrowser({
                 className="mb-2 flex-shrink-0"
               />
             )}
+            {feedback.stale}
             <div className="min-h-0 flex-1">
-              {unanswered ? (
+              {feedback.blocked ? (
+                message(feedback.blocked)
+              ) : unanswered ? (
                 <MeaningSearchState meaning={meaning} />
               ) : assetQuery.error && !tiles.length ? (
                 message(
-                  <LoadFailed onRetry={() => assetQuery.refetch()}>
-                    {t('Could not load the photos. {message}', {
-                      message: assetQuery.error.message,
-                    })}
-                  </LoadFailed>
+                  <>
+                    <LoadFailed onRetry={() => assetQuery.refetch()}>
+                      {t('Could not load the photos. {message}', {
+                        message: assetQuery.error.message,
+                      })}
+                    </LoadFailed>
+                    {missingFeedback ? (
+                      <button
+                        type="button"
+                        className="btn btn--secondary"
+                        onClick={() => {
+                          feedback.edit()
+                          setFiltersOpen(true)
+                        }}
+                      >
+                        {t('Change feedback filters')}
+                      </button>
+                    ) : null}
+                  </>
                 )
               ) : loading ? (
                 <div className="flex h-full">
@@ -2203,7 +2226,7 @@ export default function ImageHubBrowser({
                   itemKey={(tile) => tile.id}
                   renderItem={(tile, _, width) => (
                     <LoadedTile
-                      projectId={source.projectId}
+                      projectId={displayProject}
                       tile={tile}
                       notAtHome={notAtHome}
                       viewMode={viewMode}
@@ -2271,6 +2294,9 @@ export default function ImageHubBrowser({
         {openTile ? (
           <PhotoViewer
             tiles={tiles}
+            feedback={filters.feedback}
+            galleries={feedback.galleries}
+            projectId={displayProject}
             index={openIndex}
             total={hasNextPage ? total : tiles.length}
             onIndexChange={(index) => {

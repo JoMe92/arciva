@@ -42,38 +42,49 @@ export default function ActiveFilters({
           : 'shrink-0 rounded-card border border-primary bg-surface-muted py-1 pl-3 pr-1'
       } ${className}`}
     >
-      <FilterIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-      {summary ? (
-        <span className="max-w-[40%] shrink-0 truncate font-semibold">{summary}</span>
-      ) : null}
-      {/* One line on a phone, however many filters there are. */}
-      <div className={`flex min-w-0 flex-1 gap-2 overflow-x-auto ${inRow ? 'no-scrollbar px-1' : 'p-1 lg:flex-wrap'}`}>
-        {filters.map(({ label, onRemove }) => (
-          <button
-            key={label}
-            type="button"
-            aria-label={t('Remove filter: {label}', { label })}
-            title={t('Remove filter: {label}', { label })}
-            onClick={() => {
-              // This button is about to disappear.
-              clearRef.current?.focus()
-              onRemove()
-            }}
-            className="btn btn--secondary btn--compact whitespace-nowrap"
-          >
-            <span className="max-w-48 truncate">{label}</span>
-            <span aria-hidden="true">×</span>
-          </button>
-        ))}
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto p-1 sm:contents">
+        <FilterIcon className="h-4 w-4 shrink-0 max-sm:hidden" aria-hidden="true" />
+        {summary ? (
+          <span className="max-w-[40%] shrink-0 truncate font-semibold max-sm:max-w-none">
+            {summary}
+          </span>
+        ) : null}
+        {/* One line on a phone, however many filters there are. */}
+        <div
+          className={`flex min-w-0 flex-1 gap-2 overflow-x-auto max-sm:contents ${inRow ? 'no-scrollbar px-1' : 'p-1 lg:flex-wrap'}`}
+        >
+          {filters.map(({ label, onRemove }) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={t('Remove filter: {label}', { label })}
+              title={t('Remove filter: {label}', { label })}
+              onClick={() => {
+                // This button is about to disappear.
+                clearRef.current?.focus()
+                onRemove()
+              }}
+              className="btn btn--secondary btn--compact whitespace-nowrap max-lg:max-w-none"
+            >
+              <span className="max-w-48 truncate">{label}</span>
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
+        </div>
       </div>
       {action}
       <button
         ref={clearRef}
         type="button"
         onClick={onClear}
-        className="btn btn--plain btn--compact whitespace-nowrap"
+        aria-label={t('Clear all')}
+        title={t('Clear all')}
+        className="btn btn--plain btn--compact whitespace-nowrap max-sm:w-control max-sm:px-0"
       >
-        {t('Clear all')}
+        <span className="max-sm:hidden">{t('Clear all')}</span>
+        <span aria-hidden="true" className="text-headline sm:hidden">
+          ×
+        </span>
       </button>
     </div>
   )

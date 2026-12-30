@@ -24,3 +24,4 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0018](ADR-0018-local-library.md) | The App for Phones Has a Library of Its Own | Accepted, being built |
 | [ADR-0019](ADR-0019-gallery-host.md) | Galleries for Clients Are on a Server of Their Own | Accepted |
 | [ADR-0020](ADR-0020-application-updates.md) | The desktop window controls installation | Proposed |
+| [ADR-0023](ADR-0023-gallery-feedback.md) | Gallery feedback and photo versions | Proposed |

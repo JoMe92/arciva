@@ -46,7 +46,7 @@ const GALLERY: Gallery = {
 }
 
 let calls: [string, string, unknown][]
-let answers: Record<string, () => Response>
+let answers: Record<string, () => Response | Promise<Response>>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const done = () => new Response(null, { status: 204 })
 
@@ -83,8 +83,8 @@ it('asks for a name once, and only when it is needed', async () => {
   await screen.findByText(/1 more than agreed/)
   expect(calls.slice(1)).toEqual([
     ['PUT', '/me', { name: 'Jana' }],
-    ['PUT', '/marks/1', { chosen: true, stars: 0 }],
-    ['PUT', '/marks/2', { chosen: true, stars: 0 }],
+    ['PUT', '/marks/1', { chosen: true, stars: 0, version: 1 }],
+    ['PUT', '/marks/2', { chosen: true, stars: 0, version: 1 }],
   ])
 })
 
@@ -109,6 +109,47 @@ it('takes a mark back that the host refuses', async () => {
   expect(screen.getByText('0 of 1')).toBeInTheDocument()
 })
 
+it('writes in tap order and waits before letting the visitor send', async () => {
+  answers['GET '] = () => json(named())
+  let finish: (value: Response) => void = () => {}
+  answers['PUT /marks/1'] = () =>
+    new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Select photo 1' }))
+  await waitFor(() => expect(pressed()[0]).toBe(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 2' }))
+  await waitFor(() => expect(pressed()[1]).toBe(true))
+  const send = screen.getByRole('button', { name: 'Send selection to Studio' })
+  expect(send).toBeDisabled()
+  expect(calls.map(([, path]) => path)).toEqual(['', '/marks/1'])
+  finish(done())
+  await waitFor(() => expect(send).toBeEnabled())
+  expect(calls.map(([, path]) => path)).toEqual(['', '/marks/1', '/marks/2'])
+})
+
+it('keeps older annotations off a new photo and warns about a stale rating', async () => {
+  answers['GET '] = () =>
+    json(
+      named({
+        photos: [{ ...photo(2), version: 2 }],
+        comments: [{ ...GALLERY.comments[0], version: 1 }],
+      })
+    )
+  answers['PUT /marks/2'] = () => json({}, 412)
+  render(<VisitorPage token="secret" />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open photo 2' }))
+  const viewer = within(screen.getByRole('dialog'))
+  expect(viewer.getByText('On an earlier version of this photo')).toBeInTheDocument()
+  expect(viewer.queryByLabelText('Show place 1')).toBeNull()
+  const star = viewer.getByRole('button', { name: '1 star' })
+  fireEvent.click(star)
+  expect(await viewer.findByRole('alert')).toHaveTextContent('Reload the gallery.')
+  expect(star).toHaveAttribute('aria-pressed', 'false')
+  expect(calls.at(-1)).toEqual(['PUT', '/marks/2', { chosen: false, stars: 1, version: 2 }])
+})
+
 it('sends a comment with the marked place, and shows text only as text', async () => {
   answers['GET '] = () => json({ ...GALLERY, me: { name: 'Jana', sent: false } })
   answers['POST /comments'] = () =>
@@ -129,7 +170,7 @@ it('sends a comment with the marked place, and shows text only as text', async (
   expect(calls.at(-1)).toEqual([
     'POST',
     '/comments',
-    { number: 2, text: 'Here', shape: { kind: 'point', points: [[0.25, 0.5]] } },
+    { number: 2, version: 1, text: 'Here', shape: { kind: 'point', points: [[0.25, 0.5]] } },
   ])
   // The button has lost the focus, but the keys still work.
   ;(document.activeElement as HTMLElement).blur()
@@ -188,7 +229,7 @@ it('selects by tapping the photos, and many with one request', async () => {
   await waitFor(() => expect(pressed()).toEqual([true, true, true, true]))
   await waitFor(() =>
     expect(calls.slice(1)).toEqual([
-      ['PUT', '/marks/1', { chosen: true, stars: 0 }],
+      ['PUT', '/marks/1', { chosen: true, stars: 0, version: 1 }],
       ['PUT', '/marks', { numbers: [2, 3], chosen: true }],
       ['PUT', '/marks', { numbers: [4], chosen: true }],
       ['PUT', '/marks', { numbers: [1, 2, 3, 4], chosen: false }],
@@ -208,7 +249,7 @@ it('uses the latest tap as the start of a backwards range', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Select photo 2' }), { shiftKey: true })
   await waitFor(() => expect(pressed()).toEqual([false, true, true, true]))
   expect(calls.slice(1)).toEqual([
-    ['PUT', '/marks/4', { chosen: true, stars: 0 }],
+    ['PUT', '/marks/4', { chosen: true, stars: 0, version: 1 }],
     ['PUT', '/marks', { numbers: [2, 3], chosen: true }],
   ])
 })
@@ -247,7 +288,7 @@ it('keeps the filtered photos in the viewer when one is deselected', async () =>
   const viewer = screen.getByRole('dialog', { name: 'Photo 1 of 2' })
   fireEvent.keyDown(viewer, { key: ' ' })
   await waitFor(() =>
-    expect(calls).toContainEqual(['PUT', '/marks/1', { chosen: false, stars: 0 }])
+    expect(calls).toContainEqual(['PUT', '/marks/1', { chosen: false, stars: 0, version: 1 }])
   )
   fireEvent.keyDown(viewer, { key: 'ArrowRight' })
   expect(viewer).toHaveAccessibleName('Photo 2 of 2')

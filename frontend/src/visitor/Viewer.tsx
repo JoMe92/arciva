@@ -58,9 +58,10 @@ export function Viewer({
   const placed = useMemo<Placed[]>(
     () =>
       comments
+        .filter(({ version }) => version == null || version === photo.version)
         .flatMap(({ id, shape, done }) => (shape ? [{ key: id, label: '', shape, done }] : []))
         .map((place, at) => ({ ...place, label: String(at + 1) })),
-    [comments]
+    [comments, photo.version]
   )
   const labels = useMemo(
     () => new Map(placed.map(({ key, label }) => [Number(key), label])),
@@ -225,6 +226,14 @@ export function Viewer({
             </button>
           </div>
         </div>
+        {visit.notice ? (
+          <p
+            role="alert"
+            className="message message--danger pointer-events-none absolute inset-x-3 bottom-3 z-10"
+          >
+            {visit.notice}
+          </p>
+        ) : null}
         {tool ? (
           <p
             role="status"
@@ -304,6 +313,11 @@ export function Viewer({
                 active={active}
                 onActivate={setActive}
                 onTakeBack={visit.takeBack}
+                actions={({ version }) =>
+                  version != null && version !== photo.version ? (
+                    <p className="field-hint mt-1">{t('On an earlier version of this photo')}</p>
+                  ) : null
+                }
               />
             ) : (
               <p className="py-4 text-center text-body text-text-muted">
@@ -323,7 +337,7 @@ export function Viewer({
                 onTool={setTool}
                 onShape={setShape}
                 onSend={async (text) => {
-                  const sent = await visit.comment(photo.number, text, shape)
+                  const sent = await visit.comment(photo, text, shape)
                   if (sent) setShape(null)
                   return sent
                 }}

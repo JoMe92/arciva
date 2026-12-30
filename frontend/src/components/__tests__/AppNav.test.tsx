@@ -174,7 +174,9 @@ it('offers the pages below the projects in the menu of a phone', () => {
 it.each([false, true])('tells about a selection that has arrived (phone: %s)', (compact) => {
   mocks.compact = compact
   show('/', [true, false, true])
-  expect(screen.getByRole('link', { name: 'Library, 2 new selections' })).toBeInTheDocument()
+  expect(
+    screen.getByRole('link', { name: 'Library, 2 galleries with new feedback' })
+  ).toBeInTheDocument()
 })
 
 it.each([false, true])('has a word on each button where there is room (AI: %s)', (enabled) => {
@@ -213,7 +215,9 @@ it('shows the places as icons beside a wide chat, and still names them (LAY-13)'
   expect(link()).toHaveTextContent('Color profiles')
   act(() => setAgentSplit(true))
   expect(link().textContent).toBe('')
-  expect(within(nav).getByRole('link', { name: 'Library, 1 new selection' })).toBeTruthy()
+  expect(
+    within(nav).getByRole('link', { name: 'Library, 1 gallery with new feedback' })
+  ).toBeTruthy()
   act(() => {
     setAgentSplit(false)
     setAgentOpen(false)

@@ -39,10 +39,30 @@ export function useGallery(token: string) {
 
   /** Grows with each change, so that an answer from before it is not shown. */
   const changes = useRef(0)
+  const lastWrite = useRef<Promise<void> | null>(null)
+  const [saving, setSaving] = useState(false)
+  // Two quick taps must reach the server in order, before a selection can be sent.
+  const saveMarks = async (path: string, value: unknown) => {
+    const write = () => ask(token, path, 'PUT', value)
+    const previous = lastWrite.current
+    const pending = previous ? previous.then(write, write) : write()
+    lastWrite.current = pending
+    setSaving(true)
+    try {
+      await pending
+    } finally {
+      if (lastWrite.current === pending) {
+        lastWrite.current = null
+        setSaving(false)
+      }
+    }
+  }
+
   const waits = gallery?.complete === false
   useEffect(() => {
     if (!waits) return
     const timer = window.setInterval(() => {
+      if (lastWrite.current) return
       const before = changes.current
       // If this fails, the next one tries again.
       ask<Gallery>(token).then(
@@ -92,24 +112,27 @@ export function useGallery(token: string) {
       return pick(new Set([photo.number]), patch.chosen)
     if (!(await named())) return
     const next = { ...photo, ...patch }
-    const put = (value: Photo) =>
+    const put = (value: Photo, undo = false) =>
       setGallery(
         (now) =>
           now && {
             ...now,
-            photos: now.photos.map((other) => (other.number === photo.number ? value : other)),
+            photos: now.photos.map((other) =>
+              other.number === photo.number && (!undo || other === next) ? value : other
+            ),
           }
       )
     setNotice(null)
     changes.current++
     put(next)
     try {
-      await ask(token, `/marks/${photo.number}`, 'PUT', {
+      await saveMarks(`/marks/${photo.number}`, {
+        version: photo.version,
         chosen: !!gallery?.selection && next.chosen,
         stars: next.stars,
       })
     } catch (reason) {
-      put(photo)
+      put(photo, true)
       setNotice((reason as Error).message)
     } finally {
       changes.current++
@@ -133,7 +156,7 @@ export function useGallery(token: string) {
     changes.current++
     pick(affected, chosen)
     try {
-      await ask(token, '/marks', 'PUT', { numbers: changing, chosen })
+      await saveMarks('/marks', { numbers: changing, chosen })
       return changing
     } catch (reason) {
       pick(affected, !chosen)
@@ -145,9 +168,14 @@ export function useGallery(token: string) {
   }
 
   /** True if the comment has arrived. */
-  const comment = async (number: number | null, text: string, shape: Shape | null) => {
+  const comment = async (photo: Photo | null, text: string, shape: Shape | null) => {
     if (!(await named())) return false
-    const added = await ask<Comment>(token, '/comments', 'POST', { number, text, shape })
+    const added = await ask<Comment>(token, '/comments', 'POST', {
+      number: photo?.number ?? null,
+      version: photo?.version,
+      text,
+      shape,
+    })
     changes.current++
     setGallery((now) => now && { ...now, comments: [...now.comments, added] })
     return true
@@ -176,6 +204,7 @@ export function useGallery(token: string) {
     gallery,
     failure,
     notice,
+    saving,
     asksName,
     load,
     named,

@@ -89,6 +89,9 @@ const texts: Texts = {
     '<0>{chosen} von {limit}</0> ausgewählt, {value} mehr als vereinbart',
   'Open photo {value}': 'Foto {value} öffnen',
   'Select photo {value}': 'Foto {value} auswählen',
+  'On an earlier version of this photo': 'Zu einer früheren Version dieses Fotos',
+  'This photo has changed. Reload the gallery.':
+    'Dieses Foto hat sich geändert. Lade die Galerie neu.',
   'That was too often. Please wait a moment.': 'Das war zu oft. Bitte warte einen Moment.',
   'That is not possible any more. Load the page again.': 'Das geht nicht mehr. Lade die Seite neu.',
   'That did not work. Please try again.': 'Das hat nicht geklappt. Bitte versuche es noch einmal.',

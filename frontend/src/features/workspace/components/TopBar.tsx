@@ -51,7 +51,10 @@ import { COLOR_MAP } from '../utils'
 import { AUTO_ACTIONS, type QuickFixAction } from '../autoActions'
 import { count, t } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
-import { clientFilters, type ClientFilter } from '../clientFeedback'
+import { CommentIcon } from '../../../shared/icons/FeedbackIcons'
+import LoadFailed from '../../../components/LoadFailed'
+import { ClientFeedbackFilters } from '../../galleries/ClientFeedbackFilters'
+import { FeedbackSync } from '../../galleries/FeedbackSync'
 
 const FILTERS_DIALOG_ID = 'workspace-filters-dialog'
 
@@ -257,6 +260,10 @@ export function TopBar({
   const settingsInHeader = !compact && !narrow
   /** A phone shows what belongs to the open photo, and the rest over all photos. */
   const photoOpen = compact && photoPosition !== undefined
+
+  const galleries = filters.clients?.galleries.length ? (
+    <ProjectGalleries clients={filters.clients} />
+  ) : null
 
   const menuItems: OverflowMenuItem[] = [
     ...(compact && onUndo
@@ -499,6 +506,7 @@ export function TopBar({
               <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
             </button>
             {title}
+            {photoPosition ? null : galleries}
             {/* Filters belong to the list of the photos. */}
             {photoPosition ? null : (
               <button
@@ -599,6 +607,7 @@ export function TopBar({
           <span className={pillLabel}>{t('Filters')}</span>
           {filterCount ? <span className="badge badge--news">{filterCount}</span> : null}
         </button>
+        {galleries}
         {onQuickFix ? (
           <OverflowMenu
             label={t('Automatic corrections')}
@@ -680,6 +689,51 @@ export function TopBar({
       </div>
       {dialogs}
     </header>
+  )
+}
+
+function ProjectGalleries({
+  clients,
+}: {
+  clients: NonNullable<WorkspaceFilterControls['clients']>
+}) {
+  const { galleries, openGallery } = clients
+  const news = galleries.filter((gallery) => gallery.selection_new).length
+  const label = news
+    ? count(news, 'New feedback in {n} gallery', 'New feedback in {n} galleries')
+    : t('Shared galleries')
+  const trigger = {
+    className: 'icon-button relative',
+    content: (
+      <>
+        <CommentIcon className="h-5 w-5" />
+        {news ? (
+          <span className="badge badge--news absolute -right-0.5 -top-0.5">{news}</span>
+        ) : null}
+      </>
+    ),
+  }
+  return galleries.length === 1 ? (
+    <button
+      type="button"
+      className={trigger.className}
+      title={label}
+      aria-label={label}
+      onClick={() => openGallery(galleries[0].id)}
+    >
+      {trigger.content}
+    </button>
+  ) : (
+    <OverflowMenu
+      label={label}
+      trigger={trigger}
+      items={galleries.map((gallery) => ({
+        key: gallery.id,
+        label: gallery.title,
+        hint: gallery.selection_new ? t('New feedback') : undefined,
+        onSelect: () => openGallery(gallery.id),
+      }))}
+    />
   )
 }
 
@@ -813,25 +867,48 @@ export function FiltersDialog({
             {t('Hide rejects')}
           </FilterChip>
         </div>
-        {controls.clientError ? (
-          <p role="alert" className="field-error">
-            {t('Client comments could not be updated. {message}', {
-              message: controls.clientError,
-            })}
-          </p>
-        ) : null}
-        {controls.clients ? (
+        {controls.clients?.legacy ? (
           <div className="flex flex-wrap gap-2" role="group" aria-label={t('Shared galleries')}>
-            {(Object.keys(clientFilters) as ClientFilter[]).map((filter) => (
-              <FilterChip
-                key={filter}
-                on={controls.clients?.filter === filter}
-                onChange={(on) => controls.clients?.change(on ? filter : null)}
-              >
-                {clientFilters[filter]}
-              </FilterChip>
-            ))}
+            <FilterChip
+              on={controls.clients.filter.comment === 'open'}
+              onChange={(on) => controls.clients?.change(on ? { comment: 'open' } : {})}
+            >
+              {t('Open requests')}
+            </FilterChip>
+            <FilterChip
+              on={controls.clients.filter.comment === 'any'}
+              onChange={(on) => controls.clients?.change(on ? { comment: 'any' } : {})}
+            >
+              {t('With comments')}
+            </FilterChip>
+            <FilterChip
+              on={Boolean(controls.clients.filter.chosen)}
+              onChange={(on) => controls.clients?.change(on ? { chosen: true } : {})}
+            >
+              {t('Selected by the client')}
+            </FilterChip>
           </div>
+        ) : controls.clients ? (
+          <div className="space-y-3 short:col-span-2">
+            <ClientFeedbackFilters
+              value={controls.clients.filter}
+              onChange={controls.clients.change}
+              galleries={controls.clients.galleries}
+            />
+            <FeedbackSync
+              galleries={controls.clients.galleries}
+              galleryId={controls.clients.filter.gallery}
+            />
+          </div>
+        ) : null}
+        {controls.clientError && controls.clients ? (
+          <LoadFailed onRetry={controls.clients.retry}>
+            {controls.clients.legacy
+              ? t('Client comments could not be updated. {message}', {
+                  message: controls.clientError,
+                })
+              : controls.clientError}
+          </LoadFailed>
         ) : null}
         {controls.hasPhonePhotos || controls.source ? (
           <SourceSelect

@@ -19,7 +19,7 @@ from uuid import UUID
 
 from anyio import from_thread
 from fastapi import HTTPException, Request
-from sqlalchemy import func, select, update
+from sqlalchemy import Update, func, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 from backend.share import place, rules
 
 from .. import db as database
-from .. import models, schemas
+from .. import models
 from ..deps import get_settings
 from ..models import GalleryComment, GalleryMark, GalleryVisitor
 from ..security import is_secure
@@ -78,6 +78,18 @@ def _text(time: datetime | None) -> str | None:
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _advance(gallery_id: UUID, *, news: bool = False) -> Update:
+    """Advance in the same transaction. A concurrent arrival cannot lose a step."""
+    change = (
+        update(models.Gallery)
+        .where(models.Gallery.id == gallery_id)
+        .values(
+            feedback_revision=func.coalesce(models.Gallery.feedback_revision, 0) + 1
+        )
+    )
+    return change.values(feedback_new=True) if news else change
 
 
 def _comment(comment: GalleryComment, name: str | None) -> dict[str, Any]:
@@ -212,10 +224,11 @@ class HomePlace:
         return path
 
     @_transaction
-    def rename(self, db: Session, me: place.Visitor, name: str) -> None:
+    def rename(self, db: Session, gallery: _Own, me: place.Visitor, name: str) -> None:
         db.execute(
             update(GalleryVisitor).where(GalleryVisitor.id == me.id).values(name=name)
         )
+        db.execute(_advance(UUID(gallery.id)))
 
     @_transaction
     def add_visitor(self, db: Session, gallery: _Own, name: str, secret: str) -> None:
@@ -230,6 +243,7 @@ class HomePlace:
             .values(**named)
             .execution_options(synchronize_session=False)
         )
+        db.execute(_advance(gallery_id))
         if taken.rowcount:
             return
         count = select(func.count(GalleryVisitor.id)).where(
@@ -260,9 +274,25 @@ class HomePlace:
         number: int,
         chosen: bool,
         stars: int,
+        version: int,
     ) -> None:
         self._change(db, me)
-        self._put(db, me, [number], ("chosen", "stars"), chosen=chosen, stars=stars)
+        mark = db.get(GalleryMark, (me.id, number))
+        if mark and mark.chosen == chosen and mark.stars == stars:
+            return
+        previous = mark.stars if mark else 0
+        # Changing only the selection must not move an old rating onto a new photo.
+        changed = ("chosen",) if previous == stars else ("chosen", "stars", "version")
+        self._put(
+            db,
+            me,
+            [number],
+            changed,
+            chosen=chosen,
+            stars=stars,
+            version=version if stars else None,
+        )
+        db.execute(_advance(UUID(gallery.id), news=stars > 0 and stars != previous))
 
     @_transaction
     def choose(
@@ -275,6 +305,7 @@ class HomePlace:
     ) -> None:
         self._change(db, me)
         self._put(db, me, numbers, ("chosen",), chosen=chosen, stars=0)
+        db.execute(_advance(UUID(gallery.id)))
 
     @staticmethod
     def _put(
@@ -296,18 +327,10 @@ class HomePlace:
             [{"visitor_id": me.id, "number": number, **values} for number in numbers],
         )
 
-    @staticmethod
-    def _tell_owner(db: Session, gallery: _Own) -> None:
-        db.execute(
-            update(models.Gallery)
-            .where(models.Gallery.id == UUID(gallery.id))
-            .values(feedback_new=True)
-        )
-
     @_transaction
     def send(self, db: Session, gallery: _Own, me: place.Visitor, message: str) -> None:
         self._change(db, me, sent_at=_now(), message=message)
-        self._tell_owner(db, gallery)
+        db.execute(_advance(UUID(gallery.id), news=True))
 
     @_transaction
     def add_comment(
@@ -336,7 +359,7 @@ class HomePlace:
         )
         db.add(comment)
         db.flush()
-        self._tell_owner(db, gallery)
+        db.execute(_advance(UUID(gallery.id), news=True))
         return _comment(comment, me.name)
 
     @_transaction
@@ -352,6 +375,7 @@ class HomePlace:
         )
         if comment:
             db.delete(comment)
+            db.execute(_advance(UUID(gallery.id)))
         return comment is not None
 
 
@@ -404,6 +428,7 @@ async def feedback_of(
                 "number": mark.number,
                 "chosen": mark.chosen,
                 "stars": mark.stars,
+                "version": mark.version,
             }
         )
     comments = await db.scalars(
@@ -425,59 +450,6 @@ async def feedback_of(
     return found
 
 
-async def project_feedback(
-    db: AsyncSession, project_id: UUID, user_id: UUID
-) -> list[schemas.GalleryPhotoFeedback]:
-    own = (
-        await db.scalars(
-            select(models.Gallery)
-            .where(models.Gallery.user_id == user_id)
-            .order_by(models.Gallery.created_at.desc())
-        )
-    ).all()
-    if not own:
-        return []
-    links = models.ProjectAsset
-    present = set(
-        await db.scalars(
-            select(models.Asset.id)
-            .join(links, links.asset_id == models.Asset.id)
-            .where(
-                links.project_id == project_id,
-                links.user_id == user_id,
-                models.Asset.user_id == user_id,
-            )
-        )
-    )
-    photos = {g.id: galleries.shown_photos(g, present) for g in own}
-    shared = [g for g in own if photos[g.id]]
-    if not shared:
-        return []
-    feedback = await feedback_of(db, shared)
-    found: dict[UUID, schemas.GalleryPhotoFeedback] = {}
-    for gallery in shared:
-        said = feedback[gallery.id]
-        chosen = {m["number"] for m in said["marks"] if m["chosen"]}
-        requests: dict[int, int] = {}
-        for comment in said["comments"]:
-            number = comment["number"]
-            if number is not None and comment["visitor_id"] is not None:
-                requests[number] = requests.get(number, 0) + int(not comment["done"])
-        for number, photo in photos[gallery.id].items():
-            if number not in chosen and number not in requests:
-                continue
-            asset = UUID(photo["asset_id"])
-            if asset not in found:
-                found[asset] = schemas.GalleryPhotoFeedback(asset_id=asset)
-            item = found[asset]
-            if number in chosen:
-                item.chosen = True
-            if number in requests:
-                item.open_comments += requests[number]
-                item.galleries.append(gallery.id)
-    return list(found.values())
-
-
 def is_here(id_: int) -> bool:
     """Whether a visitor or comment of `feedback_of` is one of this server."""
     return id_ < 0
@@ -495,6 +467,7 @@ async def answer(
             done=False,
         )
     )
+    await db.execute(_advance(gallery_id))
     await db.commit()
 
 
@@ -508,6 +481,7 @@ async def close_comment(
     await db.execute(
         update(GalleryComment).where(*_own_comment(gallery_id, id_)).values(done=done)
     )
+    await db.execute(_advance(gallery_id))
     await db.commit()
 
 
@@ -517,6 +491,7 @@ async def delete_comment(db: AsyncSession, gallery_id: UUID, id_: int) -> None:
     )
     if comment:
         await db.delete(comment)
+        await db.execute(_advance(gallery_id))
         await db.commit()
 
 
@@ -526,4 +501,5 @@ async def reopen(db: AsyncSession, gallery_id: UUID, id_: int | None = None) -> 
     if id_ is not None:
         which.append(GalleryVisitor.id == -id_)
     await db.execute(update(GalleryVisitor).where(*which).values(sent_at=None))
+    await db.execute(_advance(gallery_id))
     await db.commit()

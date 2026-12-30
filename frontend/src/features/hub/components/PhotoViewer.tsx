@@ -8,6 +8,9 @@ import type { MenuItem } from '../../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
 import { isDeleteKey } from '../../../shared/keyboard'
 import { withBase } from '../../../shared/api/base'
+import type { FeedbackGallery } from '../../../shared/api/galleries'
+import { feedbackActive } from '../../galleries/ClientFeedbackFilters'
+import FeedbackLinks from './FeedbackLinks'
 import TurnIcon from '../../../components/TurnIcon'
 import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
@@ -28,7 +31,7 @@ import {
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import { useKnownTile } from '../lightPhotos'
-import type { HubTile } from '../types'
+import type { HubFilterState, HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
 import { needsServer } from '../../../shared/native'
@@ -48,6 +51,9 @@ const neighbour = (tile: HubTile | undefined) => {
 
 type PhotoViewerProps = {
   tiles: HubTile[]
+  projectId?: string
+  feedback?: HubFilterState['feedback']
+  galleries?: FeedbackGallery[]
   index: number
   /** Photos in the source, including those that are not loaded yet. */
   total: number
@@ -74,6 +80,9 @@ type ViewerAction = BarAction & { shortcut?: string; separated?: boolean }
 /** Shows one photo of the library or the trash on the whole screen, with its projects. */
 export default function PhotoViewer({
   tiles,
+  projectId,
+  feedback,
+  galleries,
   index,
   total,
   onIndexChange,
@@ -95,9 +104,9 @@ export default function PhotoViewer({
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const asking = useAgentOpen()
-  const { primary: photo } = useKnownTile(tiles[index])
-  const previous = useKnownTile(tiles[index - 1] as HubTile | undefined)
-  const next = useKnownTile(tiles[index + 1] as HubTile | undefined)
+  const { primary: photo } = useKnownTile(tiles[index], { projectId })
+  const previous = useKnownTile(tiles[index - 1] as HubTile | undefined, { projectId })
+  const next = useKnownTile(tiles[index + 1] as HubTile | undefined, { projectId })
   const inTrash = Boolean(onRestore)
   const isVideo = photo.type === 'VIDEO'
   // Some things need the server, which does not have a photo of the phone yet.
@@ -177,7 +186,12 @@ export default function PhotoViewer({
   }
 
   // The project opens with the photo, so that it can be rated and edited at once.
-  const inEditor = photo.on_phone ? { photo: photo.asset_id } : undefined
+  const { project: comparison, mine, ...criteria } = feedback ?? {}
+  const inEditor = (project: string) => {
+    if (!feedback) return photo.on_phone ? { photo: photo.asset_id } : undefined
+    const filter = project === comparison ? { ...criteria, mine } : criteria
+    return { photo: photo.asset_id, feedback: feedbackActive(filter) ? filter : undefined }
+  }
   const deleteLabel = inTrash ? t('Delete for good') : alone ? t('Remove…') : t('Move to trash')
   const actions: ViewerAction[] = []
   if (onRestore)
@@ -267,7 +281,8 @@ export default function PhotoViewer({
         separated: !position,
         label: t('Go to {title}', { title: project.title }),
         icon: <FolderIcon className="h-5 w-5" />,
-        onSelect: () => navigate(`/projects/${project.project_id}`, { state: inEditor }),
+        onSelect: () =>
+          navigate(`/projects/${project.project_id}`, { state: inEditor(project.project_id) }),
       }))
   const remove: ViewerAction = {
     key: 'trash',
@@ -486,6 +501,13 @@ export default function PhotoViewer({
           <DiscardNote key={photo.asset_id} assetId={photo.asset_id} onKeep={onKeep} onPhoto />
         </div>
       ) : null}
+      {!photoOnly && galleries && feedback && feedbackActive(criteria) ? (
+        <FeedbackLinks
+          ids={tiles[index].assetIds}
+          criteria={{ ...feedback, project: projectId }}
+          galleries={galleries}
+        />
+      ) : null}
       {photoOnly ? null : compact ? (
         <ActionBar
           actions={allActions}
@@ -532,7 +554,7 @@ export default function PhotoViewer({
             <Link
               key={project.project_id}
               to={`/projects/${project.project_id}`}
-              state={inEditor}
+              state={inEditor(project.project_id)}
               className="btn btn--photo max-w-full bg-white/10 hover:bg-white/20"
             >
               <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />

@@ -119,7 +119,7 @@ Choose **Put on the internet…** at a gallery that is only on your computer or 
 **Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each, or **Put on the internet…** if only you can open it. The menu has **View as a visitor**, **Manage**, **Copy message** (on a phone **Send to…**), and changes or deletes the gallery. If a gallery has ended, **Change** gives it a new end, and the same link works again. **New feedback** or **New selection** marks what you have not looked at. Tap the title or the photos to see:
 
 - **how far it is**: **Shared**, **Opened**, **Selection received**, **Finished photos delivered**, with the next step. Your own look with **View as a visitor** counts as opened too. A gallery without a selection has only the first two
-- **which photos you share**, and which of them visitors have selected, rated or commented. **All**, **Selected** and **With comments** choose what is shown
+- **which photos you share**, and which of them visitors have selected, rated or commented. **Filter client feedback** narrows the list by person, rating, selection, comment and marked place
 - **Visitors**: who has sent a selection. **Let them change it again** opens it once more
 - **About the whole gallery**: comments that belong to no single photo, and a field to write to all visitors
 - the link, with the same menu as in the list
@@ -151,12 +151,25 @@ When something new arrives, a number appears at **Library**, until you have look
 
 If another visitor sends a selection later, the page begins with it again. Stars and comments of visitors never change your own.
 
+### Compare your rating with a visitor’s
+
+1. Under **Change gallery**, allow stars and comments. Visitors can use the link in a browser. Each rating and comment is saved as it is made, even before anyone sends a selection.
+2. **Library** counts galleries with new feedback. A new rating, a change to another star value, a comment or a submitted selection can trigger this. Open **Shared galleries** and tap the gallery title. The full overview clears the notice for the version on screen. Opening only the selection or one filtered photo leaves the notice in place.
+3. Choose **Show in project** or open the project and choose **Filters → Client feedback**. For example, set **My rating** to **Exactly 5 stars**, **Client rating** to **Exactly 1 star**, **Comments** to **Open requests** and choose **With a marked place**. A pending suggestion counts only after you accept it.
+4. Choose a gallery to narrow the results to one person. Even with **All visitors**, the same visitor must have given the star and marked the place. An open text and a completed mark also fail this combination.
+
+In the **Library**, use **Client feedback** in the filters and save the conditions as a smart album if you need them again. To compare your own stars, choose the project where you rated the photo. A visitor’s rating alone also finds photos outside projects.
+
 ### Client comments in a project
 
-1. Choose **Filters → Open requests** in a project. The number in the speech bubble counts the requests still open on each photo. You also see them in a new project made from a selection.
-2. Open a photo. Under **Info** or **Edit**, tap **Open requests**. Each gallery has its own comments and answer field. Visitors with the current link can read your answer.
-3. Tap the number beside a comment to find the place on the photo. Close **Open requests** to use the tools. The eye hides the marks or brings them back. They follow the photo when you turn or crop it and never appear in an export. If the place falls outside the crop or an older copy lacks the information to locate it, the comment says so.
-4. Choose **Mark as done** when you have finished. The last open request takes the photo out of this filter. To find it again, choose **With comments** and open **Client comments**. **Not done yet** reopens the request.
+1. Open a photo and look under **Info** or **Edit**. Tap the number beside the comment to locate the mark. The eye hides it while you edit. Marks follow the crop and turn where possible. If the place is outside the crop or an earlier copy lacks the necessary information, read the comment instead. Marks never appear in an export.
+2. Answer in the relevant gallery. Everyone with the current link can read your reply, even when you filtered by person. **Mark as done** removes the last matching request from the open list. The photo stays open. Use **Completed requests** to find it again and **Not done yet** to reopen it.
+
+### Check for the latest feedback
+
+For an internet gallery, **Refresh feedback** asks the gallery host now. It shows when Arciva last checked the gallery. If the host cannot be reached, your last copy stays available. Try again when the connection returns. The server also checks in the background, more often while you are reviewing feedback.
+
+**Feedback version** follows the gallery’s feedback. **Photo version** identifies the copy the visitor saw when rating or commenting, if known. **Update photos** publishes your latest edits and keeps earlier feedback. If a browser still shows an old copy, check the new version and the marked place before sending again.
 
 ### What the page explains
 

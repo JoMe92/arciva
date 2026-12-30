@@ -61,7 +61,12 @@ function News({ children }: { children?: number }) {
 
 const newsLabel = (label: string, news: number) =>
   news
-    ? count(news, '{label}, {n} new selection', '{label}, {n} new selections', { label })
+    ? count(
+        news,
+        '{label}, {n} gallery with new feedback',
+        '{label}, {n} galleries with new feedback',
+        { label }
+      )
     : undefined
 
 /** Where the user is below a place of the navigation, and the way to its other pages. */
@@ -127,7 +132,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
             to={to}
             aria-current={current}
             aria-label={to === '/library' ? newsLabel(label, news) : undefined}
-            className={`bar-word bar-word--few relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl ${
+            className={`bar-word ${pages.length <= 3 ? 'bar-word--few' : ''} relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl ${
               short ? '' : 'flex-1'
             } ${
               active
@@ -136,7 +141,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
             }`}
           >
             <Icon className="h-5 w-5" aria-hidden="true" />
-            <span>{label}</span>
+            <span className="max-w-full text-center [overflow-wrap:anywhere]">{label}</span>
             {to === '/library' && news ? (
               <span className="absolute left-1/2 top-1 ml-2">
                 <News>{news}</News>
@@ -206,7 +211,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
         {compact ? (
           <h1 className="phone-title min-w-0 flex-1">{title}</h1>
         ) : (
-          <nav aria-label={t('Main')} className="flex flex-1 gap-1">
+          <nav aria-label={t('Main')} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {pages.map(({ to, label, Icon, active, current }) => (
               <Link
                 key={to}

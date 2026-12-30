@@ -38,7 +38,7 @@ A way that works well: go through all photos once and only press `P` or `X`. The
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 
-A speech bubble on a photo counts [open requests from clients](exporting.md#client-comments-in-a-project). Under **Filters**, choose **Open requests**, **With comments** or **Selected by the client**. You can combine each of these with your own ratings and the other filters.
+A speech bubble on a photo counts [open requests from clients](exporting.md#client-comments-in-a-project). In **Filters → Client feedback**, choose **Open requests**, **With a marked place** or **Selected by the client**. You can [compare your own rating with a visitor’s](exporting.md#compare-your-rating-with-a-visitors) and use the other filters at the same time.
 
 If the project has photos from the backup of a phone, you can also show only them, or leave them out.
 

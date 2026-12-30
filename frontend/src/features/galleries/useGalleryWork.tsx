@@ -11,6 +11,7 @@ import {
   type GalleryDetail,
 } from '../../shared/api/galleries'
 import { t } from '../../shared/i18n'
+import { refreshFeedbackViews } from './FeedbackSync'
 import { optionsOf } from './ChangeGalleryDialog'
 
 export const galleryKey = (id: string) => ['gallery', id]
@@ -22,9 +23,8 @@ export function useGalleryWork(gallery: GalleryDetail | undefined) {
   const id = gallery?.id ?? ''
   const reload = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: galleryKey(id) }),
-      queryClient.invalidateQueries({ queryKey: ['galleries'] }),
-      queryClient.invalidateQueries({ queryKey: ['project-feedback'] }),
+      queryClient.invalidateQueries({ queryKey: ['feedback-galleries'] }),
+      refreshFeedbackViews(queryClient),
     ])
   const work = useMutation({
     mutationFn: (order: () => Promise<unknown>) => order(),

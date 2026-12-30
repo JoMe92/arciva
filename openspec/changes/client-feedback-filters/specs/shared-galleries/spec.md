@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: In-app notice for client feedback
-A new visitor comment, a submitted selection or a new or changed positive visitor rating SHALL mark the owner's gallery as having news. The application SHALL count galleries with news, including the relevant ones in an open project. Reading a filtered summary SHALL preserve the notice. Displaying the gallery feedback overview in the review or selection dialog SHALL acknowledge the displayed state independently of comment completion.
+A new visitor comment, a submitted selection or a new or changed positive visitor rating SHALL mark the owner's gallery as having news. The application SHALL count galleries with news, including the relevant ones in an open project. Reading a filtered summary SHALL preserve the notice. Displaying the gallery feedback overview on the unfiltered gallery page SHALL acknowledge the displayed state independently of comment completion.
 
 #### Scenario: Stars without a selection
 - **WHEN** a visitor rates three photos in a hosted gallery without sending a selection and the owner's server receives the ratings
@@ -33,7 +33,7 @@ The owner SHALL be able to review feedback by visitor, rating, selection, commen
 
 #### Scenario: From the gallery to a project
 - **WHEN** the owner opens a matching comment in a project from a gallery
-- **THEN** the same file, gallery, visitor and marked place are identified and returning restores the gallery view
+- **THEN** the project opens the same file with the gallery and visitor criteria and identifies the matching comment
 
 #### Scenario: Another account
 - **WHEN** another account requests any of these results or tries to acknowledge the gallery

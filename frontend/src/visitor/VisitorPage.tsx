@@ -382,7 +382,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           <span className="flex h-control items-center">{t('Shared with Arciva')}</span>
         </footer>
       </div>
-      {visit.notice ? (
+      {visit.notice && !open ? (
         <p role="alert" className="message message--danger mx-3 mb-2">
           {visit.notice}
         </p>
@@ -431,7 +431,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
             {sent ? null : (
               <button
                 type="button"
-                disabled={!chosen && !said}
+                disabled={visit.saving || (!chosen && !said)}
                 onClick={() => setSending(true)}
                 className="btn btn--primary min-w-0 sm:max-w-sm"
               >

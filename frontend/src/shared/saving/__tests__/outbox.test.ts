@@ -42,6 +42,7 @@ describe('outbox', () => {
     await switching
     expect(done).toHaveBeenCalledOnce()
     expect(api.saveManyEdits).not.toHaveBeenCalled()
+    await box.openOutbox(null)
   })
 
   it('keeps unsaved edits open if the phone is full and lets the user retry', async () => {
@@ -59,6 +60,7 @@ describe('outbox', () => {
     }
     await box.keepBeforeSwitch()
     expect(localStorage).toHaveLength(1)
+    await box.openOutbox(null)
   })
 
   it('saves the edits of many photos with one request', async () => {

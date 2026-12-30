@@ -23,6 +23,7 @@ import DatabaseSettings from '../DatabaseSettings'
 import NetworkSettings from '../NetworkSettings'
 import OriginalsSettings from '../OriginalsSettings'
 import PairSettings from '../PairSettings'
+import { AndroidUpdateSettings } from '../UpdateNotice'
 import UpdateSettings from '../UpdateSettings'
 import StorageSettings from '../StorageSettings'
 import AccountSettings from '../../features/auth/AccountSettings'
@@ -110,6 +111,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <AnalogSettings />
         <AppLockSettings />
         <InstallSettings />
+        <AndroidUpdateSettings />
         <PairSettings />
         {alone && allowsServer() ? (
           <Section

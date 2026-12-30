@@ -177,7 +177,9 @@ def _can_isolate_pages() -> bool:
         return True
 
 
-def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
+def _show(
+    url: str, data_dir: Path, check: bool, folders: Any = None, update: Any = None
+) -> bool:
     """Returns False if this computer cannot show a window.
 
     With `folders`, the page can open the dialog of the system for them.
@@ -197,7 +199,7 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
         # The window shows nothing but the pages of this program.
         os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
     if folders:
-        # Behind the "#", so that it is in no request and no log. The page takes it away.
+        # Behind the "#", so that the key is in no request and no log.
         url = f"{url}/#window={folders.key}"
     window = webview.create_window(
         "Arciva",
@@ -215,6 +217,8 @@ def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
             return chosen[0] if chosen else None
 
         folders.ask = ask
+    if update:
+        update.close = window.destroy
     result: list[object] = []
 
     def look() -> None:
@@ -266,17 +270,22 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
         sock = None if answer is Answer.OURS else listen("127.0.0.1", 0)
     local_port = sock.getsockname()[1] if sock else LOCAL_PORT
     folders = None
+    update = None
     if sock:
         # Not above: it reads the settings, which `prepare` has to make first.
         from backend.app.services.window_folders import WindowFolders
+        from backend.desktop.update import for_window
 
         # A second window belongs to the server of the first one, whose dialog would
         # open there.
         folders = WindowFolders()
-        server = DesktopServer(sock, data_dir, network_port=port, folders=folders)
+        update = None if browser else for_window()
+        server = DesktopServer(
+            sock, data_dir, network_port=port, folders=folders, update=update
+        )
         server.start()
     url = f"http://127.0.0.1:{local_port}"
-    if browser or not _show(url, data_dir, check, folders):
+    if browser or not _show(url, data_dir, check, folders, update):
         if check:
             return 1
         webbrowser.open(url)
@@ -285,6 +294,19 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
             _wait_for_end(server)
     if server:
         server.stop()
+        if update and not update.install:
+            update.discard()
+        elif update:
+            try:
+                if server.wait(0):
+                    raise OSError("The server is still running.")
+                update.finish(data_dir, port)
+            except OSError:
+                _tell(
+                    "Could not install the update. Start Arciva and try again.",
+                    in_window=True,
+                )
+                return 1
     return 0
 
 

@@ -1,5 +1,6 @@
 """The date by which projects are sorted, and how SQLite finds their photos."""
 
+import json
 import os
 import uuid
 from datetime import datetime
@@ -242,6 +243,57 @@ async def _plans(engine, action) -> list[tuple[str, str]]:
 
 
 @pytest.mark.asyncio
+async def test_first_names_skip_hidden_photos_before_limiting(database) -> None:
+    async with async_sessionmaker(database, expire_on_commit=False)() as db:
+        user, project = await _account(db, "one@example.com", photos=6)
+        other, _ = await _account(db, "two@example.com")
+        rows = (
+            await db.execute(
+                select(models.Asset, models.ProjectAsset)
+                .join(
+                    models.ProjectAsset, models.ProjectAsset.asset_id == models.Asset.id
+                )
+                .where(models.ProjectAsset.project_id == project)
+                .order_by(models.Asset.original_filename)
+            )
+        ).all()
+        rows[0].Asset.trashed_at = IMPORTED
+        rows[1].ProjectAsset.removed_at = IMPORTED
+        db.add(
+            models.Upload(
+                asset_id=rows[2].Asset.id, duplicate_id=rows[3].Asset.id, token_hash="-"
+            )
+        )
+        # Two names tie at the page boundary. Their IDs decide which comes first.
+        rows[5].Asset.original_filename = "4.JPG"
+        db.add(models.MetadataState(link_id=rows[3].ProjectAsset.id, rating=4))
+        await db.commit()
+
+        async def names(
+            owner: uuid.UUID,
+            limit: int | None = None,
+            asset_ids: list[uuid.UUID] | None = None,
+        ) -> list[dict]:
+            return json.loads(
+                await assets_service.photo_list_json(
+                    db,
+                    project,
+                    user_id=owner,
+                    sort="name",
+                    limit=limit,
+                    asset_ids=asset_ids,
+                )
+            )
+
+        whole = await names(user)
+        assert len(whole) == 3 and whole[0]["rating"] == 4
+        assert await names(user, limit=2) == whole[:2]
+        assert await names(other, limit=2) == []
+        last = uuid.UUID(whole[-1]["id"])
+        assert await names(user, limit=1, asset_ids=[last]) == whole[-1:]
+
+
+@pytest.mark.asyncio
 async def test_sqlite_reads_no_rows_of_photos(database):
     """Also without statistics, which a new library does not have."""
     if database.dialect.name != "sqlite":
@@ -261,6 +313,9 @@ async def test_sqlite_reads_no_rows_of_photos(database):
     whole = await plan(sort="newest")
     assert "project_assets USING COVERING INDEX ix_project_assets_listed" in whole
     assert "assets USING COVERING INDEX ix_assets_row_source (id=?)" in whole
+    # By name only the chosen page should look up pairs and edit states.
+    named = await plan(sort="name", limit=200)
+    assert "ix_project_assets_listed (project_id=? AND asset_id=?" in named
     for sort in ("newest", "oldest"):
         first = await plan(sort=sort, limit=200)
         assert "project_assets USING INDEX ix_project_assets_dated" in first

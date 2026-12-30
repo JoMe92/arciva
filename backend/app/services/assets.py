@@ -176,6 +176,8 @@ _LIST_COLUMNS = (
 )
 
 
+# The first request from the workspace, see FIRST_PHOTOS in shared/api/assets.ts.
+_FIRST_PHOTOS = 200
 PhotoOrder = Literal["newest", "oldest", "added", "name"]
 _ORDERS = {
     # Photos of a burst have the same second, so their names decide.
@@ -192,9 +194,7 @@ _ORDERS = {
 }
 
 
-async def photo_ids_in_order(
-    db: AsyncSession, project_id: UUID, *, user_id: UUID, sort: PhotoOrder
-) -> list[UUID]:
+def _ordered_photo_ids(project_id: UUID, user_id: UUID, sort: PhotoOrder) -> Select:
     query = (
         select(models.ProjectAsset.asset_id)
         .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
@@ -204,7 +204,14 @@ async def photo_ids_in_order(
         )
         .order_by(*_ORDERS[sort])
     )
-    return list((await db.scalars(_from_indexes(query))).all())
+    return _from_indexes(query)
+
+
+async def photo_ids_in_order(
+    db: AsyncSession, project_id: UUID, *, user_id: UUID, sort: PhotoOrder
+) -> list[UUID]:
+    query = _ordered_photo_ids(project_id, user_id, sort)
+    return list((await db.scalars(query)).all())
 
 
 def _from_indexes(query: Select, *, whole: bool = True) -> Select:
@@ -277,10 +284,24 @@ async def photo_list_json(
             else_=models.Asset.metadata_warnings,
         ).label("assets_metadata_warnings")
         columns = [warnings if c.name == warnings.name else c for c in columns]
+    visible = not_a_stand_in(models.ProjectAsset.asset_id)
+    if (
+        sort == "name"
+        and limit is not None
+        and limit <= _FIRST_PHOTOS
+        and asset_ids is None
+        and db.get_bind().dialect.name == "sqlite"
+    ):
+        # Unlike the date orders, SQLite must compare names across the project.
+        # Pick the first IDs before joining pairs and edits, then order that page.
+        first = _ordered_photo_ids(project_id, user_id, sort)
+        first = first.where(visible).limit(limit).correlate(None)
+        visible = models.ProjectAsset.asset_id.in_(first)
+        limit = None  # The limit is inside the subquery. Seek its IDs by index.
     query = _photos_query(
         columns, project_id, user_id, sort, whole=limit is None
     ).limit(limit)
-    query = query.where(not_a_stand_in(models.ProjectAsset.asset_id))
+    query = query.where(visible)
     if asset_ids is not None:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()

@@ -273,7 +273,7 @@ import ProjectDrafts from '../creations/ProjectDrafts'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate } from '../../shared/dateScale'
 import { createVisibleIndex } from './visibleIndex'
-import { indexPhotos, matchingPositions, replacePhotos } from './projectIndex'
+import { indexPhotos, matchingPositions, orderPhotos, replacePhotos } from './projectIndex'
 import { describeSelection } from './projectSelection'
 import {
   inDate,
@@ -976,11 +976,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     fetchPhotoOrder(id, photoOrder, stop.signal)
       .then((ids) => {
         if (stop.signal.aborted) return
-        const place = new Map<string, number>()
-        ids.forEach((assetId, index) => place.set(assetId, index))
-        const placeOf = (photo: Photo) => place.get(photo.id) ?? ids.length
         shownOrderRef.current = photoOrder
-        setPhotos((current) => [...current].sort((a, b) => placeOf(a) - placeOf(b)))
+        setPhotos((current) => orderPhotos(current, ids))
       })
       .catch((err) => {
         if (stop.signal.aborted) return

@@ -1,11 +1,43 @@
 import { expect, it } from 'vitest'
-import { indexPhotos, matchingPositions, replacePhotos } from '../projectIndex'
+import { indexPhotos, matchingPositions, orderPhotos, replacePhotos } from '../projectIndex'
 import { mergeChanges, stackPairs } from '../photoChanges'
 import type { Photo } from '../types'
 import type { AssetListItem } from '../../../shared/api/assets'
 
 const photo = (id: string, capturedAt?: string) =>
   ({ id, capturedAt, type: 'JPEG', status: 'READY', rating: 0 }) as Photo
+
+it('uses the current photos and keeps new imports after the IDs in the answer', () => {
+  const photos = [photo('first'), photo('new'), photo('last'), photo('newer')]
+  const original = indexPhotos(photos)
+  const rated = replacePhotos(photos, new Map([['last', 4 as const]]), (old, rating) => ({
+    ...old,
+    rating,
+  }))
+  const ids = ['gone', 'last', 'first']
+  const result = orderPhotos(rated, ids)
+  expect(result).toEqual([rated[2], rated[0], rated[1], rated[3]])
+  expect(result[0]).toBe(rated[2])
+  expect(result[0].rating).toBe(4)
+  expect(original.positions.get('last')).toBe(2)
+  expect(indexPhotos(result).positions.get('last')).toBe(0)
+  expect(ids).toEqual(['gone', 'last', 'first'])
+})
+
+it('preserves the published list when the requested order is already shown', () => {
+  const photos = [photo('a'), photo('b')]
+  expect(orderPhotos(photos, ['a', 'b'])).toBe(photos)
+  expect(orderPhotos(photos, [])).toBe(photos)
+})
+
+it('uses the last rank of each ID without losing or duplicating files', () => {
+  const a = photo('a')
+  const b = photo('b')
+  const copy = { ...a, rating: 5 as const }
+  const ids = ['a', 'b', 'a']
+  expect(orderPhotos([a, b], ids)).toEqual([b, a])
+  expect(orderPhotos([a, b, copy], ids)).toEqual([b, a, copy])
+})
 
 it('reuses the date tree through 100 ratings and their confirmations', () => {
   const first = Array.from({ length: 5000 }, (_, i) => photo(String(i), '2024-01-03T11:00'))

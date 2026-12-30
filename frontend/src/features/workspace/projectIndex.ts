@@ -68,6 +68,38 @@ export function indexPhotos(photos: Photo[]) {
   }
 }
 
+/** Apply the server order to the current photos, including edits made while waiting. */
+export function orderPhotos(photos: Photo[], ids: readonly string[]): Photo[] {
+  if (photos.length < 2 || !ids.length) return photos
+  const { positions } = layoutFor(photos)
+  // A repeated ID has no unique position. Keep the stable order of all copies.
+  if (positions.size !== photos.length) {
+    const rank = new Map<string, number>()
+    ids.forEach((id, i) => rank.set(id, i))
+    const place = (photo: Photo) => rank.get(photo.id) ?? ids.length
+    return photos.slice().sort((a, b) => place(a) - place(b))
+  }
+  if (photos.length === ids.length && photos.every((photo, i) => photo.id === ids[i])) return photos
+
+  const seen = new Uint8Array(photos.length)
+  const ordered: Photo[] = []
+  // As in the previous rank map, the last occurrence in the answer wins.
+  for (let i = ids.length - 1; i >= 0; i--) {
+    const position = positions.get(ids[i])
+    if (position === undefined || seen[position]) continue
+    seen[position] = 1
+    ordered.push(photos[position])
+  }
+  ordered.reverse()
+  // Imports newer than the answer follow the known files in their original order.
+  if (ordered.length < photos.length) {
+    for (let i = 0; i < photos.length; i++) {
+      if (!seen[i]) ordered.push(photos[i])
+    }
+  }
+  return ordered
+}
+
 /**
  * For a few matches, sort their file positions instead of checking the whole
  * project. Use a conservative cutoff before sorting costs more than a scan.

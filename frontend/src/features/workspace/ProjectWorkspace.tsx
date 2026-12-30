@@ -134,7 +134,7 @@ import ModalShell from '../../components/modals/ModalShell'
 import { isExpected, startImport, useImporting, useImportingInto } from '../hub/importPhotos'
 import { useChanges } from '../../shared/hooks/useChanges'
 import { useListRequests } from './useListRequests'
-import { filterPhotos, mergeChanges, stackPairs, waitingLast } from './photoChanges'
+import { filterPhotos, prepareChanges, stackPairs, waitingLast } from './photoChanges'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
@@ -2436,7 +2436,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       // The answer may be older than a rating given here, or than another order.
       if (hasWaitingMarks(id as string) || ratedAtRef.current > askedAt) return false
       if (turningRef.current.size || shownOrderRef.current !== photoOrderRef.current) return false
-      const merged = mergeChanges(
+      const { merged, applyTo } = prepareChanges(
         prevPhotosRef.current,
         items,
         shownOrderRef.current,
@@ -2452,7 +2452,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       if (items.length) {
         prevPhotosRef.current = merged
-        setPhotos((prev) => mergeChanges(prev, items, shownOrderRef.current, mapAssetToPhoto))
+        setPhotos((prev) => applyTo(prev, shownOrderRef.current))
         showEdits(items, askedAt)
       }
       // Asked again until the whole list is due. Otherwise a photo that was merged into another

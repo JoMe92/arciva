@@ -59,14 +59,29 @@ export function stackPairs(photos: Photo[], index = indexPhotos(photos)): Photo[
   return shown
 }
 
-const timeOf = (photo: Photo) => (photo.date ? Date.parse(photo.date) : 0)
 const byText = (a = '', b = '') => (a < b ? -1 : a > b ? 1 : 0)
 
 /** The orders of `_ORDERS` in the backend, as far as the list knows them. */
-const COMPARE: Record<Exclude<PhotoOrder, 'added'>, (a: Photo, b: Photo) => number> = {
-  newest: (a, b) => timeOf(b) - timeOf(a) || byText(b.name, a.name),
-  oldest: (a, b) => timeOf(a) - timeOf(b) || byText(a.name, b.name),
-  name: (a, b) => byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.id, b.id),
+function comparePhotos(order: Exclude<PhotoOrder, 'added'>) {
+  if (order === 'name')
+    return (a: Photo, b: Photo) =>
+      byText(a.name.toLowerCase(), b.name.toLowerCase()) || byText(a.id, b.id)
+
+  // Most of the list is already sorted. Adjacent comparisons often share
+  // a timestamp, so keep just the last parse for the duration of this sort.
+  let previous: string | null = null
+  let time = 0
+  const timeOf = (date: string | null) => {
+    if (date !== previous) {
+      previous = date
+      time = date ? Date.parse(date) : 0
+    }
+    return time
+  }
+  return (a: Photo, b: Photo) => {
+    const newest = timeOf(b.date) - timeOf(a.date) || byText(b.name, a.name)
+    return order === 'newest' ? newest : -newest
+  }
 }
 
 /**
@@ -93,5 +108,26 @@ export function mergeChanges(
   const added = items.filter((item) => news.has(item.id)).map((item) => toPhoto(item))
   if (order === 'added') return added.length ? [...added, ...merged] : merged
   if (!added.length && !moved) return merged
-  return [...added, ...merged].sort(COMPARE[order])
+  return [...added, ...merged].sort(comparePhotos(order))
+}
+
+/**
+ * The workspace needs the new count immediately, before React applies the update.
+ * An intervening edit or sort must still be applied to the latest list.
+ */
+export function prepareChanges(
+  photos: Photo[],
+  items: AssetListItem[],
+  order: PhotoOrder,
+  toPhoto: (item: AssetListItem, existing?: Photo) => Photo
+) {
+  const merged = mergeChanges(photos, items, order, toPhoto)
+  return {
+    merged,
+    applyTo(current: Photo[], currentOrder: PhotoOrder) {
+      return current === photos && currentOrder === order
+        ? merged
+        : mergeChanges(current, items, currentOrder, toPhoto)
+    },
+  }
 }

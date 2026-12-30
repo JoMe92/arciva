@@ -69,7 +69,10 @@ export default function ProjectTile({
         </span>
         <span className="block py-2.5 pl-3 pr-11">
           <span className="block truncate text-sm font-semibold">{project.title}</span>
-          <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
+          <span
+            // Cut off, a number of only some photos would look like that of all.
+            className={`block text-xs text-[var(--text-muted,#6B645B)] ${project.serverMissing ? '' : 'truncate'}`}
+          >
             {[
               knownCountLabel(count, project.serverMissing),
               here === undefined || project.serverMissing

@@ -42,7 +42,8 @@ it('says when only the photos of this phone are counted', () => {
     <ProjectTile project={{ ...project, ...more }} here={1} onOpen={vi.fn()} menuItems={[]} />
   )
   const { rerender } = render(show({ serverMissing: true }))
-  expect(screen.getByText('1 photo on this phone')).toBeInTheDocument()
+  // Cut off, it would look like the number of all photos.
+  expect(screen.getByText('1 photo on this phone')).not.toHaveClass('truncate')
   rerender(show({ assetCount: 3 }))
   expect(screen.getByText('3 photos · 1 on this phone')).toBeInTheDocument()
 })

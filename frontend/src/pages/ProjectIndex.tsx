@@ -72,7 +72,10 @@ import { count as countOf, t as say } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
 
 function PlacedProjectTile(props: React.ComponentProps<typeof ProjectTile>) {
-  return <ProjectTile {...props} place={useProjectPlace(props.project.id)} />
+  const { id, serverMissing, assetCount } = props.project
+  return (
+    <ProjectTile {...props} place={useProjectPlace(id, Boolean(serverMissing && assetCount))} />
+  )
 }
 
 const countProjects = (number: number) => countOf(number, '{n} project', '{n} projects')

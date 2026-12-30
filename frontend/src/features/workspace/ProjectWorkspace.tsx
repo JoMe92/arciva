@@ -4624,6 +4624,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         }
                         missing={missingLabel}
                         complete={photosComplete}
+                        soFar={soFar}
                         hiddenRejects={hiddenRejects}
                         onShowRejects={showRejects}
                         selecting={selecting}

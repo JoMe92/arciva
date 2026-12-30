@@ -4,12 +4,29 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 
 - **Weight:** *high* – somebody cannot go on, loses something, or is misled. *Medium* – costs time or trust. *Low* – looks untidy.
 - **Guard:** the test that fails when it comes back. "Eye" means that only a person can see it.
-- An entry stays when it is repaired, and moves to the second table. Its number is never used again.
+- A finding moves to [Repaired](#repaired) and keeps its number. No number is used again.
 - **Rule:** the number of the [rule](rules.md) that is broken, and the place where it is explained.
 - D60 to D81 come from a comparison of all screens in the code, in December 2026. They were read in the code, and samples of them were checked there. None was looked at on a screen yet.
 - D186 to D201 and D205 to D209 come from a look at all screens outside of the edit panel on 27 December 2026, on six sizes, with the running application. Shared galleries, the page for visitors, the assistant and people were left out. D202 to D204 and D210 to D218 come from the reviews after it.
 
 ## Open
+
+### Sharing a gallery
+
+**Partial review** of the German sharing form on 30 December 2026 at `a6df1c6be`, in Chromium at 1440 × 900 in the light theme. The isolated test captured the options sent by the form to a simulated service. Saved permissions and visitor access remain unverified.
+
+All six findings are open. The linked [cases](review-sharing.md#required-cases) give the acceptance criteria. Assignment, target dates or versions, fixes and independent verification are pending.
+
+| No. | Weight | What | Rule |
+| --- | --- | --- | --- |
+| D293 | High | After enabling full-size downloads, the selected “Only show photos” preset still promises no download button. The form submits full-size downloads. | FORM-17 · [T05](review-sharing.md#required-cases) |
+| D294 | High | Starting with comments off, turning photo selection on and off leaves comments and marking places enabled in the submitted options. | P5, FORM-17 · [T06](review-sharing.md#required-cases) |
+| D295 | Medium | At 1440 × 900, enabling downloads moves the next permission by 108 px. Turning selection off at the bottom moves the checkbox just pressed by 98 px. | LAY-17 · [T03 and T04](review-sharing.md#measuring-movement) |
+| D296 | Medium | When the list of existing galleries arrives, the gallery selector moves the first question by 82 px. | FB-4, LAY-17 · [T08a](review-sharing.md#required-cases) |
+| D297 | Medium | When the storage estimate arrives, it moves the photo selection row by 28 px. | FB-4, LAY-17 · [T08b](review-sharing.md#required-cases) |
+| D298 | Medium | From Title onwards the message, access settings, permissions and storage information run together at the same spacing without section headings. Reviewing the visitor permissions requires scanning unrelated fields. | LAY-15 · [T09](review-sharing.md#required-cases) |
+
+### Earlier reviews
 
 | No. | Weight | What | Rule |
 | --- | --- | --- | --- |

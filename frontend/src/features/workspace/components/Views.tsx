@@ -1097,22 +1097,26 @@ export function DetailView({
   const working = Boolean(local?.tool || lines?.active) && !cropModeActive
   const swipeable = enableSwipeNavigation && zoomValue <= 1 && !cropModeActive && !working
 
+  // The viewer stays mounted between photos. Only the fallback has to measure each one.
+  const hasViewer = Boolean(cur && cur.type !== 'VIDEO')
+  const measureId = typeof ResizeObserver === 'undefined' ? cur?.id : null
   useEffect(() => {
     const node = viewerRef.current
     if (!node) return
+    const measure = ({ width, height }: DOMRectReadOnly) =>
+      setContainerSize((prev) =>
+        prev.width === width && prev.height === height ? prev : { width, height }
+      )
     if (typeof ResizeObserver === 'undefined') {
-      const rect = node.getBoundingClientRect()
-      setContainerSize({ width: rect.width, height: rect.height })
+      measure(node.getBoundingClientRect())
       return
     }
-    const observer = new ResizeObserver((entries) => {
-      if (!entries.length) return
-      const entry = entries[0]
-      setContainerSize({ width: entry.contentRect.width, height: entry.contentRect.height })
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) measure(entry.contentRect)
     })
     observer.observe(node)
     return () => observer.disconnect()
-  }, [cur ? cur.id : null])
+  }, [hasViewer, measureId])
 
   const fallbackRatio = useMemo(() => {
     if (!cur?.placeholderRatio) return 1
@@ -1206,8 +1210,9 @@ export function DetailView({
   }, [clampPanState, pan])
 
   useEffect(() => {
+    // A centred photo is already in place. Keep its position to avoid another render per step.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPan({ x: 0, y: 0 })
+    setPan((prev) => (prev.x === 0 && prev.y === 0 ? prev : { x: 0, y: 0 }))
     dragStateRef.current = null
     setIsDragging(false)
   }, [cur?.id])
@@ -1569,7 +1574,7 @@ export function DetailView({
       return { id: rendered.assetId, ratio, width: rendered.image.width }
     })
   }, [rendered])
-  const origin = useOrigin(viewerRef)
+  const origin = useOrigin(zoomValue > 1 ? viewerRef : null)
   /** A magnified photo begins at a whole pixel of the screen, or it would be blurred. */
   const shownAt = (value: number, space: number, size: number, start: number) => {
     const edge = (space - size) / 2

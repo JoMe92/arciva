@@ -1,6 +1,6 @@
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ZoomablePhoto, { type ZoomHandle } from '../ZoomablePhoto'
 
 const onSwipe = vi.fn()
@@ -26,6 +26,7 @@ const track = () => (screen.getByTestId('photo-area').firstElementChild as HTMLE
 const transform = () => screen.getByAltText('a.jpg').parentElement!.style.transform
 
 describe('ZoomablePhoto', () => {
+  afterEach(() => vi.restoreAllMocks())
   beforeEach(() => {
     onSwipe.mockReset()
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
@@ -112,6 +113,18 @@ describe('ZoomablePhoto', () => {
     pointer('pointerUp', 2, 300)
     expect(onSwipe).not.toHaveBeenCalled()
   })
+})
+
+it('measures the pixel origin for a partial preview even at fit size', () => {
+  const view = (complete: boolean) => (
+    <ZoomablePhoto assetId="a" name="a.jpg" preview="/a.jpg" previewComplete={complete} />
+  )
+  const { rerender } = render(view(true))
+  const measure = vi.spyOn(screen.getByTestId('photo-area'), 'getBoundingClientRect')
+  rerender(view(true))
+  expect(measure).not.toHaveBeenCalled()
+  rerender(view(false))
+  expect(measure).toHaveBeenCalled()
 })
 
 it('loads only one copy of a shared neighbour after the open photo, until the last viewer leaves', () => {

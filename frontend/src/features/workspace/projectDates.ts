@@ -34,6 +34,7 @@ type MonthBuilder = {
 }
 
 type DayBuilder = {
+  canReuseLocalDay?: boolean
   id: string
   year: string
   month: string
@@ -73,6 +74,22 @@ export function makeDayKey(year: string, month: string, day: string) {
   return `${year}${DATE_KEY_DELIM}${month}${DATE_KEY_DELIM}${day}`
 }
 
+// Camera timestamps are local wall times. Keep offsets, Z, 24:00 and
+// malformed times on the normal Date path, since they can change the day.
+const localTime = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?$/
+
+// Check the boundaries only when a second time might reuse the day. On days
+// with a clock change, let Date handle any skipped local times individually.
+function hasStableLocalTime(prefix: string) {
+  const start = new Date(prefix + '00:00')
+  const end = new Date(prefix + '23:59:59.999')
+  return (
+    start.getDate() === Number(prefix.slice(8, 10)) &&
+    end.getDate() === start.getDate() &&
+    start.getTimezoneOffset() === end.getTimezoneOffset()
+  )
+}
+
 export function buildDateTree(items: Photo[]): DateTreeBuildResult {
   const yearMap = new Map<number, YearBuilder>()
   const photoKeyMap = new Map<string, string>()
@@ -83,7 +100,16 @@ export function buildDateTree(items: Photo[]): DateTreeBuildResult {
   items.forEach((photo) => {
     const candidate = photo.capturedAt ?? photo.uploadedAt ?? photo.date ?? ''
     const counted = isNotUploaded(photo) ? 0 : 1
-    const cached = recent.get(candidate)
+    let cached = recent.get(candidate)
+    if (!cached && !candidate.endsWith('Z') && localTime.test(candidate)) {
+      const year = yearMap.get(Number(candidate.slice(0, 4)))
+      const month = year?.months.get(Number(candidate.slice(5, 7)))
+      const day = month?.days.get(Number(candidate.slice(8, 10)))
+      if (day) {
+        day.canReuseLocalDay ??= hasStableLocalTime(candidate.slice(0, 11))
+        if (day.canReuseLocalDay) cached = day
+      }
+    }
     if (cached) {
       photoKeyMap.set(photo.id, cached.id)
       cached.count += counted

@@ -242,7 +242,7 @@ import SelectionBar from './components/SelectionBar'
 import { slideshowLabel, type PhotoActions } from './components/photoActions'
 import ToProjectDialog, { type ToProjectOptions } from './components/ToProjectDialog'
 import type { MergeKind } from '../../shared/api/photoMerges'
-import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
+import { gridImages } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
 import { useAnalogTools } from '../auth/useAnalogTools'
@@ -336,7 +336,6 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const uploadedAt = item.created_at ?? existing?.uploadedAt ?? null
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
-  const gridSrcSet = buildGridSrcSet(item) ?? existing?.gridSrcSet ?? null
   const gridSrc = withBase(item.grid_url) ?? existing?.gridSrc ?? null
   const previewSrc = assetPreviewUrl(item) ?? existing?.previewSrc ?? thumbSrc
   const aspect = detectAspect(item.width, item.height)
@@ -374,7 +373,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     rejected,
     tag: colorLabel,
     thumbSrc,
-    gridSrcSet,
+    gridImages: gridImages(item) ?? existing?.gridImages ?? null,
     gridSrc,
     previewSrc,
     placeholder: item.placeholder ?? existing?.placeholder ?? null,

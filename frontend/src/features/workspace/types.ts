@@ -1,3 +1,4 @@
+import type { GridImages } from '../../shared/api/gridImages'
 import type { PhotoSource } from '../../shared/api/photoSource'
 import type { SourceFilter } from '../../shared/sourceFilter'
 import type { PlaceholderRatio } from '../../shared/placeholder'
@@ -23,7 +24,7 @@ export type Photo = {
   tag: ColorTag
   status: AssetStatus
   thumbSrc?: string | null
-  gridSrcSet?: string | null
+  gridImages?: GridImages | null
   /** 1024 px. */
   gridSrc?: string | null
   previewSrc?: string | null
